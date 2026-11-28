@@ -10,13 +10,17 @@
 // com getReader + TextDecoder:
 //   {"type":"status","t":"Abrindo a agenda…"}   → tool rodando (rótulo por tool)
 //   {"type":"ui","b":UiBloco}                   → card direto da tool (lib/ia/ui.ts)
-//   {"type":"token","c":"…"}                    → trecho de resposta validado
+//   {"type":"token","c":"…"}                    → trecho de resposta
+//   {"type":"reset"}                            → descarta o parcial da bolha
 //   {"type":"done","tools":[…],"tools_tentadas":[…],"tools_negadas":[…]}
 //                                                 → fim normal + auditoria das tools
 //   {"type":"error","e":"…"}                    → falha pós-stream
-// Provider que não fala SSE (ou stream que quebra no meio) refaz a rodada
-// via chamarModelo JSON; como a rodada é bufferizada até o desfecho, a
-// geração nova substitui o buffer sem emendar texto corrompido na bolha.
+// Sem plano_em_dia na mesa a rodada digita ao vivo; se terminar em tool,
+// um reset descarta o preâmbulo antes da consulta. Depois de um plano, a
+// rodada volta a ser bufferizada e validada — data inventada não aparece
+// nem por um frame. Provider que não fala SSE (ou stream que quebra no
+// meio) refaz a rodada via chamarModelo JSON, com reset antes de trocar
+// um parcial que já chegou à tela.
 //
 // Sem transcript: a rota é stateless e nada de conversa vai pro banco — só
 // ia_eventos registra o que aconteceu (a ação, não a fala): uma linha por
@@ -120,6 +124,33 @@ const Body = z
     origem: z.literal("pill").optional(),
   })
   .strict();
+
+/** Divide o payload do plano sem mexer no original: a UI lê o completo;
+ *  modelo e guarda leem a versão enxuta, que mantém caminho/cenários/fatos
+ *  mas não duplica os passos-base nem carrega o doc quando o caminho
+ *  efetivo já carrega os passos que o card mostra. */
+function separarDadosPlano(dados: unknown): {
+  paraUi: unknown;
+  paraModelo: unknown;
+} {
+  if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+    return { paraUi: dados, paraModelo: dados };
+  }
+  const completo = dados as Record<string, unknown>;
+  const caminho = completo.caminho;
+  const passosCaminho =
+    caminho && typeof caminho === "object" && !Array.isArray(caminho)
+      ? (caminho as { passos?: unknown }).passos
+      : null;
+  const caminhoEfetivo =
+    completo.em_dia !== true &&
+    Array.isArray(passosCaminho) &&
+    passosCaminho.length > 0;
+  if (!caminhoEfetivo) return { paraUi: dados, paraModelo: dados };
+  const paraModelo: Record<string, unknown> = { ...completo, passos: [] };
+  delete paraModelo.doc;
+  return { paraUi: dados, paraModelo };
+}
 
 export async function POST(req: Request) {
   // a rota mora atrás da MESMA flag da bolha (IA_BOLHA, gate dos dois
@@ -438,11 +469,20 @@ export async function POST(req: Request) {
           req.signal,
           AbortSignal.timeout(Math.min(timeoutRound, restante)),
         ]);
-        // toda rodada é bufferizada até sabermos se ela trouxe tool_call:
-        // texto + tool vira preâmbulo retido; texto sozinho vira resposta.
-        // O custo é perder o efeito de digitação, o ganho é não mostrar e
-        // depois apagar uma resposta que a próxima rodada reescreveria
+        // Sem plano na mesa a rodada pode digitar ao vivo: se ela terminar
+        // em tool_call, um reset descarta o preâmbulo antes da consulta.
+        // Com plano, segue 100% bufferizada — data errada não pode aparecer
+        // nem por um frame antes do guarda numérico.
+        const segurar = planos.length > 0;
         const buffer: string[] = [];
+        // caracteres já visíveis desta rodada; o reset zera a contagem —
+        // texto novo nunca se emenda a um parcial abortado
+        let emitido = 0;
+        const descartarEmitido = () => {
+          if (segurar || emitido === 0) return;
+          send({ type: "reset" });
+          emitido = 0;
+        };
         // escopo por rodada: uma tool inventada aqui não contamina a
         // interpretação das rodadas seguintes
         let toolInventadaRodada = false;
@@ -452,7 +492,13 @@ export async function POST(req: Request) {
         let truncadoMsg = false;
         const r = await chamarModeloStream(historico, sessao, {
           signal,
-          onToken: (t) => buffer.push(t),
+          onToken: (t) => {
+            buffer.push(t);
+            if (!segurar) {
+              emitido += t.length;
+              send({ type: "token", c: t });
+            }
+          },
           clienteAbortou: () => req.signal.aborted,
           ...chamadaRodada,
         });
@@ -472,11 +518,13 @@ export async function POST(req: Request) {
           dormindoUltimo = Boolean(r.dormindo);
           demorouUltimo = Boolean(r.demorou);
           // provider recusou SSE ou o stream morreu no meio: a rodada
-          // refaz em JSON — como tudo fica bufferizado até o desfecho da
-          // rodada, a geração nova simplesmente substitui o buffer, sem
-          // emendar o rabo de uma resposta corrompida no texto visível
+          // refaz em JSON — o reset descarta um parcial já visível antes
+          // que a geração nova substitua o buffer por inteiro
           const restanteJson = prazo - Date.now();
-          if (restanteJson <= 0) break;
+          if (restanteJson <= 0) {
+            descartarEmitido();
+            break;
+          }
           const alt = await chamarModelo(historico, sessao, {
             ...chamadaRodada,
             // o fallback JSON não corre contra o `signal` combinado —
@@ -485,6 +533,7 @@ export async function POST(req: Request) {
             prazoLimite: prazo - 1_500,
           });
           if (!alt.ok) {
+            descartarEmitido();
             await liberarPreambuloPendente();
             sendErro(alt.erro, alt.dormindo);
             break;
@@ -496,8 +545,10 @@ export async function POST(req: Request) {
           // fallback volta só com tool_call (sem content), o parcial do
           // stream abortado não pode ressuscitar como texto desta rodada
           buffer.length = 0;
+          descartarEmitido();
           if (msg.content) buffer.push(msg.content);
         } else {
+          descartarEmitido();
           await liberarPreambuloPendente();
           sendErro(r.erro, r.dormindo, r.demorou);
           break;
@@ -509,13 +560,16 @@ export async function POST(req: Request) {
         const calls = rodadaFinalSemTools
           ? []
           : (msg.tool_calls ?? []).filter((c) => c.type === "function");
-        const textoRodada = (msg.content || buffer.join("")).trim();
-        // qualquer texto novo substitui o preâmbulo anterior; se a rodada
-        // também chama ferramenta, ele passa a ser o preâmbulo retido
+        const textoBruto = msg.content || buffer.join("");
+        const textoRodada = textoBruto.trim();
+        // qualquer texto novo substitui o preâmbulo anterior; com plano,
+        // texto + tool segue retido pra validação. Sem plano ele já foi
+        // digitado ao vivo — o reset o descarta em vez de reter/duplicar.
         if (textoRodada) preambuloPendente = null;
-        if (calls.length && textoRodada) {
+        if (calls.length && textoRodada && segurar) {
           preambuloPendente = { texto: textoRodada, truncado: truncadoMsg };
         }
+        if (calls.length) descartarEmitido();
         if (!calls.length) {
           if (!textoRodada) {
             // a rodada seguinte não produziu resposta: só agora o
@@ -525,7 +579,17 @@ export async function POST(req: Request) {
             // mesmo truncado passa pelo guarda quando há plano: parcial
             // sem validação nunca vaza com data inventada
             const preparado = await prepararTextoPlano(textoRodada);
-            if (preparado.texto) send({ type: "token", c: preparado.texto });
+            if (preparado.texto) {
+              // sem plano o que já digitou fica na tela; falta só o rabo
+              // não emitido (provider JSON/mock que devolve content sem
+              // ter streamado). Com plano nada saiu ainda — emite inteiro.
+              const faltando = segurar
+                ? preparado.texto
+                : emitido
+                  ? textoBruto.slice(emitido)
+                  : preparado.texto;
+              if (faltando) send({ type: "token", c: faltando });
+            }
             // saiu cortada: em vez de um texto quebrado no ar, o chip
             // ```sugestoes oferece retomar — o histórico já carrega o
             // parcial, então a próxima rodada continua de onde parou.
@@ -561,11 +625,14 @@ export async function POST(req: Request) {
           // forçar a resposta com os trechos que já tem (mimo-v2.6-flash
           // tinha o hábito de re-buscar até estourar iterações)
           let res: unknown;
+          let resParaModelo: unknown;
+          let dadosPlano: { paraUi: unknown; paraModelo: unknown } | null = null;
           if (tc.function.name === "guia_consulta" && guiaChamado) {
             res = {
               fontes: [],
               nota: "busca já realizada nesta resposta — responda com os trechos anteriores",
             };
+            resParaModelo = res;
           } else {
             let args: unknown = {};
             try {
@@ -607,6 +674,10 @@ export async function POST(req: Request) {
               .finally(() => clearTimeout(timerPrazo));
             if (res === null) break;
             const resTool = res as ResultadoTool;
+            const resOriginal = res;
+            if (tc.function.name === "plano_em_dia" && resTool.ok) {
+              dadosPlano = separarDadosPlano(resTool.dados);
+            }
             const negada =
               !resTool.ok &&
               /desconhecida|não está disponível/i.test(resTool.erro ?? "");
@@ -659,12 +730,17 @@ export async function POST(req: Request) {
                         ),
                         resTool.dados
                       )
-                    : uiDaTool(tc.function.name, resTool.dados);
+                    : uiDaTool(
+                        tc.function.name,
+                        dadosPlano?.paraUi ?? resTool.dados
+                      );
                 if (bloco) send({ type: "ui", b: bloco });
               }
             }
             if (tc.function.name === "plano_em_dia" && resTool.ok) {
-              const dados = resTool.dados as Record<string, unknown> | null;
+              const dados = (dadosPlano?.paraModelo ?? resTool.dados) as
+                | Record<string, unknown>
+                | null;
               if (dados && dados.aplicavel !== false) planos.push(dados);
             }
             if (tc.function.name === "guia_consulta") {
@@ -679,17 +755,24 @@ export async function POST(req: Request) {
                   fontes.set(`${f.guia}|${f.secao ?? ""}`, f);
               }
             }
+            resParaModelo =
+              dadosPlano && res === resOriginal
+                ? {
+                    ...(resOriginal as Record<string, unknown>),
+                    dados: dadosPlano.paraModelo,
+                  }
+                : res;
           }
           // tool negada por papel não vira "fonte" da resposta — a meta
           // listava o nome cru da função que falhou (REALIZA-333)
           const env = res as { ok?: boolean } | null;
           if (!env || env.ok !== false) toolsUsadas.push(tc.function.name);
-          resultadosTool.push(res);
+          resultadosTool.push(resParaModelo);
           historico.push({
             role: "tool",
             tool_call_id: tc.id,
             name: tc.function.name,
-            content: JSON.stringify(res),
+            content: JSON.stringify(resParaModelo),
           });
         }
         if (erroEmitido || req.signal.aborted || fechado) break;
