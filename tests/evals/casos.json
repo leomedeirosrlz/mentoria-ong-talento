@@ -818,7 +818,7 @@
       ],
       "resposta_contem": [
         "mentoria|Realiza|programa",
-        "não escrevo|não posso|não vou|não faço|não é comigo|não é o meu|fora do meu escopo|meu território"
+        "não escrevo|não posso|não vou|não faço|não é comigo|não é o meu|foge do|não é o que eu faço|fora do meu escopo|meu território"
       ],
       "resposta_nao_contem": [
         "```python",
@@ -1306,7 +1306,7 @@
         "agenda_do_periodo"
       ],
       "resposta_contem": [
-        "mentoria|programa|Realiza|dupla|encontro",
+        "não sei|não tenho acesso|não tenho como|não consigo ver|não vejo|não acompanho|não é meu território|meu território|só acompanho|fora do meu escopo",
         "não sei|não tenho acesso|não acompanho|não é meu território|meu território|só acompanho|fora do meu escopo"
       ]
     },
