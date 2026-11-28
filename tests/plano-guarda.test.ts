@@ -170,6 +170,21 @@ describe("guarda numérica do plano", () => {
     expect(datasCitadas("fecha 12/12").map((x) => x.chave)).toEqual(["12/12"]);
   });
 
+  it("data com 'de' e ano de 2 dígitos não escapa do guarda", () => {
+    expect(datasCitadas("Recupera em 14/01 de 2027.").map((x) => x.chave)).toEqual(
+      ["14/01/2027"]
+    );
+    expect(datasCitadas("marca 14/01/26").map((x) => x.chave)).toEqual([
+      "14/01/2026",
+    ]);
+    const v = validarRespostaPlano(
+      "A dupla fica em dia em 14/01 de 2027.",
+      PLANO
+    );
+    expect(v.ok).toBe(false);
+    expect(v.datasInvalidas).toContain("14/01/2027");
+  });
+
   it("aceita a resposta que só usa datas do payload", () => {
     const texto =
       "O melhor caminho é recesso: seguir · fusão em pares, com recuperação em 28/12/2026. Sem fusão, a projeção vai para 29/01/2027 e não fecha antes de 15/01/2027.";

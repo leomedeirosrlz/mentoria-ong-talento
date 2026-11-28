@@ -473,6 +473,7 @@ export function simularCenariosPlano(
     [melhor, escolhido, cenarioBase, fusaoPares, ...paresIsolados.values()]
       .map((c) => c?.id)
       .filter((id): id is string => Boolean(id))
+      .slice(0, 16)
   );
   const vistosPodados = new Set<string>();
   const podados: CenarioPlano[] = [];

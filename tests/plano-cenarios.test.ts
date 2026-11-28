@@ -77,7 +77,17 @@ describe("simularCenariosPlano", () => {
     expect(new Set(chaves).size).toBe(chaves.length);
   });
 
-  it("menor fricção: o caminho que menos muda, com todos os passos", () => {    const r = simularCenariosPlano({
+  it("backlog completo respeita o teto duro de 16 cenários", () => {
+    const r = simularCenariosPlano({
+      dupla: mkDupla({ iniciada_em: "2025-10-01", encontros: [] }),
+      eventos: EVENTOS,
+      hoje: new Date("2025-11-25T12:00:00-03:00"),
+    });
+    expect(r.cenarios.length).toBeLessThanOrEqual(16);
+  });
+
+  it("menor fricção: o caminho que menos muda, com todos os passos", () => {
+    const r = simularCenariosPlano({
       dupla: dupla4(),
       eventos: EVENTOS,
       hoje: new Date("2025-11-25T12:00:00-03:00"),

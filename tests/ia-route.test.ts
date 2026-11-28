@@ -431,17 +431,11 @@ describe("stream SSE", () => {
           return { ok: false, erro: "stream caiu", fallback: true };
         }
       )
-      // rodada seguinte: resposta final
-      .mockImplementationOnce(
-        async (
-          _msgs: MsgChat[],
-          _s: string,
-          opts: { onToken: (t: string) => void }
-        ) => {
-          opts.onToken("Resposta final.");
-          return { ok: true, content: "Resposta final.", toolCalls: [] };
-        }
-      );
+      // rodada seguinte: sem texto, forçando o caminho que liberaria
+      // qualquer preâmbulo retido — é aqui que o parcial antigo vazaria
+      .mockImplementationOnce(async () => {
+        return { ok: true, content: "", toolCalls: [] };
+      });
     // o fallback JSON volta só com tool_call, sem content
     m.chamarModelo.mockResolvedValueOnce({
       ok: true,
@@ -460,7 +454,7 @@ describe("stream SSE", () => {
 
     const texto = await lerStream(await POST(req()));
     expect(texto).not.toContain("Rascunho abortado");
-    expect(texto).toContain("Resposta final.");
+    expect(texto).toContain('"type":"done"');
   });
 
   it("escrita em prévia emite o card de confirmação e SANITIZA o tool-result (REALIZA-126)", async () => {

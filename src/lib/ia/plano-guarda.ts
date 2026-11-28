@@ -21,7 +21,7 @@ const ISO = /(\d{4})-(\d{2})-(\d{2})/g;
 // distinção "1/2" (proporção), "8/16" (contagem de encontros) e "2/1/3"
 // (versão) viravam data e o guarda acusava invenção onde não havia data.
 const BR =
-  /(?<![\d/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/]|\.\d)/g;
+  /(?<![\d/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4})|\s+de\s+(\d{4}))?(?![\d/]|\.\d)/g;
 
 // data curta sem ano (5/2) só vale com marcador de data por perto; contagem
 // (12/12 encontros) e proporção continuam fora. O guarda é a última linha
@@ -29,7 +29,7 @@ const BR =
 const MARCADOR_DATA =
   /(?:em|até|ate|dia|agendar|agendad|recupera|marca|fecha|semana de|no dia|para o dia)\s*$/i;
 const UNIDADE_APOS =
-  /^\s*(encontros?|passos?|semanas?|pessoas?|dias?|meses?|%|de\s+\d)/i;
+  /^\s*(encontros?|passos?|semanas?|pessoas?|dias?|meses?|%)\b/i;
 
 function dataBrValida(
   dia: string,
@@ -44,17 +44,24 @@ function dataBrValida(
   const d = Number(dia);
   const m = Number(mes);
   if (m < 1 || m > 12 || d < 1) return false;
-  // sem ano, 29/02 é admissível — pode ser o 29 de fevereiro de um bissexto
-  const a = ano ? Number(ano) : 2024;
+  // sem ano, 29/02 é admissível — pode ser o 29 de fevereiro de um bissexto;
+  // ano de 2 dígitos é 20xx (o formato que a pessoa escreve no chat)
+  const a = ano
+    ? ano.length === 2
+      ? 2000 + Number(ano)
+      : Number(ano)
+    : 2024;
   return d <= new Date(Date.UTC(a, m, 0)).getUTCDate();
 }
 
-/** dd/mm/aaaa → chaves canônicas (dd/mm/aaaa e dd/mm). */
+/** dd/mm/aaaa → chaves canônicas (dd/mm/aaaa e dd/mm). Ano de 2 dígitos
+ *  vira 20xx, o formato que a pessoa escreve no chat. */
 function chavesBr(dia: string, mes: string, ano?: string): string[] {
   const d = dia.padStart(2, "0");
   const m = mes.padStart(2, "0");
   if (!ano) return [`${d}/${m}`];
-  return [`${d}/${m}/${ano}`, `${d}/${m}`];
+  const a = ano.length === 2 ? `20${ano}` : ano;
+  return [`${d}/${m}/${a}`, `${d}/${m}`];
 }
 
 function isoParaBr(iso: string): string {
@@ -111,12 +118,13 @@ export function datasCitadas(texto: string): { bruto: string; chave: string }[] 
     out.push({ bruto: m[0], chave: m[0] });
   }
   for (const m of texto.matchAll(BR)) {
+    const ano = m[3] ?? m[4];
     const depois = texto.slice(m.index + m[0].length, m.index + m[0].length + 16);
     if (UNIDADE_APOS.test(depois)) continue;
     const antes = texto.slice(Math.max(0, m.index - 24), m.index);
     const contexto = MARCADOR_DATA.test(antes);
-    if (!dataBrValida(m[1], m[2], m[3], contexto)) continue;
-    const chaves = chavesBr(m[1], m[2], m[3]);
+    if (!dataBrValida(m[1], m[2], ano, contexto)) continue;
+    const chaves = chavesBr(m[1], m[2], ano);
     out.push({ bruto: m[0], chave: chaves[0] });
   }
   return out;
