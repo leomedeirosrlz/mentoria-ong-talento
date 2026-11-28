@@ -57,8 +57,27 @@ describe("simularCenariosPlano", () => {
     ).toBe(true);
   });
 
-  it("menor fricção: o caminho que menos muda, com todos os passos", () => {
+  it("matriz enxuta: corta em 16 e mantém o melhor e o de menor fricção", () => {
     const r = simularCenariosPlano({
+      dupla: dupla4(),
+      eventos: EVENTOS,
+      hoje: new Date("2025-11-25T12:00:00-03:00"),
+    });
+    expect(r.cenarios.length).toBeLessThanOrEqual(16);
+    expect(r.cenarios.some((c) => c.id === r.melhor?.id)).toBe(true);
+    expect(r.cenarios.some((c) => c.id === r.menorFriccao?.cenario.id)).toBe(
+      true
+    );
+    const chaves = r.cenarios.map(
+      (c) =>
+        `${c.viavel}|${c.data ?? "-"}|${c.decisaoRecesso ?? "-"}|${c.fusao
+          .map((g) => g.join("+"))
+          .join(",")}`
+    );
+    expect(new Set(chaves).size).toBe(chaves.length);
+  });
+
+  it("menor fricção: o caminho que menos muda, com todos os passos", () => {    const r = simularCenariosPlano({
       dupla: dupla4(),
       eventos: EVENTOS,
       hoje: new Date("2025-11-25T12:00:00-03:00"),

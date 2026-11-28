@@ -492,10 +492,11 @@ export async function POST(req: Request) {
           somarUso(alt.usage, alt.modelo);
           truncadoMsg = Boolean(alt.truncado);
           msg = alt.mensagem;
-          if (msg.content) {
-            buffer.length = 0;
-            buffer.push(msg.content);
-          }
+          // geração nova substitui a anterior por inteiro: mesmo quando o
+          // fallback volta só com tool_call (sem content), o parcial do
+          // stream abortado não pode ressuscitar como texto desta rodada
+          buffer.length = 0;
+          if (msg.content) buffer.push(msg.content);
         } else {
           await liberarPreambuloPendente();
           sendErro(r.erro, r.dormindo, r.demorou);

@@ -417,6 +417,52 @@ describe("stream SSE", () => {
     });
   });
 
+  it("fallback JSON com tool_call pura não ressuscita o parcial do stream", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0, duplas: [] } });
+    m.chamarModeloStream
+      // stream parcial: emite um rascunho e cai
+      .mockImplementationOnce(
+        async (
+          _msgs: MsgChat[],
+          _s: string,
+          opts: { onToken: (t: string) => void }
+        ) => {
+          opts.onToken("Rascunho abortado");
+          return { ok: false, erro: "stream caiu", fallback: true };
+        }
+      )
+      // rodada seguinte: resposta final
+      .mockImplementationOnce(
+        async (
+          _msgs: MsgChat[],
+          _s: string,
+          opts: { onToken: (t: string) => void }
+        ) => {
+          opts.onToken("Resposta final.");
+          return { ok: true, content: "Resposta final.", toolCalls: [] };
+        }
+      );
+    // o fallback JSON volta só com tool_call, sem content
+    m.chamarModelo.mockResolvedValueOnce({
+      ok: true,
+      mensagem: {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "call_1",
+            type: "function",
+            function: { name: "resumo_semana", arguments: "{}" },
+          },
+        ],
+      },
+    });
+
+    const texto = await lerStream(await POST(req()));
+    expect(texto).not.toContain("Rascunho abortado");
+    expect(texto).toContain("Resposta final.");
+  });
+
   it("escrita em prévia emite o card de confirmação e SANITIZA o tool-result (REALIZA-126)", async () => {
     // o envelope sai da executarTool completo (confirmacao_id incluso) —
     // a rota é quem o divide: o id vai só pro UiBloco do card (a via de

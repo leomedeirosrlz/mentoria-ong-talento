@@ -157,6 +157,17 @@ describe("guarda numérica do plano", () => {
     expect(texto).toContain("em dia");
     expect(texto).not.toContain("em —");
     expect(texto).not.toContain("em dia em —");
+    expect(texto).not.toMatch(/enviar o plano|aba Agora|Antes de enviar/i);
+  });
+
+  it("data curta com marcador entra; contagem com unidade não", () => {
+    expect(datasCitadas("Recupera em 5/2.").map((x) => x.chave)).toEqual([
+      "05/02",
+    ]);
+    expect(datasCitadas("Faltam 12/12 encontros").map((x) => x.chave)).toEqual(
+      []
+    );
+    expect(datasCitadas("fecha 12/12").map((x) => x.chave)).toEqual(["12/12"]);
   });
 
   it("aceita a resposta que só usa datas do payload", () => {

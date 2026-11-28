@@ -454,9 +454,52 @@ export function simularCenariosPlano(
       }
     : null;
 
+  // payload enxuto: a matriz completa chega a dezenas de cenários e vira
+  // ruído/custo pro modelo. Mantém um representante por data + decisão +
+  // nº de pares fundidos, sempre incluindo o melhor e o de menor fricção,
+  // e corta em 14. A ordem final continua viaável → data → custo.
+  const melhor = cenarios.find((c) => c.viavel) ?? null;
+  const cenarioBase = cenarios.find((c) => c.id === "base") ?? null;
+  const fusaoPares = cenarios.find((c) => c.id === "fusao_pares") ?? null;
+  // pares isolados são a pergunta mais comum ("e se juntar 6+7?"): guarda
+  // um representante por par, mesmo que a data fique depois do corte
+  const paresIsolados = new Map<string, CenarioPlano>();
+  for (const c of cenarios)
+    if (c.fusao.length === 1) {
+      const k = c.fusao[0].join("+");
+      if (!paresIsolados.has(k)) paresIsolados.set(k, c);
+    }
+  const essenciais = new Set(
+    [melhor, escolhido, cenarioBase, fusaoPares, ...paresIsolados.values()]
+      .map((c) => c?.id)
+      .filter((id): id is string => Boolean(id))
+  );
+  const vistosPodados = new Set<string>();
+  const podados: CenarioPlano[] = [];
+  const podar = (c: CenarioPlano) => {
+    const k = `${c.viavel}|${c.data ?? "-"}|${c.decisaoRecesso ?? "-"}|${c.fusao
+      .map((g) => g.join("+"))
+      .join(",")}`;
+    if (vistosPodados.has(k)) return;
+    vistosPodados.add(k);
+    podados.push(c);
+  };
+  for (const c of cenarios) if (essenciais.has(c.id)) podar(c);
+  for (const c of cenarios) {
+    if (podados.length >= 16) break;
+    podar(c);
+  }
+  podados.sort((a, b) => {
+    if (a.viavel !== b.viavel) return a.viavel ? -1 : 1;
+    const da = a.data ?? "9999-12-31";
+    const db = b.data ?? "9999-12-31";
+    if (da !== db) return da < db ? -1 : 1;
+    return custo(a) - custo(b);
+  });
+
   return {
-    cenarios,
-    melhor: cenarios.find((c) => c.viavel) ?? null,
+    cenarios: podados,
+    melhor,
     menorFriccao,
   };
 }

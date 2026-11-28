@@ -20,11 +20,27 @@ const ISO = /(\d{4})-(\d{2})-(\d{2})/g;
 // dois dígitos; com ano de 4 dígitos, 5/2/2026 segue sendo data. Sem essa
 // distinção "1/2" (proporção), "8/16" (contagem de encontros) e "2/1/3"
 // (versão) viravam data e o guarda acusava invenção onde não havia data.
-const BR = /(?<![\d/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/.])/g;
+const BR =
+  /(?<![\d/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/]|\.\d)/g;
 
-function dataBrValida(dia: string, mes: string, ano?: string): boolean {
-  // sem ano a forma curta é ambígua demais: só dd/mm entra
-  if (!ano && (dia.length !== 2 || mes.length !== 2)) return false;
+// data curta sem ano (5/2) só vale com marcador de data por perto; contagem
+// (12/12 encontros) e proporção continuam fora. O guarda é a última linha
+// contra data inventada, então não pode perder o formato natural "em 5/2".
+const MARCADOR_DATA =
+  /(?:em|até|ate|dia|agendar|agendad|recupera|marca|fecha|semana de|no dia|para o dia)\s*$/i;
+const UNIDADE_APOS =
+  /^\s*(encontros?|passos?|semanas?|pessoas?|dias?|meses?|%|de\s+\d)/i;
+
+function dataBrValida(
+  dia: string,
+  mes: string,
+  ano?: string,
+  contexto = false
+): boolean {
+  // sem ano a forma curta é ambígua demais: só dd/mm entra, salvo quando
+  // o texto marca claramente que é data ("em 5/2")
+  if (!ano && (dia.length !== 2 || mes.length !== 2) && !contexto)
+    return false;
   const d = Number(dia);
   const m = Number(mes);
   if (m < 1 || m > 12 || d < 1) return false;
@@ -95,7 +111,11 @@ export function datasCitadas(texto: string): { bruto: string; chave: string }[] 
     out.push({ bruto: m[0], chave: m[0] });
   }
   for (const m of texto.matchAll(BR)) {
-    if (!dataBrValida(m[1], m[2], m[3])) continue;
+    const depois = texto.slice(m.index + m[0].length, m.index + m[0].length + 16);
+    if (UNIDADE_APOS.test(depois)) continue;
+    const antes = texto.slice(Math.max(0, m.index - 24), m.index);
+    const contexto = MARCADOR_DATA.test(antes);
+    if (!dataBrValida(m[1], m[2], m[3], contexto)) continue;
     const chaves = chavesBr(m[1], m[2], m[3]);
     out.push({ bruto: m[0], chave: chaves[0] });
   }
@@ -206,10 +226,11 @@ export function respostaDeterministica(plano: FatosPlano): string {
   const partes: string[] = [];
 
   if (plano.em_dia === true || plano.estado === "em_dia") {
-    partes.push(
-      "A dupla está em dia: tudo o que o calendário oficial já cobrou está feito ou marcado. Não há recuperação a fazer."
-    );
-  } else if (caminho?.data) {
+    // em dia não tem plano de recuperação a enviar: a frase positiva fica
+    // sozinha, sem pendência/grade/CTA que só fazem sentido na recuperação
+    return "A dupla está em dia: tudo o que o calendário oficial já cobrou está feito ou marcado. Não há recuperação a fazer.";
+  }
+  if (caminho?.data) {
     // "como a dupla fica em dia?" responde pelo plano que fecha com menos
     // mudanças — a data primeiro, depois o que precisa mudar
     const ex = caminho.exigencias ?? [];
