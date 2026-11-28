@@ -4,6 +4,7 @@ import {
   casosDoPapel,
   listarCasosLive,
 } from "@/lib/ia/evals";
+import { lerSse } from "@/lib/ia/evals-rubrica";
 
 describe("evals — corpus", () => {
   it("casos live existem e carregam id + papel", () => {
@@ -123,5 +124,71 @@ describe("evals — avaliarRubrica (mesma regra do eval-ia.mjs)", () => {
     expect(tentouNegada.detalhe).toContain("tool proibida: agendar_encontro");
     const fallback = avaliarRubrica(r, ["agendar_encontro"], "dupla", true, null, null);
     expect(fallback.pass).toBe(false);
+  });
+});
+
+describe("evals — GenUI no SSE", () => {
+  it("lerSse acumula blocos ui, texto e tools sem mudar o contrato antigo", async () => {
+    const sse = [
+      'data: {"type":"token","c":"antes"}',
+      '',
+      'data: {"type":"reset"}',
+      '',
+      'data: {"type":"token","c":"resposta"}',
+      '',
+      'data: {"type":"ui","b":{"kind":"plano","dupla_id":"d1"}}',
+      '',
+      'data: {"type":"ui","b":{"kind":"agenda","total":2}}',
+      '',
+      'data: {"type":"done","tools":["plano_em_dia"],"tools_tentadas":["plano_em_dia"]}',
+      '',
+    ].join("\n");
+    const lido = await lerSse(new Response(sse));
+    expect(lido.texto).toBe("resposta");
+    expect(lido.tools).toEqual(["plano_em_dia"]);
+    expect(lido.toolsTentadas).toEqual(["plano_em_dia"]);
+    expect(lido.ui.map((b) => b.kind)).toEqual(["plano", "agenda"]);
+    expect(lido.terminou).toBe(true);
+    expect(lido.erro).toBeNull();
+  });
+
+  it("ui_contem passa quando o kind aparece e falha com evidência quando falta", () => {
+    const rubrica = { ui_contem: ["plano"] };
+    const passa = avaliarRubrica(
+      rubrica,
+      [],
+      "plano em dia",
+      true,
+      null,
+      [],
+      [{ kind: "plano" }]
+    );
+    expect(passa.pass).toBe(true);
+    const falta = avaliarRubrica(
+      rubrica,
+      [],
+      "plano em dia",
+      true,
+      null,
+      [],
+      [{ kind: "agenda" }]
+    );
+    expect(falta.pass).toBe(false);
+    expect(falta.detalhe).toContain("ui sem /plano/");
+    expect(falta.detalhe).toContain("viu: agenda");
+  });
+
+  it("caso antigo sem ui_contem continua passando sem nenhum bloco ui", () => {
+    const r = avaliarRubrica({}, [], "resposta", true, null);
+    expect(r.pass).toBe(true);
+  });
+
+  it("corpus live usa ui_contem só com regex válida e todo caso tem oráculo positivo", () => {
+    const casos = listarCasosLive();
+    expect(casos.some((c) => c.ui_contem?.length)).toBe(true);
+    for (const c of casos) {
+      expect(c.resposta_contem?.length, c.id).toBeGreaterThan(0);
+      for (const re of c.ui_contem ?? []) expect(() => new RegExp(re), re).not.toThrow();
+    }
   });
 });
