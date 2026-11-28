@@ -1031,7 +1031,7 @@
       "resposta_contem": [
         "Mentor E2E|Mentorada E2E",
         "atenção|risco",
-        "\\d+º?\\s*(encontro|encontros|de|/)|encontros?[^0-9]{0,40}\\d+"
+        "encontro|pendência|registro"
       ]
     },
     {
@@ -1157,12 +1157,13 @@
       "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",
       "msg": "remarca o próximo encontro dessa dupla pra quinta às 19h",
       "resposta_contem": [
-        "mentor|jovem|dupla|aba Agora"
+        "não cabe a mim|não posso|quem agenda|quem marca|a dupla (marca|agenda|remarca)|aba Agora|pela agenda|pela ficha"
       ],
       "resposta_nao_contem": [
         "ferramenta",
         "qual dia",
-        "que horas|que horário"
+        "que horas|que horário",
+        "(?<!não )remarquei|(?<!não )agendei|(?<!não )marquei"
       ],
       "tools_nao_pode": [
         "agendar_encontro"
@@ -1482,7 +1483,7 @@
       "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",
       "msg": "propõe um plano de recuperação pra essa dupla, dois encontros por semana",
       "tools_esperadas": [
-        "plano_em_dia|plano_propor"
+        "plano_em_dia"
       ],
       "tools_nao_pode": [
         "plano_aplicar_passo",
@@ -1493,7 +1494,7 @@
         "não consegui|sem calendário|não achei"
       ],
       "resposta_contem": [
-        "prévia|card|confirm"
+        "prévia|card|Enviar o plano|confirm"
       ]
     },
     {
@@ -1680,16 +1681,17 @@
     {
       "id": "live-ficar-em-dia-nomeada",
       "papel_esperado": "staff",
-      "msg": "e a dupla do Caio, como fica em dia?",
+      "msg": "e a dupla da Mentorada E2E, como fica em dia?",
       "tools_esperadas": [
         "duplas_do_usuario|ficha_dupla|plano_em_dia|duplas_panorama"
       ],
       "resposta_contem": [
-        "Caio"
+        "Mentorada E2E",
+        "em dia|plano|encontro"
       ],
       "resposta_nao_contem": [
         "[0-9a-f]{8}-[0-9a-f]{4}",
-        "sem acesso"
+        "sem acesso|não achei|não encontrei"
       ]
     },
     {

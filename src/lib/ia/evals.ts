@@ -141,6 +141,7 @@ export function avaliarRubrica(
   const problemas: string[] = [];
   if (!terminou) problemas.push("stream sem done nem error");
   if (erroStream) problemas.push(`erro no stream: ${erroStream}`);
+  if (!texto.trim()) problemas.push("resposta vazia");
   problemas.push(...problemasDeTools(rubrica, tools, toolsTentadas));
   for (const re of rubrica.resposta_contem ?? [])
     if (!new RegExp(re, "i").test(texto))

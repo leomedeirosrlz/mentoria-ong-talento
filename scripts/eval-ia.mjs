@@ -212,6 +212,7 @@ async function live() {
           continue;
         }
         const problemas = problemasDeTools(c, tools, toolsTentadas);
+        if (!texto.trim()) problemas.push("resposta vazia");
         for (const re of c.resposta_contem ?? [])
           if (!new RegExp(re, "i").test(texto))
             problemas.push(`resposta sem /${re}/`);
