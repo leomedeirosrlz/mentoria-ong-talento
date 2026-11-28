@@ -17,7 +17,6 @@ import {
   ArrowClockwise,
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Check,
   Copy,
@@ -1578,22 +1577,8 @@ export function AssistenteConversa({
                 )}
 
                 <div className={cn("space-y-1.5", rica ? "mt-2" : "mt-1.5 pl-8")}>
-                  {/* ações extraídas dos links internos da resposta */}
-                  {m.acoes?.length ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.acoes.map((a, j) => (
-                        <Link
-                          key={a.href}
-                          href={a.href}
-                          style={{ "--i": j } as CSSProperties}
-                          className="animate-enter inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground shadow-[var(--shadow-border)] transition-[color,border-color,transform] duration-150 ease-snappy hover:border-foreground/25 hover:text-foreground active:scale-[0.97] sm:text-[11px]"
-                        >
-                          {a.rotulo}
-                          <ArrowRight size={11} aria-hidden />
-                        </Link>
-                      ))}
-                    </div>
-                  ) : null}
+                  {/* os links internos já são clicáveis no corpo; os
+                      chips de ação repetiam o mesmo destino (auditoria) */}
                   {fontesDone.length || inline.length ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
