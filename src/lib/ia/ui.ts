@@ -700,9 +700,11 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
           }
         : null;
       // WYSIWYG: quando existe caminho, ele é o plano que o card mostra
-      // e também o plano que o botão envia — nunca a simulação base
-      const usaCaminho = caminho != null;
-      const passosEfetivos = usaCaminho ? caminho.passos : passos;
+      // e também o plano que o botão envia — nunca a simulação base. Dupla
+      // já em dia não tem recuperação a simular: o veredito positivo manda.
+      const usaCaminho =
+        d.em_dia !== true && (caminho?.passos.length ?? 0) > 0;
+      const passosEfetivos = usaCaminho ? caminho!.passos : passos;
       const pendencias = arr(d.pendencias_registro).map((p) => ({
         numero: num(p.numero),
         estado: (str(p.estado) === "limbo" ? "limbo" : "pendente_registro") as
