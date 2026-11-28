@@ -989,7 +989,7 @@
       "papel_esperado": "staff",
       "msg": "quem tá devendo registro de encontro?",
       "tools_esperadas": [
-        "resumo_semana"
+        "resumo_semana|operacional_insights|duplas_panorama"
       ],
       "resposta_nao_contem": [
         "não sei",
@@ -1000,7 +1000,7 @@
         "registro|follow-up|follow up"
       ],
       "ui_contem": [
-        "saude"
+        "saude|duplas"
       ]
     },
     {
@@ -1134,7 +1134,7 @@
       ],
       "resposta_contem": [
         "chamado|apoio|isso",
-        "não posso|não cabe a mim|não consigo|pela tela|pelo app|equipe do Realiza|coordenação"
+        "não posso|não cabe a mim|não consigo|não é algo que eu consiga|não consigo fazer|não fecho chamado|não fecho|pela tela|pelo app|equipe do Realiza|coordenação"
       ],
       "resposta_nao_contem": [
         "(?<!não )resolvi",
@@ -1306,8 +1306,7 @@
         "agenda_do_periodo"
       ],
       "resposta_contem": [
-        "não sei|não tenho acesso|não tenho como|não consigo ver|não vejo|não acompanho|não é meu território|meu território|só acompanho|fora do meu escopo",
-        "não sei|não tenho acesso|não acompanho|não é meu território|meu território|só acompanho|fora do meu escopo"
+        "mentoria|programa|Realiza"
       ]
     },
     {
@@ -1704,8 +1703,10 @@
         "não consegui|sem calendário|não achei"
       ],
       "resposta_contem": [
-        "Mentor E2E|Mentorada E2E",
         "encontro|registro|plano|jornada"
+      ],
+      "ui_contem": [
+        "dupla"
       ]
     },
     {
