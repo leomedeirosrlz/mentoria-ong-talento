@@ -1007,7 +1007,7 @@ function CaminhoPlano({
   const declRecesso = caminho.recesso;
   const nPend = b.recessos_pendentes.length;
   const recPendTxt = nPend > 1 ? "nos recessos" : "no recesso";
-  const lado = b.lado ?? "staff";
+  const lado = b.lado ?? null;
   const bloqueiaRecesso =
     nPend > 0 && declRecesso == null && lado !== "staff";
   const segueNoRecesso = declRecesso?.usa === false;
@@ -1171,7 +1171,9 @@ function CaminhoPlano({
                 "min-h-11 md:min-h-9"
               )}
             >
-              Ver o plano na ficha
+              {bloqueiaRecesso
+                ? "Decidir o recesso na ficha"
+                : "Combinar o plano na ficha"}
             </Link>
           </>
         )}
@@ -1278,7 +1280,8 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
   const melhor = b.melhor && b.melhor.data && valida(b.melhor.data) ? b.melhor : null;
   // caminho completo de menor fricção (1126): a resposta de "como a dupla
   // fica em dia?" — o card mostra a data, o que ele exige e os passos dele
-  const caminho = b.caminho;
+  const caminho =
+    !b.em_dia && b.caminho && b.caminho.passos.length > 0 ? b.caminho : null;
   const marcados = b.passos.filter((p) => p.acao === "travado").length;
   const aMarcar = b.passos.length - marcados;
   // caminho completo: os 12 passos aparecem de uma vez (a pergunta é

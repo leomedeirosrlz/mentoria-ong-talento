@@ -594,6 +594,41 @@ describe("uiDaTool — plano_em_dia (026/FR-004)", () => {
     expect(b.passos).toHaveLength(0);
   });
 
+  it("em dia com caminho no payload descarta o caminho e mantém o veredito", () => {
+    const passo = (numero: number, dia: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: dia,
+      data_oficial: "2026-12-01",
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      em_dia: true,
+      estado: "em_dia",
+      passos: [],
+      pendencias_registro: [],
+      caminho: {
+        rotulo: "fusão em pares",
+        data: "2026-12-20",
+        sessoes: 4,
+        ritmo: 1,
+        fusao: [[6, 7]],
+        decisaoRecesso: null,
+        exigencias: ["juntar 6+7"],
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+      },
+    }) as UiPlano;
+    expect(b.em_dia).toBe(true);
+    expect(b.estado).toBe("em_dia");
+    expect(b.caminho).toBeNull();
+    expect(b.passos).toHaveLength(0);
+  });
+
   it("campos do combinado (527): grade, recessos pendentes, doc e falta", () => {
     const b = uiDaTool("plano_em_dia", {
       ...payload,

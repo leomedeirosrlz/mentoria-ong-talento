@@ -256,10 +256,20 @@ export function CampoDisponibilidade({
   // ou apagar, fixado pela célula âncora) e o conjunto de trabalho —
   // pointerenter sucessivos não podem esperar o re-render entre eventos
   const pintura = useRef<{ alvo: boolean; set: Set<string> } | null>(null);
+  // toque no mobile: pointerdown só registra a âncora; o tap só pinta no
+  // pointerup, se o dedo não tiver andado. Assim o deslize horizontal
+  // rola a grade em vez de marcar disponibilidade sem intenção.
+  const toque = useRef<{
+    x: number;
+    y: number;
+    dia: DiaSemana;
+    periodo: Periodo;
+  } | null>(null);
 
   useEffect(() => {
     const fim = () => {
       pintura.current = null;
+      toque.current = null;
     };
     // pointerup fora da grade também encerra o gesto — sem listener de
     // janela o arrasto ficava preso quando o dedo soltava noutra área
@@ -299,6 +309,13 @@ export function CampoDisponibilidade({
       // botão secundário não pinta (e o menu de contexto segue vivo); um
       // segundo dedo no meio do gesto não reinicia a pintura
       if (e.button !== 0 || !e.isPrimary) return;
+      // touch: não pinta no down. O gesto pode ser scroll horizontal da
+      // grade em 320px; pintar aqui marcava a célula antes de o navegador
+      // decidir. O tap vira toggle no pointerup, com limite de movimento.
+      if (e.pointerType === "touch") {
+        toque.current = { x: e.clientX, y: e.clientY, dia, periodo };
+        return;
+      }
       // sem seleção de texto nem scroll durante o arraste; o click
       // sintético do pointer morre aqui — teclado alterna via onClick
       e.preventDefault();
@@ -322,6 +339,26 @@ export function CampoDisponibilidade({
     p.set = comCelula(p.set, dia, periodo, p.alvo);
     emitir(p.set);
   };
+
+  // tap no mobile: alterna só se o dedo soltou praticamente no mesmo ponto
+  // (deslize = scroll da grade, não pintura)
+  const up =
+    (dia: DiaSemana, periodo: Periodo) =>
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType !== "touch") return;
+      const t = toque.current;
+      toque.current = null;
+      if (!t || t.dia !== dia || t.periodo !== periodo) return;
+      if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8) return;
+      emitir(
+        comCelula(
+          marcadas,
+          dia,
+          periodo,
+          !marcadas.has(chaveCelula(dia, periodo))
+        )
+      );
+    };
 
   // só o click de teclado/AT (detail 0) alterna aqui — o click de pointer
   // (detail ≥1) já foi pintado no pointerdown e voltaria a desfazer a
@@ -444,6 +481,10 @@ export function CampoDisponibilidade({
                     aria-label={`${DIAS_SEMANA_LABELS[d]} ${PERIODO_DE[p]}`}
                     onPointerDown={down(d, p, idx)}
                     onPointerEnter={enter(d, p)}
+                    onPointerUp={up(d, p)}
+                    onPointerCancel={() => {
+                      toque.current = null;
+                    }}
                     onClick={alternar(d, p)}
                     onKeyDown={setas(di, pi)}
                     onFocus={() => setFoco(idx)}

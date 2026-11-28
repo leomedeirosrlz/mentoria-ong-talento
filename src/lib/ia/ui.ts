@@ -839,7 +839,7 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
         melhor,
         alternativas,
         cenarios,
-        caminho,
+        caminho: usaCaminho ? caminho : null,
         plano: plano
           ? {
               id: String(plano.id ?? ""),

@@ -110,7 +110,7 @@ describe("CardPlano: propor o caminho (1126)", () => {
     expect(texto).toContain("Antes de aceitar, confirmem os encontros ou escolham pausar");
     expect(texto).not.toContain("Dá para enviar assim");
     expect(botao(alvo, "Enviar o plano")).toBeTruthy();
-    expect(link(alvo, "Ver o plano na ficha")).toBeTruthy();
+    expect(link(alvo, "Combinar o plano na ficha")).toBeTruthy();
     // detalhe fechado: nada de passo base nem do caminho antes do clique
     expect(texto).not.toContain("Encontro 4");
     expect(texto).not.toContain("Encontro 6");
@@ -151,7 +151,7 @@ describe("CardPlano: propor o caminho (1126)", () => {
     expect(texto).toContain("Antes de enviar, escolham se pausam os encontros ou seguem se encontrando");
     expect(texto).not.toContain("Dá para enviar assim");
     expect(botao(alvo, "Enviar o plano")).toBeUndefined();
-    expect(link(alvo, "Ver o plano na ficha")).toBeTruthy();
+    expect(link(alvo, "Decidir o recesso na ficha")).toBeTruthy();
     desmontar();
   });
 
@@ -204,6 +204,27 @@ describe("CardPlano: propor o caminho (1126)", () => {
     });
     expect(alvo.textContent).toContain("A dupla precisa decidir o recesso");
     expect(alvo.textContent).toContain("O que muda");
+    desmontar();
+  });
+
+  it("dupla em dia com caminho no payload não abre o caminho nem oferece envio", () => {
+    const base = bloco();
+    const { alvo, desmontar } = montar(
+      <CardPlano
+        b={{
+          ...base,
+          em_dia: true,
+          estado: "em_dia",
+          passos: [],
+          data_recuperacao: null,
+          caminho: base.caminho,
+        }}
+      />
+    );
+    const texto = alvo.textContent ?? "";
+    expect(texto).not.toContain("Em dia a partir de");
+    expect(texto).not.toContain("O que muda");
+    expect(botao(alvo, "Enviar o plano")).toBeUndefined();
     desmontar();
   });
 });
