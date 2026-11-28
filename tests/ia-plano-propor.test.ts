@@ -136,11 +136,13 @@ const RPC_ESCRITA = {
 };
 
 // o lado sai das RPCs de identidade (my_profile_id/my_mentorado_id contra
-// mentor_id/mentorado_id da dupla; supervisiona_dupla/has_papel pra equipe)
+// mentor_id/mentorado_id da dupla; my_role prova o papel de mentorado;
+// supervisiona_dupla/has_papel pra equipe)
 const RPC_STAFF = {
   ...RPC_ESCRITA,
   my_profile_id: "p-coord",
   my_mentorado_id: "m-outro",
+  my_role: "coordenacao",
   supervisiona_dupla: false,
   has_papel: true,
 };
@@ -148,6 +150,7 @@ const RPC_MENTOR = {
   ...RPC_ESCRITA,
   my_profile_id: MENTOR_ID,
   my_mentorado_id: "m-outro",
+  my_role: "mentor_dpp",
   supervisiona_dupla: false,
   has_papel: false,
 };
@@ -155,6 +158,7 @@ const RPC_JOVEM = {
   ...RPC_ESCRITA,
   my_profile_id: "p-outro",
   my_mentorado_id: MENTORADO_ID,
+  my_role: "mentorado",
   supervisiona_dupla: false,
   has_papel: false,
 };

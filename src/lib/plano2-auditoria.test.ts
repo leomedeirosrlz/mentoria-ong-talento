@@ -645,6 +645,7 @@ describe("relerPlanoPropostoDeMembro — 'Fulano combinou' (P1-6)", () => {
 
 const AGORA_0245 = new Date("2026-01-12T12:00:00-03:00"); // seg — toDateStr dá 2026-01-12
 const REC_0245 = "ev-recesso-0245";
+const REC_FORA_0245 = "ev-recesso-fora-0245";
 
 // dois devidos + um recesso pendente à frente: a caminhada cobre o 1º em
 // 13/01 (o cursor abre em hoje+1) e o 2º na semana seguinte — alvo > hoje
@@ -658,12 +659,19 @@ const eventos0245: CicloEvento[] = [
     titulo: "Recesso de férias",
   }),
   ev("evento_encerramento", "2026-12-01", { titulo: "Encerramento" }),
+  // depois do encerramento: nunca cruza a janela do plano, que termina no
+  // encerramento — fixture da 0246 pra provar o descarte no escopo/aceite
+  ev("recesso", "2026-12-10", {
+    id: REC_FORA_0245,
+    data_fim: "2026-12-15",
+    titulo: "Recesso fora da janela",
+  }),
 ];
 
-const recessoRow0245 = (usa: boolean): DuplaRecesso => ({
-  id: "rec-row-1",
+const recessoRow0245 = (usa: boolean, evento = REC_0245): DuplaRecesso => ({
+  id: `rec-row-${evento}`,
   dupla_id: "d-1",
-  ciclo_evento_id: REC_0245,
+  ciclo_evento_id: evento,
   usa,
   declarado_por: "m-1",
   declarado_em: "2026-01-05T12:00:00Z",
@@ -808,6 +816,52 @@ describe("combinarPlano — proposta da equipe com suposição (0245)", () => {
     expect(mPlano.rpc).not.toHaveBeenCalled();
     expect(mPlano.enviarEmails).not.toHaveBeenCalled();
   });
+
+  it("0246: suposição de recesso fora da janela é descartada do escopo", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      ctxPlano0245("staff", dupla({ recessos: [] }))
+    );
+    const r = await combinarPlano("d-1", {
+      ritmo: 1,
+      decisoes: [
+        { cicloEventoId: REC_0245, usa: false },
+        { cicloEventoId: REC_FORA_0245, usa: false },
+      ],
+    });
+    expect(r).toMatchObject({ ok: true });
+    const escopo = chamadasRpc0245("plano_propor")[0]
+      .p_escopo as DuplaPlano["escopo"];
+    expect(escopo.decisoes?.recessos).toEqual([
+      { cicloEventoId: REC_0245, usa: false, origem: "proposta" },
+    ]);
+  });
+
+  it("0246: divergência fora da janela não bloqueia nem vira decisão do plano", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      ctxPlano0245(
+        "staff",
+        dupla({
+          recessos: [
+            recessoRow0245(true),
+            recessoRow0245(true, REC_FORA_0245),
+          ],
+        })
+      )
+    );
+    const r = await combinarPlano("d-1", {
+      ritmo: 1,
+      decisoes: [
+        { cicloEventoId: REC_0245, usa: true },
+        { cicloEventoId: REC_FORA_0245, usa: false },
+      ],
+    });
+    expect(r).toMatchObject({ ok: true });
+    const escopo = chamadasRpc0245("plano_propor")[0]
+      .p_escopo as DuplaPlano["escopo"];
+    expect(escopo.decisoes?.recessos).toEqual([
+      { cicloEventoId: REC_0245, usa: true, origem: "dupla" },
+    ]);
+  });
 });
 
 describe("combinarPlano — proposta da dupla (0245)", () => {
@@ -913,7 +967,12 @@ describe("responderPlanoComRecesso — aceite confirma a suposição (0245)", ()
   afterEach(() => vi.useRealTimers());
 
   it("decisão que não muda data: aceite puro — p_decisoes viaja, nada de declarar/substituir", async () => {
-    const decisoes = [{ cicloEventoId: REC_0245, usa: true }];
+    const decisoes = [
+      { cicloEventoId: REC_0245, usa: true },
+      // 0246: entrada fora da janela é descartada antes da simulação e do
+      // p_decisoes — não vira efeito colateral do aceite
+      { cicloEventoId: REC_FORA_0245, usa: false },
+    ];
     // escopo gravado = a mesma simulação que a action refaz → mesmaDatas
     const sim = montarPlanoEmDia({
       dupla: comDecisoesRecesso(dupla({ recessos: [] }), decisoes),
@@ -1017,6 +1076,33 @@ describe("responderPlanoComRecesso — aceite confirma a suposição (0245)", ()
     );
     expect(iDecl).toBeGreaterThanOrEqual(0);
     expect(iDecl).toBeLessThan(iSub);
+  });
+
+  it("0246: aceite só com decisão fora da janela não envia p_decisoes", async () => {
+    const planoVivo = planoVivo0245("pl-1", {
+      numeros: [1],
+      ritmo: 1,
+      janela: { inicio: "2026-01-12", fim: "2026-12-01" },
+      passos: [{ numero: 1, data: "2026-01-13", acao: "agendar" }],
+    });
+    mPlano.contextoPlano.mockResolvedValue(
+      ctxPlano0245(
+        "mentor",
+        dupla({ recessos: [], planos: [planoVivo] })
+      )
+    );
+    const r = await responderPlanoComRecesso(
+      "pl-1",
+      "aceitar",
+      [{ cicloEventoId: REC_FORA_0245, usa: false }],
+      "d-1"
+    );
+    expect(r).toMatchObject({ ok: true });
+    expect(chamadasRpc0245("declarar_recesso")).toHaveLength(0);
+    expect(chamadasRpc0245("plano_substituir")).toHaveLength(0);
+    const resp = chamadasRpc0245("plano_responder");
+    expect(resp).toHaveLength(1);
+    expect("p_decisoes" in resp[0]).toBe(false);
   });
 
   it("contestar nunca declara recesso — nem via p_decisoes", async () => {

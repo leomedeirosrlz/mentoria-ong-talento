@@ -89,16 +89,17 @@ export async function contextoPlanoCom(
 
   // o papel real é o do CHAMADOR — as RPCs leem o JWT da sessão, nunca o
   // client de serviço
-  const [pid, mid, sup, coord] = await Promise.all([
+  const [pid, mid, role, sup, coord] = await Promise.all([
     supabase.rpc("my_profile_id"),
     supabase.rpc("my_mentorado_id"),
+    supabase.rpc("my_role"),
     supabase.rpc("supervisiona_dupla", { p_dupla: duplaId }),
     supabase.rpc("has_papel", { p_papel: "coordenacao" }),
   ]);
   const lado: LadoPlano | null =
     pid.data === dupla.mentor_id
       ? "mentor"
-      : mid.data === dupla.mentorado_id
+      : role.data === "mentorado" && mid.data === dupla.mentorado_id
         ? "mentorado"
         : sup.data === true || coord.data === true
           ? "staff"

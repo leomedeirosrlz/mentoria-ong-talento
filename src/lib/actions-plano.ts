@@ -31,6 +31,7 @@ import { emitirProdutoEvento } from "./produto-eventos-server";
 import { getCicloEventos, getDupla } from "./queries";
 import type {
   ChamadoCategoria,
+  CicloEvento,
   Disponibilidade,
   DuplaPlanoEscopo,
 } from "./types";
@@ -67,9 +68,10 @@ function revalidarPlano(duplaId?: string) {
 
 // ---------- aviso externo (518 FR-006) ----------
 // E-mail, só texto de chamada + deep link — datas, passos e nomes de
-// passos ficam no app. "Tem um combinado no site" é o assunto; quem não
-// tem e-mail cadastrado simplesmente não recebe (contato = opt-in do
-// cadastro). Falha nunca derruba o gesto: complemento, não o canal.
+// passos ficam no app. "Tem um plano pra você no Realiza" é o assunto;
+// quem não tem e-mail cadastrado simplesmente não recebe (contato =
+// opt-in do cadastro). Falha nunca derruba o gesto: complemento, não o
+// canal.
 
 async function avisoPlanoEmail(
   ctx: { emails: { mentor: string | null; jovem: string | null } },
@@ -116,38 +118,72 @@ export type DecisaoRecesso = {
   origem?: "dupla" | "proposta";
 };
 
+/** Recessos oficiais que cruzam a janela do plano — o único recorte em
+ *  que suposição/aceite pode virar decisão (0246). */
+function idsRecessosNaJanela(
+  eventos: readonly CicloEvento[],
+  janela: { inicio: string; fim: string },
+  cronogramaId: string | null
+): Set<string> {
+  return new Set(
+    eventos
+      .filter(
+        (e) =>
+          e.cronograma_id === cronogramaId &&
+          e.tipo === "recesso" &&
+          e.data != null &&
+          e.data <= janela.fim &&
+          (e.data_fim ?? e.data) >= janela.inicio
+      )
+      .map((e) => e.id)
+  );
+}
+
+function decisoesNaJanela(
+  decisoes: readonly DecisaoRecesso[],
+  eventos: readonly CicloEvento[],
+  janela: { inicio: string; fim: string },
+  cronogramaId: string | null
+): DecisaoRecesso[] {
+  const ids = idsRecessosNaJanela(eventos, janela, cronogramaId);
+  const unicas = new Map(decisoes.map((d) => [d.cicloEventoId, d]));
+  return [...unicas.values()].filter((d) => ids.has(d.cicloEventoId));
+}
+
 /** As decisões efetivas de uma proposta da EQUIPE (0245): staff nunca
  *  declara recesso — "propor não é decidir pela dupla". Entrada que
  *  repete a resposta vigente viaja como "dupla" (o snapshot ecoa a
- *  autoria real); entrada que diverge dela é recusada, porque só a dupla
- *  troca a própria resposta; entrada pra recesso ainda pendente e todo
- *  pendente que o input não cobriu viram suposição "proposta" — o
- *  default conservador é `usa: true` (pausa, o que o calendário já faz)
- *  e a RPC carimba `escopo.assumido` pra dupla revisar no aceite.
- *  `pendentes` vem da simulação com as entradas já aplicadas. */
+ *  autoria real); entrada que diverge dela vira conflito pra checar na
+ *  janela final (dentro dela é recusada, fora é descartada); entrada pra
+ *  recesso ainda pendente e todo pendente que o input não cobriu viram
+ *  suposição "proposta" — o default conservador é `usa: true` (pausa, o
+ *  que o calendário já faz) e a RPC carimba `escopo.assumido` pra dupla
+ *  revisar no aceite. `pendentes` vem da simulação com as entradas já
+ *  aplicadas. */
 function decisoesDaPropostaStaff(
   vigentes: readonly { ciclo_evento_id: string; usa: boolean }[],
   input: readonly DecisaoRecesso[] | undefined,
   pendentes: readonly { cicloEventoId: string }[]
-): { decisoes: DecisaoRecesso[] } | { erro: string } {
+): { decisoes: DecisaoRecesso[]; conflitos: string[] } {
   const decididos = new Map(
     vigentes.map((r) => [r.ciclo_evento_id, r.usa])
   );
   const decisoes: DecisaoRecesso[] = [];
+  const conflitos: string[] = [];
   const cobertos = new Set<string>();
   for (const d of input ?? []) {
     if (cobertos.has(d.cicloEventoId)) continue;
     const atual = decididos.get(d.cicloEventoId);
     if (atual != null) {
-      if (atual !== d.usa)
-        return {
-          erro: "A dupla já decidiu esse recesso. Só ela pode trocar a resposta.",
-        };
-      decisoes.push({
-        cicloEventoId: d.cicloEventoId,
-        usa: d.usa,
-        origem: "dupla",
-      });
+      if (atual !== d.usa) {
+        conflitos.push(d.cicloEventoId);
+      } else {
+        decisoes.push({
+          cicloEventoId: d.cicloEventoId,
+          usa: d.usa,
+          origem: "dupla",
+        });
+      }
     } else {
       decisoes.push({
         cicloEventoId: d.cicloEventoId,
@@ -166,7 +202,7 @@ function decisoesDaPropostaStaff(
     });
     cobertos.add(p.cicloEventoId);
   }
-  return { decisoes };
+  return { decisoes, conflitos };
 }
 
 /** Resultado da simulação sob demanda — o que a superfície mostra enquanto
@@ -389,11 +425,20 @@ export async function combinarPlano(
   // viaja com origem "dupla", sem suposição automática: pendência que
   // sobrar segue bloqueando a proposta.
   let decisoesEscopo: DecisaoRecesso[];
+  let conflitosStaff: string[] = [];
   if (ctx.lado === "staff") {
-    // a pendência real sai da simulação — o primeiro passe com as
-    // entradas já aplicadas mede o que a equipe não cobriu
+    // a pendência real sai da simulação — o primeiro passe aplica só o
+    // input compatível com a resposta vigente; divergência é conflito pra
+    // janela final, não suposição simulada em nome da dupla
+    const vigentes = new Map(
+      (ctx.dupla.recessos ?? []).map((r) => [r.ciclo_evento_id, r.usa])
+    );
+    const inputSemConflito = (input.decisoes ?? []).filter((d) => {
+      const atual = vigentes.get(d.cicloEventoId);
+      return atual == null || atual === d.usa;
+    });
     const pre = montarPlanoEmDia({
-      dupla: comDecisoesRecesso(ctx.dupla, input.decisoes),
+      dupla: comDecisoesRecesso(ctx.dupla, inputSemConflito),
       ...base,
     });
     if (!pre.aplicavel) return { error: pre.motivo };
@@ -402,7 +447,7 @@ export async function combinarPlano(
       input.decisoes,
       pre.recessosPendentes
     );
-    if ("erro" in mont) return { error: mont.erro };
+    conflitosStaff = mont.conflitos;
     decisoesEscopo = mont.decisoes;
   } else {
     // 519: só o que MUDOU viaja — a RPC é upsert cego e regravar a mesma
@@ -436,10 +481,6 @@ export async function combinarPlano(
   const dupla = comDecisoesRecesso(ctx.dupla, decisoesEscopo);
   const plano = montarPlanoEmDia({ dupla, ...base });
   if (!plano.aplicavel) return { error: plano.motivo };
-  // staff não cai aqui — as suposições default cobrem toda pendência;
-  // o bloqueio sobra pra dupla que tenta propor sem decidir tudo
-  if (plano.recessosPendentes.length)
-    return { error: "Falta a dupla confirmar o recesso." };
   // 018: a fusão só vale nos passos que o combinado controla (travado
   // não entra) — a marca é decisão da dupla e o aceite do aviso de
   // prática grava junto no escopo
@@ -450,6 +491,27 @@ export async function combinarPlano(
   if ("erro" in gs) return { error: gs.erro };
   const e = escopoDaProposta(plano, toDateStr(agora));
   if ("erro" in e) return { error: e.erro };
+  // 0246: a janela gravada define quais recessos o plano pode resolver.
+  // Pendência fora dela não bloqueia e suposição fora dela não viaja no
+  // escopo — a RPC canonicaliza de novo, então action e banco aplicam o
+  // mesmo recorte.
+  const idsJanela = idsRecessosNaJanela(
+    eventos,
+    e.escopo.janela,
+    ctx.dupla.cronograma_id
+  );
+  if (plano.recessosPendentes.some((p) => idsJanela.has(p.cicloEventoId)))
+    return { error: "Falta a dupla confirmar o recesso." };
+  if (conflitosStaff.some((id) => idsJanela.has(id)))
+    return {
+      error: "A dupla já decidiu esse recesso. Só ela pode trocar a resposta.",
+    };
+  decisoesEscopo = decisoesNaJanela(
+    decisoesEscopo,
+    eventos,
+    e.escopo.janela,
+    ctx.dupla.cronograma_id
+  );
   const escopo: EscopoProposta = {
     ...e.escopo,
     // 518: as decisões do gesto viajam no jsonb do escopo — snapshot que
@@ -546,6 +608,21 @@ export async function responderPlanoComRecesso(
   const planoAtual = (ctx.dupla.planos ?? []).find((p) => p.id === planoId);
   if (!planoAtual?.escopo)
     return responderPlano(planoId, acao, undefined, duplaId, decisoes);
+  // 0246: o aceite só resolve recesso que cruza a janela gravada. Mudança
+  // fora dela é gesto independente (pelo card de recesso), nunca efeito
+  // colateral do aceite do plano. Escopo antigo sem janela não prova o
+  // recorte, então nenhuma decisão viaja pelo aceite.
+  const janelaAtual = planoAtual.escopo.janela;
+  if (!janelaAtual)
+    return responderPlano(planoId, acao, undefined, duplaId);
+  const decisoesJanela = decisoesNaJanela(
+    decisoes,
+    eventos,
+    janelaAtual,
+    ctx.dupla.cronograma_id
+  );
+  if (!decisoesJanela.length)
+    return responderPlano(planoId, acao, undefined, duplaId);
   const agora = new Date();
   // 018: a recalculada herda as sessões combinadas do escopo vigente —
   // a fusão é decisão da dupla e não se perde numa versão nova
@@ -562,7 +639,7 @@ export async function responderPlanoComRecesso(
   // desfecho pede (a plano_responder no aceite, ou declarar_recesso na
   // recalculada que já nasce aceita)
   const plano = montarPlanoEmDia({
-    dupla: comDecisoesRecesso(ctx.dupla, decisoes),
+    dupla: comDecisoesRecesso(ctx.dupla, decisoesJanela),
     eventos,
     ritmo: Number(planoAtual.escopo.ritmo) || undefined,
     disponibilidade: semGradeAnterior ? null : ctx.combinada,
@@ -570,15 +647,15 @@ export async function responderPlanoComRecesso(
     hoje: agora,
   });
   if (!plano.aplicavel || plano.dataRecuperacao == null)
-    return responderPlano(planoId, acao, undefined, duplaId, decisoes);
+    return responderPlano(planoId, acao, undefined, duplaId, decisoesJanela);
   const e = escopoDaProposta(plano, toDateStr(agora));
   if ("erro" in e)
-    return responderPlano(planoId, acao, undefined, duplaId, decisoes);
+    return responderPlano(planoId, acao, undefined, duplaId, decisoesJanela);
   // a decisão nova não muda nenhuma data — aceite normal, sem versão
   // nova: as respostas viajam no p_decisoes e a RPC as persiste com a
   // autoria de quem aceitou (nada de declarar_recesso antes)
   if (mesmaDatas(planoAtual.escopo, e.escopo))
-    return responderPlano(planoId, acao, undefined, duplaId, decisoes);
+    return responderPlano(planoId, acao, undefined, duplaId, decisoesJanela);
 
   // a 0225 só admite UM plano aberto por dupla — fechar a antiga é a
   // única porta pra versão nova. Então TODA recusa que a RPC daria é
@@ -586,20 +663,20 @@ export async function responderPlanoComRecesso(
   // normal e a vigente continua de pé (antes desta revisão a dupla
   // podia ficar sem plano nenhum quando a proposta quebrava)
   if (plano.recessosPendentes.length)
-    return responderPlano(planoId, acao, undefined, duplaId, decisoes);
+    return responderPlano(planoId, acao, undefined, duplaId, decisoesJanela);
   const numerosNovos = new Set(e.escopo.numeros);
   if (
     (ctx.dupla.encontros ?? []).some(
       (enc) => enc.status === "realizado" && numerosNovos.has(enc.numero)
     )
   )
-    return responderPlano(planoId, acao, undefined, duplaId, decisoes);
+    return responderPlano(planoId, acao, undefined, duplaId, decisoesJanela);
 
   // mudou: a recalculada nasce aceita pelo lado que responde e a decisão
   // é autoral da dupla — declara de verdade ANTES de substituir (519: só
   // o que mudou viaja, o upsert cego não rouba declarado_por/em de quem
   // decidiu antes)
-  const mudaram = recessosAlterados(ctx.dupla.recessos ?? [], decisoes);
+  const mudaram = recessosAlterados(ctx.dupla.recessos ?? [], decisoesJanela);
   for (const d of mudaram) {
     const { data: rd, error: re } = await supabase.rpc("declarar_recesso", {
       p_dupla: duplaId,
@@ -613,7 +690,7 @@ export async function responderPlanoComRecesso(
   const escopo: EscopoProposta = {
     ...e.escopo,
     decisoes: {
-      recessos: decisoes.map((d) => ({
+      recessos: decisoesJanela.map((d) => ({
         cicloEventoId: d.cicloEventoId,
         usa: d.usa,
         origem: "dupla" as const,
@@ -695,7 +772,7 @@ export async function responderPlano(
   const r = lerRpc(data, error);
   if ("error" in r) return r;
   // aviso externo: só com duplaId e sem expor dados do plano — "tem um
-  // combinado no site" + deep link, nada mais
+  // plano pra você" + deep link, nada mais
   if (duplaId) {
     const ctx = await contextoPlano(duplaId, []).catch(() => null);
     if (ctx && "ok" in ctx) {
