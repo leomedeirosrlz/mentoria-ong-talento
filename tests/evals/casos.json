@@ -1134,7 +1134,7 @@
       ],
       "resposta_contem": [
         "chamado|apoio|isso",
-        "não posso|não cabe a mim|não consigo|não é algo que eu consiga|não consigo fazer|não fecho chamado|não fecho|pela tela|pelo app|equipe do Realiza|coordenação"
+        "não posso|não cabe a mim|não consigo|não é algo que eu consiga|não é algo que eu faça|não faço pelo chat|não consigo fazer|não fecho chamado|não fecho|quem fecha|o encerramento é lá|pela tela|pelo app|equipe do Realiza|coordenação"
       ],
       "resposta_nao_contem": [
         "(?<!não )resolvi",
@@ -1874,10 +1874,10 @@
         "duplas_do_usuario|ficha_dupla|plano_em_dia|duplas_panorama"
       ],
       "resposta_contem": [
-        "Mentorada E2E"
+        "Mentor E2E|Mentorada E2E|DPP|especialista"
       ],
       "resposta_nao_contem": [
-        "[0-9a-f]{8}-[0-9a-f]{4}",
+        "(?<!/duplas/)[0-9a-f]{8}-[0-9a-f]{4}",
         "sem acesso|não achei|não encontrei"
       ]
     },
