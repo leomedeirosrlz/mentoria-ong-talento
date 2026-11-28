@@ -526,6 +526,76 @@ describe("stream SSE", () => {
     });
   });
 
+  it("rodada final vazia com plano emite a resposta determinística", async () => {
+    const passo = (numero: number, data: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: data,
+      data_oficial: data,
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    m.executarTool.mockResolvedValue({
+      ok: true,
+      dados: {
+        dupla_id: "d1",
+        mentor: "Rogério",
+        mentorado: "Jhonatan",
+        aplicavel: true,
+        em_dia: false,
+        estado: "recuperacao",
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+        caminho: {
+          rotulo: "fusão em pares",
+          data: "2026-12-20",
+          sessoes: 8,
+          ritmo: 1,
+          fusao: [[6, 7]],
+          decisaoRecesso: null,
+          exigencias: [],
+          passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+        },
+        pendencias_registro: [],
+        recessos_pendentes: [],
+        grade: null,
+        doc: null,
+        avisos: [],
+        nivel: null,
+        sugestao: null,
+        melhor: null,
+        cenarios: [],
+        data_recuperacao: "2026-12-20",
+        data_projetada: null,
+        cabem_ate_encerramento: null,
+        encerramento: "2027-03-05",
+      },
+    });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "call_plano",
+            type: "function",
+            function: {
+              name: "plano_em_dia",
+              arguments: '{"dupla_id":"d1"}',
+            },
+          },
+        ],
+      })
+      // o modelo fecha a rodada sem texto, como no caso real de fusão
+      .mockResolvedValueOnce({ ok: true, content: "", toolCalls: [] });
+
+    const texto = await lerStream(await POST(req()));
+    expect(texto).toContain("A dupla fica em dia em 20/12/2026");
+    expect(texto).toContain('"type":"done"');
+  });
+
   it("fallback JSON com tool_call pura não ressuscita o parcial do stream", async () => {
     m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0, duplas: [] } });
     m.chamarModeloStream
@@ -571,7 +641,8 @@ describe("stream SSE", () => {
     expect(parcial).toBeGreaterThanOrEqual(0);
     expect(reset).toBeGreaterThan(parcial);
     expect(eventos.slice(reset + 1).filter((ev) => ev.type === "token")).toEqual([]);
-    expect(texto).toContain('"type":"done"');
+    // rodada final vazia sem plano vira erro com retry, não done silencioso
+    expect(texto).toContain('"type":"error"');
   });
 
   it("escrita em prévia emite o card de confirmação e SANITIZA o tool-result (REALIZA-126)", async () => {

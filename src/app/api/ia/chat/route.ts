@@ -573,8 +573,24 @@ export async function POST(req: Request) {
         if (!calls.length) {
           if (!textoRodada) {
             // a rodada seguinte não produziu resposta: só agora o
-            // preâmbulo retido deixa de ser redundante e pode aparecer
+            // preâmbulo retido deixa de ser redundante e pode aparecer.
+            // Sem preâmbulo e com plano na mesa, a resposta determinística
+            // evita a bolha vazia (o modelo às vezes fecha sem texto após
+            // gastar o orçamento em reasoning).
+            const tinhaPreambulo = preambuloPendente != null;
             await liberarPreambuloPendente();
+            if (!tinhaPreambulo && planos.length > 0) {
+              const ultimo = planos[planos.length - 1];
+              const det = respostaDeterministica({
+                ...ultimo,
+                payloads: [...planos, ...resultadosTool],
+              });
+              if (det) send({ type: "token", c: det });
+              else sendErro(MSG_FALHA);
+            } else if (!tinhaPreambulo) {
+              sendErro(MSG_FALHA);
+            }
+            if (erroEmitido) break;
           } else {
             // mesmo truncado passa pelo guarda quando há plano: parcial
             // sem validação nunca vaza com data inventada
