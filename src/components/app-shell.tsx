@@ -426,8 +426,8 @@ export function AppShell({
                 >
                   <Avatar nome={me.nome} src={avatarUrl} fallbackSrc={gravatarUrl} size={32} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{me.nome}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{papelLabel(me.role)}</span>
+                    <span className="block truncate text-sm font-medium" title={me.nome}>{me.nome}</span>
+                    <span className="block truncate text-xs text-muted-foreground" title={papelLabel(me.role)}>{papelLabel(me.role)}</span>
                   </span>
                 </Link>
                 <SignOutButton
