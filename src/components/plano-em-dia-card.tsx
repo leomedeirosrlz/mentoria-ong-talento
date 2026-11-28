@@ -11,6 +11,7 @@ import { formatDate, formatDateTime } from "@/lib/ciclo";
 import { META_PASSOS_PLANO } from "@/lib/plano-em-dia.data";
 import {
   rotuloRitmo,
+  type PassoPlano,
   type PlanoEmDia,
 } from "@/lib/plano-em-dia";
 import { rotuloSessao, sessoesDoEscopo } from "@/lib/plano-combinado";
@@ -104,6 +105,9 @@ export function PlanoEmDiaCard({
     sessoes: number;
     decisaoRecesso: "pausa" | "segue" | null;
     fusao: number[][];
+    /** Passos completos do caminho de menor fricção — a lista e os
+     *  quadrados mostram exatamente o que a proposta envia. */
+    passos?: PassoPlano[];
   } | null;
 }) {
   const conversa = plano.estado === "conversa";
@@ -115,7 +119,10 @@ export function PlanoEmDiaCard({
   // do lado do mentor
   const lado: LadoPlano = souMentor ? "mentor" : "staff";
   const podeChamar = (souMentor || souStaff) && dupla.status === "ativa";
-  const agendaveis = plano.passos.filter((p) => p.acao !== "travado");
+  // o caminho de menor fricção é a proposta que a superfície envia — a
+  // lista e a régua não podem mostrar a simulação base quando ela diverge
+  const passosPlano = melhor?.passos?.length ? melhor.passos : plano.passos;
+  const agendaveis = passosPlano.filter((p) => p.acao !== "travado");
 
   // a régua inteira da trilha: feito, com data, no plano, fora do limite
   // ou quieto na data oficial — o progresso que o combinado promete
@@ -131,11 +138,11 @@ export function PlanoEmDiaCard({
       )
       .map((e) => e.numero)
   );
-  const passoPorNumero = new Map(plano.passos.map((p) => [p.numero, p]));
+  const passoPorNumero = new Map(passosPlano.map((p) => [p.numero, p]));
   // 018: a marca de sessão combinada vira o rótulo da linha — a projeção
   // mostra a decisão do mesmo jeito que o combinado lê depois
   const sessaoTxt = new Map<number, string>();
-  for (const nums of sessoesDoEscopo(plano.passos).values())
+  for (const nums of sessoesDoEscopo(passosPlano).values())
     for (const n of nums) sessaoTxt.set(n, rotuloSessao(n, nums));
   const quadrados = Array.from({ length: TOTAL_TRILHA }, (_, i) => {
     const numero = i + 1;
@@ -176,9 +183,9 @@ export function PlanoEmDiaCard({
               viavel ? (
                 <PillPlano tom="atencao">
                   {viavel.decisaoRecesso === "segue"
-                    ? "Seguindo no recesso"
+                    ? "Encontros no recesso"
                     : viavel.fusao.length > 0
-                      ? "Com fusão"
+                      ? "Com encontros juntos"
                       : "Com ajuste"}
                 </PillPlano>
               ) : (
@@ -215,7 +222,7 @@ export function PlanoEmDiaCard({
             <p className="mt-1 text-sm tabular-nums text-muted-foreground">
               Sem mudança, só em {formatDate(plano.dataProjetada)}
               {plano.cabemAteEncerramento
-                ? ` — cabem ${plano.cabemAteEncerramento.cabem} dos ${plano.cabemAteEncerramento.faltam} encontros`
+                ? `; cabem ${plano.cabemAteEncerramento.cabem} dos ${plano.cabemAteEncerramento.faltam} encontros`
                 : ""}
               .
             </p>
@@ -299,11 +306,11 @@ export function PlanoEmDiaCard({
             ? plano.recessosPendentes.length === 1
               ? "Falta a decisão do recesso pra fechar a proposta."
               : `Faltam ${plano.recessosPendentes.length} decisões de recesso pra fechar a proposta.`
-            : `${plano.recessosPendentes.length === 1 ? "Falta a dupla decidir o recesso." : `Falta a dupla decidir ${plano.recessosPendentes.length} recessos.`} Dá para enviar assim: a proposta considera pausa ${
+            : `${plano.recessosPendentes.length === 1 ? "Falta a dupla decidir o recesso." : `Falta a dupla decidir ${plano.recessosPendentes.length} recessos.`} Este plano foi montado prevendo pausa ${
                 plano.recessosPendentes.length === 1
                   ? "no recesso"
                   : "nos recessos"
-              }, e a dupla confirma ou troca no aceite.`}
+              }. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.`}
         </p>
       )}
 
@@ -387,7 +394,7 @@ export function PlanoEmDiaCard({
 
       {!planoVivo && (
         <ol className="mt-4 space-y-3">
-          {plano.passos.map((p) => (
+          {passosPlano.map((p) => (
             <li key={p.numero} className="flex items-center gap-3">
               <span
                 aria-hidden

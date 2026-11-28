@@ -529,6 +529,43 @@ describe("uiDaTool — plano_em_dia (026/FR-004)", () => {
     expect(b.nivel).toBeNull();
   });
 
+  it("caminho substitui a base em qualquer estado, não só conversa", () => {
+    const passo = (numero: number, dia: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: dia,
+      data_oficial: "2026-12-01",
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      estado: "recuperacao",
+      nivel: "semana_dupla",
+      ritmo: 2,
+      data_recuperacao: "2027-02-10",
+      passos: [passo(5, "2027-02-01")],
+      caminho: {
+        rotulo: "fusão em pares",
+        data: "2026-12-20",
+        sessoes: 4,
+        ritmo: 1,
+        fusao: [[6, 7]],
+        decisaoRecesso: null,
+        exigencias: [],
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+      },
+    }) as UiPlano;
+    expect(b.estado).toBe("recuperacao");
+    expect(b.data_recuperacao).toBe("2026-12-20");
+    expect(b.ritmo).toBe(1);
+    expect(b.passos.map((p) => p.numero)).toEqual([6, 7]);
+    expect(b.nivel).toBeNull();
+  });
+
   it("sem matriz no payload, melhor fica null (retrocompatível)", () => {
     const b = uiDaTool("plano_em_dia", payload) as UiPlano;
     expect(b.melhor).toBeNull();

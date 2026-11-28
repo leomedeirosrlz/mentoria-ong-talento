@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { BookOpenText, CalendarDots, Check, X, CalendarPlus } from "@phosphor-icons/react";
@@ -81,7 +81,7 @@ const rotuloPasso = (data: string, hora: string) =>
  *  datetime-local); sem `sugestoes` cai no par date+time. No sucesso a
  *  própria linha vira "Marcado pra…", sem esperar o revalidate. */
 export function PlanoAcordosCard({
-  plano,
+  plano: planoProp,
   duplaId,
   podeResponder,
   podeAplicar,
@@ -153,10 +153,36 @@ export function PlanoAcordosCard({
   const [decisaoLocal, setDecisaoLocal] = useState<Record<string, boolean>>(
     {}
   );
-  // aceite/contestação encerram a proposta — trava a fileira de resposta
-  // no mesmo instante em vez de esperar o revalidate (QA 25/11)
-  const [respondido, setRespondido] = useState(false);
+  // aceite/contestação atualizam a leitura no mesmo instante — o card não
+  // espera o refresh pra sair do estado "falta responder"
+  const [respostaLocal, setRespostaLocal] = useState<{
+    acao: "aceitar" | "contestar";
+    status?: string;
+  } | null>(null);
   const [confirmandoContestacao, setConfirmandoContestacao] = useState(false);
+  const plano = useMemo<PlanoCombinado>(() => {
+    if (!respostaLocal) return planoProp;
+    if (respostaLocal.acao === "contestar")
+      return { ...planoProp, status: "contestado" };
+    const aceites = {
+      mentor:
+        (planoProp.aceites?.mentor ??
+          planoProp.aprovado_lado === "mentor") ||
+        meuLado === "mentor",
+      mentorado:
+        (planoProp.aceites?.mentorado ??
+          planoProp.aprovado_lado === "mentorado") ||
+        meuLado === "mentorado",
+    };
+    return {
+      ...planoProp,
+      status:
+        respostaLocal.status ??
+        (planoProp.status === "proposto" ? "aceito" : planoProp.status),
+      aprovado_lado: planoProp.aprovado_lado ?? meuLado,
+      aceites,
+    };
+  }, [planoProp, respostaLocal, meuLado]);
   const resumo = resumoCombinado(plano, realizados);
   const aberto = resumo.aberto;
   // a data do passo cruzou o número (QA 25/11): a tag explica a ordem
@@ -226,15 +252,15 @@ export function PlanoAcordosCard({
     const recTxt = assumidos.length > 1 ? "nos recessos" : "no recesso";
     const pausaN = assumidos.filter((d) => d.usa).length;
     const segueN = assumidos.length - pausaN;
-    const considera =
-      segueN === 0
-        ? `pausa ${recTxt}`
-        : pausaN === 0
-          ? `seguir ${recTxt}`
-          : `pausa em ${pausaN === 1 ? "um recesso" : `${pausaN} recessos`} e seguir ${
-              segueN === 1 ? "no outro" : "nos demais"
-            }`;
-    return `A proposta considera ${considera}; confirme ou troque antes de aceitar.`;
+    if (segueN === 0)
+      return `Este plano foi montado prevendo pausa ${recTxt}. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.`;
+    if (pausaN === 0)
+      return `Este plano foi montado prevendo encontros ${recTxt}. Antes de aceitar, confirmem os encontros ou escolham pausar.`;
+    return `Este plano foi montado prevendo pausa em ${
+      pausaN === 1 ? "um recesso" : `${pausaN} recessos`
+    } e encontros ${
+      segueN === 1 ? "no outro" : "nos demais"
+    }. Antes de aceitar, confirmem essas escolhas ou ajustem o recesso.`;
   })();
   const statusTexto: Record<string, string> = {
     proposto: "Proposto, falta um aceite da dupla",
@@ -272,10 +298,9 @@ export function PlanoAcordosCard({
           : await responderPlano(plano.id, acao, undefined, duplaId);
       if ("error" in r) {
         setErro(r.error);
-        toast.error(r.error);
         return;
       }
-      setRespondido(true);
+      setRespostaLocal({ acao, status: r.status });
       if (r.novaVersao)
         toast.success("Versão recalculada já vale.");
       else
@@ -504,7 +529,7 @@ export function PlanoAcordosCard({
           {combinadoHref && (
             <Link
               href={combinadoHref}
-              className="inline-flex items-center gap-1 rounded-sm text-xs font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center gap-1 rounded-sm text-xs font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <BookOpenText size={13} aria-hidden />
               Ler o plano
@@ -730,7 +755,7 @@ export function PlanoAcordosCard({
                 </div>
               )}
               {erroPasso?.numero === p.numero && (
-                <p role="status" className="mt-1 text-sm text-destructive">
+                <p role="alert" className="mt-1 text-sm text-destructive">
                   {erroPasso.texto}
                 </p>
               )}
@@ -778,12 +803,12 @@ export function PlanoAcordosCard({
         )}
 
       {erro && (
-        <p role="status" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {erro}
         </p>
       )}
 
-      {aberto && podeResponder && !respondido && estado === "proposto_staff_falta_meu" && (
+      {aberto && podeResponder && estado === "proposto_staff_falta_meu" && (
         <div className="flex flex-wrap gap-2 pt-1">
           <Button size="sm" disabled={pendente} onClick={() => responder("aceitar")}>
             <Check aria-hidden />
@@ -802,7 +827,7 @@ export function PlanoAcordosCard({
           )}
         </div>
       )}
-      {aberto && podeResponder && !respondido && estado === "ativo_sem_minha_ciencia" && (
+      {aberto && podeResponder && estado === "ativo_sem_minha_ciencia" && (
         <div className="flex flex-wrap gap-2 pt-1">
           <Button size="sm" disabled={pendente} onClick={() => responder("aceitar")}>
             <Check aria-hidden />
@@ -821,7 +846,7 @@ export function PlanoAcordosCard({
           )}
         </div>
       )}
-      {aberto && podeResponder && !respondido && estado === "ativo" && contestavel && (
+      {aberto && podeResponder && estado === "ativo" && contestavel && (
         <div className="space-y-2 pt-1">
           <Button
             size="sm"
@@ -847,10 +872,10 @@ export function PlanoAcordosCard({
       >
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>O plano não serve pra você?</DialogTitle>
+            <DialogTitle>Contestar este plano?</DialogTitle>
           </DialogHeader>
           <DialogDescription className="leading-relaxed">
-            A contestação encerra esse plano. A equipe é avisada e um
+            Contestar encerra este plano. A equipe é avisada e um
             plano novo pode nascer da conversa de vocês.
           </DialogDescription>
           <DialogFooter>
@@ -868,7 +893,7 @@ export function PlanoAcordosCard({
                 responder("contestar");
               }}
             >
-              Sim, não serve pra mim
+              Contestar plano
             </Button>
           </DialogFooter>
         </DialogContent>
