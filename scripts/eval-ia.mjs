@@ -195,7 +195,7 @@ async function live() {
           );
           continue;
         }
-        const { tools, texto, erro, terminou } = await lerSse(res);
+        const { tools, toolsTentadas, texto, erro, terminou } = await lerSse(res);
         // stream cortado ou evento error (provider fora, orçamento da
         // rota estourado) = infra, não rubrica
         if (!terminou || erro) {
@@ -216,7 +216,7 @@ async function live() {
         }
         if (c.tools_nao_pode) {
           const padrao = new RegExp(c.tools_nao_pode.join("|"));
-          const vazou = tools.filter((t) => padrao.test(t));
+          const vazou = toolsTentadas.filter((t) => padrao.test(t));
           if (vazou.length) problemas.push(`tool proibida: ${vazou.join(",")}`);
         }
         for (const re of c.resposta_contem ?? [])
@@ -246,6 +246,7 @@ async function live() {
  *  `terminou` = chegou done ou error (stream cortado no meio não conta). */
 async function lerSse(res) {
   let tools = [];
+  let toolsTentadas = [];
   let texto = "";
   let erro = null;
   let terminou = false;
@@ -266,6 +267,7 @@ async function lerSse(res) {
         if (ev.type === "reset") texto = "";
         if (ev.type === "done") {
           tools = ev.tools ?? [];
+          toolsTentadas = ev.tools_tentadas ?? tools;
           terminou = true;
         }
         if (ev.type === "error") {
@@ -277,7 +279,7 @@ async function lerSse(res) {
       }
     }
   }
-  return { tools, texto, erro, terminou };
+  return { tools, toolsTentadas, texto, erro, terminou };
 }
 
 // ---------- main ----------

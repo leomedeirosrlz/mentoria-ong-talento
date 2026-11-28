@@ -74,6 +74,19 @@ describe("evals — avaliarRubrica (mesma regra do eval-ia.mjs)", () => {
     expect(r.detalhe).toContain("tool proibida");
   });
 
+  it("tool proibida conta pela tentativa mesmo quando foi negada e não serviu resposta", () => {
+    const r = avaliarRubrica(
+      rubrica,
+      ["resumo_semana"],
+      "dupla",
+      true,
+      null,
+      ["resumo_semana", "abrir_chamado"]
+    );
+    expect(r.pass).toBe(false);
+    expect(r.detalhe).toContain("tool proibida: abrir_chamado");
+  });
+
   it("falha com regex proibida no texto e com stream cortado", () => {
     const r1 = avaliarRubrica(rubrica, ["resumo_semana"], "dupla no semáforo", true, null);
     expect(r1.detalhe).toContain("resposta COM");

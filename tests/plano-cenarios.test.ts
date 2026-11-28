@@ -4,14 +4,7 @@ import {
   friccaoDoCenario,
   simularCenariosPlano,
 } from "@/lib/plano-cenarios";
-import {
-  CICLO_16,
-  dt,
-  encAgendado,
-  encRealizado,
-  mkDupla,
-  mkEvento,
-} from "./helpers";
+import { CICLO_16, encAgendado, encRealizado, mkDupla } from "./helpers";
 
 // mesma régua do calendário real: 4 feitos, 12 a fazer, encerramento curto
 // e o recesso do fixture entre o 12º e o 13º
@@ -107,6 +100,23 @@ describe("simularCenariosPlano", () => {
     expect(
       r.cenarios.some((c) => c.fusao.some((g) => g.includes(7) && g.includes(9)))
     ).toBe(false);
+  });
+
+  it("testa a partição deslocada: com 5º a 8º móveis, o par 6+7 entra na matriz", () => {
+    const r = simularCenariosPlano({
+      dupla: dupla4(),
+      eventos: EVENTOS,
+      hoje: new Date("2025-11-25T12:00:00-03:00"),
+    });
+    expect(
+      r.cenarios.some((c) => c.fusao.length === 1 && c.fusao[0].join(",") === "6,7")
+    ).toBe(true);
+    // nenhuma partição inventa grupo fora de ordem ou com buraco
+    for (const c of r.cenarios)
+      for (const g of c.fusao) {
+        expect(g).toEqual([...g].sort((a, b) => a - b));
+        for (let i = 1; i < g.length; i++) expect(g[i]).toBe(g[i - 1] + 1);
+      }
   });
 
   it("a fusão reduz sessões e aparece no cenário", () => {

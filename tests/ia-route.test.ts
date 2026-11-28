@@ -306,7 +306,7 @@ describe("stream SSE", () => {
     // comentário SSE sai antes de qualquer rodada do provider
     expect(texto.startsWith(": ok\n\n")).toBe(true);
     expect(texto).toContain('data: {"type":"token","c":"Tudo certo"}');
-    expect(texto).toContain('data: {"type":"done","tools":[]}');
+    expect(texto).toContain('data: {"type":"done","tools":[],"tools_tentadas":[],"tools_negadas":[]}');
   });
 
   it("o resumo 'resposta' sai no lote com o request_id da reserva", async () => {
@@ -401,7 +401,7 @@ describe("stream SSE", () => {
     expect(texto).toContain(
       'data: {"type":"status","t":"Lendo o resumo da semana…"}'
     );
-    expect(texto).toContain('data: {"type":"done","tools":["resumo_semana"]}');
+    expect(texto).toContain('data: {"type":"done","tools":["resumo_semana"],"tools_tentadas":["resumo_semana"],"tools_negadas":[]}');
 
     // a resposta da tool entra no histórico da rodada seguinte
     const hist2 = chamadasStream()[1][0];
@@ -567,6 +567,151 @@ describe("stream SSE", () => {
     expect(evs.every((e) => e.request_id === "req-teste")).toBe(true);
   });
 
+  it("segura texto+tool como preâmbulo quando a rodada seguinte responde", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0 } });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "Vou consultar os dados e já te digo.",
+        toolCalls: [
+          {
+            id: "c-pre",
+            type: "function",
+            function: { name: "resumo_semana", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "Resposta final sem repetir o preâmbulo.",
+        toolCalls: [],
+      });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).not.toContain('"c":"Vou consultar os dados e já te digo."');
+    expect(texto).toContain('"c":"Resposta final sem repetir o preâmbulo."');
+    expect(texto).toContain('"tools_tentadas":["resumo_semana"]');
+  });
+
+  it("libera o preâmbulo quando a rodada seguinte não produz resposta", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0 } });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "Encontrei o resumo.",
+        toolCalls: [
+          {
+            id: "c-pre",
+            type: "function",
+            function: { name: "resumo_semana", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ ok: true, content: "", toolCalls: [] });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).toContain('"c":"Encontrei o resumo."');
+    expect(texto).toContain('data: {"type":"done"');
+  });
+
+  it("done separa tool tentada e negada da lista de tools que serviram resposta", async () => {
+    m.executarTool.mockResolvedValue({
+      ok: false,
+      erro: "agendar_encontro não está disponível pro seu papel",
+    });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-neg",
+            type: "function",
+            function: { name: "agendar_encontro", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ ok: true, content: "Quem agenda é a dupla.", toolCalls: [] });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).toContain(
+      '"tools":[],"tools_tentadas":["agendar_encontro"],"tools_negadas":["agendar_encontro"]'
+    );
+  });
+
+  it("ao esgotar as iterações faz síntese final sem tools em vez de erro", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0 } });
+    const chamadaTool = (id: string) => ({
+      ok: true,
+      content: "",
+      toolCalls: [
+        {
+          id,
+          type: "function",
+          function: { name: "resumo_semana", arguments: "{}" },
+        },
+      ],
+    });
+    for (let i = 0; i < 6; i++) {
+      m.chamarModeloStream.mockResolvedValueOnce(chamadaTool(`c-${i}`));
+    }
+    m.chamarModeloStream.mockResolvedValueOnce({
+      ok: true,
+      content: "Síntese com o que já foi consultado.",
+      toolCalls: [],
+    });
+
+    const texto = await lerStream(await POST(req()));
+    const chamadas = chamadasStream();
+
+    expect(chamadas).toHaveLength(7);
+    expect(chamadas[6][2].papeis).toEqual([]);
+    expect(texto).toContain('"c":"Síntese com o que já foi consultado."');
+    expect(texto).toContain('data: {"type":"done"');
+    expect(texto).not.toContain('"type":"error"');
+  });
+
+  it("resposta truncada com plano passa pelo guarda antes de aparecer", async () => {
+    m.executarTool.mockResolvedValue({
+      ok: true,
+      dados: {
+        aplicavel: true,
+        estado: "recuperacao",
+        em_dia: false,
+        melhor: null,
+        caminho: null,
+        cenarios: [],
+      },
+    });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-plano",
+            type: "function",
+            function: { name: "plano_em_dia", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "Recupera em 01/01/2030",
+        toolCalls: [],
+        truncado: true,
+      });
+    m.chamarModelo.mockResolvedValue({ ok: false, erro: "sem correção" });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).not.toContain('"c":"Recupera em 01/01/2030');
+    expect(texto).toContain('data: {"type":"done"');
+  });
+
   it("provider sem SSE refaz a rodada em JSON (fallback) e emite o resto", async () => {
     m.chamarModeloStream.mockResolvedValue({
       ok: false,
@@ -583,7 +728,7 @@ describe("stream SSE", () => {
     expect(texto).toContain(
       'data: {"type":"token","c":"Resposta via JSON."}'
     );
-    expect(texto).toContain('data: {"type":"done","tools":[]}');
+    expect(texto).toContain('data: {"type":"done","tools":[],"tools_tentadas":[],"tools_negadas":[]}');
   });
 
   it("falha do provider vira evento error no stream, não exception", async () => {

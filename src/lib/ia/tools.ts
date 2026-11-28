@@ -967,7 +967,7 @@ export const IA_TOOLS = {
   plano_em_dia: {
     nome: "plano_em_dia",
     descricao:
-      "Plano de recuperação de uma dupla DPP atrasada ('ficar em dia'): passo a passo determinístico com data sugerida por encontro, no ritmo mais leve que fecha antes do encerramento (1 por semana, até 2, até 3 ou até 1 por dia), respeitando os intervalos de prática/tarefa do guia, os recessos, os feriados nacionais, a grade de disponibilidade combinada da dupla (quando os dois lados já marcaram) e o encerramento do ciclo. Devolve o estado (em_dia, recuperacao ou conversa: nem 1 por dia fecha, o caminho é a coordenação), cada passo com a ação (agendar, remarcar ou já marcado; vence_no_caminho = oficial que vence enquanto a dupla recupera), pendências de registro que vêm antes de qualquer plano, os recessos ainda sem decisão (travam a proposta da dupla; pra equipe viram suposição de pausa na proposta — a dupla confirma ou troca no aceite), o estado da grade dos dois lados, a data em que a dupla volta pro calendário oficial, quantos encontros cabem até o encerramento, o efeito de seguir no recesso e qual degrau da folga de prática 8→9 o plano usou (pratica_flex: oficial, 7 dias ou piso). alternativa_recesso é um caminho viável quando a data cabe antes do encerramento — apresente-o em vez de dizer que não fecha. O retorno SEMPRE traz a matriz de cenários (ritmo, fusão em pares, recesso seguir/pausar, 1 por dia) ordenada, com 'melhor' = data mais cedo e 'caminho' = o plano que fecha com menos mudanças (data, o que muda e os encontros): em 'como a dupla fica em dia?' responda pelo caminho; nas demais, abra por 'melhor'; cite as datas literais; só diga que não fecha quando 'melhor' for null. Quando houver mais de um cenário viável, não chame nenhum de único. Os argumentos simulam o combinado SEM GRAVAR: ritmo pedido, sem_grade (combinar sem a disponibilidade), fusao (encontros juntos na mesma sessão) e decisoes_recesso ('e se a dupla decidir X?'). Use pra 'como a dupla X fica em dia?', 'ela começou atrasada, o que fazer?', 'monta um plano de recuperação', 'dá pra adiantar encontro?'. null quando a dupla não existe ou está fora do alcance do papel.",
+      "Plano de recuperação de uma dupla DPP atrasada ('ficar em dia'): passo a passo determinístico com data sugerida por encontro, no ritmo mais leve que fecha antes do encerramento (1 por semana, até 2, até 3 ou até 1 por dia), respeitando os intervalos de prática/tarefa do guia, os recessos, os feriados nacionais, a grade de disponibilidade combinada da dupla (quando os dois lados já marcaram) e o encerramento do ciclo. Devolve o estado (em_dia, recuperacao ou conversa: nem 1 por dia fecha, o caminho é a coordenação), cada passo com a ação (agendar, remarcar ou já marcado; vence_no_caminho = oficial que vence enquanto a dupla recupera), pendências de registro que vêm antes de qualquer plano, os recessos ainda sem decisão (travam a proposta da dupla; pra equipe viram suposição de pausa na proposta — a dupla confirma ou troca no aceite), o estado da grade dos dois lados, a data em que a dupla volta pro calendário oficial, quantos encontros cabem até o encerramento, o efeito de seguir no recesso e qual degrau da folga de prática 8→9 o plano usou (oficial, 7 dias ou piso). alternativa_recesso é um caminho viável quando a data cabe antes do encerramento — apresente-o em vez de dizer que não fecha. O retorno SEMPRE traz a matriz de cenários (ritmo, fusão em pares, recesso seguir/pausar, 1 por dia) ordenada, com 'melhor' = data mais cedo e 'caminho' = o plano que fecha com menos mudanças (data, o que muda e os encontros): em 'como a dupla fica em dia?' responda pelo caminho; nas demais, abra por 'melhor'; cite as datas literais; só diga que não fecha quando 'melhor' for null. Quando houver mais de um cenário viável, não chame nenhum de único. Os argumentos simulam o combinado SEM GRAVAR: ritmo pedido, sem_grade (combinar sem a disponibilidade), fusao (encontros juntos na mesma sessão) e decisoes_recesso ('e se a dupla decidir X?'). Use pra 'como a dupla X fica em dia?', 'ela começou atrasada, o que fazer?', 'monta um plano de recuperação', 'dá pra adiantar encontro?'. null quando a dupla não existe ou está fora do alcance do papel.",
     schema: z
       .object({
         dupla_id: z.uuid().describe("id da dupla (uuid)"),
@@ -1393,6 +1393,15 @@ export const IA_TOOLS = {
           .max(300)
           .optional()
           .describe("por que contestou (opcional, recomendado)"),
+        decisoes: z
+          .array(
+            z.object({
+              ciclo_evento_id: z.uuid(),
+              usa: z.boolean(),
+            })
+          )
+          .optional()
+          .describe("respostas de recesso confirmadas ou trocadas no aceite — recessos assumidos na proposta listam os ids"),
       })
       .strict(),
     roles: ["mentor_dpp", "mentorado"],
@@ -1402,13 +1411,26 @@ export const IA_TOOLS = {
       return `${a.acao === "aceitar" ? "Aceitar" : "Contestar"} o plano "ficar em dia"${dupla ? ` de ${dupla}` : ""}`;
     },
     run: async (
-      a: { plano_id: string; acao: "aceitar" | "contestar"; motivo?: string },
+      a: {
+        plano_id: string;
+        acao: "aceitar" | "contestar";
+        motivo?: string;
+        decisoes?: { ciclo_evento_id: string; usa: boolean }[];
+      },
       ctx
     ) => {
       const res = await rpcEscreve(ctx, "plano_responder", {
         p_plano: a.plano_id,
         p_acao: a.acao,
         p_motivo: a.motivo ?? null,
+        ...(a.decisoes?.length
+          ? {
+              p_decisoes: a.decisoes.map((d) => ({
+                cicloEventoId: d.ciclo_evento_id,
+                usa: d.usa,
+              })),
+            }
+          : {}),
       });
       await emitirProdutoEvento(ctx.supabase, {
         superficie: "ia",
@@ -3386,10 +3408,9 @@ export const IA_TOOLS = {
           .describe("obrigatório quando é remarcação — por que a data mudou"),
       })
       .strict(),
-    // coord stays in the allowlist on purpose: the domain guard in
-    // agendarEncontroCore must answer "Quem agenda é a dupla" instead of
-    // the generic role denial — the refusal is the teaching moment
-    roles: ["mentor_dpp", "mentor_especialista", "coordenacao"],
+    // a coordenação fica fora da allowlist: quem agenda é a dupla, então
+    // nem o payload do modelo anuncia o gesto pra equipe
+    roles: ["mentor_dpp", "mentor_especialista"],
     escreve: true,
     resumo: async (
       a: { dupla_id: string; numero: number; data_hora: string; motivo_tardio?: string },

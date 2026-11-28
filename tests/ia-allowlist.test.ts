@@ -164,6 +164,18 @@ describe("allowlist — forma do registry", () => {
     }
   });
 
+  it("agendar_encontro não é anunciado pra coordenação — quem marca é a dupla", () => {
+    expect(IA_TOOLS.agendar_encontro.roles).not.toContain("coordenacao");
+  });
+
+  it("plano_responder aceita decisões estruturadas de recesso", () => {
+    const r = IA_TOOLS.plano_responder.schema.safeParse({
+      ...ARGS_MINIMOS.plano_responder,
+      decisoes: [{ ciclo_evento_id: UUID, usa: true }],
+    });
+    expect(r.success).toBe(true);
+  });
+
   it("todo schema é strict: args mínimos passam, chave extra não", () => {
     for (const [nome, t] of Object.entries(IA_TOOLS)) {
       const minimo = ARGS_MINIMOS[nome];
