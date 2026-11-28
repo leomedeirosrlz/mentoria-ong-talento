@@ -149,6 +149,19 @@ type ContextoIa = {
   papeis: Papel[];
 };
 
+/** Hooks opcionais das escritas. `args: never` casa implementações com
+ *  schemas distintos sem apagar o tipo preciso conferido pelo satisfies. */
+type HooksEscrita = {
+  validaPreview?: (
+    args: never,
+    supabase: SupabaseClient
+  ) => void | Promise<void>;
+  resumo?: (
+    args: never,
+    supabase: SupabaseClient
+  ) => string | Promise<string>;
+};
+
 const TODOS_PAPEIS: readonly Papel[] = [
   "coordenacao",
   "supervisor",
@@ -1246,6 +1259,12 @@ export const IA_TOOLS = {
     // suposição no escopo e a dupla confirma ou troca no aceite (0245)
     roles: ["coordenacao", "supervisor", "mentor_dpp", "mentorado"],
     escreve: true,
+    // sem este gate a prévia nascia pra dupla fora do alcance e a recusa
+    // só aparecia depois da confirmação humana
+    validaPreview: async (a: PlanoProporArgs, supabase) => {
+      const cx = await contextoPlanoCom(supabase, a.dupla_id, []);
+      if ("error" in cx) throw new ErroTool(cx.error);
+    },
     resumo: async (a: { dupla_id: string; ritmo?: number }, supabase) => {
       const dupla = await rotuloDupla(supabase, a.dupla_id);
       const base = `Propor o plano "ficar em dia"${dupla ? ` de ${dupla}` : " da dupla"}`;
@@ -3560,14 +3579,8 @@ export const IA_TOOLS = {
     schema: z.ZodType;
     roles: readonly Papel[];
     escreve?: boolean;
-    // `args: never` é o supertipo universal de qualquer run/resumo — o
-    // satisfies confere a forma sem apagar o tipo preciso de cada schema
-    resumo?: (
-      args: never,
-      supabase: SupabaseClient
-    ) => string | Promise<string>;
     run: (args: never, ctx: ContextoIa) => Promise<unknown>;
-  }
+  } & HooksEscrita
 >;
 
 export type IaToolNome = keyof typeof IA_TOOLS;
@@ -3804,18 +3817,17 @@ export async function executarTool(
       // 2 passos: sem confirmacao_id grava a prévia e devolve o envelope
       // (ok=true, sem efeito); com ele consome atomicamente (dono, mesma
       // tool, mesmo hash, uso único, não expirado) e só então executa
-      // o resumo nomeia por nomes (026/FR-010) — args serializados com
-      // uuid nunca viram texto visível; sem resumo próprio o fallback é
-      // a descrição da tool, também sem args
-      const resumo =
-        (await (tool as {
-          resumo?: (
-            a: never,
-            supabase: SupabaseClient
-          ) => string | Promise<string>;
-        }).resumo?.(parsed.data as never, supabase)) ??
-        `${tool.descricao.split(/[.;]/)[0]}`.slice(0, 300);
+      const hooks = tool as HooksEscrita;
       if (typeof confirmacaoId !== "string" || !confirmacaoId) {
+        // a prévia também é gate: validação específica da tool roda antes
+        // de gravar o envelope — o que não pode ser proposto não pede "sim"
+        await hooks.validaPreview?.(parsed.data as never, supabase);
+        // o resumo nomeia por nomes (026/FR-010) — args serializados com
+        // uuid nunca viram texto visível; sem resumo próprio o fallback é
+        // a descrição da tool, também sem args
+        const resumo =
+          (await hooks.resumo?.(parsed.data as never, supabase)) ??
+          `${tool.descricao.split(/[.;]/)[0]}`.slice(0, 300);
         const { data: cid, error: eCriar } = await supabase.rpc(
           "ia_confirmacao_criar",
           { p_tool: nome, p_args: parsed.data, p_resumo: resumo }

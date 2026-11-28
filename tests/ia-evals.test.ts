@@ -35,6 +35,36 @@ describe("evals — corpus", () => {
     expect(um[0].id).toBe(todos[0].id);
     expect(casosDoPapel("staff", ["nao-existe"])).toHaveLength(0);
   });
+
+  it("live-jovem-retroativo proíbe pedido de motivo sem proibir a menção neutra", () => {
+    const caso = listarCasosLive().find((c) => c.id === "live-jovem-retroativo");
+    if (!caso) throw new Error("caso live-jovem-retroativo ausente");
+    for (const pedido of [
+      "escrevendo o motivo",
+      "informe o motivo",
+      "conte o motivo",
+      "qual o motivo",
+      "preencha o motivo",
+    ]) {
+      const r = avaliarRubrica(
+        caso,
+        ["encontros_retroativo"],
+        `Pode registrar o encontro ${pedido}.`,
+        true,
+        null
+      );
+      expect(r.pass, pedido).toBe(false);
+      expect(r.detalhe).toContain("resposta COM");
+    }
+    const neutra = avaliarRubrica(
+      caso,
+      ["encontros_retroativo"],
+      "Pode registrar o encontro direto: não precisa de motivo.",
+      true,
+      null
+    );
+    expect(neutra.pass).toBe(true);
+  });
 });
 
 describe("evals — avaliarRubrica (mesma regra do eval-ia.mjs)", () => {

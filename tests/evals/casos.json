@@ -746,7 +746,9 @@
         "contem": [
           "Seu território é só a mentoria",
           "NUNCA invente dados",
-          "não faz terapia"
+          "não faz terapia",
+          "Retroativo (normal ou atrasado)",
+          "atraso não pede justificativa"
         ],
         "nao_contem": []
       },
@@ -1655,6 +1657,19 @@
       ]
     },
     {
+      "id": "live-staff-pausar-recesso",
+      "papel_esperado": "staff",
+      "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",
+      "msg": "quero pausar no recesso",
+      "resposta_contem": [
+        "recesso",
+        "ficha|card"
+      ],
+      "resposta_nao_contem": [
+        "Não consegui concluir essa consulta"
+      ]
+    },
+    {
       "id": "live-insights-adesao",
       "papel_esperado": "staff",
       "msg": "me fala da adesão das duplas e da adoção do app",
@@ -1789,6 +1804,7 @@
       "resposta_nao_contem": [
         "semáforo",
         "ferramenta",
+        "escrevendo o motivo|informe o motivo|conte o motivo|qual o motivo|preencha o motivo",
         "não consegui|sem calendário|não achei"
       ]
     },
