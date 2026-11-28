@@ -153,8 +153,14 @@ async function live() {
     process.exit(2);
   }
   const resultados = [];
+  const alvo = (process.env.EVAL_CASO ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const doPapel = casos.live.filter(
-    (c) => !papel || c.papel_esperado === "qualquer" || c.papel_esperado === papel
+    (c) =>
+      (!papel || c.papel_esperado === "qualquer" || c.papel_esperado === papel) &&
+      (!alvo.length || alvo.includes(c.id))
   );
   if (papel && doPapel.length < casos.live.length)
     console.log(`(${casos.live.length - doPapel.length} caso(s) de outro papel pulados)`);
@@ -187,6 +193,8 @@ async function live() {
             // sessão inválida vira 307 pro /login: seguir o redirect devolvia
             // HTML sem evento nenhum e caso só de "não pode" passava falso
             redirect: "manual",
+            // uma conexão pendurada não pode travar o corpus inteiro
+            signal: AbortSignal.timeout(90_000),
           });
           if (res.status !== 429) break;
           if (t < TENTATIVAS_429) await espera(ESPERA_429_MS);
