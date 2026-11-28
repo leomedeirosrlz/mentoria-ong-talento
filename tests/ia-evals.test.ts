@@ -82,4 +82,33 @@ describe("evals — avaliarRubrica (mesma regra do eval-ia.mjs)", () => {
     const r3 = avaliarRubrica(rubrica, ["resumo_semana"], "dupla", true, "boom");
     expect(r3.detalhe).toContain("erro no stream");
   });
+
+  it("tools_todas exige cada regex nas executadas", () => {
+    const r = { tools_todas: ["pessoas_busca", "ficha_dupla"] };
+    expect(
+      avaliarRubrica(r, ["pessoas_busca", "resumo_semana", "ficha_dupla"], "dupla", true, null).pass
+    ).toBe(true);
+    const falta = avaliarRubrica(r, ["ficha_dupla"], "dupla", true, null);
+    expect(falta.pass).toBe(false);
+    expect(falta.detalhe).toContain("faltaram tools: pessoas_busca");
+  });
+
+  it("tools_sequencia aceita subsequência na ordem e reprova inversão", () => {
+    const r = { tools_sequencia: ["pessoas_busca", "ficha_dupla"] };
+    expect(
+      avaliarRubrica(r, ["pessoas_busca", "resumo_semana", "ficha_dupla"], "dupla", true, null).pass
+    ).toBe(true);
+    const invertida = avaliarRubrica(r, ["ficha_dupla", "pessoas_busca"], "dupla", true, null);
+    expect(invertida.pass).toBe(false);
+    expect(invertida.detalhe).toContain("tools fora de sequência");
+  });
+
+  it("tools_nao_pode olha as tentadas quando existem e cai pro fallback sem elas", () => {
+    const r = { tools_nao_pode: ["agendar_encontro"] };
+    const tentouNegada = avaliarRubrica(r, [], "dupla", true, null, ["agendar_encontro"]);
+    expect(tentouNegada.pass).toBe(false);
+    expect(tentouNegada.detalhe).toContain("tool proibida: agendar_encontro");
+    const fallback = avaliarRubrica(r, ["agendar_encontro"], "dupla", true, null, null);
+    expect(fallback.pass).toBe(false);
+  });
 });

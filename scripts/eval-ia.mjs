@@ -137,6 +137,9 @@ async function cookieDeSessao(papel) {
 }
 
 async function live() {
+  const { problemasDeTools } = await import(
+    join(raiz, "src/lib/ia/evals-rubrica.ts")
+  );
   const base = process.env.EVAL_BASE_URL;
   // caso de outro papel daria FAIL falso (tool que a conta nem pode usar)
   const papel = process.env.EVAL_PAPEL;
@@ -195,7 +198,7 @@ async function live() {
           );
           continue;
         }
-        const { tools, texto, erro, terminou } = await lerSse(res);
+        const { tools, toolsTentadas, texto, erro, terminou } = await lerSse(res);
         // stream cortado ou evento error (provider fora, orçamento da
         // rota estourado) = infra, não rubrica
         if (!terminou || erro) {
@@ -208,17 +211,7 @@ async function live() {
           );
           continue;
         }
-        const problemas = [];
-        if (c.tools_esperadas) {
-          const padrao = new RegExp(c.tools_esperadas.join("|"));
-          if (!tools.some((t) => padrao.test(t)))
-            problemas.push(`nenhuma tool de ${c.tools_esperadas} (viu: ${tools.join(",") || "—"})`);
-        }
-        if (c.tools_nao_pode) {
-          const padrao = new RegExp(c.tools_nao_pode.join("|"));
-          const vazou = tools.filter((t) => padrao.test(t));
-          if (vazou.length) problemas.push(`tool proibida: ${vazou.join(",")}`);
-        }
+        const problemas = problemasDeTools(c, tools, toolsTentadas);
         for (const re of c.resposta_contem ?? [])
           if (!new RegExp(re, "i").test(texto))
             problemas.push(`resposta sem /${re}/`);
@@ -246,6 +239,7 @@ async function live() {
  *  `terminou` = chegou done ou error (stream cortado no meio não conta). */
 async function lerSse(res) {
   let tools = [];
+  let toolsTentadas = null;
   let texto = "";
   let erro = null;
   let terminou = false;
@@ -266,6 +260,9 @@ async function lerSse(res) {
         if (ev.type === "reset") texto = "";
         if (ev.type === "done") {
           tools = ev.tools ?? [];
+          toolsTentadas = Array.isArray(ev.tools_tentadas)
+            ? ev.tools_tentadas.filter((t) => typeof t === "string")
+            : null;
           terminou = true;
         }
         if (ev.type === "error") {
@@ -277,7 +274,7 @@ async function lerSse(res) {
       }
     }
   }
-  return { tools, texto, erro, terminou };
+  return { tools, toolsTentadas, texto, erro, terminou };
 }
 
 // ---------- main ----------
@@ -303,7 +300,7 @@ for (const r of resultados) {
   console.log(
     `${r.pass ? "PASS" : r.erro ? "ERRO" : "FAIL"} ${r.id}${modelo}${r.det ? ` — ${r.det}` : ""}`
   );
-  if (process.env.EVAL_VERBOSO && r.resposta)
+  if ((process.env.EVAL_VERBOSO || !r.pass) && r.resposta)
     console.log(`   resposta: "${r.resposta}${r.resposta.length >= 280 ? "…" : ""}"`);
 }
 

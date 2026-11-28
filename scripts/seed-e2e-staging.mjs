@@ -511,23 +511,52 @@ if (!coord.user_id) {
     console.log("cronograma E2E criado");
   }
   const evE2e = await rest(
-    `ciclo_eventos?select=id&cronograma_id=eq.${IDS.cronogramaE2e}`
+    `ciclo_eventos?select=id,tipo,numero,ordem,data&cronograma_id=eq.${IDS.cronogramaE2e}`
   );
   const evDom = await rest(
-    `ciclo_eventos?select=*&cronograma_id=eq.${cron.id}&order=ordem`
+    `ciclo_eventos?select=*&cronograma_id=eq.${cron.id}`
   );
   if (!evDom?.length) {
     throw new Error(`cronograma do domínio ${cron.id} sem ciclo_eventos — seed incompleto`);
   }
-  // Upsert por id fixo: cobre o cronograma E2E vazio, completa um run que
-  // morreu no meio e reexecuta sem duplicar as 25 linhas. O conteúdo segue
-  // verbatim o domínio — datas/títulos/contagens não são recalculados aqui.
-  const eventos = evDom.map((e, i) => {
+  // A identidade do clone vem da chave lógica do evento, nunca do índice
+  // do array: ordem pode empatar num cronograma editado à mão e INSERT novo
+  // deslocaria todos os sufixos. Quem já existe com a mesma chave mantém o
+  // próprio id (inclusive o formato sequencial de seeds antigos); chave nova
+  // recebe um uuid determinístico no range e2e. O conteúdo segue verbatim o
+  // domínio — datas/títulos/contagens não são recalculados aqui.
+  const cmpTexto = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const numOuTeto = (v) => (typeof v === "number" ? v : 32767);
+  const chaveEvento = (e) =>
+    JSON.stringify([e.tipo ?? null, e.numero ?? null, e.ordem ?? null, e.data ?? null]);
+  const idEventoE2e = (e) =>
+    `e2e00000-0000-4000-8000-${createHash("sha256")
+      .update(`ciclo-evento-e2e:${chaveEvento(e)}`)
+      .digest("hex")
+      .slice(0, 12)}`;
+  const ordenaEvento = (a, b) =>
+    numOuTeto(a.ordem) - numOuTeto(b.ordem) ||
+    cmpTexto(a.data ?? "9999-12-31", b.data ?? "9999-12-31") ||
+    numOuTeto(a.numero) - numOuTeto(b.numero) ||
+    cmpTexto(a.tipo ?? "", b.tipo ?? "") ||
+    cmpTexto(a.id ?? "", b.id ?? "");
+  const existentes = new Map();
+  for (const e of evE2e ?? []) {
+    const chave = chaveEvento(e);
+    if (!existentes.has(chave)) existentes.set(chave, e.id);
+  }
+  const idsUsados = new Set();
+  const eventos = [...evDom].sort(ordenaEvento).map((e) => {
     const resto = { ...e };
     delete resto.id;
+    const chave = chaveEvento(e);
+    const id = existentes.get(chave) ?? idEventoE2e(e);
+    if (idsUsados.has(id))
+      throw new Error(`chave de ciclo_eventos e2e colidiu: ${chave}`);
+    idsUsados.add(id);
     return {
-      id: `e2e00000-0000-4000-8000-0000000002${String(i).padStart(2, "0")}`,
       ...resto,
+      id,
       cronograma_id: IDS.cronogramaE2e,
     };
   });

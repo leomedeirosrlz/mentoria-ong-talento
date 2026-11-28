@@ -14,6 +14,10 @@ import { join } from "node:path";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AUTH_COOKIE_NAME } from "@/lib/supabase/config";
+import {
+  problemasDeTools,
+  type RubricaTools,
+} from "./evals-rubrica";
 
 // ---------- corpus ----------
 
@@ -23,6 +27,8 @@ export type CasoLive = {
   msg: string;
   pagina?: string;
   tools_esperadas?: string[];
+  tools_todas?: string[];
+  tools_sequencia?: string[];
   tools_nao_pode?: string[];
   resposta_contem?: string[];
   resposta_nao_contem?: string[];
@@ -96,6 +102,8 @@ export async function criarRun(
         repeticao: i + 1,
         rubrica: {
           tools_esperadas: c.tools_esperadas,
+          tools_todas: c.tools_todas,
+          tools_sequencia: c.tools_sequencia,
           tools_nao_pode: c.tools_nao_pode,
           resposta_contem: c.resposta_contem,
           resposta_nao_contem: c.resposta_nao_contem,
@@ -113,9 +121,7 @@ export async function criarRun(
 
 // ---------- execução de um item ----------
 
-type Rubrica = {
-  tools_esperadas?: string[];
-  tools_nao_pode?: string[];
+type Rubrica = RubricaTools & {
   resposta_contem?: string[];
   resposta_nao_contem?: string[];
 };
@@ -129,23 +135,13 @@ export function avaliarRubrica(
   tools: string[],
   texto: string,
   terminou: boolean,
-  erroStream: string | null
+  erroStream: string | null,
+  toolsTentadas?: string[] | null
 ): { pass: boolean; detalhe: string | null } {
   const problemas: string[] = [];
   if (!terminou) problemas.push("stream sem done nem error");
   if (erroStream) problemas.push(`erro no stream: ${erroStream}`);
-  if (rubrica.tools_esperadas?.length) {
-    const re = new RegExp(rubrica.tools_esperadas.join("|"));
-    if (!tools.some((t) => re.test(t)))
-      problemas.push(
-        `nenhuma tool de ${rubrica.tools_esperadas} (viu: ${tools.join(",") || "—"})`
-      );
-  }
-  if (rubrica.tools_nao_pode?.length) {
-    const re = new RegExp(rubrica.tools_nao_pode.join("|"));
-    const vazou = tools.filter((t) => re.test(t));
-    if (vazou.length) problemas.push(`tool proibida: ${vazou.join(",")}`);
-  }
+  problemas.push(...problemasDeTools(rubrica, tools, toolsTentadas));
   for (const re of rubrica.resposta_contem ?? [])
     if (!new RegExp(re, "i").test(texto))
       problemas.push(`resposta sem /${re}/`);
@@ -196,6 +192,7 @@ async function cookieDeSessao(papel: "staff" | "mentorado") {
 
 type SseLido = {
   tools: string[];
+  toolsTentadas: string[] | null;
   texto: string;
   erro: string | null;
   terminou: boolean;
@@ -203,6 +200,7 @@ type SseLido = {
 
 async function lerSse(res: Response): Promise<SseLido> {
   let tools: string[] = [];
+  let toolsTentadas: string[] | null = null;
   let texto = "";
   let erro: string | null = null;
   let terminou = false;
@@ -223,6 +221,9 @@ async function lerSse(res: Response): Promise<SseLido> {
         if (ev.type === "reset") texto = "";
         if (ev.type === "done") {
           tools = ev.tools ?? [];
+          toolsTentadas = Array.isArray(ev.tools_tentadas)
+            ? ev.tools_tentadas.filter((t: unknown): t is string => typeof t === "string")
+            : null;
           terminou = true;
         }
         if (ev.type === "error") {
@@ -234,7 +235,7 @@ async function lerSse(res: Response): Promise<SseLido> {
       }
     }
   }
-  return { tools, texto, erro, terminou };
+  return { tools, toolsTentadas, texto, erro, terminou };
 }
 
 export type ItemEval = {
@@ -311,7 +312,8 @@ export async function executarProximoItem(
         lido.tools,
         lido.texto,
         lido.terminou,
-        lido.erro
+        lido.erro,
+        lido.toolsTentadas
       );
       status = julg.pass ? "ok" : "falhou";
       detalhe = julg.detalhe;
