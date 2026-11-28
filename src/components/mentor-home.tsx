@@ -582,7 +582,7 @@ export async function MentorHome({
                           "n de N" da Jornada e do "Abrir dupla" no header.
                           No limbo a pergunta "rolou?" tem duas saídas —
                           registrar (se sim) ou remarcar (se não) */}
-                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
                         <Link
                           href={`/duplas/${dupla.id}/registrar/${semRegistro.id}`}
                           className={buttonVariants({ size: "sm" })}
@@ -673,7 +673,7 @@ export async function MentorHome({
                             ? "Remarque quando puder, ou registre como foi na ficha se rolou."
                             : "Se rolou, registre na ficha da dupla; se não, remarque."}
                       </p>
-                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
                         {/* nao_aconteceu tem o Desfazer na ficha (undo da
                             marcação); pro cancelado e pro passado o caminho
                             é o registro — o salvarRegistro corrige o status */}

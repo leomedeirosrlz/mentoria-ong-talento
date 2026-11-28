@@ -386,6 +386,9 @@ export function AssistenteConversa({
   const [longeDoFim, setLongeDoFim] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const pertoDoFim = useRef(true);
+  // o usuário subiu de propósito durante/antes do stream: não puxar de
+  // volta no fechamento (o layout shift de card não conta como gesto)
+  const usuarioSubiu = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   // espelhos pro cleanup de desmonte — setState não roda em cleanup e o
@@ -858,6 +861,10 @@ export function AssistenteConversa({
     } else {
       filaEnvioRef.current = null;
     }
+    // respostas longas (sobretudo o plano em um token validado) podem
+    // terminar fora da vista; se a pessoa não subiu, acompanha o fim
+    if (!usuarioSubiu.current)
+      requestAnimationFrame(() => rolarFim(true));
     focarComposer(inputRef.current);
   }
 
@@ -1011,6 +1018,7 @@ export function AssistenteConversa({
     setStatus(null);
     inicioRef.current = agora();
     pertoDoFim.current = true;
+    usuarioSubiu.current = false;
     requestAnimationFrame(() => rolarFim(true));
 
     if (demo) await rodarDemo(limpo);
@@ -1306,6 +1314,13 @@ export function AssistenteConversa({
       >
         <div
           ref={logRef}
+          onWheel={(e) => {
+            if (e.deltaY < 0) {
+              usuarioSubiu.current = true;
+              pertoDoFim.current = false;
+              setLongeDoFim(true);
+            }
+          }}
           onScroll={() => {
             const el = logRef.current;
             if (el) {
@@ -1314,9 +1329,12 @@ export function AssistenteConversa({
               // fundo (o limiar de 96px de "perto" puxava de volta a cada
               // token durante o stream). Re-atacha só chegando ao fundo
               // de verdade; scroll pra baixo no meio nunca vira "perto"
-              const subiu = el.scrollTop < ultimoTopRef.current - 1;
+              const subiu = el.scrollTop < ultimoTopRef.current - 8;
               ultimoTopRef.current = el.scrollTop;
-              if (subiu) pertoDoFim.current = false;
+              if (subiu) {
+                usuarioSubiu.current = true;
+                pertoDoFim.current = false;
+              }
               else if (
                 el.scrollHeight - el.scrollTop - el.clientHeight < 32
               )
