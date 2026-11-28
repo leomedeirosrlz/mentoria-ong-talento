@@ -1357,7 +1357,17 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
       titulo="Para ficar em dia"
       meta={meta}
       rodape={
-        caminho ? undefined : (
+        caminho ? undefined : b.em_dia ? (
+          b.plano ? (
+            <Rodape href={`${r.encontros(b.dupla_id)}#plano-em-dia`}>
+              Ver o plano na ficha
+            </Rodape>
+          ) : b.recessos_pendentes.length ? (
+            <Rodape href={`${r.encontros(b.dupla_id)}#recesso-dupla`}>
+              Decidir o recesso na ficha
+            </Rodape>
+          ) : undefined
+        ) : (
           <Rodape href={`${r.encontros(b.dupla_id)}#plano-em-dia`}>
             {b.plano ? "Ver o plano na ficha" : "Combinar o plano na ficha"}
           </Rodape>

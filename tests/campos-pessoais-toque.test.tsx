@@ -20,7 +20,7 @@ proto.releasePointerCapture ??= () => {};
 
 function ponteiro(
   el: Element,
-  tipo: "pointerdown" | "pointerup",
+  tipo: "pointerdown" | "pointerup" | "pointercancel",
   { x = 0, y = 0, pointerType = "touch" } = {}
 ) {
   const ev = new MouseEvent(tipo, {
@@ -67,7 +67,20 @@ describe("CampoDisponibilidade no touch", () => {
     );
     const c = celula(alvo);
     ponteiro(c, "pointerdown", { x: 10, y: 10 });
-    ponteiro(c, "pointerup", { x: 10, y: -60 });
+    ponteiro(c, "pointerup", { x: -60, y: 10 });
+    expect(onChange).not.toHaveBeenCalled();
+    desmontar();
+  });
+
+  it("pointercancel limpa o toque e não alterna a célula", () => {
+    const onChange = vi.fn();
+    const { alvo, desmontar } = montar(
+      <CampoDisponibilidade value={null} onChange={onChange} />
+    );
+    const c = celula(alvo);
+    ponteiro(c, "pointerdown", { x: 10, y: 10 });
+    ponteiro(c, "pointercancel", { x: 10, y: 10 });
+    ponteiro(c, "pointerup", { x: 10, y: 10 });
     expect(onChange).not.toHaveBeenCalled();
     desmontar();
   });

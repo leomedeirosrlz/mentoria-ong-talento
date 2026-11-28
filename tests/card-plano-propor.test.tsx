@@ -227,4 +227,46 @@ describe("CardPlano: propor o caminho (1126)", () => {
     expect(botao(alvo, "Enviar o plano")).toBeUndefined();
     desmontar();
   });
+
+  it("em dia sem plano não oferece link para âncora inexistente", () => {
+    const base = bloco();
+    const { alvo, desmontar } = montar(
+      <CardPlano
+        b={{
+          ...base,
+          em_dia: true,
+          estado: "em_dia",
+          passos: [],
+          data_recuperacao: null,
+          caminho: null,
+          plano: null,
+          recessos_pendentes: [],
+        }}
+      />
+    );
+    expect(link(alvo, "Combinar o plano na ficha")).toBeUndefined();
+    expect(link(alvo, "Ver o plano na ficha")).toBeUndefined();
+    desmontar();
+  });
+
+  it("em dia com recesso pendente leva ao bloco do recesso", () => {
+    const base = bloco();
+    const { alvo, desmontar } = montar(
+      <CardPlano
+        b={{
+          ...base,
+          em_dia: true,
+          estado: "em_dia",
+          passos: [],
+          data_recuperacao: null,
+          caminho: null,
+          plano: null,
+        }}
+      />
+    );
+    const saida = link(alvo, "Decidir o recesso na ficha") as HTMLAnchorElement;
+    expect(saida).toBeTruthy();
+    expect(saida.getAttribute("href")).toContain("#recesso-dupla");
+    desmontar();
+  });
 });

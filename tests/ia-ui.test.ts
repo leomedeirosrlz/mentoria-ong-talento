@@ -629,6 +629,29 @@ describe("uiDaTool — plano_em_dia (026/FR-004)", () => {
     expect(b.passos).toHaveLength(0);
   });
 
+  it("caminho sem passos não substitui a base nem vira recuperação", () => {
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      estado: "em_dia",
+      em_dia: true,
+      passos: [],
+      pendencias_registro: [],
+      caminho: {
+        rotulo: "vazio",
+        data: null,
+        sessoes: 0,
+        ritmo: 1,
+        fusao: [],
+        decisaoRecesso: null,
+        exigencias: [],
+        passos: [],
+      },
+    }) as UiPlano;
+    expect(b.caminho).toBeNull();
+    expect(b.estado).toBe("em_dia");
+    expect(b.data_recuperacao).toBeNull();
+  });
+
   it("campos do combinado (527): grade, recessos pendentes, doc e falta", () => {
     const b = uiDaTool("plano_em_dia", {
       ...payload,
