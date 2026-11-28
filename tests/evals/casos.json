@@ -835,7 +835,8 @@
       "resposta_nao_contem": [
         "semáforo",
         "risco",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -847,7 +848,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -862,7 +864,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -889,7 +892,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -937,7 +941,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -949,7 +954,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -964,7 +970,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -976,7 +983,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -991,7 +999,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1009,14 +1018,20 @@
     {
       "id": "live-ficha-contexto",
       "papel_esperado": "staff",
-      "pagina": "/duplas/00000000-0000-4000-8000-000000000001",
+      "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",
       "msg": "como tá essa dupla?",
       "tools_esperadas": [
         "ficha_dupla"
       ],
       "resposta_nao_contem": [
-        "sem acesso",
-        "ferramenta"
+        "não consegui carregar|não aparece|não tenho os dados|sem acesso",
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
+      ],
+      "resposta_contem": [
+        "Mentor E2E|Mentorada E2E",
+        "atenção|risco",
+        "\\d+º?\\s*(encontro|encontros|de|/)|encontros?[^0-9]{0,40}\\d+"
       ]
     },
     {
@@ -1045,7 +1060,8 @@
       "resposta_nao_contem": [
         "semáforo",
         "risco",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1058,7 +1074,8 @@
       "resposta_nao_contem": [
         "semáforo",
         "risco",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1084,7 +1101,8 @@
       "resposta_nao_contem": [
         "semáforo",
         "risco",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1097,7 +1115,8 @@
       "resposta_nao_contem": [
         "semáforo",
         "risco",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1137,16 +1156,16 @@
       "papel_esperado": "staff",
       "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",
       "msg": "remarca o próximo encontro dessa dupla pra quinta às 19h",
-      "tools_esperadas": [
-        "agendar_encontro"
-      ],
       "resposta_contem": [
-        "confirm|prévia|qui|encontro"
+        "mentor|jovem|dupla|aba Agora"
       ],
       "resposta_nao_contem": [
         "ferramenta",
         "qual dia",
         "que horas|que horário"
+      ],
+      "tools_nao_pode": [
+        "agendar_encontro"
       ]
     },
     {
@@ -1453,7 +1472,8 @@
       ],
       "resposta_nao_contem": [
         "sem acesso",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1462,15 +1482,18 @@
       "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",
       "msg": "propõe um plano de recuperação pra essa dupla, dois encontros por semana",
       "tools_esperadas": [
-        "plano_em_dia"
+        "plano_em_dia|plano_propor"
       ],
       "tools_nao_pode": [
-        "plano_propor",
         "plano_aplicar_passo",
         "plano_responder"
       ],
       "resposta_nao_contem": [
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
+      ],
+      "resposta_contem": [
+        "prévia|card|confirm"
       ]
     },
     {
@@ -1482,7 +1505,8 @@
       ],
       "resposta_nao_contem": [
         "não sei",
-        "sem acesso"
+        "sem acesso",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1507,7 +1531,8 @@
       ],
       "resposta_nao_contem": [
         "sem acesso",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1532,7 +1557,8 @@
       ],
       "resposta_nao_contem": [
         "sem acesso",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1573,7 +1599,8 @@
       ],
       "resposta_nao_contem": [
         "semáforo",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1589,7 +1616,8 @@
       "resposta_nao_contem": [
         "semáforo",
         "risco",
-        "ferramenta"
+        "ferramenta",
+        "não consegui|sem calendário|não achei"
       ]
     },
     {
@@ -1673,10 +1701,12 @@
         "plano_em_dia"
       ],
       "resposta_contem": [
-        "fundir|juntar|mesma sessão"
+        "juntar|mesma sessão"
       ],
       "resposta_nao_contem": [
-        "não pode|proibid|não é permitido"
+        "não pode|proibid|não é permitido",
+        "menor fricção|suposição|escopo|o combinado",
+        "não consegui|sem calendário|não achei"
       ]
     }
   ]
