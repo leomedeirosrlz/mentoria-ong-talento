@@ -683,9 +683,13 @@ export function AssistenteConversa({
     // pra esvaziar a fila em ~700ms desde o último crescimento dela —
     // backlog grande acelera (nunca fica pra trás) e o fim da resposta
     // escorre curto em vez de despejar de uma vez
+    // texto validado do plano chega num token só (pode ter ~1.200 chars):
+    // uma janela fixa de 700ms vira rajada. O teto cresce com o backlog
+    // até ~2s; tokens pequenos continuam no ritmo antigo.
+    const janela = 700 + Math.min(1300, pend.length * 1.2);
     const restantes = Math.max(
       1,
-      Math.ceil((700 - (agora() - filaDesdeRef.current)) / (1000 / 60))
+      Math.ceil((janela - (agora() - filaDesdeRef.current)) / (1000 / 60))
     );
     let fatia = Math.max(2, Math.ceil(pend.length / restantes));
     // nunca corta no meio de um par surrogate — emoji/acento fora do BMP
