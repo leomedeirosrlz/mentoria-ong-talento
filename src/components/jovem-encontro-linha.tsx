@@ -114,7 +114,10 @@ export function EncontroLinha({
     );
 
   return (
-    <div className="relative flex flex-wrap items-start gap-x-3 gap-y-1.5 py-2.5 ps-4 pe-16 sm:ps-5 sm:pe-5">
+    <div
+      id={`encontro-${e.id}`}
+      className="relative flex scroll-mt-24 flex-wrap items-start gap-x-3 gap-y-1.5 py-2.5 ps-4 pe-20 sm:ps-5 sm:pe-5"
+    >
       <span
         aria-hidden
         className={cn(

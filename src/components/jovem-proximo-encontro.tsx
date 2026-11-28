@@ -127,7 +127,7 @@ export function ProximoEncontro({
             </a>
           ) : (
             <Link
-              href="/jovem/agenda"
+              href={`/jovem/agenda#encontro-${proximo.id}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
                 "w-full bg-background sm:w-auto"
@@ -143,7 +143,7 @@ export function ProximoEncontro({
               trigger={
                 <Button variant="ghost" size="sm" className="text-sm">
                   <PencilSimple size={16} aria-hidden />
-                  Trocar link da chamada
+                  {proximo.link ? "Trocar link da chamada" : "Adicionar link da chamada"}
                 </Button>
               }
             />

@@ -219,9 +219,16 @@ export default async function JovemMateriais() {
   );
   // a fase REAL do hero vem do passo corrente — a mais próxima pra trás se o
   // cronograma não cobre o nº exato (turma encurtada)
+  // a régua da jornada pode pular pra frente quando um encontro tardio é
+  // registrado (max realizado + 1). O cabeçalho, porém, fala do próximo
+  // passo pendente de verdade — "1 de 16", não "16 de 16" com 1 feito.
+  const proximoPendente =
+    [...encontrosDpp]
+      .filter((e) => e.numero > 0 && e.status !== "realizado")
+      .sort((a, b) => a.numero - b.numero)[0]?.numero ?? encontroCorrente;
   const eventoCorrente =
-    passosGuia.find((e) => e.numero === encontroCorrente) ??
-    passosGuia.filter((e) => e.numero < encontroCorrente).at(-1) ??
+    passosGuia.find((e) => e.numero === proximoPendente) ??
+    passosGuia.filter((e) => e.numero < proximoPendente).at(-1) ??
     passosGuia[0] ??
     null;
   const fase = eventoCorrente?.fase ?? null;
@@ -402,7 +409,7 @@ export default async function JovemMateriais() {
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {dupla.turma ? `${turmaLonga(dupla.turma)} · ` : ""}
-                você está no encontro {encontroCorrente} de {TRILHA_LEN.dpp}
+                você está no encontro {proximoPendente} de {TRILHA_LEN.dpp}
               </p>
               {fase && (
                 <p className="mt-1.5">
