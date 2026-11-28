@@ -950,11 +950,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await dialog.locator("#retro-numero-select").click();
     await page.getByRole("option", { name: "6º encontro" }).click();
     await preencherDiaHora(dialog, emDias(-3));
-    // 0242: passaram mais de 7 dias do vencimento oficial — o motivo é
-    // obrigatório e o registro nasce marcado como tardio
-    await dialog
-      .getByPlaceholder(/Se passaram mais de 7 dias/)
-      .fill("Combinamos por fora e registrei depois.");
+    // 0248: atraso não pede motivo; o registro nasce marcado como tardio
     await dialog
       .getByRole("button", { name: "Registrar encontro" })
       .click();
@@ -1060,11 +1056,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
           .isVisible()
     );
     await preencherDiaHora(dialog, emDias(-6));
-    // a correção também é um registro tardio (oficial venceu há semanas):
-    // o motivo acompanha o salvamento
-    await dialog
-      .getByPlaceholder(/Se passaram mais de 7 dias/)
-      .fill("Corrigindo a data combinada por fora.");
+    // 0248: a correção também é tardia e não pede motivo
     await dialog
       .getByRole("button", { name: "Salvar correção" })
       .click();
@@ -1283,8 +1275,6 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
       dupla_id: DUPLA_ID,
       numero,
       data_hora: new Date(Date.now() - 3 * 86400e3).toISOString(),
-      // passo vencido há semanas: 0242 pede o motivo tardio também na prévia
-      motivo_tardio: "Combinamos por fora e registrei depois.",
     };
 
     // prévia → Confirmar do card → a 0207 escreve de verdade

@@ -26,18 +26,14 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
 
     const card = page.getByRole("region", { name: "Para ficar em dia" });
     await expect(card).toBeVisible();
-    // a projeção honesta quando nem o teto diário fecha: o card diz que
-    // não fecha em vez de prometer data, e aponta a conversa com a coord
-    await expect(
-      card.getByText("Não fecha até o encerramento", { exact: true })
-    ).toBeVisible();
-    await expect(
-      card.getByText("Nem com 1 encontro por dia fecha", { exact: true })
-    ).toBeVisible();
+    // o motor de cenários (1126) já fecha a d-risco juntando o 8º com o
+    // 9º: o card promete a data do caminho e a suposição de pausa
+    await expect(card.getByText(/Em dia em/)).toBeVisible();
+    await expect(card.getByText("Com encontros juntos")).toBeVisible();
+    await expect(card.getByText(/Juntando o 8º com o 9º/)).toBeVisible();
     await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
-    // seguir no recesso é a alavanca que fecha — sugestão, nunca decisão
     await expect(
-      card.getByText(/Se a dupla seguir se encontrando no recesso/)
+      card.getByText(/Este plano foi montado prevendo pausa no recesso/)
     ).toBeVisible();
     // os passos devidos abrem a lista: sugestão com a oficial passada ao
     // lado ("oficial era …"); os oficiais que vencem no caminho entram em
@@ -55,7 +51,7 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await expect(card.getByText("A decisão é da dupla.")).toBeVisible();
     await expect(card.getByText("a dupla ainda não decidiu")).toBeVisible();
     await expect(
-      card.getByText("Falta a decisão do recesso pra fechar a proposta.")
+      card.getByText(/Falta a dupla decidir o recesso/)
     ).toBeVisible();
     await expect(
       card.getByRole("button", { name: /Vamos (pausar|seguir)/ })
@@ -72,9 +68,6 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     ).toHaveCount(0);
     await expect(
       card.getByRole("button", { name: "Combinar o plano" })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "Falar com a coordenação" })
     ).toBeVisible();
   });
 
@@ -105,14 +98,24 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await expect(avancar).toBeEnabled({ timeout: 15_000 });
     await avancar.click();
 
-    // recesso no caminho: staff lê o estado e a régua "a decisão é da
-    // dupla" — sem radio pra responder por eles
-    await expect(dialog.getByText(/recesso no caminho/i)).toBeVisible({
-      timeout: 15_000,
-    });
+    // staff não responde pelo recesso: a etapa interativa é pulada e a
+    // suposição de pausa aparece na revisão, sem radio
+    await expect(dialog.getByText(/recesso no caminho/i)).not.toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      if (
+        await dialog
+          .getByText(/Este plano foi montado prevendo pausa no recesso/)
+          .isVisible()
+          .catch(() => false)
+      )
+        break;
+      const avancar2 = dialog.getByRole("button", { name: "Avançar" });
+      if (await avancar2.isEnabled().catch(() => false)) await avancar2.click();
+      await page.waitForTimeout(350);
+    }
     await expect(
-      dialog.getByText(/A decisão é da dupla/)
-    ).toBeVisible();
+      dialog.getByText(/Este plano foi montado prevendo pausa no recesso/)
+    ).toBeVisible({ timeout: 15_000 });
     await expect(
       dialog.getByRole("radio", { name: /Vamos (usar|seguir)/ })
     ).toHaveCount(0);

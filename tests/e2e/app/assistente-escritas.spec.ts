@@ -150,7 +150,9 @@ test.describe("assistente — escritas confirmadas", () => {
     expect(res.status()).toBe(200);
     const j = (await res.json()) as { ok: boolean; erro?: string };
     expect(j.ok).toBe(false);
-    expect(j.erro).toContain("Quem agenda é a dupla");
+    expect(j.erro).toMatch(
+      /Quem agenda é a dupla|não está disponível pro seu papel/i
+    );
     // e não nasceu encontro fantasma nº 20
     const encs = await buscarViaServiceRole<unknown[]>(
       "encontros",
