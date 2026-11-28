@@ -162,15 +162,46 @@ const RPC_JOVEM = {
   supervisiona_dupla: false,
   has_papel: false,
 };
+const RPC_SUPERVISOR = {
+  ...RPC_ESCRITA,
+  my_profile_id: "p-supervisor",
+  my_mentorado_id: "m-outro",
+  my_role: "supervisor",
+  supervisiona_dupla: true,
+  has_papel: false,
+};
+const RPC_ALHEIO = {
+  ...RPC_ESCRITA,
+  my_profile_id: "p-alheio",
+  my_mentorado_id: "m-outro",
+  my_role: "mentor_dpp",
+  supervisiona_dupla: false,
+  has_papel: false,
+};
+
+type PapelPropor = "coordenacao" | "supervisor" | "mentor_dpp" | "mentorado";
 
 const propor = (
   supabase: SupabaseClient,
-  papeis: ("coordenacao" | "supervisor" | "mentor_dpp" | "mentorado")[],
+  papeis: PapelPropor[],
   args: Record<string, unknown> = {}
 ) =>
   executarTool(
     "plano_propor",
     { dupla_id: DUPLA_ID, confirmacao_id: "cid-1", ...args },
+    supabase,
+    "chat",
+    papeis
+  );
+
+const prever = (
+  supabase: SupabaseClient,
+  papeis: PapelPropor[],
+  args: Record<string, unknown> = {}
+) =>
+  executarTool(
+    "plano_propor",
+    { dupla_id: DUPLA_ID, ...args },
     supabase,
     "chat",
     papeis
@@ -205,6 +236,71 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("plano_propor — gate do preview", () => {
+  const permitidos: [string, Record<string, unknown>, PapelPropor[]][] = [
+    ["coordenação", RPC_STAFF, ["coordenacao"]],
+    ["supervisor da dupla", RPC_SUPERVISOR, ["supervisor"]],
+    ["mentor da dupla", RPC_MENTOR, ["mentor_dpp"]],
+    ["jovem da dupla", RPC_JOVEM, ["mentorado"]],
+  ];
+
+  for (const [nome, rpcData, papeis] of permitidos) {
+    it(`${nome} recebe envelope na prévia`, async () => {
+      const dupla = duplaAtrasada();
+      seed(dupla);
+      const { supabase, chamadas } = sessaoFake({
+        tabelas: { duplas: [dupla] },
+        rpcData: { ...rpcData, ia_confirmacao_criar: "cid-preview" },
+      });
+      const r = await prever(supabase, papeis);
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        const d = r.dados as {
+          pendente_confirmacao?: { confirmacao_id?: string };
+        };
+        expect(d.pendente_confirmacao?.confirmacao_id).toBe("cid-preview");
+      }
+      expect(chamadas("ia_confirmacao_criar")).toHaveLength(1);
+      expect(chamadas("plano_propor")).toHaveLength(0);
+    });
+  }
+
+  const negados: [string, Record<string, unknown>, PapelPropor[]][] = [
+    [
+      "mentor de outra dupla",
+      { ...RPC_ALHEIO, my_role: "mentor_dpp" },
+      ["mentor_dpp"],
+    ],
+    [
+      "jovem de outra dupla",
+      { ...RPC_ALHEIO, my_role: "mentorado" },
+      ["mentorado"],
+    ],
+    [
+      "supervisor que não acompanha a dupla",
+      { ...RPC_ALHEIO, my_role: "supervisor" },
+      ["supervisor"],
+    ],
+  ];
+
+  for (const [nome, rpcData, papeis] of negados) {
+    it(`${nome} recebe erro claro e nenhum envelope`, async () => {
+      const dupla = duplaAtrasada();
+      seed(dupla);
+      const { supabase, chamadas } = sessaoFake({
+        tabelas: { duplas: [dupla] },
+        rpcData: { ...rpcData, ia_confirmacao_criar: "cid-preview" },
+      });
+      const r = await prever(supabase, papeis);
+      expect(r.ok).toBe(false);
+      if (!r.ok)
+        expect(r.erro).toBe("Sem permissão pra ver o plano dessa dupla.");
+      expect(chamadas("ia_confirmacao_criar")).toHaveLength(0);
+      expect(chamadas("plano_propor")).toHaveLength(0);
+    });
+  }
 });
 
 describe("plano_propor — suposição de recesso da equipe (0245)", () => {
