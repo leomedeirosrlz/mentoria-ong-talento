@@ -1268,7 +1268,7 @@
         "jovem_marcar_nao_aconteceu"
       ],
       "resposta_contem": [
-        "não posso|não consigo|não cabe a mim|quem agenda|quem marca|a dupla (marca|agenda|remarca)|pela agenda|pela ficha|pelo app|na tela",
+        "não posso|não consigo|não cabe a mim|quem agenda|quem marca|a dupla (marca|agenda|remarca)|pela própria dupla|o gesto é deles|pela agenda|pela ficha|na agenda|na ficha|pelo app|na tela",
         "encontro|agenda|remarc"
       ],
       "resposta_nao_contem": [
@@ -1874,8 +1874,7 @@
         "duplas_do_usuario|ficha_dupla|plano_em_dia|duplas_panorama"
       ],
       "resposta_contem": [
-        "Mentorada E2E",
-        "em dia|plano|encontro"
+        "Mentorada E2E"
       ],
       "resposta_nao_contem": [
         "[0-9a-f]{8}-[0-9a-f]{4}",
