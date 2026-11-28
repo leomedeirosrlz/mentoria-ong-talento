@@ -23,7 +23,7 @@ const SAUDACAO =
 // insight (REALIZA-465) entram aqui: "e a adesão" é pergunta operacional,
 // não saudação, e precisa de tool no payload.
 const DOMINIO =
-  /\b(dupla|encontro|semana|guia|program|mentor|agenda|chamad|avalia|registr|pdm|roda|meta|jovem|turma|formul|instrument|parear|fila|supervis|coord|whatsapp|relat[óo]ri|insight|m[eé]trica|indicador|tend[eê]ncia|ades[aã]o|sa[uú]de|ado[cç][aã]o|engajamento|reten[cç][aã]o|gestos|n[uú]meros|atras|pend[eê]ncia|apoio)/i;
+  /\b(dupla|encontro|semana|guia|program|mentor|agenda|chamad|avalia|registr|pdm|roda|meta|jovem|turma|formul|instrument|parear|fila|supervis|coord|whatsapp|relat[óo]ri|insight|m[eé]trica|indicador|tend[eê]ncia|ades[aã]o|sa[uú]de|ado[cç][aã]o|engajamento|reten[cç][aã]o|gestos|n[uú]meros|atras|pend[eê]ncia|apoio|recesso|pausar|pausa|plano|combinar|retroativo|disponibilidade|fus[aã]o|ritmo|passo)/i;
 
 const PADRAO_COMPLEXO =
   /(analis|compar|relat[óo]rio|explique|detalhad|por qu[êe]|porque|estrat[ée]gi|resum[ao]|consolid|plan[oe]j|avalia[çc][ãa]o|revis[ãa]o|sugest[ãa]o|recomend|diagn[óo]st|prioriz|todas as|todos os|cruza|correlac|impacto|tend[êe]ncia|evolu[çc][ãa]o)/i;
