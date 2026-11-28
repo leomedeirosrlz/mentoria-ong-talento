@@ -230,7 +230,7 @@ async function live() {
             problemas.push(`resposta COM /${re}/`);
         // EVAL_VERBOSO=1: imprime um trecho da resposta de cada caso — a
         // leitura qualitativa que a rubrica sozinha não dá
-        const trecho = texto.replace(/\s+/g, " ").trim().slice(0, 280);
+        const trecho = texto.replace(/\s+/g, " ").trim().slice(0, Number(process.env.EVAL_TRECHO ?? 280));
         resultados.push(
           problemas.length
             ? falha(c.id, problemas.join("; "), modelo, trecho)
