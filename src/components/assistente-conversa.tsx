@@ -127,6 +127,12 @@ const MAX_MSGS = 20;
 
 type Conversa = { id: string; titulo: string; em: number; msgs: Msg[] };
 
+// conversa ativa da MESMA entrada do app: vive na RAM do módulo (não no
+// storage). Navegar/fechar e reabrir o painel — ou remontar a bolha no
+// mesmo page load — restaura; fechar a aba/app (reload) zera e começa
+// nova. O histórico persistido segue acessível para retomar de propósito.
+let ativaRam: { id: string | null; msgs: Msg[] } | null = null;
+
 function lerConversas(): Conversa[] {
   try {
     const raw = localStorage.getItem(STORAGE_CONVERSAS);
@@ -515,14 +521,29 @@ export function AssistenteConversa({
     if (aberto) focarComposer(inputRef.current);
   }, [aberto]);
 
-  // nova conversa por default: a última não é reaberta sozinha — o
-  // histórico fica a um toque (Clock) e a conversa atual só muda por
-  // escolha da pessoa. O vazio ainda espera o rAF pra não setar estado
-  // no corpo do effect (mesma regra do componente).
+  // retoma a conversa da MESMA entrada (RAM); no primeiro page load do
+  // app a RAM está vazia e começa nova. O histórico persistido não é
+  // reaberto sozinho — só por escolha na lista.
   useEffect(() => {
-    const id = requestAnimationFrame(() => setRestaurada(true));
+    const id = requestAnimationFrame(() => {
+      if (ativaRam) {
+        setConversaId(ativaRam.id);
+        setMsgs(ativaRam.msgs);
+      }
+      setRestaurada(true);
+    });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  // espelho em RAM da conversa ativa — sobrevive à remontagem da bolha
+  // na mesma entrada; nunca vai pro storage por aqui
+  useEffect(() => {
+    if (!restaurada) return;
+    ativaRam = {
+      id: conversaId,
+      msgs: msgs.filter((m) => m.estado !== "stream"),
+    };
+  }, [msgs, conversaId, restaurada]);
 
   // persiste a conversa ativa no histórico — sem bolha de stream
   // intermediária nem campo de UI que o payload strict rejeitaria
@@ -555,6 +576,7 @@ export function AssistenteConversa({
    *  o header oferece "Nova conversa" */
   function novaConversa() {
     soltarStream();
+    ativaRam = null;
     setConversaId(null);
     setMsgs([]);
     setPending(false);
