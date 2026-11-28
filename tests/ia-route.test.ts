@@ -596,6 +596,38 @@ describe("stream SSE", () => {
     expect(texto).toContain('"type":"done"');
   });
 
+  it("limita o fan-out de tools por rodada e sintetiza o excedente", async () => {
+    m.executarTool.mockResolvedValue({
+      ok: true,
+      dados: { total: 0, duplas: [] },
+    });
+    const calls = Array.from({ length: 9 }, (_, i) => ({
+      id: `call_${i}`,
+      type: "function" as const,
+      function: { name: "resumo_semana", arguments: "{}" },
+    }));
+    m.chamarModeloStream
+      .mockResolvedValueOnce({ ok: true, content: "", toolCalls: calls })
+      .mockImplementationOnce(
+        async (
+          _msgs: MsgChat[],
+          _s: string,
+          opts: { onToken: (t: string) => void }
+        ) => {
+          opts.onToken("Feito.");
+          return { ok: true, content: "Feito.", toolCalls: [] };
+        }
+      );
+
+    const texto = await lerStream(await POST(req()));
+    expect(m.executarTool).toHaveBeenCalledTimes(8);
+    const hist2 = chamadasStream()[1][0];
+    const tools = hist2.filter((x) => x.role === "tool");
+    expect(tools).toHaveLength(9);
+    expect(String(tools[8].content)).toContain("limite de consultas");
+    expect(texto).toContain("Feito.");
+  });
+
   it("fallback JSON com tool_call pura não ressuscita o parcial do stream", async () => {
     m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0, duplas: [] } });
     m.chamarModeloStream

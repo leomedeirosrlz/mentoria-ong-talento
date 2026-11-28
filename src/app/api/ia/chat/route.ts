@@ -76,6 +76,10 @@ export const maxDuration = 60;
 // teto de iterações do loop COM tools — depois dele a rota ainda faz uma
 // síntese final sem schema de ferramentas pra responder com o que já tem
 const MAX_ITERACOES = 6;
+// uma rodada pode pedir dezenas de tools e estourar o orçamento de 55s
+// (a auditoria viu 19 numa mensagem); o excedente recebe um tool-result
+// explícito pra próxima rodada sintetizar com o que já tem
+const MAX_TOOLS_RODADA = 8;
 
 // orçamento total do stream (REALIZA-304): a plataforma encerra a função
 // aos 60s sem avisar — se o teto por rodada fosse o único limite, uma
@@ -623,8 +627,23 @@ export async function POST(req: Request) {
           break;
         }
 
+        let executadas = 0;
         for (const tc of calls) {
           toolsTentadas.push(tc.function.name);
+          if (executadas >= MAX_TOOLS_RODADA) {
+            historico.push({
+              role: "tool",
+              tool_call_id: tc.id,
+              name: tc.function.name,
+              content: JSON.stringify({
+                ok: false,
+                erro:
+                  "limite de consultas por rodada; responda com o que já tem",
+              }),
+            });
+            continue;
+          }
+          executadas++;
           // orçamento segue valendo entre tools — uma query lenta do
           // Supabase não pode matar a função aos 60s sem evento de erro
           if (req.signal.aborted || fechado) break;
