@@ -217,6 +217,10 @@ export type UiInstrumentos = {
 export type UiPlano = {
   kind: "plano";
   dupla_id: string;
+  /** Quem perguntou (0245) — a decisão de recesso pendente muda o que o
+   *  card pode prometer: staff propõe com suposição; mentor/jovem decidem
+   *  antes de enviar. Payloads antigos podem vir sem o campo. */
+  lado?: "mentor" | "mentorado" | "staff" | null;
   /** a dupla nomeada (026) — o card diz de quem é o plano e linka a ficha */
   mentor: string | null;
   mentorado: string | null;
@@ -695,9 +699,10 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
             })(),
           }
         : null;
-      const usaCaminho =
-        d.estado === "conversa" && (caminho?.passos.length ?? 0) > 0;
-      const passosEfetivos = usaCaminho ? caminho!.passos : passos;
+      // WYSIWYG: quando existe caminho, ele é o plano que o card mostra
+      // e também o plano que o botão envia — nunca a simulação base
+      const usaCaminho = caminho != null;
+      const passosEfetivos = usaCaminho ? caminho.passos : passos;
       const pendencias = arr(d.pendencias_registro).map((p) => ({
         numero: num(p.numero),
         estado: (str(p.estado) === "limbo" ? "limbo" : "pendente_registro") as
@@ -777,6 +782,10 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
       return {
         kind: "plano",
         dupla_id: String(d.dupla_id),
+        lado:
+          d.lado === "mentor" || d.lado === "mentorado" || d.lado === "staff"
+            ? d.lado
+            : null,
         mentor: str(d.mentor),
         mentorado: str(d.mentorado),
         em_dia: d.em_dia === true,

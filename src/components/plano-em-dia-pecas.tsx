@@ -99,7 +99,7 @@ export function QuadradosPlano({
       </div>
       <ul
         aria-hidden
-        className="mt-2 hidden flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground sm:flex"
+        className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
       >
         {presentes.map((e) => (
           <li key={e} className="inline-flex items-center gap-1.5">

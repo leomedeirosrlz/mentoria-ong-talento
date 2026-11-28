@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-// 1126: o card do caminho é a interface do simulador — "Propor este
-// caminho" chama a action com o que o caminho pede (ritmo, fusão e a
+// 1126: o card do caminho é a interface do simulador — "Enviar o plano"
+// chama a action com o que o caminho pede (ritmo, fusão, grade e a
 // decisão de recesso) e mostra o retorno sem sair do chat.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,6 +34,7 @@ const passo = (numero: number, data: string, acao: "agendar" | "travado" = "agen
 const bloco = (): UiPlano => ({
   kind: "plano",
   dupla_id: "d1",
+  lado: "staff",
   mentor: "Rogério",
   mentorado: "Jhonatan",
   em_dia: false,
@@ -42,12 +43,9 @@ const bloco = (): UiPlano => ({
   cabem_ate_encerramento: { cabem: 12, faltam: 12 },
   encerramento: futuro(49),
   ritmo: 2,
-  passos: [
-    passo(5, futuro(0), "travado"),
-    passo(6, futuro(7)),
-    passo(7, futuro(7)),
-    passo(8, futuro(14)),
-  ],
+  // diverge de propósito do caminho: a interface nunca pode mostrar a
+  // simulação base enquanto envia o caminho de menor fricção
+  passos: [passo(4, futuro(1))],
   pendencias: [],
   recessos_pendentes: [
     {
@@ -93,69 +91,104 @@ const botao = (alvo: HTMLElement, texto: string) =>
     b.textContent?.includes(texto)
   );
 
+const link = (alvo: HTMLElement, texto: string) =>
+  [...alvo.querySelectorAll("a")].find((a) =>
+    a.textContent?.includes(texto)
+  );
+
 describe("CardPlano: propor o caminho (1126)", () => {
   beforeEach(() => vi.mocked(combinarPlano).mockClear());
 
-  it("mostra o essencial: data, o que muda e o botão de enviar", () => {
+  it("mostra o essencial do caminho, nunca os passos base divergentes", () => {
     const { alvo, desmontar } = montar(<CardPlano b={bloco()} />);
     const texto = alvo.textContent ?? "";
-    expect(texto).toContain("Em dia em");
+    expect(texto).toContain("Em dia a partir de");
     expect(texto).toContain("O que muda");
     expect(texto).toContain("juntar 2 pares (6+7, 8+9)");
     expect(texto).toContain("12 encontros. O ciclo encerra em");
-    // recesso sem resposta não trava o envio: o aviso diz a suposição
-    // que a proposta carrega (a do caminho declara seguir) e quem
-    // confirma ou troca — nada de "precisa decidir antes de enviar"
-    expect(texto).toContain("A dupla ainda não decidiu o recesso");
-    expect(texto).toContain("a proposta considera seguir no recesso");
-    expect(texto).toContain("ela confirma ou troca no aceite");
-    expect(texto).not.toContain("precisa decidir o recesso antes de enviar");
+    expect(texto).toContain("Este plano foi montado prevendo encontros no recesso");
+    expect(texto).toContain("Antes de aceitar, confirmem os encontros ou escolham pausar");
+    expect(texto).not.toContain("Dá para enviar assim");
     expect(botao(alvo, "Enviar o plano")).toBeTruthy();
-    // detalhe fechado: nada de 4 linhas de encontro antes do clique
+    expect(link(alvo, "Ver o plano na ficha")).toBeTruthy();
+    // detalhe fechado: nada de passo base nem do caminho antes do clique
+    expect(texto).not.toContain("Encontro 4");
     expect(texto).not.toContain("Encontro 6");
-    expect(texto).not.toContain("Caminho de menor fricção");
     desmontar();
   });
 
-  it("abre os encontros sob demanda, com sessão e travado marcados", () => {
+  it("abre os encontros do caminho sob demanda, com sessão e travado marcados", () => {
     const { alvo, desmontar } = montar(<CardPlano b={bloco()} />);
+    expect(botao(alvo, "Ver os 4 encontros")).toBeTruthy();
     act(() => {
       botao(alvo, "Ver os 4 encontros")!.dispatchEvent(
         new MouseEvent("click", { bubbles: true })
       );
     });
-    expect(alvo.textContent).toContain("2 encontros juntos"); // 6 e 7
-    expect(alvo.textContent).toContain("já marcado"); // 5º travado
+    expect(alvo.textContent).toContain("Com encontros juntos");
+    expect(alvo.textContent).toContain("já marcado");
     expect(alvo.textContent).toContain("Encontro 6");
+    expect(alvo.textContent).not.toContain("Encontro 4");
     desmontar();
   });
 
-  it("sem declaração de seguir no caminho, a suposição é pausa", () => {
+  it("com caminho.recesso null, staff envia com a suposição de pausa explícita", () => {
     const b = bloco();
-    b.caminho = { ...b.caminho!, recesso: { ciclo_evento_id: "r1", usa: true } };
+    b.caminho = { ...b.caminho!, recesso: null };
     const { alvo, desmontar } = montar(<CardPlano b={b} />);
     const texto = alvo.textContent ?? "";
-    expect(texto).toContain("a proposta considera pausa no recesso");
-    expect(texto).not.toContain("precisa decidir o recesso antes de enviar");
+    expect(texto).toContain("Este plano foi montado prevendo pausa no recesso. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.");
     expect(botao(alvo, "Enviar o plano")).toBeTruthy();
     desmontar();
   });
 
-  it("envia com ritmo, fusão e a decisão do recesso do caminho", async () => {
-    const { alvo, desmontar } = montar(<CardPlano b={bloco()} />);
-    const b = botao(alvo, "Enviar o plano")!;
+  it("com caminho.recesso null, mentor não recebe promessa nem botão de envio", () => {
+    const b = { ...bloco(), lado: "mentor" as const };
+    b.caminho = { ...b.caminho!, recesso: null };
+    const { alvo, desmontar } = montar(<CardPlano b={b} />);
+    const texto = alvo.textContent ?? "";
+    expect(texto).toContain("A dupla ainda não decidiu o recesso");
+    expect(texto).toContain("Antes de enviar, escolham se pausam os encontros ou seguem se encontrando");
+    expect(texto).not.toContain("Dá para enviar assim");
+    expect(botao(alvo, "Enviar o plano")).toBeUndefined();
+    expect(link(alvo, "Ver o plano na ficha")).toBeTruthy();
+    desmontar();
+  });
+
+  it("envia com ritmo, fusão, semGrade e a decisão do recesso do caminho", async () => {
+    const b = bloco();
+    b.grade = { mentor: true, jovem: true, dias_comuns: 0, sem_grade: true };
+    const { alvo, desmontar } = montar(<CardPlano b={b} />);
     await act(async () => {
-      b.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      botao(alvo, "Enviar o plano")!.dispatchEvent(
+        new MouseEvent("click", { bubbles: true })
+      );
     });
     expect(combinarPlano).toHaveBeenCalledWith("d1", {
       ritmo: 2,
+      semGrade: true,
       fusao: [
         [6, 7],
         [8, 9],
       ],
       decisoes: [{ cicloEventoId: "r1", usa: false }],
     });
+    desmontar();
+  });
+
+  it("sucesso mantém saída persistente e move o foco para ela", async () => {
+    const { alvo, desmontar } = montar(<CardPlano b={bloco()} />);
+    await act(async () => {
+      botao(alvo, "Enviar o plano")!.dispatchEvent(
+        new MouseEvent("click", { bubbles: true })
+      );
+    });
     expect(alvo.textContent).toContain("Plano enviado");
+    expect(alvo.textContent).toContain("uma pessoa da dupla");
+    expect(alvo.textContent).not.toContain("um dos dois");
+    const saida = link(alvo, "Ver o plano na ficha") as HTMLAnchorElement;
+    expect(saida).toBeTruthy();
+    expect(document.activeElement).toBe(saida);
     desmontar();
   });
 

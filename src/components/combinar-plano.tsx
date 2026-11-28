@@ -113,7 +113,7 @@ function OpcaoPilula({
       />
       {children}
       {sugerido && (
-        <span className="absolute -top-2 right-2 rounded-full bg-[var(--destaque)] px-1.5 py-0.5 text-[10px] font-semibold leading-none">
+        <span className="absolute -top-2 right-2 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold leading-none text-foreground">
           sugerido
         </span>
       )}
@@ -232,7 +232,10 @@ export function CombinarPlano({
 
   const passos = useMemo<PassoId[]>(() => {
     const p: PassoId[] = ["ritmo"];
-    if (sim && sim.recessos.length > 0) p.push("recesso");
+    // staff não decide recesso (a resposta é autoral da dupla): a
+    // suposição aparece na revisão, sem uma etapa interativa falsa
+    if (sim && sim.recessos.length > 0 && sim.lado !== "staff")
+      p.push("recesso");
     if (
       sim &&
       (!sim.grade.mentor || !sim.grade.jovem || sim.grade.diasComuns === 0)
@@ -331,7 +334,7 @@ export function CombinarPlano({
     if (lado !== "staff" || !faltaDecisao || sim == null) return null;
     const recObj = pendentes.length > 1 ? "os recessos" : "o recesso";
     const recLoc = pendentes.length > 1 ? "nos recessos" : "no recesso";
-    return `A dupla ainda não decidiu ${recObj}. Dá para enviar assim: a proposta considera pausa ${recLoc}, e ela confirma ou troca no aceite.`;
+    return `A dupla ainda não decidiu ${recObj}. Este plano foi montado prevendo pausa ${recLoc}. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.`;
   })();
   const algumaGrade = Boolean(sim?.grade.mentor || sim?.grade.jovem);
   // 519: "usar a grade" só existe quando os DOIS lados marcaram — com um
@@ -555,8 +558,8 @@ export function CombinarPlano({
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
           Vocês decidem se pausam os encontros ou seguem se encontrando
-          em cada período. Qualquer um dos dois pode responder pela
-          dupla.
+          em cada período. Uma pessoa da dupla pode responder por
+          vocês.
         </p>
         <div className="mt-3 space-y-3">
           {sim.recessos.map((r) => (
@@ -1197,7 +1200,7 @@ export function CombinarPlano({
         )}
         {erroSim && (
           <div className="space-y-2">
-            <p className="text-sm text-destructive">{erroSim}</p>
+            <p role="alert" className="text-sm text-destructive">{erroSim}</p>
             <Button
               type="button"
               variant="outline"
@@ -1237,7 +1240,7 @@ export function CombinarPlano({
               </Etapa>
               {painel}
               {erroEnvio && (
-                <p role="status" className="text-sm text-destructive">
+                <p role="alert" className="text-sm text-destructive">
                   {erroEnvio}
                 </p>
               )}

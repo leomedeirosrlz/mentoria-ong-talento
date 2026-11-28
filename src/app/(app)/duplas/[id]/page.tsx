@@ -1363,9 +1363,12 @@ export default async function DuplaPage({
           planoVivo={planoVivoFicha != null}
           recessos={recessosDaFicha}
           melhor={
-            cenariosPlano?.menorFriccao?.cenario ??
-            cenariosPlano?.melhor ??
-            null
+            cenariosPlano?.menorFriccao
+              ? {
+                  ...cenariosPlano.menorFriccao.cenario,
+                  passos: cenariosPlano.menorFriccao.passos,
+                }
+              : (cenariosPlano?.melhor ?? null)
           }
         />
       )}

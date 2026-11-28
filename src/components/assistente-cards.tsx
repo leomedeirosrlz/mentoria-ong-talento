@@ -10,7 +10,7 @@
 // quadrado, sempre com rótulo. Dupla em dia é neutra; apoio é pill à
 // parte, nunca fatia. Entrada: .animate-enter com --i curto (≤300ms).
 
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -994,37 +994,38 @@ function CaminhoPlano({
   );
   const [aberto, setAberto] = useState(false);
   const passosId = useId();
-  const sessoes = agruparPassos(b.passos);
-  const faltam = b.cabem_ate_encerramento?.faltam ?? b.passos.length;
+  const linkSucessoRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (resultado === "ok") linkSucessoRef.current?.focus();
+  }, [resultado]);
+  const sessoes = agruparPassos(caminho.passos);
+  const faltam = b.cabem_ate_encerramento?.faltam ?? caminho.passos.length;
   // a suposição que a proposta carrega por recesso pendente: o que o
   // caminho declara segue a usa dele; o resto vira pausa, o padrão do
-  // calendário — a dupla confirma ou troca antes de aceitar
+  // calendário. Pra mentor/jovem, caminho sem essa decisão não pode sair
+  // como se ela já estivesse respondida
   const declRecesso = caminho.recesso;
   const nPend = b.recessos_pendentes.length;
   const recPendTxt = nPend > 1 ? "nos recessos" : "no recesso";
-  const consideraRecesso =
-    nPend === 1
-      ? declRecesso?.usa === false
-        ? "seguir no recesso"
-        : "pausa no recesso"
-      : "pausa nos recessos";
-  const periodoPend =
-    b.recessos_pendentes.length === 1 &&
-    valida(b.recessos_pendentes[0].inicio)
-      ? ` (${diaMesCurto(b.recessos_pendentes[0].inicio)} a ${
-          valida(b.recessos_pendentes[0].fim)
-            ? diaMesCurto(b.recessos_pendentes[0].fim)
-            : "?"
-        })`
-      : "";
+  const lado = b.lado ?? "staff";
+  const bloqueiaRecesso =
+    nPend > 0 && declRecesso == null && lado !== "staff";
+  const segueNoRecesso = declRecesso?.usa === false;
+  const textoSuposicao =
+    nPend === 0
+      ? null
+      : segueNoRecesso
+        ? `Este plano foi montado prevendo encontros ${recPendTxt}. Antes de aceitar, confirmem os encontros ou escolham pausar.`
+        : `Este plano foi montado prevendo pausa ${recPendTxt}. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.`;
 
   async function propor() {
-    if (propondo) return;
+    if (propondo || bloqueiaRecesso) return;
     setPropondo(true);
     setResultado(null);
     try {
       const r2 = await combinarPlano(b.dupla_id, {
         ritmo: caminho.ritmo || 1,
+        semGrade: b.grade?.sem_grade === true,
         fusao: caminho.fusao.length ? caminho.fusao : undefined,
         decisoes: caminho.recesso
           ? [
@@ -1048,7 +1049,7 @@ function CaminhoPlano({
       <div className="mt-1">
         <p className="text-2xl font-semibold leading-tight tracking-tight tabular-nums">
           <span className="text-sm font-normal text-muted-foreground">
-            Em dia em{" "}
+            Em dia a partir de{" "}
           </span>
           {valida(caminho.data) ? formatDate(caminho.data) : "data a definir"}
         </p>
@@ -1058,6 +1059,20 @@ function CaminhoPlano({
             ? ` O ciclo encerra em ${formatDate(b.encerramento)}.`
             : ""}
         </p>
+        {(caminho.fusao.length > 0 || caminho.recesso?.usa === false) && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {caminho.fusao.length > 0 && (
+              <span className="rounded-full border border-border/70 bg-background px-2 py-1 text-xs font-medium text-foreground">
+                Com encontros juntos
+              </span>
+            )}
+            {caminho.recesso?.usa === false && (
+              <span className="rounded-full border border-border/70 bg-background px-2 py-1 text-xs font-medium text-foreground">
+                Encontros no recesso
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {caminho.exigencias.length > 0 && (
@@ -1094,13 +1109,14 @@ function CaminhoPlano({
         </p>
       )}
 
-      {/* recesso sem resposta não trava o envio: a proposta sai com a
-          suposição declarada e a dupla confirma ou troca no aceite */}
+      {/* recesso sem resposta: staff pode mandar a proposta com a
+          suposição explícita; mentor/jovem precisam decidir antes, porque
+          a resposta é autoral da dupla */}
       {nPend > 0 && (
         <p className="mt-2 text-xs text-muted-foreground">
-          A dupla ainda não decidiu {nPend === 1 ? "o recesso" : "os recessos"}.
-          Dá para enviar assim: a proposta considera {consideraRecesso}
-          {periodoPend}, e ela confirma ou troca no aceite.
+          {bloqueiaRecesso
+            ? `A dupla ainda não decidiu ${nPend === 1 ? "o recesso" : "os recessos"}. Antes de enviar, escolham se pausam os encontros ou seguem se encontrando.`
+            : textoSuposicao}
         </p>
       )}
 
@@ -1116,24 +1132,38 @@ function CaminhoPlano({
             Ver o plano na ficha
           </Link>
         ) : resultado === "ok" ? (
-          <p
-            role="status"
-            className="rounded-md bg-[var(--ok-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ok-text)]"
-          >
-            Plano enviado. Quando um dos dois aceitar, ele passa a valer.
-          </p>
+          <>
+            <p
+              role="status"
+              className="rounded-md bg-[var(--ok-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ok-text)]"
+            >
+              Plano enviado. Quando uma pessoa da dupla aceitar, ele passa a valer.
+            </p>
+            <Link
+              ref={linkSucessoRef}
+              href={`${r.encontros(b.dupla_id)}#plano-em-dia`}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "min-h-11 md:min-h-9"
+              )}
+            >
+              Ver o plano na ficha
+            </Link>
+          </>
         ) : (
           <>
-            <Button
-              type="button"
-              size="sm"
-              onClick={propor}
-              disabled={propondo}
-              aria-busy={propondo}
-              className="min-h-11 md:min-h-9"
-            >
-              {propondo ? "Enviando…" : "Enviar o plano"}
-            </Button>
+            {!bloqueiaRecesso && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={propor}
+                disabled={propondo}
+                aria-busy={propondo}
+                className="min-h-11 md:min-h-9"
+              >
+                {propondo ? "Enviando…" : "Enviar o plano"}
+              </Button>
+            )}
             <Link
               href={`${r.encontros(b.dupla_id)}#plano-em-dia`}
               className={cn(
@@ -1141,7 +1171,7 @@ function CaminhoPlano({
                 "min-h-11 md:min-h-9"
               )}
             >
-              Ver na ficha
+              Ver o plano na ficha
             </Link>
           </>
         )}
@@ -1152,7 +1182,7 @@ function CaminhoPlano({
         </p>
       )}
 
-      {b.passos.length > 0 && (
+      {caminho.passos.length > 0 && (
         <>
           <Button
             type="button"
@@ -1164,7 +1194,7 @@ function CaminhoPlano({
           >
             {aberto
               ? "Ocultar os encontros"
-              : `Ver os ${b.passos.length} encontros`}
+              : `Ver os ${caminho.passos.length} encontros`}
             <CaretDown
               size={14}
               weight="bold"
@@ -1196,7 +1226,7 @@ function CaminhoPlano({
                       {valida(g.data) ? diaSemanaCurto(g.data) : "Sem data"}
                       {g.passos.length > 1 && (
                         <span className="rounded-full bg-[var(--destaque)]/25 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
-                          {g.passos.length} encontros juntos
+                          Com encontros juntos
                         </span>
                       )}
                       {g.passos.some((p) => p.acao === "travado") && (
@@ -1361,9 +1391,9 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
           {conversa && melhor && (
             <Pill tom="atencao">
               {melhor.decisao_recesso === "segue"
-                ? "Seguindo no recesso"
+                ? "Encontros no recesso"
                 : melhor.fusao.length > 0
-                  ? "Com fusão"
+                  ? "Com encontros juntos"
                   : "Com ajuste"}
             </Pill>
           )}
@@ -1388,7 +1418,7 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
                     ? `, depois do encerramento (${formatDate(b.encerramento)})`
                     : ""}
                   {b.cabem_ate_encerramento
-                    ? ` — cabem ${b.cabem_ate_encerramento.cabem} dos ${b.cabem_ate_encerramento.faltam} encontros`
+                    ? `; cabem ${b.cabem_ate_encerramento.cabem} dos ${b.cabem_ate_encerramento.faltam} encontros`
                     : ""}
                   .
                 </p>
@@ -1462,11 +1492,11 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
             ))}
           </ul>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            Dá para enviar assim: a proposta considera pausa{" "}
+            Este plano foi montado prevendo pausa{" "}
             {b.recessos_pendentes.length === 1
               ? "no recesso"
               : "nos recessos"}
-            , e ela confirma ou troca no aceite.
+            . Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.
           </p>
         </div>
       )}

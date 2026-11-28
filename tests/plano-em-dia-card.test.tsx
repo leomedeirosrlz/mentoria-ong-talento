@@ -225,7 +225,7 @@ describe("faixa com plano vivo (FR-006)", () => {
     expect(alvo.textContent).toContain(
       "Seguindo no recesso e juntando 3 pares de encontros"
     );
-    expect(alvo.textContent).toContain("Seguindo no recesso");
+    expect(alvo.textContent).toContain("Encontros no recesso");
     expect(alvo.textContent).not.toContain("Nem com 1 encontro por dia fecha");
     expect(alvo.textContent).not.toContain("conversar com a coordenação");
     desmontar();
@@ -290,11 +290,9 @@ describe("faixa com plano vivo (FR-006)", () => {
     // a contagem fica como acompanhamento, mas a suposição destrava a
     // proposta: pausa no recesso e a dupla confirma ou troca no aceite
     expect(alvo.textContent).toContain("Falta a dupla decidir o recesso");
-    expect(alvo.textContent).toContain("Dá para enviar assim");
     expect(alvo.textContent).toContain(
-      "a proposta considera pausa no recesso"
+      "Este plano foi montado prevendo pausa no recesso. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando."
     );
-    expect(alvo.textContent).toContain("e a dupla confirma ou troca no aceite");
     expect(alvo.textContent).not.toContain("pra fechar a proposta");
     desmontar();
   });
@@ -322,6 +320,42 @@ describe("card completo (sem combinado vivo)", () => {
       "se pausam os encontros ou seguem se encontrando"
     );
     expect(alvo.textContent).not.toContain("se param ou seguem");
+    desmontar();
+  });
+
+  it("lista e quadrados usam os passos do caminho de menor fricção", () => {
+    const passoCaminho = (numero: number): PassoPlano => ({
+      ...PASSO,
+      numero,
+      titulo: `Passo do caminho ${numero}`,
+      data: "2026-12-01",
+    });
+    const { alvo, desmontar } = montar(
+      <PlanoEmDiaCard
+        plano={plano()}
+        dupla={dupla()}
+        souMentor
+        melhor={{
+          rotulo: "juntando encontros",
+          data: "2026-12-10",
+          sessoes: 2,
+          decisaoRecesso: null,
+          fusao: [[6, 7]],
+          passos: [passoCaminho(6), passoCaminho(7)],
+        }}
+      />
+    );
+    expect(alvo.textContent).toContain("Passo do caminho 6");
+    expect(alvo.textContent).toContain("Passo do caminho 7");
+    expect(alvo.textContent).not.toContain("Escuta ativa");
+    expect(
+      alvo.querySelector('[role="img"]')?.getAttribute("aria-label")
+    ).toContain("2 no plano");
+    // legenda textual também existe no mobile: não depende de esconder abaixo de sm
+    const legenda = [...alvo.querySelectorAll("ul")].find((u) =>
+      u.textContent?.includes("no plano")
+    );
+    expect(legenda?.className).not.toContain("hidden");
     desmontar();
   });
 });
@@ -394,13 +428,9 @@ describe("wizard staff com recesso pendente (0245)", () => {
 
     const texto = folha().textContent ?? "";
     expect(texto).toContain("A dupla ainda não decidiu o recesso");
-    expect(texto).toContain("Dá para enviar assim: a proposta considera pausa no recesso");
-    expect(texto).toContain("ela confirma ou troca no aceite");
-    // o passo do recesso não trava o gesto da equipe
-    expect(botao(folha(), "Avançar").disabled).toBe(false);
-
-    act(() => clicar(botao(folha(), "Avançar")));
-    await assentar();
+    expect(texto).toContain("Este plano foi montado prevendo pausa no recesso. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.");
+    // staff pula a etapa interativa do recesso: depois do ritmo cai direto na revisão
+    expect(texto).toContain("Pergunta 2 de 2");
     const combinar = botao(folha(), "Combinar");
     expect(combinar.disabled).toBe(false);
     act(() => clicar(combinar));
@@ -434,9 +464,9 @@ describe("wizard staff com recesso pendente (0245)", () => {
     await respondeERitmo();
 
     const texto = folha().textContent ?? "";
-    expect(texto).toContain("a proposta considera pausa no recesso");
-    expect(texto).toContain("ela confirma ou troca no aceite");
-    expect(botao(folha(), "Avançar").disabled).toBe(false);
+    expect(texto).toContain("Este plano foi montado prevendo pausa no recesso");
+    expect(texto).toContain("Pergunta 2 de 2");
+    expect(botao(folha(), "Combinar").disabled).toBe(false);
     desmontar();
   });
 

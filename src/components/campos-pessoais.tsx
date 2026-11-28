@@ -390,14 +390,17 @@ export function CampoDisponibilidade({
         value={JSON.stringify(value ?? { celulas: [] })}
       />
       <legend className="sr-only">Disponibilidade semanal</legend>
-      <div
-        role="grid"
-        aria-label="Dias e períodos livres na semana"
-        // -mx-1 bleeds 4px into the page gutter on mobile for extra cell
-        // width; the corner placeholder hides below sm where the grid is
-        // 7 columns instead of 8
-        className="-mx-1 touch-none select-none space-y-1 sm:mx-0"
-      >
+      {/* em 320px as 7 colunas não cabem com alvo de 44px: a rolagem é
+          intencional e a grade inteira mantém a largura mínima em vez de
+          espremer as células. No desktop o arraste segue sem scroll da
+          grade (touch-none), no mobile o gesto horizontal pertence ao
+          scroll e o toque alterna a célula */}
+      <div className="-mx-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+        <div
+          role="grid"
+          aria-label="Dias e períodos livres na semana"
+          className="min-w-[20.5rem] touch-auto select-none space-y-1 sm:min-w-0 sm:touch-none"
+        >
         {/* cabeçalho de dias — cada um alterna a coluna inteira */}
         <div role="row" className={GRADE_COLS}>
           <span role="columnheader" aria-hidden className="hidden sm:block" />
@@ -458,10 +461,17 @@ export function CampoDisponibilidade({
             })}
           </div>
         ))}
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Arraste pra marcar ou desmarcar vários de uma vez; os cabeçalhos
-        alternam o dia ou o período inteiro.
+        <span className="sm:hidden">
+          Toque pra marcar ou desmarcar. Deslize a grade pros lados pra ver
+          todos os dias.
+        </span>
+        <span className="hidden sm:inline">
+          Arraste pra marcar ou desmarcar vários de uma vez; os cabeçalhos
+          alternam o dia ou o período inteiro.
+        </span>
       </p>
     </fieldset>
   );

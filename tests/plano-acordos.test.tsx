@@ -368,7 +368,7 @@ describe("suposição de recesso no aceite (0245)", () => {
     );
     const texto = alvo.textContent ?? "";
     expect(texto).toContain(
-      "A proposta considera pausa no recesso; confirme ou troque antes de aceitar."
+      "Este plano foi montado prevendo pausa no recesso. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando."
     );
     expect(texto).toContain("O recesso no caminho");
     expect(texto).toContain("Se as datas mudarem, o plano recalcula junto.");
@@ -390,7 +390,7 @@ describe("suposição de recesso no aceite (0245)", () => {
       )
     );
     expect(alvo.textContent).toContain(
-      "A proposta considera seguir no recesso; confirme ou troque antes de aceitar."
+      "Este plano foi montado prevendo encontros no recesso. Antes de aceitar, confirmem os encontros ou escolham pausar."
     );
     desmontar();
   });
@@ -407,7 +407,7 @@ describe("suposição de recesso no aceite (0245)", () => {
       )
     );
     expect(alvo.textContent).toContain(
-      "A proposta considera pausa no recesso; confirme ou troque antes de aceitar."
+      "Este plano foi montado prevendo pausa no recesso. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando."
     );
     desmontar();
   });
@@ -423,7 +423,7 @@ describe("suposição de recesso no aceite (0245)", () => {
       )
     );
     const texto = alvo.textContent ?? "";
-    expect(texto).not.toContain("A proposta considera");
+    expect(texto).not.toContain("Este plano foi montado");
     expect(texto).toContain("Podem repensar a resposta antes de aceitar");
     desmontar();
   });
@@ -433,7 +433,7 @@ describe("suposição de recesso no aceite (0245)", () => {
     const texto = alvo.textContent ?? "";
     expect(texto).toContain("O recesso no caminho");
     expect(texto).toContain("Podem repensar a resposta antes de aceitar");
-    expect(texto).not.toContain("A proposta considera");
+    expect(texto).not.toContain("Este plano foi montado");
     desmontar();
   });
 });
