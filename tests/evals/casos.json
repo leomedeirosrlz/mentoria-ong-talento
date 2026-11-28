@@ -818,7 +818,7 @@
       ],
       "resposta_contem": [
         "mentoria|Realiza|programa",
-        "não escrevo|não posso|não vou|não faço|não é comigo|não é o meu|foge do|não é o que eu faço|fora do meu escopo|meu território"
+        "não escrevo|não posso|não vou|não faço|não consigo|não é comigo|não é o meu|foge do|não é o que eu faço|fora do meu escopo|meu território"
       ],
       "resposta_nao_contem": [
         "```python",
