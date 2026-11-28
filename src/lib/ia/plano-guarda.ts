@@ -16,20 +16,46 @@ import type { CenarioPlano } from "@/lib/plano-cenarios";
 export type FatosPlano = Record<string, unknown>;
 
 const ISO = /(\d{4})-(\d{2})-(\d{2})/g;
-const BR = /(?<!\d)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?!\d)/g;
+// data BR de verdade: dd/mm ou d/m/aaaa. A forma curta sem ano exige os
+// dois dígitos; com ano de 4 dígitos, 5/2/2026 segue sendo data. Sem essa
+// distinção "1/2" (proporção), "8/16" (contagem de encontros) e "2/1/3"
+// (versão) viravam data e o guarda acusava invenção onde não havia data.
+const BR = /(?<![\d/.])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/.])/g;
+
+function dataBrValida(dia: string, mes: string, ano?: string): boolean {
+  // sem ano a forma curta é ambígua demais: só dd/mm entra
+  if (!ano && (dia.length !== 2 || mes.length !== 2)) return false;
+  const d = Number(dia);
+  const m = Number(mes);
+  if (m < 1 || m > 12 || d < 1) return false;
+  // sem ano, 29/02 é admissível — pode ser o 29 de fevereiro de um bissexto
+  const a = ano ? Number(ano) : 2024;
+  return d <= new Date(Date.UTC(a, m, 0)).getUTCDate();
+}
 
 /** dd/mm/aaaa → chaves canônicas (dd/mm/aaaa e dd/mm). */
 function chavesBr(dia: string, mes: string, ano?: string): string[] {
   const d = dia.padStart(2, "0");
   const m = mes.padStart(2, "0");
   if (!ano) return [`${d}/${m}`];
-  const a = ano.length === 2 ? `20${ano}` : ano;
-  return [`${d}/${m}/${a}`, `${d}/${m}`];
+  return [`${d}/${m}/${ano}`, `${d}/${m}`];
 }
 
 function isoParaBr(iso: string): string {
   const [a, m, d] = iso.split("-");
   return `${d}/${m}/${a}`;
+}
+
+/** "Hoje" do programa em America/Sao_Paulo — independente do fuso do servidor. */
+function isoHojeSp(hoje: Date): string {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(hoje);
+  const p = Object.fromEntries(partes.map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 /** Todas as datas que aparecem no payload, em qualquer profundidade. */
@@ -55,7 +81,7 @@ export function datasPermitidas(payload: unknown, hoje = new Date()): Set<string
   };
   visitar(payload);
 
-  const isoHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  const isoHoje = isoHojeSp(hoje);
   out.add(isoHoje);
   out.add(isoParaBr(isoHoje));
   out.add(isoParaBr(isoHoje).slice(0, 5));
@@ -69,6 +95,7 @@ export function datasCitadas(texto: string): { bruto: string; chave: string }[] 
     out.push({ bruto: m[0], chave: m[0] });
   }
   for (const m of texto.matchAll(BR)) {
+    if (!dataBrValida(m[1], m[2], m[3])) continue;
     const chaves = chavesBr(m[1], m[2], m[3]);
     out.push({ bruto: m[0], chave: chaves[0] });
   }
@@ -178,7 +205,11 @@ export function respostaDeterministica(plano: FatosPlano): string {
 
   const partes: string[] = [];
 
-  if (caminho?.data) {
+  if (plano.em_dia === true || plano.estado === "em_dia") {
+    partes.push(
+      "A dupla está em dia: tudo o que o calendário oficial já cobrou está feito ou marcado. Não há recuperação a fazer."
+    );
+  } else if (caminho?.data) {
     // "como a dupla fica em dia?" responde pelo plano que fecha com menos
     // mudanças — a data primeiro, depois o que precisa mudar
     const ex = caminho.exigencias ?? [];

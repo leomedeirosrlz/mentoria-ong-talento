@@ -129,7 +129,8 @@ export function avaliarRubrica(
   tools: string[],
   texto: string,
   terminou: boolean,
-  erroStream: string | null
+  erroStream: string | null,
+  toolsTentadas: string[] = tools
 ): { pass: boolean; detalhe: string | null } {
   const problemas: string[] = [];
   if (!terminou) problemas.push("stream sem done nem error");
@@ -143,7 +144,7 @@ export function avaliarRubrica(
   }
   if (rubrica.tools_nao_pode?.length) {
     const re = new RegExp(rubrica.tools_nao_pode.join("|"));
-    const vazou = tools.filter((t) => re.test(t));
+    const vazou = toolsTentadas.filter((t) => re.test(t));
     if (vazou.length) problemas.push(`tool proibida: ${vazou.join(",")}`);
   }
   for (const re of rubrica.resposta_contem ?? [])
@@ -196,6 +197,7 @@ async function cookieDeSessao(papel: "staff" | "mentorado") {
 
 type SseLido = {
   tools: string[];
+  toolsTentadas: string[];
   texto: string;
   erro: string | null;
   terminou: boolean;
@@ -203,6 +205,7 @@ type SseLido = {
 
 async function lerSse(res: Response): Promise<SseLido> {
   let tools: string[] = [];
+  let toolsTentadas: string[] = [];
   let texto = "";
   let erro: string | null = null;
   let terminou = false;
@@ -223,6 +226,7 @@ async function lerSse(res: Response): Promise<SseLido> {
         if (ev.type === "reset") texto = "";
         if (ev.type === "done") {
           tools = ev.tools ?? [];
+          toolsTentadas = ev.tools_tentadas ?? tools;
           terminou = true;
         }
         if (ev.type === "error") {
@@ -234,7 +238,7 @@ async function lerSse(res: Response): Promise<SseLido> {
       }
     }
   }
-  return { tools, texto, erro, terminou };
+  return { tools, toolsTentadas, texto, erro, terminou };
 }
 
 export type ItemEval = {
@@ -311,7 +315,8 @@ export async function executarProximoItem(
         lido.tools,
         lido.texto,
         lido.terminou,
-        lido.erro
+        lido.erro,
+        lido.toolsTentadas
       );
       status = julg.pass ? "ok" : "falhou";
       detalhe = julg.detalhe;

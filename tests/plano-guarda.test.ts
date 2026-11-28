@@ -121,6 +121,44 @@ describe("guarda numérica do plano", () => {
     ]);
   });
 
+  it("não trata proporção, versão ou contagem como data", () => {
+    expect(
+      datasCitadas(
+        "versão 1/2 do roteiro, progresso 8/16, razão 3/4 e release 2/1/3"
+      )
+    ).toEqual([]);
+    // data curta vale no formato dd/mm; dia/mês inexistente não entra
+    expect(
+      datasCitadas("em 05/02, em 5/2/2026 e depois em 31/02/2026").map(
+        (x) => x.chave
+      )
+    ).toEqual(["05/02", "05/02/2026"]);
+    expect(datasCitadas("em 29/02/2024, nunca em 29/02/2026").map((x) => x.chave)).toEqual([
+      "29/02/2024",
+    ]);
+  });
+
+  it("hoje é America/Sao_Paulo, não o fuso UTC do servidor", () => {
+    // 23h30 do dia 27 em São Paulo, mas já dia 28 em UTC
+    const d = datasPermitidas({}, new Date("2026-11-28T02:30:00Z"));
+    expect(d.has("27/11/2026")).toBe(true);
+    expect(d.has("28/11/2026")).toBe(false);
+  });
+
+  it("a resposta determinística do estado em_dia não inventa data vazia", () => {
+    const texto = respostaDeterministica({
+      ...PLANO,
+      em_dia: true,
+      estado: "em_dia",
+      melhor: null,
+      caminho: null,
+      cenarios: [],
+    });
+    expect(texto).toContain("em dia");
+    expect(texto).not.toContain("em —");
+    expect(texto).not.toContain("em dia em —");
+  });
+
   it("aceita a resposta que só usa datas do payload", () => {
     const texto =
       "O melhor caminho é recesso: seguir · fusão em pares, com recuperação em 28/12/2026. Sem fusão, a projeção vai para 29/01/2027 e não fecha antes de 15/01/2027.";

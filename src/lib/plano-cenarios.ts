@@ -83,7 +83,7 @@ export function exigenciasDoCenario(c: CenarioPlano): string[] {
   else if (c.ritmo > 1) out.push(`${c.ritmo} encontros por semana`);
   if (c.praticaFlex && c.praticaFlex.dias < c.praticaFlex.oficial)
     out.push(
-      `esperar só ${c.praticaFlex.dias} dias de prática entre dois encontros`
+      `reduzir o intervalo de prática para ${c.praticaFlex.dias} dias entre dois encontros`
     );
   return out;
 }
@@ -97,15 +97,25 @@ type EntradaCenarios = {
   semGrade?: boolean;
 };
 
-/** Pares consecutivos dos passos ainda sem data (travados não se movem). */
-function paresMoviveis(passos: PlanoAplicavel["passos"]): number[][] {
-  const numeros = passos
-    .filter((p) => p.acao !== "travado")
-    .map((p) => p.numero);
+// teto de pares por simulação: a fusão é compressão pontual da recuperação,
+// não licença pra virar um bloco só de encontros — e manter o teto deixa a
+// enumeração linear em vez de combinatória
+const MAX_PARES_FUSAO = 6;
+
+function numerosMoviveis(passos: PlanoAplicavel["passos"]): number[] {
+  return passos.filter((p) => p.acao !== "travado").map((p) => p.numero);
+}
+
+function grupoConsecutivo(g: number[]): boolean {
+  return g.every((n, i) => i === 0 || n === g[i - 1] + 1);
+}
+
+/** Partição gulosa dos números móveis começando no índice `offset` — os
+ *  índices antes dele ficam isolados. Com 5,6,7,8 móveis, offset 0 gera
+ *  5+6/7+8 e offset 1 gera 6+7, o par que a partição gulosa escondia. */
+function particaoPares(numeros: number[], offset: number): number[][] {
   const pares: number[][] = [];
-  // só vizinhos de verdade: com o 8º marcado, 7 e 9 não viram um "par" só
-  // porque o 8 saiu da lista — a régua de sessão exige números consecutivos
-  for (let i = 0; i + 1 < numeros.length; ) {
+  for (let i = offset; i + 1 < numeros.length; ) {
     if (numeros[i + 1] === numeros[i] + 1) {
       pares.push([numeros[i], numeros[i + 1]]);
       i += 2;
@@ -114,6 +124,59 @@ function paresMoviveis(passos: PlanoAplicavel["passos"]): number[][] {
     }
   }
   return pares;
+}
+
+function paresAdjacentes(numeros: number[]): number[][] {
+  const pares: number[][] = [];
+  for (let i = 0; i + 1 < numeros.length; i++) {
+    if (numeros[i + 1] === numeros[i] + 1) pares.push([numeros[i], numeros[i + 1]]);
+  }
+  return pares;
+}
+
+type CandidatoFusao = { id: string; rotulo: string; grupos: number[][] };
+
+/** Conjunto bounded de fusões a simular: partições nos dois offsets
+ *  (com prefixos crescentes) mais cada par isolado. Nada de subconjunto
+ *  combinatório — o custo fica linear no número de passos móveis. */
+function fusoesCandidatas(passos: PlanoAplicavel["passos"]): CandidatoFusao[] {
+  const numeros = numerosMoviveis(passos);
+  const out: CandidatoFusao[] = [];
+  const vistos = new Set<string>();
+  const add = (id: string, rotulo: string, grupos: number[][]) => {
+    const limpos = grupos
+      .map((g) => [...new Set(g)].sort((a, b) => a - b))
+      .filter((g) => g.length >= 2 && grupoConsecutivo(g));
+    if (!limpos.length || limpos.length > MAX_PARES_FUSAO) return;
+    const chave = JSON.stringify(limpos);
+    if (vistos.has(chave)) return;
+    vistos.add(chave);
+    out.push({ id, rotulo, grupos: limpos });
+  };
+  const rotuloK = (k: number) =>
+    k === 1 ? "juntando 2 encontros" : `juntando ${k} pares de encontros`;
+
+  for (const [offset, prefixo] of [
+    [0, "fusao"],
+    [1, "fusao_deslocada"],
+  ] as const) {
+    const particao = particaoPares(numeros, offset);
+    for (let k = 1; k <= Math.min(particao.length, MAX_PARES_FUSAO); k++) {
+      add(
+        k === 1 && offset === 0 ? "fusao_1" : `${prefixo}_${k}`,
+        rotuloK(k),
+        particao.slice(0, k)
+      );
+    }
+  }
+  for (const par of paresAdjacentes(numeros)) {
+    add(
+      `fusao_par_${par[0]}_${par[1]}`,
+      `juntando o ${par[0]}º com o ${par[1]}º`,
+      [par]
+    );
+  }
+  return out;
 }
 
 function sessoesDe(passos: PlanoAplicavel["passos"]): number {
@@ -203,7 +266,10 @@ export function simularCenariosPlano(
       menorFriccao: null,
     };
 
-  const pares = paresMoviveis(base.passos);
+  const candidatosFusao = fusoesCandidatas(base.passos);
+  const pares = candidatosFusao.find((c) => c.id === "fusao_1")
+    ? particaoPares(numerosMoviveis(base.passos), 0)
+    : [];
   const primeiroPar = pares.slice(0, 1);
 
   const definicoes: {
@@ -269,29 +335,32 @@ export function simularCenariosPlano(
     },
   ];
 
-  // fusão em k pares (k crescente): a menor fricção que fecha costuma ser
-  // "fundir só o necessário", não "fundir tudo" nem "1 por dia"
-  for (let k = 1; k <= Math.min(pares.length, 6); k++) {
-    const grupos = pares.slice(0, k);
-    definicoes.push({
-      id: `fusao_${k}`,
-      rotulo:
-        k === 1
-          ? "juntando 2 encontros"
-          : `juntando ${k} pares de encontros`,
+  // partições não gulosas + pares isolados: a menor fricção que fecha
+  // costuma ser "fundir só o necessário" — e o necessário pode ser o par
+  // do meio (6+7) que a partição gulosa 5+6/7+8 nunca testava
+  const chavesDef = new Set(
+    definicoes.map((d) => `${d.decisaoRecesso ?? "-"}|${JSON.stringify(d.fusao ?? [])}`)
+  );
+  const empurrar = (def: (typeof definicoes)[number]) => {
+    const chave = `${def.decisaoRecesso ?? "-"}|${JSON.stringify(def.fusao ?? [])}`;
+    if (chavesDef.has(chave)) return;
+    chavesDef.add(chave);
+    definicoes.push(def);
+  };
+  for (const cand of candidatosFusao) {
+    empurrar({
+      id: cand.id,
+      rotulo: cand.rotulo,
       dupla: input.dupla,
-      fusao: grupos,
+      fusao: cand.grupos,
       decisaoRecesso: null,
     });
     if (recesso) {
-      definicoes.push({
-        id: `recesso_segue_fusao_${k}`,
-        rotulo:
-          k === 1
-            ? "seguindo no recesso e juntando 2 encontros"
-            : `seguindo no recesso e juntando ${k} pares de encontros`,
+      empurrar({
+        id: `recesso_segue_${cand.id}`,
+        rotulo: `seguindo no recesso e ${cand.rotulo}`,
         dupla: comDecisaoRecesso(input.dupla, recesso, false),
-        fusao: grupos,
+        fusao: cand.grupos,
         decisaoRecesso: "segue",
       });
     }
