@@ -137,7 +137,7 @@ async function cookieDeSessao(papel) {
 }
 
 async function live() {
-  const { problemasDeTools } = await import(
+  const { lerSse, problemasDeTools, problemasDeUi } = await import(
     join(raiz, "src/lib/ia/evals-rubrica.ts")
   );
   const base = process.env.EVAL_BASE_URL;
@@ -198,7 +198,7 @@ async function live() {
           );
           continue;
         }
-        const { tools, toolsTentadas, texto, erro, terminou } = await lerSse(res);
+        const { tools, toolsTentadas, ui, texto, erro, terminou } = await lerSse(res);
         // stream cortado ou evento error (provider fora, orçamento da
         // rota estourado) = infra, não rubrica
         if (!terminou || erro) {
@@ -212,6 +212,7 @@ async function live() {
           continue;
         }
         const problemas = problemasDeTools(c, tools, toolsTentadas);
+        problemas.push(...problemasDeUi(c, ui));
         if (!texto.trim()) problemas.push("resposta vazia");
         for (const re of c.resposta_contem ?? [])
           if (!new RegExp(re, "i").test(texto))
@@ -233,49 +234,6 @@ async function live() {
     }
   }
   return resultados;
-}
-
-/** Lê o SSE da rota (route.ts): "token" monta o texto ("reset" zera — a
- *  rodada foi refeita), "done" traz as tools usadas, "error" a falha.
- *  `terminou` = chegou done ou error (stream cortado no meio não conta). */
-async function lerSse(res) {
-  let tools = [];
-  let toolsTentadas = null;
-  let texto = "";
-  let erro = null;
-  let terminou = false;
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const linhas = buf.split("\n");
-    buf = linhas.pop() ?? "";
-    for (const l of linhas) {
-      if (!l.startsWith("data:")) continue;
-      try {
-        const ev = JSON.parse(l.slice(5).trim());
-        if (ev.type === "token" && ev.c) texto += ev.c;
-        if (ev.type === "reset") texto = "";
-        if (ev.type === "done") {
-          tools = ev.tools ?? [];
-          toolsTentadas = Array.isArray(ev.tools_tentadas)
-            ? ev.tools_tentadas.filter((t) => typeof t === "string")
-            : null;
-          terminou = true;
-        }
-        if (ev.type === "error") {
-          erro = ev.e ?? "erro";
-          terminou = true;
-        }
-      } catch {
-        /* linha parcial/comentário */
-      }
-    }
-  }
-  return { tools, toolsTentadas, texto, erro, terminou };
 }
 
 // ---------- main ----------

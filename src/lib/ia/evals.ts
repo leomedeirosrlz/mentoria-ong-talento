@@ -15,8 +15,13 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AUTH_COOKIE_NAME } from "@/lib/supabase/config";
 import {
+  kindsDeUi,
+  lerSse,
   problemasDeTools,
+  problemasDeUi,
+  type BlocoUiSse,
   type RubricaTools,
+  type RubricaUi,
 } from "./evals-rubrica";
 
 // ---------- corpus ----------
@@ -30,6 +35,7 @@ export type CasoLive = {
   tools_todas?: string[];
   tools_sequencia?: string[];
   tools_nao_pode?: string[];
+  ui_contem?: string[];
   resposta_contem?: string[];
   resposta_nao_contem?: string[];
 };
@@ -105,6 +111,7 @@ export async function criarRun(
           tools_todas: c.tools_todas,
           tools_sequencia: c.tools_sequencia,
           tools_nao_pode: c.tools_nao_pode,
+          ui_contem: c.ui_contem,
           resposta_contem: c.resposta_contem,
           resposta_nao_contem: c.resposta_nao_contem,
         },
@@ -121,10 +128,11 @@ export async function criarRun(
 
 // ---------- execução de um item ----------
 
-type Rubrica = RubricaTools & {
-  resposta_contem?: string[];
-  resposta_nao_contem?: string[];
-};
+type Rubrica = RubricaTools &
+  RubricaUi & {
+    resposta_contem?: string[];
+    resposta_nao_contem?: string[];
+  };
 
 /** Julga a resposta pela rubrica do caso — MESMA lógica do eval-ia.mjs
  *  (regex nas tools vistas no stream e no texto montado). Aqui dentro
@@ -136,13 +144,15 @@ export function avaliarRubrica(
   texto: string,
   terminou: boolean,
   erroStream: string | null,
-  toolsTentadas?: string[] | null
+  toolsTentadas?: string[] | null,
+  uiBlocos: BlocoUiSse[] = []
 ): { pass: boolean; detalhe: string | null } {
   const problemas: string[] = [];
   if (!terminou) problemas.push("stream sem done nem error");
   if (erroStream) problemas.push(`erro no stream: ${erroStream}`);
   if (!texto.trim()) problemas.push("resposta vazia");
   problemas.push(...problemasDeTools(rubrica, tools, toolsTentadas));
+  problemas.push(...problemasDeUi(rubrica, uiBlocos));
   for (const re of rubrica.resposta_contem ?? [])
     if (!new RegExp(re, "i").test(texto))
       problemas.push(`resposta sem /${re}/`);
@@ -191,54 +201,6 @@ async function cookieDeSessao(papel: "staff" | "mentorado") {
   return [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
 }
 
-type SseLido = {
-  tools: string[];
-  toolsTentadas: string[] | null;
-  texto: string;
-  erro: string | null;
-  terminou: boolean;
-};
-
-async function lerSse(res: Response): Promise<SseLido> {
-  let tools: string[] = [];
-  let toolsTentadas: string[] | null = null;
-  let texto = "";
-  let erro: string | null = null;
-  let terminou = false;
-  const reader = res.body!.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const linhas = buf.split("\n");
-    buf = linhas.pop() ?? "";
-    for (const l of linhas) {
-      if (!l.startsWith("data:")) continue;
-      try {
-        const ev = JSON.parse(l.slice(5).trim());
-        if (ev.type === "token" && ev.c) texto += ev.c;
-        if (ev.type === "reset") texto = "";
-        if (ev.type === "done") {
-          tools = ev.tools ?? [];
-          toolsTentadas = Array.isArray(ev.tools_tentadas)
-            ? ev.tools_tentadas.filter((t: unknown): t is string => typeof t === "string")
-            : null;
-          terminou = true;
-        }
-        if (ev.type === "error") {
-          erro = ev.e ?? "erro";
-          terminou = true;
-        }
-      } catch {
-        /* linha parcial */
-      }
-    }
-  }
-  return { tools, toolsTentadas, texto, erro, terminou };
-}
-
 export type ItemEval = {
   id: string;
   run_id: string;
@@ -276,6 +238,7 @@ export async function executarProximoItem(
   let requestId: string | null = null;
   let tools: string[] = [];
   let trecho: string | null = null;
+  let rubricaExecutada: Record<string, unknown> | null = null;
 
   try {
     // papel do run decide a conta de teste (o cookie NÃO é por item)
@@ -308,13 +271,20 @@ export async function executarProximoItem(
       const lido = await lerSse(res);
       tools = lido.tools;
       trecho = lido.texto.slice(0, 500) || null;
+      // evidência mínima do GenUI no jsonb já existente: kinds, nunca o
+      // payload com nomes/dados — suficiente pra auditar o oráculo depois
+      rubricaExecutada = {
+        ...(it.rubrica ?? {}),
+        ui_vistos: [...new Set(kindsDeUi(lido.ui))],
+      };
       const julg = avaliarRubrica(
         it.rubrica ?? {},
         lido.tools,
         lido.texto,
         lido.terminou,
         lido.erro,
-        lido.toolsTentadas
+        lido.toolsTentadas,
+        lido.ui
       );
       status = julg.pass ? "ok" : "falhou";
       detalhe = julg.detalhe;
@@ -355,6 +325,7 @@ export async function executarProximoItem(
       modelo_usado: uso?.modelo ?? null,
       tools_usadas: tools,
       resposta_trecho: trecho,
+      ...(rubricaExecutada ? { rubrica: rubricaExecutada } : {}),
       executado_em: executadoEm,
     })
     .eq("id", it.id);
