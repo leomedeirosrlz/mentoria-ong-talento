@@ -1447,10 +1447,6 @@ export async function getJovemRetroativoIa(supabase: SupabaseClient) {
       .map((p) => ({
         numero: p.numero,
         data_oficial: p.data,
-        exige_motivo:
-          new Date(`${hoje}T00:00:00Z`).getTime() -
-            new Date(`${p.data}T00:00:00Z`).getTime() >
-          7 * 24 * 60 * 60 * 1000,
       })),
     criados_por_voce: encs
       .filter(
