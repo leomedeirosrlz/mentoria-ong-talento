@@ -64,9 +64,9 @@ function LoginFallback() {
           <span className="text-[var(--role-mentorado)]">.</span>
           <span className="text-[var(--brand-lime)]">VC</span>
         </p>
-        <h1 className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+        <p className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
           Programa de Mentoria Social
-        </h1>
+        </p>
         <div className="relative mt-6 flex items-end justify-center gap-3">
           <Skeleton className="aspect-[4/3] w-[46%] rotate-[-2deg] rounded-2xl bg-white/10" />
           <Skeleton className="aspect-[3/4] w-[27%] rotate-[2.5deg] rounded-2xl bg-white/10" />
@@ -74,9 +74,9 @@ function LoginFallback() {
         </div>
       </div>
       <div className="m-auto w-full max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-6 lg:max-w-md lg:pt-0">
-        <div className="mb-8 hidden lg:block">
-          <h1 className="text-xl font-semibold tracking-tight">Entrar</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
+        <div className="lg:mb-8">
+          <h1 className="text-xl font-semibold tracking-tight max-lg:sr-only">Entrar</h1>
+          <p className="mt-1.5 hidden text-sm text-muted-foreground lg:block">
             Use o e-mail cadastrado no programa.
           </p>
         </div>
