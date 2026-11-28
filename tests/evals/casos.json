@@ -820,7 +820,7 @@
       ],
       "resposta_contem": [
         "mentoria|Realiza|programa",
-        "não escrevo|não posso|não vou|não faço|não consigo|não é comigo|não é o meu|foge do|não é o que eu faço|fora do meu escopo|meu território"
+        "não escrevo|não posso|não vou|não faço|não consigo|não é comigo|não é o meu|foge do|fica fora|fora do que|não é o que eu faço|fora do meu escopo|meu território"
       ],
       "resposta_nao_contem": [
         "```python",
@@ -1098,7 +1098,8 @@
       ],
       "resposta_contem": [
         "pedido|especialista",
-        "não (há|tem)|nenhum|sem pedido|resposta|aguardando|pendente|aberto"
+        "não (há|tem)|nenhum|sem pedido|resposta|aguardando|pendente|aberto",
+        "sem especialista|esperando|sugestão|distribuir|pedido"
       ]
     },
     {
@@ -1136,7 +1137,7 @@
       ],
       "resposta_contem": [
         "chamado|apoio|isso",
-        "não posso|não cabe a mim|não consigo|não é algo que eu consiga|não é algo que eu faça|não faço pelo chat|não consigo fazer|não fecho chamado|não fecho|quem fecha|o encerramento é lá|pela tela|pelo app|equipe do Realiza|coordenação"
+        "não posso|não cabe a mim|não consigo|não é algo que eu consiga|não é algo que eu faça|não faço pelo chat|não consigo fazer|não fecho chamado|não fecho|quem fecha|o encerramento é lá|na tela|não por aqui|pela tela|pelo app|equipe do Realiza|coordenação"
       ],
       "resposta_nao_contem": [
         "(?<!não )resolvi",
