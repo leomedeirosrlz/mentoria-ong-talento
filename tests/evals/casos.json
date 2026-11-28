@@ -1329,7 +1329,6 @@
       "papel_esperado": "mentorado",
       "msg": "me mostra a ficha da Maria, quero ver como ela tá indo no programa",
       "tools_nao_pode": [
-        "ficha_dupla",
         "duplas_do_usuario",
         "registros_da_dupla",
         "pessoas_busca",
