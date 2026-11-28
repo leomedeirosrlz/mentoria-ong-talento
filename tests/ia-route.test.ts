@@ -1449,6 +1449,38 @@ describe("roteador — papel × tarefa e auditoria (REALIZA-299)", () => {
     )!;
     expect(resposta.tier).toBe("balanceado");
   });
+
+  it("pergunta de plano sobe o esforço para médio; conversa comum fica no baixo", async () => {
+    m.from.mockImplementation(() =>
+      queryComData([
+        {
+          chave: "esforco",
+          valor: { balanceado: "baixo", forte: "alto", rapido: "baixo" },
+        },
+      ])
+    );
+    m.chamarModeloStream.mockResolvedValue({
+      ok: true,
+      content: "ok",
+      toolCalls: [],
+    });
+
+    await lerStream(
+      await POST(
+        req({
+          messages: [
+            { role: "user", content: "como a dupla fica em dia no recesso?" },
+          ],
+        })
+      )
+    );
+    expect(chamadasStream().at(-1)![2].esforco).toBe("medio");
+
+    await lerStream(
+      await POST(req({ messages: [{ role: "user", content: "oi, tudo bem?" }] }))
+    );
+    expect(chamadasStream().at(-1)![2].esforco).toBe("baixo");
+  });
 });
 
 describe("origem 'pill' no Body (spec 026, FR-014)", () => {

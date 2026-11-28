@@ -256,9 +256,17 @@ export async function POST(req: Request) {
     process.env.IA_EVAL_KEY && evalKey === process.env.IA_EVAL_KEY
       ? body.data.modelo
       : undefined;
+  // plano/proposta é resposta longa (várias partes + card); no esforço
+  // baixo o teto de 1.600 tokens cortava o plano e pedia continuação.
+  // Sobe só esse caso para médio (6.000); forte continua alto.
+  const esforcoBase = esforcoDoTier(iaCfg, tier);
+  const pedePlano =
+    /plano|ficar em dia|recesso|proposta|propor|recupera/i.test(ultimaPergunta);
+  const esforco =
+    pedePlano && esforcoBase === "baixo" ? "medio" : esforcoBase;
   const chamada = {
     modelo: evalOverride ?? modeloDoTier(iaCfg, tier),
-    esforco: esforcoDoTier(iaCfg, tier),
+    esforco,
     fallbacks: evalOverride ? [] : fallbacksDoTier(iaCfg, tier),
     // REALIZA-333: o payload de tools sai filtrado por papel — não anunciar
     // pro modelo o que ele não pode rodar (ele papagaiava a descrição das
