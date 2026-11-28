@@ -8,7 +8,6 @@ import {
   Warning,
 } from "@phosphor-icons/react/dist/ssr";
 import { formatDate, formatDateTime } from "@/lib/ciclo";
-import { META_PASSOS_PLANO } from "@/lib/plano-em-dia.data";
 import {
   rotuloRitmo,
   type PassoPlano,
@@ -74,7 +73,9 @@ const REGRAS: { termo: string; texto: string }[] = [
   },
 ];
 
-const TOTAL_TRILHA = Object.keys(META_PASSOS_PLANO).length;
+// a trilha DPP tem 16 encontros; META_PASSOS_PLANO só anota os 13
+// primeiros passos, então o denominador não pode sair do tamanho do mapa
+const TOTAL_TRILHA = 16;
 
 export function PlanoEmDiaCard({
   plano,
@@ -183,7 +184,9 @@ export function PlanoEmDiaCard({
               viavel ? (
                 <PillPlano tom="atencao">
                   {viavel.decisaoRecesso === "segue"
-                    ? "Encontros no recesso"
+                    ? plano.recessosPendentes.length > 0
+                      ? "Se seguirem no recesso"
+                      : "Encontros no recesso"
                     : viavel.fusao.length > 0
                       ? "Com encontros juntos"
                       : "Com ajuste"}

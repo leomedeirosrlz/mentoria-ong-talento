@@ -312,6 +312,11 @@ describe("card completo (sem combinado vivo)", () => {
     expect(
       alvo.querySelector('[role="img"][aria-label*="encontros feitos"]')
     ).not.toBeNull();
+    expect(
+      alvo
+        .querySelector('[role="img"][aria-label*="encontros feitos"]')
+        ?.getAttribute("aria-label")
+    ).toContain("de 16");
     expect(alvo.querySelectorAll("ol li").length).toBe(1);
     expect(alvo.textContent).toContain("vence no caminho");
     expect(alvo.textContent).toContain("Combinar o plano");
