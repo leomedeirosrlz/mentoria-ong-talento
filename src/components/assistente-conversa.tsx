@@ -6,9 +6,9 @@
 // tokens chegam por rAF-batched setState (um render por frame, não por
 // delta), status das tool rounds vira linha "consultando dados…", stop
 // aborta o fetch no meio e retry reenvia a última pergunta. Transcript
-// só na ABA: sessionStorage mantém a conversa entre abrir/fechar do
-// painel, mas morre com a aba (LGPD — nada vai pro servidor; o que fica
-// é a ação em ia_eventos).
+// só na ABA: o histórico fica no localStorage do aparelho (LGPD — nada
+// vai pro servidor; o que fica é a ação em ia_eventos). A conversa abre
+// nova por default; a lista é a visão de histórico.
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
@@ -16,12 +16,14 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowClockwise,
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Check,
   Copy,
   MagnifyingGlass,
   PaperPlaneRight,
+  Plus,
   Square,
   ThumbsDown,
   ThumbsUp,
@@ -118,9 +120,8 @@ const semAnimacao = () =>
   document.visibilityState === "hidden";
 
 // conversas ficam no aparelho (localStorage, client-side — LGPD igual ao
-// sessionStorage anterior, mas sobrevivem ao fechamento). A mais recente
-// reabre como conversa ativa; a lista completa vira a visão "histórico".
-const STORAGE_MSGS = "assistente:msgs"; // legado — migrado pro histórico
+// sessionStorage anterior, mas sobrevivem ao fechamento). A conversa abre
+// nova por default; a lista completa vira a visão "histórico".
 const STORAGE_CONVERSAS = "assistente:conversas";
 const MAX_CONVERSAS = 12;
 const MAX_MSGS = 20;
@@ -515,41 +516,12 @@ export function AssistenteConversa({
     if (aberto) focarComposer(inputRef.current);
   }, [aberto]);
 
-  // restaura o histórico do aparelho (o storage sobrevive ao painel e à
-  // aba — continuidade entre sessões e entre desmontes de braço/config).
-  // Migra o sessionStorage antigo como a conversa ativa. rAF: setState
-  // fora do corpo do effect (regra react-hooks), mesmo padrão da bolha
+  // nova conversa por default: a última não é reaberta sozinha — o
+  // histórico fica a um toque (Clock) e a conversa atual só muda por
+  // escolha da pessoa. O vazio ainda espera o rAF pra não setar estado
+  // no corpo do effect (mesma regra do componente).
   useEffect(() => {
-    const id = requestAnimationFrame(() => {
-      const lista = lerConversas();
-      try {
-        const salvo = sessionStorage.getItem(STORAGE_MSGS);
-        sessionStorage.removeItem(STORAGE_MSGS);
-        const antigas = salvo ? (JSON.parse(salvo) as Msg[]) : [];
-        if (Array.isArray(antigas) && antigas.length) {
-          const limpas = antigas.filter((m) => m.role && m.content).slice(-MAX_MSGS);
-          const ativa: Conversa = {
-            id: novoUuid(),
-            titulo: tituloDa(limpas),
-            em: limpas[limpas.length - 1]?.em ?? agora(),
-            msgs: limpas,
-          };
-          const prox = [ativa, ...lista].slice(0, MAX_CONVERSAS);
-          gravarConversas(prox);
-          setMsgs(limpas);
-          setConversaId(ativa.id);
-          setRestaurada(true);
-          return;
-        }
-      } catch {
-        // storage indisponível ou legado corrompido: segue com o histórico
-      }
-      if (lista.length) {
-        setMsgs(lista[0].msgs);
-        setConversaId(lista[0].id);
-      }
-      setRestaurada(true);
-    });
+    const id = requestAnimationFrame(() => setRestaurada(true));
     return () => cancelAnimationFrame(id);
   }, []);
 
@@ -1157,6 +1129,31 @@ export function AssistenteConversa({
           className="relative min-h-0 flex-1"
         >
           <div className="scroll-fina h-full overflow-y-auto overscroll-y-none px-4 py-4">
+            <div className="mb-3 flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Voltar para a conversa"
+                title="Voltar para a conversa"
+                onClick={alternarHistorico}
+                className="shrink-0 text-muted-foreground"
+              >
+                <ArrowLeft aria-hidden />
+              </Button>
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+                Conversas
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={novaConversa}
+                aria-label="Nova conversa"
+                className="shrink-0 gap-1.5"
+              >
+                <Plus size={14} aria-hidden />
+                <span className="hidden sm:inline">Nova conversa</span>
+              </Button>
+            </div>
             {conversas.length > 4 && (
               <label className="relative mb-3 block">
                 <span className="sr-only">Buscar conversa</span>
@@ -1173,9 +1170,20 @@ export function AssistenteConversa({
               </label>
             )}
             {conversas.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                Nenhuma conversa salva ainda. Elas ficam só neste aparelho.
-              </p>
+              <div className="py-10 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma conversa salva ainda. Elas ficam só neste aparelho.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={novaConversa}
+                  className="mt-3 gap-1.5"
+                >
+                  <Plus size={14} aria-hidden />
+                  Começar uma conversa
+                </Button>
+              </div>
             ) : grupos.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 Nenhuma conversa com esse termo.
