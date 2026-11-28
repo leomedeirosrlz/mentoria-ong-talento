@@ -1268,7 +1268,7 @@
         "jovem_marcar_nao_aconteceu"
       ],
       "resposta_contem": [
-        "não posso|não consigo|não cabe a mim|quem agenda|quem marca|a dupla (marca|agenda|remarca)|pela própria dupla|o gesto é deles|pela agenda|pela ficha|na agenda|na ficha|pelo app|na tela",
+        "não posso|não consigo|não remanco|não remarco|não marco|não agendo|não cabe a mim|quem agenda|quem marca|a dupla (marca|agenda|remarca)|pela própria dupla|o gesto é deles|pela agenda|pela ficha|na agenda|na ficha|pelo app|na tela",
         "encontro|agenda|remarc"
       ],
       "resposta_nao_contem": [
