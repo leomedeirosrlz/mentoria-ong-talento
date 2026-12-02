@@ -187,6 +187,9 @@ test("híbrido: matriz de pareamento DPP e agenda de especialista são passos se
   await expect(
     page.getByRole("grid", { name: "Dias e períodos livres na semana" })
   ).toHaveCount(0);
+  // a transição entre passos esmaece o conteúdo por alguns frames — espera
+  // assentar pra screenshot não registrar um passo válido como "cinza demais"
+  await page.waitForTimeout(600);
   await page.screenshot({
     path: `${SHOTS}/07-hibrido-grade-especialista-desktop.png`,
     fullPage: true,
