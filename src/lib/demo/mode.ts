@@ -1,11 +1,12 @@
 import { cookies, headers } from "next/headers";
-import type { AppRole } from "@/lib/types";
+import type { AppRole, GradeJanela } from "@/lib/types";
 import { baselineMonotonica } from "@/lib/notificacoes-core";
 import {
   DEMO_EVAL_COOKIE,
   DEMO_ROLE_COOKIE,
   DEMO_ROLES,
   DEMO_TERMO_COOKIE,
+  demoGradeObCookie,
   demoObCookie,
   papelDemoValido,
   type TermoSimulado,
@@ -50,6 +51,42 @@ export async function definirPapelDemo(papel: AppRole) {
   (await cookies()).set(DEMO_ROLE_COOKIE, papel, await demoCookieOpts());
 }
 
+
+/** Grade criada no onboarding demo da persona. O dataset maduro da Sofia já
+ *  tem grade; este overlay começa vazio para exercitar o primeiro acesso e
+ *  some ao entrar/sair da demo. */
+export async function demoGradeOnboarding(papel: AppRole): Promise<GradeJanela[]> {
+  const raw = (await cookies()).get(demoGradeObCookie(papel))?.value;
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(decodeURIComponent(raw));
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (x): x is GradeJanela =>
+            typeof x === "object" && x != null &&
+            typeof (x as GradeJanela).id === "string" &&
+            Number.isInteger((x as GradeJanela).dia_semana) &&
+            typeof (x as GradeJanela).hora_inicio === "string" &&
+            typeof (x as GradeJanela).hora_fim === "string"
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function salvarGradeOnboardingDemo(papel: AppRole, grade: GradeJanela[]) {
+  (await cookies()).set(
+    demoGradeObCookie(papel),
+    encodeURIComponent(JSON.stringify(grade)),
+    await demoCookieOpts()
+  );
+}
+
+export async function limparGradeOnboardingDemo(papel: AppRole) {
+  (await cookies()).delete(demoGradeObCookie(papel));
+}
+
 export async function marcarOnboardingDemo(papel: AppRole) {
   (await cookies()).set(demoObCookie(papel), "1", await demoCookieOpts());
 }
@@ -62,7 +99,10 @@ export async function desmarcarOnboardingDemo(papel: AppRole) {
  *  cada papel passa pelo wizard de novo, uma vez por entrada. */
 export async function resetarOnboardingDemo() {
   const store = await cookies();
-  for (const papel of DEMO_ROLES) store.delete(demoObCookie(papel));
+  for (const papel of DEMO_ROLES) {
+    store.delete(demoObCookie(papel));
+    store.delete(demoGradeObCookie(papel));
+  }
 }
 
 /** Notificações marcadas como lidas nesta sessão demo — cookie com os ids
@@ -222,6 +262,7 @@ export async function limparDemo() {
   store.delete(DEMO_AVISO_BASELINE_COOKIE);
   store.delete(DEMO_TERMO_COOKIE);
   store.delete(DEMO_MAT_LIDOS_COOKIE);
+  for (const papel of DEMO_ROLES) store.delete(demoGradeObCookie(papel));
   await limparDemoEval();
   await resetarOnboardingDemo();
 }

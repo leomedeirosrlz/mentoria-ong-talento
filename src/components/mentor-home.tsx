@@ -44,6 +44,7 @@ import type {
   DuplaPlanoRoteiro,
   Encontro,
   EspecialistaEvento,
+  GradeJanela,
   Material,
   Profile,
 } from "@/lib/types";
@@ -70,6 +71,7 @@ export async function MentorHome({
   materiais = [],
   me,
   termo,
+  gradeEspecialista = [],
 }: {
   duplas: Dupla[];
   /** Calendário oficial DPP — a trilha especialista não o usa. */
@@ -86,6 +88,8 @@ export async function MentorHome({
   /** Faixa de pendência (ex.: termo de adesão) em largura total — entra logo
    *  abaixo do cabeçalho, antes dos cards de dupla, nunca dentro da grade. */
   termo?: ReactNode;
+  /** Grade real da especialista — define o empty state e a pendência de ativação. */
+  gradeEspecialista?: GradeJanela[];
 }) {
   const hoje = new Date();
   // "Semana do Nº" é do cronograma da dupla DPP do mentor (0061) — mentor com
@@ -176,12 +180,33 @@ export async function MentorHome({
               <span className="size-8 rounded-full bg-[var(--brand-lime)] ring-2 ring-card" />
               <span className="-ml-2.5 size-8 rounded-full bg-[var(--role-mentorado)] ring-2 ring-card" />
             </span>
-            <p className="mt-3 font-medium text-foreground">
-              Você ainda não está em nenhuma dupla.
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              A coordenação forma as duplas. Assim que a sua estiver pronta, ela aparece aqui.
-            </p>
+            {soEspecialista ? (
+              <>
+                <p className="mt-3 font-medium text-foreground">
+                  Você ainda não tem trilhas de mentoria especializada.
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {gradeEspecialista.length === 0
+                    ? "Os jovens só conseguem marcar sessões depois que você abrir seus horários de atendimento."
+                    : "Seus horários estão abertos. Quando chegar um pedido de mentoria especializada, ele aparece no mural desta página."}
+                </p>
+                <Link
+                  href={gradeEspecialista.length === 0 ? "/perfil#horarios" : "/#mural-especialista"}
+                  className={cn(buttonVariants({ size: "sm" }), "mt-4")}
+                >
+                  {gradeEspecialista.length === 0 ? "Configurar horários" : "Ver pedidos"}
+                </Link>
+              </>
+            ) : (
+              <>
+                <p className="mt-3 font-medium text-foreground">
+                  Você ainda não está em nenhuma dupla.
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  A coordenação forma as duplas. Assim que a sua estiver pronta, ela aparece aqui.
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       )}

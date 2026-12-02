@@ -76,7 +76,7 @@ import {
   dispararComunicadoEmail,
   dispararMaterialEmail,
 } from "./actions-email";
-import { demoAtivo, demoBaselineAvisos, demoLidas, demoRole, limparDemo, marcarDemoLidas, marcarDemoMaterialLido, marcarOnboardingDemo, registrarDemoBaselineAvisos } from "./demo/mode";
+import { demoAtivo, demoBaselineAvisos, demoGradeOnboarding, demoLidas, demoRole, limparDemo, marcarDemoLidas, marcarDemoMaterialLido, marcarOnboardingDemo, registrarDemoBaselineAvisos } from "./demo/mode";
 import { DEMO_MSG } from "./demo/shared";
 import { getDemoData } from "./demo/data";
 import { demoNotificacoes } from "./demo/queries";
@@ -4989,6 +4989,9 @@ export async function salvarOnboarding(formData: FormData) {
   if (ehMentor) {
     const mentorCampos = camposMentor(formData, { parcial: true });
     if ("error" in mentorCampos) return { error: mentorCampos.error };
+    // a grade semanal de mentor_profiles é só pareamento DPP; especialista
+    // pura abre agenda real em especialista_grade e não tem esse dado derivado
+    if (!temPapel(eu, "mentor_dpp")) delete mentorCampos.disponibilidade;
     if (Object.keys(mentorCampos).length > 0) {
       const { error: mpErr } = await supabase
         .from("mentor_profiles").update(mentorCampos).eq("profile_id", eu.id);
@@ -5031,11 +5034,23 @@ export async function concluirOnboarding() {
   // na demo o "concluído" mora num cookie por papel, não em profiles.onboarded_em
   const demo = await demoRole();
   if (demo) {
+    if (demo === "mentor_especialista" && (await demoGradeOnboarding(demo)).length === 0) {
+      return { error: "Antes de concluir, abra pelo menos um horário de atendimento." };
+    }
     await marcarOnboardingDemo(demo);
     return { ok: true };
   }
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
+  if (temPapel(eu, "mentor_especialista")) {
+    const { count, error: gradeErr } = await supabase
+      .from("especialista_grade")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", eu.id);
+    if (gradeErr || !count) {
+      return { error: "Antes de concluir, abra pelo menos um horário de atendimento." };
+    }
+  }
   const { error } = await supabase
     .from("profiles")
     .update({ onboarded_em: new Date().toISOString() })

@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { semanaBounds, toDateStr } from "./ciclo";
-import { demoRole } from "./demo/mode";
+import { demoGradeOnboarding, demoRole } from "./demo/mode";
 import {
   demoDevolutivas,
   demoEspecialistas,
@@ -370,6 +370,15 @@ export const getMinhaGrade = cache(async (): Promise<GradeJanela[]> => {
     return [];
   }
   return (data ?? []) as GradeJanela[];
+});
+
+
+/** Grade efetiva do primeiro acesso. Na demo é o overlay vazio da sessão,
+ *  mesmo quando a persona madura já tem grade; no app real é a grade atual. */
+export const getMinhaGradeOnboarding = cache(async (): Promise<GradeJanela[]> => {
+  const demo = await demoRole();
+  if (demo) return demoGradeOnboarding(demo);
+  return getMinhaGrade();
 });
 
 /** Exceções datadas do especialista logado — a partir da SEGUNDA da semana

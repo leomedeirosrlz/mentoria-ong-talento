@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { notificar } from "@/lib/notificar";
 import { toDateStr } from "./ciclo";
-import { demoAtivo } from "./demo/mode";
+import { demoAtivo, demoGradeOnboarding, demoRole, salvarGradeOnboardingDemo } from "./demo/mode";
 import { DEMO_MSG } from "./demo/shared";
 import { erroAmigavel as erroAmigavelBase } from "./utils";
 import type { AppRole } from "./types";
@@ -349,6 +349,8 @@ function erroAgenda(e: { message: string; code?: string }): string {
 
 function revalidarAgenda() {
   revalidatePath("/agenda");
+  revalidatePath("/");
+  revalidatePath("/perfil");
   // os slots aparecem pro jovem com dupla de especialista ativa
   revalidatePath("/jovem/agenda");
 }
@@ -371,15 +373,67 @@ export async function adicionarJanela(formData: FormData) {
     return { error: "O fim da faixa precisa ser depois do início." };
   }
 
-  const { error } = await supabase.from("especialista_grade").insert({
-    profile_id: eu.id,
-    dia_semana: diaSemana,
-    hora_inicio: horaInicio,
-    hora_fim: horaFim,
-  });
+  const { data: janela, error } = await supabase
+    .from("especialista_grade")
+    .insert({
+      profile_id: eu.id,
+      dia_semana: diaSemana,
+      hora_inicio: horaInicio,
+      hora_fim: horaFim,
+    })
+    .select("id, dia_semana, hora_inicio, hora_fim")
+    .single();
   if (error) return { error: erroAgenda(error) };
   revalidarAgenda();
-  return { ok: true };
+  return { ok: true as const, janela };
+}
+
+function validarJanela(formData: FormData):
+  | { diaSemana: number; horaInicio: string; horaFim: string }
+  | { error: string } {
+  const diaSemana = Number(formData.get("dia_semana"));
+  const horaInicio = String(formData.get("hora_inicio") ?? "");
+  const horaFim = String(formData.get("hora_fim") ?? "");
+  if (!Number.isInteger(diaSemana) || diaSemana < 0 || diaSemana > 6) {
+    return { error: "Escolha o dia da semana." };
+  }
+  if (!HORA_RE.test(horaInicio) || !HORA_RE.test(horaFim)) {
+    return { error: "Confira os horários da faixa." };
+  }
+  if (horaFim <= horaInicio) {
+    return { error: "O fim da faixa precisa ser depois do início." };
+  }
+  return { diaSemana, horaInicio, horaFim };
+}
+
+/** Versão do primeiro acesso: na demo grava num overlay de sessão em vez de
+ *  devolver DEMO_MSG; fora da demo delega à action real sem reescrever regra. */
+export async function adicionarJanelaOnboarding(formData: FormData) {
+  const papel = await demoRole();
+  if (!papel) return adicionarJanela(formData);
+  const v = validarJanela(formData);
+  if ("error" in v) return v;
+  const grade = await demoGradeOnboarding(papel);
+  if (grade.some((j) => j.dia_semana === v.diaSemana && j.hora_inicio === v.horaInicio)) {
+    return { error: "Já existe uma faixa começando nesse horário nesse dia." };
+  }
+  const janela = {
+    id: `ob-${crypto.randomUUID()}`,
+    dia_semana: v.diaSemana,
+    hora_inicio: v.horaInicio,
+    hora_fim: v.horaFim,
+  };
+  await salvarGradeOnboardingDemo(papel, [...grade, janela]);
+  return { ok: true as const, janela };
+}
+
+export async function removerJanelaOnboarding(id: string) {
+  const papel = await demoRole();
+  if (!papel) return removerJanela(id);
+  if (!id) return { error: "Faixa não informada." };
+  const grade = await demoGradeOnboarding(papel);
+  await salvarGradeOnboardingDemo(papel, grade.filter((j) => j.id !== id));
+  return { ok: true as const };
 }
 
 export async function removerJanela(id: string) {
@@ -395,7 +449,7 @@ export async function removerJanela(id: string) {
     .eq("profile_id", eu.id);
   if (error) return { error: erroAgenda(error) };
   revalidarAgenda();
-  return { ok: true };
+  return { ok: true as const };
 }
 
 export async function adicionarExcecao(formData: FormData) {

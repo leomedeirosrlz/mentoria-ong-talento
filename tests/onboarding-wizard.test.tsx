@@ -13,6 +13,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
+vi.mock("@/lib/actions-especialista", () => ({
+  adicionarJanelaOnboarding: vi.fn(async () => ({ ok: true })),
+  removerJanelaOnboarding: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("@/components/especialista-grade-semanal", () => ({
+  EspecialistaGradeSemanal: () => <div data-testid="grade-especialista" />,
+}));
 vi.mock("@/lib/actions", () => ({
   concluirOnboarding: vi.fn(async () => ({ ok: true })),
   salvarOnboarding: vi.fn(async () => ({ ok: true })),
@@ -198,6 +205,54 @@ describe("R13 — termo do jovem sem dead-end", () => {
     );
     expect(primario).toBeTruthy();
     expect(primario!.disabled).toBe(false);
+    desmontar();
+  });
+});
+
+
+describe("grade real da especialista no onboarding", () => {
+  const meEspecialista = {
+    ...meStaff,
+    id: "p-esp",
+    role: "mentor_especialista",
+    papeis: ["mentor_especialista"],
+    nome: "Sofia Especialista",
+  } as unknown as Profile;
+
+  async function ateGrade(alvo: ParentNode, passos: number) {
+    for (let i = 0; i < passos; i++) await continuar(alvo);
+  }
+
+  it("especialista pura não vê a matriz DPP nem atalhos para concluir sem grade", async () => {
+    const { alvo, desmontar } = montar(
+      <OnboardingFlow me={meEspecialista} pessoal={pessoalImportado} />
+    );
+    await ateGrade(alvo, 9);
+
+    expect(alvo.textContent).toContain("Quando você pode atender");
+    expect(alvo.textContent).not.toContain("Quando você pode encontrar sua dupla");
+    expect(alvo.querySelector("[data-testid=grade-especialista]")).toBeTruthy();
+    expect(alvo.textContent).not.toContain("Pular etapa");
+    expect(alvo.textContent).not.toContain("Concluir agora");
+    desmontar();
+  });
+
+  it("híbrido vê primeiro o pareamento DPP e depois os horários de atendimento", async () => {
+    const hibrido = {
+      ...meEspecialista,
+      role: "mentor_dpp",
+      papeis: ["mentor_dpp", "mentor_especialista"],
+    } as unknown as Profile;
+    const { alvo, desmontar } = montar(
+      <OnboardingFlow me={hibrido} pessoal={pessoalImportado} />
+    );
+    await ateGrade(alvo, 9);
+    expect(alvo.textContent).toContain("Quando você pode encontrar sua dupla");
+
+    await continuar(alvo);
+    expect(alvo.textContent).toContain("Quando você pode atender");
+    expect(alvo.textContent).toContain("não substituem a disponibilidade de pareamento");
+    expect(alvo.querySelector("[data-testid=grade-especialista]")).toBeTruthy();
     desmontar();
   });
 });

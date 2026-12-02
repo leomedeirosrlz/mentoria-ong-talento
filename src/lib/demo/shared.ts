@@ -11,6 +11,10 @@ export const DEMO_ROLE_COOKIE = "demo_role";
  *  de papel mostra o wizard do novo, voltar pro já visto cai direto no app. */
 export const demoObCookie = (role: AppRole) => `demo_onboarded_${role}`;
 
+/** Overlay da grade criada no wizard demo: existe só enquanto a persona
+ *  está no primeiro acesso, sem apagar a grade madura do dataset. */
+export const demoGradeObCookie = (role: AppRole) => `demo_grade_ob_${role}`;
+
 /** Cookie da assinatura simulada do termo (wizard demo): JSON com o que a
  *  action real gravaria na row — o nome digitado vira assinatura_texto, os
  *  civis viram dados_snapshot e `em` sela a data/hora. Os espelhos de
