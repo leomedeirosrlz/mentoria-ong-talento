@@ -2,6 +2,7 @@ import {
   appEnvOk,
   buscarViaServiceRole,
   expect,
+  atualizarViaServiceRole,
   inserirViaServiceRole,
   limparViaServiceRole,
   loginComSenha,
@@ -20,6 +21,23 @@ const GRADE_ESP2 = "e2e00000-0000-4000-8000-0000000000e1";
 const SHOTS = "test-results/especialista-grade";
 
 test.skip(!appEnvOk(), "sem credenciais de teste (E2E_*) — pula specs de app");
+
+async function continuarWizard(page: import("@playwright/test").Page) {
+  const progress = page.getByRole("progressbar");
+  const label = await progress.getAttribute("aria-label");
+  const atual = Number(label?.match(/Passo (\d+)/)?.[1] ?? 0);
+  await page.getByRole("button", { name: /^(Continuar|Começar)$/ }).click();
+  await expect(progress).toHaveAttribute("aria-label", new RegExp(`Passo ${atual + 1} `), { timeout: 10_000 });
+}
+
+async function atePassoWizard(page: import("@playwright/test").Page, passo: number) {
+  for (;;) {
+    const label = await page.getByRole("progressbar").getAttribute("aria-label");
+    if (Number(label?.match(/Passo (\d+)/)?.[1] ?? 0) >= passo) return;
+    await continuarWizard(page);
+  }
+}
+
 
 async function restaurarGradeEsp2() {
   await limparViaServiceRole(
@@ -114,4 +132,38 @@ test("home vazia com grade: estado ativo honesto e CTA pro mural", async ({
     path: `${SHOTS}/13-home-especialista-grade-preenchida-mobile.png`,
     fullPage: true,
   });
+});
+
+
+test("onboarding real: grade vazia falha fechado no servidor; grade existente conclui sem gravar matriz DPP", async ({ page }) => {
+  await restaurarGradeEsp2();
+  await atualizarViaServiceRole("profiles", `id=eq.${ESP2_PROFILE}`, { onboarded_em: null, consent_lgpd_em: new Date().toISOString() });
+  try {
+    await loginComSenha(page, ESP2_EMAIL, SENHA);
+    await expect(page.getByRole("heading", { name: /Boas-vindas ao Realiza\.vc/ })).toBeVisible({ timeout: 15_000 });
+    // mismatch proposital: a tela carregou com grade; o banco fica sem ela antes da conclusão
+    await limparViaServiceRole("especialista_grade", `profile_id=eq.${ESP2_PROFILE}`);
+    await continuarWizard(page);
+    await continuarWizard(page);
+    await atePassoWizard(page, 10);
+    await expect(page.getByRole("heading", { name: "Quando você pode atender" })).toBeVisible();
+    await continuarWizard(page);
+    await page.getByRole("button", { name: "Assinar depois" }).click();
+    await expect(page.getByRole("heading", { name: /Tudo certo/ })).toBeVisible();
+    await page.getByRole("button", { name: "Começar" }).click();
+    await expect(page.getByText("Antes de concluir, abra pelo menos um horário de atendimento.")).toBeVisible({ timeout: 10_000 });
+    let [perfil] = await buscarViaServiceRole<{ onboarded_em: string | null }[]>("profiles", `select=onboarded_em&id=eq.${ESP2_PROFILE}`);
+    expect(perfil?.onboarded_em).toBeNull();
+
+    await restaurarGradeEsp2();
+    await page.getByRole("button", { name: "Começar" }).click();
+    await expect(page.getByRole("heading", { name: /Olá,/ })).toBeVisible({ timeout: 15_000 });
+    [perfil] = await buscarViaServiceRole<{ onboarded_em: string | null }[]>("profiles", `select=onboarded_em&id=eq.${ESP2_PROFILE}`);
+    expect(perfil?.onboarded_em).toBeTruthy();
+    const [mp] = await buscarViaServiceRole<{ disponibilidade: unknown }[]>("mentor_profiles", `select=disponibilidade&profile_id=eq.${ESP2_PROFILE}`);
+    expect(mp?.disponibilidade ?? null).toBeNull();
+  } finally {
+    await restaurarGradeEsp2();
+    await atualizarViaServiceRole("profiles", `id=eq.${ESP2_PROFILE}`, { onboarded_em: new Date().toISOString(), consent_lgpd_em: null });
+  }
 });

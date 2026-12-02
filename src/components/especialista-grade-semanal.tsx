@@ -77,6 +77,13 @@ export function EspecialistaGradeSemanal({
           fd.set("hora_fim", ateFaixa);
           const res = await adicionar(fd);
           if ("error" in res && res.error) {
+            if (novas.length) {
+              setJanelas((atual) => {
+                const proxima = [...atual, ...novas];
+                onChange?.(proxima);
+                return proxima;
+              });
+            }
             toast.error(res.error);
             router.refresh();
             return;
