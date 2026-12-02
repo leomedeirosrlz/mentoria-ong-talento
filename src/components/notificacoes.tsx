@@ -459,7 +459,7 @@ export function NotificacoesBell({
                     {n.corpo && (
                       <div className="pe-4 ps-14 pb-3">
                         <ExpandirTexto
-                          linhas={2}
+                          linhas={1}
                           title={n.corpo}
                           rotuloMais="Ler mais"
                           rotuloMenos="Ler menos"

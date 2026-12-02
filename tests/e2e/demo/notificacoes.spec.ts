@@ -17,7 +17,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
       .first()
       .click();
     // o painel do assistente divide o data-slot popover-content — o nome
-    // acessível ("Notificações", do PopoverTitle) desambigua
+    // acessível ("Avisos", do PopoverTitle) desambigua
     const popover = page.getByRole("dialog", { name: "Avisos" });
     await expect(popover).toBeVisible();
 
@@ -25,12 +25,12 @@ test.describe("notificações — corpo longo e título contextual", () => {
       hasText: "Semana da avaliação por terceiros",
     });
     await expect(item).toBeVisible();
-    // o corpo nasce clampado em 2 linhas — o texto segue no DOM (leitor de
+    // o corpo nasce clampado em 1 linha — o texto segue no DOM (leitor de
     // tela já lê), então a asserção do fechado é a classe do clamp — e o
     // toggle só existe porque o overflow é real
     const toggle = item.getByRole("button", { name: "Ler mais" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(item.locator("p.line-clamp-2")).toHaveCount(1);
+    await expect(item.locator("p.line-clamp-1")).toHaveCount(1);
     // title com o corpo completo é o piso sem hover/teclado (FR-010)
     await expect(
       item.locator("p[title*='convidar as 3 pessoas']")
@@ -46,7 +46,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
       "aria-expanded",
       "true"
     );
-    await expect(item.locator("p.line-clamp-2")).toHaveCount(0);
+    await expect(item.locator("p.line-clamp-1")).toHaveCount(0);
     await expect(item.getByText(/a gente lembra na quinta/)).toBeVisible();
     await expect(popover).toBeVisible();
     expect(page.url()).toBe(urlAntes);
@@ -64,10 +64,10 @@ test.describe("notificações — corpo longo e título contextual", () => {
       "aria-expanded",
       "false"
     );
-    await expect(item.locator("p.line-clamp-2")).toHaveCount(1);
+    await expect(item.locator("p.line-clamp-1")).toHaveCount(1);
 
     // item de corpo curto não promete expansão que não existe — "Formação
-    // confirmada" cabe nas 2 linhas do clamp, então nenhum toggle renderiza
+    // confirmada" cabe na linha do clamp, então nenhum toggle renderiza
     const curto = popover.locator("li", {
       hasText: "Formação confirmada",
     });

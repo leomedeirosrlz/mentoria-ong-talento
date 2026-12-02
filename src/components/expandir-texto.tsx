@@ -5,6 +5,12 @@ import type { ReactNode } from "react";
 import { CaretDown } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
+const CLAMP_FECHADO = {
+  1: "line-clamp-1",
+  2: "line-clamp-2",
+  3: "line-clamp-3",
+} as const;
+
 /** "Ler tudo" decidido por linhas renderizadas, nunca por contagem de
  *  caracteres (REALIZA-438): o gate antigo (`texto.length > N`) ignorava a
  *  largura — em container largo a prévia de 3 linhas já mostrava o texto
@@ -27,8 +33,8 @@ export function ExpandirTexto({
   rotuloMais?: string;
   rotuloMenos?: string;
   classNameBotao?: string;
-  /** clamp do fechado — 3 é o default histórico; a notificação pede 2 (027) */
-  linhas?: 2 | 3;
+  /** clamp do fechado — 3 é o default histórico; a notificação pede 1 (027) */
+  linhas?: 1 | 2 | 3;
   /** piso de acesso quando não há hover/toggle — texto completo no title (027) */
   title?: string;
 }) {
@@ -68,7 +74,7 @@ export function ExpandirTexto({
         ref={ref}
         id={id}
         title={title}
-        className={cn(className, !aberto && (linhas === 2 ? "line-clamp-2" : "line-clamp-3"))}
+        className={cn(className, !aberto && CLAMP_FECHADO[linhas])}
       >
         {children}
       </p>

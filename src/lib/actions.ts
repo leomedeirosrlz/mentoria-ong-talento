@@ -5231,7 +5231,7 @@ export async function marcarNotificacaoLida(id: string) {
     return { ok: true };
   }
   const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
   const { error } = await supabase
     .from("notificacoes")
     .update({ lida_em: new Date().toISOString() })

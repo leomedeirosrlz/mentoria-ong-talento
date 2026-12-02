@@ -4013,7 +4013,7 @@ function build(): DemoData {
         created_at: haDias(2, "18:00"),
       },
       {
-        // 027 — corpo acima do clamp de 2 linhas: exercita o "Ler mais"/
+        // 027 — corpo acima do clamp de 1 linha: exercita o "Ler mais"/
         // "Ler menos" do popover de notificações
         id: uid(0x3044),
         tipo: "comunicado",
