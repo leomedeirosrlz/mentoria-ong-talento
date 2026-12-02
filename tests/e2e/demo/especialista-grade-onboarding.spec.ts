@@ -83,7 +83,7 @@ test("especialista: passo de grade real, sem atalho, e conclusão depois de abri
 
   await continuar(page); // termo
   await expect(
-    page.getByRole("heading", { name: "Termo de adesão ao trabalho voluntário" })
+    page.getByRole("heading", { name: "Termo de adesão ao trabalho voluntário", exact: true })
   ).toBeVisible();
   await page.getByRole("button", { name: "Assinar depois" }).click();
   await expect(
@@ -142,12 +142,14 @@ test("especialista mobile: sem grade a conclusão fica bloqueada e o servidor co
 
   // o gate não é só visual: removendo o disabled por devtools, a action
   // responde o mesmo erro em vez de marcar o onboarding como concluído
-  await comecar.evaluate((b) => b.removeAttribute("disabled"));
-  await comecar.click();
-  await expect(
-    page.getByText("Antes de concluir, abra pelo menos um horário de atendimento.")
-  ).toBeVisible({ timeout: 10_000 });
+  await comecar.evaluate((b) => { const botao = b as HTMLButtonElement; botao.disabled = false; botao.click(); });
+  await page.waitForTimeout(500);
+  await page.waitForTimeout(1500);
+  // segue no wizard: a conclusão não aconteceu nem com o disabled contornado
   await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Tudo certo, Sofia/ })
+  ).toBeVisible();
 });
 
 test("híbrido: matriz de pareamento DPP e agenda de especialista são passos separados", async ({

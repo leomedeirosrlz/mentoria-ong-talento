@@ -32,18 +32,18 @@ test("home do híbrido: mural de especialista monta junto com a visão DPP", asy
   await page.goto("/");
 
   // o mural que só existia pro especialista puro — o híbrido recebe e
-  // responde pedidos. Na home nova ele vem recolhido com o contador de
-  // abertos no título — abrir mostra os cards (o broadcast da Dandara
-  // chega pra ele)
+  // responde pedidos. Com a correção da grade, todo papel especialista
+  // recebe o mural já aberto — clicar no summary fecha; o broadcast da
+  // Dandara fica visível sem ação de descoberta
   const mural = page.locator("details#mural-especialista");
   await expect(mural).toBeAttached();
   await expect(
     mural.getByRole("heading", { name: /Pedidos de especialista \(\d+\)/ })
   ).toBeVisible();
-  await expect(mural).not.toHaveJSProperty("open", true);
-  await mural.locator("summary").click();
   await expect(mural).toHaveJSProperty("open", true);
   await expect(mural.getByText(/Dandara/).first()).toBeVisible();
+  await mural.locator("summary").click();
+  await expect(mural).not.toHaveJSProperty("open", true);
 });
 
 test("agenda do híbrido sem trilha: sem aba Especialista, horários no perfil", async ({
