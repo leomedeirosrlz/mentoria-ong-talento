@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -391,16 +392,13 @@ export function PessoasListas({
    *  chegam vazios da página e nem são consultados nesse modo. */
   souCoord: boolean;
 }) {
-  const [busca, setBusca] = useState(() => {
-    if (typeof window === "undefined") return "";
-    return new URLSearchParams(window.location.search).get("busca") ?? "";
-  });
+  const sp = useSearchParams();
+  const [busca, setBusca] = useState(() => sp.get("busca") ?? "");
   const [buscaDebounced, setBuscaDebounced] = useState(busca);
   // categoria = recorte por papel (equipe, mentores, mentorados…) — vive
   // no modal de filtros; na URL vai crua (?cat=mentorados)
   const [cat, setCat] = useState<string>(() => {
-    if (typeof window === "undefined") return "todos";
-    const c = new URLSearchParams(window.location.search).get("cat");
+    const c = sp.get("cat");
     return c && !c.startsWith("turma:") ? c : "todos";
   });
   // turma = recorte por ciclo em pills na barra (Todos, Turma 1, Turma 2…);
@@ -408,8 +406,6 @@ export function PessoasListas({
   // antigo mandava a turma namespaced dentro de ?cat=turma:<rótulo> — lê
   // dos dois pra não quebrar deep-link já compartilhado
   const [turmaSel, setTurmaSel] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    const sp = new URLSearchParams(window.location.search);
     const c = sp.get("cat");
     if (c?.startsWith("turma:")) {
       const v = c.slice(6);
@@ -423,34 +419,25 @@ export function PessoasListas({
   // fechado e "somente com pendências" — a trilha do mentor virou pill
   // na barra (um tap pro catálogo de especialistas)
   const [statusSel, setStatusSel] = useState<StatusPessoa | "todos">(() => {
-    if (typeof window === "undefined") return "todos";
-    const s = new URLSearchParams(window.location.search).get("status");
+    const s = sp.get("status");
     return s && s in STATUS_PESSOA_LABEL ? (s as StatusPessoa) : "todos";
   });
   const [trilhaSel, setTrilhaSel] = useState<"todas" | "dpp" | "especialista">(
     () => {
-      if (typeof window === "undefined") return "todas";
-      const t = new URLSearchParams(window.location.search).get("trilha");
+      const t = sp.get("trilha");
       return t === "dpp" || t === "especialista" ? t : "todas";
     }
   );
   const [soPendencias, setSoPendencias] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("pendencias") === "1"
+    () => sp.get("pendencias") === "1"
   );
   // tema = chips de área/interesse do diretório (023) — single-select na
   // barra, persiste em ?area; deep-link inválido cai no neutro (areaSelEf)
-  const [areaSel, setAreaSel] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("area");
-  });
+  const [areaSel, setAreaSel] = useState(() => sp.get("area"));
   const [foraAberto, setForaAberto] = useState(false);
   const [inativosAberto, setInativosAberto] = useState(false);
   const [ordem, setOrdem] = useState<OrdemPessoas>(() => {
-    if (typeof window === "undefined") return "nome";
-    return new URLSearchParams(window.location.search).get("ordem") ===
-      "pendencias"
+    return sp.get("ordem") === "pendencias"
       ? "pendencias"
       : "nome";
   });
@@ -459,9 +446,7 @@ export function PessoasListas({
   // dentro do modal. Só a coordenação tem os mapas de filiação; no
   // diretório o grupo é sempre o papel.
   const [agrupar, setAgrupar] = useState<"papel" | "turma">(() => {
-    if (typeof window === "undefined") return "papel";
-    return new URLSearchParams(window.location.search).get("agrupar") ===
-      "turma"
+    return sp.get("agrupar") === "turma"
       ? "turma"
       : "papel";
   });

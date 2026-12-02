@@ -267,9 +267,14 @@ function isoDoEncontro(e: Encontro): string | null {
   return e.status === "realizado" && e.realizado_em ? e.realizado_em : e.data_hora;
 }
 
+function instanteValido(iso: string | null): Date | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
 function instanteDoEncontro(e: Encontro): Date | null {
-  const iso = isoDoEncontro(e);
-  return iso ? new Date(iso) : null;
+  return instanteValido(isoDoEncontro(e));
 }
 
 /** "YYYY-MM-DD" no fuso do programa — mesma chave dos dias do grid. */
@@ -957,17 +962,24 @@ export function AgendaCalendario({
 
   // data antiga de cada remarcação (REALIZA-341) — o disco cinza fica no dia
   // que a dupla tinha combinado; o encontro em si segue no dia novo
-  const remarcacoesPorDia = useMemo(() => {
+  const { remarcacoesPorDia, temDataInvalida } = useMemo(() => {
     const mapa = new Map<string, ItemRemarcacao[]>();
+    let temDataInvalida = false;
     for (const dupla of duplas) {
       if (dupla.status !== "ativa") continue;
       for (const encontro of dupla.encontros) {
         const diaAtual = diaDoEncontro(encontro);
+        if (isoDoEncontro(encontro) != null && !diaAtual) temDataInvalida = true;
         // um fantasma por dia e encontro (o mais recente vence), e nenhum no
         // dia em que ele acontece: ir e voltar pra mesma data não é rastro
         const porIso = new Map<string, EncontroRemarcacao>();
         for (const rem of encontro.remarcacoes ?? []) {
-          const iso = toDateStr(new Date(rem.data_anterior));
+          const anterior = instanteValido(rem.data_anterior);
+          if (!anterior) {
+            temDataInvalida = true;
+            continue;
+          }
+          const iso = toDateStr(anterior);
           if (iso === diaAtual) continue;
           const atual = porIso.get(iso);
           if (!atual || rem.created_at > atual.created_at) porIso.set(iso, rem);
@@ -976,7 +988,7 @@ export function AgendaCalendario({
           mapa.set(iso, [...(mapa.get(iso) ?? []), { encontro, dupla, rem }]);
       }
     }
-    return mapa;
+    return { remarcacoesPorDia: mapa, temDataInvalida };
   }, [duplas]);
 
   // ===== overlay de disponibilidade (REALIZA-24) =====
@@ -1103,8 +1115,8 @@ export function AgendaCalendario({
     return [...set].sort((a, b) => a - b);
   }, [porDia]);
 
-  const minMes = mesesComEventos[0] ?? 0;
-  const maxMes = mesesComEventos[mesesComEventos.length - 1] ?? 0;
+  const minMes = mesesComEventos[0] ?? mesIndice(hoje);
+  const maxMes = mesesComEventos[mesesComEventos.length - 1] ?? minMes;
   // a régua da navegação por dia (visão "dia"): os dias dentro dos meses do
   // ciclo — do 1º dia do primeiro mês ao último do último
   const minDia = faixaDoMes(minMes)[0];
@@ -2482,7 +2494,12 @@ export function AgendaCalendario({
     </>
   );
 
-  if (eventosSel.length === 0) return null;
+  const avisoData = temDataInvalida ? (
+    <p role="status" className="px-4 py-2 text-sm text-muted-foreground">
+      Há encontros ou remarcações com data inválida. Confira a ficha da dupla.
+    </p>
+  ) : null;
+  if (eventosSel.length === 0) return avisoData;
 
   // A faixa "Semana do programa" NÃO mora aqui (decisão de produto, out/2026):
   // ela é leitura de monitoramento e vive no monitoramento, na auxiliar e na
@@ -2500,6 +2517,7 @@ export function AgendaCalendario({
     >
       {/* ===== calendário / board da semana / lista do ciclo ===== */}
       <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)] lg:col-start-1 lg:row-start-1">
+        {avisoData}
         {/* etapas de preparação (0062) — contexto do cronograma, não
             protagonista: colapsável no topo, com status. As concluídas sem
             data (ONG parceira) só existem aqui — fora da grade e da semana */}
