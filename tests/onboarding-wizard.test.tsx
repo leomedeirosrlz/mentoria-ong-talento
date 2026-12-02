@@ -237,6 +237,19 @@ describe("grade real da especialista no onboarding", () => {
     desmontar();
   });
 
+  it("especialista com grade vazia não vê 'Concluir agora' nos passos opcionais", async () => {
+    const { alvo, desmontar } = montar(
+      <OnboardingFlow me={meEspecialista} pessoal={pessoalImportado} />
+    );
+    await ateGrade(alvo, 3);
+
+    // passo opcional com form: o pulo segue disponível, mas a saída que
+    // concluiria o onboarding sem grade não pode aparecer
+    expect(alvo.textContent).toContain("Pular etapa");
+    expect(alvo.textContent).not.toContain("Concluir agora");
+    desmontar();
+  });
+
   it("híbrido vê primeiro o pareamento DPP e depois os horários de atendimento", async () => {
     const hibrido = {
       ...meEspecialista,

@@ -14,8 +14,12 @@ import {
 // quinta 19–21 ao final de cada cenário. Screenshots são evidência visual da
 // pendência/ativação em desktop e mobile.
 
+const ESP_EMAIL = process.env.E2E_ESP_EMAIL ?? "esp-e2e@realiza.test";
 const ESP2_EMAIL = process.env.E2E_ESP2_EMAIL ?? "esp2-e2e@realiza.test";
 const SENHA = process.env.E2E_MENTOR_PASSWORD ?? "";
+const ESP_PROFILE = "e2e00000-0000-4000-8000-000000000060";
+const GRADE_ESP = "e2e00000-0000-4000-8000-0000000000f0";
+const DUPLA_ESP = "e2e00000-0000-4000-8000-0000000000e0";
 const ESP2_PROFILE = "e2e00000-0000-4000-8000-0000000000c0";
 const GRADE_ESP2 = "e2e00000-0000-4000-8000-0000000000e1";
 const SHOTS = "test-results/especialista-grade";
@@ -59,7 +63,28 @@ async function restaurarGradeEsp2() {
   }
 }
 
+async function restaurarGradeEsp() {
+  await limparViaServiceRole(
+    "especialista_grade",
+    `profile_id=eq.${ESP_PROFILE}&id=not.eq.${GRADE_ESP}`
+  );
+  const [fixture] = await buscarViaServiceRole<{ id: string }[]>(
+    "especialista_grade",
+    `select=id&id=eq.${GRADE_ESP}`
+  );
+  if (!fixture) {
+    await inserirViaServiceRole("especialista_grade", {
+      id: GRADE_ESP,
+      profile_id: ESP_PROFILE,
+      dia_semana: 2,
+      hora_inicio: "19:00",
+      hora_fim: "21:00",
+    });
+  }
+}
+
 test.afterEach(async () => {
+  await restaurarGradeEsp();
   await restaurarGradeEsp2();
 });
 
@@ -102,6 +127,39 @@ test("home vazia sem grade: pendência honesta, CTA de configuração e mural an
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
     path: `${SHOTS}/10-home-especialista-grade-vazia-mobile.png`,
+    fullPage: true,
+  });
+});
+
+test("home legada com trilha e sem grade: pendência acionável aparece fora do empty state", async ({
+  page,
+}) => {
+  const [trilha] = await buscarViaServiceRole<{ id: string; status: string }[]>(
+    "duplas",
+    `select=id,status&id=eq.${DUPLA_ESP}`
+  );
+  expect(trilha?.status).toBe("ativa");
+  await limparViaServiceRole(
+    "especialista_grade",
+    `profile_id=eq.${ESP_PROFILE}`
+  );
+  await loginComSenha(page, ESP_EMAIL, SENHA);
+  await page.goto("/");
+
+  // a fixture tem trilha ativa: não é o empty state. A cobrança usa a copy
+  // já existente e leva ao editor real da grade
+  await expect(
+    page.getByText("Você ainda não tem trilhas de mentoria especializada.")
+  ).toHaveCount(0);
+  await expect(
+    page.getByText(/Os jovens só conseguem marcar sessões depois que você abrir/)
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Configurar horários" })).toHaveAttribute(
+    "href",
+    "/perfil#horarios"
+  );
+  await page.screenshot({
+    path: `${SHOTS}/14-home-especialista-legada-com-trilha-sem-grade.png`,
     fullPage: true,
   });
 });

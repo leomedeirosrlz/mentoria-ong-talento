@@ -246,6 +246,7 @@ export default async function HomePage({
                 )
                 .map((d) => d.mentorado?.id)
                 .filter((id): id is string => id != null)}
+              inicialAberto
             />
           </Suspense>
         )}
@@ -355,6 +356,7 @@ export default async function HomePage({
                 )
                 .map((d) => d.mentorado?.id)
                 .filter((id): id is string => id != null)}
+              inicialAberto
             />
           </Suspense>
         )}

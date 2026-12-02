@@ -108,8 +108,11 @@ export async function MentorHome({
   // "Semana do Nº encontro" é o calendário DPP — pra especialista a faixa é
   // um dado alheio, tenha ele dupla ou não (every em [] = true cobre o caso
   // de ainda não pareado; um DPP sem dupla segue vendo a semana do ciclo)
+  const ehEspecialista = temPapel(me, "mentor_especialista");
+  const gradeEspecialistaPendente =
+    ehEspecialista && gradeEspecialista.length === 0;
   const soEspecialista =
-    temPapel(me, "mentor_especialista") &&
+    ehEspecialista &&
     !temPapel(me, "mentor_dpp") &&
     duplas.every((d) => d.trilha === "especialista");
 
@@ -170,6 +173,33 @@ export async function MentorHome({
           )}
         </header>
       </div>
+
+      {/* especialista legado já pode ter trilha: a pendência da grade não
+          depende do empty state. Com zero duplas o empty state logo abaixo
+          carrega a mesma copy/CTA, sem duplicar a cobrança */}
+      {gradeEspecialistaPendente && duplas.length > 0 && (
+        <div
+          className={cn(
+            "flex flex-wrap items-start gap-x-3 gap-y-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/[0.07] px-4 py-3 sm:flex-nowrap sm:px-5",
+            duplas.length > 1 && "xl:col-span-2"
+          )}
+        >
+          <CalendarPlus
+            size={18}
+            aria-hidden
+            className="mt-0.5 shrink-0 text-[var(--warn-text)]"
+          />
+          <p className="min-w-0 flex-1 text-sm leading-relaxed text-foreground">
+            Os jovens só conseguem marcar sessões depois que você abrir seus horários de atendimento.
+          </p>
+          <Link
+            href="/perfil#horarios"
+            className={buttonVariants({ size: "sm" })}
+          >
+            Configurar horários
+          </Link>
+        </div>
+      )}
 
       {duplas.length === 0 && (
         <Card mobileFlat="section">

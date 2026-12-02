@@ -1249,8 +1249,10 @@ export function OnboardingFlow({
               {/* saída honesta pros passos opcionais acumulados: conclui o
                   onboarding direto (mesmo concluirOnboarding do último
                   passo) — a ficha pode ser completada depois no Perfil. No
-                  termo some: "Assinar depois" já é a saída desse passo */}
-              {!ehPassoTermo && (
+                  termo some: "Assinar depois" já é a saída desse passo.
+                  Especialista com grade vazia também fica sem o atalho em
+                  qualquer passo opcional; o bloqueio final continua no server */}
+              {!ehPassoTermo && !(ehEspecialista && gradeEsp.length === 0) && (
                 <Button
                   type="button"
                   variant="ghost"
