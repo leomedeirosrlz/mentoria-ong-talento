@@ -1,0 +1,13 @@
+export const PROD_REF: string;
+export const STAGING_REF: string;
+export const PERSISTENT_PROJECT_ID: string;
+export const EPHEMERAL_PROJECT_ID: string;
+export const PERSISTENT_API_PORT: number;
+export const PERSISTENT_DB_PORT: number;
+export function defaultConfigPath(cwd?: string): string;
+export function parseSupabaseConfig(text: string): { projectId: string | null; ports: Record<string, number> };
+export function loadSupabaseConfig(configPath?: string): { projectId: string | null; ports: Record<string, number> };
+export function inspectSeedTarget(rawUrl: string | undefined, options?: { configPath?: string; env?: Record<string, string | undefined> }): { ok: boolean; kind: string; reason?: string; projectId?: string; port?: number };
+export function assertSafeSeedTarget(rawUrl: string | undefined, options?: { configPath?: string; env?: Record<string, string | undefined> }): { ok: boolean; kind: string; projectId?: string; port?: number };
+export function inspectResetConfig(options?: { configPath?: string; env?: Record<string, string | undefined> }): { ok: boolean; kind: string; reason?: string; projectId?: string; apiPort?: number; dbPort?: number };
+export function assertSafeResetConfig(options?: { configPath?: string; env?: Record<string, string | undefined> }): { ok: boolean; kind: string; projectId?: string; apiPort?: number; dbPort?: number };

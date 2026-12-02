@@ -5,7 +5,7 @@
 //
 // Uso (depois das migrations + seed.sql do domínio estarem aplicados):
 //
-//   E2E_SUPABASE_URL=http://127.0.0.1:54321 \  # ou https://<staging>.supabase.co
+//   E2E_SUPABASE_URL=http://127.0.0.1:55321 \  # ou https://<staging>.supabase.co
 //   E2E_SUPABASE_SERVICE_ROLE_KEY=… \
 //   E2E_MENTOR_PASSWORD=<senha-de-teste> \
 //   node scripts/seed-e2e-staging.mjs
@@ -47,6 +47,7 @@
 // "guia-e2e" chunk in ia_chunks so guia_consulta has test corpus.
 
 import { createHash } from "node:crypto";
+import { assertSafeSeedTarget } from "./lib/supabase-target-guard.mjs";
 
 const URL_ = process.env.E2E_SUPABASE_URL;
 const KEY = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY;
@@ -59,9 +60,11 @@ if (!URL_ || !KEY || !SENHA) {
   console.error("uso: E2E_SUPABASE_URL, E2E_SUPABASE_SERVICE_ROLE_KEY e E2E_MENTOR_PASSWORD");
   process.exit(2);
 }
-if (URL_.includes("yhjzmxleotahijinjepl")) {
+try {
+  assertSafeSeedTarget(URL_);
+} catch (error) {
   // mesmo hard-stop do helpers.ts — este script escreve de verdade
-  console.error("E2E_SUPABASE_URL aponta pra produção — abortado");
+  console.error(`${error.message} — abortado`);
   process.exit(2);
 }
 

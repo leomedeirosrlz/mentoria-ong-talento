@@ -60,6 +60,7 @@
 
 import { createHash } from "node:crypto";
 import { visivelMentor } from "./seed-visibilidade.mjs";
+import { assertSafeSeedTarget } from "./lib/supabase-target-guard.mjs";
 
 const URL_ = process.env.E2E_SUPABASE_URL;
 const KEY = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY;
@@ -70,8 +71,10 @@ if (!URL_ || !KEY) {
   console.error("uso: E2E_SUPABASE_URL + E2E_SUPABASE_SERVICE_ROLE_KEY");
   process.exit(2);
 }
-if (URL_.includes("yhjzmxleotahijinjepl")) {
-  console.error("E2E_SUPABASE_URL aponta pra produção — abortado");
+try {
+  assertSafeSeedTarget(URL_);
+} catch (error) {
+  console.error(`${error.message} — abortado`);
   process.exit(2);
 }
 
