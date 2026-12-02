@@ -5034,7 +5034,14 @@ export async function concluirOnboarding() {
   // na demo o "concluído" mora num cookie por papel, não em profiles.onboarded_em
   const demo = await demoRole();
   if (demo) {
-    if (demo === "mentor_especialista" && (await demoGradeOnboarding(demo)).length === 0) {
+    const data = getDemoData();
+    const persona = data.personas[demo];
+    const papeis = data.profilePapeis
+      .filter((r) => r.profile_id === persona?.id)
+      .map((r) => r.papel);
+    const ehEspecialista =
+      persona?.role === "mentor_especialista" || papeis.includes("mentor_especialista");
+    if (ehEspecialista && (await demoGradeOnboarding(demo)).length === 0) {
       return { error: "Antes de concluir, abra pelo menos um horário de atendimento." };
     }
     await marcarOnboardingDemo(demo);
