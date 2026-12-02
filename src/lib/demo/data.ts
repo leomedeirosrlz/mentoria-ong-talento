@@ -3979,6 +3979,17 @@ function build(): DemoData {
     // home depois que o redirect do (app) devolve o mentorado pro /jovem
     mentorado: [
       {
+        // A2 notificações — item sem destino para cobrir o gesto que marca
+        // como lido e mantém o painel aberto (critério 7). Não cria tipo novo.
+        id: uid(0x3046),
+        tipo: "lembrete",
+        titulo: "Recado da equipe de mentoria",
+        corpo: "Reserve um momento desta semana para ver como está sua rotina de encontros.",
+        href: null,
+        lida_em: null,
+        created_at: haDias(0, "17:00"),
+      },
+      {
         // WP6 — o sol_notificar da sugerir_especialista_mentor: avisa a Bia
         // que o Ricardo registrou a sugestão (mesmo instante da biaSug) e
         // leva direto pra página de especialistas confirmar/dispensar

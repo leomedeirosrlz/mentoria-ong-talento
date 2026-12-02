@@ -136,6 +136,7 @@ export function demoAtivoClient(): boolean {
 
 // par client do mesmo nome em mode.ts (módulo server — não importa aqui)
 const DEMO_LIDAS_COOKIE = "demo_lidas";
+const DEMO_AVISO_BASELINE_COOKIE = "demo_aviso_baselines";
 
 /** Sessão de evals da demo (lib/demo/ia-evals): defs dos runs criados no
  *  painel + células executadas + lápides do histórico. Estado do browser
@@ -151,6 +152,7 @@ export function limparCookiesDemo() {
   for (const nome of [
     DEMO_ROLE_COOKIE,
     DEMO_LIDAS_COOKIE,
+    DEMO_AVISO_BASELINE_COOKIE,
     DEMO_TERMO_COOKIE,
     DEMO_EVAL_COOKIE,
     ...DEMO_ROLES.map(demoObCookie),

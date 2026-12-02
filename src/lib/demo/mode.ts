@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import type { AppRole } from "@/lib/types";
+import { baselineMonotonica } from "@/lib/notificacoes-core";
 import {
   DEMO_EVAL_COOKIE,
   DEMO_ROLE_COOKIE,
@@ -98,6 +99,56 @@ export async function limparDemoLidas() {
   (await cookies()).delete(DEMO_LIDAS_COOKIE);
 }
 
+/** Baseline do painel por persona — objeto pequeno keyed por papel. Trocar
+ *  de persona não zera a baseline da anterior; entrar/sair da demo zera a
+ *  sessão inteira como as lidas. */
+const DEMO_AVISO_BASELINE_COOKIE = "demo_aviso_baselines";
+
+type DemoBaselines = Partial<Record<AppRole, string>>;
+
+async function demoBaselinesAvisos(): Promise<DemoBaselines> {
+  const raw = (await cookies()).get(DEMO_AVISO_BASELINE_COOKIE)?.value;
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([papel, iso]) => papelDemoValido(papel) && typeof iso === "string"
+      )
+    ) as DemoBaselines;
+  } catch {
+    return {};
+  }
+}
+
+export async function demoBaselineAvisos(papel: AppRole): Promise<string | null> {
+  return (await demoBaselinesAvisos())[papel] ?? null;
+}
+
+export async function registrarDemoBaselineAvisos(
+  papel: AppRole,
+  vistoAteEm: string | null
+): Promise<string | null> {
+  const todas = await demoBaselinesAvisos();
+  const efetiva = baselineMonotonica({
+    atual: todas[papel] ?? null,
+    vistoAteEm,
+    agora: new Date().toISOString(),
+  });
+  if (efetiva) todas[papel] = efetiva;
+  (await cookies()).set(
+    DEMO_AVISO_BASELINE_COOKIE,
+    JSON.stringify(todas),
+    await demoCookieOpts()
+  );
+  return efetiva;
+}
+
+export async function limparDemoBaselinesAvisos() {
+  (await cookies()).delete(DEMO_AVISO_BASELINE_COOKIE);
+}
+
 /** Leituras de material marcadas na sessão demo (0196) — mesma mecânica
  *  das lidas de notificação: cookie de refs, zera na troca de sessão. */
 const DEMO_MAT_LIDOS_COOKIE = "demo_materiais_lidos";
@@ -161,6 +212,7 @@ export async function limparDemo() {
   const store = await cookies();
   store.delete(DEMO_ROLE_COOKIE);
   store.delete(DEMO_LIDAS_COOKIE);
+  store.delete(DEMO_AVISO_BASELINE_COOKIE);
   store.delete(DEMO_TERMO_COOKIE);
   store.delete(DEMO_MAT_LIDOS_COOKIE);
   await limparDemoEval();

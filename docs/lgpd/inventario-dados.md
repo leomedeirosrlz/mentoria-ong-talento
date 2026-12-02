@@ -130,6 +130,7 @@ coord+supervisor.
 |---|---|---|---|---|---|---|
 | `comunicados` (0018/0055) | avisos da coordenação | Adulto/Jovem (corpo pode citar nomes) | baixo | por audiência | LI | permanente |
 | `notificacoes` (0018) | sino in-app (corpo pode citar nomes) | Adulto/Jovem | baixo | destinatário | LI | sem purge — histórico morre no limit da UI |
+| `notificacao_painel_estado` (0262) | momento em que a pessoa abriu o painel do sino | Adulto/Jovem | baixo | leitura self-only | LI | enquanto a conta existir |
 | `emails_enviados` (0056/0071/0084) | assunto + contagem de destinatários + **`falhas text[]` com e-mails que falharam** | Adulto/Jovem | baixo | coord-only | LI | permanente — política em `politica-retencao.md` C-5 |
 | `digest_config` (0210) | config do digest: `destinatarios.emails` pode ter **e-mail explícito de pessoa fora do cadastro**; `atualizado_por` FK de quem editou | Adulto | baixo | coord-only (policy `has_papel('coordenacao')`) | LI | permanente — row singleton, sobrescrita a cada salva |
 | `ia_eventos.args` (0083) | args canônicos das tools IA (pode conter texto do usuário ≤300c) | Adulto | potencial | self + coord | LI | permanente |

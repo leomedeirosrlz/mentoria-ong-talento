@@ -75,7 +75,7 @@ import {
   dispararComunicadoEmail,
   dispararMaterialEmail,
 } from "./actions-email";
-import { demoAtivo, demoLidas, demoRole, limparDemo, marcarDemoLidas, marcarDemoMaterialLido, marcarOnboardingDemo } from "./demo/mode";
+import { demoAtivo, demoBaselineAvisos, demoLidas, demoRole, limparDemo, marcarDemoLidas, marcarDemoMaterialLido, marcarOnboardingDemo, registrarDemoBaselineAvisos } from "./demo/mode";
 import { DEMO_MSG } from "./demo/shared";
 import { getDemoData } from "./demo/data";
 import { demoNotificacoes } from "./demo/queries";
@@ -5148,15 +5148,22 @@ export async function excluirComunicado(id: string) {
  *  no intervalo do client sem navegação. */
 export async function listarNotificacoes() {
   // leitura — o sino faz poll mesmo na demo; devolve o dataset do papel
-  // ativo com as "lidas" da sessão aplicadas (cookie demo_lidas)
+  // ativo com as "lidas" e a baseline da sessão aplicadas
   const demo = await demoRole();
   if (demo) {
-    const { itens, naoLidas } = demoNotificacoes(demo, await demoLidas());
-    return { ok: true, itens, naoLidas };
+    const r = demoNotificacoes(
+      demo,
+      await demoLidas(),
+      await demoBaselineAvisos(demo)
+    );
+    return { ok: true, ...r };
   }
   const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  const [{ data, error: errItens }, { count, error: errCount }] = await Promise.all([
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
+
+  // rodada 1: itens e baseline em paralelo; rodada 2: contagem condicionada
+  // pela baseline + a única releitura possível de plano. Sem query por item.
+  const [{ data, error: errItens }, estado] = await Promise.all([
     supabase
       .from("notificacoes")
       .select("id, tipo, titulo, corpo, href, lida_em, created_at, created_by")
@@ -5164,22 +5171,56 @@ export async function listarNotificacoes() {
       .order("created_at", { ascending: false })
       .limit(15),
     supabase
-      .from("notificacoes")
-      .select("*", { count: "exact", head: true })
+      .from("notificacao_painel_estado")
+      .select("ultima_abertura_em")
       .eq("profile_id", eu.id)
-      .is("lida_em", null),
+      .maybeSingle(),
   ]);
-  if (errItens || errCount) {
-    console.error("listarNotificacoes:", errItens ?? errCount);
-    return { error: "Não foi possível carregar as notificações." };
+  if (errItens || estado.error) {
+    console.error("listarNotificacoes:", errItens ?? estado.error);
+    return { error: "Não deu para carregar seus avisos agora. Tente de novo." };
+  }
+  const baselineEm = estado.data?.ultima_abertura_em ?? null;
+  let contagem = supabase
+    .from("notificacoes")
+    .select("*", { count: "exact", head: true })
+    .eq("profile_id", eu.id);
+  contagem = baselineEm
+    ? contagem.gt("created_at", baselineEm)
+    : contagem.is("lida_em", null);
+  const [{ count, error: errCount }, itensRe] = await Promise.all([
+    contagem,
+    relerPlanoPropostoDeMembro(supabase, eu, data ?? []),
+  ]);
+  if (errCount) {
+    console.error("listarNotificacoes count:", errCount);
+    return { error: "Não deu para carregar seus avisos agora. Tente de novo." };
   }
   return {
     ok: true,
-    itens: relerTitulosNotificacao(
-      await relerPlanoPropostoDeMembro(supabase, eu, data ?? [])
-    ),
-    naoLidas: count ?? 0,
+    itens: relerTitulosNotificacao(itensRe),
+    novas: count ?? 0,
+    baselineEm,
   };
+}
+
+export async function registrarAberturaNotificacoes(vistoAteEm: string | null) {
+  const demo = await demoRole();
+  if (demo) {
+    const baselineEm = await registrarDemoBaselineAvisos(demo, vistoAteEm);
+    return { ok: true, baselineEm };
+  }
+  const { supabase, me: eu } = await me();
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
+  const { data, error } = await supabase.rpc(
+    "registrar_abertura_notificacoes",
+    { p_visto_ate_em: vistoAteEm }
+  );
+  if (error) {
+    console.error("registrarAberturaNotificacoes:", error);
+    return { error: "Não deu para atualizar seus avisos agora. Tente abrir de novo." };
+  }
+  return { ok: true, baselineEm: data };
 }
 
 export async function marcarNotificacaoLida(id: string) {
@@ -5197,30 +5238,34 @@ export async function marcarNotificacaoLida(id: string) {
     .eq("id", id)
     .eq("profile_id", eu.id)
     .is("lida_em", null);
-  if (error) return { error: "Não foi possível marcar como lida." };
+  if (error) return { error: "Não deu para marcar este aviso como lido. Tente de novo." };
   return { ok: true };
 }
 
-export async function marcarTodasNotificacoesLidas() {
+export async function marcarTodasNotificacoesLidas(vistoAteEm: string | null) {
   const demo = await demoRole();
   if (demo) {
     // grava todas as não-lidas do papel ativo — ids são por persona, então
-    // trocar de papel não estraga o cookie
+    // trocar de papel não estraga o cookie. A baseline reconhece só a leva
+    // carregada; chegada posterior volta a contar.
     const ids = (getDemoData().notificacoes[demo] ?? [])
       .filter((n: Notificacao) => !n.lida_em)
       .map((n: Notificacao) => n.id);
     await marcarDemoLidas(ids);
-    return { ok: true };
+    const baselineEm = await registrarDemoBaselineAvisos(demo, vistoAteEm);
+    return { ok: true, baselineEm };
   }
   const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  const { error } = await supabase
-    .from("notificacoes")
-    .update({ lida_em: new Date().toISOString() })
-    .eq("profile_id", eu.id)
-    .is("lida_em", null);
-  if (error) return { error: "Não foi possível marcar como lidas." };
-  return { ok: true };
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
+  const { data, error } = await supabase.rpc(
+    "marcar_todas_notificacoes_lidas",
+    { p_visto_ate_em: vistoAteEm }
+  );
+  if (error) {
+    console.error("marcarTodasNotificacoesLidas:", error);
+    return { error: "Não deu para marcar tudo como lido. Tente de novo." };
+  }
+  return { ok: true, baselineEm: data };
 }
 
 /** Registra a abertura do material (0196) — chamada pelo clique do card, pela

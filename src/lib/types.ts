@@ -967,6 +967,15 @@ export type Notificacao = {
   created_by?: string | null;
 };
 
+/** Contrato único do sino: itens paginados, contagem de chegadas desde a
+ *  última abertura e a baseline persistida. `novas` não é sinônimo de não
+ *  lidas — item antigo pode continuar não lido com badge zerado. */
+export type NotificacoesEstado = {
+  itens: Notificacao[];
+  novas: number;
+  baselineEm: string | null;
+};
+
 // ---------- chamados unificados (0084, WP1 telas finais) ----------
 
 export type ChamadoCategoria =

@@ -28,7 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import type { Notificacao, Profile } from "@/lib/types";
+import type { NotificacoesEstado, Profile } from "@/lib/types";
 import {
   PullToRefreshIndicador,
   usePullToRefresh,
@@ -85,7 +85,7 @@ export function JovemShell({
    *  iniciais (com o gravatar do e-mail como degrau do meio) */
   fotoUrl?: string | null;
   gravatarUrl?: string | null;
-  notificacoes: { itens: Notificacao[]; naoLidas: number };
+  notificacoes: NotificacoesEstado;
   /** pill compacta da DemoBar dockada no header mobile (no lugar do nome —
    *  mesmo trade-off do AppShell, que docka sobre o rótulo de papel) */
   demo?: React.ReactNode;
