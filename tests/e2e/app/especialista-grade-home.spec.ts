@@ -109,4 +109,9 @@ test("home vazia com grade: estado ativo honesto e CTA pro mural", async ({
     path: `${SHOTS}/11-home-especialista-grade-preenchida-desktop.png`,
     fullPage: true,
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: `${SHOTS}/13-home-especialista-grade-preenchida-mobile.png`,
+    fullPage: true,
+  });
 });

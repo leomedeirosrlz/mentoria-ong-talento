@@ -139,6 +139,11 @@ test("especialista mobile: sem grade a conclusão fica bloqueada e o servidor co
     path: `${SHOTS}/05-especialista-conclusao-bloqueada-mobile.png`,
     fullPage: true,
   });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({
+    path: `${SHOTS}/12-especialista-conclusao-bloqueada-desktop.png`,
+    fullPage: true,
+  });
 
   // o gate não é só visual: removendo o disabled por devtools, a action
   // responde o mesmo erro em vez de marcar o onboarding como concluído
