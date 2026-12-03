@@ -80,15 +80,17 @@ describe("máquina pura de espera e contestação de 72h", () => {
     expect(planejarTravaKit(rejeitadaAntes).motivo).toBe("aguardando_72h");
   });
 
-  it("desfecho procedente impede trava automática posterior", () => {
+  it("desfecho procedente não bloqueia trava que já não depende de regularização viva", () => {
     expect(
       planejarTravaKit(
         input({
           agora: dth("2026-12-05", "08:00"),
+          temRegularizacaoViva: false,
+          pendenteDesde: null,
           contestacao: { criadaEm: dth("2026-12-02", "08:00"), desfecho: "procedente" },
         })
-      ).motivo
-    ).toBe("contestacao_procedente");
+      )
+    ).toMatchObject({ deveTravar: true, motivo: "sem_espera" });
   });
 
   it("espera aberta dentro da janela vence depois do fim avaliando requisitos do fim", () => {

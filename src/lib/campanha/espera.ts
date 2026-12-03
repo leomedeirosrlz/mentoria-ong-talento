@@ -117,7 +117,6 @@ export function planejarTravaKit(input: EstadoEsperaCampanhaInput): {
     | "ja_travado"
     | "requisitos_pendentes"
     | "contestacao_pendente"
-    | "contestacao_procedente"
     | "aguardando_72h"
     | "prazo_atingido"
     | "sem_espera";
@@ -133,9 +132,6 @@ export function planejarTravaKit(input: EstadoEsperaCampanhaInput): {
   }
   if (contestacaoPendente(input.contestacao)) {
     return { deveTravar: false, motivo: "contestacao_pendente", prazoContestacao: prazo };
-  }
-  if (input.contestacao?.desfecho === "procedente") {
-    return { deveTravar: false, motivo: "contestacao_procedente", prazoContestacao: prazo };
   }
   if (!ancora || !prazo) {
     return { deveTravar: true, motivo: "sem_espera", prazoContestacao: null };
