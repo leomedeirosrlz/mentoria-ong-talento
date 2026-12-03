@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { DotsThreeVertical, Flag, Megaphone, Siren, Trash, CaretDown } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { ExitItem, ExitList } from "@/components/motion";
@@ -66,10 +66,53 @@ export function AvisosSection({
   /** placement no grid da home — merge no <details> raiz */
   className?: string;
 }) {
+  const [aberto, setAberto] = useState(false);
+
+  // T063: garante que #avisos e #aviso-<id> abram a seção recolhível tanto no
+  // carregamento inicial quanto em navegações client-side (Next Link / sino)
+  useEffect(() => {
+    const abrirPorHash = (hash: string) => {
+      if (hash !== "#avisos" && !hash.startsWith("#aviso-")) return;
+      setAberto(true);
+      const targetId = hash.slice(1);
+      requestAnimationFrame(() => {
+        document.getElementById(targetId)?.scrollIntoView({ block: "start" });
+      });
+    };
+
+    abrirPorHash(window.location.hash);
+
+    const onHashChange = () => abrirPorHash(window.location.hash);
+    const onDocumentClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        url.pathname === window.location.pathname &&
+        (url.hash === "#avisos" || url.hash.startsWith("#aviso-"))
+      ) {
+        abrirPorHash(url.hash);
+      }
+    };
+
+    window.addEventListener("hashchange", onHashChange);
+    document.addEventListener("click", onDocumentClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      document.removeEventListener("click", onDocumentClick);
+    };
+  }, []);
+
   if (!avisos.length && !souCoord) return null;
 
   return (
-    <details id="avisos" className={cn("group scroll-mt-20", className)}>
+    <details
+      id="avisos"
+      open={aberto}
+      onToggle={(e) => setAberto(e.currentTarget.open)}
+      className={cn("group scroll-mt-20", className)}
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg py-2 pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
         <h2 className="flex items-baseline gap-1.5 text-base font-semibold">
           <Megaphone size={16} className="self-center text-muted-foreground" aria-hidden />
@@ -121,7 +164,7 @@ export function AvisosSection({
                       key={a.id}
                       className={cn("px-4 py-3 sm:px-5", prio?.tinte)}
                     >
-                      <div className="flex items-start gap-2">
+                      <div id={`aviso-${a.id}`} className="scroll-mt-20 flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             {prio && Icone && (

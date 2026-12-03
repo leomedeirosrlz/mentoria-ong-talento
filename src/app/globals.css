@@ -950,3 +950,33 @@
     cy 160ms var(--ease-snappy),
     r 160ms var(--ease-snappy);
 }
+
+/* Destaques: profundidade progressiva dos vizinhos em peek via Scroll-Driven
+   Animations (compositor GPU). Exceção documentada à spec 028 (conventions-ui):
+   isolada em @supports + prefers-reduced-motion: no-preference para que o
+   guard global de reduced-motion e browsers sem view(inline) fiquem em 1. */
+@supports (animation-timeline: view(inline)) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes destaque-card-depth {
+      0% {
+        opacity: 0.78;
+        transform: scale(0.975);
+      }
+      18%,
+      82% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      100% {
+        opacity: 0.78;
+        transform: scale(0.975);
+      }
+    }
+
+    .destaque-slide-depth {
+      animation: destaque-card-depth linear both;
+      animation-timeline: view(inline);
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
