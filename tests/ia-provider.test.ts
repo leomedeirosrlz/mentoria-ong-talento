@@ -367,6 +367,36 @@ describe("chamarModelo — cadeia de fallback (REALIZA-307)", () => {
     consoleSpy.mockRestore();
   });
 
+  it.each([1_500, 2_500])("429 só espera pelo fallback se couber no prazo total de %i ms", async (timeoutMs) => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const spy = stubFetch(async () => {
+        if (spy.mock.calls.length > 1) return respostaOpenAi({ role: "assistant", content: "ok" });
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        return new Response("quota", { status: 429, headers: { "Retry-After": "1" } });
+      });
+      const terminou = vi.fn();
+      const chamada = chamarModelo([{ role: "user", content: "oi" }], undefined, { ...OPTS, timeoutMs })
+        .then(terminou);
+      await vi.advanceTimersByTimeAsync(Math.min(timeoutMs, 1_999));
+      expect(spy).toHaveBeenCalledTimes(1);
+      if (timeoutMs === 1_500) {
+        expect(terminou).toHaveBeenCalledWith({ ok: false, erro: IA_MSG_INDISPONIVEL, dormindo: true });
+      } else {
+        expect(terminou).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(terminou).toHaveBeenCalledWith(expect.objectContaining({ ok: true, modelo: "fb-1" }));
+      }
+      await vi.runAllTimersAsync();
+      await chamada;
+      expect(spy).toHaveBeenCalledTimes(timeoutMs === 1_500 ? 1 : 2);
+    } finally {
+      vi.useRealTimers();
+      log.mockRestore();
+    }
+  });
+
   it("rede caída e timeout avançam; cadeia esgotada vira erro", async () => {
     for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
