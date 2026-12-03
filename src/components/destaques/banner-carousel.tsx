@@ -192,8 +192,11 @@ function BannerCarouselMulti({
   // Fallback aprovado do FR-027 — modo "só nudge" 1x por sessão (sem autoplay)
   useEffect(() => {
     interactedRef.current = false;
-    if (slides.length < 2 || prefersReducedMotion) return;
     if (typeof window === "undefined") return;
+    const prefereReduzido =
+      prefersReducedMotion ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (slides.length < 2 || prefereReduzido) return;
     if (document.visibilityState !== "visible") return;
     try {
       if (window.sessionStorage.getItem(NUDGE_STORAGE_KEY) === "1") return;
@@ -201,9 +204,13 @@ function BannerCarouselMulti({
       return;
     }
 
+    let animIda: ReturnType<typeof animate> | null = null;
+    let animVolta: ReturnType<typeof animate> | null = null;
+
     const timer = window.setTimeout(() => {
       if (interactedRef.current) return;
       if (document.visibilityState !== "visible") return;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
       const ul = ulRef.current;
       if (!ul) return;
       try {
@@ -211,14 +218,24 @@ function BannerCarouselMulti({
       } catch {
         // storage indisponível: segue sem persistir
       }
-      animate(
-        ul,
-        { x: [0, -16, 0] },
-        { type: "spring", duration: 0.6, bounce: 0 }
-      );
+      // motion v13 exige no máximo 2 keyframes por chamada spring
+      animIda = animate(ul, { x: -16 }, { type: "spring", duration: 0.28, bounce: 0 });
+      animIda.then(() => {
+        if (!interactedRef.current && ulRef.current) {
+          animVolta = animate(
+            ulRef.current,
+            { x: 0 },
+            { type: "spring", duration: 0.35, bounce: 0 }
+          );
+        }
+      });
     }, NUDGE_ATRASO_MS);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      animIda?.stop();
+      animVolta?.stop();
+    };
   }, [slides.length, prefersReducedMotion]);
 
   const marcarInteracao = useCallback(() => {

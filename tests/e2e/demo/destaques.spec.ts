@@ -1,0 +1,320 @@
+import fs from "node:fs";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { entrarNaDemo, expect, test } from "../helpers";
+
+const EVIDENCIAS_DIR =
+  "/home/thiago/OpenBot/Shared/evidencias/031-destaques";
+
+const FAB = '[aria-controls="painel-assistente"]';
+
+function salvarEvidencia(nome: string) {
+  fs.mkdirSync(EVIDENCIAS_DIR, { recursive: true });
+  return path.join(EVIDENCIAS_DIR, nome);
+}
+
+async function instalarObservadoresPerf(page: Page) {
+  await page.addInitScript(() => {
+    const win = window as unknown as {
+      __destCls?: number;
+      __destLongTasks?: number[];
+    };
+    win.__destCls = 0;
+    win.__destLongTasks = [];
+
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          const shift = entry as PerformanceEntry & {
+            value?: number;
+            hadRecentInput?: boolean;
+          };
+          if (!shift.hadRecentInput && typeof shift.value === "number") {
+            win.__destCls = (win.__destCls ?? 0) + shift.value;
+          }
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    } catch {
+      // navegador sem layout-shift
+    }
+
+    try {
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          if (entry.duration > 50) {
+            win.__destLongTasks?.push(entry.duration);
+          }
+        }
+      }).observe({ type: "longtask", buffered: false });
+    } catch {
+      // navegador sem longtask
+    }
+  });
+}
+
+async function colisoesDoFab(page: Page) {
+  return page.evaluate((sel) => {
+    const fab = document.querySelector(sel);
+    if (!fab) return [];
+    const f = fab.getBoundingClientRect();
+    const toca = (r: DOMRect) =>
+      r.left < f.right &&
+      r.right > f.left &&
+      r.top < f.bottom &&
+      r.bottom > f.top;
+    const alvos = document.querySelectorAll<HTMLElement>(
+      [
+        "main a[href], main button, main input, main select, main textarea, main summary",
+        'main [role="tab"], main [role="tablist"], main [role="status"], main [role="alert"]',
+        "nav a[href], nav button",
+        "footer a[href], footer button",
+      ].join(",")
+    );
+    const preso = (el: HTMLElement) => {
+      for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+        const p = getComputedStyle(n).position;
+        if (p === "fixed" || p === "sticky") return true;
+      }
+      return false;
+    };
+    const nav = document.querySelector<HTMLElement>(
+      'nav[aria-label="Navegação principal"].fixed.bottom-0'
+    );
+    const navTop = nav?.getBoundingClientRect().top ?? Infinity;
+    return [...alvos]
+      .filter((el) => !fab.contains(el) && !el.contains(fab))
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(
+        ({ el, r }) =>
+          r.width > 0 &&
+          r.height > 0 &&
+          r.top < navTop &&
+          toca(r) &&
+          preso(el)
+      )
+      .map(({ el }) =>
+        (el.getAttribute("aria-label") ?? el.textContent ?? el.tagName)
+          .trim()
+          .slice(0, 60)
+      );
+  }, FAB);
+}
+
+async function auditarOverflowCartoes(page: Page) {
+  return page.evaluate(() => {
+    const cards = [...document.querySelectorAll<HTMLElement>("[data-destaque-card]")];
+    return cards.map((card) => {
+      const h3 = card.querySelector("h3");
+      const corpo = card.querySelector("p.line-clamp-3");
+      const rodape = card.querySelector(".mt-auto");
+      const h3Box = h3?.getBoundingClientRect();
+      const corpoBox = corpo?.getBoundingClientRect();
+      const rodapeBox = rodape?.getBoundingClientRect();
+      return {
+        id: card.dataset.destaqueCard,
+        verticalCardOverflow: card.scrollHeight > card.clientHeight + 1,
+        horizontalCardOverflow: card.scrollWidth > card.clientWidth + 1,
+        tituloOverflow: h3 ? h3.scrollWidth > h3.clientWidth + 1 : false,
+        colisaoCorpoRodape:
+          Boolean(corpoBox && rodapeBox && corpoBox.bottom > rodapeBox.top + 1),
+        colisaoTituloCorpo:
+          Boolean(h3Box && corpoBox && h3Box.bottom > corpoBox.top + 1),
+      };
+    });
+  });
+}
+
+test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => {
+  test("mentor demo 375x667 e 1440x900: ordem, CLS, overflow vertical/horizontal zero, APG, live region, T063 #avisos e FAB", async ({
+    page,
+  }) => {
+    await instalarObservadoresPerf(page);
+    await entrarNaDemo(page, "mentor_dpp");
+
+    // 1. Mobile 375x667
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/");
+
+    const regiao = page.getByRole("region", { name: "Destaques e avisos" });
+    await expect(regiao).toBeVisible();
+    await expect(regiao).toHaveAttribute("aria-roledescription", "carrossel");
+
+    // Ordem estável: urgente -> termo -> importante (sem TermoBanner solto duplicado)
+    const titulos = await regiao
+      .locator("ul > li h3")
+      .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    expect(titulos).toEqual([
+      "Registro do encontro fecha na sexta",
+      "Assine o termo de adesão",
+      "Reunião de supervisão na quinta",
+    ]);
+    await expect(page.getByText("Assine o termo de adesão")).toHaveCount(1);
+
+    // Live region vazia no load inicial (e após janela do nudge)
+    const live = regiao.locator('[aria-live="polite"]');
+    await expect(live).toHaveText("");
+    await page.waitForTimeout(1500);
+    await expect(live).toHaveText("");
+
+    // Zero overflow horizontal da página e zero overflow/colisão interna dos cartões
+    const ov375 = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(ov375.scrollWidth).toBeLessThanOrEqual(ov375.clientWidth);
+    const auditoria375 = await auditarOverflowCartoes(page);
+    for (const item of auditoria375) {
+      expect(item.verticalCardOverflow).toBe(false);
+      expect(item.horizontalCardOverflow).toBe(false);
+      expect(item.tituloOverflow).toBe(false);
+      expect(item.colisaoCorpoRodape).toBe(false);
+      expect(item.colisaoTituloCorpo).toBe(false);
+    }
+
+    const colisoes375 = await colisoesDoFab(page);
+    expect(colisoes375).toEqual([]);
+
+    await page.screenshot({
+      path: salvarEvidencia("mentor-375-light.png"),
+      fullPage: false,
+    });
+
+    // 2. Desktop 1440x900 light + dark + teclado APG + T063
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(150);
+
+    const ov1440 = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(ov1440.scrollWidth).toBeLessThanOrEqual(ov1440.clientWidth);
+
+    const auditoria1440 = await auditarOverflowCartoes(page);
+    for (const item of auditoria1440) {
+      expect(item.verticalCardOverflow).toBe(false);
+      expect(item.horizontalCardOverflow).toBe(false);
+      expect(item.tituloOverflow).toBe(false);
+      expect(item.colisaoCorpoRodape).toBe(false);
+      expect(item.colisaoTituloCorpo).toBe(false);
+    }
+
+    await page.screenshot({
+      path: salvarEvidencia("mentor-1440-light.png"),
+      fullPage: false,
+    });
+
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.waitForTimeout(250);
+    await page.screenshot({
+      path: salvarEvidencia("mentor-1440-dark.png"),
+      fullPage: false,
+    });
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    await page.waitForTimeout(200);
+
+    // Teclado APG e live region manual
+    const scrollport = regiao.getByLabel(
+      "Lista de destaques. Use as setas esquerda e direita para navegar."
+    );
+    await scrollport.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(live).toContainText("Mostrando destaque 2 de 3", {
+      timeout: 2000,
+    });
+    await page.keyboard.press("Home");
+    await expect(live).toContainText("Mostrando destaque 1 de 3", {
+      timeout: 2000,
+    });
+
+    // T063: clicar no aviso abre #avisos automaticamente e mantém âncora visível
+    const detailsAvisos = page.locator("details#avisos");
+    await expect(detailsAvisos).not.toHaveAttribute("open", "");
+    await regiao
+      .getByRole("link", { name: /Registro do encontro fecha na sexta/ })
+      .click();
+    await expect(detailsAvisos).toHaveAttribute("open", "");
+
+    const cls = await page.evaluate(
+      () =>
+        (window as unknown as { __destCls?: number }).__destCls ?? 0
+    );
+    expect(cls).toBeLessThan(0.01);
+  });
+
+  test("coordenação demo 375x667 e 1440x900: 1 card em faixa sem controles nem campanha pessoal", async ({
+    page,
+  }) => {
+    await entrarNaDemo(page, "coordenacao");
+
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/");
+
+    // Apenas 1 aviso importante -> faixa compacta sem controles de carrossel
+    await expect(
+      page.getByRole("region", { name: "Destaques e avisos" })
+    ).toHaveCount(0);
+    const faixa = page.locator('[data-destaque-modo="faixa"]');
+    await expect(faixa).toBeVisible();
+    await expect(faixa).toContainText("Reunião de supervisão na quinta");
+    const box = await faixa.boundingBox();
+    expect(box?.height ?? 999).toBeLessThanOrEqual(72);
+
+    const ov375 = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(ov375.scrollWidth).toBeLessThanOrEqual(ov375.clientWidth);
+    expect(await colisoesDoFab(page)).toEqual([]);
+
+    await page.screenshot({
+      path: salvarEvidencia("coord-375-light.png"),
+      fullPage: false,
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({
+      path: salvarEvidencia("coord-1440-light.png"),
+      fullPage: false,
+    });
+
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    await page.waitForTimeout(250);
+    await page.screenshot({
+      path: salvarEvidencia("coord-1440-dark.png"),
+      fullPage: false,
+    });
+  });
+
+  test("reducedMotion: reduce — sem nudge, sem scroll-behavior smooth e sem animação scroll-driven", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await entrarNaDemo(page, "mentor_dpp");
+    await page.goto("/");
+
+    const regiao = page.getByRole("region", { name: "Destaques e avisos" });
+    await expect(regiao).toBeVisible();
+    await page.waitForTimeout(1500);
+
+    const checks = await regiao.evaluate((el) => {
+      const scrollport = el.querySelector<HTMLElement>("[tabindex='0']");
+      const firstLi = el.querySelector<HTMLElement>("ul > li");
+      return {
+        scrollBehavior: scrollport
+          ? getComputedStyle(scrollport).scrollBehavior
+          : null,
+        slideAnim: firstLi ? getComputedStyle(firstLi).animationName : null,
+        nudgeFlag: window.sessionStorage.getItem("realiza:destaques-nudge-v1"),
+      };
+    });
+    expect(checks.scrollBehavior).toBe("auto");
+    expect(checks.slideAnim).toBe("none");
+    expect(checks.nudgeFlag).toBeNull();
+
+    await context.close();
+  });
+});
