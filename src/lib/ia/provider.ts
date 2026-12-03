@@ -387,6 +387,8 @@ export async function chamarModelo(
   for (let i = 0; i < cadeia.length; i++) {
     const ultimo = i === cadeia.length - 1;
     if (esperaMs) {
+      // Não espere por uma tentativa que já nasceria sem orçamento.
+      if (prazo != null && esperaMs >= prazo - Date.now()) break;
       await esperar(esperaMs);
       esperaMs = 0;
     }
@@ -394,6 +396,8 @@ export async function chamarModelo(
     // com reasoning_effort (um que recusa não fala pelos outros)
     let mandarEsforco = Boolean(opts?.esforco);
     for (;;) {
+      if (prazo != null && Date.now() >= prazo)
+        return { ok: false, erro: IA_MSG_INDISPONIVEL, dormindo: true };
       try {
         const res = await fetch(`${process.env.IA_API_BASE}/chat/completions`, {
           method: "POST",

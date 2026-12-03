@@ -5,7 +5,7 @@
 //     trouxe o id;
 //   · nomes já em mãos (equipe, eu, autor) não geram leitura de profiles;
 //   · nenhuma leitura usa select("*");
-//   · abrirChamado responde antes do e-mail; falha no after() só loga.
+//   · envio e log terminam antes da revalidação, sem desfazer um chamado salvo.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -218,10 +218,11 @@ describe("getChamadoDetalhe — reaproveita a fila", () => {
   });
 });
 
-describe("actions — e-mail depois da resposta e revalidação escopada", () => {
+describe("actions — e-mail antes da revalidação escopada", () => {
   const input = { categoria: "urgencia", assunto: "Ajuda urgente" };
 
   beforeEach(() => {
+    m.enviarEmailsLote.mockResolvedValue({ enviados: 1, falhas: [] });
     m.respostas.profiles = () => ({ id: AUTOR.id, role: AUTOR.role, nome: AUTOR.nome });
     m.rpc.mockImplementation(async (nome: string) =>
       nome === "abrir_chamado"
@@ -233,15 +234,19 @@ describe("actions — e-mail depois da resposta e revalidação escopada", () =>
     );
   });
 
-  it("abrirChamado responde sem esperar o Resend nem o log", async () => {
-    const r = await abrirChamado(input);
-    expect(r).toMatchObject({ ok: true, id: C1, numero: "CHA-9" });
-    expect(m.enviarEmailsLote).not.toHaveBeenCalled();
-    expect(m.rpc).toHaveBeenCalledTimes(1);
-    expect(m.after).toHaveBeenCalledTimes(1);
-
-    m.enviarEmailsLote.mockResolvedValue({ enviados: 1, falhas: [] });
-    await m.after.mock.calls[0][0]();
+  it("abrirChamado espera envio e log antes de revalidar", async () => {
+    const log = Promise.withResolvers<{ error: null }>();
+    m.rpc.mockImplementationOnce(async () => ({
+      data: { id: C1, numero: "CHA-9", destinatarios: [{ email: "coord@x.test" }] },
+      error: null,
+    })).mockImplementationOnce(() => log.promise);
+    const resposta = abrirChamado(input);
+    await vi.waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(2));
+    expect(m.revalidatePath).not.toHaveBeenCalled();
+    log.resolve({ error: null });
+    await expect(resposta).resolves.toMatchObject({ ok: true, id: C1, numero: "CHA-9" });
+    expect(m.after).not.toHaveBeenCalled();
+    expect(m.revalidatePath).toHaveBeenCalled();
     expect(m.enviarEmailsLote).toHaveBeenCalledWith(
       expect.objectContaining({ para: ["coord@x.test"] })
     );
@@ -251,13 +256,29 @@ describe("actions — e-mail depois da resposta e revalidação escopada", () =>
     );
   });
 
-  it("falha no envio pós-resposta só loga", async () => {
+  it("falha no envio não desfaz o chamado já aberto", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    await abrirChamado(input);
     m.enviarEmailsLote.mockRejectedValue(new Error("resend fora"));
-    await expect(m.after.mock.calls[0][0]()).resolves.toBeUndefined();
+    await expect(abrirChamado(input)).resolves.toMatchObject({ ok: true, id: C1 });
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  it("preserva o chamado e registra falha de todos os destinatários no timeout", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      m.enviarEmailsLote.mockReturnValue(new Promise(() => {}));
+      const resposta = abrirChamado(input);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await expect(resposta).resolves.toMatchObject({ ok: true, id: C1 });
+      expect(m.rpc).toHaveBeenLastCalledWith("registrar_email_chamado",
+        expect.objectContaining({ p_enviados: 0, p_falhas: ["coord@x.test"] }));
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("timeout"));
+    } finally {
+      log.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it("revalida só as telas com chamado; /jovem/perfil só pro jovem", async () => {

@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CaretDown, FileArrowDown, FileArrowUp, UploadSimple, Warning } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
-import { importDuplas, importMentorados, importPessoas, previewDuplas } from "@/lib/actions";
+import { importDuplas, previewDuplas } from "@/lib/actions";
+import { importMentorados, importPessoas } from "@/lib/actions-importacao";
 import {
   emailValido,
   fichaLinha,

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { after } from "next/server";
+import { me } from "./sessao-action";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AVATAR_MAX_BYTES, avisoImagemGrande } from "@/lib/avatar";
@@ -26,22 +26,18 @@ import { desfechoValido } from "@/lib/dupla-desfecho";
 import type { DuplaDesfecho } from "@/lib/dupla-desfecho";
 import { reconciliaCombinados } from "@/lib/combinados";
 import type { CombinadoEnviado } from "@/lib/combinados";
-import { snapshotDuplaHoje } from "@/lib/jobs";
+import { atualizarSnapshotDaAction } from "@/lib/jobs";
 import { temPapel } from "@/lib/types";
 import type { AppRole, ComunicadoPrioridade, CorRaca, Cronograma, DadosCivis, Disponibilidade, DocumentoPessoa, Endereco, Escolaridade, Genero, Notificacao, PrefGeneroPar, ResponsavelCivis, SituacaoMentorado, Trilha } from "@/lib/types";
 import {
   emailValido,
-  fichaLinha,
+  MAX_IMPORT,
   INTERESSE_MAX_CHARS,
   MAX_INTERESSES,
-  mapRole,
   normData,
   normEmail,
   normLista,
-  normNome,
   normWhatsapp,
-  papelNulo,
-  type LinhaImportada,
 } from "@/lib/importar";
 import {
   previewPar,
@@ -61,7 +57,6 @@ import {
   urlOk,
 } from "./escritas";
 import {
-  depoisDe,
   removerMatchingPerfil,
   sincronizarMatchingPerfilMentorado,
   sincronizarMatchingPerfilPessoa,
@@ -74,7 +69,7 @@ import {
 import { AUDIENCIAS, audienciaLegada } from "./materiais";
 import { ROLES_POR_AUDIENCIA, SITE_URL } from "@/lib/email";
 import { emailChamadoUrgencia } from "@/lib/email-templates";
-import { enviaEmailChamadoDepois } from "./actions-chamados";
+import { enviarEmailChamado } from "./email-chamado";
 import {
   dispararComunicadoEmail,
   dispararMaterialEmail,
@@ -84,42 +79,11 @@ import { DEMO_MSG } from "./demo/shared";
 import { getDemoData } from "./demo/data";
 import { demoNotificacoes } from "./demo/queries";
 
-/** Normaliza o embed `profile_papeis` pro `papeis` efetivo — união do role
- *  primário com as linhas do embed (o primário também vive lá; o dedupe
- *  cobre linha órfã ou embed escondido pela RLS). Mesmo padrão do
- *  comPapeis de queries.ts, mas aqui o primário entra na união porque os
- *  callers decidem por temPapel, não por role. */
-const comPapeis = <T extends { role: AppRole | null }>(
-  p: T & { profile_papeis?: { papel: AppRole }[] | null }
-): Omit<T, "profile_papeis"> & { papeis: AppRole[] } => {
-  const { profile_papeis, ...rest } = p;
-  return {
-    ...rest,
-    papeis: [
-      ...new Set<AppRole>([
-        ...(p.role ? [p.role] : []),
-        ...(profile_papeis ?? []).map((r) => r.papel),
-      ]),
-    ],
-  };
-};
-
 /** materiais fica em cache compartilhado (queries.ts) — a tag expira a
  *  entrada pra todo mundo, não só pra quem escreveu. */
 function revalidaMateriais() {
   updateTag("materiais");
   revalidatePath("/materiais");
-}
-
-async function me() {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const { data } = await supabase
-    .from("profiles")
-    .select("id, role, nome, consent_lgpd_em, profile_papeis(papel)")
-    .eq("user_id", (claimsData?.claims?.sub as string) ?? "")
-    .single();
-  return { supabase, me: data ? comPapeis(data) : data };
 }
 
 const FOTO_TIPOS = ["image/png", "image/jpeg", "image/webp"];
@@ -642,9 +606,7 @@ export async function createPessoa(formData: FormData) {
       }
     }
   }
-  // perfil-matching (REALIZA-338) — pós-resposta: IA não pode segurar o
-  // cadastro; a sync decide sozinha se o papel pede vetor
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profile.id));
+  await sincronizarMatchingPerfilPessoa(profile.id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${profile.id}`);
   return { ok: true, aviso };
@@ -704,7 +666,7 @@ export async function createMentorado(formData: FormData) {
       .join(" ");
   }
 
-  depoisDe(() => sincronizarMatchingPerfilMentorado(mentorado.id));
+  await sincronizarMatchingPerfilMentorado(mentorado.id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${mentorado.id}`);
   return { ok: true, aviso };
@@ -999,7 +961,7 @@ export async function setPessoaRole(profileId: string, role: string | null) {
         );
       if (error) return { error: erroAmigavel(error) };
     }
-    depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+    await sincronizarMatchingPerfilPessoa(profileId);
     revalidatePath("/pessoas");
     revalidatePath(`/pessoas/${profileId}`);
     return { ok: true };
@@ -1051,7 +1013,7 @@ export async function setPessoaRole(profileId: string, role: string | null) {
       tipo: role === "mentor_especialista" ? "especialista" : "dpp",
     });
     if (mpErr) return { error: erroAmigavel(mpErr) };
-    depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+    await sincronizarMatchingPerfilPessoa(profileId);
     revalidatePath("/pessoas");
     revalidatePath(`/pessoas/${profileId}`);
     return { ok: true };
@@ -1177,7 +1139,7 @@ export async function setPessoaRole(profileId: string, role: string | null) {
       .from("mentor_profiles").delete().eq("profile_id", profileId);
     if (mpErr) return { error: erroAmigavel(mpErr) };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+  await sincronizarMatchingPerfilPessoa(profileId);
   revalidatePath("/pessoas");
   return { ok: true };
 }
@@ -1428,7 +1390,7 @@ export async function updatePessoa(profileId: string, formData: FormData) {
     });
     if (mpErr) return { error: erroAmigavel(mpErr) };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+  await sincronizarMatchingPerfilPessoa(profileId);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${profileId}`);
   return { ok: true, aviso };
@@ -1520,7 +1482,7 @@ export async function setPessoaAtivo(profileId: string, ativo: boolean, forcar =
   if (!data?.length) {
     return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+  await sincronizarMatchingPerfilPessoa(profileId);
   revalidatePath("/pessoas");
   revalidatePath("/");
   return { ok: true };
@@ -1563,7 +1525,7 @@ export async function deletePessoa(profileId: string) {
   if (!data?.length) {
     return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
   }
-  depoisDe(() => removerMatchingPerfil("mentor", profileId));
+  await removerMatchingPerfil("mentor", profileId);
   revalidatePath("/pessoas");
   return { ok: true };
 }
@@ -1665,7 +1627,7 @@ export async function updateMentorado(id: string, formData: FormData) {
   } else {
     aviso = foto.aviso;
   }
-  depoisDe(() => sincronizarMatchingPerfilMentorado(id));
+  await sincronizarMatchingPerfilMentorado(id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${id}`);
   return { ok: true, aviso };
@@ -1718,7 +1680,7 @@ export async function deleteMentorado(id: string) {
   if (!data?.length) {
     return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
   }
-  depoisDe(() => removerMatchingPerfil("mentorado", id));
+  await removerMatchingPerfil("mentorado", id);
   revalidatePath("/pessoas");
   return { ok: true };
 }
@@ -1738,7 +1700,7 @@ export async function marcarSaidaMentorado(
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
   const r = await marcarSaidaMentoradoCore(supabase, eu, { id, situacao, motivo });
   if ("error" in r) return r;
-  depoisDe(() => sincronizarMatchingPerfilMentorado(id));
+  await sincronizarMatchingPerfilMentorado(id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${id}`);
   revalidatePath("/duplas");
@@ -2539,236 +2501,6 @@ export async function deleteMaterial(id: string) {
   }
   revalidaMateriais();
   return { ok: true };
-}
-
-// ---------- importação ----------
-
-// cap de importação — lote grande demais estoura o payload da action e
-// transforma erro de planilha em falha silenciosa no meio do insert
-const MAX_IMPORT = 500;
-
-export async function importPessoas(rows: LinhaImportada[]) {
-  if (await demoAtivo()) return { error: DEMO_MSG };
-  const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  if (eu.role !== "coordenacao") return { error: "Só a coordenação importa cadastros." };
-  if (rows.length > MAX_IMPORT) {
-    return { error: `O arquivo tem ${rows.length} linhas. Importe em lotes de até ${MAX_IMPORT}.` };
-  }
-  // email saiu do grant de coluna de profiles (0026) — a view profiles_contato
-  // devolve todas as linhas pra coordenação, que é quem chega até aqui
-  const { data: existentes } = await supabase.from("profiles_contato").select("email");
-  const noBanco = new Set((existentes ?? []).map((p) => p.email.toLowerCase()));
-  // email de ficha de jovem também bloqueia a linha — um profile staff com o
-  // email do jovem ocupa a identidade e o vínculo mentorados.profile_id do
-  // login real não fecha mais (0177)
-  const { data: fichasJovens } = await supabase.from("mentorados").select("email");
-  const emailsJovem = new Set(
-    (fichasJovens ?? []).map((m) => normEmail(m.email ?? "")).filter(Boolean)
-  );
-  const vistos = new Set<string>();
-  const validas: Record<string, unknown>[] = [];
-  // email → ficha de mentor (experiência/formação) — a correlação com o id
-  // inserido vem depois por profiles_contato (a ordem do RETURNING não é
-  // contratual pra confiar o zip por índice)
-  const fichaMentorPorEmail = new Map<string, Record<string, unknown>>();
-  const puladas: string[] = [];
-
-  for (const r of rows) {
-    const nome = nomeProprio(r.nome);
-    const email = normEmail(r.email);
-    const whatsapp = normWhatsapp(r.whatsapp);
-    // papel em branco cai no default mentor_dpp; "nenhum"/"voluntário" é
-    // cadastro sem papel (BP — vira registro, não usuário); preenchido mas
-    // irreconhecível pula a linha
-    const papelPreenchido = String(r.papel ?? "").trim() !== "";
-    const semPapel = papelPreenchido && papelNulo(r.papel);
-    const role = semPapel
-      ? null
-      : papelPreenchido
-        ? mapRole(r.papel)
-        : ("mentor_dpp" as const);
-    if (!nome || !emailValido(email)) { puladas.push(`${r.nome || r.email || "?"}: nome vazio ou e-mail inválido`); continue; }
-    // whatsapp preenchido mas ilegível pula a linha — antes caía como null silenciosamente
-    if (r.whatsapp.trim() && !whatsapp) { puladas.push(`${nome}: whatsapp inválido (use DDD + número)`); continue; }
-    if (!semPapel && role === null) { puladas.push(`${nome}: papel não reconhecido`); continue; }
-    const ficha = fichaLinha(r, "pessoa");
-    if ("error" in ficha) { puladas.push(`${nome}: ${ficha.error}`); continue; }
-    // experiência/formação/disponibilidade só fazem sentido em linha de
-    // mentor — valida antes de entrar na fila, senão a linha "pulada"
-    // seria inserida mesmo assim
-    const exp = normNome(String(r.experiencia_previa ?? ""));
-    const form = normNome(String(r.formacao_externa ?? ""));
-    if (exp.length > 2000 || form.length > 2000) { puladas.push(`${nome}: experiência/formação passa de 2.000 caracteres`); continue; }
-    const eMentor = role === "mentor_dpp" || role === "mentor_especialista";
-    const disp = eMentor ? parseDisponibilidade(String(r.disponibilidade ?? "")) : null;
-    if (disp && "error" in disp) { puladas.push(`${nome}: ${disp.error}`); continue; }
-    if (noBanco.has(email) || vistos.has(email)) { puladas.push(`${email}: já existe`); continue; }
-    if (emailsJovem.has(email)) {
-      puladas.push(`${nome}: e-mail já é de uma ficha de jovem`); continue;
-    }
-    vistos.add(email);
-    validas.push({ nome, email, whatsapp, role, ...ficha });
-    if (exp || form || disp) {
-      fichaMentorPorEmail.set(email, {
-        experiencia_previa: exp || null,
-        formacao_externa: form || null,
-        ...(disp ? { disponibilidade: disp } : {}),
-      });
-    }
-  }
-  if (!validas.length) return { ok: true, criados: 0, puladas };
-
-  const { data: inseridas, error } = await supabase
-    .from("profiles").insert(validas).select("id, role");
-  if (error) return { error: erroAmigavel(error) };
-
-  // email → id dos mentores que trouxeram ficha de mentor (a view cobre as
-  // linhas recém-inseridas pra coordenação)
-  let idPorEmail = new Map<string, string>();
-  if (fichaMentorPorEmail.size) {
-    const { data: contatos } = await supabase
-      .from("profiles_contato")
-      .select("id, email")
-      .in("email", [...fichaMentorPorEmail.keys()]);
-    idPorEmail = new Map(
-      (contatos ?? []).map((c) => [c.email.toLowerCase(), c.id])
-    );
-  }
-  const mentores = (inseridas ?? [])
-    .filter((p) => p.role === "mentor_dpp" || p.role === "mentor_especialista")
-    .map((p) => ({
-      profile_id: p.id,
-      tipo: p.role === "mentor_dpp" ? "dpp" : "especialista",
-      // procura a ficha pelo id — extra por email só chega em linha de mentor
-      ...(fichaMentorPorEmail.size
-        ? [...fichaMentorPorEmail.entries()].find(
-            ([em]) => idPorEmail.get(em) === p.id
-          )?.[1] ?? {}
-        : {}),
-    }));
-  if (mentores.length) {
-    const { error: mpErr } = await supabase.from("mentor_profiles").insert(mentores);
-    if (mpErr) {
-      puladas.push("Aviso: perfis de mentor não foram criados para alguns importados.");
-    }
-  }
-
-  // perfil-matching em lote (REALIZA-338) — sequencial de propósito: a
-  // importação pode trazer centenas e a API de embedding agradece o ritmo
-  const idsMentores = (inseridas ?? [])
-    .filter((p) => p.role === "mentor_dpp" || p.role === "mentor_especialista")
-    .map((p) => p.id);
-  if (idsMentores.length) {
-    depoisDe(async () => {
-      for (const id of idsMentores) {
-        await sincronizarMatchingPerfilPessoa(id);
-      }
-    });
-  }
-  revalidatePath("/pessoas");
-  return { ok: true, criados: inseridas?.length ?? 0, puladas };
-}
-
-export async function importMentorados(rows: LinhaImportada[]) {
-  if (await demoAtivo()) return { error: DEMO_MSG };
-  const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  if (eu.role !== "coordenacao") return { error: "Só a coordenação importa cadastros." };
-  if (rows.length > MAX_IMPORT) {
-    return { error: `O arquivo tem ${rows.length} linhas. Importe em lotes de até ${MAX_IMPORT}.` };
-  }
-  const { data: existentes } = await supabase.from("mentorados").select("nome, whatsapp, email");
-  const nomes = new Set((existentes ?? []).map((m) => normNome(m.nome).toLowerCase()));
-  const was = new Set(
-    (existentes ?? []).map((m) => normWhatsapp(m.whatsapp ?? "")).filter(Boolean)
-  );
-  // e-mail é a chave do login (unique 0177) — repetido derrubaria o lote todo
-  const emails = new Set(
-    (existentes ?? []).map((m) => normEmail(m.email ?? "")).filter(Boolean)
-  );
-  const vistos = new Set<string>();
-  const vistosWa = new Set<string>();
-  const validas: Record<string, unknown>[] = [];
-  const puladas: string[] = [];
-
-  for (const r of rows) {
-    const nome = nomeProprio(r.nome);
-    const whatsapp = normWhatsapp(r.whatsapp);
-    const email = normEmail(r.email);
-    if (!nome) { puladas.push("linha sem nome"); continue; }
-    if (email && !emailValido(email)) { puladas.push(`${nome}: e-mail inválido`); continue; }
-    // whatsapp preenchido mas ilegível pula a linha — antes caía como null silenciosamente
-    if (r.whatsapp.trim() && !whatsapp) { puladas.push(`${nome}: whatsapp inválido (use DDD + número)`); continue; }
-    const ficha = fichaLinha(r, "mentorado");
-    if ("error" in ficha) { puladas.push(`${nome}: ${ficha.error}`); continue; }
-    const chave = nome.toLowerCase();
-    // vistosWa: mesmo whatsapp com nome diferente no arquivo também é duplicado
-    if (nomes.has(chave) || (whatsapp && was.has(whatsapp)) ||
-        vistos.has(chave) || (whatsapp && vistosWa.has(whatsapp))) {
-      puladas.push(`${nome}: já existe`); continue;
-    }
-    if (email && emails.has(email)) {
-      puladas.push(`${nome}: e-mail já usado em outro cadastro`); continue;
-    }
-    vistos.add(chave);
-    if (whatsapp) vistosWa.add(whatsapp);
-    if (email) emails.add(email);
-    validas.push({
-      nome,
-      email: email || null,
-      whatsapp,
-      ong_origem: String(r.ong ?? "").trim() || null,
-      // notas fora (mesma régua do create): coluna órfã da anamnese
-      // externa — a linha do CSV continua aceitando o cabeçalho, mas o
-      // valor não grava mais (REALIZA-384)
-      ...ficha,
-    });
-  }
-  if (!validas.length) return { ok: true, criados: 0, puladas };
-
-  const { data: inseridos, error } = await supabase
-    .from("mentorados").insert(validas).select("id");
-  if (error) return { error: erroAmigavel(error) };
-  // perfil-matching em lote — idem importPessoas: sequencial pra não
-  // estourar a API externa num arquivo de centenas de linhas
-  const idsNovos = (inseridos ?? []).map((m) => m.id);
-  if (idsNovos.length) {
-    depoisDe(async () => {
-      for (const id of idsNovos) {
-        await sincronizarMatchingPerfilMentorado(id);
-      }
-    });
-  }
-
-  // documentos dos recém-cadastrados (REALIZA-436) — idem createMentorado:
-  // sequencial de propósito e falha agregada num aviso, nunca derruba o
-  // lote. data_nascimento vem da view coord-only (o select da coluna na
-  // tabela é revogado desde a 0034)
-  const { data: pessoais } = await supabase
-    .from("mentorados_pessoal")
-    .select("id, data_nascimento")
-    .in("id", idsNovos);
-  const nascPorId = new Map(
-    (pessoais ?? []).map((p) => [p.id, p.data_nascimento])
-  );
-  const tplsDoc = await templatesMentoradoAtivos(supabase);
-  let docsFalharam = 0;
-  for (const id of idsNovos) {
-    const falhas = await emitirDocumentosMentorado(supabase, tplsDoc, {
-      mentoradoId: id,
-      dataNascimento: nascPorId.get(id),
-      createdBy: eu.id,
-    });
-    if (falhas.length) docsFalharam++;
-  }
-  if (docsFalharam) {
-    puladas.push(
-      `Aviso: documentos de assinatura não foram emitidos pra ${docsFalharam} cadastro(s). Emita pela ficha ou pelo "Enviar termos".`
-    );
-  }
-  revalidatePath("/pessoas");
-  return { ok: true, criados: validas.length, puladas };
 }
 
 // ---------- pareamento em lote (REALIZA-102) ----------
@@ -3898,8 +3630,8 @@ export async function salvarRegistro(formData: FormData) {
   // chamado dentro da transação, sem action no caminho: o e-mail
   // redundante pro staff não sairia. A RPC definer devolve o chamado
   // recém-nascido + os destinatários (o mentor não lê e-mail de profile
-  // alheio) e o envio segue o padrão dos chamados — depois da resposta,
-  // nunca bloqueando o registro.
+  // alheio) e o envio segue o padrão dos chamados.
+  let envio: Promise<void> | undefined;
   if (formData.get("precisa_apoio") === "on" && !regExistente?.precisa_apoio) {
     const { data: ch } = await supabase.rpc("chamado_do_registro", {
       p_registro_id: registro.id,
@@ -3908,7 +3640,7 @@ export async function salvarRegistro(formData: FormData) {
       .map((d) => d.email)
       .filter((e): e is string => !!e);
     if (ch?.id && dests.length) {
-      void enviaEmailChamadoDepois(supabase, {
+      envio = enviarEmailChamado(supabase, {
         chamadoId: ch.id as string,
         para: dests,
         assunto: `Chamado ${ch.numero}: pedido de apoio no registro`,
@@ -3924,10 +3656,7 @@ export async function salvarRegistro(formData: FormData) {
     }
   }
 
-  // o dia ganha snapshot na hora do evento, não só no tick — after() pra
-  // a promessa não morrer no flush da resposta serverless; a RPC é
-  // idempotente (unique dupla_id+dia, reescrever é inócuo)
-  after(() => snapshotDuplaHoje(dupla_id).catch(() => {}));
+  await Promise.all([envio, atualizarSnapshotDaAction(dupla_id)]);
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath("/agenda");
@@ -4242,7 +3971,7 @@ export async function resolverApoio(registroId: string, duplaId: string) {
           : erroAmigavel(error),
     };
   }
-  after(() => snapshotDuplaHoje(duplaId).catch(() => {}));
+  await atualizarSnapshotDaAction(duplaId);
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath("/registros");
@@ -5111,7 +4840,7 @@ export async function updateMeuPerfil(formData: FormData) {
       .eq("profile_id", eu.id);
     if (mpErr) return { error: erroAmigavel(mpErr) };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(eu.id));
+  await sincronizarMatchingPerfilPessoa(eu.id);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -5211,9 +4940,9 @@ export async function salvarOnboarding(formData: FormData) {
   }
 
   // o wizard é onde a ficha de matching fica completa (interesses,
-  // motivação, experiência, disponibilidade) — o recompute pós-resposta
+  // motivação, experiência, disponibilidade) — o recompute
   // cobre cada passo sem custar nada quando o doc não muda (hash)
-  depoisDe(() => sincronizarMatchingPerfilPessoa(eu.id));
+  await sincronizarMatchingPerfilPessoa(eu.id);
   // wizard é full-screen — revalidar a home basta, nada de refresh em massa
   revalidatePath("/");
   return { ok: true, aviso };

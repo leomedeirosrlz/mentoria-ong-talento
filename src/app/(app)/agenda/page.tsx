@@ -29,6 +29,7 @@ import {
   toDateStr,
 } from "@/lib/ciclo";
 import { deriveAgendaMinha } from "@/lib/agenda-minha";
+import { dataIsoOk } from "@/lib/gerador-cronograma";
 import { duplaSupervisionada } from "@/lib/auxiliar-escopo";
 import {
   resolveTurmaFoco,
@@ -81,7 +82,7 @@ export default async function AgendaPage({
     jw,
     turma: turmaParam,
   } = await searchParams;
-  const diaInicial = dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? dia : null;
+  const diaInicial = typeof dia === "string" && dataIsoOk(dia) ? dia : null;
   const janelaInicial =
     jw === "semana" || jw === "mes" || jw === "ciclo" ? jw : null;
   // valor fora do vocabulário vale como param ausente — cai no default do

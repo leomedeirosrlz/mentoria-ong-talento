@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { notificar } from "@/lib/notificar";
 import { demoAtivo } from "./demo/mode";
@@ -15,7 +14,7 @@ import {
 } from "./encerramento";
 import { getPdmResumo } from "./queries-pdm";
 import { resumoAvaliacaoJovem } from "./avaliacao-agregado";
-import { snapshotDuplaHoje } from "./jobs";
+import { atualizarSnapshotDaAction } from "./jobs";
 import { erroAmigavel as erroAmigavelBase } from "./utils";
 import type {
   AvaliacaoEncontro,
@@ -261,8 +260,7 @@ export async function registrarEncerramento(
     eu.id
   );
 
-  // pós-resposta: snapshot idempotente, não segura o usuário
-  after(() => snapshotDuplaHoje(duplaId).catch(() => {}));
+  await atualizarSnapshotDaAction(duplaId);
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath(`/duplas/${duplaId}`);
@@ -397,8 +395,7 @@ export async function encerrarTrilhaEspecialista(
     eu.id
   );
 
-  // pós-resposta: snapshot idempotente, não segura o usuário
-  after(() => snapshotDuplaHoje(duplaId).catch(() => {}));
+  await atualizarSnapshotDaAction(duplaId);
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath(`/duplas/${duplaId}`);
