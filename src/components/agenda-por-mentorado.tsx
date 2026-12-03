@@ -28,6 +28,7 @@ import {
   formatDiaMes,
   formatDiaSemanaMes,
   cobertosDaDupla,
+  encontrosComRegularizacao,
   jornadaDaDupla,
   lembreteBloqueadoAte,
   linkSeguro,
@@ -295,16 +296,17 @@ function CardMentorado({
       )[0] ?? null;
   // sessão combinada (018): o coberto já tem conteúdo via âncora — sem o
   // mapa ele leria como limbo/pendência pra sempre
-  const cobertos = cobertosDaDupla(dupla.encontros);
+  const encontrosOperacionais = encontrosComRegularizacao(dupla);
+  const cobertos = cobertosDaDupla(encontrosOperacionais);
   const limbo =
-    dupla.encontros
+    encontrosOperacionais
       .filter((e) => limboAberto(e, agoraMs, cobertos))
       .sort((a, b) => a.numero - b.numero)[0] ?? null;
 
   // pendências do MENTOR nesta dupla: registro por entregar — MESMO
   // predicado da Minha agenda (limbo fechado ou realizado >24h sem
   // registro, cobrindo "remarcado" legado) — e combinados com prazo vencido
-  const registrosPendentes = dupla.encontros
+  const registrosPendentes = encontrosOperacionais
     .filter((e) => ehPendenciaRegistro(e, agoraMs, cobertos))
     .sort((a, b) => a.numero - b.numero);
   const combinadosVencidos = dupla.encaminhamentos
@@ -721,6 +723,10 @@ function ProximoEncontro({
       ]
         .filter(Boolean)
         .join(" · ") || null;
+  } else if (alvo.operacaoRegularizadaSemCta) {
+    titulo = "Sem encontros a agendar agora";
+    detalhe =
+      "passos restantes regularizados por resumo · não viram encontros realizados";
   } else if (jornadaCompleta || alvo.cicloCompleto) {
     titulo = "Jornada completa";
     detalhe = progressoTrilha({ esp: false, feitos, total });

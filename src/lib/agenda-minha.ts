@@ -598,7 +598,7 @@ function itensDaDupla(
       number,
       { dia: string | null; sugerido: string | null; encontro: Encontro | null }
     >();
-    if (!alvo.cicloCompleto && (alvo.encontroAlvo == null || alvoFalhou))
+    if (!alvo.suprimirCtaOperacional && (alvo.encontroAlvo == null || alvoFalhou))
       previstos.set(alvo.proximoNumero, {
         dia: dataOficialDe(alvo.proximoNumero),
         sugerido: alvo.sugeridoProximo ?? null,
