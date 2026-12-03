@@ -160,11 +160,14 @@ regra("R7 node version coerente", () => {
   return { detalhe: `node ${versao} em ${wfs.length} workflows${engine ? ` · engines ${engine}` : ""}` };
 });
 
-// ── R8 · next-env.d.ts pertence ao `next dev`, não ao build ──
+// ── R8 · next-env.d.ts é artefato gerado pelo Next, não contrato versionado ──
 regra("R8 next-env.d.ts", () => {
-  const src = readFileSync("next-env.d.ts", "utf8");
-  if (/\.next\/types\//.test(src)) falha("next-env.d.ts foi sobrescrito por `next build`/`next typegen` (caminho .next/types). Desfaça com `git checkout -- next-env.d.ts` — o estado versionado é o do `next dev`.");
-  return { detalhe: "aponta pro typegen de dev" };
+  if (lista("git", ["ls-files", "next-env.d.ts"]).length) {
+    falha("next-env.d.ts está versionado; Next 16 regenera esse arquivo em dev/build/typegen e a doc oficial manda removê-lo do Git");
+  }
+  try { sh("git", ["check-ignore", "-q", "next-env.d.ts"]); }
+  catch { falha("next-env.d.ts precisa estar no .gitignore — artefato gerado por next dev/build/typegen"); }
+  return { detalhe: "fora do Git e ignorado" };
 });
 
 // ── R9 · numeração de migration sempre crescente e sem repetição ──

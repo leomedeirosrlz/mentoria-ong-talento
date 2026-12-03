@@ -4,6 +4,7 @@ export const PERSISTENT_PROJECT_ID: string;
 export const EPHEMERAL_PROJECT_ID: string;
 export const PERSISTENT_API_PORT: number;
 export const PERSISTENT_DB_PORT: number;
+export const PERSISTENT_ANALYTICS_PORT: number;
 export function defaultConfigPath(cwd?: string): string;
 export function parseSupabaseConfig(text: string): { projectId: string | null; ports: Record<string, number> };
 export function loadSupabaseConfig(configPath?: string): { projectId: string | null; ports: Record<string, number> };

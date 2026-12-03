@@ -11,6 +11,7 @@ export const PERSISTENT_PROJECT_ID = "realiza.vc";
 export const EPHEMERAL_PROJECT_ID = "realiza-e2e";
 export const PERSISTENT_API_PORT = 54321;
 export const PERSISTENT_DB_PORT = 54322;
+export const PERSISTENT_ANALYTICS_PORT = 54327;
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
@@ -37,6 +38,7 @@ export function parseSupabaseConfig(text) {
     if (section === "db" && numberMatch?.[1] === "shadow_port") out.ports.shadow = Number(numberMatch[2]);
     if (section === "studio" && numberMatch?.[1] === "port") out.ports.studio = Number(numberMatch[2]);
     if (section === "local_smtp" && numberMatch?.[1] === "port") out.ports.smtp = Number(numberMatch[2]);
+    if (section === "analytics" && numberMatch?.[1] === "port") out.ports.analytics = Number(numberMatch[2]);
   }
   return out;
 }
@@ -84,13 +86,17 @@ function ciRunner(env) {
 
 export function inspectSeedTarget(rawUrl, { configPath = defaultConfigPath(), env = process.env } = {}) {
   if (!rawUrl) return fail("missing", "E2E_SUPABASE_URL ausente; alvo ambíguo");
-  if (rawUrl.includes(PROD_REF)) return fail("production", "E2E_SUPABASE_URL aponta para produção");
-  if (rawUrl.includes(STAGING_REF)) return pass("staging");
-
   const url = parseUrl(rawUrl);
   if (!url || !/^https?:$/.test(url.protocol)) return fail("invalid", "E2E_SUPABASE_URL inválida; alvo ambíguo");
+
+  const host = url.hostname.toLowerCase();
+  if (host === `${PROD_REF}.supabase.co` || rawUrl.includes(PROD_REF)) {
+    return fail("production", "E2E_SUPABASE_URL aponta para produção");
+  }
+  const canonicalBase = url.protocol === "https:" && !url.username && !url.password && (url.pathname === "/" || url.pathname === "") && !url.search && !url.hash;
+  if (host === `${STAGING_REF}.supabase.co` && canonicalBase) return pass("staging");
   if (!isLocalUrl(url)) {
-    return fail("unknown-remote", "host remoto não reconhecido; só o staging aprovado ou localhost efêmero podem receber seed");
+    return fail("unknown-remote", "host remoto não reconhecido; só a URL canônica do staging aprovado ou localhost efêmero podem receber seed");
   }
 
   const port = portOf(url);
@@ -126,7 +132,7 @@ export function inspectResetConfig({ configPath = defaultConfigPath(), env = pro
     if (ciRunner(env)) return pass("ci-ephemeral", { projectId: config.projectId, apiPort: config.ports.api, dbPort: config.ports.db });
     return fail("persistent-local", "config aponta para o stack persistente realiza.vc; reset recusado sem ALLOW_REALIZA_VC_RESET=1");
   }
-  if (config.ports.api === PERSISTENT_API_PORT || config.ports.db === PERSISTENT_DB_PORT) {
+  if (config.ports.api === PERSISTENT_API_PORT || config.ports.db === PERSISTENT_DB_PORT || config.ports.analytics === PERSISTENT_ANALYTICS_PORT) {
     return fail("persistent-ports", "projeto efêmero não pode reutilizar as portas do stack persistente realiza.vc");
   }
   return pass("local-ephemeral", { projectId: config.projectId, apiPort: config.ports.api, dbPort: config.ports.db });

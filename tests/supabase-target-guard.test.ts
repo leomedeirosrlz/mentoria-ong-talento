@@ -8,11 +8,11 @@ import {
   inspectSeedTarget,
 } from "../scripts/lib/supabase-target-guard.mjs";
 
-function configPath(projectId: string | null, api = 55321, db = 55322) {
+function configPath(projectId: string | null, api = 55321, db = 55322, analytics = 55327) {
   const dir = mkdtempSync(path.join(tmpdir(), "realiza-guard-"));
   const project = projectId ? `project_id = "${projectId}"\n` : "";
   const file = path.join(dir, "config.toml");
-  writeFileSync(file, `${project}\n[api]\nport = ${api}\n\n[db]\nport = ${db}\nshadow_port = 55320\n`);
+  writeFileSync(file, `${project}\n[api]\nport = ${api}\n\n[db]\nport = ${db}\nshadow_port = 55320\n\n[analytics]\nport = ${analytics}\n`);
   return file;
 }
 
@@ -20,6 +20,22 @@ describe("supabase target guard", () => {
   it("aceita o staging remoto aprovado", () => {
     const r = inspectSeedTarget("https://onkosatlcvircdrfgyzq.supabase.co", { env: {} as never });
     expect(r).toMatchObject({ ok: true, kind: "staging" });
+  });
+
+  it("recusa host arbitrário com o ref de staging em path ou query", () => {
+    for (const rawUrl of [
+      "https://evil.example/onkosatlcvircdrfgyzq",
+      "https://evil.example/path?ref=onkosatlcvircdrfgyzq",
+      "https://onkosatlcvircdrfgyzq.supabase.co.evil.example",
+    ]) {
+      const r = inspectSeedTarget(rawUrl, { env: {} as never });
+      expect(r).toMatchObject({ ok: false, kind: "unknown-remote" });
+    }
+  });
+
+  it("recusa URL do host de staging fora da base canônica", () => {
+    const r = inspectSeedTarget("https://onkosatlcvircdrfgyzq.supabase.co/rest/v1?x=1", { env: {} as never });
+    expect(r).toMatchObject({ ok: false, kind: "unknown-remote" });
   });
 
   it("recusa produção mesmo com override", () => {
@@ -105,6 +121,12 @@ describe("supabase target guard", () => {
 
   it("recusa projeto efêmero colado nas portas persistentes", () => {
     const file = configPath("realiza-e2e", 54321, 55322);
+    const r = inspectResetConfig({ configPath: file, env: {} as never });
+    expect(r).toMatchObject({ ok: false, kind: "persistent-ports" });
+  });
+
+  it("recusa projeto efêmero colado na porta analytics persistente", () => {
+    const file = configPath("realiza-e2e", 55321, 55322, 54327);
     const r = inspectResetConfig({ configPath: file, env: {} as never });
     expect(r).toMatchObject({ ok: false, kind: "persistent-ports" });
   });
