@@ -487,7 +487,14 @@ export type RegistroAnexo = {
 /** Recorte mínimo da regularização de período (031) necessário ao overlay
  *  puro: os números copiados do snapshot D0 e a marca de anulação. Texto,
  *  métricas declaradas e auditoria ficam na estrutura própria da campanha —
- *  nunca viram encontro, registro nem cobertura. */
+ *  nunca viram encontro, registro nem cobertura.
+ *
+ *  Contrato de entrada: `numeros` já deve ser a interseção validada pela
+ *  camada de dados com o S0 congelado no D0 — só passos devidos naquele
+ *  snapshot. O domínio puro não conhece o D0 e não consegue reconstruir essa
+ *  interseção; quando conhece os passos válidos da trilha/calendário, ele ainda
+ *  descarta número fora desse conjunto como defesa, mas isso não substitui a
+ *  validação temporal do snapshot. */
 export type DuplaRegularizacao = {
   numeros: number[];
   anulada_em?: string | null;

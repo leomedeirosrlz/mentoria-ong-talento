@@ -4,6 +4,7 @@ import {
   devidosDaDupla,
   encontrosComRegularizacao,
   jornadaDaDupla,
+  numerosRegularizadosDaDupla,
   passosCobertosCandidatos,
   passosDaTrilha,
   saudadeDaDupla,
@@ -19,6 +20,7 @@ import {
   mkCronograma,
   mkDupla,
   mkEncontro,
+  mkEvento,
 } from "./helpers";
 
 const PASSOS = passosDaTrilha("dpp", CICLO_16);
@@ -257,5 +259,60 @@ describe("overlay de regularização — ação, plano e registro", () => {
     const itens = agenda.secoes.flatMap((s) => s.grupos.flatMap((g) => g.itens));
     expect(itens.filter((i) => i.numero === 2 && i.tipo === "a_agendar")).toEqual([]);
     expect(itens.filter((i) => i.numero === 3 && i.tipo === "a_agendar")).toEqual([]);
+  });
+});
+
+describe("overlay de regularização — separação factual/operacional", () => {
+  it("regularização total suprime o CTA operacional sem concluir nem incrementar fatos", () => {
+    const numeros = CICLO_16.filter((e) => e.tipo === "encontro").map((e) => e.numero!);
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: reg(numeros),
+      encontros: [],
+    });
+    const hoje = dt("2026-02-01");
+
+    const alvo = alvoAgendamento(dupla, CICLO_16, hoje);
+    expect(alvo.cicloCompleto).toBe(false);
+    expect(alvo.operacaoRegularizadaSemCta).toBe(true);
+    expect(alvo.suprimirCtaOperacional).toBe(true);
+    expect(alvo.faltantes).toEqual([]);
+
+    const jornada = jornadaDaDupla(dupla, PASSOS, hoje);
+    expect(jornada.feitos).toBe(0);
+    expect(jornada.comRegistro).toBe(0);
+    expect(jornada.completa).toBe(false);
+    expect(jornada.nos.every((n) => n.estado === "regularizado_anistia")).toBe(true);
+    expect(saudadeDaDupla(dupla, CICLO_16, hoje).feitos).toBe(0);
+
+    const agenda = deriveAgendaMinha({
+      duplas: [dupla],
+      trilhas: {},
+      eventos: CICLO_16,
+      cronogramas: [mkCronograma()],
+      hoje: "2026-02-01",
+      agora: hoje.getTime(),
+    });
+    const itens = agenda.secoes.flatMap((s) => s.grupos.flatMap((g) => g.itens));
+    expect(itens.filter((i) => i.tipo === "a_agendar")).toEqual([]);
+  });
+
+  it("número regularizado fora dos passos válidos é ignorado pela fila operacional", () => {
+    const cicloCurto = [
+      mkEvento(1, "2025-10-07"),
+      mkEvento(2, "2025-10-14"),
+    ];
+    const dupla = mkDupla({
+      regularizacao: reg([99]),
+      encontros: [encRealizado(1, "2025-10-07")],
+    });
+
+    const alvo = alvoAgendamento(dupla, cicloCurto, HOJE);
+    expect(alvo.proximoNumero).toBe(2);
+    expect(alvo.cicloCompleto).toBe(false);
+    expect(alvo.operacaoRegularizadaSemCta).toBe(false);
+    expect(alvo.suprimirCtaOperacional).toBe(false);
+    expect(alvo.faltantes.map((f) => f.numero)).toEqual([2]);
+    expect([...numerosRegularizadosDaDupla(dupla, [1, 2])]).toEqual([]);
   });
 });
