@@ -264,6 +264,23 @@ describe("actions — e-mail antes da revalidação escopada", () => {
     log.mockRestore();
   });
 
+  it("preserva o chamado e registra falha de todos os destinatários no timeout", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      m.enviarEmailsLote.mockReturnValue(new Promise(() => {}));
+      const resposta = abrirChamado(input);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await expect(resposta).resolves.toMatchObject({ ok: true, id: C1 });
+      expect(m.rpc).toHaveBeenLastCalledWith("registrar_email_chamado",
+        expect.objectContaining({ p_enviados: 0, p_falhas: ["coord@x.test"] }));
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("timeout"));
+    } finally {
+      log.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("revalida só as telas com chamado; /jovem/perfil só pro jovem", async () => {
     await abrirChamado(input);
     expect(m.revalidatePath.mock.calls.map((c) => c[0]).sort()).toEqual([

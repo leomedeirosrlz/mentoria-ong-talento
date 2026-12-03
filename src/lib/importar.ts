@@ -24,6 +24,7 @@ export { semAcento };
 
 export const MAX_INTERESSES = 20;
 export const INTERESSE_MAX_CHARS = 60;
+export const MAX_IMPORT = 500;
 
 /** Linha normalizada da planilha — união dos campos de pessoas (profiles +
  *  mentor_profiles) e de mentorados. Campos que não se aplicam ao tipo são

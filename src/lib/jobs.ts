@@ -283,7 +283,7 @@ export async function atualizarSnapshotDaAction(duplaId: string): Promise<void> 
   try {
     const resultado = await snapshotDuplaHoje(duplaId);
     if (!resultado.ok) console.error("snapshot da dupla:", resultado.error);
-  } catch {
-    console.error("Falha ao capturar o snapshot da dupla.");
+  } catch (erro) {
+    console.error("Falha ao capturar o snapshot da dupla.", erro);
   }
 }
