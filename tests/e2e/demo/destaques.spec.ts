@@ -146,7 +146,6 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     expect(titulos).toEqual([
       "Registro do encontro fecha na sexta",
       "Assine o termo de adesão",
-      "Reunião de supervisão na quinta",
     ]);
     await expect(page.getByText("Assine o termo de adesão")).toHaveCount(1);
 
@@ -218,11 +217,11 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     );
     await scrollport.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(live).toContainText("Mostrando destaque 2 de 3", {
+    await expect(live).toContainText("Mostrando destaque 2 de 2", {
       timeout: 2000,
     });
     await page.keyboard.press("Home");
-    await expect(live).toContainText("Mostrando destaque 1 de 3", {
+    await expect(live).toContainText("Mostrando destaque 1 de 2", {
       timeout: 2000,
     });
 
@@ -241,7 +240,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     expect(cls).toBeLessThan(0.01);
   });
 
-  test("coordenação demo 375x667 e 1440x900: 1 card em faixa sem controles nem campanha pessoal", async ({
+  test("coordenação demo 375x667 e 1440x900: avisos sem campanha pessoal e zero overflow", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
@@ -249,15 +248,16 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
 
-    // Apenas 1 aviso importante -> faixa compacta sem controles de carrossel
-    await expect(
-      page.getByRole("region", { name: "Destaques e avisos" })
-    ).toHaveCount(0);
-    const faixa = page.locator('[data-destaque-modo="faixa"]');
-    await expect(faixa).toBeVisible();
-    await expect(faixa).toContainText("Reunião de supervisão na quinta");
-    const box = await faixa.boundingBox();
-    expect(box?.height ?? 999).toBeLessThanOrEqual(72);
+    const regiao = page.getByRole("region", { name: "Destaques e avisos" });
+    await expect(regiao).toBeVisible();
+    const titulos = await regiao
+      .locator("ul > li h3")
+      .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    expect(titulos).toEqual([
+      "Registro do encontro fecha na sexta",
+      "Reunião de supervisão na quinta",
+    ]);
+    await expect(regiao.getByText(/Campanha Deixa em dia/i)).toHaveCount(0);
 
     const ov375 = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -281,6 +281,30 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await page.waitForTimeout(250);
     await page.screenshot({
       path: salvarEvidencia("coord-1440-dark.png"),
+      fullPage: false,
+    });
+  });
+
+
+  test("especialista demo (1 card operacional): faixa compacta sem controles de carrossel", async ({
+    page,
+  }) => {
+    await entrarNaDemo(page, "mentor_especialista");
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto("/");
+
+    await expect(
+      page.getByRole("region", { name: "Destaques e avisos" })
+    ).toHaveCount(0);
+    const faixa = page.locator('[data-destaque-modo="faixa"]');
+    await expect(faixa).toBeVisible();
+    await expect(faixa).toContainText("Assine o termo de adesão");
+    const box = await faixa.boundingBox();
+    expect(box?.height ?? 999).toBeLessThanOrEqual(72);
+    expect(await colisoesDoFab(page)).toEqual([]);
+
+    await page.screenshot({
+      path: salvarEvidencia("especialista-faixa-375-light.png"),
       fullPage: false,
     });
   });
