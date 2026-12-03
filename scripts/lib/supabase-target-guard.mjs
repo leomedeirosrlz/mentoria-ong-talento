@@ -9,8 +9,11 @@ export const PROD_REF = "yhjzmxleotahijinjepl";
 export const STAGING_REF = "onkosatlcvircdrfgyzq";
 export const PERSISTENT_PROJECT_ID = "realiza.vc";
 export const EPHEMERAL_PROJECT_ID = "realiza-e2e";
+export const PERSISTENT_SHADOW_PORT = 54320;
 export const PERSISTENT_API_PORT = 54321;
 export const PERSISTENT_DB_PORT = 54322;
+export const PERSISTENT_STUDIO_PORT = 54323;
+export const PERSISTENT_SMTP_PORT = 54324;
 export const PERSISTENT_ANALYTICS_PORT = 54327;
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
@@ -130,8 +133,24 @@ export function inspectResetConfig({ configPath = defaultConfigPath(), env = pro
     if (persistentOverride(env)) return pass("persistent-override", { projectId: config.projectId });
     return fail("persistent-local", "config aponta para o stack persistente realiza.vc; reset recusado sem ALLOW_REALIZA_VC_RESET=1");
   }
-  if (config.ports.api === PERSISTENT_API_PORT || config.ports.db === PERSISTENT_DB_PORT || config.ports.analytics === PERSISTENT_ANALYTICS_PORT) {
-    return fail("persistent-ports", "projeto efêmero não pode reutilizar as portas do stack persistente realiza.vc");
+  const effectivePorts = {
+    shadow: config.ports.shadow ?? PERSISTENT_SHADOW_PORT,
+    api: config.ports.api,
+    db: config.ports.db,
+    studio: config.ports.studio ?? PERSISTENT_STUDIO_PORT,
+    smtp: config.ports.smtp ?? PERSISTENT_SMTP_PORT,
+    analytics: config.ports.analytics ?? PERSISTENT_ANALYTICS_PORT,
+  };
+  const persistentPorts = new Set([
+    PERSISTENT_SHADOW_PORT,
+    PERSISTENT_API_PORT,
+    PERSISTENT_DB_PORT,
+    PERSISTENT_STUDIO_PORT,
+    PERSISTENT_SMTP_PORT,
+    PERSISTENT_ANALYTICS_PORT,
+  ]);
+  if (Object.values(effectivePorts).some((port) => persistentPorts.has(port))) {
+    return fail("persistent-ports", "projeto efêmero não pode reutilizar nem omitir portas cujo default colide com o stack persistente realiza.vc");
   }
   const detail = { projectId: config.projectId, apiPort: config.ports.api, dbPort: config.ports.db };
   return ciRunner(env) ? pass("ci-ephemeral", detail) : pass("local-ephemeral", detail);

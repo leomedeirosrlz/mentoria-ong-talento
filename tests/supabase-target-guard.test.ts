@@ -8,11 +8,18 @@ import {
   inspectSeedTarget,
 } from "../scripts/lib/supabase-target-guard.mjs";
 
-function configPath(projectId: string | null, api = 55321, db = 55322, analytics = 55327) {
+function configPath(
+  projectId: string | null,
+  api = 55321,
+  db = 55322,
+  analytics = 55327,
+  overrides: Partial<Record<"shadow" | "studio" | "smtp", number>> = {},
+) {
   const dir = mkdtempSync(path.join(tmpdir(), "realiza-guard-"));
   const project = projectId ? `project_id = "${projectId}"\n` : "";
   const file = path.join(dir, "config.toml");
-  writeFileSync(file, `${project}\n[api]\nport = ${api}\n\n[db]\nport = ${db}\nshadow_port = 55320\n\n[analytics]\nport = ${analytics}\n`);
+  const ports = { shadow: 55320, studio: 55323, smtp: 55324, ...overrides };
+  writeFileSync(file, `${project}\n[api]\nport = ${api}\n\n[db]\nport = ${db}\nshadow_port = ${ports.shadow}\n\n[studio]\nport = ${ports.studio}\n\n[local_smtp]\nport = ${ports.smtp}\n\n[analytics]\nport = ${analytics}\n`);
   return file;
 }
 
@@ -148,8 +155,28 @@ describe("supabase target guard", () => {
     expect(r).toMatchObject({ ok: false, kind: "persistent-ports" });
   });
 
+  it("recusa projeto efêmero colado em qualquer porta persistente opcional", () => {
+    for (const [portName, port] of [
+      ["shadow", 54320],
+      ["studio", 54323],
+      ["smtp", 54324],
+    ] as const) {
+      const file = configPath("realiza-e2e", 55321, 55322, 55327, { [portName]: port });
+      const r = inspectResetConfig({ configPath: file, env: {} as never });
+      expect(r).toMatchObject({ ok: false, kind: "persistent-ports" });
+    }
+  });
+
   it("recusa projeto efêmero colado na porta analytics persistente", () => {
     const file = configPath("realiza-e2e", 55321, 55322, 54327);
+    const r = inspectResetConfig({ configPath: file, env: {} as never });
+    expect(r).toMatchObject({ ok: false, kind: "persistent-ports" });
+  });
+
+  it("não trata portas opcionais ausentes como seguras porque a CLI usa defaults persistentes", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "realiza-guard-"));
+    const file = path.join(dir, "config.toml");
+    writeFileSync(file, 'project_id = "realiza-e2e"\n\n[api]\nport = 55321\n\n[db]\nport = 55322\n');
     const r = inspectResetConfig({ configPath: file, env: {} as never });
     expect(r).toMatchObject({ ok: false, kind: "persistent-ports" });
   });
