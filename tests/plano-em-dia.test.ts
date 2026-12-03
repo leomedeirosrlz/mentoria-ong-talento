@@ -8,7 +8,6 @@ import {
   encRealizado,
   mkDupla,
   mkEncontro,
-  mkRegistro,
 } from "./helpers";
 import type { Dupla } from "@/lib/types";
 
@@ -18,6 +17,24 @@ import type { Dupla } from "@/lib/types";
 
 const plano = (dupla: Dupla, hoje: string, ritmo = 2) =>
   montarPlanoEmDia({ dupla, eventos: CICLO_16, hoje: dt(hoje), ritmo });
+
+const comEncerramento = (data: string) => [
+  ...CICLO_16,
+  {
+    id: "ev-fim",
+    cronograma_id: "cron-t1",
+    tipo: "evento_encerramento" as const,
+    numero: null,
+    data,
+    data_fim: null,
+    status: "pendente" as const,
+    observacao: null,
+    ordem: 170,
+    titulo: "Encerramento",
+    fase: null,
+    instrumentos: [],
+  },
+];
 
 describe("montarPlanoEmDia — aplicabilidade", () => {
   it("trilha especialista retorna não se aplica", () => {
@@ -517,4 +534,83 @@ describe("montarPlanoEmDia — gates de escopo (review)", () => {
     expect(p5.acao).toBe("remarcar");
     expect(p5.encontroId).toBe(semData.id);
   });
+});
+
+
+describe("montarPlanoEmDia — cenários e2e ancorados (regressão evergreen)", () => {
+  // A demo é evergreen e ancora a T1 no 5º encontro da semana corrente; por
+  // isso a matemática exata não pode depender do dia do run. Estes cenários
+  // reproduzem a intenção das duplas demo com relógio fixo em segunda,
+  // quarta e domingo da mesma semana.
+  const risco = () =>
+    mkDupla({
+      iniciada_em: "2025-10-01",
+      encontros: [
+        encRealizado(1, "2025-10-07"),
+        encRealizado(2, "2025-10-14"),
+      ],
+    });
+
+  const atraso = () =>
+    mkDupla({
+      iniciada_em: "2025-10-01",
+      encontros: [
+        encRealizado(1, "2025-10-07"),
+        encRealizado(2, "2025-10-14"),
+        mkEncontro(3, {
+          status: "nao_aconteceu",
+          data_hora: dth("2025-10-21").toISOString(),
+        }),
+        mkEncontro(4, {
+          status: "nao_aconteceu",
+          data_hora: dth("2025-10-28").toISOString(),
+        }),
+        encAgendado(5, "2025-10-28"),
+      ],
+    });
+
+  it.each(["2025-12-22", "2025-12-24", "2025-12-28"])(
+    "d-risco em %s: nem 1 por dia fecha; vira conversa com recesso pendente",
+    (hoje) => {
+      const r = montarPlanoEmDia({
+        dupla: risco(),
+        eventos: comEncerramento("2026-01-27"),
+        hoje: dt(hoje),
+      });
+      if (!r.aplicavel) throw new Error("não aplicável");
+      expect(r.estado).toBe("conversa");
+      expect(r.nivel).toBe("conversa_coord");
+      expect(r.dataRecuperacao).toBeNull();
+      expect(r.dataProjetada).not.toBeNull();
+      expect(r.recessosPendentes).toHaveLength(1);
+      expect(r.cabemAteEncerramento?.faltam).toBe(14);
+      expect(r.sugestao).toContain("Nem 1 encontro por dia fecha");
+    }
+  );
+
+  it.each([
+    ["2025-11-03", "2025-12-05"],
+    ["2025-11-05", "2025-12-07"],
+    ["2025-11-09", "2025-12-12"],
+  ])(
+    "d-atraso em %s: 3º/4º remarcáveis e 5º em limbo ainda fecham em %s",
+    (hoje, recuperacao) => {
+      const r = montarPlanoEmDia({
+        dupla: atraso(),
+        eventos: comEncerramento("2026-01-27"),
+        hoje: dt(hoje),
+      });
+      if (!r.aplicavel) throw new Error("não aplicável");
+      expect(r.estado).toBe("recuperacao");
+      expect(r.nivel).toBe("semana_dupla");
+      expect(r.dataRecuperacao).toBe(recuperacao);
+      expect(r.pendenciasRegistro.map((p) => p.numero)).toEqual([5]);
+      expect(
+        r.passos.filter((p) => !p.venceNoCaminho).map((p) => [p.numero, p.acao])
+      ).toEqual([
+        [3, "remarcar"],
+        [4, "remarcar"],
+      ]);
+    }
+  );
 });
