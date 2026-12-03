@@ -147,7 +147,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
       "Registro do encontro fecha na sexta",
       "Assine o termo de adesão",
     ]);
-    await expect(page.getByText("Assine o termo de adesão")).toHaveCount(1);
+    await expect(page.getByText("Assine o termo de adesão", { exact: true })).toHaveCount(1);
 
     // Live region vazia no load inicial (e após janela do nudge)
     const live = regiao.locator('[aria-live="polite"]');

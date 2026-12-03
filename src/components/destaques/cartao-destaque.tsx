@@ -301,9 +301,7 @@ export function CartaoDestaque({
           onClick={onFocarCard}
           aria-label={`Ver destaque: ${item.titulo}`}
           className="absolute inset-0 z-20 h-full w-full rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        >
-          <span className="sr-only">Ver destaque: {item.titulo}</span>
-        </Button>
+         />
       )}
     </article>
   );
