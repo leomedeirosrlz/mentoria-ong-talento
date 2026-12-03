@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { scrubSentryEvent, scrubSentrySpan } from "@/lib/sentry-scrub";
+import {
+  resolveSentryEnvironment,
+  scrubSentryEvent,
+  scrubSentrySpan,
+} from "@/lib/sentry-scrub";
 import type { Event } from "@sentry/nextjs";
 
 // O contrato de privacidade do Sentry: bearer tokens do app moram no PATH
@@ -103,6 +107,51 @@ describe("scrubSentryEvent", () => {
     expect(e.exception?.values?.[0].value).toBe(
       'invalid input syntax for type uuid: "/f/[redacted]"'
     );
+  });
+
+  it("preserva o número de Minified React error enquanto limpa fragmento de URL", () => {
+    const e = scrubSentryEvent({
+      message: "Minified React error #418",
+      exception: {
+        values: [
+          {
+            value:
+              "Error: Minified React error #423 em https://x/auth/link#access_token=segredo",
+          },
+        ],
+      },
+    });
+    expect(e.message).toBe("Minified React error #418");
+    expect(e.exception?.values?.[0].value).toBe(
+      "Error: Minified React error #423 em https://x/auth/link"
+    );
+  });
+});
+
+describe("resolveSentryEnvironment", () => {
+  it("não promove NODE_ENV=production a production sem ambiente explícito", () => {
+    expect(resolveSentryEnvironment({ nodeEnv: "production" })).toBe("self-host");
+    expect(
+      resolveSentryEnvironment({ appEnv: "production", nodeEnv: "production" })
+    ).toBe("production");
+  });
+
+  it("prioriza APP_ENV sobre VERCEL_ENV e separa preview/ci/local/self-host", () => {
+    expect(
+      resolveSentryEnvironment({
+        appEnv: "ci",
+        vercelEnv: "production",
+        nodeEnv: "production",
+      })
+    ).toBe("ci");
+    expect(resolveSentryEnvironment({ vercelEnv: "preview" })).toBe("preview");
+    expect(resolveSentryEnvironment({ appEnv: "self-host" })).toBe("self-host");
+  });
+
+  it("normaliza development/test e usa fallback seguro", () => {
+    expect(resolveSentryEnvironment({ vercelEnv: "development" })).toBe("local");
+    expect(resolveSentryEnvironment({ nodeEnv: "development" })).toBe("local");
+    expect(resolveSentryEnvironment({ nodeEnv: "test" })).toBe("ci");
   });
 });
 

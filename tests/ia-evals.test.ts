@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   avaliarRubrica,
   casosDoPapel,
+  CorpusEvalsIndisponivelError,
   listarCasosLive,
 } from "@/lib/ia/evals";
 
@@ -33,6 +34,15 @@ describe("evals — corpus", () => {
     expect(um).toHaveLength(1);
     expect(um[0].id).toBe(todos[0].id);
     expect(casosDoPapel("staff", ["nao-existe"])).toHaveLength(0);
+  });
+
+  it("corpus ausente vira erro controlado de artefato, sem ENOENT solto", () => {
+    expect(() => listarCasosLive("/tmp/realiza-sem-corpus-evals")).toThrow(
+      CorpusEvalsIndisponivelError
+    );
+    expect(() => listarCasosLive("/tmp/realiza-sem-corpus-evals")).toThrow(
+      "Corpus de evals indisponível ou inválido neste deploy."
+    );
   });
 });
 

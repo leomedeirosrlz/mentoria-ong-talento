@@ -17,11 +17,47 @@ const BEARER_PATH =
 const SECRET_PARAM =
   /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description)=[^&#\s]*/g;
 
+// Fragmento de URL nunca é necessário pra debugar, mas o '#' também aparece
+// em texto que não é URL — notadamente "Minified React error #NNN". A régua
+// remove o fragmento só quando o token antes dele parece URL/path; assim o
+// número do erro React sobrevive e tokens de magic link continuam fora do evento.
+const stripUrlFragments = (value: string) =>
+  value.replace(
+    /((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s"'<>]*?)#[^\s"'<>]*/gi,
+    "$1"
+  );
+
 const scrubUrl = (url: string) =>
-  url
-    .replace(/#.*$/, "") // fragment nunca é necessário pra debugar
+  stripUrlFragments(url)
     .replace(BEARER_PATH, "$1[redacted]")
     .replace(SECRET_PARAM, "$1$2=[redacted]");
+
+const normalizeEnvironment = (value: string | undefined) => {
+  const env = value?.trim();
+  if (!env) return null;
+  if (env === "development") return "local";
+  if (env === "test") return "ci";
+  return env;
+};
+
+/** Ambiente explícito do Sentry. NODE_ENV=production descreve o tipo de
+ *  build, não o ambiente operacional — sem APP_ENV/VERCEL_ENV o fallback
+ *  seguro é self-host, nunca production. */
+export function resolveSentryEnvironment({
+  appEnv,
+  vercelEnv,
+  nodeEnv,
+}: {
+  appEnv?: string;
+  vercelEnv?: string;
+  nodeEnv?: string;
+}): string {
+  return (
+    normalizeEnvironment(appEnv) ??
+    normalizeEnvironment(vercelEnv) ??
+    (nodeEnv === "development" ? "local" : nodeEnv === "test" ? "ci" : "self-host")
+  );
+}
 
 export function scrubSentryEvent<T extends Event>(event: T): T {
   if (event.request?.url) {

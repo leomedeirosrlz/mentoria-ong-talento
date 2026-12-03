@@ -40,6 +40,9 @@ RUN npm install --no-save --omit=dev sharp && npm cache clean --force
 COPY --from=build /app/public ./public
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# next/image grava otimizações em .next/cache em runtime. Só esse diretório
+# fica gravável pelo usuário node — o restante do artefato segue root-owned.
+RUN mkdir -p /app/.next/cache && chown -R node:node /app/.next/cache
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

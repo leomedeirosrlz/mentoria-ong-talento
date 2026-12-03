@@ -17,6 +17,15 @@ import { AUTH_COOKIE_NAME } from "@/lib/supabase/config";
 
 // ---------- corpus ----------
 
+/** Corpus ausente/corrompido é erro de artefato do deploy, não input do
+ *  usuário — a rota traduz isso pra 500 controlado, sem vazar stack/path. */
+export class CorpusEvalsIndisponivelError extends Error {
+  constructor() {
+    super("Corpus de evals indisponível ou inválido neste deploy.");
+    this.name = "CorpusEvalsIndisponivelError";
+  }
+}
+
 export type CasoLive = {
   id: string;
   papel_esperado: "qualquer" | "staff" | "mentorado";
@@ -31,12 +40,16 @@ export type CasoLive = {
 /** Casos live do corpus — lidos do arquivo a cada chamada (o painel vê o
  *  corpus ATUAL pra montar a grade; o snapshot vai no run, então a edição
  *  posterior não muda o histórico). */
-export function listarCasosLive(): CasoLive[] {
-  const caminho = join(process.cwd(), "tests", "evals", "casos.json");
-  const casos = JSON.parse(readFileSync(caminho, "utf8")) as {
-    live?: CasoLive[];
-  };
-  return casos.live ?? [];
+export function listarCasosLive(cwd = process.cwd()): CasoLive[] {
+  const caminho = join(cwd, "tests", "evals", "casos.json");
+  try {
+    const casos = JSON.parse(readFileSync(caminho, "utf8")) as {
+      live?: CasoLive[];
+    };
+    return casos.live ?? [];
+  } catch {
+    throw new CorpusEvalsIndisponivelError();
+  }
 }
 
 // ---------- criação do run ----------

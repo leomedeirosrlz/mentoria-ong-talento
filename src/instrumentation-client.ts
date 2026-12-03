@@ -3,17 +3,22 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
-import { scrubSentryEvent, scrubSentrySpan } from "@/lib/sentry-scrub";
+import {
+  resolveSentryEnvironment,
+  scrubSentryEvent,
+  scrubSentrySpan,
+} from "@/lib/sentry-scrub";
 
 Sentry.init({
   dsn: "https://f281267762c5b87ff76232766db6ff08@o4512297444048896.ingest.us.sentry.io/4512297493200896",
 
   // NEXT_PUBLIC_APP_ENV (self-host) ou NEXT_PUBLIC_VERCEL_ENV (Vercel) é
-  // injetada no bundle do browser
-  environment:
-    process.env.NEXT_PUBLIC_APP_ENV ??
-    process.env.NEXT_PUBLIC_VERCEL_ENV ??
-    process.env.NODE_ENV,
+  // injetada no bundle do browser; sem elas o fallback é self-host, não production.
+  environment: resolveSentryEnvironment({
+    appEnv: process.env.NEXT_PUBLIC_APP_ENV,
+    vercelEnv: process.env.NEXT_PUBLIC_VERCEL_ENV,
+    nodeEnv: process.env.NODE_ENV,
+  }),
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1 : 0.1,
