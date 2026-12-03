@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  isSentryEnabled,
+  resolveSentryDeployTarget,
   resolveSentryEnvironment,
   scrubSentryEvent,
   scrubSentrySpan,
@@ -126,32 +128,56 @@ describe("scrubSentryEvent", () => {
       "Error: Minified React error #423 em https://x/auth/link"
     );
   });
+
+  it("redacta args[] da URL de React error sem apagar #NNN", () => {
+    const e = scrubSentryEvent({
+      exception: {
+        values: [
+          {
+            value:
+              "Minified React error #418; visit https://react.dev/errors/418?args[]=token&args%5B%5D=segredo",
+          },
+        ],
+      },
+    });
+    expect(e.exception?.values?.[0].value).toBe(
+      "Minified React error #418; visit https://react.dev/errors/418?args[]=[redacted]&args%5B%5D=[redacted]"
+    );
+  });
 });
 
-describe("resolveSentryEnvironment", () => {
-  it("não promove NODE_ENV=production a production sem ambiente explícito", () => {
-    expect(resolveSentryEnvironment({ nodeEnv: "production" })).toBe("self-host");
+describe("ambiente do Sentry", () => {
+  it("não promove build production sem env explícita; fallback é local", () => {
+    expect(resolveSentryEnvironment({ nodeEnv: "production" })).toBe("local");
     expect(
       resolveSentryEnvironment({ appEnv: "production", nodeEnv: "production" })
     ).toBe("production");
   });
 
-  it("prioriza APP_ENV sobre VERCEL_ENV e separa preview/ci/local/self-host", () => {
+  it("VERCEL_ENV ganha; APP=self-host é produção real com target self-host", () => {
     expect(
       resolveSentryEnvironment({
         appEnv: "ci",
         vercelEnv: "production",
         nodeEnv: "production",
       })
-    ).toBe("ci");
+    ).toBe("production");
     expect(resolveSentryEnvironment({ vercelEnv: "preview" })).toBe("preview");
-    expect(resolveSentryEnvironment({ appEnv: "self-host" })).toBe("self-host");
+    expect(resolveSentryEnvironment({ appEnv: "self-host" })).toBe("production");
+    expect(resolveSentryDeployTarget({ appEnv: "self-host" })).toBe("self-host");
+    expect(resolveSentryDeployTarget({ vercelEnv: "production" })).toBe("vercel");
   });
 
-  it("normaliza development/test e usa fallback seguro", () => {
+  it("normaliza development/test como local e só emite em produção/preview/staging", () => {
     expect(resolveSentryEnvironment({ vercelEnv: "development" })).toBe("local");
     expect(resolveSentryEnvironment({ nodeEnv: "development" })).toBe("local");
-    expect(resolveSentryEnvironment({ nodeEnv: "test" })).toBe("ci");
+    expect(resolveSentryEnvironment({ nodeEnv: "test" })).toBe("local");
+    for (const environment of ["production", "preview", "staging"]) {
+      expect(isSentryEnabled({ environment })).toBe(true);
+    }
+    expect(isSentryEnabled({ environment: "local" })).toBe(false);
+    expect(isSentryEnabled({ environment: "ci" })).toBe(false);
+    expect(isSentryEnabled({ environment: "local", forceEnable: "1" })).toBe(true);
   });
 });
 

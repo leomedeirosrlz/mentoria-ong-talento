@@ -5,19 +5,33 @@
 
 import * as Sentry from "@sentry/nextjs";
 import {
+  isSentryEnabled,
+  resolveSentryDeployTarget,
   resolveSentryEnvironment,
   scrubSentryEvent,
   scrubSentrySpan,
 } from "@/lib/sentry-scrub";
 
+const sentryEnvironment = resolveSentryEnvironment({
+  appEnv: process.env.APP_ENV,
+  vercelEnv: process.env.VERCEL_ENV,
+  nodeEnv: process.env.NODE_ENV,
+});
+
+const sentryDeployTarget = resolveSentryDeployTarget({
+  appEnv: process.env.APP_ENV,
+  vercelEnv: process.env.VERCEL_ENV,
+});
+
 Sentry.init({
   dsn: "https://f281267762c5b87ff76232766db6ff08@o4512297444048896.ingest.us.sentry.io/4512297493200896",
 
-  environment: resolveSentryEnvironment({
-    appEnv: process.env.APP_ENV,
-    vercelEnv: process.env.VERCEL_ENV,
-    nodeEnv: process.env.NODE_ENV,
+  environment: sentryEnvironment,
+  enabled: isSentryEnabled({
+    environment: sentryEnvironment,
+    forceEnable: process.env.SENTRY_DEBUG,
   }),
+  initialScope: { tags: { deploy_target: sentryDeployTarget } },
 
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1 : 0.1,
 

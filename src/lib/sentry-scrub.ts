@@ -15,7 +15,7 @@ const BEARER_PATH =
   /(\/(?:f|t|assinar|avaliar|resumo|api\/assinar-token)\/)[^/?#&\s'"]+/g;
 
 const SECRET_PARAM =
-  /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description)=[^&#\s]*/g;
+  /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description|args\[\]|args%5B%5D)=[^&#\s]*/g;
 
 // Fragmento de URL nunca é necessário pra debugar, mas o '#' também aparece
 // em texto que não é URL — notadamente "Minified React error #NNN". A régua
@@ -40,23 +40,44 @@ const normalizeEnvironment = (value: string | undefined) => {
   return env;
 };
 
-/** Ambiente explícito do Sentry. NODE_ENV=production descreve o tipo de
- *  build, não o ambiente operacional — sem APP_ENV/VERCEL_ENV o fallback
- *  seguro é self-host, nunca production. */
-export function resolveSentryEnvironment({
-  appEnv,
-  vercelEnv,
-  nodeEnv,
-}: {
+/** Ambiente explícito do Sentry. VERCEL_ENV ganha quando existe porque é a
+ *  plataforma; APP_ENV é override operacional do self-host. `self-host` é
+ *  produção real e vira environment production — a plataforma vai na tag
+ *  deploy_target. Sem nenhuma env explícita, o fallback é local: NODE_ENV
+ *  production descreve só o tipo de build. */
+export function resolveSentryEnvironment(env: {
   appEnv?: string;
   vercelEnv?: string;
   nodeEnv?: string;
 }): string {
-  return (
-    normalizeEnvironment(appEnv) ??
-    normalizeEnvironment(vercelEnv) ??
-    (nodeEnv === "development" ? "local" : nodeEnv === "test" ? "ci" : "self-host")
-  );
+  const explicit = normalizeEnvironment(env.vercelEnv) ?? normalizeEnvironment(env.appEnv);
+  if (explicit === "self-host") return "production";
+  if (explicit) return explicit;
+  return "local";
+}
+
+export function resolveSentryDeployTarget({
+  appEnv,
+  vercelEnv,
+}: {
+  appEnv?: string;
+  vercelEnv?: string;
+}): string {
+  if (vercelEnv?.trim()) return "vercel";
+  if (appEnv?.trim() === "self-host" || appEnv?.trim() === "production" || appEnv?.trim() === "staging") return "self-host";
+  return "local";
+}
+
+/** Matriz de envio: production/preview/staging emitem; local/ci ficam mudos
+ *  por padrão pra não sujar o projeto. Debug local explícito reabre a porta. */
+export function isSentryEnabled({
+  environment,
+  forceEnable,
+}: {
+  environment: string;
+  forceEnable?: string;
+}): boolean {
+  return ["production", "preview", "staging"].includes(environment) || forceEnable === "1";
 }
 
 export function scrubSentryEvent<T extends Event>(event: T): T {
