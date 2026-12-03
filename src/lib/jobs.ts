@@ -239,14 +239,12 @@ export async function rodarSaudeSnapshots(ctx: JobContext): Promise<JobResult> {
   };
 }
 
-/** Captura lazy (passo 4 do plano — opcional): chamada fire-and-forget
- *  (`void snapshotDuplaHoje(id).catch()`) pelos writes quentes que mudam o
- *  semáforo — salvarRegistro, resolver apoio, encerramento — pra o dia ganhar
+/** Captura pelos writes que mudam o semáforo pra o dia ganhar
  *  snapshot na hora do evento, não só no tick das 03h. Mesma RPC e mesma
  *  unique(dupla_id,dia): reescrever é inócuo. Nunca chamar de dentro de
  *  query (queries.ts é React.cache + RLS do caller — escrita só via action
  *  ou service role). */
-export async function snapshotDuplaHoje(
+async function snapshotDuplaHoje(
   duplaId: string,
   fonte: SaudeFonte = "lazy"
 ): Promise<JobResult> {
@@ -277,4 +275,15 @@ export async function snapshotDuplaHoje(
   });
   if (upErr) return { ok: false, error: `upsert: ${upErr.message}` };
   return { ok: true, dia: hoje, semaforo: saude.semaforo };
+}
+
+/** Mantém o histórico fresco antes do re-render da ficha. Falha da captura
+ *  não desfaz a mutação já gravada; o tick diário segue independente. */
+export async function atualizarSnapshotDaAction(duplaId: string): Promise<void> {
+  try {
+    const resultado = await snapshotDuplaHoje(duplaId);
+    if (!resultado.ok) console.error("snapshot da dupla:", resultado.error);
+  } catch {
+    console.error("Falha ao capturar o snapshot da dupla.");
+  }
 }

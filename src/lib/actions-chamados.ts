@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { enviarEmailsLote, SITE_URL } from "@/lib/email";
+import { SITE_URL } from "@/lib/email";
+import { enviarEmailChamado } from "./email-chamado";
 import {
   emailChamadoAtualizacao,
   emailChamadoUrgencia,
@@ -46,41 +46,6 @@ function revalidaChamado(papel: string | null, opts?: { home?: boolean }) {
   revalidatePath("/chamados");
   if (opts?.home !== false) revalidatePath("/");
   if (papel === "mentorado") revalidatePath("/jovem/perfil");
-}
-
-/** E-mail redundante + log depois da resposta: o Resend (e o rpc de log)
- *  não seguram o usuário. Em server action o after() ainda enxerga os
- *  cookies, então o client de sessão segue válido pro rpc. Nunca lança. */
-export async function enviaEmailChamadoDepois(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  envio: {
-    chamadoId: string | undefined;
-    para: string[];
-    assunto: string;
-    html: string;
-    contexto: string;
-  }
-) {
-  after(async () => {
-    try {
-      const r = await enviarEmailsLote({
-        para: envio.para,
-        assunto: envio.assunto,
-        html: envio.html,
-      });
-      // log via RPC definer — policy de emails_enviados é coord-only
-      const { error } = await supabase.rpc("registrar_email_chamado", {
-        p_chamado_id: envio.chamadoId,
-        p_assunto: envio.assunto,
-        p_destinatarios: envio.para.length,
-        p_enviados: r.enviados,
-        p_falhas: r.falhas,
-      });
-      if (error) console.error(`${envio.contexto}: log email`, error);
-    } catch (e) {
-      console.error(`${envio.contexto}: email`, e);
-    }
-  });
 }
 
 export type AbrirChamadoInput = {
@@ -132,13 +97,13 @@ export async function abrirChamado(
     destinatarios?: { email?: string | null; nome?: string | null }[];
   };
 
-  // urgência e chamado do jovem → e-mail redundante pro staff (nunca bloqueia)
+  // urgência e chamado do jovem → e-mail redundante pro staff
   const dests = ret?.destinatarios ?? [];
   const emails = dests
     .map((d) => d.email)
     .filter((e): e is string => !!e);
   if (emails.length) {
-    void enviaEmailChamadoDepois(supabase, {
+    await enviarEmailChamado(supabase, {
       chamadoId: ret.id,
       para: emails,
       assunto: `Chamado ${ret.numero ?? ""}: ${assunto}`,
@@ -226,7 +191,7 @@ export async function publicarAtualizacaoChamado(id: string, texto: string) {
   });
   if (error) return { error: erroRpc(error) };
 
-  // e-mail redundante pro autor — molde do apoio_jovem; nunca bloqueia
+  // e-mail redundante pro autor — molde do apoio_jovem
   const autor = (data as { autor?: { email?: string | null; nome?: string | null; profile_id?: string } | null })
     ?.autor;
   if (autor?.email) {
@@ -242,7 +207,7 @@ export async function publicarAtualizacaoChamado(id: string, texto: string) {
       papelAutor = papel?.role ?? null;
     }
     const jovem = papelAutor === "mentorado";
-    void enviaEmailChamadoDepois(supabase, {
+    await enviarEmailChamado(supabase, {
       chamadoId: id,
       para: [autor.email],
       assunto: `Atualização no seu ${rotuloPedidoAutor(papelAutor)}`,

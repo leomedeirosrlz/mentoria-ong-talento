@@ -1,5 +1,5 @@
 // updatePessoa — fronteiras mockadas na borda do módulo (createClient do
-// servidor, depoisDe/ia, e-mail, demo). O que se prova aqui:
+// servidor, IA, e-mail, demo). O que se prova aqui:
 //   · dados_civis vem SÓ do bloco `civis_` (parser canônico do cadastro e
 //     do mentorado) — o prefixo `civ_` da etapa duplicada foi removido e
 //     um valor velho nele não pode mais sobrescrever a edição
@@ -18,7 +18,6 @@ const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   updates: [] as { table: string; payload: Record<string, unknown> }[],
   upserts: [] as { table: string; payload: Record<string, unknown> }[],
-  depoisDe: vi.fn(),
   revalidatePath: vi.fn(),
   updateTag: vi.fn(),
 }));
@@ -47,7 +46,6 @@ vi.mock("@/lib/demo/mode", () => ({
 vi.mock("@/lib/demo/data", () => ({ getDemoData: vi.fn(() => null) }));
 vi.mock("@/lib/demo/queries", () => ({ demoNotificacoes: vi.fn(() => []) }));
 vi.mock("@/lib/ia/matching", () => ({
-  depoisDe: m.depoisDe,
   removerMatchingPerfil: vi.fn(),
   sincronizarMatchingPerfilMentorado: vi.fn(),
   sincronizarMatchingPerfilPessoa: vi.fn(),
@@ -58,7 +56,7 @@ vi.mock("@/lib/actions-email", () => ({
   dispararMaterialEmail: vi.fn(),
 }));
 vi.mock("@/lib/email", () => ({ ROLES_POR_AUDIENCIA: {} }));
-vi.mock("@/lib/jobs", () => ({ snapshotDuplaHoje: vi.fn() }));
+vi.mock("@/lib/jobs", () => ({ atualizarSnapshotDaAction: vi.fn() }));
 
 const { updatePessoa } = await import("@/lib/actions");
 

@@ -3,9 +3,8 @@
 // em ../matching.ts; aqui ficam as bordas: fetch, LLM, embedding e
 // escrita na matching_perfis via service role.
 //
-// Quem dispara: `depoisDe` nas actions de cadastro/edição/onboarding/
-// papel/ativação/saída — pós-resposta via after() pra IA nunca segurar
-// um save. A sync é idempotente e se auto-corrige: decide sozinha entre
+// Sem fila durável, as actions aguardam o pareamento antes de revalidar.
+// A sync é idempotente e se auto-corrige: decide sozinha entre
 // recomputar (mentor ativo / jovem ativo) e remover (perdeu o papel,
 // desativou, saiu do programa) — os hooks não precisam saber o estado.
 //
@@ -16,7 +15,6 @@
 // Parear segue funcionando na ordem determinística de sempre.
 
 import { createHash } from "node:crypto";
-import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AppRole } from "@/lib/types";
 import {
@@ -195,16 +193,5 @@ export async function sincronizarMatchingPerfilMentorado(
     return recomputarMatchingPerfil("mentorado", mentoradoId);
   } catch (e) {
     console.error("sincronizarMatchingPerfilMentorado:", e);
-  }
-}
-
-/** Agenda o trabalho depois da resposta — `after` lança fora de request
- *  scope (testes, chamadas programáticas); nesses contextos o recompute
- *  simplesmente não dispara, e cadastro nunca quebra por causa de IA. */
-export function depoisDe(task: () => Promise<void> | void): void {
-  try {
-    after(task);
-  } catch {
-    // sem request scope não há pós-resposta pra agendar — skip silencioso
   }
 }

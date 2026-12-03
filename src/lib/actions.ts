@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
-import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AVATAR_MAX_BYTES, avisoImagemGrande } from "@/lib/avatar";
@@ -26,7 +25,7 @@ import { desfechoValido } from "@/lib/dupla-desfecho";
 import type { DuplaDesfecho } from "@/lib/dupla-desfecho";
 import { reconciliaCombinados } from "@/lib/combinados";
 import type { CombinadoEnviado } from "@/lib/combinados";
-import { snapshotDuplaHoje } from "@/lib/jobs";
+import { atualizarSnapshotDaAction } from "@/lib/jobs";
 import { temPapel } from "@/lib/types";
 import type { AppRole, ComunicadoPrioridade, CorRaca, Cronograma, DadosCivis, Disponibilidade, DocumentoPessoa, Endereco, Escolaridade, Genero, Notificacao, PrefGeneroPar, ResponsavelCivis, SituacaoMentorado, Trilha } from "@/lib/types";
 import {
@@ -61,7 +60,6 @@ import {
   urlOk,
 } from "./escritas";
 import {
-  depoisDe,
   removerMatchingPerfil,
   sincronizarMatchingPerfilMentorado,
   sincronizarMatchingPerfilPessoa,
@@ -74,7 +72,7 @@ import {
 import { AUDIENCIAS, audienciaLegada } from "./materiais";
 import { ROLES_POR_AUDIENCIA, SITE_URL } from "@/lib/email";
 import { emailChamadoUrgencia } from "@/lib/email-templates";
-import { enviaEmailChamadoDepois } from "./actions-chamados";
+import { enviarEmailChamado } from "./email-chamado";
 import {
   dispararComunicadoEmail,
   dispararMaterialEmail,
@@ -642,9 +640,7 @@ export async function createPessoa(formData: FormData) {
       }
     }
   }
-  // perfil-matching (REALIZA-338) — pós-resposta: IA não pode segurar o
-  // cadastro; a sync decide sozinha se o papel pede vetor
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profile.id));
+  await sincronizarMatchingPerfilPessoa(profile.id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${profile.id}`);
   return { ok: true, aviso };
@@ -704,7 +700,7 @@ export async function createMentorado(formData: FormData) {
       .join(" ");
   }
 
-  depoisDe(() => sincronizarMatchingPerfilMentorado(mentorado.id));
+  await sincronizarMatchingPerfilMentorado(mentorado.id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${mentorado.id}`);
   return { ok: true, aviso };
@@ -999,7 +995,7 @@ export async function setPessoaRole(profileId: string, role: string | null) {
         );
       if (error) return { error: erroAmigavel(error) };
     }
-    depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+    await sincronizarMatchingPerfilPessoa(profileId);
     revalidatePath("/pessoas");
     revalidatePath(`/pessoas/${profileId}`);
     return { ok: true };
@@ -1051,7 +1047,7 @@ export async function setPessoaRole(profileId: string, role: string | null) {
       tipo: role === "mentor_especialista" ? "especialista" : "dpp",
     });
     if (mpErr) return { error: erroAmigavel(mpErr) };
-    depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+    await sincronizarMatchingPerfilPessoa(profileId);
     revalidatePath("/pessoas");
     revalidatePath(`/pessoas/${profileId}`);
     return { ok: true };
@@ -1177,7 +1173,7 @@ export async function setPessoaRole(profileId: string, role: string | null) {
       .from("mentor_profiles").delete().eq("profile_id", profileId);
     if (mpErr) return { error: erroAmigavel(mpErr) };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+  await sincronizarMatchingPerfilPessoa(profileId);
   revalidatePath("/pessoas");
   return { ok: true };
 }
@@ -1428,7 +1424,7 @@ export async function updatePessoa(profileId: string, formData: FormData) {
     });
     if (mpErr) return { error: erroAmigavel(mpErr) };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+  await sincronizarMatchingPerfilPessoa(profileId);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${profileId}`);
   return { ok: true, aviso };
@@ -1520,7 +1516,7 @@ export async function setPessoaAtivo(profileId: string, ativo: boolean, forcar =
   if (!data?.length) {
     return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(profileId));
+  await sincronizarMatchingPerfilPessoa(profileId);
   revalidatePath("/pessoas");
   revalidatePath("/");
   return { ok: true };
@@ -1563,7 +1559,7 @@ export async function deletePessoa(profileId: string) {
   if (!data?.length) {
     return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
   }
-  depoisDe(() => removerMatchingPerfil("mentor", profileId));
+  await removerMatchingPerfil("mentor", profileId);
   revalidatePath("/pessoas");
   return { ok: true };
 }
@@ -1665,7 +1661,7 @@ export async function updateMentorado(id: string, formData: FormData) {
   } else {
     aviso = foto.aviso;
   }
-  depoisDe(() => sincronizarMatchingPerfilMentorado(id));
+  await sincronizarMatchingPerfilMentorado(id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${id}`);
   return { ok: true, aviso };
@@ -1718,7 +1714,7 @@ export async function deleteMentorado(id: string) {
   if (!data?.length) {
     return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
   }
-  depoisDe(() => removerMatchingPerfil("mentorado", id));
+  await removerMatchingPerfil("mentorado", id);
   revalidatePath("/pessoas");
   return { ok: true };
 }
@@ -1738,7 +1734,7 @@ export async function marcarSaidaMentorado(
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
   const r = await marcarSaidaMentoradoCore(supabase, eu, { id, situacao, motivo });
   if ("error" in r) return r;
-  depoisDe(() => sincronizarMatchingPerfilMentorado(id));
+  await sincronizarMatchingPerfilMentorado(id);
   revalidatePath("/pessoas");
   revalidatePath(`/pessoas/${id}`);
   revalidatePath("/duplas");
@@ -2659,13 +2655,7 @@ export async function importPessoas(rows: LinhaImportada[]) {
   const idsMentores = (inseridas ?? [])
     .filter((p) => p.role === "mentor_dpp" || p.role === "mentor_especialista")
     .map((p) => p.id);
-  if (idsMentores.length) {
-    depoisDe(async () => {
-      for (const id of idsMentores) {
-        await sincronizarMatchingPerfilPessoa(id);
-      }
-    });
-  }
+  for (const id of idsMentores) await sincronizarMatchingPerfilPessoa(id);
   revalidatePath("/pessoas");
   return { ok: true, criados: inseridas?.length ?? 0, puladas };
 }
@@ -2730,16 +2720,7 @@ export async function importMentorados(rows: LinhaImportada[]) {
   const { data: inseridos, error } = await supabase
     .from("mentorados").insert(validas).select("id");
   if (error) return { error: erroAmigavel(error) };
-  // perfil-matching em lote — idem importPessoas: sequencial pra não
-  // estourar a API externa num arquivo de centenas de linhas
   const idsNovos = (inseridos ?? []).map((m) => m.id);
-  if (idsNovos.length) {
-    depoisDe(async () => {
-      for (const id of idsNovos) {
-        await sincronizarMatchingPerfilMentorado(id);
-      }
-    });
-  }
 
   // documentos dos recém-cadastrados (REALIZA-436) — idem createMentorado:
   // sequencial de propósito e falha agregada num aviso, nunca derruba o
@@ -2767,6 +2748,8 @@ export async function importMentorados(rows: LinhaImportada[]) {
       `Aviso: documentos de assinatura não foram emitidos pra ${docsFalharam} cadastro(s). Emita pela ficha ou pelo "Enviar termos".`
     );
   }
+  // IA vem depois dos documentos: um provedor lento não atrasa a emissão.
+  for (const id of idsNovos) await sincronizarMatchingPerfilMentorado(id);
   revalidatePath("/pessoas");
   return { ok: true, criados: validas.length, puladas };
 }
@@ -3898,8 +3881,7 @@ export async function salvarRegistro(formData: FormData) {
   // chamado dentro da transação, sem action no caminho: o e-mail
   // redundante pro staff não sairia. A RPC definer devolve o chamado
   // recém-nascido + os destinatários (o mentor não lê e-mail de profile
-  // alheio) e o envio segue o padrão dos chamados — depois da resposta,
-  // nunca bloqueando o registro.
+  // alheio) e o envio segue o padrão dos chamados.
   if (formData.get("precisa_apoio") === "on" && !regExistente?.precisa_apoio) {
     const { data: ch } = await supabase.rpc("chamado_do_registro", {
       p_registro_id: registro.id,
@@ -3908,7 +3890,7 @@ export async function salvarRegistro(formData: FormData) {
       .map((d) => d.email)
       .filter((e): e is string => !!e);
     if (ch?.id && dests.length) {
-      void enviaEmailChamadoDepois(supabase, {
+      await enviarEmailChamado(supabase, {
         chamadoId: ch.id as string,
         para: dests,
         assunto: `Chamado ${ch.numero}: pedido de apoio no registro`,
@@ -3924,10 +3906,7 @@ export async function salvarRegistro(formData: FormData) {
     }
   }
 
-  // o dia ganha snapshot na hora do evento, não só no tick — after() pra
-  // a promessa não morrer no flush da resposta serverless; a RPC é
-  // idempotente (unique dupla_id+dia, reescrever é inócuo)
-  after(() => snapshotDuplaHoje(dupla_id).catch(() => {}));
+  await atualizarSnapshotDaAction(dupla_id);
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath("/agenda");
@@ -4242,7 +4221,7 @@ export async function resolverApoio(registroId: string, duplaId: string) {
           : erroAmigavel(error),
     };
   }
-  after(() => snapshotDuplaHoje(duplaId).catch(() => {}));
+  await atualizarSnapshotDaAction(duplaId);
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath("/registros");
@@ -5111,7 +5090,7 @@ export async function updateMeuPerfil(formData: FormData) {
       .eq("profile_id", eu.id);
     if (mpErr) return { error: erroAmigavel(mpErr) };
   }
-  depoisDe(() => sincronizarMatchingPerfilPessoa(eu.id));
+  await sincronizarMatchingPerfilPessoa(eu.id);
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -5211,9 +5190,9 @@ export async function salvarOnboarding(formData: FormData) {
   }
 
   // o wizard é onde a ficha de matching fica completa (interesses,
-  // motivação, experiência, disponibilidade) — o recompute pós-resposta
+  // motivação, experiência, disponibilidade) — o recompute
   // cobre cada passo sem custar nada quando o doc não muda (hash)
-  depoisDe(() => sincronizarMatchingPerfilPessoa(eu.id));
+  await sincronizarMatchingPerfilPessoa(eu.id);
   // wizard é full-screen — revalidar a home basta, nada de refresh em massa
   revalidatePath("/");
   return { ok: true, aviso };

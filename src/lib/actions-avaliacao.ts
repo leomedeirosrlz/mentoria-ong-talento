@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { demoAtivo } from "./demo/mode";
 import { DEMO_MSG } from "./demo/shared";
@@ -13,7 +12,7 @@ import {
   TEMA_AVALIACAO_LABEL,
 } from "./ciclo";
 import { avaliacaoPorToken, linkAvaliacaoMeta } from "./queries-avaliacao";
-import { snapshotDuplaHoje } from "./jobs";
+import { atualizarSnapshotDaAction } from "./jobs";
 import { erroAmigavel } from "./utils";
 
 // Escrita da avaliação estrela do jovem (REALIZA-109 / D4, migration 0071).
@@ -317,8 +316,8 @@ export async function resolverApoioJovem(avaliacaoId: string, duplaId: string) {
           : erroAmigavel(error),
     };
   }
+  await atualizarSnapshotDaAction(duplaId);
   revalidatePath("/");
-  after(() => snapshotDuplaHoje(duplaId).catch(() => {}));
   revalidatePath("/duplas");
   revalidatePath("/chamados");
   revalidatePath(`/duplas/${duplaId}`);
