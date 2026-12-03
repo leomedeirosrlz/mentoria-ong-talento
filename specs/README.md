@@ -15,7 +15,7 @@ Bug que revelou regra de domínio errada **vira spec** — não vale só patch.
 
 ## Nome, estado e retenção
 
-- Pasta `NNN-<slug>`: 3 dígitos sequenciais, kebab-case. **Próximo número livre: 023**
+- Pasta `NNN-<slug>`: 3 dígitos sequenciais, kebab-case. **Próximo número livre: 032**
 - Estado no `spec.md`: `Draft` → `Clarified` → `Approved` → `Delivered` | `Dropped`.
 - Spec `Delivered` **não é editada**. Mudança de rumo = próxima spec, citando a anterior. `Dropped` registra o motivo em uma linha.
 - O roteiro dos passos está em `.specify/README.md`; os templates, em `.specify/templates/`.
@@ -52,6 +52,7 @@ Bug que revelou regra de domínio errada **vira spec** — não vale só patch.
 | 027 | `privacidade-staging-notificacoes` | mudança | Clarified | rodada UI/UX (24/nov/2026) — visibilidade de avaliações, seed de atraso, notificações longas |
 | 028 | `motion-forms-wizards` | mudança | Clarified | rodada UI/UX (24/nov/2026) — sistema de slide/etapas e adoção priorizada |
 | 029 | `biblioteca-views-preview` | mudança | Draft | rodada UI/UX (24/nov/2026) — alternar cards com preview × lista, defaults por viewport |
+| 031 | `campanha-deixa-em-dia` | feature | Approved | campanha “Deixa em dia” (03/12/2026) — destaques, pontos, regularização e brindes |
 
 ## Fronteiras já mapeadas, ainda sem spec
 
