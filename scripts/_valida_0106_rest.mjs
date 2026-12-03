@@ -1,4 +1,5 @@
 // valida 0106 (resumo_acessos, REALIZA-183) contra o stack local
+// LEGADO/manual: fora do fluxo e2e aprovado e fora da guarda de alvo; não usar para e2e nem contra o stack realiza.vc.
 // (kong :54321) com logins GoTrue reais + service key — mesmo pipeline da
 // app (RLS + grants de verdade). Só roda no stack local / staging manual —
 // não entra no CI automatizado (não há job que suba o stack; os demais

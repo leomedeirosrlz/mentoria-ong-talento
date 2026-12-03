@@ -1,4 +1,5 @@
 // valida 0108 (trilha_lembretes + processar_lembretes_trilha, REALIZA-169)
+// LEGADO/manual: fora do fluxo e2e aprovado e fora da guarda de alvo; não usar para e2e nem contra o stack realiza.vc.
 // contra o stack local (kong :54321) — fixtures próprias via service key,
 // mesmo pipeline da app (RLS + grants de verdade). Em staging roda também,
 // mas a seção "marco avança" (p_hoje futuro) é LOCAL-ONLY: queimaria o

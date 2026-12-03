@@ -19,6 +19,7 @@
     "seed:e2e": "node scripts/seed-e2e-staging.mjs",
     "ingerir:guias": "node scripts/ingerir-guias.mjs",
     "seed:demo": "node scripts/seed-demo-staging.mjs",
+    "supabase:reset:e2e": "node scripts/e2e-supabase-reset.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "guard": "node scripts/repo-guard.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm guard"

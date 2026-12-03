@@ -1,4 +1,5 @@
 // valida 0104 (avaliação geral da trilha de especialista) contra o stack
+// LEGADO/manual: fora do fluxo e2e aprovado e fora da guarda de alvo; não usar para e2e nem contra o stack realiza.vc.
 // local (kong :54321) com logins GoTrue reais + service key — mesmo pipeline
 // da app (RLS + claims de verdade). Só roda no stack local.
 // uso: node scripts/_valida_0104_rest.mjs
