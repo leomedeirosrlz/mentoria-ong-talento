@@ -45,6 +45,9 @@ export function creditosRegularizacao(estoque: EstoqueS0Campanha): CreditoCampan
 }
 
 export type MotivoHabitoNaoElegivel =
+  | "encontro_nao_realizado"
+  | "sem_registro_proprio"
+  | "regularizacao"
   | "fora_da_janela"
   | "agendamento_tardio"
   | "registro_antes_do_encontro"
@@ -62,6 +65,9 @@ function motivoInelegibilidade(
   evento: EventoHabitoCampanha,
   janela: JanelaCampanha
 ): MotivoHabitoNaoElegivel | null {
+  if (!evento.encontroRealizado) return "encontro_nao_realizado";
+  if (!evento.registroProprioElegivel) return "sem_registro_proprio";
+  if (evento.deRegularizacao) return "regularizacao";
   if (!dataDentroDaJanela(evento.realizadoEm, janela)) return "fora_da_janela";
   if (evento.agendadoEm.getTime() > evento.realizadoEm.getTime() - 24 * HORA_MS) {
     return "agendamento_tardio";
@@ -76,13 +82,15 @@ function motivoInelegibilidade(
 }
 
 /** Deriva o hábito repetível com caps determinísticos 1/dupla/dia,
- *  2/pessoa/semana e 4/campanha. Os limites de 24h são instantes; dia e
- *  semana são civis em America/Sao_Paulo. */
+ *  2/pessoa/semana e 4/campanha. O adaptador deve passar somente eventos de
+ *  uma única pessoa e preservar os timestamps originais: o recálculo usa a
+ *  ordem de realização para escolher as chaves elegíveis. Misturar pessoas na
+ *  mesma lista torna o cap semanal incorreto. */
 export function derivarCreditosHabito(
-  eventos: EventoHabitoCampanha[],
+  eventosDaPessoa: EventoHabitoCampanha[],
   janela: JanelaCampanha
 ): { creditos: CreditoCampanha[]; decisoes: DecisaoHabitoCampanha[] } {
-  const ordenados = [...eventos].sort((a, b) => {
+  const ordenados = [...eventosDaPessoa].sort((a, b) => {
     const porRealizacao = a.realizadoEm.getTime() - b.realizadoEm.getTime();
     if (porRealizacao !== 0) return porRealizacao;
     const porRegistro = a.registradoEm.getTime() - b.registradoEm.getTime();

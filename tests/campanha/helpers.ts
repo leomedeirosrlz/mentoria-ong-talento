@@ -14,6 +14,9 @@ export function habito(
   return {
     encontroId,
     duplaId,
+    encontroRealizado: true,
+    registroProprioElegivel: true,
+    deRegularizacao: false,
     realizadoEm,
     agendadoEm: new Date(realizadoEm.getTime() - 48 * 3_600_000),
     registradoEm: new Date(realizadoEm.getTime() + 2 * 3_600_000),

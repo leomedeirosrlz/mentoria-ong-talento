@@ -1,8 +1,7 @@
 import type {
   BaseAdultaCampanha,
-  EstoqueS0Campanha,
+  EstadoKitCompletoAdultoInput,
   FatosJovemCampanha,
-  TrilhaAdultaCampanha,
 } from "./types";
 import { textoFaltamRequisitos } from "./textos";
 
@@ -69,52 +68,46 @@ export function estadoKitPadraoAdulto(base: BaseAdultaCampanha): EstadoKitCampan
   return estadoKit("padrao", requisitosBase(base), "regra");
 }
 
-/** Kit completo binário. O caminho normal depende do papel; exceção auditada
- *  é a única rota automática para mentor sem dupla e, quando já concedida,
- *  prevalece como via manual para qualquer trilha. */
-export function estadoKitCompletoAdulto(input: {
-  trilha: TrilhaAdultaCampanha;
-  base: BaseAdultaCampanha;
-  estoque?: EstoqueS0Campanha;
-  gradeEspecialistaPreenchida?: boolean;
-  excecaoConcedida?: boolean;
-}): EstadoKitCampanha {
-  if (input.excecaoConcedida) {
-    return estadoKit(
-      "completo",
-      [
-        {
-          chave: "excecao:auditada",
-          titulo: "receber exceção auditada da coordenação",
-          cumprido: true,
-        },
-      ],
-      "excecao"
-    );
-  }
-
+/** Kit completo binário. A base obrigatória nunca é dispensada. A exceção
+ *  auditada só cumpre o requisito operacional alternativo — obrigatório para
+ *  mentor sem dupla e admitido em caso de justiça — sem apagar onboarding,
+ *  termo, perfil ou uma dívida operacional atual. */
+export function estadoKitCompletoAdulto(
+  input: EstadoKitCompletoAdultoInput
+): EstadoKitCampanha {
   const requisitos = requisitosBase(input.base);
+  const excecaoConcedida = input.excecaoConcedida === true;
+
   if (input.trilha === "mentor_com_dupla" || input.trilha === "hibrido_com_dupla") {
-    const estoque = input.estoque ?? { s0: 0, resolvidosAtual: 0, maiorResolvidos: 0 };
+    const estoqueZerado =
+      input.estoque.s0 >= 0 && input.estoque.resolvidosAtual >= input.estoque.s0;
+    const semDividaAtual = input.temDividaAtual === false;
     requisitos.push({
       chave: "estoque:zerado",
       titulo: "resolver as pendências da dupla",
-      cumprido: estoque.s0 >= 0 && estoque.resolvidosAtual >= estoque.s0,
+      cumprido: estoqueZerado || excecaoConcedida,
+    });
+    requisitos.push({
+      chave: "divida:sem_divida_atual",
+      titulo: "manter a operação sem dívidas novas",
+      cumprido: semDividaAtual,
     });
   } else if (input.trilha === "especialista") {
+    const gradePreenchida = input.gradeEspecialistaPreenchida === true;
     requisitos.push({
       chave: "papel:grade_especialista",
       titulo: "preencher a grade de atendimento",
-      cumprido: input.gradeEspecialistaPreenchida === true,
+      cumprido: gradePreenchida || excecaoConcedida,
     });
   } else {
     requisitos.push({
       chave: "excecao:auditada",
       titulo: "receber exceção auditada da coordenação",
-      cumprido: false,
+      cumprido: excecaoConcedida,
     });
   }
-  return estadoKit("completo", requisitos, "regra");
+
+  return estadoKit("completo", requisitos, excecaoConcedida ? "excecao" : "regra");
 }
 
 /** Kit de nível único do jovem. A autorização do responsável não aparece

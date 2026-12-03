@@ -141,6 +141,34 @@ describe("máquina pura de espera e contestação de 72h", () => {
     ).toBe(true);
   });
 
+  it("pós-fim sem snapshot congelado falha fechado, mesmo com requisito atual verdadeiro", () => {
+    const janela = { inicio: "2026-12-01", fim: "2026-12-10" };
+    const semSnapshot = input({
+      agora: dth("2026-12-12", "10:00"),
+      janela,
+      pendenteDesde: dth("2026-12-09", "10:00"),
+      requisitosCumpridos: true,
+    });
+    expect(planejarTravaKit(semSnapshot)).toMatchObject({
+      deveTravar: false,
+      motivo: "requisitos_pendentes",
+    });
+    expect(avaliarEsperaKit(semSnapshot).estado).toBe("pendente_requisitos");
+  });
+
+  it("regularização viva sem âncora é estado inválido e nunca travável", () => {
+    const semAncora = input({
+      pendenteDesde: null,
+      requisitosCumpridos: false,
+      agora: dth("2026-12-05", "10:00"),
+    });
+    expect(avaliarEsperaKit(semAncora).estado).toBe("estado_invalido");
+    expect(planejarTravaKit(semAncora)).toMatchObject({
+      deveTravar: false,
+      motivo: "estado_invalido",
+    });
+  });
+
   it("sem regularização viva o kit não passa por espera", () => {
     expect(
       planejarTravaKit(

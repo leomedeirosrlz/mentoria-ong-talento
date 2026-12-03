@@ -85,6 +85,45 @@ describe("hábito repetível", () => {
     expect(r.decisoes.find((d) => d.encontroId === "e5")?.motivo).toBe("cap_campanha");
   });
 
+  it("aceita as bordas exatas de 24h antes e 24h depois", () => {
+    const realizadoEm = dth("2026-12-02", "19:00");
+    const exato = habito("exato", "d1", "2026-12-02", {
+      realizadoEm,
+      agendadoEm: new Date(realizadoEm.getTime() - 24 * 3_600_000),
+      registradoEm: new Date(realizadoEm.getTime() + 24 * 3_600_000),
+    });
+    const r = derivarCreditosHabito([exato], JANELA);
+    expect(r.creditos.map((c) => c.chave)).toEqual(["habito:exato"]);
+  });
+
+  it("duas duplas distintas no mesmo dia não compartilham o cap diário, mas contam no cap semanal da pessoa", () => {
+    const r = derivarCreditosHabito(
+      [
+        habito("e1", "d1", "2026-12-01"),
+        habito("e2", "d2", "2026-12-01"),
+        habito("e3", "d1", "2026-12-02"),
+      ],
+      JANELA
+    );
+    expect(r.creditos.map((c) => c.chave)).toEqual(["habito:e1", "habito:e2"]);
+    expect(r.decisoes.find((d) => d.encontroId === "e3")?.motivo).toBe("cap_semana");
+  });
+
+  it("recusa evento não realizado, sem registro próprio ou coberto por regularização", () => {
+    const eventos = [
+      habito("nao-realizado", "d1", "2026-12-01", { encontroRealizado: false }),
+      habito("sem-registro", "d1", "2026-12-02", { registroProprioElegivel: false }),
+      habito("anistiado", "d1", "2026-12-03", { deRegularizacao: true }),
+    ];
+    const r = derivarCreditosHabito(eventos, JANELA);
+    expect(r.creditos).toEqual([]);
+    expect(r.decisoes.map((d) => d.motivo)).toEqual([
+      "encontro_nao_realizado",
+      "sem_registro_proprio",
+      "regularizacao",
+    ]);
+  });
+
   it("semana civil segue seg–dom em America/Sao_Paulo", () => {
     expect(semanaBoundsCampanha(dth("2026-12-06", "23:30"))).toEqual({
       seg: "2026-11-30",

@@ -46,9 +46,18 @@ export type EstoqueS0Campanha = {
   maiorResolvidos: number;
 };
 
+/** Evento da pessoa cuja trilha está sendo derivada. A lista enviada a
+ *  `derivarCreditosHabito` nunca pode misturar pessoas, porque o cap semanal
+ *  é por pessoa. */
 export type EventoHabitoCampanha = {
   encontroId: string;
   duplaId: string;
+  /** Fato já confirmado pelo adaptador: status realizado, não agendado/cancelado. */
+  encontroRealizado: boolean;
+  /** Existe registro próprio elegível, criado para esse encontro; não basta cobertura/visão agregada. */
+  registroProprioElegivel: boolean;
+  /** Evento coberto/criado por regularização nunca pontua hábito. */
+  deRegularizacao: boolean;
   /** Instante real do encontro. */
   realizadoEm: Date;
   /** Instante em que a linha do encontro foi agendada/criada. */
@@ -56,6 +65,27 @@ export type EventoHabitoCampanha = {
   /** Instante de criação do registro. */
   registradoEm: Date;
 };
+
+type EstadoKitCompletoAdultoInputBase = {
+  base: BaseAdultaCampanha;
+  gradeEspecialistaPreenchida?: boolean;
+  /** Exceção auditada já concedida pela coordenação; nunca dispensa base nem dívida atual. */
+  excecaoConcedida?: boolean;
+};
+
+/** Entrada do kit completo adulto. Para trilhas com dupla, `estoque` e
+ *  `temDividaAtual` são fatos obrigatórios: omitir dívida nunca pode ser
+ *  interpretado como ausência de dívida. */
+export type EstadoKitCompletoAdultoInput =
+  | (EstadoKitCompletoAdultoInputBase & {
+      trilha: "mentor_com_dupla" | "hibrido_com_dupla";
+      estoque: EstoqueS0Campanha;
+      /** Dívida operacional atual fora do S0 congelado, inclusive dívida nova pós-D0. */
+      temDividaAtual: boolean;
+    })
+  | (EstadoKitCompletoAdultoInputBase & {
+      trilha: "mentor_sem_dupla" | "especialista";
+    });
 
 export type FatosPapelCampanha = {
   disponibilidadePreenchida?: boolean;

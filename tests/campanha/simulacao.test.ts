@@ -32,7 +32,12 @@ describe("SC-003 · seis personas do advisor", () => {
     expect(pontos).toBe(140);
     expect(estadoKitPadraoAdulto(baseOk).completo).toBe(true);
     expect(
-      estadoKitCompletoAdulto({ trilha: "mentor_com_dupla", base: baseOk, estoque }).completo
+      estadoKitCompletoAdulto({
+        trilha: "mentor_com_dupla",
+        base: baseOk,
+        estoque,
+        temDividaAtual: false,
+      }).completo
     ).toBe(true);
   });
 

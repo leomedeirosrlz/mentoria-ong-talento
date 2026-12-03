@@ -66,6 +66,7 @@ describe("kits binários", () => {
       trilha: "mentor_com_dupla",
       base,
       estoque: { s0: 0, resolvidosAtual: 0, maiorResolvidos: 0 },
+      temDividaAtual: false,
     });
     expect(padrao.completo).toBe(false);
     expect(completo.completo).toBe(false);
@@ -101,6 +102,7 @@ describe("kits binários", () => {
         trilha: "hibrido_com_dupla",
         base: baseCompleta,
         estoque: { s0: 2, resolvidosAtual: 2, maiorResolvidos: 2 },
+        temDividaAtual: false,
         gradeEspecialistaPreenchida: false,
       }).completo
     ).toBe(true);
@@ -150,5 +152,78 @@ describe("trilha do jovem", () => {
     const kitCom = estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: false });
     expect(kitSem).toEqual(kitCom);
     expect(kitSem.completo).toBe(true);
+  });
+});
+
+describe("correções da revisão independente", () => {
+  it("exceção auditada não dispensa base obrigatória", () => {
+    const kit = estadoKitCompletoAdulto({
+      trilha: "mentor_sem_dupla",
+      base: { acessoOnboarding: true, termoAssinado: false, perfilCompleto: true },
+      excecaoConcedida: true,
+    });
+    expect(kit.completo).toBe(false);
+    expect(kit.textoAcessivel).toBe("Falta 1 requisito: assinar o termo");
+  });
+
+  it("exceção de justiça cumpre o requisito operacional, mas nunca a base", () => {
+    const entrada = {
+      trilha: "mentor_com_dupla" as const,
+      estoque: { s0: 2, resolvidosAtual: 0, maiorResolvidos: 0 },
+      temDividaAtual: false,
+      excecaoConcedida: true,
+    };
+    const operacionalCoberto = estadoKitCompletoAdulto({ ...entrada, base: baseCompleta });
+    expect(operacionalCoberto.completo).toBe(true);
+    expect(operacionalCoberto.via).toBe("excecao");
+
+    const semTermo = estadoKitCompletoAdulto({
+      ...entrada,
+      base: { acessoOnboarding: true, termoAssinado: false, perfilCompleto: true },
+    });
+    expect(semTermo.completo).toBe(false);
+    expect(semTermo.textoAcessivel).toBe("Falta 1 requisito: assinar o termo");
+
+    const comDividaAtual = estadoKitCompletoAdulto({
+      ...entrada,
+      base: baseCompleta,
+      temDividaAtual: true,
+    });
+    expect(comDividaAtual.completo).toBe(false);
+    expect(
+      comDividaAtual.requisitos.find((r) => r.chave === "divida:sem_divida_atual")?.cumprido
+    ).toBe(false);
+  });
+
+  it("S0=0 com dívida pós-D0 não completa kit", () => {
+    const kit = estadoKitCompletoAdulto({
+      trilha: "mentor_com_dupla",
+      base: baseCompleta,
+      estoque: { s0: 0, resolvidosAtual: 0, maiorResolvidos: 0 },
+      temDividaAtual: true,
+    });
+    expect(kit.completo).toBe(false);
+    expect(kit.requisitos.find((r) => r.chave === "divida:sem_divida_atual")?.cumprido).toBe(false);
+  });
+
+  it("S0 totalmente resolvido com dívida nova não completa kit", () => {
+    const kit = estadoKitCompletoAdulto({
+      trilha: "mentor_com_dupla",
+      base: baseCompleta,
+      estoque: { s0: 3, resolvidosAtual: 3, maiorResolvidos: 3 },
+      temDividaAtual: true,
+    });
+    expect(kit.completo).toBe(false);
+  });
+
+  it("sem dívida nova e estoque zerado o kit completa pela regra", () => {
+    const kit = estadoKitCompletoAdulto({
+      trilha: "mentor_com_dupla",
+      base: baseCompleta,
+      estoque: { s0: 3, resolvidosAtual: 3, maiorResolvidos: 3 },
+      temDividaAtual: false,
+    });
+    expect(kit.completo).toBe(true);
+    expect(kit.via).toBe("regra");
   });
 });

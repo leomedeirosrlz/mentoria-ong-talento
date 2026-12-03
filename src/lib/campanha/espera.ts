@@ -6,6 +6,7 @@ export const HORAS_ESPERA_KIT = 72;
 
 export type EstadoEsperaKit =
   | "travado"
+  | "estado_invalido"
   | "pendente_requisitos"
   | "em_revisao"
   | "em_espera"
@@ -28,11 +29,14 @@ function ancoraEfetiva(input: EstadoEsperaCampanhaInput): Date | null {
   return input.temRegularizacaoViva ? input.pendenteDesde ?? null : null;
 }
 
+function regularizacaoSemAncora(input: EstadoEsperaCampanhaInput): boolean {
+  return input.temRegularizacaoViva && !input.pendenteDesde;
+}
+
 function requisitosParaConsolidacao(input: EstadoEsperaCampanhaInput): boolean {
   const depoisDoFim = dataSp(input.agora) > input.janela.fim;
-  return depoisDoFim
-    ? input.requisitosCumpridosNoFim ?? input.requisitosCumpridos
-    : input.requisitosCumpridos;
+  if (!depoisDoFim) return input.requisitosCumpridos;
+  return input.requisitosCumpridosNoFim === true;
 }
 
 /** Estado visível da espera. Antes dos requisitos não há copy de espera nem
@@ -48,6 +52,15 @@ export function avaliarEsperaKit(input: EstadoEsperaCampanhaInput): AvaliacaoEsp
       estado: "travado",
       copy: null,
       prazoContestacao: prazo,
+      contestacaoPendente: pendente,
+      requisitosAplicaveis,
+    };
+  }
+  if (regularizacaoSemAncora(input)) {
+    return {
+      estado: "estado_invalido",
+      copy: null,
+      prazoContestacao: null,
       contestacaoPendente: pendente,
       requisitosAplicaveis,
     };
@@ -117,6 +130,7 @@ export function planejarTravaKit(input: EstadoEsperaCampanhaInput): {
     | "ja_travado"
     | "requisitos_pendentes"
     | "contestacao_pendente"
+    | "estado_invalido"
     | "aguardando_72h"
     | "prazo_atingido"
     | "sem_espera";
@@ -126,6 +140,9 @@ export function planejarTravaKit(input: EstadoEsperaCampanhaInput): {
   const prazo = ancora ? adicionarHoras(ancora, HORAS_ESPERA_KIT) : null;
   if (input.kitCompletoEm) {
     return { deveTravar: false, motivo: "ja_travado", prazoContestacao: prazo };
+  }
+  if (regularizacaoSemAncora(input)) {
+    return { deveTravar: false, motivo: "estado_invalido", prazoContestacao: null };
   }
   if (!requisitosParaConsolidacao(input)) {
     return { deveTravar: false, motivo: "requisitos_pendentes", prazoContestacao: prazo };
