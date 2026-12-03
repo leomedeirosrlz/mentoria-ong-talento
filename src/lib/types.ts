@@ -484,6 +484,15 @@ export type RegistroAnexo = {
   autor?: { nome: string; nome_social?: string | null } | null;
 };
 
+/** Recorte mínimo da regularização de período (031) necessário ao overlay
+ *  puro: os números copiados do snapshot D0 e a marca de anulação. Texto,
+ *  métricas declaradas e auditoria ficam na estrutura própria da campanha —
+ *  nunca viram encontro, registro nem cobertura. */
+export type DuplaRegularizacao = {
+  numeros: number[];
+  anulada_em?: string | null;
+};
+
 export type Encontro = {
   id: string;
   dupla_id: string;
@@ -510,6 +519,9 @@ export type Encontro = {
    *  da dupla. Cada mudança de data_hora vira uma linha; o agendamento
    *  inicial não entra. */
   remarcacoes?: EncontroRemarcacao[];
+  /** Overlay puro da regularização (031): o enriquecedor da dupla marca a
+   *  row quando o número está coberto. Nunca significa sessão realizada. */
+  regularizado?: boolean;
 };
 
 /** Linha de `encontro_remarcacoes` (REALIZA-341, migration 0153) — uma
@@ -797,6 +809,10 @@ export type Dupla = {
   /** Ajustes de guia por encontro (0220) — jovem fora da policy nesta
    *  fatia, então o embed não chega a ele. */
   guia_ajustes?: EncontroGuiaAjuste[];
+  /** Regularização viva/anulada da campanha (031) já recortada pra esta
+   *  dupla. O overlay lê só os números e `anulada_em`; a persistência e o
+   *  snapshot D0 ficam na frente de dados da campanha. */
+  regularizacao?: DuplaRegularizacao | null;
 };
 
 /** Versão enxuta de Dupla — só os ids de vínculo + turma (a filiação da
