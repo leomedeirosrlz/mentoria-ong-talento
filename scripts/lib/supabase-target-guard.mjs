@@ -93,8 +93,7 @@ export function inspectSeedTarget(rawUrl, { configPath = defaultConfigPath(), en
   if (host === `${PROD_REF}.supabase.co` || rawUrl.includes(PROD_REF)) {
     return fail("production", "E2E_SUPABASE_URL aponta para produção");
   }
-  const canonicalBase = url.protocol === "https:" && !url.username && !url.password && (url.pathname === "/" || url.pathname === "") && !url.search && !url.hash;
-  if (host === `${STAGING_REF}.supabase.co` && canonicalBase) return pass("staging");
+  if (url.href === `https://${STAGING_REF}.supabase.co/`) return pass("staging");
   if (!isLocalUrl(url)) {
     return fail("unknown-remote", "host remoto não reconhecido; só a URL canônica do staging aprovado ou localhost efêmero podem receber seed");
   }
@@ -110,10 +109,10 @@ export function inspectSeedTarget(rawUrl, { configPath = defaultConfigPath(), en
   if (port !== config.ports.api) {
     return fail("port-mismatch", `URL local usa porta ${port}, mas o projeto ${config.projectId} expõe ${config.ports.api}; seed recusado`);
   }
-  if (ciRunner(env)) return pass("ci-ephemeral", { projectId: config.projectId, port });
   if (config.projectId === PERSISTENT_PROJECT_ID) {
     return fail("persistent-local", "config aponta para o stack persistente realiza.vc; seed recusado sem ALLOW_REALIZA_VC_RESET=1");
   }
+  if (ciRunner(env)) return pass("ci-ephemeral", { projectId: config.projectId, port });
   return pass("local-ephemeral", { projectId: config.projectId, port });
 }
 
@@ -129,13 +128,13 @@ export function inspectResetConfig({ configPath = defaultConfigPath(), env = pro
   if (!config.ports.api || !config.ports.db) return fail("ambiguous-config", "supabase/config.toml sem portas [api]/[db]; reset recusado");
   if (config.projectId === PERSISTENT_PROJECT_ID) {
     if (persistentOverride(env)) return pass("persistent-override", { projectId: config.projectId });
-    if (ciRunner(env)) return pass("ci-ephemeral", { projectId: config.projectId, apiPort: config.ports.api, dbPort: config.ports.db });
     return fail("persistent-local", "config aponta para o stack persistente realiza.vc; reset recusado sem ALLOW_REALIZA_VC_RESET=1");
   }
   if (config.ports.api === PERSISTENT_API_PORT || config.ports.db === PERSISTENT_DB_PORT || config.ports.analytics === PERSISTENT_ANALYTICS_PORT) {
     return fail("persistent-ports", "projeto efêmero não pode reutilizar as portas do stack persistente realiza.vc");
   }
-  return pass("local-ephemeral", { projectId: config.projectId, apiPort: config.ports.api, dbPort: config.ports.db });
+  const detail = { projectId: config.projectId, apiPort: config.ports.api, dbPort: config.ports.db };
+  return ciRunner(env) ? pass("ci-ephemeral", detail) : pass("local-ephemeral", detail);
 }
 
 export function assertSafeResetConfig(options = {}) {

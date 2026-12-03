@@ -17,9 +17,16 @@ function configPath(projectId: string | null, api = 55321, db = 55322, analytics
 }
 
 describe("supabase target guard", () => {
-  it("aceita o staging remoto aprovado", () => {
-    const r = inspectSeedTarget("https://onkosatlcvircdrfgyzq.supabase.co", { env: {} as never });
-    expect(r).toMatchObject({ ok: true, kind: "staging" });
+  it("aceita a URL canônica de staging com ou sem barra final", () => {
+    for (const rawUrl of ["https://onkosatlcvircdrfgyzq.supabase.co", "https://onkosatlcvircdrfgyzq.supabase.co/"]) {
+      const r = inspectSeedTarget(rawUrl, { env: {} as never });
+      expect(r).toMatchObject({ ok: true, kind: "staging" });
+    }
+  });
+
+  it("recusa staging com porta explícita não default", () => {
+    const r = inspectSeedTarget("https://onkosatlcvircdrfgyzq.supabase.co:444", { env: {} as never });
+    expect(r).toMatchObject({ ok: false, kind: "unknown-remote" });
   });
 
   it("recusa host arbitrário com o ref de staging em path ou query", () => {
@@ -72,13 +79,21 @@ describe("supabase target guard", () => {
     expect(r).toMatchObject({ ok: true, kind: "persistent-override" });
   });
 
-  it("aceita localhost em runner CI quando a porta bate com a config, mesmo se o project_id ainda for realiza.vc", () => {
+  it("recusa seed do projeto persistente em CI ou GitHub Actions", () => {
     const file = configPath("realiza.vc", 54321);
-    const r = inspectSeedTarget("http://127.0.0.1:54321", {
+    for (const env of [{ CI: "true" }, { GITHUB_ACTIONS: "true" }]) {
+      const r = inspectSeedTarget("http://127.0.0.1:54321", { configPath: file, env: env as never });
+      expect(r).toMatchObject({ ok: false, kind: "persistent-local" });
+    }
+  });
+
+  it("aceita seed efêmero coerente em CI", () => {
+    const file = configPath("realiza-e2e", 55321);
+    const r = inspectSeedTarget("http://127.0.0.1:55321", {
       configPath: file,
       env: { CI: "true" } as never,
     });
-    expect(r).toMatchObject({ ok: true, kind: "ci-ephemeral", projectId: "realiza.vc" });
+    expect(r).toMatchObject({ ok: true, kind: "ci-ephemeral", projectId: "realiza-e2e" });
   });
 
   it("mantém recusa em CI quando a porta local não bate com a config", () => {
@@ -113,10 +128,18 @@ describe("supabase target guard", () => {
     expect(r).toMatchObject({ ok: false, kind: "persistent-local" });
   });
 
-  it("aceita reset em runner CI com project_id persistente porque o runner é descartável", () => {
+  it("recusa reset do projeto persistente em CI ou GitHub Actions", () => {
     const file = configPath("realiza.vc", 54321, 54322);
+    for (const env of [{ CI: "true" }, { GITHUB_ACTIONS: "true" }]) {
+      const r = inspectResetConfig({ configPath: file, env: env as never });
+      expect(r).toMatchObject({ ok: false, kind: "persistent-local" });
+    }
+  });
+
+  it("aceita reset efêmero coerente em CI", () => {
+    const file = configPath("realiza-e2e", 55321, 55322);
     const r = inspectResetConfig({ configPath: file, env: { CI: "true" } as never });
-    expect(r).toMatchObject({ ok: true, kind: "ci-ephemeral", projectId: "realiza.vc" });
+    expect(r).toMatchObject({ ok: true, kind: "ci-ephemeral", projectId: "realiza-e2e" });
   });
 
   it("recusa projeto efêmero colado nas portas persistentes", () => {
