@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { demoAtivo, demoRole } from "./demo/mode";
 import { demoAssinaturaPorToken } from "./demo/queries";
 import { getAssinaturasPessoa } from "./queries-assinaturas";
+import { garantirDocumentosDoRequest } from "./documentos-devidos";
 import {
   faltantesDocumento,
   TEMPLATES_POR_TIPO,
@@ -697,24 +698,12 @@ export async function subirContraAssinatura(formData: FormData) {
  *  ou revogado pela coordenação — todos os documentos devidos do papel da
  *  pessoa logada (termo-voluntario pra staff voluntária; o pool do
  *  mentorado pra jovem com ficha, + autorizacao-responsavel pra menor).
- *  A RPC é idempotente e self-scoped, então rodar a cada mount do shell
- *  é barato e cobre o 1º login e a conta antiga com documento novo —
- *  emito no mesmo request que lê a pendência, o banner e o wizard já
- *  sobem com o documento. Erro fica no log, nunca no caminho do login. */
+ *  A RPC é idempotente e self-scoped. O núcleo cacheado por request mora em
+ *  documentos-devidos porque layout e página renderizam em paralelo: a
+ *  pendência só pode ser lida depois da mesma garantia terminar. Erro fica
+ *  no log, nunca no caminho do login. */
 export async function garantirDocumentosDevidos() {
-  if (await demoAtivo()) return { ok: true };
-  try {
-    const supabase = await createClient();
-    const { error } = await supabase.rpc("garantir_documentos_devidos");
-    if (error) {
-      console.error("garantirDocumentosDevidos:", error);
-      return { error: "Não foi possível garantir os documentos." };
-    }
-    return { ok: true };
-  } catch (e) {
-    console.error("garantirDocumentosDevidos:", e);
-    return { error: "Não foi possível garantir os documentos." };
-  }
+  return garantirDocumentosDoRequest();
 }
 
 // ---------- signatário logado (termo do voluntário) ----------

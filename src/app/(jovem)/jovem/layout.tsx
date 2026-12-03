@@ -8,7 +8,7 @@ import { papeisDe } from "@/lib/demo/queries";
 import { demoRole } from "@/lib/demo/mode";
 import { getMe, getNotificacoes } from "@/lib/queries";
 import { getJovemAssinaturas, getJovemPerfil } from "@/lib/queries-jovem";
-import { garantirDocumentosDevidos } from "@/lib/actions-assinaturas";
+import { garantirDocumentosDoRequest } from "@/lib/documentos-devidos";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { gravatarUrlSeExiste } from "@/lib/gravatar";
 import { providerConfigurado } from "@/lib/ia/provider";
@@ -90,10 +90,11 @@ export default async function JovemLayout({
   if (me.role !== "mentorado") redirect("/");
 
   // auto-cura do login (0206): termo de participação (+ autorização do
-  // responsável pra menor) saem emitidos antes dos reads — o wizard ganha
-  // o passo do termo no 1º login e a home já mostra os documentos
-  // pendentes. Idempotente e self-scoped; erro não derruba o acesso.
-  await garantirDocumentosDevidos();
+  // responsável pra menor) entram na garantia cacheada da request. As
+  // leituras de pendência esperam essa mesma promise — sem isso a página,
+  // renderizada em paralelo, podia memoizar a resposta anterior à RPC.
+  // Idempotente e self-scoped; erro não derruba o acesso.
+  await garantirDocumentosDoRequest();
 
   // mesma montagem do (app)/layout: mapa papel→primeiro nome + dock no header
   // mobile do shell + pill flutuante do desktop
@@ -128,8 +129,9 @@ export default async function JovemLayout({
     // a ficha do jovem preenche a grade e o contato do wizard — null = a
     // coordenação ainda não vinculou o cadastro (os passos mostram o
     // estado honesto em vez de quebrar). O termo de participação só vira
-    // passo quando a coordenação emitiu e segue pendente (sem row o wizard
-    // fica em 3 passos, como no staff sem voluntariado)
+    // passo quando há pendência emitida — pela autoemissão do login ou pela
+    // coordenação (sem row o wizard fica em 3 passos, como no staff sem
+    // voluntariado)
     const [perfil, assinaturas] = await Promise.all([
       getJovemPerfil(),
       getJovemAssinaturas(),

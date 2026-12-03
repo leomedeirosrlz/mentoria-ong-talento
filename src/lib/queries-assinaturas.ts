@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { demoRole, demoTermoSimulado } from "./demo/mode";
+import { garantirDocumentosDoRequest } from "./documentos-devidos";
 import { getMe } from "./queries";
 import {
   demoAssinatura,
@@ -46,6 +47,10 @@ export const getMinhaAssinaturaTermo = cache(async (): Promise<Assinatura | null
   // pro shell; reusar poupa a RPC my_profile_id que resolvia o mesmo id
   const me = await getMe();
   if (!me) return null;
+  // quem não é voluntário não deve o termo — não dispara a RPC à toa. Para
+  // voluntário a leitura espera a autoemissão da request: página e layout
+  // renderizam em paralelo e o React.cache reutiliza promises já iniciadas
+  if (me.voluntario !== false) await garantirDocumentosDoRequest();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("assinaturas")

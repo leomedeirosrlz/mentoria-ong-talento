@@ -19,6 +19,7 @@ import {
 } from "./demo/queries";
 import { demoJovemJornada } from "./demo/forms-data";
 import type { JovemJornadaDados } from "./jornada";
+import { garantirDocumentosDoRequest } from "./documentos-devidos";
 import { pedidoEmAberto } from "./jovem-especialista";
 import {
   getPropostasMap,
@@ -219,6 +220,10 @@ export const getJovemAssinaturas = cache(
     const demo = await demoRole();
     if (demo)
       return demoJovemAssinaturas(demo, await demoTermoSimulado());
+    // a página e o layout renderizam em paralelo — sem esta dependência a
+    // primeira query podia ficar memoizada antes da autoemissão e esconder
+    // o termo do wizard no 1º login
+    await garantirDocumentosDoRequest();
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("jovem_assinaturas")
