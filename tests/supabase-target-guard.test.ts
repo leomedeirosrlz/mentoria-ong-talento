@@ -56,6 +56,24 @@ describe("supabase target guard", () => {
     expect(r).toMatchObject({ ok: true, kind: "persistent-override" });
   });
 
+  it("aceita localhost em runner CI quando a porta bate com a config, mesmo se o project_id ainda for realiza.vc", () => {
+    const file = configPath("realiza.vc", 54321);
+    const r = inspectSeedTarget("http://127.0.0.1:54321", {
+      configPath: file,
+      env: { CI: "true" } as never,
+    });
+    expect(r).toMatchObject({ ok: true, kind: "ci-ephemeral", projectId: "realiza.vc" });
+  });
+
+  it("mantém recusa em CI quando a porta local não bate com a config", () => {
+    const file = configPath("realiza-e2e", 55321);
+    const r = inspectSeedTarget("http://127.0.0.1:54321", {
+      configPath: file,
+      env: { CI: "true" } as never,
+    });
+    expect(r).toMatchObject({ ok: false, kind: "port-mismatch" });
+  });
+
   it("recusa host remoto desconhecido em vez de adivinhar", () => {
     const r = inspectSeedTarget("https://abcdefgh.supabase.co", { env: {} as never });
     expect(r).toMatchObject({ ok: false, kind: "unknown-remote" });
@@ -77,6 +95,12 @@ describe("supabase target guard", () => {
     const file = configPath("realiza.vc", 54321, 54322);
     const r = inspectResetConfig({ configPath: file, env: {} as never });
     expect(r).toMatchObject({ ok: false, kind: "persistent-local" });
+  });
+
+  it("aceita reset em runner CI com project_id persistente porque o runner é descartável", () => {
+    const file = configPath("realiza.vc", 54321, 54322);
+    const r = inspectResetConfig({ configPath: file, env: { CI: "true" } as never });
+    expect(r).toMatchObject({ ok: true, kind: "ci-ephemeral", projectId: "realiza.vc" });
   });
 
   it("recusa projeto efêmero colado nas portas persistentes", () => {
