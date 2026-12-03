@@ -37,11 +37,40 @@ const scrubUrl = (url: string) =>
     .replace(BEARER_PATH, "$1[redacted]")
     .replace(SECRET_PARAM, "$1$2=[redacted]");
 
+// O ConsoleIntegration do Sentry guarda valores em estruturas aninhadas —
+// notadamente breadcrumb.data.arguments[]. O scrub percorre arrays/objetos
+// simples em profundidade limitada, mutando o evento JSON-like já montado pelo
+// SDK; ciclos são ignorados porque não serializam no envelope.
+const scrubNestedValue = (
+  value: unknown,
+  depth = 0,
+  seen = new WeakSet<object>()
+): unknown => {
+  if (typeof value === "string") return scrubUrl(value);
+  if (depth >= 8 || value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      value[index] = scrubNestedValue(value[index], depth + 1, seen);
+    }
+    return value;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    record[key] = scrubNestedValue(record[key], depth + 1, seen);
+  }
+  return value;
+};
+
 const normalizeEnvironment = (value: string | undefined) => {
   const env = value?.trim();
   if (!env) return null;
   if (env === "development") return "local";
   if (env === "test") return "ci";
+  // deploy.yml passa github.ref_name para o build self-host; main é produção
+  // real, não um ambiente solto chamado "main".
+  if (env === "main") return "production";
   return env;
 };
 
@@ -69,7 +98,7 @@ export function resolveSentryDeployTarget({
   vercelEnv?: string;
 }): string {
   if (vercelEnv?.trim()) return "vercel";
-  if (appEnv?.trim() === "self-host" || appEnv?.trim() === "production" || appEnv?.trim() === "staging") return "self-host";
+  if (["self-host", "production", "staging", "main"].includes(appEnv?.trim() ?? "")) return "self-host";
   return "local";
 }
 
@@ -118,10 +147,7 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
     }
     if (!crumb.data) continue;
     for (const key of Object.keys(crumb.data)) {
-      const value = crumb.data[key];
-      if (typeof value === "string") {
-        crumb.data[key] = scrubUrl(value);
-      }
+      crumb.data[key] = scrubNestedValue(crumb.data[key]);
     }
   }
   // mesmo eco de input inválido nas mensagens de exceção

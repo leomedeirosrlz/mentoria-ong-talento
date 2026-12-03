@@ -129,6 +129,32 @@ describe("scrubSentryEvent", () => {
     );
   });
 
+  it("redacta arrays e objetos aninhados em breadcrumb.data.arguments", () => {
+    const e = scrubSentryEvent({
+      breadcrumbs: [
+        {
+          message: "console error",
+          data: {
+            arguments: [
+              "erro em /f/tokenarray",
+              "callback #access_token=segredo",
+              { nested: ["/t/outrotoken", "React #418"] },
+            ],
+            untouched: 42,
+          },
+        },
+      ],
+    });
+    const data = e.breadcrumbs?.[0].data as {
+      arguments: [string, string, { nested: string[] }];
+      untouched: number;
+    };
+    expect(data.arguments[0]).toBe("erro em /f/[redacted]");
+    expect(data.arguments[1]).toBe("callback ");
+    expect(data.arguments[2].nested).toEqual(["/t/[redacted]", "React #418"]);
+    expect(data.untouched).toBe(42);
+  });
+
   it("remove fragmento credencial mesmo quando ele aparece sem URL", () => {
     const e = scrubSentryEvent({
       message: "callback #access_token=eyJ.aa&refresh_token=bb",
@@ -173,7 +199,11 @@ describe("ambiente do Sentry", () => {
     ).toBe("production");
     expect(resolveSentryEnvironment({ vercelEnv: "preview" })).toBe("preview");
     expect(resolveSentryEnvironment({ appEnv: "self-host" })).toBe("production");
+    expect(resolveSentryEnvironment({ appEnv: "main" })).toBe("production");
+    expect(resolveSentryEnvironment({ appEnv: "staging" })).toBe("staging");
     expect(resolveSentryDeployTarget({ appEnv: "self-host" })).toBe("self-host");
+    expect(resolveSentryDeployTarget({ appEnv: "main" })).toBe("self-host");
+    expect(resolveSentryDeployTarget({ appEnv: "staging" })).toBe("self-host");
     expect(resolveSentryDeployTarget({ vercelEnv: "production" })).toBe("vercel");
   });
 
