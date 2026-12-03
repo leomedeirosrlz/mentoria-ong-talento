@@ -129,6 +129,15 @@ describe("scrubSentryEvent", () => {
     );
   });
 
+  it("remove fragmento credencial mesmo quando ele aparece sem URL", () => {
+    const e = scrubSentryEvent({
+      message: "callback #access_token=eyJ.aa&refresh_token=bb",
+      breadcrumbs: [{ message: "hash #refresh_token=segredo", data: {} }],
+    });
+    expect(e.message).toBe("callback ");
+    expect(e.breadcrumbs?.[0].message).toBe("hash ");
+  });
+
   it("redacta args[] da URL de React error sem apagar #NNN", () => {
     const e = scrubSentryEvent({
       exception: {

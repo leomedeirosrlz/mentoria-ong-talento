@@ -25,8 +25,8 @@ const sentryDeployTarget = resolveSentryDeployTarget({
 Sentry.init({
   dsn: "https://f281267762c5b87ff76232766db6ff08@o4512297444048896.ingest.us.sentry.io/4512297493200896",
 
-  // NEXT_PUBLIC_APP_ENV (self-host) ou NEXT_PUBLIC_VERCEL_ENV (Vercel) é
-  // injetada no bundle do browser; sem elas o fallback é self-host, não production.
+  // NEXT_PUBLIC_VERCEL_ENV ganha quando existe; NEXT_PUBLIC_APP_ENV é o
+  // override operacional do self-host. Sem env explícita o fallback é local.
   environment: sentryEnvironment,
   enabled: isSentryEnabled({
     environment: sentryEnvironment,

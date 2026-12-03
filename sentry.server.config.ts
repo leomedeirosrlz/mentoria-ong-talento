@@ -25,8 +25,8 @@ const sentryDeployTarget = resolveSentryDeployTarget({
 Sentry.init({
   dsn: "https://f281267762c5b87ff76232766db6ff08@o4512297444048896.ingest.us.sentry.io/4512297493200896",
 
-  // APP_ENV/VERCEL_ENV são decisão operacional explícita; NODE_ENV sozinho
-  // só distingue dev/test e nunca promove um build production a production.
+  // VERCEL_ENV ganha quando existe; APP_ENV é override operacional do
+  // self-host. Sem env explícita o fallback é local, nunca production.
   environment: sentryEnvironment,
   enabled: isSentryEnabled({
     environment: sentryEnvironment,

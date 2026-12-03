@@ -15,17 +15,22 @@ const BEARER_PATH =
   /(\/(?:f|t|assinar|avaliar|resumo|api\/assinar-token)\/)[^/?#&\s'"]+/g;
 
 const SECRET_PARAM =
-  /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description|args\[\]|args%5B%5D)=[^&#\s]*/g;
+  /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description|args\[\]|args%5B%5D)=[^&#\s]*/gi;
 
 // Fragmento de URL nunca é necessário pra debugar, mas o '#' também aparece
-// em texto que não é URL — notadamente "Minified React error #NNN". A régua
-// remove o fragmento só quando o token antes dele parece URL/path; assim o
-// número do erro React sobrevive e tokens de magic link continuam fora do evento.
+// em texto que não é URL — notadamente "Minified React error #NNN". Primeiro
+// cai fora qualquer fragmento abertamente credencial (mesmo sem URL em volta);
+// depois o fragmento genérico some só quando o token antes dele parece URL/path.
+const SENSITIVE_FRAGMENT =
+  /#(?=(?:access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description)=)[^\s"'<>]*/gi;
+
 const stripUrlFragments = (value: string) =>
-  value.replace(
-    /((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s"'<>]*?)#[^\s"'<>]*/gi,
-    "$1"
-  );
+  value
+    .replace(SENSITIVE_FRAGMENT, "")
+    .replace(
+      /((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s"'<>]*?)#[^\s"'<>]*/gi,
+      "$1"
+    );
 
 const scrubUrl = (url: string) =>
   stripUrlFragments(url)
