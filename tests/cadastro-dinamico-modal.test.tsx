@@ -6,7 +6,8 @@ import {
   CadastroDinamicoModal,
   type DadosIniciaisModalCadastro,
 } from "@/components/cadastro-dinamico-modal";
-import { HomeDestaquesCadastro } from "@/components/destaques";
+import { HomeDestaques, HomeDestaquesCadastro } from "@/components/destaques";
+import { filtrarResumoCadastroPorCampanha } from "@/components/destaques/home-destaques";
 import type { ResumoCadastroDinamico } from "@/lib/cadastro-lacunas";
 import { montarDestaques } from "@/lib/destaques";
 import type { Endereco } from "@/lib/types";
@@ -349,6 +350,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
         resumo={resumo}
         dadosIniciais={dadosJovem({
           disponibilidade: { celulas: [{ dia: "qua", periodo: "tarde" }] },
+          escolaridade: "medio",
         })}
         perfilHref="/jovem/perfil"
       />
@@ -425,6 +427,188 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     // Reflete o endereço que já foi persistido antes do erro no WhatsApp
     expect(refreshMock).toHaveBeenCalledTimes(1);
   });
+
+  it("P1#2: submit parcial deixando WhatsApp/bio vazios salva sem chamar confirmarMeuCadastro", async () => {
+    const onOpenChange = vi.fn();
+    const resumo: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "whatsapp", rotulo: "WhatsApp", prioritaria: true },
+        { id: "bio", rotulo: "Sobre você", prioritaria: false },
+      ],
+      precisaConfirmar: true,
+      gruposParaConferir: ["endereco", "foto", "dados_pessoais"],
+    };
+
+    const m = montar(
+      <CadastroDinamicoModal
+        open
+        onOpenChange={onOpenChange}
+        resumo={resumo}
+        dadosIniciais={dadosAdulto({
+          endereco: ENDERECO_BR,
+          whatsapp: null,
+          bio: null,
+        })}
+        perfilHref="/perfil"
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    // Preenche apenas WhatsApp e deixa Bio vazia
+    act(() => {
+      digitar(
+        dialog.querySelector('input[name="cdm_whatsapp"]') as HTMLInputElement,
+        "11988887777"
+      );
+    });
+
+    act(() => submeter(dialog.querySelector("form") as HTMLFormElement));
+    await assentar();
+
+    expect(updateMeuPerfilMock).toHaveBeenCalledTimes(1);
+    expect(confirmarMeuCadastroMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Cadastro atualizado.");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("P1#2: submit adulto fechando todas as lacunas chama confirmarMeuCadastro", async () => {
+    const onOpenChange = vi.fn();
+    const resumo: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "whatsapp", rotulo: "WhatsApp", prioritaria: true },
+        { id: "bio", rotulo: "Sobre você", prioritaria: false },
+      ],
+      precisaConfirmar: true,
+      gruposParaConferir: ["endereco", "foto", "dados_pessoais"],
+    };
+
+    const m = montar(
+      <CadastroDinamicoModal
+        open
+        onOpenChange={onOpenChange}
+        resumo={resumo}
+        dadosIniciais={dadosAdulto({
+          endereco: ENDERECO_BR,
+          whatsapp: null,
+          bio: null,
+        })}
+        perfilHref="/perfil"
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    act(() => {
+      digitar(
+        dialog.querySelector('input[name="cdm_whatsapp"]') as HTMLInputElement,
+        "11988887777"
+      );
+      digitar(
+        dialog.querySelector('textarea[name="cdm_bio"]') as HTMLTextAreaElement,
+        "Mentora voluntária desde 2025."
+      );
+    });
+
+    act(() => submeter(dialog.querySelector("form") as HTMLFormElement));
+    await assentar();
+
+    expect(updateMeuPerfilMock).toHaveBeenCalledTimes(1);
+    expect(confirmarMeuCadastroMock).toHaveBeenCalledTimes(1);
+    expect(toastSuccessMock).toHaveBeenCalledWith("Cadastro atualizado.");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("P1#2: submit jovem deixando escolaridade ou disponibilidade vazias salva sem chamar confirmarMeuCadastro", async () => {
+    const onOpenChange = vi.fn();
+    const resumo: ResumoCadastroDinamico = {
+      modo: "jovem",
+      lacunas: [
+        { id: "disponibilidade", rotulo: "Disponibilidade", prioritaria: true },
+        { id: "dados_pessoais", rotulo: "Ficha do programa", prioritaria: false },
+      ],
+      precisaConfirmar: true,
+      gruposParaConferir: ["endereco", "whatsapp", "foto", "bio"],
+    };
+
+    const m = montar(
+      <CadastroDinamicoModal
+        open
+        onOpenChange={onOpenChange}
+        resumo={resumo}
+        dadosIniciais={dadosJovem({
+          disponibilidade: null,
+          escolaridade: null,
+        })}
+        perfilHref="/jovem/perfil"
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    act(() => {
+      digitar(
+        dialog.querySelector('textarea[name="cdm_objetivos"]') as HTMLTextAreaElement,
+        "Entrar na universidade"
+      );
+      digitar(
+        dialog.querySelector('textarea[name="cdm_motivacao_jovem"]') as HTMLTextAreaElement,
+        "Aprender com meu mentor"
+      );
+    });
+
+    act(() => submeter(dialog.querySelector("form") as HTMLFormElement));
+    await assentar();
+
+    expect(salvarDisponibilidadeJovemMock).toHaveBeenCalledTimes(1);
+    expect(salvarFichaJovemMock).toHaveBeenCalledTimes(1);
+    expect(confirmarMeuCadastroMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Cadastro atualizado.");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("P1#2: submit de dados pessoais adulto sem consentimento LGPD ou preferência de par não confirma", async () => {
+    const onOpenChange = vi.fn();
+    const resumo: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "dados_pessoais", rotulo: "Dados pessoais", prioritaria: false },
+      ],
+      precisaConfirmar: true,
+      gruposParaConferir: ["endereco", "whatsapp", "foto", "bio"],
+    };
+
+    const m = montar(
+      <CadastroDinamicoModal
+        open
+        onOpenChange={onOpenChange}
+        resumo={resumo}
+        dadosIniciais={dadosAdulto({
+          endereco: ENDERECO_BR,
+          ehMentor: true,
+          prefGeneroPar: null,
+          consentLgpdEm: null,
+        })}
+        perfilHref="/perfil"
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    act(() => submeter(dialog.querySelector("form") as HTMLFormElement));
+    await assentar();
+
+    expect(updateMeuPerfilMock).toHaveBeenCalledTimes(1);
+    expect(confirmarMeuCadastroMock).not.toHaveBeenCalled();
+    expect(toastSuccessMock).toHaveBeenCalledWith("Cadastro atualizado.");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando completo", () => {
@@ -493,5 +677,175 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     expect(document.body.querySelector('[data-slot="dialog"]')).toBeNull();
     expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
     expect(m.alvo.textContent).toContain("Assine o termo de adesão");
+  });
+
+  it("P2#1: filtrarResumoCadastroPorCampanha remove disponibilidade de lacunas e conferência e zera precisaConfirmar quando não sobra grupo", () => {
+    const soDispConferir: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [],
+      precisaConfirmar: true,
+      gruposParaConferir: ["disponibilidade"],
+    };
+    expect(filtrarResumoCadastroPorCampanha(soDispConferir, true)).toEqual({
+      modo: "adulto",
+      lacunas: [],
+      precisaConfirmar: false,
+      gruposParaConferir: [],
+    });
+
+    const misto: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "endereco", rotulo: "Endereço", prioritaria: true },
+        { id: "disponibilidade", rotulo: "Disponibilidade", prioritaria: true },
+      ],
+      precisaConfirmar: true,
+      gruposParaConferir: ["disponibilidade", "whatsapp"],
+    };
+    expect(filtrarResumoCadastroPorCampanha(misto, true)).toEqual({
+      modo: "adulto",
+      lacunas: [{ id: "endereco", rotulo: "Endereço", prioritaria: true }],
+      precisaConfirmar: true,
+      gruposParaConferir: ["whatsapp"],
+    });
+    expect(filtrarResumoCadastroPorCampanha(misto, false)).toBe(misto);
+  });
+
+  it("P2#1: HomeDestaques com campanha absorvendo disponibilidade remove o editor de horários do modal quando há outras lacunas", () => {
+    const resumo: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "endereco", rotulo: "Endereço", prioritaria: true },
+        { id: "disponibilidade", rotulo: "Disponibilidade", prioritaria: true },
+      ],
+      precisaConfirmar: false,
+      gruposParaConferir: ["whatsapp", "foto", "bio", "dados_pessoais"],
+    };
+
+    const m = montar(
+      <HomeDestaques
+        superficie="equipe"
+        campanha={<div>Banner da campanha</div>}
+        campanhaMeta={{ ativa: true, absorveDisponibilidade: true }}
+        cadastroDinamico={resumo}
+        dadosCadastroDinamico={dadosAdulto({
+          endereco: null,
+          disponibilidade: null,
+        })}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const btnCard = m.alvo.querySelector(
+      'button[aria-label="Complete seu endereço: Preencher agora"]'
+    );
+    expect(btnCard).not.toBeNull();
+    act(() => clicar(btnCard!));
+
+    const dialog = document.body.querySelector('[data-slot="dialog-content"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain("Complete seu endereço");
+    expect(dialog?.querySelector('input[name="end_cep"]')).not.toBeNull();
+    expect(dialog?.querySelector('input[name="disponibilidade"]')).toBeNull();
+  });
+
+  it("P2#1: HomeDestaques não monta o modal quando disponibilidade era a única lacuna absorvida pela campanha", () => {
+    const resumoSoDisp: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "disponibilidade", rotulo: "Disponibilidade", prioritaria: true },
+      ],
+      precisaConfirmar: false,
+      gruposParaConferir: ["endereco", "whatsapp"],
+    };
+
+    const m = montar(
+      <HomeDestaques
+        superficie="equipe"
+        campanha={<div>Banner da campanha</div>}
+        campanhaMeta={{ ativa: true, absorveDisponibilidade: true }}
+        cadastroDinamico={resumoSoDisp}
+        dadosCadastroDinamico={dadosAdulto({
+          endereco: ENDERECO_BR,
+          disponibilidade: null,
+        })}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    expect(m.alvo.textContent).toContain("Banner da campanha");
+    expect(
+      m.alvo.querySelector('button[aria-label*="Conte quando você pode"]')
+    ).toBeNull();
+    expect(document.body.querySelector('[data-slot="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
+  });
+
+  it("P2#1: HomeDestaques em coordenação preserva disponibilidade no modal mesmo com campanhaMeta ativa", () => {
+    const resumo: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [
+        { id: "endereco", rotulo: "Endereço", prioritaria: true },
+        { id: "disponibilidade", rotulo: "Disponibilidade", prioritaria: true },
+      ],
+      precisaConfirmar: false,
+      gruposParaConferir: ["whatsapp"],
+    };
+
+    const m = montar(
+      <HomeDestaques
+        superficie="coordenacao"
+        campanhaMeta={{ ativa: true, absorveDisponibilidade: true }}
+        cadastroDinamico={resumo}
+        dadosCadastroDinamico={dadosAdulto({
+          endereco: null,
+          disponibilidade: null,
+        })}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const btnCard = m.alvo.querySelector(
+      'button[aria-label="Complete seu cadastro: Completar agora"]'
+    );
+    expect(btnCard).not.toBeNull();
+    act(() => clicar(btnCard!));
+
+    const dialog = document.body.querySelector('[data-slot="dialog-content"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.querySelector('input[name="end_cep"]')).not.toBeNull();
+    expect(dialog?.querySelector('input[name="disponibilidade"]')).not.toBeNull();
+  });
+
+  it("P2#1: HomeDestaquesCadastro respeita guarda defensiva campanhaAbsorveDisponibilidade na superfície jovem", () => {
+    const resumoSoDisp: ResumoCadastroDinamico = {
+      modo: "jovem",
+      lacunas: [
+        { id: "disponibilidade", rotulo: "Disponibilidade", prioritaria: true },
+      ],
+      precisaConfirmar: false,
+      gruposParaConferir: ["endereco", "whatsapp"],
+    };
+    const { itens } = montarDestaques({
+      superficie: "jovem",
+      termoPendente: true,
+      campanha: { ativa: true, absorveDisponibilidade: true },
+      cadastroDinamico: resumoSoDisp,
+    });
+
+    const m = montar(
+      <HomeDestaquesCadastro
+        itens={itens}
+        superficie="jovem"
+        cadastroDinamico={resumoSoDisp}
+        dadosCadastroDinamico={dadosJovem({ disponibilidade: null })}
+        campanhaAbsorveDisponibilidade
+        perfilHref="/jovem/perfil"
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    expect(document.body.querySelector('[data-slot="dialog"]')).toBeNull();
+    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
   });
 });

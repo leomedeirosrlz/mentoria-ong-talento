@@ -34,9 +34,13 @@ import {
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { PedirAjudaLinha } from "@/components/jovem-pedir-ajuda";
 import { BannerCarousel, HomeDestaquesCadastro } from "@/components/destaques";
+import { filtrarResumoCadastroPorCampanha } from "@/components/destaques/home-destaques";
 import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
 import { calcularResumoCadastroJovem } from "@/lib/cadastro-lacunas";
-import { montarDestaques } from "@/lib/destaques";
+import {
+  montarDestaques,
+  type CampanhaDestaqueInput,
+} from "@/lib/destaques";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -688,8 +692,21 @@ export default async function JovemHome() {
       : null,
     enderecoCivil,
   });
-  const precisaModalCadastro =
-    resumoCadastro.lacunas.length > 0 || resumoCadastro.precisaConfirmar;
+  // Mantém o mesmo contrato de absorção de disponibilidade quando a Campanha
+  // 031 for ligada na home jovem sem acoplar a `src/components/campanha/**`.
+  const campanhaDestaques = null as CampanhaDestaqueInput | null;
+  const campanhaAbsorveDisponibilidade = Boolean(
+    campanhaDestaques?.ativa && campanhaDestaques.absorveDisponibilidade
+  );
+  const resumoCadastroModal = filtrarResumoCadastroPorCampanha(
+    resumoCadastro,
+    campanhaAbsorveDisponibilidade
+  );
+  const precisaModalCadastro = Boolean(
+    resumoCadastroModal &&
+      (resumoCadastroModal.lacunas.length > 0 ||
+        resumoCadastroModal.precisaConfirmar)
+  );
   const dadosCadastroJovem: DadosIniciaisModalCadastro | null =
     precisaModalCadastro
       ? {
@@ -713,7 +730,8 @@ export default async function JovemHome() {
   const resultadoDestaques = montarDestaques({
     superficie: "jovem",
     disponibilidadePendente: gradeVazia,
-    cadastroDinamico: resumoCadastro,
+    cadastroDinamico: resumoCadastroModal,
+    campanha: campanhaDestaques,
     documentosPendentes: documentosParaDestaques,
     avisos,
   });
@@ -849,12 +867,13 @@ export default async function JovemHome() {
       />
 
       {resultadoDestaques.itens.length > 0 &&
-        (dadosCadastroJovem ? (
+        (dadosCadastroJovem && resumoCadastroModal ? (
           <HomeDestaquesCadastro
             itens={resultadoDestaques.itens}
             superficie="jovem"
-            cadastroDinamico={resumoCadastro}
+            cadastroDinamico={resumoCadastroModal}
             dadosCadastroDinamico={dadosCadastroJovem}
+            campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
             perfilHref="/jovem/perfil"
           />
         ) : (

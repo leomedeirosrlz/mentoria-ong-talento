@@ -53,6 +53,7 @@ import type {
 } from "@/lib/cadastro-lacunas";
 import {
   disponibilidadeTexto,
+  disponibilidadeVazia,
   ESCOLARIDADE_LABELS,
   formatDate,
   formatWhatsApp,
@@ -60,7 +61,10 @@ import {
   PREF_GENERO_LABELS,
 } from "@/lib/ciclo";
 import { demoAtivoClient } from "@/lib/demo/shared";
-import { formatarEnderecoResumo } from "@/lib/endereco-civil";
+import {
+  enderecoCivilCompleto,
+  formatarEnderecoResumo,
+} from "@/lib/endereco-civil";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/toast";
 import type {
@@ -183,7 +187,7 @@ function rotuloBotaoPrincipal(
       : "Está tudo certo, confirmar";
   }
   if (soFoto) {
-    if (resumo.precisaConfirmar) return "Confirmar cadastro";
+    if (resumo.precisaConfirmar && fotoEnviada) return "Confirmar cadastro";
     return fotoEnviada ? "Concluir" : "Fechar";
   }
   if (resumo.lacunas.length === 1 && !temAjustes) {
@@ -328,6 +332,7 @@ export function CadastroDinamicoModal({
     const formRaw = new FormData(e.currentTarget);
     setSalvando(true);
     let algumSalvou = false;
+    let enderecoSalvoNesteSubmit = false;
 
     try {
       // 1. Endereço civil: FormData isolado para nunca tocar em profiles.cidade/uf
@@ -340,6 +345,7 @@ export function CadastroDinamicoModal({
           return;
         }
         algumSalvou = true;
+        enderecoSalvoNesteSubmit = true;
       }
 
       // 2. Campos de profiles (e disponibilidade do adulto mentor) via patch parcial
@@ -422,28 +428,72 @@ export function CadastroDinamicoModal({
         algumSalvou = true;
       }
 
-      // 5. Carimbo de confirmação quando todas as lacunas do modal fecharam
-      const faltaFotoAinda = lacunaIds.has("foto") && !fotoPath;
-      if (resumo.precisaConfirmar && !faltaFotoAinda) {
+      function lacunaFechada(id: LacunaCadastroId): boolean {
+        switch (id) {
+          case "endereco":
+            return (
+              enderecoSalvoNesteSubmit ||
+              enderecoCivilCompleto(dadosIniciais.endereco)
+            );
+          case "whatsapp":
+            return Boolean(whatsapp.trim());
+          case "bio":
+            return Boolean(bio.trim());
+          case "foto":
+            return Boolean(fotoPath);
+          case "disponibilidade":
+            return !disponibilidadeVazia(disponibilidade);
+          case "dados_pessoais":
+            if (resumo.modo === "jovem") {
+              return Boolean(
+                objetivos.trim() && motivacao.trim() && escolaridade
+              );
+            }
+            return Boolean(
+              dataNascimento &&
+                genero &&
+                origem.trim() &&
+                motivacao.trim() &&
+                (dadosIniciais.consentLgpdEm || consentLgpd) &&
+                (!dadosIniciais.ehMentor || prefGeneroPar)
+            );
+        }
+      }
+
+      // 5. Carimbo de confirmação só no modo conferência explícito ou quando
+      // todas as lacunas acionáveis do modal foram efetivamente fechadas.
+      const todasLacunasFechadas = resumo.lacunas.every((l) =>
+        lacunaFechada(l.id)
+      );
+      let confirmou = false;
+      if (
+        resumo.precisaConfirmar &&
+        (modoConferencia || todasLacunasFechadas)
+      ) {
         const confRes = await confirmarMeuCadastro();
         if ("error" in confRes) {
           setErro(confRes.error);
           if (algumSalvou) router.refresh();
           return;
         }
+        confirmou = true;
       }
 
-      const mensagemSucesso =
-        modoConferencia && gruposEditando.length === 0
-          ? "Cadastro confirmado."
-          : resumo.lacunas.length === 1 &&
-              resumo.lacunas[0].id === "endereco" &&
-              gruposEditando.length === 0
-            ? "Endereço salvo."
-            : "Cadastro atualizado.";
-      toast.success(mensagemSucesso);
-      onOpenChange(false);
-      router.refresh();
+      if (algumSalvou || confirmou) {
+        const mensagemSucesso =
+          modoConferencia && gruposEditando.length === 0
+            ? "Cadastro confirmado."
+            : resumo.lacunas.length === 1 &&
+                resumo.lacunas[0].id === "endereco" &&
+                gruposEditando.length === 0
+              ? "Endereço salvo."
+              : "Cadastro atualizado.";
+        toast.success(mensagemSucesso);
+        onOpenChange(false);
+        router.refresh();
+      } else {
+        onOpenChange(false);
+      }
     } catch {
       setErro("Sem conexão. Tente de novo.");
       if (algumSalvou) router.refresh();

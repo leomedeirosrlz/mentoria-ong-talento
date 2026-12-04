@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   CadastroDinamicoModal,
   type DadosIniciaisModalCadastro,
@@ -21,6 +21,7 @@ export function HomeDestaquesCadastro({
   superficie = "equipe",
   cadastroDinamico,
   dadosCadastroDinamico,
+  campanhaAbsorveDisponibilidade = false,
   perfilHref,
 }: {
   itens: DestaqueItem[];
@@ -28,6 +29,7 @@ export function HomeDestaquesCadastro({
   superficie?: SuperficieDestaques;
   cadastroDinamico?: ResumoCadastroDinamico | null;
   dadosCadastroDinamico?: DadosIniciaisModalCadastro | null;
+  campanhaAbsorveDisponibilidade?: boolean;
   perfilHref?: "/perfil" | "/jovem/perfil";
 }) {
   const [open, setOpen] = useState(false);
@@ -35,10 +37,32 @@ export function HomeDestaquesCadastro({
   // props atualizadas pós-router.refresh() sem cortar a animação de saída.
   const [aberturaId, setAberturaId] = useState(0);
 
+  // Guarda defensiva no client para manter o modal alinhado com a absorção de
+  // disponibilidade mesmo quando chamado diretamente fora de HomeDestaques.
+  const resumoEfetivo = useMemo<ResumoCadastroDinamico | null>(() => {
+    if (!cadastroDinamico) return null;
+    if (!campanhaAbsorveDisponibilidade || superficie === "coordenacao") {
+      return cadastroDinamico;
+    }
+    const lacunas = cadastroDinamico.lacunas.filter(
+      (l) => l.id !== "disponibilidade"
+    );
+    const gruposParaConferir = cadastroDinamico.gruposParaConferir.filter(
+      (g) => g !== "disponibilidade"
+    );
+    return {
+      ...cadastroDinamico,
+      lacunas,
+      gruposParaConferir,
+      precisaConfirmar:
+        cadastroDinamico.precisaConfirmar && gruposParaConferir.length > 0,
+    };
+  }, [cadastroDinamico, campanhaAbsorveDisponibilidade, superficie]);
+
   const temModal = Boolean(
-    cadastroDinamico &&
+    resumoEfetivo &&
       dadosCadastroDinamico &&
-      (cadastroDinamico.lacunas.length > 0 || cadastroDinamico.precisaConfirmar)
+      (resumoEfetivo.lacunas.length > 0 || resumoEfetivo.precisaConfirmar)
   );
 
   const handleAcaoCard = temModal
@@ -58,12 +82,12 @@ export function HomeDestaquesCadastro({
         superficie={superficie}
         onAcaoCard={handleAcaoCard}
       />
-      {temModal && cadastroDinamico && dadosCadastroDinamico && (
+      {temModal && resumoEfetivo && dadosCadastroDinamico && (
         <CadastroDinamicoModal
           key={aberturaId}
           open={open}
           onOpenChange={setOpen}
-          resumo={cadastroDinamico}
+          resumo={resumoEfetivo}
           dadosIniciais={dadosCadastroDinamico}
           perfilHref={
             perfilHref ??
