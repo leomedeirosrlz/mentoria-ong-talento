@@ -196,7 +196,15 @@ describe("duplaParaDiaSnapshot — fronteira temporal do overlay (T066/C17)", ()
     );
   });
 
-  it("corte explícito/D0 vence a data de criação e preserva o passado factual", () => {
+  it("D0 anterior à criação não antecipa a regularização", () => {
+    const dupla = mkDupla({ regularizacao: regularizacaoCriada });
+    expect(duplaParaDiaSnapshot(dupla, "2025-10-12", "2025-10-10").regularizacao).toBeNull();
+    expect(duplaParaDiaSnapshot(dupla, "2025-10-15", "2025-10-10").regularizacao).toBe(
+      regularizacaoCriada
+    );
+  });
+
+  it("D0 posterior à criação adia a regularização até o próprio D0", () => {
     const dupla = mkDupla({ regularizacao: regularizacaoCriada });
     expect(duplaParaDiaSnapshot(dupla, "2025-10-19", "2025-10-20").regularizacao).toBeNull();
     expect(duplaParaDiaSnapshot(dupla, "2025-10-20", "2025-10-20").regularizacao).toBe(

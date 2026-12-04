@@ -169,7 +169,8 @@ export function duplaParaDiaSnapshot(
   const reg = dupla.regularizacao;
   if (!reg) return dupla;
   const criadoEm = (reg as { criado_em?: string | null }).criado_em;
-  const corte = d0Dia ?? diaCivilDeIso(criadoEm);
+  const criadoDia = diaCivilDeIso(criadoEm);
+  const corte = d0Dia && criadoDia ? (d0Dia > criadoDia ? d0Dia : criadoDia) : (d0Dia ?? criadoDia);
   if (!corte || dia >= corte) return dupla;
   return { ...dupla, regularizacao: null };
 }
