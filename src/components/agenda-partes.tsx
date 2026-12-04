@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import {
   cobertosDaDupla,
   emLimbo,
-  encontrosComRegularizacao,
+  encontrosOperacionaisComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
@@ -118,7 +118,7 @@ export function lembreteDaDupla(
   const agoraMs = agora.getTime();
   // sessão combinada (018): o coberto já tem conteúdo via âncora — o lembrete
   // não pode apontar "registrar o Nº" de um passo que a sessão já cobriu
-  const encontros = encontrosComRegularizacao(d);
+  const encontros = encontrosOperacionaisComRegularizacao(d);
   const cobertos = cobertosDaDupla(encontros);
   const mentorNome = (
     d.mentor?.nome_social ||

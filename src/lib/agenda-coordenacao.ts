@@ -7,7 +7,7 @@ import {
   diaSemanaDe,
   duplasSemEncontroDoNumero,
   emLimbo,
-  encontrosComRegularizacao,
+  encontrosOperacionaisComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
@@ -124,7 +124,7 @@ function metaTurma(duplasAtivas: Dupla[], vig: EventoDatado | null): string {
 function pendenciaDeRegistro(d: Dupla, agoraMs: number): Encontro | null {
   // sessão combinada (018): o coberto já tem conteúdo via âncora — sem o
   // mapa a coordenação cobraria registro de um passo entregue
-  const encontros = encontrosComRegularizacao(d);
+  const encontros = encontrosOperacionaisComRegularizacao(d);
   const cobertos = cobertosDaDupla(encontros);
   return (
     encontros
@@ -227,7 +227,7 @@ export function resumosPorCronograma(
     const agoraMs = hoje.getTime();
     const agendadas = vig
       ? ativas.filter((d) =>
-          encontrosComRegularizacao(d).some(
+          encontrosOperacionaisComRegularizacao(d).some(
             (e) =>
               e.numero === vig.numero &&
               (e.status === "agendado" || e.status === "remarcado") &&
@@ -858,7 +858,7 @@ function coberturaDoVigente(
   );
   const todosItens = vig
     ? ativas.flatMap((d) =>
-        encontrosComRegularizacao(d)
+        encontrosOperacionaisComRegularizacao(d)
           .filter((e) => e.numero === vig.numero)
           .map((e) => ({ encontro: e, dupla: d }))
       )
@@ -895,7 +895,10 @@ function coberturaDoVigente(
     agendadas: buckets.agendados.length,
     naoAconteceram: buckets.naoAconteceram.length,
     regularizados: regularizadosComRow + semRowRegularizadas,
-    semAgendamento: ativas.length - todosItens.length - semRowRegularizadas,
+    semAgendamento: Math.max(
+      0,
+      ativas.length - todosItens.length - semRowRegularizadas
+    ),
   };
 }
 

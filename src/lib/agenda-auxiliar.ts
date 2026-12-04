@@ -8,7 +8,7 @@ import {
   diaSemanaDe,
   duplasSemEncontroDoNumero,
   emLimbo,
-  encontrosComRegularizacao,
+  encontrosOperacionaisComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
@@ -111,7 +111,7 @@ function metaTurma(duplasAtivas: Dupla[], vig: EventoDatado | null): string {
 function pendenciaDeRegistro(d: Dupla, agoraMs: number): Encontro | null {
   // sessão combinada (018): o coberto já tem conteúdo via âncora — mesma
   // régua da agenda da coordenação, sem a qual ele leria como pendente
-  const encontros = encontrosComRegularizacao(d);
+  const encontros = encontrosOperacionaisComRegularizacao(d);
   const cobertos = cobertosDaDupla(encontros);
   return (
     encontros
@@ -503,7 +503,9 @@ export function contextoDuplaAux(
     t =
       rowVig?.status === "realizado"
         ? `${tag(vig.numero)}: realizado.`
-        : `${tag(vig.numero)}: previsto para ${dowCurto(vig.data)} ${diaNum(vig.data)}.`;
+        : !rowVig && regularizados.has(vig.numero)
+          ? `${tag(vig.numero)}: regularizado por resumo.`
+          : `${tag(vig.numero)}: previsto para ${dowCurto(vig.data)} ${diaNum(vig.data)}.`;
   } else {
     t = saude.motivo;
   }

@@ -13,7 +13,7 @@ import {
 } from "@/lib/agenda-minha";
 import {
   alvoAgendamento,
-  encontrosComRegularizacao,
+  encontrosOperacionaisComRegularizacao,
   formatDate,
   formatDiaHora,
   jornadaDaDupla,
@@ -92,10 +92,7 @@ function recorteDaDupla(
   const proximas: Encontro[] = [];
   // a pendência operacional lê a row anotada: limbo coberto por
   // regularização viva não vira cobrança; realizado continua fato.
-  const encontros = encontrosComRegularizacao(
-    d,
-    passos.map((p) => p.numero)
-  );
+  const encontros = encontrosOperacionaisComRegularizacao(d);
   for (const e of encontros) {
     if (e.status === "realizado" && !e.registro) {
       pendentes.push(e);

@@ -84,37 +84,24 @@ describe("overlay de regularização — leitores operacionais", () => {
     expect(anulado.href).toContain("#registrar-e-2");
   });
 
-  it("AgendaEspecialista não transforma sessão regularizada em cobrança de confirmação", () => {
+  it("AgendaEspecialista segue a régua central: overlay não cobre tentativa de trilha especialista", () => {
     const base = mkDupla({
       trilha: "especialista",
       cronograma_id: null,
       regularizacao: reg([1]),
       encontros: [encAgendado(1, "2025-10-14")],
     });
-    const props = {
-      espEventos: ESP_5,
-      grade: [],
-      excecoes: [],
-      hojeIso: "2025-10-22",
-      agoraMs: HOJE.getTime(),
-    };
-    const htmlVivo = renderToStaticMarkup(
-      <AgendaEspecialista duplas={[base]} {...props} />
-    );
-    expect(htmlVivo).not.toContain("ficou sem confirmação");
-
-    const htmlAnulado = renderToStaticMarkup(
+    const html = renderToStaticMarkup(
       <AgendaEspecialista
-        duplas={[
-          {
-            ...base,
-            regularizacao: reg([1], "2025-10-20T10:00:00-03:00"),
-          },
-        ]}
-        {...props}
+        duplas={[base]}
+        espEventos={ESP_5}
+        grade={[]}
+        excecoes={[]}
+        hojeIso="2025-10-22"
+        agoraMs={HOJE.getTime()}
       />
     );
-    expect(htmlAnulado).toContain("ficou sem confirmação");
+    expect(html).toContain("ficou sem confirmação");
   });
 
   it("agenda auxiliar não recria CTA nem cobra vigente regularizado", () => {
@@ -208,6 +195,45 @@ describe("overlay de regularização — leitores operacionais", () => {
     ).agregados.todas.coberturas[0];
     expect(anulado.aguardandoRegistro).toBe(1);
     expect(anulado.regularizados).toBe(0);
+  });
+
+  it("cobertura preserva fatos: realizado regularizado cobra registro e agendado futuro segue agendado", () => {
+    const realizado = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: reg([3]),
+      encontros: [encRealizado(3, "2025-10-21", null)],
+    });
+    const coberturaRealizado = numerosDaSemana(
+      [realizado],
+      [],
+      [mkCronograma()],
+      CICLO_16,
+      HOJE,
+      HOJE.getTime()
+    ).agregados.todas.coberturas[0];
+    expect(coberturaRealizado).toMatchObject({
+      aguardandoRegistro: 1,
+      regularizados: 0,
+    });
+
+    const futura = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: reg([3]),
+      encontros: [encAgendado(3, "2025-10-24")],
+    });
+    const coberturaFutura = numerosDaSemana(
+      [futura],
+      [],
+      [mkCronograma()],
+      CICLO_16,
+      HOJE,
+      HOJE.getTime()
+    ).agregados.todas.coberturas[0];
+    expect(coberturaFutura).toMatchObject({
+      agendadas: 1,
+      regularizados: 0,
+      semAgendamento: 0,
+    });
   });
 
   it("dupla-resumo não transforma regularizado em realizado e preserva fato realizado pendente", () => {
