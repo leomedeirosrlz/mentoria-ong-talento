@@ -350,7 +350,7 @@ describe("PaginaCampanhaAdulto (T042)", () => {
 });
 
 describe("PaginaCampanhaJovem (T043)", () => {
-  it("exibe trilha dinâmica de 70 pontos com aviso não bloqueante da autorização (FR-019) e sem texto de regularização", () => {
+  it("exibe trilha dinâmica de 70 pontos com aviso de autorização necessária para o kit sem travar pontos (M-4) e sem texto de regularização", () => {
     const html = renderToStaticMarkup(
       <PaginaCampanhaJovem
         dados={EXEMPLO_PAGINA_JOVEM_70}
@@ -362,9 +362,16 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(html).toContain("Seus pontos: 45 de 70");
     expect(html).toContain("+10 a consolidar");
     expect(html).toContain("Autorização do responsável pendente");
+    expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kit.completo).toBe(false);
     expect(html).toContain(
-      "a autorização do responsável não trava seu kit nem seus pontos"
+      "Para menores de 18 anos, a liberação e o envio do kit dependem da autorização do responsável assinada."
     );
+    expect(html).toContain(
+      "Seus pontos e os demais passos continuam contando normalmente."
+    );
+    expect(html).not.toContain("não trava seu kit");
+    expect(html).not.toContain("não atrasa nem bloqueia seu kit");
+    expect(html).not.toContain("apenas informativo");
     expect(html).toContain("slot-3d-jovem");
     expect(html).toContain("Conta pelo envio, nunca pela nota.");
     expect(html.toLowerCase()).not.toContain("anistia");

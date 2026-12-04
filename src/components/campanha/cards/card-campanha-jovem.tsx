@@ -101,12 +101,12 @@ export function CardCampanhaJovem({
                 <Badge
                   variant="outline"
                   className={cn(
-                    resumo.kit.completo || resumo.kitTravadoEm
+                    Boolean(resumo.kitTravadoEm) || (resumo.kit.completo && !resumo.autorizacaoResponsavelPendente)
                       ? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]"
                       : "border-border bg-muted text-muted-foreground"
                   )}
                 >
-                  {resumo.kit.completo || resumo.kitTravadoEm
+                  {Boolean(resumo.kitTravadoEm) || (resumo.kit.completo && !resumo.autorizacaoResponsavelPendente)
                     ? "Kit garantido"
                     : "Campanha encerrada"}
                 </Badge>
@@ -157,7 +157,9 @@ export function CardCampanhaJovem({
     );
   }
 
-  const kitConquistado = resumo.kit.completo || Boolean(resumo.kitTravadoEm);
+  const kitConquistado =
+    Boolean(resumo.kitTravadoEm) ||
+    (resumo.kit.completo && !resumo.autorizacaoResponsavelPendente);
 
   return (
     <article
@@ -212,7 +214,7 @@ export function CardCampanhaJovem({
             <p className="flex items-start gap-1.5 text-xs leading-snug text-muted-foreground">
               <Info size={14} aria-hidden className="mt-0.5 shrink-0" />
               <span>
-                Autorização do responsável pendente: ela não atrasa nem bloqueia seu kit ou pontos.
+                Autorização do responsável pendente: o kit fica aguardando essa assinatura, enquanto seus pontos continuam contando normalmente.
               </span>
             </p>
           )}

@@ -43,7 +43,7 @@ export type ItemChecklistCampanhaVM = {
   pontos?: number;
   estadoConsolidacao?: "consolidado" | "a_consolidar";
   acao?: AcaoProximoPassoVM | null;
-  /** Nota neutra de contexto (ex.: autorização do responsável informativa, nunca bloqueante). */
+  /** Nota neutra de contexto (ex.: autorização do responsável pendente para liberar o kit). */
   nota?: string | null;
   /** Condicional fora do denominador (ex.: avaliação sem encontro avaliável). */
   naoAplicavel?: boolean;
@@ -94,7 +94,7 @@ export type ResumoCampanhaJovemVM = {
   temEncontroAvaliavel: boolean;
   kit: EstadoKitCampanha;
   kitTravadoEm?: string | null;
-  /** Informativo apenas (FR-019): nunca altera requisito nem pontos do jovem. */
+  /** Regra M-4: quando pendente, mantém o kit aguardando assinatura sem travar pontos. */
   autorizacaoResponsavelPendente?: boolean;
   entrega: EntregaKitVM;
   proximoPasso?: AcaoProximoPassoVM | null;
@@ -127,7 +127,7 @@ export type PaginaCampanhaJovemVM = {
   resumo: ResumoCampanhaJovemVM;
   checklistKit: readonly ItemChecklistCampanhaVM[];
   checklistParticipacao: readonly ItemChecklistCampanhaVM[];
-  /** Lembrete informativo sobre autorização do responsável (sem travar kit/pontos). */
+  /** Atalho para documentos quando a autorização do responsável estiver pendente (aguarda assinatura para liberar o kit, sem travar pontos). */
   hrefAutorizacaoResponsavel?: string | null;
   notaEstoque?: string;
 };

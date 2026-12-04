@@ -118,16 +118,38 @@ describe("CardCampanhaAdulto (T028)", () => {
 });
 
 describe("CardCampanhaJovem (T029)", () => {
-  it("usa denominador dinâmico 70 com encontro avaliável e nota não bloqueante de autorização (FR-019)", () => {
+  it("usa denominador dinâmico 70 e indica que autorização pendente aguarda assinatura para o kit sem travar pontos (M-4)", () => {
+    expect(EXEMPLO_JOVEM_70_PENDENTE.kit.completo).toBe(false);
     const html = renderToStaticMarkup(
       <CardCampanhaJovem resumo={EXEMPLO_JOVEM_70_PENDENTE} />
     );
     expect(html).toContain("Seus pontos: 45 de 70");
     expect(html).toContain("+10 a consolidar");
-    expect(html).toContain("não atrasa nem bloqueia seu kit ou pontos");
+    expect(html).toContain(
+      "o kit fica aguardando essa assinatura, enquanto seus pontos continuam contando normalmente"
+    );
+    expect(html).not.toContain("não atrasa nem bloqueia seu kit");
+    expect(html).not.toContain("não trava seu kit");
+    expect(html).not.toContain("Kit garantido");
     expect(html.toLowerCase()).not.toContain("regulariza");
     expect(html.toLowerCase()).not.toContain("mentor");
     assertSemTermosProibidos(html);
+
+    // mesmo com passos próprios concluídos e sem kitTravadoEm, autorização pendente segura o selo de kit garantido
+    const bloqueadoPorAutorizacao = renderToStaticMarkup(
+      <CardCampanhaJovem
+        resumo={{
+          ...EXEMPLO_JOVEM_60_CONQUISTA,
+          kitTravadoEm: null,
+          autorizacaoResponsavelPendente: true,
+        }}
+      />
+    );
+    expect(bloqueadoPorAutorizacao).not.toContain("Kit garantido");
+    expect(bloqueadoPorAutorizacao).toContain(
+      "o kit fica aguardando essa assinatura, enquanto seus pontos continuam contando normalmente"
+    );
+    assertSemTermosProibidos(bloqueadoPorAutorizacao);
   });
 
   it("usa denominador dinâmico 60 sem encontro avaliável", () => {

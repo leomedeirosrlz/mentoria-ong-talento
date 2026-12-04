@@ -144,6 +144,9 @@ export function PaginaCampanhaJovem({
 }: PaginaCampanhaJovemProps) {
   const { resumo, notaEstoque, hrefAutorizacaoResponsavel } = dados;
   const campanhaAtiva = resumo.fase === "ativa";
+  const kitGarantido =
+    Boolean(resumo.kitTravadoEm) ||
+    (resumo.kit.completo && !resumo.autorizacaoResponsavelPendente);
   const campanhaEncerrada = resumo.fase === "encerrada";
   const textoPontos = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
 
@@ -229,7 +232,7 @@ export function PaginaCampanhaJovem({
             <p className="max-w-[68ch] text-sm text-muted-foreground">
               Não há novas ações abertas agora, mas qualquer conquista sua já registrada segue salva.
             </p>
-            {resumo.kit.completo && (
+            {kitGarantido && (
               <p className="text-sm font-medium text-foreground">
                 Kit garantido · {ROTULO_ENTREGA[resumo.entrega.status]}
               </p>
@@ -262,7 +265,7 @@ export function PaginaCampanhaJovem({
             </div>
           )}
 
-          {/* Autorização do responsável informativa apenas (FR-019) */}
+          {/* Autorização do responsável pendente (M-4: bloqueia liberação do kit até assinar, sem travar pontos) */}
           {resumo.autorizacaoResponsavelPendente && (
             <div className="flex flex-col gap-2 rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] p-4 text-sm text-[var(--info-text)] sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
@@ -270,7 +273,7 @@ export function PaginaCampanhaJovem({
                   Autorização do responsável pendente
                 </p>
                 <p className="max-w-[68ch] text-xs leading-relaxed">
-                  Esse documento é apenas informativo para a equipe: a autorização do responsável não trava seu kit nem seus pontos.
+                  Para menores de 18 anos, a liberação e o envio do kit dependem da autorização do responsável assinada. Seus pontos e os demais passos continuam contando normalmente.
                 </p>
               </div>
               {campanhaAtiva && hrefAutorizacaoResponsavel && (
@@ -307,7 +310,7 @@ export function PaginaCampanhaJovem({
               valor={resumo.pontos.total}
               maximo={resumo.pontos.teto}
               valorConsolidado={resumo.pontos.consolidados}
-              tom={resumo.kit.completo ? "ok" : "destaque"}
+              tom={kitGarantido ? "ok" : "destaque"}
               ariaLabel={textoPontos}
             />
 
@@ -325,7 +328,7 @@ export function PaginaCampanhaJovem({
             </h2>
             <PosterKit
               nivel="jovem"
-              garantido={resumo.kit.completo}
+              garantido={kitGarantido}
               rotuloExtra={
                 resumo.kitTravadoEm
                   ? `Garantido em ${formatarDataCivilCurta(resumo.kitTravadoEm)}`
@@ -338,7 +341,7 @@ export function PaginaCampanhaJovem({
                 {notaEstoque}
               </p>
             )}
-            {resumo.kit.completo && resumo.kitTravadoEm && (
+            {kitGarantido && resumo.kitTravadoEm && (
               <p className="text-xs tabular-nums text-muted-foreground">
                 Kit garantido em {formatarDataCivilCurta(resumo.kitTravadoEm)}
               </p>

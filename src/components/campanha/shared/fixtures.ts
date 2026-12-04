@@ -282,7 +282,7 @@ export const EXEMPLO_JOVEM_70_PENDENTE: ResumoCampanhaJovemVM = {
   proximoPasso: {
     rotulo: "Assinar meu termo",
     href: "/jovem#docs-titulo",
-    detalhe: "Último passo para garantir seu kit.",
+    detalhe: "Último passo próprio; o kit também aguarda a autorização do responsável.",
   },
   hrefDetalhes: "/jovem/campanha",
 };
