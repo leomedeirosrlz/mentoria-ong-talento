@@ -3,7 +3,9 @@ import { saudadeDaDupla, toDateStr } from "@/lib/ciclo";
 import {
   autorizarCron,
   diasDoRange,
+  duplaParaDiaSnapshot,
   paramsDoTick,
+  rodarSaudeSnapshots,
   saudeParaRow,
 } from "@/lib/jobs";
 import {
@@ -13,6 +15,33 @@ import {
   encRealizado,
   mkDupla,
 } from "./helpers";
+
+const m = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  duplasData: [] as unknown[],
+  eventosData: [] as unknown[],
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: (tabela: string) => {
+      const q: {
+        select: () => typeof q;
+        in: () => typeof q;
+        order: () => Promise<{ data: unknown[]; error: null }>;
+      } = {
+        select: () => q,
+        in: () => q,
+        order: async () => ({
+          data: tabela === "duplas" ? m.duplasData : m.eventosData,
+          error: null,
+        }),
+      };
+      return q;
+    },
+    rpc: m.rpc,
+  }),
+}));
 
 // Orquestração do job diário do semáforo (REALIZA-182): o cálculo tem suite
 // própria (ciclo-semaforo.test.ts) — aqui se testa o mapeamento
@@ -146,5 +175,78 @@ describe("autorizarCron — bearer CRON_SECRET", () => {
       })
     );
     expect(r).toBeNull();
+  });
+});
+
+
+describe("duplaParaDiaSnapshot — fronteira temporal do overlay (T066/C17)", () => {
+  const regularizacaoCriada = {
+    numeros: [1],
+    anulada_em: null,
+    criado_em: "2025-10-15T12:00:00-03:00",
+  } as unknown as NonNullable<ReturnType<typeof mkDupla>["regularizacao"]>;
+
+  it("antes da criação o overlay some; no dia da criação ele já vale", () => {
+    const dupla = mkDupla({ regularizacao: regularizacaoCriada });
+    const antes = duplaParaDiaSnapshot(dupla, "2025-10-14");
+    expect(antes.regularizacao).toBeNull();
+    expect(dupla.regularizacao).toBe(regularizacaoCriada);
+    expect(duplaParaDiaSnapshot(dupla, "2025-10-15").regularizacao).toBe(
+      regularizacaoCriada
+    );
+  });
+
+  it("corte explícito/D0 vence a data de criação e preserva o passado factual", () => {
+    const dupla = mkDupla({ regularizacao: regularizacaoCriada });
+    expect(duplaParaDiaSnapshot(dupla, "2025-10-19", "2025-10-20").regularizacao).toBeNull();
+    expect(duplaParaDiaSnapshot(dupla, "2025-10-20", "2025-10-20").regularizacao).toBe(
+      regularizacaoCriada
+    );
+  });
+
+  it("dupla sem regularização permanece intocada", () => {
+    const dupla = mkDupla();
+    expect(duplaParaDiaSnapshot(dupla, "2025-10-01")).toBe(dupla);
+  });
+});
+
+describe("rodarSaudeSnapshots — backfill protege histórico (T066/C17)", () => {
+  afterEach(() => {
+    m.rpc.mockReset();
+    m.duplasData = [];
+    m.eventosData = [];
+  });
+
+  it("não reescreve dias anteriores ao D0 e aplica overlay só nos dias protegidos/novos", async () => {
+    const regularizacaoCriada = {
+      numeros: [1],
+      anulada_em: null,
+      criado_em: "2025-10-15T12:00:00-03:00",
+    } as unknown as NonNullable<ReturnType<typeof mkDupla>["regularizacao"]>;
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: regularizacaoCriada,
+      encontros: [],
+    });
+    m.duplasData = [dupla];
+    m.eventosData = CICLO_16;
+    m.rpc.mockResolvedValue({ data: 1, error: null });
+
+    const resultado = await rodarSaudeSnapshots({
+      hoje: "2025-10-16",
+      desde: "2025-10-14",
+      confirm: false,
+      d0Dia: "2025-10-15",
+    });
+
+    expect(resultado).toMatchObject({ ok: true, dias: 3, dias_protegidos: 1 });
+    const chamadas = m.rpc.mock.calls.filter(
+      ([nome]) => nome === "gravar_saude_snapshots"
+    );
+    const diasEscritos = chamadas.flatMap(([, args]) =>
+      (args as { p_rows: { dia: string }[] }).p_rows.map((r) => r.dia)
+    );
+    expect(diasEscritos).toEqual(["2025-10-15", "2025-10-16"]);
+    expect(diasEscritos).not.toContain("2025-10-14");
   });
 });
