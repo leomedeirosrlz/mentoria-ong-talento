@@ -296,22 +296,43 @@ function parseCivis(
   const { prefix = "", deFicha = false } = opts;
   const c = (k: string) => String(formData.get(`${prefix}${k}`) ?? "").trim();
   const vazio = (s: string) => s || null;
-  const endereco: Endereco = {
-    logradouro: vazio(nomeProprio(c("logradouro"))),
-    numero: vazio(c("numero")),
-    complemento: c("complemento") || null,
-    bairro: vazio(nomeProprio(c("bairro"))),
-    cidade: vazio(
-      nomeProprio(
-        deFicha ? String(formData.get("cidade") ?? "") : c("cidade")
-      )
-    ),
-    uf:
-      vazio(
-        (deFicha ? String(formData.get("uf") ?? "") : c("uf")).trim().toUpperCase()
-      ) ?? null,
-    cep: vazio(c("cep").replace(/\D/g, "")),
-  };
+  const isExterior = ["1", "on", "true"].includes(
+    c("sem_cep_br").toLowerCase()
+  );
+  const endereco: Endereco = isExterior
+    ? {
+        // exterior é texto livre: não aplica nomeProprio nem normalização BR,
+        // porque caixa e siglas estrangeiras (Bloor St W, M8X 0B2) fazem parte
+        // do endereço. cidade própria do bloco tem prioridade; a plana da ficha
+        // é o fallback de formulários antigos/compactos.
+        sem_cep_br: true,
+        logradouro: vazio(c("logradouro")),
+        numero: vazio(c("numero")),
+        complemento: c("complemento") || null,
+        bairro: vazio(c("bairro")),
+        cidade: vazio(
+          c("cidade") ||
+            (deFicha ? String(formData.get("cidade") ?? "").trim() : "")
+        ),
+        uf: null,
+        cep: null,
+      }
+    : {
+        logradouro: vazio(nomeProprio(c("logradouro"))),
+        numero: vazio(c("numero")),
+        complemento: c("complemento") || null,
+        bairro: vazio(nomeProprio(c("bairro"))),
+        cidade: vazio(
+          nomeProprio(
+            deFicha ? String(formData.get("cidade") ?? "") : c("cidade")
+          )
+        ),
+        uf:
+          vazio(
+            (deFicha ? String(formData.get("uf") ?? "") : c("uf")).trim().toUpperCase()
+          ) ?? null,
+        cep: vazio(c("cep").replace(/\D/g, "")),
+      };
   const dados: DadosCivis = {
     nome_civil: vazio(
       nomeProprio(
@@ -334,11 +355,12 @@ function parseCivis(
     endereco.cep ||
     endereco.bairro ||
     endereco.numero ||
+    (isExterior && endereco.cidade) ||
     (!deFicha && (dados.nome_civil || endereco.cidade || dados.data_nascimento));
   if (!temAlgo) return null;
   if (dados.cpf && !cpfValido(dados.cpf))
     return { error: `CPF inválido${prefix ? " (responsável)" : ""}. Confira os dígitos.` };
-  if (endereco.cep && endereco.cep.length !== 8)
+  if (!isExterior && endereco.cep && endereco.cep.length !== 8)
     return { error: `CEP inválido${prefix ? " (responsável)" : ""}.` };
   return dados;
 }

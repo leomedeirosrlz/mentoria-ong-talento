@@ -56,10 +56,9 @@ export function DadosCivisFields({
   opcional?: boolean;
   prefix?: string;
   compacto?: boolean;
-  /** Só ligue onde o parser do fluxo já entenda `sem_cep_br`. Os dialogs
-   *  admin ainda passam por parseCivis de actions.ts, que monta cidade/UF
-   *  planas da ficha — esconder o toggle lá é o que preserva 100% do
-   *  contrato antigo sem fingir suporte parcial. */
+  /** Os fluxos atuais já entendem `sem_cep_br`: assinatura usa
+   *  parseEnderecoCivilForm e os dialogs admin passam por parseCivis, que
+   *  preserva o modo exterior sem aplicar normalização brasileira. */
   permitirExterior?: boolean;
   onEndereco?: (endereco: ViaCepEndereco) => void;
 }) {
@@ -123,7 +122,7 @@ export function DadosCivisFields({
         prefix={prefix}
         opcional={opcional}
         compacto={compacto}
-        permitirExterior={permitirExterior === true}
+        permitirExterior={permitirExterior}
         onEndereco={onEndereco}
       />
     </div>
