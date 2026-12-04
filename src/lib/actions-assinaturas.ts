@@ -22,6 +22,7 @@ import { emailDocumentoAssinatura } from "./email-templates";
 import { ipCliente } from "./ip";
 import { DEMO_MSG } from "./demo/shared";
 import { capitalizar, cpfValido, nomeProprio } from "./utils";
+import { parseEnderecoCivilForm } from "./endereco-civil";
 import type { DadosCivis, Endereco, ResponsavelCivis } from "./types";
 
 // Actions do fluxo de assinatura eletrônica (0033). Toda escrita vai por RPC
@@ -78,19 +79,7 @@ function campo(f: FormData, nome: string): string {
 }
 
 function parseEndereco(f: FormData): Endereco | { error: string } {
-  const e: Endereco = {
-    logradouro: nomeProprio(campo(f, "logradouro")),
-    numero: campo(f, "numero"),
-    complemento: campo(f, "complemento") || null,
-    bairro: nomeProprio(campo(f, "bairro")),
-    cidade: nomeProprio(campo(f, "cidade")),
-    uf: campo(f, "uf").toUpperCase(),
-    cep: apenasDigitos(campo(f, "cep")),
-  };
-  if (!e.logradouro || !e.numero || !e.bairro || !e.cidade || (e.uf ?? "").length !== 2)
-    return { error: "Endereço incompleto: revise logradouro, número, bairro, cidade e UF." };
-  if ((e.cep ?? "").length !== 8) return { error: "CEP inválido." };
-  return e;
+  return parseEnderecoCivilForm(f);
 }
 
 function parseDadosCivis(f: FormData): DadosCivis | { error: string } {
