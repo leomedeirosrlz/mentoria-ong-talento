@@ -202,16 +202,50 @@ describe("endereço no exterior (spec 035/F2)", () => {
 
 
 describe("compatibilidade dos dialogs admin", () => {
-  it("DadosCivisFields compacto mantém o contrato antigo sem toggle de exterior", () => {
+  it("DadosCivisFields compacto mantém o contrato BR e oferece exterior", () => {
     const { alvo, desmontar } = montar(
       <form>
         <DadosCivisFields prefix="civis_" opcional compacto />
       </form>
     );
 
-    expect(alvo.textContent).not.toContain("Moro fora do Brasil");
+    expect(alvo.textContent).toContain("Moro fora do Brasil");
     expect(alvo.querySelector('[name="civis_cep"]')).not.toBeNull();
     expect(alvo.querySelector('[name="civis_cidade"]')).toBeNull();
+    expect(alvo.querySelector('[name="civis_uf"]')).toBeNull();
+    desmontar();
+  });
+
+  it("compacto com sem_cep_br true expõe cidade própria e omite CEP/UF", () => {
+    const { alvo, desmontar } = montar(
+      <form>
+        <DadosCivisFields
+          prefix="civis_"
+          opcional
+          compacto
+          defaults={{
+            nome_civil: null,
+            rg: null,
+            cpf: null,
+            data_nascimento: null,
+            endereco: {
+              logradouro: "250 Bloor St W",
+              numero: null,
+              complemento: "Apt 402, M8X 0B2",
+              bairro: null,
+              cidade: "Toronto, Canadá",
+              uf: null,
+              cep: null,
+              sem_cep_br: true,
+            },
+          }}
+        />
+      </form>
+    );
+
+    expect(alvo.querySelector('[name="civis_sem_cep_br"]')).not.toBeNull();
+    expect(alvo.querySelector<HTMLInputElement>('[name="civis_cidade"]')?.value).toBe("Toronto, Canadá");
+    expect(alvo.querySelector('[name="civis_cep"]')).toBeNull();
     expect(alvo.querySelector('[name="civis_uf"]')).toBeNull();
     desmontar();
   });

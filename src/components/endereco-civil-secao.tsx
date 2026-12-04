@@ -163,7 +163,7 @@ export function EnderecoCivilSecao({
               Endereço
             </dt>
             <dd className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {resumo || "—"}
+              {resumo || "Não informado"}
             </dd>
           </div>
         </div>

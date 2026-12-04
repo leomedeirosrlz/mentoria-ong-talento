@@ -31,7 +31,8 @@ export default async function PerfilPage() {
     // pendente×preenchido do form reflete o cadastro de verdade.
     getMeusDadosPessoais(),
     getMinhaAssinaturaTermo(),
-    getMeuEnderecoCivil(),
+    // deploy fora de ordem da migration degrada só a seção nova, não a página
+    getMeuEnderecoCivil().catch(() => null),
   ]);
   if (!me) redirect("/login");
   const demo = await demoRole();
