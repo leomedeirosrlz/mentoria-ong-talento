@@ -138,6 +138,20 @@ export function encontrosComRegularizacao(
   );
 }
 
+/** Overlay dos leitores operacionais: a trilha de especialista fica fora
+ *  porque seus números são ordinais de tentativa, não passos do calendário
+ *  DPP congelados no S0. Se essa decisão de campanha mudar, muda aqui e na
+ *  régua central junto. */
+export function encontrosOperacionaisComRegularizacao(
+  dupla: Dupla,
+  numerosValidos?: Iterable<number>
+): Encontro[] {
+  return encontrosComRegularizacao(
+    dupla,
+    dupla.trilha === "especialista" ? [] : numerosValidos
+  );
+}
+
 /** Passos do guia que a MESMA sessão física pode cobrir junto do registro
  *  atual ("cobriu mais de um encontro", 007 US11). A ficha e a action
  *  compartilham esta régua — o checkbox nunca oferece o que o servidor

@@ -1,6 +1,6 @@
 import {
   cobertosDaDupla,
-  encontrosComRegularizacao,
+  encontrosOperacionaisComRegularizacao,
   encontroTemConteudo,
   lembreteBloqueadoAte,
   type DuplaSaude,
@@ -24,7 +24,7 @@ export function encontroPendente(d: Dupla, hoje: Date): Encontro | undefined {
   // mapa o lembrete cobraria "Registrar encontro N" de um passo entregue.
   // O overlay marca o limbo regularizado antes da régua; realizado segue
   // fato e continua pendente de registro.
-  const encontros = encontrosComRegularizacao(d);
+  const encontros = encontrosOperacionaisComRegularizacao(d);
   const cobertos = cobertosDaDupla(encontros);
   return [...encontros]
     .sort((a, b) => a.numero - b.numero)
