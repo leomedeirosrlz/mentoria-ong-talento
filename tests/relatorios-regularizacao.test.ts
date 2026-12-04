@@ -239,7 +239,7 @@ vi.mock("@/lib/demo/forms-data", () => ({
   getDemoFormularios: m.getDemoFormularios,
 }));
 
-function supaExportFake(tabelas: Record<string, unknown[]>) {
+function supaExportFake(tabelas: Record<string, unknown[]>, erros: Record<string, { message: string }> = {}) {
   const builder = (tabela: string) => {
     const rows = () => tabelas[tabela] ?? [];
     const b: Record<string, unknown> = {
@@ -249,7 +249,7 @@ function supaExportFake(tabelas: Record<string, unknown[]>) {
       order: () => b,
       maybeSingle: () => Promise.resolve({ data: rows()[0] ?? null, error: null }),
       then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
-        Promise.resolve({ data: rows(), error: null }).then(res, rej),
+        Promise.resolve({ data: rows(), error: erros[tabela] ?? null }).then(res, rej),
     };
     return b;
   };
@@ -297,5 +297,57 @@ describe("export CSV detalhado — coluna regularizado_por_resumo", () => {
     expect(row99[9]).toBe('"agendado"');
     expect(row99[10]).toBe('"não"'); // nº fora do calendário não é válido
     expect(texto).not.toContain("resumo da anistia");
+  });
+
+  it("falha da consulta de ciclo_eventos retorna 500", async () => {
+    supaExportFake(
+      {
+        profiles: [{ role: "coordenacao" }],
+        duplas: [duplaBase()],
+        cronogramas: CRONS,
+      },
+      { ciclo_eventos: { message: "falha" } }
+    );
+    const res = await GET(new NextRequest("http://app.test/api/export?tipo=ciclo"));
+    expect(res.status).toBe(500);
+  });
+
+  it("ramo demo usa cicloEventos para validar a marcação", async () => {
+    m.demoRole.mockResolvedValue("coordenacao");
+    const dupla = duplaBase({
+      regularizacao: reg([2]),
+      encontros: [encAgendado(2, "2025-10-14")],
+    });
+    m.getDemoData.mockReturnValue({
+      duplas: [dupla],
+      cronogramas: CRONS,
+      cicloEventos: CICLO_16,
+    });
+    const res = await GET(new NextRequest("http://app.test/api/export?tipo=ciclo"));
+    expect(res.status).toBe(200);
+    const linhas = (await res.text()).replace(/^﻿/, "").trim().split("\r\n");
+    expect(linhas[1].split(";")[10]).toBe('"sim"');
+  });
+
+  it("especialista e regularização anulada saem como não no CSV detalhado", async () => {
+    const especialista = duplaBase({
+      trilha: "especialista",
+      regularizacao: reg([2]),
+      encontros: [encAgendado(2, "2025-10-14")],
+    });
+    const anulada = duplaBase({
+      id: "d-2",
+      regularizacao: reg([2], "2025-10-15T10:00:00-03:00"),
+      encontros: [encAgendado(2, "2025-10-14")],
+    });
+    supaExportFake({
+      profiles: [{ role: "coordenacao" }],
+      duplas: [especialista, anulada],
+      cronogramas: CRONS,
+      ciclo_eventos: CICLO_16,
+    });
+    const res = await GET(new NextRequest("http://app.test/api/export?tipo=ciclo"));
+    const linhas = (await res.text()).replace(/^﻿/, "").trim().split("\r\n");
+    expect(linhas.slice(1).map((l) => l.split(";")[10])).toEqual(['"não"', '"não"']);
   });
 });

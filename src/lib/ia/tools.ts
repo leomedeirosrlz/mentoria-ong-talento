@@ -701,7 +701,7 @@ export function projetarFicha(d: DuplaIa, eventos: CicloEvento[]) {
       .map((e) => ({
         numero: e.numero,
         status: e.status,
-        regularizado: e.regularizado === true,
+        regularizado: e.regularizado === true && e.status !== "realizado",
         data_hora: e.data_hora,
         realizado_em: e.realizado_em,
         // sessão combinada (018): o coberto tem conteúdo via âncora —

@@ -76,6 +76,7 @@ describe("guardrails", () => {
     expect(prompt).toContain("realizado com registro");
     expect(prompt).toContain("resolvido por plano");
     expect(prompt).toContain("Não leia, resuma nem exponha texto livre");
+    expect(prompt).toContain('Nunca use nem pronuncie a palavra "anistia"');
   });
 
   it("proíbe inventar dados — números, nomes e fatos só vêm das tools", () => {

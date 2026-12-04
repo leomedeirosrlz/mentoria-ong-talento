@@ -592,6 +592,21 @@ describe("executarTool — tools", () => {
     });
   });
 
+  it("ficha_dupla nunca marca encontro realizado como regularizado", () => {
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: { numeros: [2], anulada_em: null },
+      encontros: [encRealizado(2, "2025-10-14", null)],
+    }) as unknown as DuplaIa;
+    const ficha = projetarFicha(dupla, CICLO_16);
+    expect(ficha.regularizados_por_resumo).toBe(0);
+    expect(ficha.encontros[0]).toMatchObject({
+      numero: 2,
+      status: "realizado",
+      regularizado: false,
+    });
+  });
+
   it("ficha_dupla junta semáforo + encontros pro adulto", async () => {
     const dupla = mkDupla({
       id: UUID,

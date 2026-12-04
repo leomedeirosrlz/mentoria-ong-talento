@@ -975,6 +975,7 @@ function csvCiclo(
         eventos
           .filter(
             (e) =>
+              d.cronograma_id != null &&
               e.cronograma_id === d.cronograma_id &&
               e.tipo === "encontro" &&
               e.data != null &&
