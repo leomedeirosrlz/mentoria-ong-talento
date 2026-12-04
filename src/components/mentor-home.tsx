@@ -7,11 +7,13 @@ import {
   eventoDaSemana,
   cobertosDaDupla,
   encontroTemConteudo,
+  encontrosComRegularizacao,
   eventosDoCronograma,
   formatDate,
   formatDateTime,
   jornadaDaDupla,
   linkSeguro,
+  numerosRegularizadosDaDupla,
   passosDaTrilha,
   rotuloEncontro,
   saudadeDaDupla,
@@ -214,7 +216,13 @@ export async function MentorHome({
         const totalDupla = totalDaTrilha(dupla.trilha, eventosDaDupla);
         const proximoAgendado = saude.proximo;
         const {
-          proximoNumero, encontroAlvo, sugeridoProximo, faltantes, cicloCompleto,
+          proximoNumero,
+          encontroAlvo,
+          sugeridoProximo,
+          faltantes,
+          cicloCompleto,
+          suprimirCtaOperacional,
+          operacaoRegularizadaSemCta,
         } = alvoAgendamento(dupla, eventos, hoje);
         const jornada = jornadaDaDupla(
           dupla,
@@ -223,12 +231,15 @@ export async function MentorHome({
         );
         // sessão combinada (018): o coberto já tem conteúdo via âncora —
         // sem o mapa o card cobraria registro de um passo entregue
-        const cobertos = cobertosDaDupla(dupla.encontros);
+        // rows enriquecidas só para a régua operacional: limbo regularizado
+        // não vira cobrança, mas nenhum fato real é reescrito
+        const encontrosOperacionais = encontrosComRegularizacao(dupla);
+        const cobertos = cobertosDaDupla(encontrosOperacionais);
         // pendência de registro mais antiga — realizado sem registro ou
         // limbo fechado: agendado/remarcado cujo horário previsto (início
         // + duração) já passou. Enquanto a chamada rola o encontro ainda
         // não é cobrança — a régua é a mesma `limboFechado` da agenda
-        const semRegistro = [...dupla.encontros]
+        const semRegistro = [...encontrosOperacionais]
           .sort((a, b) => a.numero - b.numero)
           .find(
             (e) =>
@@ -292,18 +303,28 @@ export async function MentorHome({
         // Antes era o primeiro livre DEPOIS do agendado: com um buraco
         // atrás (9º marcado, 8º pulado) a home sugeria pular adiante pro
         // 10º — divergia do "resolve na ordem" das outras superfícies
-        const numerosOcupados = new Set(
-          dupla.encontros
+        const numerosCalendario = new Set(
+          eventosDaDupla
+            .filter((e) => e.tipo === "encontro" && e.numero != null)
+            .map((e) => e.numero!)
+        );
+        const regularizadosOperacionais = numerosRegularizadosDaDupla(
+          dupla,
+          ehEsp ? [] : numerosCalendario
+        );
+        const numerosOcupados = new Set([
+          ...dupla.encontros
             .filter(
               (e) =>
                 e.status === "realizado" ||
                 e.status === "agendado" ||
                 e.status === "remarcado"
             )
-            .map((e) => e.numero)
-        );
+            .map((e) => e.numero),
+          ...regularizadosOperacionais,
+        ]);
         let seguinteNumero: number | null = null;
-        if (agendado) {
+        if (agendado && !suprimirCtaOperacional) {
           // same queue as alvoAgendamento (ciclo.ts): restarts at the 1st
           // official step — pre-entry defasados lead the retro catch-up,
           // they are not a forbidden gap
@@ -648,6 +669,13 @@ export async function MentorHome({
                         )}
                       </div>
                     </>
+                  ) : operacaoRegularizadaSemCta ? (
+                    <>
+                      <p className="font-medium">Sem encontros a agendar agora.</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        Os passos restantes foram regularizados por resumo, sem virar encontros realizados.
+                      </p>
+                    </>
                   ) : encontroAlvo ? (
                     // a row existe mas o horário já passou ou não aconteceu —
                     // nunca "ainda não agendado". "não aconteceu" é marcação
@@ -728,7 +756,7 @@ export async function MentorHome({
                       </div>
                     </>
                   )}
-                  {ativa && !cicloCompleto && faltantes.length > 0 && (
+                  {ativa && !suprimirCtaOperacional && faltantes.length > 0 && (
                     <p className="mt-3 text-xs text-muted-foreground">
                       Encontraram-se sem agendar?{" "}
                       <RegistrarRetroativoDialog

@@ -151,7 +151,7 @@ export function painelDuplasDoDia({
       // especialista sem calendário): o próximo pendente — mesmo ramo
       // genérico que o AcaoDiaMentor fazia
       const alvo = alvoAgendamento(dupla, eventos, hojeBase);
-      if (!alvo.cicloCompleto) {
+      if (!alvo.suprimirCtaOperacional) {
         if (!alvo.encontroAlvo) {
           linhas.push({ tipo: "agendar", numero: alvo.proximoNumero });
         } else if (diaDoEncontro(alvo.encontroAlvo) !== selecionado) {

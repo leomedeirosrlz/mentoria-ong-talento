@@ -99,6 +99,45 @@ export function passosDaTrilha(
     }));
 }
 
+/** Números cobertos por uma regularização viva da dupla (031). Anulação
+ *  desfaz o overlay inteiro. A estrutura de origem já deve trazer só a
+ *  interseção validada com o snapshot S0 (ver `DuplaRegularizacao`); o domínio
+ *  puro não conhece o D0, então `numerosValidos` é a defesa disponível quando
+ *  o chamador conhece os passos da trilha/calendário — número fora dele é
+ *  ignorado em vez de marcar row, jornada ou fila por erro de integração. */
+export function numerosRegularizadosDaDupla(
+  dupla: Pick<Dupla, "regularizacao">,
+  numerosValidos?: Iterable<number>
+): Set<number> {
+  const reg = dupla.regularizacao;
+  if (!reg || reg.anulada_em) return new Set();
+  const validos = numerosValidos == null ? null : new Set(numerosValidos);
+  return new Set(
+    reg.numeros.filter(
+      (n) =>
+        Number.isInteger(n) &&
+        n > 0 &&
+        (validos == null || validos.has(n))
+    )
+  );
+}
+
+/** Enriquecedor puro do overlay: devolve as rows da dupla com a marca
+ *  `regularizado` quando o número está na regularização viva. Não cria row,
+ *  registro, clone nem conteúdo — só anota o dado já recebido na `Dupla`.
+ *  Consumidores operacionais de rows devem passar por aqui, nunca ler
+ *  `dupla.encontros` cru quando a régua depende do overlay. */
+export function encontrosComRegularizacao(
+  dupla: Dupla,
+  numerosValidos?: Iterable<number>
+): Encontro[] {
+  const numeros = numerosRegularizadosDaDupla(dupla, numerosValidos);
+  if (numeros.size === 0) return dupla.encontros;
+  return dupla.encontros.map((e) =>
+    numeros.has(e.numero) ? { ...e, regularizado: true } : e
+  );
+}
+
 /** Passos do guia que a MESMA sessão física pode cobrir junto do registro
  *  atual ("cobriu mais de um encontro", 007 US11). A ficha e a action
  *  compartilham esta régua — o checkbox nunca oferece o que o servidor
@@ -119,6 +158,7 @@ export function passosCobertosCandidatos(
     data_hora: string | null;
     sessao_id?: string | null;
     registro?: ConteudoRegistro | null;
+    regularizado?: boolean;
   }[],
   numeroAtual: number,
   agora: Date,
@@ -136,6 +176,7 @@ export function passosCobertosCandidatos(
     if (p.numero === numeroAtual || p.numero >= maxNumero) return false;
     if (cobertos.has(p.numero)) return false;
     const enc = encontros.find((e) => e.numero === p.numero);
+    if (enc?.regularizado) return false;
     if (!enc) return p.data != null && p.data <= hoje;
     if (enc.sessao_id && enc.sessao_id !== (sessaoIdAtual ?? null))
       return false;
@@ -1545,6 +1586,7 @@ export function emLimbo(
   cobertos?: Map<number, number>
 ): boolean {
   return (
+    !e.regularizado &&
     (e.status === "agendado" || e.status === "remarcado") &&
     !encontroTemConteudo(e, cobertos) &&
     e.data_hora != null &&
@@ -1673,6 +1715,116 @@ export function textoResumoSemana(
   return linhas.join("\n");
 }
 
+export type DevidoDuplaTipo = "atraso" | "pendencia_registro" | "limbo";
+
+export type DevidoDupla = {
+  numero: number;
+  /** Atraso = passo devido sem sessão realizada; pendência/limbo são trabalho
+   *  de registro/confirmação, nunca a mesma coisa que atraso. */
+  tipo: DevidoDuplaTipo;
+  encontro: Encontro | null;
+  oficialData: string | null;
+};
+
+/** Itens devidos da dupla num recorte temporal — base pura do snapshot S0 da
+ *  campanha. Segue a mesma composição do semáforo para atraso e plano
+ *  aceito/ativo, mas devolve cada item com a causa separada. Regularização
+ *  viva tira do devido apenas passo sem encontro realizado; um realizado sem
+ *  registro continua pendência de registro porque o fato real prevalece. */
+export function devidosDaDupla(
+  dupla: Dupla,
+  eventos: CicloEvento[],
+  hoje = new Date()
+): DevidoDupla[] {
+  if (dupla.trilha === "especialista") return [];
+  eventos = eventosDoCronograma(eventos, dupla.cronograma_id);
+  const hojeStr = toDateStr(hoje);
+  const numerosDoCalendario = new Set(
+    eventos.filter((e) => encontroDatado(e) && e.numero != null).map((e) => e.numero!)
+  );
+  const encontros = encontrosComRegularizacao(dupla, numerosDoCalendario);
+  const cobertos = cobertosDaDupla(encontros);
+  const regularizados = numerosRegularizadosDaDupla(dupla, numerosDoCalendario);
+  const porNumero = new Map(encontros.map((e) => [e.numero, e]));
+  const realizados = new Set(
+    encontros.filter((e) => e.status === "realizado").map((e) => e.numero)
+  );
+  const defasados = dupla.iniciada_em
+    ? defasadosVencidos(eventos, dupla.iniciada_em, hojeStr)
+    : [];
+  const numerosEsperados = new Set<number>([
+    ...eventos
+      .filter(
+        (e) =>
+          encontroDatado(e) &&
+          e.numero != null &&
+          e.data <= hojeStr &&
+          (!dupla.iniciada_em || e.data >= dupla.iniciada_em)
+      )
+      .map((e) => e.numero!),
+    ...defasados.map((e) => e.numero!),
+  ]);
+
+  // mesma régua do semáforo: data combinada futura só tira o passo do devido
+  // quando há plano aceito/ativo cobrindo o número — agendamento solto não
+  // resolve a dívida congelada (CHK-A04)
+  for (const p of dupla.planos ?? []) {
+    if (p.status !== "aceito" && p.status !== "ativo") continue;
+    for (const n of p.escopo?.numeros ?? []) {
+      if (
+        numerosEsperados.has(n) &&
+        encontros.some(
+          (e) =>
+            e.numero === n &&
+            (e.status === "agendado" || e.status === "remarcado") &&
+            e.data_hora != null &&
+            new Date(e.data_hora).getTime() > hoje.getTime()
+        )
+      )
+        numerosEsperados.delete(n);
+    }
+  }
+
+  const oficialDataDe = new Map(
+    eventos
+      .filter((e) => encontroDatado(e) && e.numero != null)
+      .map((e) => [e.numero!, e.data!] as const)
+  );
+  const devidos: DevidoDupla[] = [];
+  for (const numero of [...numerosEsperados].sort((a, b) => a - b)) {
+    const encontro = porNumero.get(numero) ?? null;
+    // FR-014: fato real vence overlay. Regularizar um número que já tem
+    // realizado não apaga a pendência de registro nem vira atraso coberto.
+    if (!realizados.has(numero) && regularizados.has(numero)) continue;
+    if (encontro?.status === "realizado") {
+      if (!encontroTemConteudo(encontro, cobertos))
+        devidos.push({
+          numero,
+          tipo: "pendencia_registro",
+          encontro,
+          oficialData: oficialDataDe.get(numero) ?? null,
+        });
+      continue;
+    }
+    if (encontro && emLimbo(encontro, hoje.getTime(), cobertos)) {
+      devidos.push({
+        numero,
+        tipo: "limbo",
+        encontro,
+        oficialData: oficialDataDe.get(numero) ?? null,
+      });
+      continue;
+    }
+    devidos.push({
+      numero,
+      tipo: "atraso",
+      encontro,
+      oficialData: oficialDataDe.get(numero) ?? null,
+    });
+  }
+  return devidos;
+}
+
 export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new Date()): DuplaSaude {
   // a dupla corre contra o calendário DELA (0061) — caller pode passar a lista
   // global que aqui vira o recorte do cronograma dela (especialista → [])
@@ -1686,13 +1838,20 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
   const ehEspecialista = dupla.trilha === "especialista";
   // cobertura de sessão combinada (018) — um mapa por chamada alimenta todos
   // os sinais que perguntam "tem registro?" (limbo, pendência, jornada)
-  const cobertos = cobertosDaDupla(dupla.encontros);
+  const numerosDoCalendario = new Set(
+    eventos.filter((e) => encontroDatado(e) && e.numero != null).map((e) => e.numero!)
+  );
+  const encontros = encontrosComRegularizacao(
+    dupla,
+    ehEspecialista ? [] : numerosDoCalendario
+  );
+  const cobertos = cobertosDaDupla(encontros);
   // limbo (agendado vencido sem registro) cobre o evento esperado do seu
   // número — sai da conta de atraso enquanto a pendência estiver aberta
   const limbo = new Set(
-    dupla.encontros.filter((e) => emLimbo(e, hoje.getTime(), cobertos)).map((e) => e.numero)
+    encontros.filter((e) => emLimbo(e, hoje.getTime(), cobertos)).map((e) => e.numero)
   );
-  const feitos = dupla.encontros.filter((e) => e.status === "realizado").length;
+  const feitos = encontros.filter((e) => e.status === "realizado").length;
   // um encontro em limbo cobre o evento esperado do seu número — sai da conta
   // de atraso enquanto a pendência estiver aberta
   // passos oficiais anteriores à entrada da dupla: a trilha os refaz
@@ -1727,7 +1886,7 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
     for (const n of p.escopo?.numeros ?? []) {
       if (
         numerosEsperados.has(n) &&
-        dupla.encontros.some(
+        encontros.some(
           (e) =>
             e.numero === n &&
             (e.status === "agendado" || e.status === "remarcado") &&
@@ -1739,14 +1898,30 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
     }
   }
   for (const n of numerosAcordados) numerosEsperados.delete(n);
+  // regularização viva cobre dívida sem encontro realizado: o passo sai do
+  // atraso sem virar feito. Se já existe realizado no número, o fato real
+  // prevalece e não há desconto duplo (ele já entra em `feitos`).
+  const numerosRealizados = new Set(
+    encontros.filter((e) => e.status === "realizado").map((e) => e.numero)
+  );
+  let regularizadosNaEspera = 0;
+  for (const n of numerosRegularizadosDaDupla(
+    dupla,
+    ehEspecialista ? [] : numerosDoCalendario
+  )) {
+    if (numerosRealizados.has(n) || !numerosEsperados.has(n)) continue;
+    numerosEsperados.delete(n);
+    regularizadosNaEspera++;
+  }
   const esperado = ehEspecialista
     ? feitos
     : encontroEsperado(eventos, hoje, dupla.iniciada_em) +
       defasados.length -
       [...limbo].filter((n) => numerosEsperados.has(n)).length -
-      numerosAcordados.size;
+      numerosAcordados.size -
+      regularizadosNaEspera;
   const proximo =
-    dupla.encontros
+    encontros
       .filter(
         (e) =>
           (e.status === "agendado" || e.status === "remarcado") &&
@@ -1756,18 +1931,18 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
       .sort((a, b) => new Date(a.data_hora!).getTime() - new Date(b.data_hora!).getTime())[0] ??
     null;
 
-  const pediuApoio = dupla.encontros.some((e) => e.registro?.precisa_apoio);
+  const pediuApoio = encontros.some((e) => e.registro?.precisa_apoio);
   // o "preciso de ajuda" da avaliação estrela (0071) é o outro canal de
   // segurança — vem do JOVEM e pode ser sobre o próprio mentor: nunca
   // fundir com pediuApoio (quem responde e pra quem é diferente)
-  const apoioJovem = dupla.encontros.some(
+  const apoioJovem = encontros.some(
     (e) => e.avaliacao_jovem?.pedir_apoio
   );
   // realizado sem a estrela do jovem — o link já nasce mintado pelo
   // trigger; a pendência é dele, não do mentor (não é registro pendente).
   // Sessão combinada (018): uma avaliação cobre o grupo — o coberto não tem
   // avaliacao_jovem própria e não conta como pendente
-  const avaliacaoJovemPendente = dupla.encontros.filter(
+  const avaliacaoJovemPendente = encontros.filter(
     (e) =>
       e.status === "realizado" &&
       !dupla.encontros.some((x) => avaliacaoCobreNumero(x.avaliacao_jovem, e))
@@ -1777,7 +1952,7 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
   // Coberto pela sessão combinada já tem conteúdo (o da âncora) — não é
   // pendência nunca
   const pendencia =
-    dupla.encontros
+    encontros
       .filter(
         (e) =>
           !encontroTemConteudo(e, cobertos) &&
@@ -2153,8 +2328,16 @@ export type AlvoAgendamento = {
   sugeridoProximo?: string;
   /** Oficiais vencidos dentro da janela da dupla e sem row em encontros. */
   faltantes: EncontroFaltante[];
-  /** Todos os encontros do ciclo já realizados — desliga o CTA de agendar. */
+  /** Todos os encontros do ciclo realizados de fato. É factual: nunca inclui
+   *  regularização e é o único booleano apto a copy de conclusão. */
   cicloCompleto: boolean;
+  /** Não há alvo operacional de agendar/retroativo porque o ciclo acabou de
+   *  fato ou o restante está coberto por regularização viva. Nunca usar para
+   *  dizer que a jornada foi concluída ou que encontros aconteceram. */
+  suprimirCtaOperacional: boolean;
+  /** Subcaso de `suprimirCtaOperacional`: a supressão vem de regularização,
+   *  não de realização factual. Serve para copy neutra/operacional. */
+  operacaoRegularizadaSemCta: boolean;
 };
 
 export function alvoAgendamento(
@@ -2167,6 +2350,16 @@ export function alvoAgendamento(
   const saude = saudadeDaDupla(dupla, eventos, hoje);
   const ehEspecialista = dupla.trilha === "especialista";
   const encontroEventos = eventos.filter(encontroDatado);
+  const numerosDoCalendario = new Set(
+    encontroEventos.filter((e) => e.numero != null).map((e) => e.numero!)
+  );
+  // A fila só reconhece regularização de passo que existe no calendário da
+  // trilha. A interseção temporal com o S0/D0 continua sendo contrato da
+  // camada de dados — o domínio não tem a data do snapshot.
+  const regularizados = numerosRegularizadosDaDupla(
+    dupla,
+    ehEspecialista ? [] : numerosDoCalendario
+  );
   // DPP mede contra os encontros do ciclo; a especialista tem o teto próprio.
   // DPP sem cronograma (estado inválido — o CHECK do banco barra, mas dado
   // legado pode chegar): total 0 marcaria cicloCompleto e apagaria os CTAs;
@@ -2176,6 +2369,9 @@ export function alvoAgendamento(
     : encontroEventos.length
       ? encontroEventos.length
       : TRILHA_LEN.dpp;
+  const numerosFeitos = new Set(
+    dupla.encontros.filter((e) => e.status === "realizado").map((e) => e.numero)
+  );
   let proximoNumero: number;
   let encontroAlvo: Encontro | null;
   if (ehEspecialista) {
@@ -2193,16 +2389,16 @@ export function alvoAgendamento(
     // primeiro número ainda não realizado — reposição deixa buracos na
     // sequência (ex.: fez o 4º antes do 3º), então "feitos + 1" podia cair
     // num realizado
-    const numerosFeitos = new Set(
-      dupla.encontros.filter((e) => e.status === "realizado").map((e) => e.numero)
-    );
+    // regularizado não é feito, mas já não é alvo de agendamento: a fila
+    // avança para o primeiro passo ainda não resolvido
+    const numerosResolvidos = new Set([...numerosFeitos, ...regularizados]);
     // a fila recomeça no 1º passo oficial — os defasados anteriores à
     // entrada da dupla são os primeiros a entrar no catch-up retroativo
     let primeiroFaltante =
       encontroEventos
         .filter((e) => e.numero != null)
         .sort((a, b) => a.data.localeCompare(b.data))[0]?.numero ?? 1;
-    while (numerosFeitos.has(primeiroFaltante)) primeiroFaltante++;
+    while (numerosResolvidos.has(primeiroFaltante)) primeiroFaltante++;
     proximoNumero = saude.proximo?.numero ?? Math.min(primeiroFaltante, total);
     // a row real desse número é o que o dialog edita; saude.proximo só cobre
     // agendados futuros
@@ -2247,7 +2443,8 @@ export function alvoAgendamento(
     : encontroEventos.flatMap((e) =>
         e.numero != null &&
         e.data <= hojeStr &&
-        !comEncontro.has(e.numero)
+        !comEncontro.has(e.numero) &&
+        !regularizados.has(e.numero)
           ? [
               {
                 numero: e.numero,
@@ -2263,12 +2460,24 @@ export function alvoAgendamento(
           : []
       );
 
+  const cicloCompleto = ehEspecialista
+    ? saude.feitos >= total
+    : numerosFeitos.size >= total;
+  const resolvidosOperacionalmente = new Set([...numerosFeitos, ...regularizados]);
+  const operacaoRegularizadaSemCta =
+    !cicloCompleto &&
+    regularizados.size > 0 &&
+    !ehEspecialista &&
+    resolvidosOperacionalmente.size >= total;
+
   return {
     proximoNumero,
     encontroAlvo,
     sugeridoProximo,
     faltantes,
-    cicloCompleto: saude.feitos >= total,
+    cicloCompleto,
+    suprimirCtaOperacional: cicloCompleto || operacaoRegularizadaSemCta,
+    operacaoRegularizadaSemCta,
   };
 }
 
@@ -2278,6 +2487,7 @@ export function alvoAgendamento(
 export type EstadoNoJornada =
   | "realizado_completo"   // realizado + registro entregue
   | "pendente_registro"    // realizado sem registro — o âmbar que a coordenação monitora
+  | "regularizado_anistia" // regularização viva — neutro, nunca realizado
   | "limbo"                // agendado vencido sem registro — pode ter rolado
   | "agendado"             // agendado/remarcado ainda por vir
   | "nao_aconteceu"        // nao_aconteceu/cancelado
@@ -2355,21 +2565,28 @@ export function jornadaDaDupla(
   // tentativa — o passo é o rank entre realizados; várias tentativas miram o
   // mesmo passo e o nó mostra a última (o realizado sempre vence).
   const ehEsp = dupla.trilha === "especialista";
-  const porNumero = new Map(dupla.encontros.map((e) => [e.numero, e]));
-  const cobertos = cobertosDaDupla(dupla.encontros);
+  const numerosValidosRegularizacao = ehEsp
+    ? []
+    : janela.map((passo) => passo.numero);
+  const encontros = encontrosComRegularizacao(dupla, numerosValidosRegularizacao);
+  const regularizados = numerosRegularizadosDaDupla(dupla, numerosValidosRegularizacao);
+  const porNumero = new Map(encontros.map((e) => [e.numero, e]));
+  const cobertos = cobertosDaDupla(encontros);
   const encontroDoPasso = (numero: number): Encontro | null =>
     ehEsp
-      ? encontroDoPassoEsp(dupla.encontros, numero)
+      ? encontroDoPassoEsp(encontros, numero)
       : (porNumero.get(numero) ?? null);
 
   const nos: NoJornada[] = janela.map((evento, i) => {
     const encontro = encontroDoPasso(evento.numero);
     let estado: EstadoNoJornada;
-    if (!encontro) estado = "futuro";
+    if (!encontro)
+      estado = regularizados.has(evento.numero) ? "regularizado_anistia" : "futuro";
     else if (encontro.status === "realizado")
       estado = encontroTemConteudo(encontro, cobertos)
         ? "realizado_completo"
         : "pendente_registro";
+    else if (regularizados.has(evento.numero)) estado = "regularizado_anistia";
     else if (emLimbo(encontro, hoje.getTime(), cobertos))
       estado = "limbo";
     else if (encontro.status === "agendado" || encontro.status === "remarcado")
@@ -2386,7 +2603,9 @@ export function jornadaDaDupla(
   // "você está aqui" = primeiro passo ainda não realizado — pode ser um atraso
   // a recuperar (limbo/nao_aconteceu), não só um futuro. O nó não muda de
   // estado: o anel marca posição, a cor segue dizendo o que falta.
-  const noAtual = ativa && feitos < total ? (nos.find((n) => !realizado(n)) ?? null) : null;
+  const resolvidoParaFluxo = (n: NoJornada) =>
+    realizado(n) || n.estado === "regularizado_anistia";
+  const noAtual = ativa && feitos < total ? (nos.find((n) => !resolvidoParaFluxo(n)) ?? null) : null;
 
   // o marco mora na posição do limiar e só aparece depois de cruzado — marco
   // futuro não vira cadeado ("locked" é framing de falta)
@@ -2397,7 +2616,7 @@ export function jornadaDaDupla(
 
   // fase corrente = a do passo atual; congelada/completa, a do último passo
   // não realizado (onde a trilha parou) ou do último nó
-  const noFase = noAtual ?? nos.find((n) => !realizado(n)) ?? nos[total - 1] ?? null;
+  const noFase = noAtual ?? nos.find((n) => !resolvidoParaFluxo(n)) ?? nos[total - 1] ?? null;
   const fases = [...new Set(janela.map((e) => e.fase).filter((f): f is string => !!f))];
   const nomeFase = noFase?.evento.fase ?? null;
   const faseAtual =

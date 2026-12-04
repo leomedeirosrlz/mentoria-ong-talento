@@ -277,6 +277,9 @@ export function montarPlanoEmDia(input: {
 
   for (const no of jornada.nos) {
     const oficialData = no.evento.data;
+    // regularização viva resolve a dívida operacional sem criar sessão: o
+    // passo sai do escopo do plano, mas nunca entra como realizado
+    if (no.estado === "regularizado_anistia") continue;
     if (no.estado === "limbo" || no.estado === "pendente_registro") {
       pendenciasRegistro.push({
         numero: no.numero,

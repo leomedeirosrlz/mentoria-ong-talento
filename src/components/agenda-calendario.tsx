@@ -1546,12 +1546,12 @@ export function AgendaCalendario({
     return mapa;
   }, [ehMentorUi, duplas, eventos, hoje]);
   // o clique numa coluna vazia só propõe slot pra dupla com encontro
-  // pendente — cicloCompleto apaga a dupla do gesto; na trilha especialista
+  // pendente — a supressão operacional apaga a dupla do gesto; na trilha especialista
   // sem row alvo a action recusaria criar do zero (a sessão nasce de pedido
   // aceito, não da grade), então ela nem entra no gesto
   const duplasAgendaveis = duplasAtivas.filter((d) => {
     const alvo = alvosPorDupla.get(d.id);
-    if (!alvo || alvo.cicloCompleto) return false;
+    if (!alvo || alvo.suprimirCtaOperacional) return false;
     return d.trilha !== "especialista" || alvo.encontroAlvo != null;
   });
 
