@@ -264,7 +264,7 @@ test.describe("jovem — diretório Pessoas", () => {
       sobre.getByText("Professora de matemática · Colégio particular")
     ).toBeVisible();
     await expect(sobre.getByText("matemática").first()).toBeVisible();
-    await expect(sobre.getByText(/há 10 anos/)).toBeVisible();
+    await expect(sobre.getByText(/há 10 anos/).first()).toBeVisible();
     await expect(sobre.getByText(/ter à noite · qui à noite/)).toBeVisible();
 
     // a trilha existe — o canal direto mora na seção Contato, não num

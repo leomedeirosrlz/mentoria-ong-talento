@@ -271,6 +271,7 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
     const tokens: string[] = [];
     try {
       for (const exterior of [false, true]) {
+        await atualizarViaServiceRole("mentorados", `id=eq.${IDS.mentoradoLivre}`, { dados_civis: null });
         const row = await inserirViaServiceRole("assinaturas", {
           template_id: tpl.id,
           mentorado_id: IDS.mentoradoLivre,
@@ -318,6 +319,7 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
       if (tokens.length) {
         await limparViaServiceRole("assinaturas", `id=in.(${tokens.join(",")})`);
       }
+      await atualizarViaServiceRole("mentorados", `id=eq.${IDS.mentoradoLivre}`, { dados_civis: null });
     }
   });
 
