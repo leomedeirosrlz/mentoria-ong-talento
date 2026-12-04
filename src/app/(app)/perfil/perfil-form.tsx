@@ -69,9 +69,16 @@ import {
 import { cn, maskWhatsApp, sessaoFresca } from "@/lib/utils";
 import { temPapel } from "@/lib/types";
 import { PAPEIS_MCP } from "@/lib/ia/mcp-papeis";
-import type { Assinatura, Disponibilidade, MentorProfile, Profile } from "@/lib/types";
+import type {
+  Assinatura,
+  Disponibilidade,
+  Endereco,
+  MentorProfile,
+  Profile,
+} from "@/lib/types";
 import Link from "next/link";
 import { novoUuid } from "@/lib/uuid";
+import { enderecoCivilCompleto } from "@/lib/endereco-civil";
 
 /** Chip "pendente" nas linhas do preview — a contagem do summary é a soma
  *  destes badges (completude se lê nos dados, não no modo). */
@@ -963,6 +970,8 @@ export function PerfilForm({
   avatarUrl,
   gravatarUrl,
   assinaturaTermo,
+  enderecoCivil,
+  enderecoSecao,
   horarios,
 }: {
   me: Profile;
@@ -978,6 +987,11 @@ export function PerfilForm({
   /** Termo de voluntariado do próprio usuário — pendência do cadastro que
    *  não é campo de form (a assinatura é outra página, /assinar). */
   assinaturaTermo: Assinatura | null;
+  /** Somente o subobjeto de endereço: RG/CPF nunca entram nesta página. */
+  enderecoCivil: Endereco | null;
+  /** Cartão de endereço montado na page — composição RSC evita ciclo com
+   *  BotaoLapis. */
+  enderecoSecao: React.ReactNode;
   /** Seção "Quando você pode atender" — node pronto da page, só existe pra
    *  quem tem o papel de especialista (inclusive o híbrido DPP+esp). */
   horarios?: React.ReactNode;
@@ -1013,6 +1027,7 @@ export function PerfilForm({
   // PAT do MCP é de todo papel do programa — perfil sem papel esconde a
   // seção (o endpoint negaria com 403 de qualquer jeito)
   const papelMcp = PAPEIS_MCP.some((p) => temPapel(me, p));
+  const enderecoOk = enderecoCivilCompleto(enderecoCivil);
   const anosNasc = idade(me.data_nascimento);
   // `valor` é a leitura do campo no <dl> do preview; `node` é o input que o
   // Dialog da seção renderiza — a mesma ordem nos dois lugares
@@ -1130,7 +1145,8 @@ export function PerfilForm({
   // voluntário (flag do cadastro) não tem o que assinar: conta como ok.
   const termoOk =
     me.voluntario === false || assinaturaTermo?.status === "assinado";
-  const pendentesTotal = cadPendentes.length + (termoOk ? 0 : 1);
+  const pendentesTotal =
+    cadPendentes.length + (termoOk ? 0 : 1) + (enderecoOk ? 0 : 1);
 
   // ficha de mentor: disponibilidade sem nenhuma célula conta como pendente
   // (é o dado que o matching cruza), igual os textos vazios
@@ -1447,6 +1463,8 @@ export function PerfilForm({
 
         {/* rail — o burocrático (cadastro + termo) e a conta */}
         <div className="min-w-0 space-y-6">
+          {enderecoSecao}
+
           {/* dados de cadastro — o burocrático recolhido: com buracos abre e
               avisa no summary; completo fica a um gesto de distância. O chip
               da capa ancora aqui (scroll-mt respeita o header) */}
