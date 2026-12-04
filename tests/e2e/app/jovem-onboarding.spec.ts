@@ -149,6 +149,10 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     await expect(
       page.getByRole("link", { name: /Conte quando você pode/ })
     ).toHaveCount(0);
+    const cardCadastro = page.locator('[data-destaque-card="cadastro-dinamico"]');
+    if ((await cardCadastro.count()) > 0) {
+      await expect(cardCadastro).not.toContainText(/Disponibilidade/);
+    }
 
     // o que a RPC gravou na ficha — a prova de que o write foi de verdade
     const [ficha] = await buscarViaServiceRole<FichaGrade[]>(
@@ -199,19 +203,20 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
       page.getByRole("heading", { name: /Olá, Jovem/ })
     ).toBeVisible();
     const ativarSlide = page.getByRole("button", {
-      name: "Ver destaque: Conte quando você pode",
+      name: /Ver destaque: (Complete seu cadastro|Conte quando você pode)/,
     });
     if (await ativarSlide.isVisible().catch(() => false)) {
       await ativarSlide.click();
     }
-    const lembrete = page.getByRole("link", {
-      name: /Conte quando você pode/,
-    });
-    await expect(lembrete).toBeVisible();
+    const card = page.locator('[data-destaque-card="cadastro-dinamico"]');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(/Conte quando você pode|Disponibilidade/);
 
-    // lembrete → perfil → lápis do card "Sua disponibilidade" → grade no
-    // dialog (mesma CampoDisponibilidade do wizard)
-    await lembrete.click();
+    // card dinâmico → modal → perfil completo → lápis do card "Sua
+    // disponibilidade" → grade no dialog (mesma CampoDisponibilidade do wizard)
+    await card.locator("button").first().click();
+    const dialogCadastro = page.getByRole("dialog");
+    await dialogCadastro.getByRole("link", { name: "Abrir perfil completo" }).click();
     await page.waitForURL((u) => u.pathname === "/jovem/perfil");
     await page
       .getByRole("button", { name: "Editar sua disponibilidade" })
@@ -236,6 +241,9 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     await page.goto("/jovem");
     await expect(
       page.getByRole("link", { name: /Conte quando você pode/ })
-    ).not.toBeVisible();
+    ).toHaveCount(0);
+    await expect(
+      page.locator('[data-destaque-card="cadastro-dinamico"]')
+    ).not.toContainText(/Disponibilidade/);
   });
 });
