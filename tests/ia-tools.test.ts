@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   executarTool,
+  projetarFicha,
+  projetarResumo,
   IA_TOOLS,
   IA_TOOL_CATALOGO,
   IA_TOOL_NOMES,
@@ -16,11 +18,13 @@ import {
   IA_INSIGHTS_SELECT,
   IA_REGISTRO_SELECT,
   IA_SAUDE_SELECT,
+  type DuplaIa,
 } from "@/lib/ia/queries";import { limparCacheIaConfig } from "@/lib/ia/config";
 import { limparCacheGuias } from "@/lib/ia/guias";
 import {
   CICLO_16,
   CRON_T1,
+  encAgendado,
   encRealizado,
   mkDupla,
   mkEncaminhamento,
@@ -548,6 +552,61 @@ describe("executarTool — tools", () => {
     expect(dados.duplas[1].semaforo).toBe("ok");
   });
 
+  it("projeções da Liza separam regularizado nos três estados do overlay", () => {
+    const base = {
+      iniciada_em: "2025-10-01",
+      encontros: [encRealizado(1, "2025-10-07")],
+    };
+    const viva = mkDupla({
+      ...base,
+      regularizacao: { numeros: [2], anulada_em: null },
+    }) as unknown as DuplaIa;
+    const anulada = mkDupla({
+      ...base,
+      regularizacao: { numeros: [2], anulada_em: "2025-10-15T10:00:00Z" },
+    }) as unknown as DuplaIa;
+    const sem = mkDupla(base) as unknown as DuplaIa;
+
+    const itemViva = projetarResumo([viva], CICLO_16).duplas[0];
+    expect(itemViva).toMatchObject({
+      realizados_com_registro: 1,
+      resolvidos_por_plano: 0,
+      regularizados_por_resumo: 1,
+    });
+    expect(projetarResumo([anulada], CICLO_16).duplas[0].regularizados_por_resumo).toBe(0);
+    expect(projetarResumo([sem], CICLO_16).duplas[0].regularizados_por_resumo).toBe(0);
+  });
+
+  it("ficha_dupla marca regularizado sem reclassificar o status do encontro", () => {
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: { numeros: [2], anulada_em: null },
+      encontros: [encAgendado(2, "2025-10-14")],
+    }) as unknown as DuplaIa;
+    const ficha = projetarFicha(dupla, CICLO_16);
+    expect(ficha.regularizados_por_resumo).toBe(1);
+    expect(ficha.encontros[0]).toMatchObject({
+      numero: 2,
+      status: "agendado",
+      regularizado: true,
+    });
+  });
+
+  it("ficha_dupla nunca marca encontro realizado como regularizado", () => {
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: { numeros: [2], anulada_em: null },
+      encontros: [encRealizado(2, "2025-10-14", null)],
+    }) as unknown as DuplaIa;
+    const ficha = projetarFicha(dupla, CICLO_16);
+    expect(ficha.regularizados_por_resumo).toBe(0);
+    expect(ficha.encontros[0]).toMatchObject({
+      numero: 2,
+      status: "realizado",
+      regularizado: false,
+    });
+  });
+
   it("ficha_dupla junta semáforo + encontros pro adulto", async () => {
     const dupla = mkDupla({
       id: UUID,
@@ -879,6 +938,73 @@ describe("executarTool — tools", () => {
       mentor: "Ana",
       mentorado: "Lu", // nome_social ganha
       atrasados: 2,
+    });
+  });
+
+  it("historico_encontros separa regularizado, fato real e anulação", async () => {
+    const passado = new Date(Date.now() - 86_400_000).toISOString();
+    const dupla = (
+      id: string,
+      regularizacao?: { numeros: number[]; anulada_em: string | null },
+      trilha = "dpp"
+    ) => ({
+      id,
+      trilha,
+      mentor: { nome: "Ana", nome_social: null },
+      mentorado: { nome: "Luisa", nome_social: null },
+      regularizacao,
+    });
+    const enc = (
+      numero: number,
+      status: string,
+      d: ReturnType<typeof dupla>
+    ) => ({
+      numero,
+      status,
+      data_hora: passado,
+      realizado_em: status === "realizado" ? passado : null,
+      dupla: d,
+    });
+    const viva = dupla("d-viva", { numeros: [1], anulada_em: null });
+    const real = dupla("d-real", { numeros: [1], anulada_em: null });
+    const anulada = dupla("d-anulada", {
+      numeros: [1],
+      anulada_em: "2026-01-01T00:00:00Z",
+    });
+    const especialista = dupla(
+      "d-especialista",
+      { numeros: [1], anulada_em: null },
+      "especialista"
+    );
+    const { supabase } = supaFake({
+      tabelas: {
+        encontros: [
+          enc(1, "agendado", viva),
+          enc(1, "realizado", real),
+          enc(1, "agendado", anulada),
+          enc(1, "agendado", especialista),
+        ],
+      },
+    });
+
+    const r = await executarTool("historico_encontros", {}, supabase, "chat");
+    const dados = dadosDe(r) as {
+      resumo: Record<string, number>;
+      por_dupla: Record<string, unknown>[];
+    };
+    expect(dados.resumo).toMatchObject({
+      esperados: 4,
+      realizados: 1,
+      regularizados: 1,
+      atrasados: 2,
+    });
+    expect(dados.por_dupla.find((d) => d.dupla_id === "d-viva")).toMatchObject({
+      regularizados: 1,
+      atrasados: 0,
+    });
+    expect(dados.por_dupla.find((d) => d.dupla_id === "d-real")).toMatchObject({
+      realizados: 1,
+      regularizados: 0,
     });
   });
 

@@ -71,6 +71,14 @@ describe("rotas internas", () => {
 describe("guardrails", () => {
   const prompt = systemPromptIa(["coordenacao"]);
 
+  it("fixa regularizado por resumo como balde separado e sem texto livre", () => {
+    expect(prompt).toContain("regularizado por resumo");
+    expect(prompt).toContain("realizado com registro");
+    expect(prompt).toContain("resolvido por plano");
+    expect(prompt).toContain("Não leia, resuma nem exponha texto livre");
+    expect(prompt).toContain('Nunca use nem pronuncie a palavra "anistia"');
+  });
+
   it("proíbe inventar dados — números, nomes e fatos só vêm das tools", () => {
     expect(prompt).toContain("NUNCA invente dados");
     expect(prompt).toContain("ferramenta");

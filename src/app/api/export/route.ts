@@ -16,6 +16,8 @@ import {
   AVALIACAO_LABEL,
   celulasDe,
   cobertosDaDupla,
+  encontrosComRegularizacao,
+  numerosRegularizadosDaDupla,
   COR_RACA_LABELS,
   DIAS_SEMANA_CURTOS,
   GENERO_LABELS,
@@ -239,7 +241,8 @@ export async function GET(request: NextRequest) {
     return csvResponse(
       csvCiclo(
         filtraPorRecorte(d.duplas, recorte, d.cronogramas),
-        cronDemo
+        cronDemo,
+        d.cicloEventos
       ),
       nomeCsvCiclo()
     );
@@ -366,9 +369,22 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
-  const { data: crons } = await supabase
-    .from("cronogramas")
-    .select("id, nome, turma");
+  const [
+    { data: crons, error: erroCrons },
+    { data: eventosCiclo, error: erroEventos },
+  ] = await Promise.all([
+    supabase.from("cronogramas").select("id, nome, turma"),
+    supabase
+      .from("ciclo_eventos")
+      .select("cronograma_id, tipo, numero, data")
+      .eq("tipo", "encontro"),
+  ]);
+  if (erroCrons || erroEventos) {
+    return NextResponse.json(
+      { error: "Não foi possível gerar o relatório. Tente de novo." },
+      { status: 500 }
+    );
+  }
   const cronogramas = new Map(
     (crons ?? []).map((c) => [c.id, c.nome] as const)
   );
@@ -378,7 +394,10 @@ export async function GET(request: NextRequest) {
     crons ?? []
   );
 
-  return csvResponse(csvCiclo(duplas, cronogramas), nomeCsvCiclo());
+  return csvResponse(
+    csvCiclo(duplas, cronogramas, eventosCiclo ?? []),
+    nomeCsvCiclo()
+  );
 }
 
 // tipo=pessoas — cadastro único: equipe (papel, status) + mentorados (ONG de
@@ -933,7 +952,11 @@ function exportRespostasDemo(
 
 /** ?tipo=ciclo — uma linha por encontro, a prestação de contas.
  *  `cronogramas` resolve id → nome pra coluna que desambigua o nº (0061). */
-function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
+function csvCiclo(
+  duplas: Dupla[],
+  cronogramas: Map<string, string>,
+  eventos: Pick<CicloEvento, "cronograma_id" | "tipo" | "numero" | "data">[] = []
+): string {
   const linhas = duplas
     .sort((a, b) =>
       (a.mentor.nome_social || a.mentor.nome).localeCompare(
@@ -944,15 +967,33 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
     .flatMap((d) => {
       // sessão combinada (018): a linha do coberto exporta as colunas do
       // registro da sessão — é o mesmo row, e a prestação de contas não
-      // pode ler "realizado sem registro" onde a âncora já cobriu
-      const cobertos = cobertosDaDupla(d.encontros);
-      return [...d.encontros]
+      // pode ler "realizado sem registro" onde a âncora já cobriu.
+      // Regularização é só marcação de leitura: nunca altera status nem
+      // registro. Passo regularizado sem row não vira encontro sintético —
+      // a contagem dele já sai separada no CSV de aderência.
+      const numerosValidos = new Set(
+        eventos
+          .filter(
+            (e) =>
+              d.cronograma_id != null &&
+              e.cronograma_id === d.cronograma_id &&
+              e.tipo === "encontro" &&
+              e.data != null &&
+              e.numero != null
+          )
+          .map((e) => e.numero!)
+      );
+      const validos = d.trilha === "especialista" ? [] : numerosValidos;
+      const encontros = encontrosComRegularizacao(d, validos);
+      const regularizados = numerosRegularizadosDaDupla(d, validos);
+      const cobertos = cobertosDaDupla(encontros);
+      return [...encontros]
         .sort((a, b) => a.numero - b.numero)
         .map((e) => {
           const r =
             e.registro ??
             (cobertos.has(e.numero)
-              ? (d.encontros.find((x) => x.numero === cobertos.get(e.numero))
+              ? (encontros.find((x) => x.numero === cobertos.get(e.numero))
                   ?.registro ?? null)
               : null);
           return [
@@ -970,6 +1011,10 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
             dataHora(e.data_hora),
             dia(e.realizado_em),
             STATUS_ENCONTRO[e.status],
+            // Na prestação de contas o fato real permanece realizado mesmo
+            // que ainda falte registro (FR-014): a coluna marca a resolução
+            // por resumo, não o estado visual neutro do calendário.
+            regularizados.has(e.numero) && e.status !== "realizado" ? "sim" : "não",
             e.motivo_reagendamento ?? "",
             r ? dataHora(r.created_at) : "",
             r?.avaliacao ? (AVALIACAO_LABEL[r.avaliacao] ?? r.avaliacao) : "",
@@ -991,6 +1036,7 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
       "data_agendada",
       "realizado_em",
       "status",
+      "regularizado_por_resumo",
       "motivo_reagendamento",
       "registro_em",
       "registro_avaliacao",
