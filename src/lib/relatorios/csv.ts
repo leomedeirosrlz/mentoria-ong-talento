@@ -25,6 +25,12 @@ export type LinhaAderencia = {
   /** encontroEsperado no cronograma da dupla (especialista = 0). */
   esperados: number;
   realizados: number;
+  /** Subconjunto devido e realizado com registro/conteúdo (SC-004). */
+  realizadosComRegistro: number;
+  /** Passos devidos já com data combinada futura por plano aceito/ativo. */
+  resolvidosPlano: number;
+  /** Passos devidos cobertos por regularização viva — nunca realizado. */
+  regularizados: number;
   /** realizados/esperados em % — null sem régua (especialista). */
   aderencia: number | null;
   /** média de diasAtrasoRegistro nos registros entregues — null sem registro. */
@@ -48,6 +54,9 @@ export function csvAderencia(linhas: LinhaAderencia[]): string {
       "mentorado",
       "encontros_esperados",
       "encontros_realizados",
+      "encontros_realizados_com_registro",
+      "encontros_resolvidos_plano",
+      "encontros_regularizados_resumo",
       "aderencia_pct",
       "atraso_medio_registro_dias",
       "avaliacao_media",
@@ -65,6 +74,9 @@ export function csvAderencia(linhas: LinhaAderencia[]): string {
         l.mentorado,
         String(l.esperados),
         String(l.realizados),
+        String(l.realizadosComRegistro),
+        String(l.resolvidosPlano),
+        String(l.regularizados),
         l.aderencia == null ? "" : `${numPt(l.aderencia)}%`,
         l.atrasoMedioRegistro == null ? "" : numPt(l.atrasoMedioRegistro, 1),
         l.avaliacaoMedia == null ? "" : numPt(l.avaliacaoMedia, 1),

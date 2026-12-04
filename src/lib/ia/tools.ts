@@ -23,8 +23,11 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   comparaNome,
+  encontrosComRegularizacao,
   encontroTemConteudo,
+  eventosDoCronograma,
   formatDiaHora,
+  numerosRegularizadosDaDupla,
   parseDisponibilidade,
   recessosAlterados,
   saudadeDaDupla,
@@ -51,7 +54,10 @@ import { leituraAderencia } from "@/lib/relatorios/leituras-aderencia";
 import { leituraAdocao } from "@/lib/relatorios/leituras-adocao";
 import { leituraSaude } from "@/lib/relatorios/leituras-saude";
 import { resumoAderencia } from "@/lib/relatorios/operacional";
-import { dadosTendenciaSaude } from "@/lib/relatorios/dados";
+import {
+  contagensResolucaoDaDupla,
+  dadosTendenciaSaude,
+} from "@/lib/relatorios/dados";
 import { temPapel } from "@/lib/types";
 import type {
   AppRole,
@@ -527,6 +533,10 @@ export function projetarResumo(
     // a projeção de IA_SAUDE_SELECT é exatamente o que saudadeDaDupla
     // lê — o contrato é a constante compartilhada, não a linha solta
     const s = saudadeDaDupla(d as unknown as Dupla, eventos);
+    const resolucao = contagensResolucaoDaDupla(
+      d as unknown as Dupla,
+      eventos
+    );
     return {
       dupla_id: d.id,
       mentor: d.mentor?.nome_social ?? d.mentor?.nome ?? null,
@@ -543,6 +553,9 @@ export function projetarResumo(
       apoio: s.apoio,
       esperado: s.esperado,
       feitos: s.feitos,
+      realizados_com_registro: resolucao.realizadosComRegistro,
+      resolvidos_por_plano: resolucao.resolvidosPlano,
+      regularizados_por_resumo: resolucao.regularizados,
       registro_pendente: s.registroPendente,
       proximo_encontro: s.proximo
         ? { numero: s.proximo.numero, data_hora: s.proximo.data_hora }
@@ -607,6 +620,19 @@ export function projetarPanorama(
 /** Saída do ficha_dupla (visão da equipe) — pura, idem projetarResumo. */
 export function projetarFicha(d: DuplaIa, eventos: CicloEvento[]) {
   const s = saudadeDaDupla(d as unknown as Dupla, eventos);
+  const resolucao = contagensResolucaoDaDupla(
+    d as unknown as Dupla,
+    eventos
+  );
+  const numerosValidos = new Set(
+    eventosDoCronograma(eventos, d.cronograma_id)
+      .filter((e) => e.tipo === "encontro" && e.data != null && e.numero != null)
+      .map((e) => e.numero!)
+  );
+  const encontros = encontrosComRegularizacao(
+    d as unknown as Dupla,
+    d.trilha === "especialista" ? [] : numerosValidos
+  );
   return {
     dupla_id: d.id,
     trilha: d.trilha,
@@ -639,6 +665,9 @@ export function projetarFicha(d: DuplaIa, eventos: CicloEvento[]) {
     apoio: s.apoio,
     esperado: s.esperado,
     feitos: s.feitos,
+    realizados_com_registro: resolucao.realizadosComRegistro,
+    resolvidos_por_plano: resolucao.resolvidosPlano,
+    regularizados_por_resumo: resolucao.regularizados,
     registro_pendente: s.registroPendente,
     proximo_encontro: s.proximo
       ? { numero: s.proximo.numero, data_hora: s.proximo.data_hora }
@@ -668,15 +697,16 @@ export function projetarFicha(d: DuplaIa, eventos: CicloEvento[]) {
           declarado_em: dec?.declarado_em ?? null,
         };
       }),
-    encontros: d.encontros
+    encontros: encontros
       .map((e) => ({
         numero: e.numero,
         status: e.status,
+        regularizado: e.regularizado === true,
         data_hora: e.data_hora,
         realizado_em: e.realizado_em,
         // sessão combinada (018): o coberto tem conteúdo via âncora —
         // tem_registro na régua do domínio, não no row nulo
-        tem_registro: encontroTemConteudo(e, d.encontros),
+        tem_registro: encontroTemConteudo(e, encontros),
       }))
       .sort((a, b) => a.numero - b.numero),
   };
@@ -1885,7 +1915,7 @@ export const IA_TOOLS = {
   historico_encontros: {
     nome: "historico_encontros",
     descricao:
-      "Agregado de encontros numa janela PASSADA (padrão últimos 30 dias): esperados × realizados, não acontecidos, atrasados (agendado/remarcado já vencido) e futuros — total do escopo e por dupla, separável por trilha. Use pra 'quantos encontros rolaram nos últimos 30 dias?', 'taxa de realização do ciclo', 'quem está furando encontro', 'como foi a última semana'. NÃO é a agenda futura (essa é agenda_do_periodo).",
+      "Agregado de encontros numa janela PASSADA (padrão últimos 30 dias): esperados × realizados, regularizados por resumo, não acontecidos, atrasados (agendado/remarcado já vencido) e futuros — total do escopo e por dupla, separável por trilha. Regularizado nunca entra como realizado nem cobra atraso. Use pra 'quantos encontros rolaram nos últimos 30 dias?', 'taxa de realização do ciclo', 'quem está furando encontro', 'como foi a última semana'. NÃO é a agenda futura (essa é agenda_do_periodo).",
     schema: historicoArgs,
     roles: ["coordenacao", "supervisor", "mentor_dpp", "mentor_especialista"],
     run: async ({ dias, dupla_id }: z.infer<typeof historicoArgs>, ctx) => {
@@ -1907,8 +1937,10 @@ export const IA_TOOLS = {
         atrasados: number;
         futuros: number;
         cancelados: number;
+        regularizados: number;
       };
       const porDupla = new Map<string, Acum>();
+      const regularizadosPorDupla = new Map<string, Set<number>>();
       const nome = (p: { nome: string; nome_social: string | null } | null) =>
         p ? (p.nome_social ?? p.nome) : null;
       for (const e of encontros) {
@@ -1926,11 +1958,26 @@ export const IA_TOOLS = {
             atrasados: 0,
             futuros: 0,
             cancelados: 0,
+            regularizados: 0,
           };
           porDupla.set(id, a);
         }
+        if (!regularizadosPorDupla.has(id)) {
+          regularizadosPorDupla.set(
+            id,
+            e.dupla.trilha === "especialista"
+              ? new Set()
+              : numerosRegularizadosDaDupla({
+                  regularizacao: e.dupla.regularizacao,
+                })
+          );
+        }
+        const cobertoPorResumo =
+          e.status !== "realizado" &&
+          (regularizadosPorDupla.get(id)?.has(e.numero) ?? false);
         const passou = e.data_hora !== null && e.data_hora <= new Date(agora).toISOString();
         if (e.status === "realizado") a.realizados++;
+        else if (cobertoPorResumo) a.regularizados++;
         else if (e.status === "nao_aconteceu") a.nao_aconteceu++;
         else if (e.status === "cancelado") a.cancelados++;
         else if (passou) a.atrasados++;
@@ -1938,7 +1985,8 @@ export const IA_TOOLS = {
       }
       const lista = [...porDupla.values()].map((a) => ({
         ...a,
-        esperados: a.realizados + a.nao_aconteceu + a.atrasados,
+        esperados:
+          a.realizados + a.nao_aconteceu + a.atrasados + a.regularizados,
       }));
       // mais atraso primeiro — é onde a coordenação precisa agir
       lista.sort((x, y) => y.atrasados - x.atrasados || y.esperados - x.esperados);
@@ -1953,6 +2001,7 @@ export const IA_TOOLS = {
           realizados: soma("realizados"),
           nao_aconteceu: soma("nao_aconteceu"),
           atrasados: soma("atrasados"),
+          regularizados: soma("regularizados"),
           futuros: soma("futuros"),
           cancelados: soma("cancelados"),
         },

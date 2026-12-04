@@ -16,6 +16,8 @@ import {
   AVALIACAO_LABEL,
   celulasDe,
   cobertosDaDupla,
+  encontrosComRegularizacao,
+  numerosRegularizadosDaDupla,
   COR_RACA_LABELS,
   DIAS_SEMANA_CURTOS,
   GENERO_LABELS,
@@ -944,15 +946,21 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
     .flatMap((d) => {
       // sessão combinada (018): a linha do coberto exporta as colunas do
       // registro da sessão — é o mesmo row, e a prestação de contas não
-      // pode ler "realizado sem registro" onde a âncora já cobriu
-      const cobertos = cobertosDaDupla(d.encontros);
-      return [...d.encontros]
+      // pode ler "realizado sem registro" onde a âncora já cobriu.
+      // Regularização é só marcação de leitura: nunca altera status nem
+      // registro. Passo regularizado sem row não vira encontro sintético —
+      // a contagem dele já sai separada no CSV de aderência.
+      const validos = d.trilha === "especialista" ? [] : undefined;
+      const encontros = encontrosComRegularizacao(d, validos);
+      const regularizados = numerosRegularizadosDaDupla(d, validos);
+      const cobertos = cobertosDaDupla(encontros);
+      return [...encontros]
         .sort((a, b) => a.numero - b.numero)
         .map((e) => {
           const r =
             e.registro ??
             (cobertos.has(e.numero)
-              ? (d.encontros.find((x) => x.numero === cobertos.get(e.numero))
+              ? (encontros.find((x) => x.numero === cobertos.get(e.numero))
                   ?.registro ?? null)
               : null);
           return [
@@ -970,6 +978,7 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
             dataHora(e.data_hora),
             dia(e.realizado_em),
             STATUS_ENCONTRO[e.status],
+            regularizados.has(e.numero) ? "sim" : "não",
             e.motivo_reagendamento ?? "",
             r ? dataHora(r.created_at) : "",
             r?.avaliacao ? (AVALIACAO_LABEL[r.avaliacao] ?? r.avaliacao) : "",
@@ -991,6 +1000,7 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
       "data_agendada",
       "realizado_em",
       "status",
+      "regularizado_por_resumo",
       "motivo_reagendamento",
       "registro_em",
       "registro_avaliacao",

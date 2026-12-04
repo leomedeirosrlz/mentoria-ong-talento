@@ -54,6 +54,12 @@ export type ResumoAderencia = {
   esperados: number;
   /** encontros realizados dentro do devido (capped no esperado) */
   realizadosNoPrazo: number;
+  /** encontros devidos realizados com registro/conteúdo (SC-004). */
+  realizadosComRegistro: number;
+  /** passos devidos com data combinada futura por plano aceito/ativo. */
+  resolvidosPlano: number;
+  /** passos devidos cobertos por regularização viva, nunca realizados. */
+  regularizados: number;
   /** encontros devidos ainda não realizados — barra "em atraso" */
   emAtraso: number;
   /** realizados além do devido (adiantados ou reposição) */
@@ -96,6 +102,9 @@ export function resumoAderencia(
   // Especialista não entra: trilha livre não tem calendário pra dever.
   let esperados = 0;
   let noPrazo = 0;
+  let realizadosComRegistro = 0;
+  let resolvidosPlano = 0;
+  let regularizados = 0;
   let adiantados = 0;
   let atrasCal = 0;
   let pendReg = 0;
@@ -108,6 +117,9 @@ export function resumoAderencia(
       if (i.dupla.trilha !== "especialista") {
         esperados += i.saude.esperado;
         noPrazo += Math.min(i.saude.feitos, i.saude.esperado);
+        realizadosComRegistro += l.realizadosComRegistro;
+        resolvidosPlano += l.resolvidosPlano;
+        regularizados += l.regularizados;
         adiantados += Math.max(0, i.saude.feitos - i.saude.esperado);
         if (i.saude.feitos < i.saude.esperado) atrasCal++;
       }
@@ -185,6 +197,9 @@ export function resumoAderencia(
     saude,
     esperados,
     realizadosNoPrazo: noPrazo,
+    realizadosComRegistro,
+    resolvidosPlano,
+    regularizados,
     emAtraso: esperados - noPrazo,
     adiantados,
     atrasDoCalendario: atrasCal,

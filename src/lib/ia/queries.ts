@@ -22,6 +22,7 @@ import type {
   Cronograma,
   DuplaPlano,
   DuplaRecesso,
+  DuplaRegularizacao,
   DuplaStatus,
   EncontroRemarcacao,
   Encaminhamento,
@@ -138,6 +139,9 @@ export type DuplaIa = {
     DuplaPlano,
     "id" | "status" | "escopo" | "versao" | "aprovado_lado" | "aceito_mentor_em" | "aceito_mentorado_em" | "expira_em"
   >[];
+  /** Overlay opcional da campanha (031) — ainda não existe na projeção real;
+   *  fixtures e a fiação futura de T013c podem trazer sem quebrar a tool. */
+  regularizacao?: DuplaRegularizacao | null;
 };
 
 /** Duplas vivas (ativa/pausada) no escopo do papel — coord recebe todas,
@@ -901,6 +905,9 @@ export const getHistoricoEncontrosIa = cache(
         trilha: string | null;
         mentor: { nome: string; nome_social: string | null } | null;
         mentorado: { nome: string; nome_social: string | null } | null;
+        /** Overlay opcional da campanha (031) — ausente na query real até a
+         *  frente de dados; presente em fixture não deve cobrar atraso. */
+        regularizacao?: DuplaRegularizacao | null;
       };
     }[];
   }
