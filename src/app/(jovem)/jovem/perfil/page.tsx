@@ -45,7 +45,9 @@ import { agrupaContatosPorPessoa } from "@/lib/jovem-contatos";
 import { seloDuplaLabel, vinculoDeContato } from "@/lib/jovem-diretorio";
 import { demoRole } from "@/lib/demo/mode";
 import { TEMA_COOKIE, temaValido } from "@/lib/tema";
-import type { Disponibilidade } from "@/lib/types";
+import type { DadosCivis, Disponibilidade } from "@/lib/types";
+import { calcularResumoCadastroJovem } from "@/lib/cadastro-lacunas";
+import { EnderecoCivilSecao } from "@/components/endereco-civil-secao";
 
 export const metadata = { title: "Meu perfil" };
 
@@ -104,6 +106,27 @@ export default async function JovemPerfil({
   if (!me) redirect("/login"); // o layout já barra — convenção das páginas
   const tema = temaValido((await cookies()).get(TEMA_COOKIE)?.value);
   const demo = await demoRole();
+  // servidor extrai somente o endereço e tira dados_civis do objeto que
+  // desce ao client: RG/CPF/responsável ficam fora da serialização RSC.
+  const enderecoCivil =
+    (perfil?.dados_civis as DadosCivis | null)?.endereco ?? null;
+  const perfilCliente = perfil
+    ? { ...perfil, dados_civis: null, responsavel: null }
+    : null;
+  const resumoCadastro = calcularResumoCadastroJovem({
+    me,
+    perfil: perfilCliente
+      ? {
+          avatar_path: perfilCliente.avatar_path,
+          disponibilidade:
+            perfilCliente.disponibilidade as Disponibilidade | null,
+          objetivos: perfilCliente.objetivos,
+          motivacao: perfilCliente.motivacao,
+          escolaridade: perfilCliente.escolaridade,
+        }
+      : null,
+    enderecoCivil,
+  });
   // itens do PDM das duplas DPP (024) — um getPdmDaDupla por dupla da
   // régua (React.cache reaproveita a leitura de quem já abriu o PDM);
   // RPC fora do ar devolve null e a família metas/submetas só não nasce
@@ -256,7 +279,18 @@ export default async function JovemPerfil({
             />
           )}
 
-          <FichaSecao perfil={perfil} />
+          {perfil && (
+            <EnderecoCivilSecao
+              endereco={enderecoCivil}
+              modo="jovem"
+              precisaConfirmar={
+                resumoCadastro.lacunas.length === 0 &&
+                resumoCadastro.precisaConfirmar
+              }
+            />
+          )}
+
+          <FichaSecao perfil={perfilCliente} />
 
           {/* 023: a rede sai do corpo de /jovem/pessoas (virou diretório)
               e ganha seção própria — as mesmas linhas compartilhadas
