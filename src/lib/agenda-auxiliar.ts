@@ -8,11 +8,13 @@ import {
   diaSemanaDe,
   duplasSemEncontroDoNumero,
   emLimbo,
+  encontrosComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
   formatDiaNum,
   linkSeguro,
+  numerosRegularizadosDaDupla,
   passoEsp,
   progressoTrilha,
   saudadeDaDupla,
@@ -109,9 +111,10 @@ function metaTurma(duplasAtivas: Dupla[], vig: EventoDatado | null): string {
 function pendenciaDeRegistro(d: Dupla, agoraMs: number): Encontro | null {
   // sessão combinada (018): o coberto já tem conteúdo via âncora — mesma
   // régua da agenda da coordenação, sem a qual ele leria como pendente
-  const cobertos = cobertosDaDupla(d.encontros);
+  const encontros = encontrosComRegularizacao(d);
+  const cobertos = cobertosDaDupla(encontros);
   return (
-    d.encontros
+    encontros
       .filter(
         (e) =>
           !encontroTemConteudo(e, cobertos) &&
@@ -134,6 +137,10 @@ function encontrosFaltantes(d: Dupla, evs: CicloEvento[], hoje: Date): number[] 
   const realizados = new Set(
     d.encontros.filter((x) => x.status === "realizado").map((x) => x.numero)
   );
+  const regularizados = numerosRegularizadosDaDupla(
+    d,
+    evs.filter((e) => e.tipo === "encontro" && e.numero != null).map((e) => e.numero!)
+  );
   return [
     ...new Set(
       [
@@ -151,7 +158,7 @@ function encontrosFaltantes(d: Dupla, evs: CicloEvento[], hoje: Date): number[] 
         ...(d.iniciada_em ? defasadosVencidos(evs, d.iniciada_em, hojeStr) : []),
       ]
         .map((e) => e.numero!)
-        .filter((n) => !realizados.has(n))
+        .filter((n) => !realizados.has(n) && !regularizados.has(n))
     ),
   ].sort((a, b) => a - b);
 }
@@ -357,7 +364,9 @@ export function itensConsolidados(
     if (!naJanela(vig.data)) continue;
     // incluirNovas: dupla formada depois da data oficial também precisa do
     // 1º agendamento — sem a flag ela não aparece pra quem supervisiona
-    for (const d of duplasSemEncontroDoNumero(duplas, vig, true)) {
+    for (const d of duplasSemEncontroDoNumero(duplas, vig, true).filter(
+      (x) => !numerosRegularizadosDaDupla(x).has(vig.numero!)
+    )) {
       const nome1 = primeiroNomeDaDupla(d) || "Jovem";
       const nova = !!d.iniciada_em && d.iniciada_em > vig.data!;
       itens.push({
@@ -408,13 +417,18 @@ export function contextoDuplaAux(
   const tag = (n: number) => `Encontro ${n}${turmaDa}`;
   const agoraMs = hoje.getTime();
   const vig = eventoDaSemana(evs, hoje);
+  const regularizados = numerosRegularizadosDaDupla(
+    dupla,
+    evs.filter((e) => e.tipo === "encontro" && e.numero != null).map((e) => e.numero!)
+  );
   const pend = pendenciaDeRegistro(dupla, agoraMs);
   const atraso = Math.max(0, saude.esperado - saude.feitos);
   const prox = saude.proximo;
   const semData =
     vig?.numero != null &&
     (!dupla.iniciada_em || dupla.iniciada_em <= vig.data) &&
-    !dupla.encontros.some((e) => e.numero === vig.numero);
+    !dupla.encontros.some((e) => e.numero === vig.numero) &&
+    !regularizados.has(vig.numero);
   const pendTxt = (p: Encontro) =>
     p.status === "agendado"
       ? `O ${p.numero}º agendado passou sem registro.`
