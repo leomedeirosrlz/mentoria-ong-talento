@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type {
+  DestaqueAcaoId,
   DestaqueCardItem,
   DestaqueIcone,
   DestaqueTom,
@@ -65,16 +66,22 @@ export function CartaoDestaque({
   modo,
   ativo,
   onFocarCard,
+  onAcaoCard,
 }: {
   item: DestaqueCardItem;
   modo: "faixa" | "cheio" | "carrossel";
   ativo: boolean;
   onFocarCard?: () => void;
+  onAcaoCard?: (acaoId: DestaqueAcaoId, item: DestaqueCardItem) => void;
 }) {
   const filete = FILETE_CLS[item.tom];
   const ehAviso =
     item.kind === "aviso_urgente" || item.kind === "aviso_importante";
   const IconeMidia = item.icone ? ICONES[item.icone] : null;
+  const acaoId = item.acaoPrincipal?.acaoId;
+  // Quando há handler e acaoId, vira botão de ação (ex.: abrir modal); sem
+  // handler, cai no Link com href como fallback progressivo.
+  const usarBotaoAcao = Boolean(acaoId && onAcaoCard);
 
   if (modo === "faixa") {
     const IconeFaixa =
@@ -103,13 +110,22 @@ export function CartaoDestaque({
           tomFaixa
         )}
       >
-        {item.acaoPrincipal && (
-          <Link
-            href={item.acaoPrincipal.href}
-            aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-            className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-          />
-        )}
+        {item.acaoPrincipal &&
+          (usarBotaoAcao && acaoId ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onAcaoCard?.(acaoId, item)}
+              aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
+              className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            />
+          ) : (
+            <Link
+              href={item.acaoPrincipal.href}
+              aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
+              className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            />
+          ))}
         <IconeFaixa
           size={16}
           weight="regular"
@@ -120,10 +136,20 @@ export function CartaoDestaque({
           <h3 className="inline text-sm font-semibold text-foreground">
             {item.titulo}
           </h3>
-          <span className="hidden text-xs text-muted-foreground sm:inline">
-            {" "}
-            · {item.corpo}
-          </span>
+          {item.kind === "pendencia_cadastro" ? (
+            <span className="mt-0.5 block text-xs text-muted-foreground sm:mt-0 sm:inline">
+              <span aria-hidden className="hidden sm:inline">
+                {" "}
+                ·{" "}
+              </span>
+              {item.corpo}
+            </span>
+          ) : (
+            <span className="hidden text-xs text-muted-foreground sm:inline">
+              {" "}
+              · {item.corpo}
+            </span>
+          )}
         </div>
         {item.acaoPrincipal && (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-foreground sm:text-sm">
@@ -172,13 +198,23 @@ export function CartaoDestaque({
         />
       )}
 
-      {acaoUnica && item.acaoPrincipal && (
-        <Link
-          href={item.acaoPrincipal.href}
-          aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-          className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-        />
-      )}
+      {acaoUnica &&
+        item.acaoPrincipal &&
+        (usarBotaoAcao && acaoId ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onAcaoCard?.(acaoId, item)}
+            aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
+            className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          />
+        ) : (
+          <Link
+            href={item.acaoPrincipal.href}
+            aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
+            className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          />
+        ))}
 
       <div
         className={cn(
@@ -257,17 +293,28 @@ export function CartaoDestaque({
               </span>
             ) : (
               <>
-                {item.acaoPrincipal && (
-                  <Link
-                    href={item.acaoPrincipal.href}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "sm" }),
-                      "relative z-10 min-h-11 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/90 hover:text-secondary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-                    )}
-                  >
-                    {item.acaoPrincipal.rotulo}
-                  </Link>
-                )}
+                {item.acaoPrincipal &&
+                  (usarBotaoAcao && acaoId ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onAcaoCard?.(acaoId, item)}
+                      className="relative z-10 min-h-11 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/90 hover:text-secondary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                    >
+                      {item.acaoPrincipal.rotulo}
+                    </Button>
+                  ) : (
+                    <Link
+                      href={item.acaoPrincipal.href}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "relative z-10 min-h-11 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/90 hover:text-secondary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                      )}
+                    >
+                      {item.acaoPrincipal.rotulo}
+                    </Link>
+                  ))}
                 {item.acaoSecundaria && (
                   <Link
                     href={item.acaoSecundaria.href}
