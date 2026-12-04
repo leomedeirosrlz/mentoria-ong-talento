@@ -265,31 +265,37 @@ describe("export CSV detalhado — coluna regularizado_por_resumo", () => {
 
   it("marca row regularizada sem reclassificar status nem criar encontro sintético", async () => {
     const dupla = duplaBase({
-      regularizacao: reg([1, 2, 3]),
+      regularizacao: reg([1, 2, 3, 99]),
       encontros: [
         // sem registro de propósito: mesmo pendente, o fato real não vira
         // regularizado na prestação de contas
         encRealizado(1, "2025-10-07", null),
         encAgendado(2, "2025-10-14"),
+        // integração imperfeita: row fora do calendário não herda overlay
+        encAgendado(99, "2025-10-14"),
       ],
     });
     supaExportFake({
       profiles: [{ role: "coordenacao" }],
       duplas: [dupla],
       cronogramas: CRONS,
+      ciclo_eventos: CICLO_16,
     });
     const res = await GET(new NextRequest("http://app.test/api/export?tipo=ciclo"));
     expect(res.status).toBe(200);
     const texto = await res.text();
     const linhas = texto.replace(/^﻿/, "").trim().split("\r\n");
     expect(linhas[0]).toContain('"status";"regularizado_por_resumo"');
-    expect(linhas).toHaveLength(3); // 2 encontros reais; o nº 3 sem row não vira encontro
+    expect(linhas).toHaveLength(4); // 3 encontros reais; o nº 3 sem row não vira encontro
     const row1 = linhas[1].split(";");
     const row2 = linhas[2].split(";");
     expect(row1[9]).toBe('"realizado"');
     expect(row1[10]).toBe('"não"'); // FR-014: realizado vence o overlay
     expect(row2[9]).toBe('"agendado"');
     expect(row2[10]).toBe('"sim"');
+    const row99 = linhas[3].split(";");
+    expect(row99[9]).toBe('"agendado"');
+    expect(row99[10]).toBe('"não"'); // nº fora do calendário não é válido
     expect(texto).not.toContain("resumo da anistia");
   });
 });

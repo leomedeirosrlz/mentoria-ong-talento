@@ -241,7 +241,8 @@ export async function GET(request: NextRequest) {
     return csvResponse(
       csvCiclo(
         filtraPorRecorte(d.duplas, recorte, d.cronogramas),
-        cronDemo
+        cronDemo,
+        d.cicloEventos
       ),
       nomeCsvCiclo()
     );
@@ -368,9 +369,22 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
-  const { data: crons } = await supabase
-    .from("cronogramas")
-    .select("id, nome, turma");
+  const [
+    { data: crons, error: erroCrons },
+    { data: eventosCiclo, error: erroEventos },
+  ] = await Promise.all([
+    supabase.from("cronogramas").select("id, nome, turma"),
+    supabase
+      .from("ciclo_eventos")
+      .select("cronograma_id, tipo, numero, data")
+      .eq("tipo", "encontro"),
+  ]);
+  if (erroCrons || erroEventos) {
+    return NextResponse.json(
+      { error: "Não foi possível gerar o relatório. Tente de novo." },
+      { status: 500 }
+    );
+  }
   const cronogramas = new Map(
     (crons ?? []).map((c) => [c.id, c.nome] as const)
   );
@@ -380,7 +394,10 @@ export async function GET(request: NextRequest) {
     crons ?? []
   );
 
-  return csvResponse(csvCiclo(duplas, cronogramas), nomeCsvCiclo());
+  return csvResponse(
+    csvCiclo(duplas, cronogramas, eventosCiclo ?? []),
+    nomeCsvCiclo()
+  );
 }
 
 // tipo=pessoas — cadastro único: equipe (papel, status) + mentorados (ONG de
@@ -935,7 +952,11 @@ function exportRespostasDemo(
 
 /** ?tipo=ciclo — uma linha por encontro, a prestação de contas.
  *  `cronogramas` resolve id → nome pra coluna que desambigua o nº (0061). */
-function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
+function csvCiclo(
+  duplas: Dupla[],
+  cronogramas: Map<string, string>,
+  eventos: Pick<CicloEvento, "cronograma_id" | "tipo" | "numero" | "data">[] = []
+): string {
   const linhas = duplas
     .sort((a, b) =>
       (a.mentor.nome_social || a.mentor.nome).localeCompare(
@@ -950,7 +971,18 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
       // Regularização é só marcação de leitura: nunca altera status nem
       // registro. Passo regularizado sem row não vira encontro sintético —
       // a contagem dele já sai separada no CSV de aderência.
-      const validos = d.trilha === "especialista" ? [] : undefined;
+      const numerosValidos = new Set(
+        eventos
+          .filter(
+            (e) =>
+              e.cronograma_id === d.cronograma_id &&
+              e.tipo === "encontro" &&
+              e.data != null &&
+              e.numero != null
+          )
+          .map((e) => e.numero!)
+      );
+      const validos = d.trilha === "especialista" ? [] : numerosValidos;
       const encontros = encontrosComRegularizacao(d, validos);
       const regularizados = numerosRegularizadosDaDupla(d, validos);
       const cobertos = cobertosDaDupla(encontros);
