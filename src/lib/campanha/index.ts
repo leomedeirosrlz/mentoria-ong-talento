@@ -7,3 +7,4 @@ export * from "./ledger";
 export * from "./kits";
 export * from "./espera";
 export * from "./consolidacao";
+export * from "./feedback";
