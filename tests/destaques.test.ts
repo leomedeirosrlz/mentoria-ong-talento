@@ -1,15 +1,29 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+
+import { act, createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BannerCarousel, CartaoDestaque } from "@/components/destaques";
+import {
+  calcularResumoCadastroAdulto,
+  calcularResumoCadastroJovem,
+  type LacunaCadastroId,
+  type LacunaCadastroItem,
+  type ResumoCadastroDinamico,
+} from "@/lib/cadastro-lacunas";
 import {
   formatarResumoCampanha,
   ITENS_ESTRUTURAIS_FORA_DESTAQUES,
   LIMITE_CARDS_DESTAQUE,
   montarDestaques,
   type AvisoDestaqueInput,
+  type DestaqueCardItem,
 } from "@/lib/destaques";
 import {
   derivarPendencias,
   filtrarPendenciasPromovidasHome,
 } from "@/lib/pendencias-jovem";
+import type { Profile } from "@/lib/types";
+import { clicar, montar } from "./dom";
 
 function aviso(
   id: string,
@@ -293,5 +307,586 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
     expect(filtradas.pendencias.map((p) => p.id)).toEqual(["avaliacoes"]);
     // Novo primeiro item herda destaque preenchido
     expect(filtradas.pendencias[0].destaque).toBe(true);
+  });
+});
+
+const ROTULO_LACUNA: Record<LacunaCadastroId, string> = {
+  endereco: "Endereço",
+  whatsapp: "WhatsApp",
+  disponibilidade: "Disponibilidade",
+  foto: "Foto",
+  bio: "Sobre você",
+  dados_pessoais: "Dados pessoais",
+};
+
+function lacuna(
+  id: LacunaCadastroId,
+  rotulo = ROTULO_LACUNA[id]
+): LacunaCadastroItem {
+  return {
+    id,
+    rotulo,
+    prioritaria:
+      id === "endereco" || id === "whatsapp" || id === "disponibilidade",
+  };
+}
+
+function resumoCadastro(
+  patch: Partial<ResumoCadastroDinamico> = {}
+): ResumoCadastroDinamico {
+  return {
+    modo: "adulto",
+    lacunas: [],
+    precisaConfirmar: false,
+    gruposParaConferir: [],
+    ...patch,
+  };
+}
+
+function criarPointerEvent(
+  tipo: string,
+  {
+    pointerId = 1,
+    clientX = 0,
+    pointerType = "mouse",
+    button = 0,
+  }: {
+    pointerId?: number;
+    clientX?: number;
+    pointerType?: string;
+    button?: number;
+  } = {}
+): Event {
+  const ev = new Event(tipo, { bubbles: true, cancelable: true });
+  Object.defineProperties(ev, {
+    pointerId: { value: pointerId },
+    clientX: { value: clientX },
+    pointerType: { value: pointerType },
+    button: { value: button },
+  });
+  return ev;
+}
+
+describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
+  it("não emite card de cadastro quando não há lacunas nem conferência pendente", () => {
+    const res = montarDestaques({
+      superficie: "jovem",
+      perfilIncompleto: true,
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [],
+        precisaConfirmar: false,
+        gruposParaConferir: ["endereco", "whatsapp", "disponibilidade"],
+      }),
+    });
+
+    expect(res.itens).toEqual([]);
+  });
+
+  it("gera card focado quando falta apenas 1 lacuna (endereço) com fallback #endereco para jovem e adulto", () => {
+    const jovem = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("endereco")],
+      }),
+    });
+
+    expect(jovem.itens).toHaveLength(1);
+    expect(jovem.itens[0]).toMatchObject({
+      id: "cadastro-dinamico",
+      kind: "pendencia_cadastro",
+      tom: "warn",
+      titulo: "Complete seu endereço",
+      corpo: "Informe seu endereço para manter seu cadastro em dia.",
+      acaoPrincipal: {
+        rotulo: "Preencher agora",
+        href: "/jovem/perfil#endereco",
+        acaoId: "abrir_modal_cadastro",
+      },
+      permiteFaixaUnica: true,
+    });
+
+    const adulto = montarDestaques({
+      superficie: "equipe",
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("endereco")],
+      }),
+    });
+    expect(adulto.itens[0]).toMatchObject({
+      acaoPrincipal: {
+        rotulo: "Preencher agora",
+        href: "/perfil#endereco",
+        acaoId: "abrir_modal_cadastro",
+      },
+    });
+  });
+
+  it("adapta copy para lacuna única de ficha do jovem vs dados pessoais do adulto", () => {
+    const jovem = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("dados_pessoais", "Ficha do programa")],
+      }),
+    });
+    expect(jovem.itens[0]).toMatchObject({
+      kind: "pendencia_cadastro",
+      tom: "neutro",
+      titulo: "Complete sua ficha do programa",
+      acaoPrincipal: {
+        rotulo: "Preencher agora",
+        href: "/jovem/perfil",
+        acaoId: "abrir_modal_cadastro",
+      },
+    });
+
+    const adulto = montarDestaques({
+      superficie: "equipe",
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("dados_pessoais")],
+      }),
+    });
+    expect(adulto.itens[0]).toMatchObject({
+      kind: "pendencia_cadastro",
+      tom: "neutro",
+      titulo: "Complete seus dados pessoais",
+      acaoPrincipal: {
+        href: "/perfil",
+        acaoId: "abrir_modal_cadastro",
+      },
+    });
+  });
+
+  it("lista até 3 rótulos com prioritárias na frente e resume excedentes com 'e mais N'", () => {
+    const tres = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("foto"), lacuna("endereco"), lacuna("whatsapp")],
+      }),
+    });
+    expect(tres.itens[0]).toMatchObject({
+      kind: "pendencia_cadastro",
+      tom: "warn",
+      metaDireita: "3 pendentes",
+      titulo: "Complete seu cadastro",
+      corpo: "Faltam: Endereço, WhatsApp e Foto.",
+      acaoPrincipal: {
+        rotulo: "Completar agora",
+        href: "/jovem/perfil#endereco",
+        acaoId: "abrir_modal_cadastro",
+      },
+    });
+
+    const cinco = montarDestaques({
+      superficie: "equipe",
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [
+          lacuna("bio"),
+          lacuna("foto"),
+          lacuna("endereco"),
+          lacuna("whatsapp"),
+          lacuna("disponibilidade"),
+        ],
+      }),
+    });
+    expect(cinco.itens[0]).toMatchObject({
+      kind: "pendencia_cadastro",
+      metaDireita: "5 pendentes",
+      corpo: "Faltam: Endereço, WhatsApp, Disponibilidade e mais 2.",
+    });
+  });
+
+  it("gera card de conferência quando não há lacunas mas dados pré-preenchidos precisam confirmação", () => {
+    const res = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [],
+        precisaConfirmar: true,
+        gruposParaConferir: ["endereco", "whatsapp", "foto"],
+      }),
+    });
+
+    expect(res.itens).toHaveLength(1);
+    expect(res.itens[0]).toMatchObject({
+      id: "cadastro-dinamico",
+      kind: "pendencia_cadastro",
+      tom: "info",
+      eyebrow: "Seu cadastro",
+      metaDireita: "Conferir",
+      titulo: "Confira seu cadastro",
+      corpo:
+        "A coordenação pré-preencheu seus dados. Confirme se está tudo certo.",
+      acaoPrincipal: {
+        rotulo: "Conferir dados",
+        href: "/jovem/perfil#endereco",
+        acaoId: "abrir_modal_cadastro",
+      },
+    });
+  });
+
+  it("deduplica disponibilidade-horarios quando cadastroDinamico cobre múltiplas lacunas", () => {
+    const res = montarDestaques({
+      superficie: "equipe",
+      disponibilidadePendente: true,
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("endereco"), lacuna("disponibilidade")],
+      }),
+    });
+
+    expect(res.disponibilidadeAbsorvida).toBe(true);
+    expect(res.itens).toHaveLength(1);
+    expect(res.itens[0]).toMatchObject({
+      kind: "pendencia_cadastro",
+      titulo: "Complete seu cadastro",
+      corpo: "Faltam: Endereço e Disponibilidade.",
+      acaoPrincipal: { acaoId: "abrir_modal_cadastro" },
+    });
+  });
+
+  it("deduplica disponibilidade-horarios quando cadastroDinamico tem apenas disponibilidade e abre modal", () => {
+    const res = montarDestaques({
+      superficie: "jovem",
+      disponibilidadePendente: true,
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("disponibilidade")],
+        precisaConfirmar: false,
+      }),
+    });
+
+    expect(res.disponibilidadeAbsorvida).toBe(true);
+    expect(res.itens).toHaveLength(1);
+    expect(res.itens[0]).toMatchObject({
+      id: "cadastro-dinamico",
+      kind: "pendencia_cadastro",
+      eyebrow: "Agenda",
+      icone: "calendar",
+      titulo: "Conte quando você pode",
+      acaoPrincipal: {
+        rotulo: "Informar horários",
+        href: "/jovem/perfil",
+        acaoId: "abrir_modal_cadastro",
+      },
+    });
+  });
+
+  it("filtra disponibilidade do card dinâmico quando campanha.absorveDisponibilidade está ativo", () => {
+    const comOutraLacuna = montarDestaques({
+      superficie: "jovem",
+      disponibilidadePendente: true,
+      campanha: { ativa: true, absorveDisponibilidade: true },
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("endereco"), lacuna("disponibilidade")],
+      }),
+    });
+
+    expect(comOutraLacuna.disponibilidadeAbsorvida).toBe(true);
+    expect(comOutraLacuna.itens.map((i) => i.kind)).toEqual([
+      "campanha_slot",
+      "pendencia_cadastro",
+    ]);
+    expect(comOutraLacuna.itens[1]).toMatchObject({
+      titulo: "Complete seu endereço",
+      corpo: "Informe seu endereço para manter seu cadastro em dia.",
+    });
+
+    const soDisponibilidade = montarDestaques({
+      superficie: "equipe",
+      disponibilidadePendente: true,
+      campanha: { ativa: true, absorveDisponibilidade: true },
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("disponibilidade")],
+        precisaConfirmar: false,
+      }),
+    });
+
+    expect(soDisponibilidade.disponibilidadeAbsorvida).toBe(true);
+    expect(soDisponibilidade.itens.map((i) => i.kind)).toEqual([
+      "campanha_slot",
+    ]);
+
+    // Coordenação pura não recebe campanha pessoal, logo disponibilidade não é filtrada
+    const coord = montarDestaques({
+      superficie: "coordenacao",
+      campanha: { ativa: true, absorveDisponibilidade: true },
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("endereco"), lacuna("disponibilidade")],
+      }),
+    });
+    expect(coord.temCampanha).toBe(false);
+    expect(coord.itens).toHaveLength(1);
+    expect(coord.itens[0]).toMatchObject({
+      titulo: "Complete seu cadastro",
+      corpo: "Faltam: Endereço e Disponibilidade.",
+    });
+  });
+
+  it("mantém prioridade de avisos urgentes/campanha, limites e zero PII com resumo real", () => {
+    const meJovem: Profile = {
+      id: "p-jovem",
+      user_id: "u-jovem",
+      nome: "Jovem Teste",
+      email: "sigiloso@teste.local",
+      whatsapp: "11988887777",
+      role: "mentorado",
+      ativo: true,
+      bio: "Texto muito sensível da bio",
+      linkedin: null,
+      areas: null,
+      voluntariado: null,
+      onboarded_em: "2026-01-01T00:00:00Z",
+      cadastro_confirmado_em: null,
+    };
+
+    const resumoJovem = calcularResumoCadastroJovem({
+      me: meJovem,
+      perfil: {
+        avatar_path: null,
+        disponibilidade: null,
+        objetivos: "Objetivo privado",
+        motivacao: "Motivação privada",
+        escolaridade: "medio",
+      },
+      enderecoCivil: null,
+    });
+
+    const res = montarDestaques({
+      superficie: "jovem",
+      campanha: { ativa: true },
+      cadastroDinamico: resumoJovem,
+      avisos: [
+        aviso("urg1", "urgente", "Urgente"),
+        aviso("imp1", "importante", "Importante 1"),
+        aviso("imp2", "importante", "Importante 2"),
+      ],
+    });
+
+    expect(res.itens.map((i) => i.kind)).toEqual([
+      "aviso_urgente",
+      "campanha_slot",
+      "pendencia_cadastro",
+      "aviso_importante",
+    ]);
+
+    const serializado = JSON.stringify(res.itens);
+    expect(serializado).not.toContain("11988887777");
+    expect(serializado).not.toContain("sigiloso@teste.local");
+    expect(serializado).not.toContain("Texto muito sensível");
+    expect(serializado).not.toContain("Objetivo privado");
+    expect(serializado).not.toContain("—");
+
+    const resumoAdulto = calcularResumoCadastroAdulto({
+      me: { ...meJovem, role: "mentor_dpp", whatsapp: null },
+      enderecoCivil: null,
+      mentorProfile: { disponibilidade: null },
+    });
+    const resAdulto = montarDestaques({
+      superficie: "equipe",
+      cadastroDinamico: resumoAdulto,
+    });
+    expect(JSON.stringify(resAdulto.itens)).not.toContain("—");
+  });
+});
+
+let desmontarAtual: (() => void) | null = null;
+
+afterEach(() => {
+  desmontarAtual?.();
+  desmontarAtual = null;
+  window.sessionStorage.clear();
+});
+
+describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Spec 035 F4)", () => {
+  const cardCadastro: DestaqueCardItem = {
+    id: "cadastro-dinamico",
+    kind: "pendencia_cadastro",
+    tom: "warn",
+    eyebrow: "Seu cadastro",
+    metaDireita: "2 pendentes",
+    titulo: "Complete seu cadastro",
+    corpo: "Faltam: Endereço e WhatsApp.",
+    icone: "user",
+    acaoPrincipal: {
+      rotulo: "Completar agora",
+      href: "/jovem/perfil#endereco",
+      acaoId: "abrir_modal_cadastro",
+    },
+    permiteFaixaUnica: true,
+  };
+
+  it("CartaoDestaque usa botão com onAcaoCard nos modos faixa, cheio e carrossel e faz fallback para href sem handler", () => {
+    for (const modo of ["faixa", "cheio", "carrossel"] as const) {
+      const onAcaoCard = vi.fn();
+      const m = montar(
+        createElement(CartaoDestaque, {
+          item: cardCadastro,
+          modo,
+          ativo: true,
+          onAcaoCard,
+        })
+      );
+      desmontarAtual = m.desmontar;
+
+      const btn = m.alvo.querySelector(
+        'button[aria-label="Complete seu cadastro: Completar agora"]'
+      );
+      expect(btn).not.toBeNull();
+      expect(m.alvo.querySelector("a[href]")).toBeNull();
+
+      act(() => clicar(btn!));
+      expect(onAcaoCard).toHaveBeenCalledTimes(1);
+      expect(onAcaoCard).toHaveBeenCalledWith(
+        "abrir_modal_cadastro",
+        cardCadastro
+      );
+
+      m.desmontar();
+      desmontarAtual = null;
+
+      // Sem onAcaoCard -> fallback progressivo para Link com href
+      const mFallback = montar(
+        createElement(CartaoDestaque, {
+          item: cardCadastro,
+          modo,
+          ativo: true,
+        })
+      );
+      desmontarAtual = mFallback.desmontar;
+      const link = mFallback.alvo.querySelector(
+        'a[href="/jovem/perfil#endereco"]'
+      );
+      expect(link).not.toBeNull();
+      mFallback.desmontar();
+      desmontarAtual = null;
+    }
+  });
+
+  it("CartaoDestaque com ação principal e secundária renderiza botão para acaoId e link para secundária", () => {
+    const onAcaoCard = vi.fn();
+    const itemDuasAcoes: DestaqueCardItem = {
+      ...cardCadastro,
+      acaoSecundaria: { rotulo: "Abrir perfil", href: "/jovem/perfil" },
+    };
+
+    const m = montar(
+      createElement(CartaoDestaque, {
+        item: itemDuasAcoes,
+        modo: "cheio",
+        ativo: true,
+        onAcaoCard,
+      })
+    );
+    desmontarAtual = m.desmontar;
+
+    const btn = [...m.alvo.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Completar agora"
+    );
+    expect(btn).not.toBeNull();
+    expect(m.alvo.querySelector('a[href="/jovem/perfil"]')).not.toBeNull();
+
+    act(() => clicar(btn!));
+    expect(onAcaoCard).toHaveBeenCalledWith(
+      "abrir_modal_cadastro",
+      itemDuasAcoes
+    );
+  });
+
+  it("BannerCarousel repassa onAcaoCard em 1 item e no carrossel, e suprime clique pós-drag > 8px", () => {
+    const onAcaoUnico = vi.fn();
+    const mUnico = montar(
+      createElement(BannerCarousel, {
+        itens: [cardCadastro],
+        superficie: "jovem",
+        onAcaoCard: onAcaoUnico,
+      })
+    );
+    desmontarAtual = mUnico.desmontar;
+
+    const btnFaixa = mUnico.alvo.querySelector(
+      'button[aria-label="Complete seu cadastro: Completar agora"]'
+    );
+    expect(btnFaixa).not.toBeNull();
+    act(() => clicar(btnFaixa!));
+    expect(onAcaoUnico).toHaveBeenCalledTimes(1);
+    mUnico.desmontar();
+    desmontarAtual = null;
+
+    const onAcaoMulti = vi.fn();
+    const { itens } = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("endereco"), lacuna("whatsapp")],
+      }),
+      avisos: [aviso("imp-1", "importante", "Aviso importante")],
+    });
+    const mMulti = montar(
+      createElement(BannerCarousel, {
+        itens,
+        superficie: "jovem",
+        onAcaoCard: onAcaoMulti,
+      })
+    );
+    desmontarAtual = mMulti.desmontar;
+
+    const scrollport = mMulti.alvo.querySelector('[tabindex="0"]') as HTMLElement;
+    const btnCard = mMulti.alvo.querySelector(
+      'button[aria-label="Complete seu cadastro: Completar agora"]'
+    ) as HTMLElement;
+    expect(scrollport).not.toBeNull();
+    expect(btnCard).not.toBeNull();
+
+    // Arraste > 8px deve suprimir o clique imediatamente seguinte no botão do card
+    act(() => {
+      scrollport.dispatchEvent(
+        criarPointerEvent("pointerdown", { pointerId: 1, clientX: 200 })
+      );
+      scrollport.dispatchEvent(
+        criarPointerEvent("pointermove", { pointerId: 1, clientX: 160 })
+      );
+      scrollport.dispatchEvent(
+        criarPointerEvent("pointerup", { pointerId: 1, clientX: 160 })
+      );
+      clicar(btnCard);
+    });
+    expect(onAcaoMulti).not.toHaveBeenCalled();
+
+    // Clique normal sem arraste dispara onAcaoCard normalmente
+    act(() => clicar(btnCard));
+    expect(onAcaoMulti).toHaveBeenCalledTimes(1);
+    expect(onAcaoMulti.mock.calls[0]?.[0]).toBe("abrir_modal_cadastro");
+  });
+
+  it("CartaoDestaque inativo no carrossel prioriza foco no card antes de acionar onAcaoCard", () => {
+    const onFocarCard = vi.fn();
+    const onAcaoCard = vi.fn();
+    const m = montar(
+      createElement(CartaoDestaque, {
+        item: cardCadastro,
+        modo: "carrossel",
+        ativo: false,
+        onFocarCard,
+        onAcaoCard,
+      })
+    );
+    desmontarAtual = m.desmontar;
+
+    const btnFocar = m.alvo.querySelector(
+      'button[aria-label="Ver destaque: Complete seu cadastro"]'
+    );
+    expect(btnFocar).not.toBeNull();
+    act(() => clicar(btnFocar!));
+    expect(onFocarCard).toHaveBeenCalledTimes(1);
+    expect(onAcaoCard).not.toHaveBeenCalled();
   });
 });

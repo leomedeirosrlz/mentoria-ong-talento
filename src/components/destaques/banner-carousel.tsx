@@ -21,7 +21,12 @@ import {
 } from "motion/react";
 import { CartaoDestaque } from "@/components/destaques/cartao-destaque";
 import { Button } from "@/components/ui/button";
-import type { DestaqueItem, SuperficieDestaques } from "@/lib/destaques";
+import type {
+  DestaqueAcaoId,
+  DestaqueCardItem,
+  DestaqueItem,
+  SuperficieDestaques,
+} from "@/lib/destaques";
 import { useFadeX } from "@/lib/use-fade-x";
 import { cn } from "@/lib/utils";
 
@@ -95,10 +100,12 @@ function BannerCarouselMulti({
   slides,
   campanha,
   superficie,
+  onAcaoCard,
 }: {
   slides: DestaqueItem[];
   campanha?: ReactNode;
   superficie: SuperficieDestaques;
+  onAcaoCard?: (acaoId: DestaqueAcaoId, item: DestaqueCardItem) => void;
 }) {
   const scrollportId = useId();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -440,6 +447,7 @@ function BannerCarouselMulti({
                   modo="carrossel"
                   ativo={i === activeIndex}
                   onFocarCard={() => irParaCard(i, true)}
+                  onAcaoCard={onAcaoCard}
                 />
               )}
             </li>
@@ -514,10 +522,12 @@ export function BannerCarousel({
   itens,
   campanha,
   superficie = "equipe",
+  onAcaoCard,
 }: {
   itens: DestaqueItem[];
   campanha?: ReactNode;
   superficie?: SuperficieDestaques;
+  onAcaoCard?: (acaoId: DestaqueAcaoId, item: DestaqueCardItem) => void;
 }) {
   const visiveis = itens.filter(
     (item) => item.kind !== "campanha_slot" || Boolean(campanha)
@@ -540,6 +550,7 @@ export function BannerCarousel({
           item={unico}
           modo={unico.permiteFaixaUnica ? "faixa" : "cheio"}
           ativo
+          onAcaoCard={onAcaoCard}
         />
       </section>
     );
@@ -550,6 +561,7 @@ export function BannerCarousel({
       slides={visiveis.slice(0, 5)}
       campanha={campanha}
       superficie={superficie}
+      onAcaoCard={onAcaoCard}
     />
   );
 }

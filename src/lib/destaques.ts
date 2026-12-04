@@ -1,3 +1,7 @@
+import type {
+  LacunaCadastroItem,
+  ResumoCadastroDinamico,
+} from "@/lib/cadastro-lacunas";
 import type { Comunicado } from "@/lib/types";
 
 export const LIMITE_CARDS_DESTAQUE = 5;
@@ -28,6 +32,8 @@ export type DestaqueCardTipo =
   | "disponibilidade"
   | "pendencia_cadastro";
 
+export type DestaqueAcaoId = "abrir_modal_cadastro";
+
 export type DestaqueCardItem = {
   id: string;
   kind: DestaqueCardTipo;
@@ -38,7 +44,11 @@ export type DestaqueCardItem = {
   titulo: string;
   corpo: string;
   icone: DestaqueIcone | null;
-  acaoPrincipal?: { rotulo: string; href: string };
+  acaoPrincipal?: {
+    rotulo: string;
+    href: string;
+    acaoId?: DestaqueAcaoId;
+  };
   acaoSecundaria?: { rotulo: string; href: string };
   permiteFaixaUnica: boolean;
   origemAvisoId?: string;
@@ -95,6 +105,7 @@ export type MontarDestaquesInput = {
   disponibilidadeHref?: string;
   perfilIncompleto?: boolean;
   perfilHref?: string;
+  cadastroDinamico?: ResumoCadastroDinamico | null;
   documentosPendentes?: DocumentoPendenteInput[];
   avisos?: AvisoDestaqueInput[];
   campanha?: CampanhaDestaqueInput | null;
@@ -264,6 +275,234 @@ function consolidarDocumentos(
   };
 }
 
+function hrefComAncoraEndereco(baseHref: string): string {
+  return baseHref.includes("#") ? baseHref : `${baseHref}#endereco`;
+}
+
+/** Lista no máximo 3 rótulos de lacunas (prioritárias na frente), mantendo o
+ *  banner curto e sem qualquer valor pessoal do usuário. */
+function formatarListaLacunas(lacunas: LacunaCadastroItem[]): string {
+  const ordenadas = [
+    ...lacunas.filter((l) => l.prioritaria),
+    ...lacunas.filter((l) => !l.prioritaria),
+  ];
+  const rotulos = ordenadas.map((l) => l.rotulo.trim()).filter(Boolean);
+  const visiveis = rotulos.slice(0, 3);
+  const extras = rotulos.length - visiveis.length;
+
+  if (visiveis.length === 0) {
+    return "Revise seus dados para deixar seu cadastro em dia.";
+  }
+  if (extras > 0) {
+    return `Faltam: ${visiveis.join(", ")} e mais ${extras}.`;
+  }
+  if (visiveis.length === 1) {
+    return `Falta: ${visiveis[0]}.`;
+  }
+  const ultimo = visiveis[visiveis.length - 1];
+  return `Faltam: ${visiveis.slice(0, -1).join(", ")} e ${ultimo}.`;
+}
+
+function montarCardCadastroDinamico(
+  resumo: ResumoCadastroDinamico,
+  input: MontarDestaquesInput,
+  campanhaAbsorveDisp: boolean
+): DestaqueCardItem | null {
+  // Respeita a absorção de disponibilidade da campanha sem acoplar ao domínio da 031.
+  const lacunasEfetivas = campanhaAbsorveDisp
+    ? resumo.lacunas.filter((l) => l.id !== "disponibilidade")
+    : resumo.lacunas;
+
+  const perfilHref =
+    input.perfilHref ??
+    (input.superficie === "jovem" ? "/jovem/perfil" : "/perfil");
+  const hrefEndereco = hrefComAncoraEndereco(perfilHref);
+  const dispHref = input.disponibilidadeHref ?? perfilHref;
+
+  if (lacunasEfetivas.length === 0) {
+    if (!resumo.precisaConfirmar) return null;
+    return {
+      id: "cadastro-dinamico",
+      kind: "pendencia_cadastro",
+      tom: "info",
+      eyebrow: "Seu cadastro",
+      metaDireita: "Conferir",
+      titulo: "Confira seu cadastro",
+      corpo:
+        "A coordenação pré-preencheu seus dados. Confirme se está tudo certo.",
+      icone: "user",
+      acaoPrincipal: {
+        rotulo: "Conferir dados",
+        href: resumo.gruposParaConferir.includes("endereco")
+          ? hrefEndereco
+          : perfilHref,
+        acaoId: "abrir_modal_cadastro",
+      },
+      permiteFaixaUnica: true,
+    };
+  }
+
+  if (lacunasEfetivas.length === 1) {
+    const unica = lacunasEfetivas[0];
+
+    if (unica.id === "disponibilidade" && !resumo.precisaConfirmar) {
+      return {
+        id: "cadastro-dinamico",
+        kind: "pendencia_cadastro",
+        tom: "warn",
+        eyebrow: "Agenda",
+        titulo: "Conte quando você pode",
+        corpo:
+          "Seus dias e horários livres ajudam a encontrar horário em comum.",
+        icone: "calendar",
+        acaoPrincipal: {
+          rotulo: "Informar horários",
+          href: dispHref,
+          acaoId: "abrir_modal_cadastro",
+        },
+        permiteFaixaUnica: true,
+      };
+    }
+
+    if (unica.id === "endereco") {
+      return {
+        id: "cadastro-dinamico",
+        kind: "pendencia_cadastro",
+        tom: "warn",
+        eyebrow: "Seu cadastro",
+        titulo: "Complete seu endereço",
+        corpo: "Informe seu endereço para manter seu cadastro em dia.",
+        icone: "user",
+        acaoPrincipal: {
+          rotulo: "Preencher agora",
+          href: hrefEndereco,
+          acaoId: "abrir_modal_cadastro",
+        },
+        permiteFaixaUnica: true,
+      };
+    }
+
+    if (unica.id === "whatsapp") {
+      return {
+        id: "cadastro-dinamico",
+        kind: "pendencia_cadastro",
+        tom: "warn",
+        eyebrow: "Seu cadastro",
+        titulo: "Informe seu WhatsApp",
+        corpo: "Adicione seu número para manter contato com o programa.",
+        icone: "user",
+        acaoPrincipal: {
+          rotulo: "Preencher agora",
+          href: perfilHref,
+          acaoId: "abrir_modal_cadastro",
+        },
+        permiteFaixaUnica: true,
+      };
+    }
+
+    if (unica.id === "disponibilidade") {
+      return {
+        id: "cadastro-dinamico",
+        kind: "pendencia_cadastro",
+        tom: "warn",
+        eyebrow: "Seu cadastro",
+        titulo: "Conte quando você pode",
+        corpo:
+          "Informe seus horários livres e confira os dados do seu cadastro.",
+        icone: "calendar",
+        acaoPrincipal: {
+          rotulo: "Preencher agora",
+          href: dispHref,
+          acaoId: "abrir_modal_cadastro",
+        },
+        permiteFaixaUnica: true,
+      };
+    }
+
+    if (unica.id === "foto") {
+      return {
+        id: "cadastro-dinamico",
+        kind: "pendencia_cadastro",
+        tom: "neutro",
+        eyebrow: "Seu perfil",
+        titulo: "Adicione sua foto",
+        corpo:
+          resumo.modo === "jovem"
+            ? "Uma foto ajuda seu mentor e a coordenação a reconhecer você."
+            : "Uma foto ajuda sua dupla e a equipe a reconhecer você.",
+        icone: "user",
+        acaoPrincipal: {
+          rotulo: "Preencher agora",
+          href: perfilHref,
+          acaoId: "abrir_modal_cadastro",
+        },
+        permiteFaixaUnica: true,
+      };
+    }
+
+    if (unica.id === "bio") {
+      return {
+        id: "cadastro-dinamico",
+        kind: "pendencia_cadastro",
+        tom: "neutro",
+        eyebrow: "Seu perfil",
+        titulo: "Conte um pouco sobre você",
+        corpo:
+          "Escreva uma breve apresentação para deixar seu perfil completo.",
+        icone: "user",
+        acaoPrincipal: {
+          rotulo: "Preencher agora",
+          href: perfilHref,
+          acaoId: "abrir_modal_cadastro",
+        },
+        permiteFaixaUnica: true,
+      };
+    }
+
+    return {
+      id: "cadastro-dinamico",
+      kind: "pendencia_cadastro",
+      tom: "neutro",
+      eyebrow: "Seu cadastro",
+      titulo:
+        resumo.modo === "jovem"
+          ? "Complete sua ficha do programa"
+          : "Complete seus dados pessoais",
+      corpo:
+        resumo.modo === "jovem"
+          ? "Faltam alguns dados da sua ficha para deixar tudo em dia."
+          : "Faltam alguns dados pessoais para deixar seu cadastro em dia.",
+      icone: "user",
+      acaoPrincipal: {
+        rotulo: "Preencher agora",
+        href: perfilHref,
+        acaoId: "abrir_modal_cadastro",
+      },
+      permiteFaixaUnica: true,
+    };
+  }
+
+  const temPrioritaria = lacunasEfetivas.some((l) => l.prioritaria);
+  const temEndereco = lacunasEfetivas.some((l) => l.id === "endereco");
+
+  return {
+    id: "cadastro-dinamico",
+    kind: "pendencia_cadastro",
+    tom: temPrioritaria ? "warn" : "neutro",
+    eyebrow: "Seu cadastro",
+    metaDireita: `${lacunasEfetivas.length} pendentes`,
+    titulo: "Complete seu cadastro",
+    corpo: formatarListaLacunas(lacunasEfetivas),
+    icone: "user",
+    acaoPrincipal: {
+      rotulo: "Completar agora",
+      href: temEndereco ? hrefEndereco : perfilHref,
+      acaoId: "abrir_modal_cadastro",
+    },
+    permiteFaixaUnica: true,
+  };
+}
+
 /** Curadoria determinística dos destaques de home. Ordem fixa:
  *  1. Avisos urgentes (até teto global de 2 avisos);
  *  2. Slot da campanha (exceto coordenação/supervisão pura);
@@ -303,10 +542,24 @@ export function montarDestaques(
   const termoAbsorvido = Boolean(
     input.termoPendente && campanhaAtiva && input.campanha?.absorveTermo
   );
+  const campanhaAbsorveDisp = Boolean(
+    campanhaAtiva && input.campanha?.absorveDisponibilidade
+  );
+  const resumoCadastro = input.cadastroDinamico ?? null;
+  const cardCadastroDinamico = resumoCadastro
+    ? montarCardCadastroDinamico(resumoCadastro, input, campanhaAbsorveDisp)
+    : null;
+  const disponibilidadeEmCadastro = Boolean(
+    resumoCadastro?.lacunas.some((l) => l.id === "disponibilidade")
+  );
+  const disponibilidadePendenteEfetiva = Boolean(
+    input.disponibilidadePendente || disponibilidadeEmCadastro
+  );
+  // Quando o card dinâmico está presente, absorve a disponibilidade para
+  // evitar dois cards sobre cadastro e horários lado a lado no carrossel.
   const disponibilidadeAbsorvida = Boolean(
-    input.disponibilidadePendente &&
-      campanhaAtiva &&
-      input.campanha?.absorveDisponibilidade
+    disponibilidadePendenteEfetiva &&
+      (campanhaAbsorveDisp || cardCadastroDinamico !== null)
   );
   const docsAbsorvidos = Boolean(
     campanhaAtiva && input.campanha?.absorveDocumentos
@@ -361,7 +614,11 @@ export function montarDestaques(
     if (docCard) candidatos.push(docCard);
   }
 
-  if (input.disponibilidadePendente && !disponibilidadeAbsorvida) {
+  if (
+    input.disponibilidadePendente &&
+    !disponibilidadeAbsorvida &&
+    !resumoCadastro?.gruposParaConferir.includes("disponibilidade")
+  ) {
     candidatos.push({
       id: "disponibilidade-horarios",
       kind: "disponibilidade",
@@ -381,7 +638,11 @@ export function montarDestaques(
     });
   }
 
-  if (input.perfilIncompleto) {
+  if (resumoCadastro) {
+    if (cardCadastroDinamico) {
+      candidatos.push(cardCadastroDinamico);
+    }
+  } else if (input.perfilIncompleto) {
     candidatos.push({
       id: "perfil-incompleto",
       kind: "pendencia_cadastro",
