@@ -2380,6 +2380,10 @@ function build(): DemoData {
         updated_at: haDias(1, "08:30"),
       },
     ],
+    // Campanha 031: cobre passos já realizados de propósito — a persona
+    // saudável mostra a regularização propagada sem mudar o estado rígido
+    // das telas demo; o fato real continua prevalecendo sobre o overlay.
+    regularizacao: { numeros: [1, 2], anulada_em: null },
   };
   // combinados do preparo (0157): o pendente do 3º encontro reaparece no
   // "De antes" dos cards seguintes e alimenta o aviso "Combinados em
@@ -3378,6 +3382,9 @@ function build(): DemoData {
         "mentorado", addDias(HOJE, 4), "pendente"),
     ],
     notas: [],
+    // Campanha 031: o limbo do 3º encontro teve regularização anulada —
+    // a fixture guarda o caso sem alterar a cobrança que as telas já esperam.
+    regularizacao: { numeros: [3], anulada_em: haDias(1, "12:00") },
   };
 
   // d-reman · Patrícia × Eduardo — o primeiro par do Eduardo na T1: a
