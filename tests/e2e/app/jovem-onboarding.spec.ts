@@ -202,11 +202,11 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     await expect(
       page.getByRole("heading", { name: /Olá, Jovem/ })
     ).toBeVisible();
-    const ativarSlide = page.getByRole("button", {
-      name: /Ver destaque: (Complete seu cadastro|Conte quando você pode)/,
+    const pilula = page.getByRole("button", {
+      name: /Ir para destaque \d+ de \d+: (Complete seu cadastro|Conte quando você pode)/,
     });
-    if (await ativarSlide.isVisible().catch(() => false)) {
-      await ativarSlide.click();
+    if (await pilula.isVisible().catch(() => false)) {
+      await pilula.click();
     }
     const card = page.locator('[data-destaque-card="cadastro-dinamico"]');
     await expect(card).toBeVisible();
@@ -214,7 +214,11 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
 
     // card dinâmico → modal → perfil completo → lápis do card "Sua
     // disponibilidade" → grade no dialog (mesma CampoDisponibilidade do wizard)
-    await card.locator("button").first().click();
+    const botaoCard = card.getByRole("button", {
+      name: /^(Complete seu cadastro|Conte quando você pode):/,
+    });
+    await expect(botaoCard).toBeVisible();
+    await botaoCard.click();
     const dialogCadastro = page.getByRole("dialog");
     await dialogCadastro.getByRole("link", { name: "Abrir perfil completo" }).click();
     await page.waitForURL((u) => u.pathname === "/jovem/perfil");
