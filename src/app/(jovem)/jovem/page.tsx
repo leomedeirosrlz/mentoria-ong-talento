@@ -33,7 +33,9 @@ import {
 } from "@/components/jovem-para-fazer";
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { PedirAjudaLinha } from "@/components/jovem-pedir-ajuda";
-import { BannerCarousel } from "@/components/destaques";
+import { BannerCarousel, HomeDestaquesCadastro } from "@/components/destaques";
+import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
+import { calcularResumoCadastroJovem } from "@/lib/cadastro-lacunas";
 import { montarDestaques } from "@/lib/destaques";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -94,7 +96,13 @@ import { materiaisDoNumero } from "@/lib/materiais";
 import { PlanoContestarButton } from "@/components/plano-contestar";
 import { SuaSemanaPlano } from "@/components/sua-semana-plano";
 import { getComunicados, getMateriais, getMe } from "@/lib/queries";
-import type { Disponibilidade, JovemContato } from "@/lib/types";
+import type {
+  DadosCivis,
+  Disponibilidade,
+  Endereco,
+  Escolaridade,
+  JovemContato,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Início" };
@@ -648,9 +656,64 @@ export default async function JovemHome() {
       })),
   ];
 
+  // Extrai apenas o subobjeto `endereco` no servidor: rg, cpf, nome_civil e
+  // responsavel nunca descem nas props serializadas para o client.
+  const enderecoBruto = (perfil?.dados_civis as DadosCivis | null | undefined)
+    ?.endereco;
+  const enderecoCivil: Endereco | null = enderecoBruto
+    ? {
+        logradouro: enderecoBruto.logradouro ?? null,
+        numero: enderecoBruto.numero ?? null,
+        complemento: enderecoBruto.complemento ?? null,
+        bairro: enderecoBruto.bairro ?? null,
+        cidade: enderecoBruto.cidade ?? null,
+        uf: enderecoBruto.uf ?? null,
+        cep: enderecoBruto.cep ?? null,
+        ...(enderecoBruto.sem_cep_br === true ? { sem_cep_br: true } : {}),
+      }
+    : null;
+  const disponibilidadeJovem =
+    (perfil?.disponibilidade as Disponibilidade | null | undefined) ?? null;
+
+  const resumoCadastro = calcularResumoCadastroJovem({
+    me,
+    perfil: perfil
+      ? {
+          avatar_path: perfil.avatar_path,
+          disponibilidade: disponibilidadeJovem,
+          objetivos: perfil.objetivos,
+          motivacao: perfil.motivacao,
+          escolaridade: perfil.escolaridade,
+        }
+      : null,
+    enderecoCivil,
+  });
+  const precisaModalCadastro =
+    resumoCadastro.lacunas.length > 0 || resumoCadastro.precisaConfirmar;
+  const dadosCadastroJovem: DadosIniciaisModalCadastro | null =
+    precisaModalCadastro
+      ? {
+          profileId: me.id,
+          nomeExibicao: nomeTela,
+          papel: "mentorado",
+          endereco: enderecoCivil,
+          whatsapp: me.whatsapp,
+          disponibilidade: disponibilidadeJovem,
+          avatarPath: perfil?.avatar_path ?? null,
+          avatarUrl: perfil?.avatar_path
+            ? avatarPublicUrl(perfil.avatar_path)
+            : null,
+          bio: me.bio,
+          objetivos: perfil?.objetivos ?? null,
+          motivacao: perfil?.motivacao ?? null,
+          escolaridade: (perfil?.escolaridade as Escolaridade | null) ?? null,
+        }
+      : null;
+
   const resultadoDestaques = montarDestaques({
     superficie: "jovem",
     disponibilidadePendente: gradeVazia,
+    cadastroDinamico: resumoCadastro,
     documentosPendentes: documentosParaDestaques,
     avisos,
   });
@@ -785,12 +848,21 @@ export default async function JovemHome() {
         }
       />
 
-      {resultadoDestaques.itens.length > 0 && (
-        <BannerCarousel
-          itens={resultadoDestaques.itens}
-          superficie="jovem"
-        />
-      )}
+      {resultadoDestaques.itens.length > 0 &&
+        (dadosCadastroJovem ? (
+          <HomeDestaquesCadastro
+            itens={resultadoDestaques.itens}
+            superficie="jovem"
+            cadastroDinamico={resumoCadastro}
+            dadosCadastroDinamico={dadosCadastroJovem}
+            perfilHref="/jovem/perfil"
+          />
+        ) : (
+          <BannerCarousel
+            itens={resultadoDestaques.itens}
+            superficie="jovem"
+          />
+        ))}
 
       <JovemParaFazer
         pendencias={pendenciasHome}

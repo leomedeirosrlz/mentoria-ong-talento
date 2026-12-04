@@ -11,8 +11,12 @@ import {
   getMateriais,
   getMe,
   getMeuMentorProfile,
+  getMeusDadosPessoais,
   getMinhasDuplas,
 } from "@/lib/queries";
+import { getMeuEnderecoCivil } from "@/lib/queries-cadastro";
+import { calcularResumoCadastroAdulto } from "@/lib/cadastro-lacunas";
+import { avatarPublicUrl } from "@/lib/avatar";
 import { getUltimasInteracoes } from "@/lib/interacoes";
 import {
   getPropostasMap,
@@ -44,6 +48,7 @@ import { DemandasEspecialista } from "@/components/demandas-especialista";
 import { MeusChamadosCard } from "@/components/meus-chamados-card";
 import { MentorHome } from "@/components/mentor-home";
 import { HomeDestaques } from "@/components/destaques";
+import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
 import { AvisosSection } from "@/components/avisos-section";
 
 export default async function HomePage({
@@ -51,18 +56,36 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ turma?: string | string[] }>;
 }) {
-  const [me, eventos, cronogramas, avisos, assinatura, sp, cookieStore] =
-    await Promise.all([
-      getMe(),
-      getCicloEventos(),
-      getCronogramas(),
-      getComunicados(),
-      // termo de voluntariado vale pra equipe inteira (coord/sup/mentores) —
-      // busca uma vez no topo; o branch de mentor reusa via React.cache
-      getMinhaAssinaturaTermo(),
-      searchParams,
-      cookies(),
-    ]);
+  const mePromise = getMe();
+  const [
+    me,
+    eventos,
+    cronogramas,
+    avisos,
+    assinatura,
+    enderecoCivil,
+    dadosPessoais,
+    mentorProfile,
+    sp,
+    cookieStore,
+  ] = await Promise.all([
+    mePromise,
+    getCicloEventos(),
+    getCronogramas(),
+    getComunicados(),
+    // termo de voluntariado vale pra equipe inteira (coord/sup/mentores) —
+    // busca uma vez no topo; o branch de mentor reusa via React.cache
+    getMinhaAssinaturaTermo(),
+    getMeuEnderecoCivil().catch(() => null),
+    getMeusDadosPessoais(),
+    mePromise.then((m) =>
+      m && (temPapel(m, "mentor_dpp") || temPapel(m, "mentor_especialista"))
+        ? getMeuMentorProfile()
+        : null
+    ),
+    searchParams,
+    cookies(),
+  ]);
   const cookieTurma = cookieStore.get(TURMA_FOCO_COOKIE)?.value;
   // um único instante pra página inteira — semáforo e "semana do encontro" consistentes
   const agora = new Date().toISOString();
@@ -70,6 +93,53 @@ export default async function HomePage({
   // decide; não-voluntário nunca vê a cobrança
   const termoPendente =
     assinatura?.status !== "assinado" && me?.voluntario !== false;
+
+  const ehMentorCadastro =
+    me != null &&
+    (temPapel(me, "mentor_dpp") || temPapel(me, "mentor_especialista"));
+  // getMe() não traz os 4 campos sensíveis de meus_dados_pessoais — mescla só
+  // no servidor para calcular lacunas sem nunca enviar rg/cpf ao client.
+  const meCompleto = me ? { ...me, ...(dadosPessoais ?? {}) } : null;
+  const resumoCadastro = meCompleto
+    ? calcularResumoCadastroAdulto({
+        me: meCompleto,
+        enderecoCivil,
+        mentorProfile,
+      })
+    : null;
+  const precisaModalCadastro = Boolean(
+    resumoCadastro &&
+      (resumoCadastro.lacunas.length > 0 || resumoCadastro.precisaConfirmar)
+  );
+  const dadosCadastroDinamico: DadosIniciaisModalCadastro | null =
+    meCompleto && precisaModalCadastro
+      ? {
+          profileId: meCompleto.id,
+          nomeExibicao: meCompleto.nome_social?.trim() || meCompleto.nome,
+          papel: meCompleto.role,
+          ehMentor: ehMentorCadastro,
+          endereco: enderecoCivil,
+          whatsapp: meCompleto.whatsapp,
+          disponibilidade: mentorProfile?.disponibilidade ?? null,
+          avatarPath: meCompleto.avatar_path ?? null,
+          avatarUrl: meCompleto.avatar_path
+            ? avatarPublicUrl(meCompleto.avatar_path)
+            : null,
+          bio: meCompleto.bio,
+          dataNascimento: meCompleto.data_nascimento ?? null,
+          genero: meCompleto.genero ?? null,
+          origem: meCompleto.origem ?? null,
+          motivacao: meCompleto.motivacao ?? null,
+          prefGeneroPar: ehMentorCadastro
+            ? (meCompleto.pref_genero_par ?? null)
+            : null,
+          consentLgpdEm: meCompleto.consent_lgpd_em ?? null,
+          mentorExperienciaPrevia: mentorProfile?.experiencia_previa ?? null,
+          mentorFormacaoExterna: mentorProfile?.formacao_externa ?? null,
+        }
+      : null;
+  const disponibilidadePendente =
+    mentorProfile != null && disponibilidadeVazia(mentorProfile.disponibilidade);
 
   if (me?.role === "coordenacao") {
     const [duplas, pessoas, solicitacoes, encerramentos, interacoes] = await Promise.all([
@@ -124,6 +194,9 @@ export default async function HomePage({
             <HomeDestaques
               superficie="coordenacao"
               termoPendente={termoPendente}
+              disponibilidadePendente={disponibilidadePendente}
+              cadastroDinamico={resumoCadastro}
+              dadosCadastroDinamico={dadosCadastroDinamico}
               avisos={avisos}
             />
           }
@@ -235,6 +308,9 @@ export default async function HomePage({
             <HomeDestaques
               superficie="coordenacao"
               termoPendente={termoPendente}
+              disponibilidadePendente={disponibilidadePendente}
+              cadastroDinamico={resumoCadastro}
+              dadosCadastroDinamico={dadosCadastroDinamico}
               avisos={avisos}
             />
           }
@@ -285,7 +361,7 @@ export default async function HomePage({
   // especialista encadeiam na promise das duplas (React.cache deduplica) e
   // só disparam quando há dupla dela — mentor DPP puro não paga o RTT
   const duplasPromise = getMinhasDuplas();
-  const [duplas, espEventos, solicitacoes, meusChamados, materiais, mentorProfile] = await Promise.all([
+  const [duplas, espEventos, solicitacoes, meusChamados, materiais] = await Promise.all([
     duplasPromise,
     duplasPromise.then((ds) =>
       ds.some((d) => d.trilha === "especialista")
@@ -301,10 +377,7 @@ export default async function HomePage({
     // roteiro/materiais do próximo passo no card "Sua semana" (520) — uma
     // query só, a derivação por número acontece dentro do card
     getMateriais(),
-    getMeuMentorProfile(),
   ]);
-  const disponibilidadePendente =
-    mentorProfile != null && disponibilidadeVazia(mentorProfile.disponibilidade);
   // a negociação precisa da thread de propostas e da agenda do especialista
   // (o slot sempre sai da grade dele — os picks de aceite/contra vêm daqui)
   const emNegociacao = solicitacoes.filter(
@@ -340,6 +413,8 @@ export default async function HomePage({
             superficie="equipe"
             termoPendente={termoPendente}
             disponibilidadePendente={disponibilidadePendente}
+            cadastroDinamico={resumoCadastro}
+            dadosCadastroDinamico={dadosCadastroDinamico}
             avisos={avisos}
           />
         }
