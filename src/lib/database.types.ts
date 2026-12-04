@@ -5935,6 +5935,7 @@ export type Database = {
           ativo: boolean
           avatar_path: string | null
           bio: string | null
+          cadastro_confirmado_em: string | null
           cargo: string | null
           cidade: string | null
           consent_lgpd_em: string | null
@@ -5969,6 +5970,7 @@ export type Database = {
           ativo?: boolean
           avatar_path?: string | null
           bio?: string | null
+          cadastro_confirmado_em?: string | null
           cargo?: string | null
           cidade?: string | null
           consent_lgpd_em?: string | null
@@ -6003,6 +6005,7 @@ export type Database = {
           ativo?: boolean
           avatar_path?: string | null
           bio?: string | null
+          cadastro_confirmado_em?: string | null
           cargo?: string | null
           cidade?: string | null
           consent_lgpd_em?: string | null
@@ -8487,6 +8490,7 @@ export type Database = {
         Args: { p_duracao_ms: number; p_id: string; p_registro: string }
         Returns: undefined
       }
+      confirmar_meu_cadastro: { Args: never; Returns: string }
       confirmar_sugestao_especialista: {
         Args: {
           p_demanda?: string
@@ -8606,6 +8610,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      endereco_civil_ok: { Args: { e: Json }; Returns: boolean }
       enviar_lembrete: {
         Args: {
           p_corpo?: string
@@ -8780,10 +8785,12 @@ export type Database = {
       }
       jornada_autoemit: { Args: { p_dupla_id: string }; Returns: undefined }
       jovem_jornada: { Args: never; Returns: Json }
+      jovem_meu_endereco_civil: { Args: never; Returns: Json }
       jovem_plano: { Args: never; Returns: Json }
       jovem_recessos: { Args: never; Returns: Json }
       jovem_relacionado: { Args: { p_profile: string }; Returns: boolean }
       jovem_set_avatar: { Args: { p_path?: string }; Returns: undefined }
+      jovem_set_endereco_civil: { Args: { p_endereco: Json }; Returns: Json }
       jovem_update_ficha: {
         Args: {
           p_escolaridade?: string
@@ -8821,6 +8828,7 @@ export type Database = {
           similaridade: number
         }[]
       }
+      meu_endereco_civil: { Args: never; Returns: Json }
       meus_dados_civis: { Args: never; Returns: Json }
       meus_dados_pessoais: { Args: never; Returns: Json }
       my_mentorado_id: { Args: never; Returns: string }
@@ -8832,6 +8840,7 @@ export type Database = {
       my_role: { Args: never; Returns: Database["public"]["Enums"]["app_role"] }
       nome_proprio: { Args: { p: string }; Returns: string }
       normalizar_disponibilidade: { Args: { d: Json }; Returns: Json }
+      normalizar_endereco_civil: { Args: { p_endereco: Json }; Returns: Json }
       painel_instrumentos_jornada: { Args: never; Returns: Json }
       par_de_mim: { Args: { p_profile: string }; Returns: boolean }
       pdm_da_dupla: { Args: { p_dupla_id: string }; Returns: Json }
@@ -8934,6 +8943,7 @@ export type Database = {
       }
       processar_lembretes_trilha: { Args: { p_hoje?: string }; Returns: Json }
       produto_eventos_reter: { Args: { p_dias?: number }; Returns: Json }
+      profile_set_endereco_civil: { Args: { p_endereco: Json }; Returns: Json }
       promover_mentorado_mentor: {
         Args: {
           p_mentorado_id: string
