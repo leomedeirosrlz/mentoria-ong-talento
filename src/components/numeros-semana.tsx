@@ -31,6 +31,7 @@ function rotuloCobertura(c: CoberturaVigente): string {
     [c.aguardandoRegistro, "aguardando registro"],
     [c.agendadas, "agendadas"],
     [c.naoAconteceram, "não aconteceu"],
+    [c.regularizados, "regularizados por resumo"],
     [c.semAgendamento, "sem agendamento"],
   ];
   const descricao = fatias

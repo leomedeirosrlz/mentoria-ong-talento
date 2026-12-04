@@ -32,6 +32,7 @@ import {
   formatDate,
   formatMesAnoLongo,
   maxEncontros,
+  numerosRegularizadosDaDupla,
   passoEsp,
   rotuloPasso,
   toDateStr,
@@ -70,7 +71,12 @@ import { PlanoAcordosCard } from "@/components/plano-acordos";
 import { CombinarPlano } from "@/components/combinar-plano";
 import { RoteirosPlano } from "@/components/roteiros-plano";
 import { RecessoDecisao } from "@/components/recesso-dupla-card";
-import type { CicloEvento, Disponibilidade, Dupla } from "@/lib/types";
+import type {
+  CicloEvento,
+  Disponibilidade,
+  Dupla,
+  DuplaRegularizacao,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -153,9 +159,21 @@ export default async function JovemAgenda() {
   const ocupados = new Set(
     encontros.filter((e) => e.dupla_id === duplaDpp?.id).map((e) => e.numero)
   );
+  // A view do jovem ainda não projeta a regularização em todas as bases;
+  // quando a frente de dados a entrega, o leitor já aplica o mesmo overlay
+  // sem transformar o passo em realizado nem oferecê-lo de novo no CTA.
+  const regularizacaoDpp =
+    (duplaDpp as (typeof duplaDpp & {
+      regularizacao?: DuplaRegularizacao | null;
+    }) | null)?.regularizacao ?? null;
+  const passosDpp = Array.from({ length: maxEncontros("dpp") }, (_, i) => i + 1);
+  const regularizadosDpp = numerosRegularizadosDaDupla(
+    { regularizacao: regularizacaoDpp },
+    passosDpp
+  );
   const numerosLivres = duplaDpp
-    ? Array.from({ length: maxEncontros("dpp") }, (_, i) => i + 1)
-        .filter((n) => !ocupados.has(n))
+    ? passosDpp
+        .filter((n) => !ocupados.has(n) && !regularizadosDpp.has(n))
         .map((n) => ({ numero: n }))
     : [];
   // retroativo (0207+0208): mesma lista de nº sem row, menos o último do
@@ -469,6 +487,7 @@ export default async function JovemAgenda() {
       status: duplaDpp.status,
       cronograma_id: duplaDpp.cronograma_id,
       iniciada_em: duplaDpp.iniciada_em,
+      regularizacao: regularizacaoDpp,
       encontros: encontros
         .filter((e) => e.dupla_id === duplaDpp.id)
         .map((e) => ({
