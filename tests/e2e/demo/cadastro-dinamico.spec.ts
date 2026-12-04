@@ -54,7 +54,7 @@ test.describe("demo — cadastro dinâmico (Spec 035)", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByText("Moro fora do Brasil (sem CEP brasileiro)").click();
-    await expect(dialog.getByLabel("CEP")).toHaveCount(0);
+    await expect(dialog.getByLabel("CEP", { exact: true })).toHaveCount(0);
     await expect(dialog.getByLabel("UF")).toHaveCount(0);
     await expect(dialog.getByLabel("Endereço (rua e número)")).toBeVisible();
     await expect(dialog.getByLabel("Cidade e país")).toBeVisible();

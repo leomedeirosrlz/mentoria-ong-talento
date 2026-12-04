@@ -54,7 +54,7 @@ const END_EXTERIOR = {
   sem_cep_br: true,
 };
 const END_JOVEM = {
-  logradouro: "Rua do Jovem E2E",
+  logradouro: "Rua do Jovem Teste",
   numero: "77",
   complemento: null,
   bairro: "Vila Teste",
@@ -219,7 +219,7 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
     await dialog.locator("#bairro").fill(END_JOVEM.bairro);
     await dialog.getByRole("button", { name: "Salvar endereço" }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
-    await expect(page.locator("#endereco")).toContainText("Rua do Jovem E2E 77", { timeout: 15_000 });
+    await expect(page.locator("#endereco")).toContainText("Rua do Jovem Teste 77", { timeout: 15_000 });
 
     const row = await jovemRow();
     expect((row.dados_civis as Record<string, unknown>).endereco).toMatchObject({
@@ -295,7 +295,9 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
           await page.locator("#cidade").fill("São Paulo");
           await page.locator("#uf").fill("SP");
         }
-        await page.locator('input[name="aceite"]').check();
+        const aceite = page.getByRole("checkbox", { name: /Li o documento acima/i });
+        await aceite.click();
+        await expect(aceite).toBeChecked();
         await page.locator("#assinatura_texto").fill("Mentorada E2E Livre");
         await page.getByRole("button", { name: "Assinar eletronicamente" }).click();
         await expect(
