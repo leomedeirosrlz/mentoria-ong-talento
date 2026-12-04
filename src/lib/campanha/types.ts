@@ -97,7 +97,8 @@ export type FatosJovemCampanha = {
   onboardingConcluido: boolean;
   disponibilidadePreenchida: boolean;
   termoProprioAssinado: boolean;
-  /** Entra só como fato informativo; nunca altera pontos nem requisito. */
+  /** Pendência legal/operacional calculada pelo adaptador. Nunca altera
+   *  pontos nem participação; quando true, bloqueia apenas o kit do jovem. */
   autorizacaoResponsavelPendente?: boolean;
   existeEncontroAvaliavel: boolean;
   avaliacaoEnviada: boolean;

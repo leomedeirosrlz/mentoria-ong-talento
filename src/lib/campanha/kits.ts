@@ -110,28 +110,33 @@ export function estadoKitCompletoAdulto(
   return estadoKit("completo", requisitos, excecaoConcedida ? "excecao" : "regra");
 }
 
-/** Kit de nível único do jovem. A autorização do responsável não aparece
- *  como requisito nem altera o resultado. */
+/** Kit de nível único do jovem. Autorização do responsável nunca pontua e
+ *  nunca altera participação; quando o adaptador marca a pendência como
+ *  aplicável, ela bloqueia somente este kit. */
 export function estadoKitJovem(fatos: FatosJovemCampanha): EstadoKitCampanha {
-  return estadoKit(
-    "jovem",
-    [
-      {
-        chave: "jovem:onboarding",
-        titulo: "concluir onboarding",
-        cumprido: fatos.onboardingConcluido,
-      },
-      {
-        chave: "jovem:disponibilidade",
-        titulo: "preencher disponibilidade",
-        cumprido: fatos.disponibilidadePreenchida,
-      },
-      {
-        chave: "jovem:documento_proprio",
-        titulo: "assinar o documento próprio",
-        cumprido: fatos.termoProprioAssinado,
-      },
-    ],
-    "regra"
-  );
+  const requisitos = [
+    {
+      chave: "jovem:onboarding",
+      titulo: "concluir onboarding",
+      cumprido: fatos.onboardingConcluido,
+    },
+    {
+      chave: "jovem:disponibilidade",
+      titulo: "preencher disponibilidade",
+      cumprido: fatos.disponibilidadePreenchida,
+    },
+    {
+      chave: "jovem:documento_proprio",
+      titulo: "assinar o documento próprio",
+      cumprido: fatos.termoProprioAssinado,
+    },
+  ];
+  if (fatos.autorizacaoResponsavelPendente === true) {
+    requisitos.push({
+      chave: "jovem:autorizacao_responsavel",
+      titulo: "quitar a autorização do responsável",
+      cumprido: false,
+    });
+  }
+  return estadoKit("jovem", requisitos, "regra");
 }

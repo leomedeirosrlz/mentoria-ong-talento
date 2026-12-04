@@ -144,14 +144,24 @@ describe("trilha do jovem", () => {
     ).toBe(60);
   });
 
-  it("autorização do responsável nunca bloqueia nem pontua", () => {
+  it("autorização pendente bloqueia só o kit, sem alterar pontos nem participação", () => {
     const sem = derivarCreditosJovem({ ...fatos, autorizacaoResponsavelPendente: true });
     const com = derivarCreditosJovem({ ...fatos, autorizacaoResponsavelPendente: false });
     expect(sem).toEqual(com);
     const kitSem = estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: true });
     const kitCom = estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: false });
-    expect(kitSem).toEqual(kitCom);
-    expect(kitSem.completo).toBe(true);
+    expect(kitSem.completo).toBe(false);
+    expect(kitSem.requisitos.find((r) => r.chave === "jovem:autorizacao_responsavel")).toMatchObject({
+      cumprido: false,
+      titulo: "quitar a autorização do responsável",
+    });
+    expect(kitCom.completo).toBe(true);
+    expect(kitCom.requisitos.map((r) => r.chave)).not.toContain("jovem:autorizacao_responsavel");
+  });
+
+  it("jovem sem pendência aplicável — maior ou autorização quitada — recebe o kit", () => {
+    expect(estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: false }).completo).toBe(true);
+    expect(estadoKitJovem(fatos).completo).toBe(true);
   });
 });
 
