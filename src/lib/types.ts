@@ -152,6 +152,9 @@ export type Profile = {
   origem?: string | null;
   /** Carimbo do consentimento LGPD no cadastro. */
   consent_lgpd_em?: string | null;
+  /** Carimbo da conferência dos dados pré-preenchidos pela coordenação.
+   *  Escrita exclusiva da RPC da Spec 035; ausente em bases antigas. */
+  cadastro_confirmado_em?: string | null;
   /** Dados civis pra documentos (0046): RG/CPF/endereço extraídos uma vez —
    *  planilha ou cadastro — e o termo preenche sozinho. Sensível: fora do
    *  grant de SELECT — coordenação lê/edita por profiles_pessoal, o próprio
@@ -1229,6 +1232,8 @@ export type Endereco = {
   cidade: string | null;
   uf: string | null;
   cep: string | null;
+  /** Endereço fora do Brasil: dispensa CEP/UF brasileiros quando true. */
+  sem_cep_br?: boolean;
 };
 
 /** Dados civis capturados no ato da assinatura — imutável, vive no snapshot

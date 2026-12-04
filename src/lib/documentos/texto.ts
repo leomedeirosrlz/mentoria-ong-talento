@@ -8,6 +8,7 @@
 // `versao` do template em documento_templates.
 
 import type { AssinaturaVia, DadosAutorizacao, DadosCivis, Endereco, ResponsavelCivis } from "../types";
+import { enderecoCivilCompleto } from "../endereco-civil";
 import { cpfValido, maskCpf, normaliza } from "../utils";
 
 const MESES = [
@@ -276,15 +277,7 @@ export function faltantesCivis(
   if (!dados?.rg?.trim()) f.push("RG");
   // CPF com DV — um número mal-digitado na ficha entra no termo como válido
   if (!cpfValido(dados?.cpf ?? "")) f.push("CPF");
-  const e = dados?.endereco;
-  const endOk =
-    !!e?.logradouro?.trim() &&
-    !!e.numero?.trim() &&
-    !!e.bairro?.trim() &&
-    !!e.cidade?.trim() &&
-    e.uf?.trim().length === 2 &&
-    (e.cep ?? "").replace(/\D/g, "").length === 8;
-  if (!endOk) f.push("endereço");
+  if (!enderecoCivilCompleto(dados?.endereco)) f.push("endereço");
   if (!dados?.data_nascimento) f.push("data de nascimento");
   if (comResponsavel && !(dados as ResponsavelCivis)?.parentesco?.trim())
     f.push("parentesco");
