@@ -566,3 +566,47 @@ export function derivarPendencias(
   if (ordenadas.length > 0) ordenadas[0].destaque = true;
   return ordenadas;
 }
+
+const TIPOS_PROMOVIVEIS_HOME = new Set<TipoPendencia>(["termo", "aviso"]);
+
+export type ResultadoFiltroPendenciasHome = {
+  pendencias: PendenciaJovem[];
+  totalAntes: number;
+  omitidos: number;
+};
+
+/** Filtra na Home do jovem apenas pendências de `termo`/`aviso` promovidas
+ *  para `HomeDestaques`, mantendo `/jovem/agenda` e os demais tipos
+ *  intocados. Recalcula `destaque` para o novo primeiro item da lista. */
+export function filtrarPendenciasPromovidasHome(
+  pendencias: readonly PendenciaJovem[],
+  omitirIds: Iterable<string>
+): ResultadoFiltroPendenciasHome {
+  const excluir = new Set(omitirIds);
+  if (excluir.size === 0) {
+    return {
+      pendencias: [...pendencias],
+      totalAntes: pendencias.length,
+      omitidos: 0,
+    };
+  }
+
+  const filtradas: PendenciaJovem[] = [];
+  for (const p of pendencias) {
+    if (TIPOS_PROMOVIVEIS_HOME.has(p.tipo) && excluir.has(p.id)) {
+      continue;
+    }
+    const destaque = filtradas.length === 0 ? true : undefined;
+    if (p.destaque === destaque) {
+      filtradas.push(p);
+    } else {
+      filtradas.push({ ...p, destaque });
+    }
+  }
+
+  return {
+    pendencias: filtradas,
+    totalAntes: pendencias.length,
+    omitidos: pendencias.length - filtradas.length,
+  };
+}

@@ -6,6 +6,10 @@ import {
   montarDestaques,
   type AvisoDestaqueInput,
 } from "@/lib/destaques";
+import {
+  derivarPendencias,
+  filtrarPendenciasPromovidasHome,
+} from "@/lib/pendencias-jovem";
 
 function aviso(
   id: string,
@@ -222,5 +226,72 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
     });
     expect(resumo.requisitosLabel).toBe("Requisitos do kit: 2 de 3");
     expect(resumo.pontosLabel).toBe("Pontos na trilha: 95 de 170 pts");
+  });
+
+  it("filtra apenas doc:* e aviso:* promovidos na Home sem afetar outros tipos nem derivarPendencias da agenda", () => {
+    const brutas = derivarPendencias({
+      hoje: "2026-12-03",
+      encontros: [],
+      avaliacoes: [
+        {
+          id: "enc-1",
+          rotulo: "1º encontro",
+          realizadoEm: "2026-12-02T14:00:00Z",
+        },
+      ],
+      documentos: [
+        {
+          id: "doc-1",
+          slug: "termo-mentorando",
+          titulo: "Termo",
+          status: "pendente",
+          token: "tok-1",
+        },
+      ],
+      combinados: [],
+      sugestoes: [],
+      avisos: [
+        {
+          id: "av-1",
+          titulo: "Aviso importante",
+          prioridade: "importante",
+          criadoEm: "2026-12-03T10:00:00Z",
+        },
+      ],
+      retro: [],
+    });
+
+    // Motor puro segue intacto para /jovem/agenda
+    expect(brutas.map((p) => p.id)).toEqual([
+      "doc:doc-1",
+      "avaliacoes",
+      "aviso:av-1",
+    ]);
+    expect(brutas[0].destaque).toBe(true);
+
+    const destaques = montarDestaques({
+      superficie: "jovem",
+      documentosPendentes: [
+        {
+          id: "doc-1",
+          slug: "termo-mentorando",
+          titulo: "Termo",
+          token: "tok-1",
+        },
+      ],
+      avisos: [aviso("av-1", "importante", "Aviso importante")],
+    });
+
+    // Passar IDs não-promovíveis (ex.: "avaliacoes") também é ignorado
+    const filtradas = filtrarPendenciasPromovidasHome(brutas, [
+      ...destaques.omitirPendenciaIds,
+      "avaliacoes",
+    ]);
+
+    expect(filtradas.totalAntes).toBe(3);
+    expect(filtradas.omitidos).toBe(2);
+    expect(filtradas.pendencias.map((p) => p.id)).toEqual(["avaliacoes"]);
+    // Novo primeiro item herda destaque preenchido
+    expect(filtradas.pendencias[0].destaque).toBe(true);
   });
 });

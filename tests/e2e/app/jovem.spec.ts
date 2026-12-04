@@ -212,6 +212,14 @@ test.describe("mentorado — shell /jovem", () => {
     // Nº encontro") casam o mesmo padrão — o primeiro match é o hero
     await expect(encontros.getByText(/\d+º encontro/).first()).toBeVisible();
 
+    // o card consolidado de documentos nos destaques aponta para /assinar/ e
+    // o item promovido não duplica dentro de "Para fazer agora"
+    const destaqueDocs = page.locator('[data-destaque-card^="documentos-"]');
+    await expect(destaqueDocs).toBeVisible();
+    await expect(destaqueDocs.locator('a[href^="/assinar/"]')).toBeVisible();
+    const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
+    await expect(fazer.locator('a[href^="/assinar/"]')).toHaveCount(0);
+
     const docs = page.locator('section[aria-labelledby="docs-titulo"]');
     await expect(
       docs.getByText(

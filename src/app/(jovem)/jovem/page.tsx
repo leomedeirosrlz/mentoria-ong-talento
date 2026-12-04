@@ -33,7 +33,8 @@ import {
 } from "@/components/jovem-para-fazer";
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { PedirAjudaLinha } from "@/components/jovem-pedir-ajuda";
-import { LembreteDisponibilidade } from "@/components/lembrete-disponibilidade";
+import { BannerCarousel } from "@/components/destaques";
+import { montarDestaques } from "@/lib/destaques";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -76,7 +77,11 @@ import {
 } from "@/lib/sugestoes-encontro-server";
 import { getJovemAvaliacoes } from "@/lib/queries-avaliacao";
 import { getChamados } from "@/lib/queries-chamados";
-import { chamadoPendencia, derivarPendencias } from "@/lib/pendencias-jovem";
+import {
+  chamadoPendencia,
+  derivarPendencias,
+  filtrarPendenciasPromovidasHome,
+} from "@/lib/pendencias-jovem";
 import {
   combinadoDoJovem,
   propostoEmDoPlano,
@@ -589,7 +594,11 @@ export default async function JovemHome() {
     const prio = PRIORIDADE[a.prioridade];
     const Icone = prio?.icone;
     return (
-      <article key={a.id} className={cn("px-4 py-3", prio?.tinte)}>
+      <article
+        key={a.id}
+        id={`aviso-${a.id}`}
+        className={cn("scroll-mt-20 px-4 py-3", prio?.tinte)}
+      >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {prio && Icone && (
             <Badge variant="outline" className={prio.cls}>
@@ -617,6 +626,41 @@ export default async function JovemHome() {
   const gradeVazia =
     perfil != null &&
     disponibilidadeVazia(perfil.disponibilidade as Disponibilidade | null);
+
+  const documentosParaDestaques = [
+    ...docsPendentes
+      .filter((a): a is typeof a & { id: string } => a.id != null)
+      .map((a) => ({
+        id: a.id,
+        slug: a.slug,
+        titulo: a.titulo,
+        token: a.token,
+        expirado: false,
+      })),
+    ...docsExpirados
+      .filter((a): a is typeof a & { id: string } => a.id != null)
+      .map((a) => ({
+        id: a.id,
+        slug: a.slug,
+        titulo: a.titulo,
+        token: a.token,
+        expirado: true,
+      })),
+  ];
+
+  const resultadoDestaques = montarDestaques({
+    superficie: "jovem",
+    disponibilidadePendente: gradeVazia,
+    documentosPendentes: documentosParaDestaques,
+    avisos,
+  });
+  const {
+    pendencias: pendenciasHome,
+    totalAntes: totalPendenciasAntesPromocao,
+  } = filtrarPendenciasPromovidasHome(
+    pendencias,
+    resultadoDestaques.omitirPendenciaIds
+  );
 
   // card-CTA da home: a trilha de especialista mais "viva" — a que tem a
   // próxima sessão mais perto; sem sessão marcada, a mais nova (até 3
@@ -741,12 +785,16 @@ export default async function JovemHome() {
         }
       />
 
-      {/* pendência da grade — some quando a pessoa preenche (sem ficha não
-          tem onde gravar: a faixa nem promete o gesto) */}
-      {gradeVazia && <LembreteDisponibilidade />}
+      {resultadoDestaques.itens.length > 0 && (
+        <BannerCarousel
+          itens={resultadoDestaques.itens}
+          superficie="jovem"
+        />
+      )}
 
       <JovemParaFazer
-        pendencias={pendencias}
+        pendencias={pendenciasHome}
+        totalAntesPromocao={totalPendenciasAntesPromocao}
         encontros={ctxPorEncontro}
         pendentes={avaliacoesPendentes}
         retro={{ duplaId: duplaDppId, numeros: numerosRetro }}
