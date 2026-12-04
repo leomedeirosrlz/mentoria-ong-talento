@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+
+import { act } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { montar, esperar } from "./dom";
+import { BannerCarousel, HomeDestaques } from "@/components/destaques";
+import { AvisosSection } from "@/components/avisos-section";
+import { montarDestaques } from "@/lib/destaques";
+import type { Comunicado } from "@/lib/types";
+
+vi.mock("@/lib/toast", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+}));
+vi.mock("@/lib/actions", () => ({
+  excluirComunicado: vi.fn(async () => ({ ok: true })),
+}));
+vi.mock("@/lib/actions-email", () => ({
+  reenviarComunicadoEmail: vi.fn(async () => ({ ok: true })),
+}));
+
+const AVISOS_FIXTURE: Comunicado[] = [
+  {
+    id: "av-urg-1",
+    titulo: "Registro fecha na sexta",
+    corpo: "Envie o registro da semana.",
+    audiencia: "dpp",
+    prioridade: "urgente",
+    created_by: "coord-1",
+    created_at: "2026-12-03T10:00:00Z",
+    autor: { nome: "Marina" },
+  },
+  {
+    id: "av-imp-1",
+    titulo: "Reunião de supervisão",
+    corpo: "Quinta às 19h.",
+    audiencia: "equipe",
+    prioridade: "importante",
+    created_by: "coord-1",
+    created_at: "2026-12-02T10:00:00Z",
+    autor: { nome: "Marina" },
+  },
+];
+
+let desmontarAtual: (() => void) | null = null;
+
+afterEach(() => {
+  desmontarAtual?.();
+  desmontarAtual = null;
+  window.location.hash = "";
+  window.sessionStorage.clear();
+});
+
+describe("BannerCarousel + HomeDestaques (T017)", () => {
+  it("0 itens renderiza vazio", () => {
+    const m = montar(<BannerCarousel itens={[]} />);
+    desmontarAtual = m.desmontar;
+    expect(m.alvo.innerHTML).toBe("");
+  });
+
+  it("1 item operacional renderiza em modo faixa sem controles de carrossel", () => {
+    const { itens } = montarDestaques({
+      superficie: "equipe",
+      termoPendente: true,
+    });
+    const m = montar(<BannerCarousel itens={itens} />);
+    desmontarAtual = m.desmontar;
+
+    expect(
+      m.alvo.querySelector('[aria-roledescription="carrossel"]')
+    ).toBeNull();
+    expect(
+      m.alvo.querySelector('[data-destaque-modo="faixa"]')
+    ).not.toBeNull();
+    expect(
+      m.alvo.querySelector('button[aria-label="Próximo destaque"]')
+    ).toBeNull();
+  });
+
+  it("1 slot de campanha renderiza o ReactNode injetado sem controles", () => {
+    const m = montar(
+      <HomeDestaques
+        superficie="equipe"
+        campanha={<div data-testid="slot-campanha">Slot campanha</div>}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    expect(m.alvo.textContent).toContain("Slot campanha");
+    expect(
+      m.alvo.querySelector('[aria-roledescription="carrossel"]')
+    ).toBeNull();
+  });
+
+  it("2+ cards exibe região APG, slot de campanha, teclado e aria-live somente manual", async () => {
+    const m = montar(
+      <HomeDestaques
+        superficie="equipe"
+        termoPendente
+        avisos={AVISOS_FIXTURE}
+        campanha={<article data-testid="campanha-card"><h3>Minha campanha</h3></article>}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    const regiao = m.alvo.querySelector('[aria-roledescription="carrossel"]');
+    expect(regiao).not.toBeNull();
+    expect(m.alvo.textContent).toContain("Minha campanha");
+    expect(m.alvo.textContent).toContain("1 / 4");
+
+    const live = m.alvo.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe("");
+
+    const scrollport = m.alvo.querySelector('[tabindex="0"]') as HTMLElement;
+    expect(scrollport).not.toBeNull();
+
+    act(() => {
+      scrollport.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+      );
+    });
+    await esperar(300);
+    expect(live?.textContent).toContain("Mostrando destaque 2 de 4");
+  });
+
+  it("não dispara nudge automático quando prefers-reduced-motion: reduce", async () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("prefers-reduced-motion: reduce"),
+      media: q,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+
+    try {
+      const { itens } = montarDestaques({
+        superficie: "equipe",
+        termoPendente: true,
+        avisos: AVISOS_FIXTURE,
+      });
+      const m = montar(<BannerCarousel itens={itens} />);
+      desmontarAtual = m.desmontar;
+
+      await esperar(1400);
+      expect(
+        window.sessionStorage.getItem("realiza:destaques-nudge-v1")
+      ).toBeNull();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+});
+
+describe("AvisosSection navegável (T063)", () => {
+  it("abre automaticamente ao navegar para #aviso-<id>", async () => {
+    const m = montar(<AvisosSection avisos={AVISOS_FIXTURE} souCoord={false} />);
+    desmontarAtual = m.desmontar;
+
+    const details = m.alvo.querySelector("details#avisos") as HTMLDetailsElement;
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false);
+
+    act(() => {
+      window.location.hash = "#aviso-av-urg-1";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await esperar(40);
+
+    expect(details.open).toBe(true);
+    expect(m.alvo.querySelector("#aviso-av-urg-1")).not.toBeNull();
+  });
+});

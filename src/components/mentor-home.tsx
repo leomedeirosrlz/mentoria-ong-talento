@@ -156,7 +156,7 @@ export async function MentorHome({
       {/* cabeçalho + faixa de pendência formam um grupo só: a faixa é linha
           única de largura total logo abaixo da "Semana do Nº", nunca célula
           da grade (em xl ela esticava na altura do 1º card) */}
-      <div className={cn("space-y-4", duplas.length > 1 && "xl:col-span-2")}>
+      <div className={cn("min-w-0 space-y-4", duplas.length > 1 && "xl:col-span-2")}>
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
           {eventoSemana && !soEspecialista && (

@@ -10,6 +10,7 @@ import {
   getEspecialistaEventos,
   getMateriais,
   getMe,
+  getMeuMentorProfile,
   getMinhasDuplas,
 } from "@/lib/queries";
 import { getUltimasInteracoes } from "@/lib/interacoes";
@@ -21,7 +22,7 @@ import {
 import { getMinhaAssinaturaTermo } from "@/lib/queries-assinaturas";
 import { getEncerramentosPendentes } from "@/lib/queries-encerramento";
 import { getChamados } from "@/lib/queries-chamados";
-import { duplasOpcoesChamado } from "@/lib/ciclo";
+import { disponibilidadeVazia, duplasOpcoesChamado } from "@/lib/ciclo";
 import { temPapel } from "@/lib/types";
 import {
   resolveTurmaFoco,
@@ -42,7 +43,7 @@ import {
 import { DemandasEspecialista } from "@/components/demandas-especialista";
 import { MeusChamadosCard } from "@/components/meus-chamados-card";
 import { MentorHome } from "@/components/mentor-home";
-import { TermoBanner } from "@/components/termo-banner";
+import { HomeDestaques } from "@/components/destaques";
 import { AvisosSection } from "@/components/avisos-section";
 
 export default async function HomePage({
@@ -119,7 +120,13 @@ export default async function HomePage({
           solicitacoes={solicitacoes}
           encerramentos={new Set(encerramentos)}
           meuNome={(me?.nome_social ?? me?.nome)?.split(" ")[0]}
-          termo={termoPendente ? <TermoBanner /> : null}
+          termo={
+            <HomeDestaques
+              superficie="coordenacao"
+              termoPendente={termoPendente}
+              avisos={avisos}
+            />
+          }
           turmaFoco={foco.turma}
           seletorContexto={
             // REALIZA-365: sem seletor no topo — o hub de turmas logo
@@ -224,7 +231,13 @@ export default async function HomePage({
           supervisor
           avisos={avisos}
           meuNome={(me?.nome_social ?? me?.nome)?.split(" ")[0]}
-          termo={termoPendente ? <TermoBanner /> : null}
+          termo={
+            <HomeDestaques
+              superficie="coordenacao"
+              termoPendente={termoPendente}
+              avisos={avisos}
+            />
+          }
           turmaFoco={focoSup.turma}
           seletorContexto={
             <TurmaContextoSelect
@@ -272,7 +285,7 @@ export default async function HomePage({
   // especialista encadeiam na promise das duplas (React.cache deduplica) e
   // só disparam quando há dupla dela — mentor DPP puro não paga o RTT
   const duplasPromise = getMinhasDuplas();
-  const [duplas, espEventos, solicitacoes, meusChamados, materiais] = await Promise.all([
+  const [duplas, espEventos, solicitacoes, meusChamados, materiais, mentorProfile] = await Promise.all([
     duplasPromise,
     duplasPromise.then((ds) =>
       ds.some((d) => d.trilha === "especialista")
@@ -288,7 +301,10 @@ export default async function HomePage({
     // roteiro/materiais do próximo passo no card "Sua semana" (520) — uma
     // query só, a derivação por número acontece dentro do card
     getMateriais(),
+    getMeuMentorProfile(),
   ]);
+  const disponibilidadePendente =
+    mentorProfile != null && disponibilidadeVazia(mentorProfile.disponibilidade);
   // a negociação precisa da thread de propostas e da agenda do especialista
   // (o slot sempre sai da grade dele — os picks de aceite/contra vêm daqui)
   const emNegociacao = solicitacoes.filter(
@@ -319,7 +335,14 @@ export default async function HomePage({
         cronogramas={cronogramas}
         materiais={materiais}
         me={me!}
-        termo={termoPendente ? <TermoBanner /> : null}
+        termo={
+          <HomeDestaques
+            superficie="equipe"
+            termoPendente={termoPendente}
+            disponibilidadePendente={disponibilidadePendente}
+            avisos={avisos}
+          />
+        }
       />
       <MeusChamadosCard
         chamados={meusChamados.itens}
