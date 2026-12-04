@@ -978,7 +978,10 @@ function csvCiclo(duplas: Dupla[], cronogramas: Map<string, string>): string {
             dataHora(e.data_hora),
             dia(e.realizado_em),
             STATUS_ENCONTRO[e.status],
-            regularizados.has(e.numero) ? "sim" : "não",
+            // Na prestação de contas o fato real permanece realizado mesmo
+            // que ainda falte registro (FR-014): a coluna marca a resolução
+            // por resumo, não o estado visual neutro do calendário.
+            regularizados.has(e.numero) && e.status !== "realizado" ? "sim" : "não",
             e.motivo_reagendamento ?? "",
             r ? dataHora(r.created_at) : "",
             r?.avaliacao ? (AVALIACAO_LABEL[r.avaliacao] ?? r.avaliacao) : "",

@@ -265,9 +265,11 @@ describe("export CSV detalhado — coluna regularizado_por_resumo", () => {
 
   it("marca row regularizada sem reclassificar status nem criar encontro sintético", async () => {
     const dupla = duplaBase({
-      regularizacao: reg([2, 3]),
+      regularizacao: reg([1, 2, 3]),
       encontros: [
-        encRealizado(1, "2025-10-07"),
+        // sem registro de propósito: mesmo pendente, o fato real não vira
+        // regularizado na prestação de contas
+        encRealizado(1, "2025-10-07", null),
         encAgendado(2, "2025-10-14"),
       ],
     });
@@ -285,7 +287,7 @@ describe("export CSV detalhado — coluna regularizado_por_resumo", () => {
     const row1 = linhas[1].split(";");
     const row2 = linhas[2].split(";");
     expect(row1[9]).toBe('"realizado"');
-    expect(row1[10]).toBe('"não"');
+    expect(row1[10]).toBe('"não"'); // FR-014: realizado vence o overlay
     expect(row2[9]).toBe('"agendado"');
     expect(row2[10]).toBe('"sim"');
     expect(texto).not.toContain("resumo da anistia");
