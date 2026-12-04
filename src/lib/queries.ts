@@ -86,7 +86,7 @@ export type { MentorProfile } from "./types";
 // mesmo das vizinhas e o flag alimenta o status "termo pendente" do
 // /pessoas (e acorda os checks `=== false` que liam undefined)
 const PROFILE_COLS_PUBLICAS =
-  "id, user_id, nome, role, ativo, avatar_path, created_at, bio, linkedin, areas, voluntariado, voluntario, onboarded_em, nome_social, cidade, uf, interesses, cargo, empresa, origem, consent_lgpd_em";
+  "id, user_id, nome, role, ativo, avatar_path, created_at, bio, linkedin, areas, voluntariado, voluntario, onboarded_em, nome_social, cidade, uf, interesses, cargo, empresa, origem, consent_lgpd_em, cadastro_confirmado_em";
 
 /** Versão com papéis efetivos embutidos (WP6b) — usada onde a lista decide
  *  por papel, não por role primário (fila, pools de dialog). A policy de

@@ -318,6 +318,16 @@ export function demoMe(role: AppRole, onboarded: boolean): Profile {
   return semPessoal(base);
 }
 
+/** Endereço civil da persona, no mesmo recorte self-service das RPCs da
+ *  Spec 035: adulto lê profiles.dados_civis; jovem lê a ficha vinculada. */
+export function demoMeuEnderecoCivil(role: AppRole) {
+  const data = getDemoData();
+  if (role === "mentorado") {
+    return mentoradoDaPersona(data, role)?.dados_civis?.endereco ?? null;
+  }
+  return data.profiles.find((p) => p.id === data.personas[role].id)?.dados_civis?.endereco ?? null;
+}
+
 /** Sensíveis do PRÓPRIO cadastro (espelha a RPC meus_dados_pessoais — a
  *  persona é o "eu" do papel, então a leitura self-scoped volta cheia). */
 export function demoMeusDadosPessoais(
