@@ -920,7 +920,6 @@ export function CadastroDinamicoModal({
           >
             <Link
               href={perfilHref}
-              onClick={() => onOpenChange(false)}
               className="inline-flex min-h-11 items-center text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground sm:min-h-8"
             >
               Abrir perfil completo
