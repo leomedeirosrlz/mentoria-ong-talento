@@ -35,6 +35,10 @@ export type JobContext = {
   desde?: string;
   /** Trava de segurança: backfill >60 dias só passa pela rota com confirm=1. */
   confirm: boolean;
+  /** Marco de corte da campanha (031): backfill nunca reescreve dias antes dele. */
+  d0Dia?: string;
+  /** Alias explícito do corte operacional quando o chamador não fala em D0. */
+  protegerAntesDeDia?: string;
 };
 
 export type JobResult = {
@@ -145,6 +149,32 @@ export type SaudeSnapshotRow = {
 const STATUS_SNAPSHOT: readonly DuplaStatus[] = ["ativa", "pausada"];
 const LOTE_RPC = 400;
 
+function diaCivilDeIso(iso: string | null | undefined): string | undefined {
+  if (!iso) return undefined;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? undefined : toDateStr(new Date(ms));
+}
+
+/** Recorte temporal da dupla para um snapshot civil (031/C17). Overlay de
+ *  regularização é sempre prospectivo: antes do dia civil BRT em que ela foi
+ *  criada — ou antes do marco D0 informado — o cálculo histórico permanece
+ *  factual, como se o overlay ainda não existisse. O tipo persistido ainda
+ *  não expõe `criado_em` nesta fatia, então o carimbo é lido estruturalmente
+ *  quando a camada de dados o entrega. */
+export function duplaParaDiaSnapshot(
+  dupla: Dupla,
+  dia: string,
+  d0Dia?: string
+): Dupla {
+  const reg = dupla.regularizacao;
+  if (!reg) return dupla;
+  const criadoEm = (reg as { criado_em?: string | null }).criado_em;
+  const criadoDia = diaCivilDeIso(criadoEm);
+  const corte = d0Dia && criadoDia ? (d0Dia > criadoDia ? d0Dia : criadoDia) : (d0Dia ?? criadoDia);
+  if (!corte || dia >= corte) return dupla;
+  return { ...dupla, regularizacao: null };
+}
+
 /** DuplaSaude → row. Mapeamento único: a RPC só recebe estas chaves — o TS
  *  é quem projeta o objeto de domínio nas colunas do banco. */
 export function saudeParaRow(
@@ -201,15 +231,24 @@ export async function rodarSaudeSnapshots(ctx: JobContext): Promise<JobResult> {
   const eventos = (eventosRes.data ?? []) as CicloEvento[];
 
   const erros: { dia: string; alvo: string; erro: string }[] = [];
+  const protegerAntes = ctx.d0Dia ?? ctx.protegerAntesDeDia;
   let upserts = 0;
+  let diasProtegidos = 0;
   for (const dia of dias) {
+    if (protegerAntes && dia < protegerAntes) {
+      diasProtegidos++;
+      continue;
+    }
     // meio-dia evita edge de fuso — o semáforo é por dia civil, não instante
     const ref = new Date(`${dia}T12:00:00`);
     const fonte: SaudeFonte = dia === ctx.hoje ? "cron" : "backfill";
     const rows: SaudeSnapshotRow[] = [];
     for (const d of duplas) {
       try {
-        rows.push(saudeParaRow(d.id, dia, saudadeDaDupla(d, eventos, ref), fonte));
+        const duplaDoDia = duplaParaDiaSnapshot(d, dia, protegerAntes);
+        rows.push(
+          saudeParaRow(d.id, dia, saudadeDaDupla(duplaDoDia, eventos, ref), fonte)
+        );
       } catch (e) {
         erros.push({
           dia,
@@ -235,6 +274,7 @@ export async function rodarSaudeSnapshots(ctx: JobContext): Promise<JobResult> {
     duplas: duplas.length,
     dias: dias.length,
     upserts,
+    ...(diasProtegidos ? { dias_protegidos: diasProtegidos } : {}),
     ...(erros.length ? { erros } : {}),
   };
 }
@@ -269,7 +309,8 @@ async function snapshotDuplaHoje(
   if (!d || !STATUS_SNAPSHOT.includes(d.status)) return { ok: true, pulado: true };
   // instante real (não meio-dia): a captura acontece "agora" — a row do dia
   // reflete o que a tela mostra neste momento
-  const saude = saudadeDaDupla(d, (evData ?? []) as CicloEvento[], new Date());
+  const duplaDoDia = duplaParaDiaSnapshot(d, hoje);
+  const saude = saudadeDaDupla(duplaDoDia, (evData ?? []) as CicloEvento[], new Date());
   const { error: upErr } = await admin.rpc("gravar_saude_snapshots", {
     p_rows: [saudeParaRow(d.id, hoje, saude, fonte)],
   });
