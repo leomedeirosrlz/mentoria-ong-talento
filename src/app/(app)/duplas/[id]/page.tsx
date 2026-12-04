@@ -71,6 +71,7 @@ import {
   alvoAgendamento,
   cobertosDaDupla,
   encontroDoPassoEsp,
+  encontrosComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
@@ -80,6 +81,7 @@ import {
   foraDoPrograma,
   jornadaDaDupla,
   linkSeguro,
+  numerosRegularizadosDaDupla,
   passoEsp,
   passosDaTrilha,
   podeEntrarAgora,
@@ -468,9 +470,29 @@ export default async function DuplaPage({
         : Promise.resolve(undefined),
     ]);
   const total = passos.length;
-  const { proximoNumero, encontroAlvo, sugeridoProximo, faltantes } =
-    alvoAgendamento(dupla, eventos);
+  const numerosValidosRegularizacao = ehEsp
+    ? []
+    : passos.map((p) => p.numero);
+  const encontrosOperacionais = encontrosComRegularizacao(
+    dupla,
+    numerosValidosRegularizacao
+  );
+  const regularizados = numerosRegularizadosDaDupla(
+    dupla,
+    numerosValidosRegularizacao
+  );
+  const {
+    proximoNumero,
+    encontroAlvo,
+    sugeridoProximo,
+    faltantes,
+    suprimirCtaOperacional,
+    operacaoRegularizadaSemCta,
+  } = alvoAgendamento(dupla, eventos);
   const jornada = jornadaDaDupla(dupla, passos);
+  const regularizadosTrilha = jornada.nos.filter(
+    (n) => n.estado === "regularizado_anistia"
+  ).length;
   // catch-up plan (REALIZA-397): same journey derivation — the card only
   // shows at 2+ due steps; a single delay stays on the usual "Agendar Nº" CTA.
   // Everything already scheduled or done = nothing to plan. A grade
@@ -778,17 +800,18 @@ export default async function DuplaPage({
   // collapsible: o deep link #registrar-{id} precisa sempre existir.
   // Sessão combinada (018): o coberto já tem conteúdo via âncora — sem o
   // mapa a ficha cobraria um registro que a sessão já entregou
-  const cobertos = cobertosDaDupla(dupla.encontros);
+  const cobertos = cobertosDaDupla(encontrosOperacionais);
   const temPendencia = (enc: Encontro | undefined) =>
     !!enc &&
+    !enc.regularizado &&
     !encontroTemConteudo(enc, cobertos) &&
     (enc.status === "realizado" ||
       ((enc.status === "agendado" || enc.status === "remarcado") &&
         enc.data_hora != null &&
-        new Date(enc.data_hora) < new Date()));
+        new Date(enc.data_hora) < agora));
   const futurosComPendencia = encontrosFuturos.filter(
     (ev) =>
-      temPendencia(dupla.encontros.find((e) => e.numero === ev.numero)) ||
+      temPendencia(encontrosOperacionais.find((e) => e.numero === ev.numero)) ||
       // passo com combinado também não dorme no collapsible: a âncora
       // `#combinados-{nº}` do aviso da agenda precisa existir montada (mesma
       // regra do #registrar-{id} logo acima) — e vale pra item já feito:
@@ -806,14 +829,19 @@ export default async function DuplaPage({
   // registra a pendência, senão agenda o que falta, senão entra na chamada
   // de hoje. Coordenação e supervisão: Lembrar/Chamar (acaoWA)
   const pendenteRegistro =
-    dupla.encontros
+    encontrosOperacionais
       .filter(temPendencia)
       .sort((a, b) => a.numero - b.numero)[0] ?? null;
   // agendar pela ficha é só pra trilha DPP — a sessão de especialista nasce
   // de pedido aceito (0074); aqui o especialista só REMARCA a tentativa que
-  // já existe (a action barra criar row nova por esse caminho)
+  // já existe (a action barra criar row nova por esse caminho). Com
+  // regularização cobrindo os passos restantes, não oferece agendamento.
   const podeAgendar =
-    souMentor && !ehEsp && saude.feitos < total && dupla.status === "ativa";
+    souMentor &&
+    !ehEsp &&
+    !suprimirCtaOperacional &&
+    saude.feitos < total &&
+    dupla.status === "ativa";
   // o próximo encontro já tem data marcada no futuro: nada a agendar agora
   const proximoJaAgendado =
     !!encontroAlvo &&
@@ -906,8 +934,8 @@ export default async function DuplaPage({
     : null;
   const encontroAtual: Encontro | null = passoAtual
     ? (ehEsp
-        ? (encontroDoPassoEsp(dupla.encontros, passoAtual.numero) ?? null)
-        : (dupla.encontros.find((e) => e.numero === passoAtual.numero) ?? null))
+        ? (encontroDoPassoEsp(encontrosOperacionais, passoAtual.numero) ?? null)
+        : (encontrosOperacionais.find((e) => e.numero === passoAtual.numero) ?? null))
     : null;
   const materialAtual = passoAtual
     ? (materiaisDoPasso(passoAtual.numero).find((m) => m.path || m.url) ?? null)
@@ -1014,15 +1042,16 @@ export default async function DuplaPage({
     // TENTATIVA — o passo é o rank entre realizados; várias tentativas miram
     // o mesmo passo e a linha mostra a última cartada (o realizado vence)
     const enc = ehEsp
-      ? encontroDoPassoEsp(dupla.encontros, passo.numero)
-      : (dupla.encontros.find((e) => e.numero === passo.numero) ?? null);
+      ? encontroDoPassoEsp(encontrosOperacionais, passo.numero)
+      : (encontrosOperacionais.find((e) => e.numero === passo.numero) ?? null);
+    const passoRegularizado = !ehEsp && regularizados.has(passo.numero);
     // sessões furadas antes da que a linha mostra — contexto honesto do
     // "passo 2 na 3ª tentativa", some quando não houve falha
     const tentativasFalhas = ehEsp
-      ? dupla.encontros.filter(
+      ? encontrosOperacionais.filter(
           (e) =>
             (e.status === "nao_aconteceu" || e.status === "cancelado") &&
-            passoEsp(e, dupla.encontros) === passo.numero &&
+            passoEsp(e, encontrosOperacionais) === passo.numero &&
             (enc == null || e.numero !== enc.numero)
         ).length
       : 0;
@@ -1031,7 +1060,7 @@ export default async function DuplaPage({
     // não "pendente" fantasma nem "Sem avaliação" inventado
     const ancoraDaSessao =
       enc != null && !ehEsp && enc.registro == null && cobertos.has(enc.numero)
-        ? (dupla.encontros.find(
+        ? (encontrosOperacionais.find(
             (x) => x.numero === cobertos.get(enc.numero)
           ) ?? null)
         : null;
@@ -1042,6 +1071,8 @@ export default async function DuplaPage({
         passo={passo}
         encontro={enc ?? null}
         ancora={ancoraDaSessao}
+        regularizado={passoRegularizado}
+        agoraMs={agora.getTime()}
         tentativasFalhas={tentativasFalhas}
         duplaId={dupla.id}
         souMentor={souMentor}
@@ -1055,7 +1086,9 @@ export default async function DuplaPage({
           dupla.status === "ativa" || dupla.status === "pausada"
         }
         lacunaAnterior={
-          enc == null && passo.numero > proximoNumero ? proximoNumero : null
+          enc == null && !passoRegularizado && passo.numero > proximoNumero
+            ? proximoNumero
+            : null
         }
         souCoord={souCoord}
         autorId={me.id}
@@ -1150,6 +1183,20 @@ export default async function DuplaPage({
           duplaId={dupla.id}
           sessao={ehEsp}
         />
+        {!ehEsp && regularizadosTrilha > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-2.5 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="size-2.5 rounded-full border border-dashed border-muted-foreground/50 bg-muted"
+              />
+              regularizado por resumo ({regularizadosTrilha})
+            </span>
+            <span>
+              Passos regularizados por resumo não contam como encontros realizados.
+            </span>
+          </div>
+        )}
       </section>
       {souMentor && <MarcoNotifier duplaId={dupla.id} feitos={jornada.feitos} total={jornada.total} />}
 
@@ -1257,9 +1304,11 @@ export default async function DuplaPage({
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
             {dupla.status === "ativa"
-              ? ehEsp
-                ? "Todas as sessões desta jornada já foram realizadas."
-                : "Todos os encontros desta jornada já foram realizados."
+              ? operacaoRegularizadaSemCta
+                ? "Sem encontros pendentes de agendamento. Os passos restantes foram regularizados por resumo e não contam como encontros realizados."
+                : ehEsp
+                  ? "Todas as sessões desta jornada já foram realizadas."
+                  : "Todos os encontros desta jornada já foram realizados."
               : dupla.status === "pausada"
                 ? ehEsp
                   ? "Jornada pausada. Nenhuma sessão está pendente."

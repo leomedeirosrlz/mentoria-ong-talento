@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { estadoDaSemana, estadoDoEncontro } from "@/lib/estado-encontro";
+import {
+  estadoDaSemana,
+  estadoDoEncontro,
+  ROTULO_ESTADO_ENCONTRO,
+} from "@/lib/estado-encontro";
 import { cobertosDaDupla } from "@/lib/ciclo";
 import type { Encontro } from "@/lib/types";
 
@@ -64,6 +68,61 @@ describe("estadoDoEncontro", () => {
     expect(estadoDoEncontro(mk({ status: "nao_aconteceu" }), AGORA)).toBe("nao_aconteceu");
     expect(estadoDoEncontro(mk({ status: "cancelado" }), AGORA)).toBe("nao_aconteceu");
   });
+
+  it("regularizado por resumo: rótulo textual e precedência factual", () => {
+    expect(ROTULO_ESTADO_ENCONTRO.regularizado).toBe("regularizado por resumo");
+    // factual realizado com conteúdo sempre vence a regularização
+    expect(
+      estadoDoEncontro(
+        mk({ status: "realizado", data_hora: ONTEM, registro: REGISTRO, regularizado: true }),
+        AGORA
+      )
+    ).toBe("registrado");
+    // agendado ou remarcado futuro (não limbo) segue como agendado
+    expect(
+      estadoDoEncontro(
+        mk({ status: "agendado", data_hora: AMANHA, regularizado: true }),
+        AGORA
+      )
+    ).toBe("agendado");
+    expect(
+      estadoDoEncontro(
+        mk({ status: "remarcado", data_hora: AMANHA, regularizado: true }),
+        AGORA
+      )
+    ).toBe("agendado");
+    // limbo vencido, realizado sem registro, nao_aconteceu e cancelado viram regularizado
+    expect(
+      estadoDoEncontro(
+        mk({ status: "agendado", data_hora: ONTEM, regularizado: true }),
+        AGORA
+      )
+    ).toBe("regularizado");
+    expect(
+      estadoDoEncontro(
+        mk({ status: "remarcado", data_hora: ONTEM, regularizado: true }),
+        AGORA
+      )
+    ).toBe("regularizado");
+    expect(
+      estadoDoEncontro(
+        mk({ status: "realizado", data_hora: ONTEM, regularizado: true }),
+        AGORA
+      )
+    ).toBe("regularizado");
+    expect(
+      estadoDoEncontro(
+        mk({ status: "nao_aconteceu", regularizado: true }),
+        AGORA
+      )
+    ).toBe("regularizado");
+    expect(
+      estadoDoEncontro(
+        mk({ status: "cancelado", regularizado: true }),
+        AGORA
+      )
+    ).toBe("regularizado");
+  });
 });
 
 describe("estadoDaSemana", () => {
@@ -100,6 +159,34 @@ describe("estadoDaSemana", () => {
     const registrado = mk({ status: "realizado", data_hora: ONTEM, registro: REGISTRO });
     expect(estadoDaSemana([registrado, mk({})], true, AGORA)).toBe("agendado");
     expect(estadoDaSemana([registrado, null], true, AGORA)).toBe("pendente");
+  });
+
+  it("regularizado na semana: prioridade pendente > por_vir > agendado > regularizado > registrado", () => {
+    const registrado = mk({ status: "realizado", data_hora: ONTEM, registro: REGISTRO });
+    const agendado = mk({ status: "agendado", data_hora: AMANHA });
+    const pendente = mk({ status: "realizado", data_hora: ONTEM });
+    const regularizadoRow = mk({ status: "agendado", data_hora: ONTEM, regularizado: true });
+
+    // semana sem row (null) mas coberta por regularização nunca é pendente nem registrado
+    expect(estadoDaSemana([null], true, AGORA, undefined, [true])).toBe("regularizado");
+    expect(estadoDaSemana([regularizadoRow], true, AGORA)).toBe("regularizado");
+    // factual + regularizado não infla a semana para registrado
+    expect(
+      estadoDaSemana([registrado, null], true, AGORA, undefined, [true, true])
+    ).toBe("regularizado");
+    expect(estadoDaSemana([registrado, regularizadoRow], true, AGORA)).toBe("regularizado");
+    // agendado futuro vence regularizado
+    expect(
+      estadoDaSemana([agendado, null], true, AGORA, undefined, [true, true])
+    ).toBe("agendado");
+    // por_vir (semana futura sem row nem regularização) vence regularizado
+    expect(
+      estadoDaSemana([null, null], false, AGORA, undefined, [false, true])
+    ).toBe("por_vir");
+    // pendente vence tudo
+    expect(
+      estadoDaSemana([pendente, regularizadoRow], true, AGORA)
+    ).toBe("pendente");
   });
 });
 

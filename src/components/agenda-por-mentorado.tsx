@@ -280,10 +280,12 @@ function CardMentorado({
   const jornadaFechada = jornada.completa || feitos >= total;
   const pct = total > 0 ? Math.round((feitos / total) * 100) : 0;
 
+  const encontrosOperacionais = encontrosComRegularizacao(dupla);
+  const cobertos = cobertosDaDupla(encontrosOperacionais);
   // agendado/remarcado futuro — saude.proximo só cobre 'agendado'; o
   // remarcado é a mesma intenção viva nos buckets do domínio
   const proximo =
-    dupla.encontros
+    encontrosOperacionais
       .filter(
         (e) =>
           (e.status === "agendado" || e.status === "remarcado") &&
@@ -294,10 +296,11 @@ function CardMentorado({
         (a, b) =>
           new Date(a.data_hora!).getTime() - new Date(b.data_hora!).getTime()
       )[0] ?? null;
+  const regularizadosCount = jornada.nos.filter(
+    (n) => n.estado === "regularizado_anistia"
+  ).length;
   // sessão combinada (018): o coberto já tem conteúdo via âncora — sem o
   // mapa ele leria como limbo/pendência pra sempre
-  const encontrosOperacionais = encontrosComRegularizacao(dupla);
-  const cobertos = cobertosDaDupla(encontrosOperacionais);
   const limbo =
     encontrosOperacionais
       .filter((e) => limboAberto(e, agoraMs, cobertos))
@@ -433,6 +436,17 @@ function CardMentorado({
             style={{ transform: `scaleX(${pct / 100})` }}
           />
         </div>
+        {regularizadosCount > 0 && (
+          <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <Badge
+              variant="outline"
+              className="border-border bg-muted text-muted-foreground"
+            >
+              Regularizado por resumo ({regularizadosCount})
+            </Badge>
+            <span>não conta como encontro realizado</span>
+          </p>
+        )}
       </div>
 
       <ProximoEncontro
