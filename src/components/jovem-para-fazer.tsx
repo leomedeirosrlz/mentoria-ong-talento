@@ -84,6 +84,7 @@ export function JovemParaFazer({
   id = "fazer-titulo",
   maxVisiveis = 3,
   mediaPorDupla,
+  totalAntesPromocao,
 }: {
   pendencias: PendenciaJovem[];
   /** alvoId → row + régua da dupla (só encontros viram gesto na tela). */
@@ -101,7 +102,15 @@ export function JovemParaFazer({
   /** dupla_id → lote da média já existe (≥3 respostas) — a copy do
    *  dialog de avaliar não promete média que não existe (027/FR-003). */
   mediaPorDupla?: ReadonlyMap<string, boolean>;
+  /** Total antes da dedup com destaques (só na Home): quando tudo foi
+   *  promovido (`pendencias.length === 0 && totalAntesPromocao > 0`), oculta
+   *  a seção para não exibir o falso vazio "Nada pendente por agora". */
+  totalAntesPromocao?: number;
 }) {
+  if (pendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
+    return null;
+  }
+
   const visiveis = pendencias.slice(0, maxVisiveis);
   const resto = pendencias.slice(maxVisiveis);
   const ctxItem = { encontros, pendentes, retro, primeiroNome, mediaPorDupla };

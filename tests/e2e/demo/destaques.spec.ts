@@ -5,12 +5,14 @@ import { entrarNaDemo, expect, test } from "../helpers";
 
 const EVIDENCIAS_DIR =
   "/home/thiago/OpenBot/Shared/evidencias/031-destaques";
+const EVIDENCIAS_JOVEM_DIR =
+  "/home/thiago/OpenBot/Shared/evidencias/031-destaques-jovem";
 
 const FAB = '[aria-controls="painel-assistente"]';
 
-function salvarEvidencia(nome: string) {
-  fs.mkdirSync(EVIDENCIAS_DIR, { recursive: true });
-  return path.join(EVIDENCIAS_DIR, nome);
+function salvarEvidencia(nome: string, dir = EVIDENCIAS_DIR) {
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, nome);
 }
 
 async function instalarObservadoresPerf(page: Page) {
@@ -340,5 +342,159 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     expect(checks.nudgeFlag).toBeNull();
 
     await context.close();
+  });
+
+  test("jovem demo 375x667 (touch) e 1440x900 (light/dark): ordem canônica, dedupe em JovemParaFazer, CLS < 0.01, zero overflow e FAB", async ({
+    browser,
+  }) => {
+    // 1. Mobile 375x667 com touch (light e dark)
+    const ctxMobile = await browser.newContext({
+      viewport: { width: 375, height: 667 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await ctxMobile.newPage();
+    await instalarObservadoresPerf(page);
+    await entrarNaDemo(page, "mentorado");
+    await page.goto("/jovem");
+
+    const proximo = page.locator('section[aria-labelledby="proximo-titulo"]');
+    const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
+    const ajuda = page.getByRole("button", {
+      name: "Precisa de ajuda? Fale com a equipe",
+    });
+    // Na demo (Bia), termo-mentorando é 1 item operacional -> faixa ou região
+    const destaque = page.locator(
+      'section[aria-label="Destaque"], section[aria-label="Destaques e avisos"]'
+    );
+
+    await expect(proximo).toBeVisible();
+    await expect(destaque).toBeVisible();
+    await expect(fazer).toBeVisible();
+    await expect(ajuda).toBeVisible();
+
+    // Ordem canônica: ProximoEncontro -> destaques -> JovemParaFazer -> PedirAjudaLinha
+    const ordemOk = await page.evaluate(() => {
+      const p = document.querySelector('section[aria-labelledby="proximo-titulo"]');
+      const d = document.querySelector(
+        'section[aria-label="Destaque"], section[aria-label="Destaques e avisos"]'
+      );
+      const f = document.querySelector('section[aria-labelledby="fazer-titulo"]');
+      const a = [...document.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Precisa de ajuda?")
+      );
+      if (!p || !d || !f || !a) return false;
+      const pos = (el: Element) => el.getBoundingClientRect().top;
+      return (
+        pos(p) < pos(d) &&
+        pos(d) < pos(f) &&
+        pos(f) < pos(a) &&
+        !d.contains(a)
+      );
+    });
+    expect(ordemOk).toBe(true);
+
+    // Dedupe: documento promovido aos destaques NÃO aparece dentro de JovemParaFazer
+    await expect(destaque.locator('a[href^="/assinar/"]')).toHaveCount(1);
+    await expect(fazer.locator('a[href^="/assinar/"]')).toHaveCount(0);
+    // Sem LembreteDisponibilidade solto duplicado (Bia tem disponibilidade preenchida)
+    await expect(
+      page.getByRole("link", { name: /Conte quando você pode/ })
+    ).toHaveCount(0);
+    // Seções integrais permanecem na página como destino mestre-detalhe
+    await expect(
+      page.locator('section[aria-labelledby="docs-titulo"]')
+    ).toBeVisible();
+    await expect(page.locator("#avisos")).toBeVisible();
+
+    // Zero overflow horizontal e zero colisão interna dos cards
+    const ov375 = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(ov375.scrollWidth).toBeLessThanOrEqual(ov375.clientWidth);
+    const auditoria375 = await auditarOverflowCartoes(page);
+    for (const item of auditoria375) {
+      expect(item.verticalCardOverflow).toBe(false);
+      expect(item.horizontalCardOverflow).toBe(false);
+      expect(item.tituloOverflow).toBe(false);
+      expect(item.colisaoCorpoRodape).toBe(false);
+      expect(item.colisaoTituloCorpo).toBe(false);
+    }
+    expect(await colisoesDoFab(page)).toEqual([]);
+
+    await page.screenshot({
+      path: salvarEvidencia("jovem-375-light.png", EVIDENCIAS_JOVEM_DIR),
+      fullPage: false,
+    });
+
+    // Rola até o slot de destaques + JovemParaFazer para garantir visibilidade completa
+    await destaque.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(150);
+    await page.screenshot({
+      path: salvarEvidencia(
+        "jovem-375-light-destaques-slot.png",
+        EVIDENCIAS_JOVEM_DIR
+      ),
+      fullPage: false,
+    });
+    expect(await colisoesDoFab(page)).toEqual([]);
+
+    // Dark mobile 375x667
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      document.documentElement.classList.add("dark");
+    });
+    await page.waitForTimeout(250);
+    await page.screenshot({
+      path: salvarEvidencia("jovem-375-dark.png", EVIDENCIAS_JOVEM_DIR),
+      fullPage: false,
+    });
+    await ctxMobile.close();
+
+    // 2. Desktop 1440x900 light + dark + CLS < 0.01
+    const ctxDesktop = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    const pageDesktop = await ctxDesktop.newPage();
+    await instalarObservadoresPerf(pageDesktop);
+    await entrarNaDemo(pageDesktop, "mentorado");
+    await pageDesktop.goto("/jovem");
+
+    await expect(
+      pageDesktop.locator(
+        'section[aria-label="Destaque"], section[aria-label="Destaques e avisos"]'
+      )
+    ).toBeVisible();
+    await expect(
+      pageDesktop.locator('section[aria-labelledby="fazer-titulo"]')
+    ).toBeVisible();
+
+    const ov1440 = await pageDesktop.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(ov1440.scrollWidth).toBeLessThanOrEqual(ov1440.clientWidth);
+
+    const cls = await pageDesktop.evaluate(
+      () => (window as unknown as { __destCls?: number }).__destCls ?? 0
+    );
+    expect(cls).toBeLessThan(0.01);
+
+    await pageDesktop.screenshot({
+      path: salvarEvidencia("jovem-1440-light.png", EVIDENCIAS_JOVEM_DIR),
+      fullPage: false,
+    });
+
+    await pageDesktop.evaluate(() =>
+      document.documentElement.classList.add("dark")
+    );
+    await pageDesktop.waitForTimeout(250);
+    await pageDesktop.screenshot({
+      path: salvarEvidencia("jovem-1440-dark.png", EVIDENCIAS_JOVEM_DIR),
+      fullPage: false,
+    });
+
+    await ctxDesktop.close();
   });
 });

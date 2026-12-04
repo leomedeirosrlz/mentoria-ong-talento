@@ -148,7 +148,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     ).toBeVisible();
     await expect(
       page.getByRole("link", { name: /Conte quando você pode/ })
-    ).not.toBeVisible();
+    ).toHaveCount(0);
 
     // o que a RPC gravou na ficha — a prova de que o write foi de verdade
     const [ficha] = await buscarViaServiceRole<FichaGrade[]>(
@@ -192,11 +192,18 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Entrar" }).click();
 
-    // a faixa permanente na home (não-dismissível por desenho) — ela é o
-    // atalho pro lugar onde a pendência se resolve
+    // a faixa/card permanente na home (não-dismissível por desenho) — ela é
+    // o atalho pro lugar onde a pendência se resolve (pode ser o 2º slide do
+    // carrossel quando há termo pendente à frente)
     await expect(
       page.getByRole("heading", { name: /Olá, Jovem/ })
     ).toBeVisible();
+    const ativarSlide = page.getByRole("button", {
+      name: "Ver destaque: Conte quando você pode",
+    });
+    if (await ativarSlide.isVisible().catch(() => false)) {
+      await ativarSlide.click();
+    }
     const lembrete = page.getByRole("link", {
       name: /Conte quando você pode/,
     });
