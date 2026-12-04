@@ -151,6 +151,58 @@ test.skip(!appEnvOk(), "sem credenciais de teste (E2E_*) — pula specs de app")
 test.describe.configure({ mode: "serial" });
 
 test.describe("cadastro dinâmico — app real (Spec 035)", () => {
+  type LinhaFixture = Record<string, unknown>;
+  let snapshot: {
+    mentorProfile: LinhaFixture;
+    mentorMentorProfile: LinhaFixture;
+    jovemProfile: LinhaFixture;
+    mentorado: LinhaFixture;
+  } | null = null;
+
+  test.beforeAll(async () => {
+    const [mentorProfile] = await buscarViaServiceRole<LinhaFixture[]>(
+      "profiles",
+      `select=dados_civis,cadastro_confirmado_em,whatsapp,bio,data_nascimento,genero,origem,motivacao,pref_genero_par,consent_lgpd_em,cidade,uf,avatar_path&id=eq.${IDS.mentorProfile}&limit=1`
+    );
+    const [mentorMentorProfile] = await buscarViaServiceRole<LinhaFixture[]>(
+      "mentor_profiles",
+      `select=disponibilidade&profile_id=eq.${IDS.mentorProfile}&limit=1`
+    );
+    const [jovemProfile] = await buscarViaServiceRole<LinhaFixture[]>(
+      "profiles",
+      `select=cadastro_confirmado_em,whatsapp,bio&id=eq.${IDS.jovemProfile}&limit=1`
+    );
+    const [mentorado] = await buscarViaServiceRole<LinhaFixture[]>(
+      "mentorados",
+      `select=dados_civis,responsavel,cidade,uf,whatsapp,avatar_path,disponibilidade,objetivos,motivacao,escolaridade&id=eq.${IDS.mentorado}&limit=1`
+    );
+    if (!mentorProfile || !mentorMentorProfile || !jovemProfile || !mentorado) {
+      throw new Error("fixture compartilhada de cadastro-dinamico ausente no backend de teste");
+    }
+    snapshot = { mentorProfile, mentorMentorProfile, jovemProfile, mentorado };
+  });
+
+  test.afterAll(async () => {
+    const snap = snapshot;
+    if (!snap) return;
+    // O snapshot preserva o restante da fixture, mas whatsapp é sempre
+    // limpo: outros specs usam essas mesmas linhas para provar estados sem
+    // contato e um abort anterior não pode vazar o telefone para o snapshot.
+    await atualizarViaServiceRole("profiles", `id=eq.${IDS.mentorProfile}`, {
+      ...snap.mentorProfile,
+      whatsapp: null,
+    });
+    await atualizarViaServiceRole("mentor_profiles", `profile_id=eq.${IDS.mentorProfile}`, snap.mentorMentorProfile);
+    await atualizarViaServiceRole("profiles", `id=eq.${IDS.jovemProfile}`, {
+      ...snap.jovemProfile,
+      whatsapp: null,
+    });
+    await atualizarViaServiceRole("mentorados", `id=eq.${IDS.mentorado}`, {
+      ...snap.mentorado,
+      whatsapp: null,
+    });
+  });
+
   test("adulto edita endereço BR em /perfil preservando civis e cidade/UF planas", async ({
     page,
   }) => {
@@ -321,12 +373,5 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
       }
       await atualizarViaServiceRole("mentorados", `id=eq.${IDS.mentoradoLivre}`, { dados_civis: null });
     }
-  });
-
-  test.afterEach(async () => {
-    // Volta a fixture compartilhada a um estado neutro e completo. Em retry,
-    // o beforeEach reconverge mesmo se um abort cortou o after anterior.
-    await convergirAdulto(END_BR, true).catch(() => {});
-    await convergirJovem(END_JOVEM, true).catch(() => {});
   });
 });
