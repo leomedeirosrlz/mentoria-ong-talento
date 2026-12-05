@@ -88,7 +88,7 @@ describe("fila de revisão por participante", () => {
     expect(html).not.toContain("Id da cobertura");
   });
 
-  it("avisa quando a view de coberturas ainda não existe", () => {
+  it("avisa quando a view de coberturas ainda não responde no ambiente", () => {
     const html = renderToStaticMarkup(
       <PainelOperacionalCampanha dados={{ ...dados, coberturas: [], coberturasDisponiveis: false }} />,
     );

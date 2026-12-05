@@ -198,11 +198,13 @@ export default async function CampanhaCoordenacaoPage({
       }));
   });
 
-  // B2: leitura da futura view de coberturas. O contrato de colunas é o
-  // acordado na revisão C4 e o client fica isolado com tipos locais porque a
-  // migration ainda não existe — PGRST205 (objeto ausente no schema cache do
-  // PostgREST) vira feature indisponível, qualquer outro erro derruba a tela
-  // como as demais leituras.
+  // B2: leitura da view de coberturas. O contrato de colunas é o acordado na
+  // revisão C4 e a view já existe no SQL desde a migration 0252, mas durante
+  // a janela de deploy ela pode ainda não ter sido aplicada no ambiente ou o
+  // schema cache do PostgREST pode não tê-la recarregado — PGRST205 vira
+  // feature indisponível, qualquer outro erro derruba a tela como as demais
+  // leituras. O client isolado com tipos locais evita depender do momento da
+  // regeneração de database.types.
   type ClienteCoberturas = {
     from: (tabela: string) => {
       select: (colunas: string) => {

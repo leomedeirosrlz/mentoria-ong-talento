@@ -79,9 +79,10 @@ export type OpcaoRematchVM = {
   numeros: number[];
 };
 
-/** Linha da futura view `campanha_rematch_coberturas_coordenacao` (contrato
- *  combinado na revisão C4). Enquanto a migration não existe, a página trata
- *  a leitura como indisponível em vez de fingir dado. */
+/** Linha da view `campanha_rematch_coberturas_coordenacao` (contrato
+ *  combinado na revisão C4, já criada na migration 0252). Durante a janela de
+ *  deploy ela pode ainda não ter sido aplicada no ambiente, então a página
+ *  trata a leitura ausente como feature indisponível em vez de fingir dado. */
 export type CoberturaRematchLinha = {
   id: string;
   campanha_id: string;

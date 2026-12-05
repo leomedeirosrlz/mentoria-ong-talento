@@ -298,7 +298,7 @@ export function PainelOperacionalCampanha({ dados }: { dados: PainelOperacionalV
           <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Coberturas vivas</h3>
           {!dados.coberturasDisponiveis && (
             <Card size="sm" className="p-4">
-              <p className="flex items-start gap-2 text-sm text-muted-foreground"><WarningCircle className="mt-0.5 shrink-0" aria-hidden />A revogação sem digitação de id depende da view campanha_rematch_coberturas_coordenacao, que ainda não foi aplicada no banco. A integração desta tela já segue o contrato combinado e passa a listar as coberturas assim que a migration entrar.</p>
+              <p className="flex items-start gap-2 text-sm text-muted-foreground"><WarningCircle className="mt-0.5 shrink-0" aria-hidden />A revogação sem digitação de id depende da view campanha_rematch_coberturas_coordenacao. Ela já existe no SQL, mas pode ainda não ter sido aplicada neste ambiente ou recarregada no cache do PostgREST durante a janela de deploy. Esta tela já segue o contrato combinado e lista as coberturas assim que a view responde.</p>
             </Card>
           )}
           {dados.coberturasDisponiveis && dados.coberturas.length === 0 && (
