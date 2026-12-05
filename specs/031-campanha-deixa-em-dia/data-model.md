@@ -27,8 +27,48 @@ Configuração e kill switch.
 | `fim` | date | sim | `fim >= inicio` |
 | `d0_em` | timestamptz | não | carimbado uma vez pelo job do D0 |
 | `ativa` | boolean | sim | false esconde card e rotas sem apagar dados |
-| `superficies` | jsonb | sim | ex.: equipe, jovem, estudio3d |
+| `superficies` | jsonb | sim | exatamente `equipe`, `jovem`, `estudio3d`; alvo inicial todas true |
 | `regra_versao` | text | sim | versão da configuração/economia |
+| `ultima_consolidacao_em` | timestamptz | não | cutoff registrado somente por `campanha_consolidacao_registrar` |
+| `entrega_liberada_em` | timestamptz | não | liberação operacional após prova de consolidação |
+
+### 2.1.1 `campanha_config_eventos`
+
+Ledger append-only de configuração operacional.
+
+| Campo conceitual | Tipo proposto | Obrigatório | Notas |
+|---|---|---|---|
+| `id` | bigint identity PK | sim | técnico |
+| `campanha_id` | text FK | sim | campanha |
+| `tipo` | text | sim | `configuracao`, `ativacao`, `desativacao`, `superficies` ou `estoque_definido` |
+| `motivo` | text | não | até 200 caracteres |
+| `payload` | jsonb | sim | somente flags/dados operacionais, sem dados pessoais |
+| `criado_por` | uuid FK | não | `my_profile_id()` quando autenticado; nulo em service/SQL lead |
+| `ator_canal` | text | sim | `authenticated`, `service_role` ou `sql_sem_jwt`, derivado no servidor |
+| `criado_em` | timestamptz | sim | default now |
+
+Bootstrap, ativação, kill switch, superfícies e definição de estoque só acontecem por RPCs auditadas. Não há INSERT/UPDATE direto em `campanhas` nem `campanha_kits_estoque`. A campanha nasce `ativa=false` e só ativa depois do D0 conferido.
+
+### 2.1.2 `campanha_rematch_coberturas`
+
+Cobertura aprovada de números regularizados para dupla sucessora, sem texto copiado.
+
+| Campo conceitual | Tipo proposto | Obrigatório | Notas |
+|---|---|---|---|
+| `id` | uuid PK | sim | identificador |
+| `origem_anistia_id` | uuid FK | sim | anistia de origem; campanha é derivada dela |
+| `dupla_id` | uuid FK | sim | dupla sucessora |
+| `numero` | smallint | sim | número coberto contido na anistia de origem |
+| `aprovado_por`/`aprovado_em` | uuid/timestamptz | sim | aprovação auditada |
+| `revogado_por`/`revogado_em`/`revogado_motivo` | uuid/timestamptz/text | não | revogação manual ou automática pelo mesmo helper |
+
+Invariantes R7:
+
+- cobertura aprovada antes do D0 entra no cálculo do snapshot porque o D0 ainda não rodou;
+- cobertura aprovada depois do D0 entra no overlay operacional (`anistia_numeros_cobertos`) e na regra 16/12 somente de jovem participante;
+- cobertura pós-D0 nunca reduz `s0`, altera estoque, cria participação/entrega nem destrava kit de mentor/adulto;
+- no máximo uma cobertura viva por `(dupla_id,numero)`;
+- anulação da anistia de origem revoga coberturas na mesma transação pelo helper comum; revogação manual usa o mesmo caminho e efeito.
 
 ### 2.2 `campanha_participantes`
 
@@ -88,7 +128,7 @@ Ledger append-only.
 | `profile_id` | uuid FK | sim | dono dos pontos |
 | `chave` | text | sim | ex.: `base:termo`, `reg:25`, `habito:<encontro_id>` |
 | `pontos` | smallint | sim | positivo |
-| `origem` | text | sim | `derivado`, `anistia`, `excecao` ou outra controlada |
+| `origem` | text | sim | somente `derivado` ou `excecao` |
 | `criado_em` | timestamptz | sim | default now |
 
 Invariantes:
@@ -136,9 +176,13 @@ create table public.campanhas (
   inicio date not null,
   fim date not null check (fim >= inicio),
   d0_em timestamptz,
+  ultima_consolidacao_em timestamptz,
+  entrega_liberada_em timestamptz,
   ativa boolean not null default false,
-  superficies jsonb not null default '{"equipe":true,"jovem":false,"estudio3d":false}',
-  regra_versao text not null
+  superficies jsonb not null default '{"equipe":true,"jovem":true,"estudio3d":true}',
+  regra_versao text not null,
+  check (ativa = false or d0_em is not null),
+  check (entrega_liberada_em is null or d0_em is not null)
 );
 
 create table public.campanha_participantes (
@@ -165,7 +209,8 @@ create table public.campanha_participantes (
   entregue_por uuid,
   entrega_obs text check (char_length(entrega_obs) <= 200),
   feedback jsonb,
-  primary key (campanha_id, profile_id)
+  primary key (campanha_id, profile_id),
+  check (kit_completo_em is null or kit_padrao_em is not null)
 );
 
 create table public.campanha_pontos (
@@ -174,9 +219,20 @@ create table public.campanha_pontos (
   profile_id uuid references public.profiles(id),
   chave text not null,
   pontos smallint not null check (pontos > 0),
-  origem text not null check (origem in ('derivado','anistia','excecao')),
+  origem text not null check (origem in ('derivado','excecao')),
   criado_em timestamptz not null default now(),
   unique (campanha_id, profile_id, chave)
+);
+
+create table public.campanha_config_eventos (
+  id bigint generated always as identity primary key,
+  campanha_id text not null references public.campanhas(id),
+  tipo text not null check (tipo in ('configuracao','ativacao','desativacao','superficies','estoque_definido')),
+  motivo text check (motivo is null or char_length(motivo) <= 200),
+  payload jsonb not null default '{}'::jsonb,
+  criado_por uuid references public.profiles(id),
+  ator_canal text not null check (ator_canal in ('authenticated','service_role','sql_sem_jwt')),
+  criado_em timestamptz not null default now()
 );
 
 create table public.campanha_anistias (
@@ -195,6 +251,18 @@ create table public.campanha_anistias (
   anulada_motivo text
 );
 
+create table public.campanha_rematch_coberturas (
+  id uuid primary key default gen_random_uuid(),
+  origem_anistia_id uuid not null references public.campanha_anistias(id),
+  dupla_id uuid not null references public.duplas(id),
+  numero smallint not null,
+  aprovado_por uuid not null,
+  aprovado_em timestamptz not null default now(),
+  revogado_por uuid,
+  revogado_em timestamptz,
+  revogado_motivo text
+);
+
 create unique index campanha_anistias_viva_uk
   on public.campanha_anistias (campanha_id, dupla_id)
   where anulada_em is null;
@@ -210,7 +278,7 @@ A migration não pode tratar só as tabelas novas. Estas funções existentes pr
 | `plano_propor` | excluir regularizado do escopo de novos planos |
 | `plano_aplicar_passo`/`sessao` | ignorar ou recusar número regularizado, sem reintroduzir dívida |
 | `plano_ciclo` | tratar regularizado como estado neutro que não vira realizado nem impede conclusão quando o restante está cumprido |
-| `rematch_dupla` | decisão C15; default recalcular overlay na sucessora sem copiar texto livre |
+| `rematch_dupla` | R7/C15 fechados: preservar agrupamento de sessão e coberturas reais com mapa transacional de `sessao_id`; não copiar anistia, texto nem estoque de campanha; overlay operacional vem de `anistia_numeros_cobertos` |
 | `dupla_encerramento_auto` | **sem overlay**; regularizado nunca vira realizado nem fecha jornada |
 | `marcar_aconteceu_mentorado` | **sem overlay**; fato real prevalece e não é bloqueado por regularização |
 | `plano_responder` | **sem overlay**; contestação automática por realizado posterior continua correta |
@@ -225,7 +293,7 @@ Snapshots históricos como `dupla_saude_snapshots` e `dupla_resumo_ia` não são
 2. Participante lê a própria linha por view/recorte seguro, sem campos operacionais desnecessários.
 3. Participante lê o próprio ledger.
 4. Coordenação lê todas as linhas necessárias à operação.
-5. Supervisão: default pendente C11; se permitida, somente duplas supervisionadas e sem texto da regularização.
+5. Supervisão: C11 mínima fechada; sem view/painel e sem texto/motivo/autor. Somente números/estado neutro por `anistia_cobertura` quando `public.supervisiona_dupla` for verdadeiro.
 6. Jovem lê números cobertos da própria dupla via `anistia_cobertura`, nunca texto.
 7. Nenhum grant direto de insert/update/delete para cliente nas tabelas sensíveis.
 8. RPCs de escrita usam `security definer`, `search_path` fixo e validação de papel/membro.
@@ -252,7 +320,15 @@ Detalhes em `contracts/campanha-rpcs.md`.
 | `campanha_entrega_registrar` | RPC escrita | registra entrega presencial |
 | `campanha_excecao_conceder` | RPC escrita | concede kit completo por exceção auditada |
 | `campanha_feedback_enviar` | RPC escrita | fallback de respostas fechadas quando formulário nominado/autenticado não for usado |
-| `anistia_cobertura` | função/view recorte | devolve números cobertos e D0, sem texto livre |
+| `anistia_cobertura` | função/view recorte | devolve números cobertos e D0, sem texto livre; supervisão só em dupla supervisionada |
+| `campanha_configurar` | RPC operacional | cria/atualiza configuração antes do D0, sempre `ativa=false` no bootstrap |
+| `campanha_kits_estoque_definir` | RPC operacional | define pool físico auditado antes da liberação |
+| `campanha_ativar` / `campanha_desativar` | RPC operacional | ativação após D0/estoque e kill switch sem apagar fatos |
+| `campanha_superficies_definir` | RPC operacional | ajuste auditado das 3 flags de superfície |
+| `campanha_rematch_cobertura_aprovar` | RPC escrita | aprova números para sucessora sem copiar texto, limitado pelo R7 |
+| `campanha_rematch_cobertura_revogar` | RPC escrita | wrapper da revogação manual pelo helper comum |
+| `campanha_consolidacao_registrar` | RPC interna/service | registra cutoff monotônico da rodada completa |
+| `campanha_entrega_liberar` | RPC coordenação | libera entregas somente com prova transacional suficiente |
 
 ## 6. `S0`, “resolvido” e kit completo
 
@@ -272,6 +348,39 @@ No runbook do D0, contar participantes com 2 ou mais duplas com `S0 > 0`. Se hou
 ## 6.1 Feedback final
 
 `formulario_respostas` serve somente quando houver link manual nominado por participante ou resposta autenticada com `respondido_por_profile_id`. Link multiuso/intake não identifica a pessoa e não serve. O primeiro submit elegível ainda grava crédito no ledger próprio.
+
+## 6.2 Prova transacional de consolidação e liberação
+
+1. O job captura `avaliadoEm` antes da primeira leitura e usa esse mesmo cutoff em todas as travas e em `campanha_consolidacao_registrar`.
+2. `campanha_kit_padrao_travar` e `campanha_kit_travar_regra` falham se houver aprovação/revogação posterior ao cutoff. O job é fail-fast; não existe skip por participante.
+3. Escritas parciais idempotentes podem existir, mas `campanha_consolidacao_registrar` só roda depois da rodada inteira terminar sem falha.
+4. `campanha_entrega_liberar` exige `ultima_consolidacao_em` posterior ao maior entre fim da janela, última espera de 72h de participante com regularização viva, último desfecho de contestação e última mutação de overlay relevante.
+5. Liberação também falha com contestação pendente, entrega bloqueada sem decisão ou consolidação insuficiente.
+
+## 6.3 Lock matrix canônica
+
+```text
+campanhas
+→ campanha_kits_estoque
+→ campanha_anistias
+→ campanha_rematch_coberturas
+→ campanha_participantes (ordenado por profile_id)
+→ campanha_entregas (ordenado por profile_id)
+→ inserts append-only (pontos/eventos/config_eventos)
+```
+
+Configuração/ativação usam `campanhas FOR UPDATE`; mutações que alteram pré-condição de liberação usam `campanhas FOR SHARE` antes das travas específicas; consolidação/liberação usam `FOR UPDATE`. Participantes e entregas são travados ordenados por `profile_id`. Nenhuma RPC inverte a ordem. O teste permanente precisa provar corridas reais de liberação × trava, entrega × estoque, anulação × trava, revogação × trava e duas entregas simultâneas no pool de 40.
+
+## 6.4 Guards, owners e vocabulário controlado
+
+1. Tabelas de fatos/configuração não aceitam escrita direta de cliente; eventos de configuração/entrega são append-only.
+2. Triggers/guards bloqueiam UPDATE/DELETE direto e escrita fora de RPC definer. O guard por `current_user` separa escrita direta de função definer, mas não identifica papel final do usuário.
+3. O teste permanente compara owners de funções `security definer` e views com os owners reais do ambiente efêmero.
+4. `campanha_pontos.origem` usa estritamente `origem in ('derivado','excecao')`. Créditos decorrentes de fatos, inclusive regularização operacional, permanecem `derivado`; somente exceção auditada usa `excecao`.
+
+## 6.5 Telemetria C05 enforced no SQL
+
+`registrar_produto_eventos` descarta ações `campanha_*` quando o papel real é `mentorado`, mesmo que o cliente envie o beacon. `campanha_produto_evento_server` valida whitelist, papel real, payload mínimo e não grava evento individual de mentorado. Filtro TypeScript/cliente é somente defesa em profundidade.
 
 ## 7. Retenção e LGPD propostas
 
@@ -301,7 +410,7 @@ Payload sem texto livre nem PII. Eventos do jovem agregados/mínimos por default
 ## 9. Ordem de aplicação proposta
 
 1. Lead revisa esta proposta e matriz.
-2. Lead confere schema real e escreve migration nova.
+2. Lead confere schema real e escreve migration nova incorporando bootstrap/ativação, R7, C05, prova de consolidação, lock matrix, guards/owners e vocabulário `derivado`/`excecao`.
 3. Migration aplicada apenas no Supabase efêmero/local para validação.
 4. Tipos regenerados pelo processo oficial.
 5. Gates, e2e e revisão independente.

@@ -15,7 +15,7 @@
 
 ## Fase 1 — Contrato de dados, alçada do lead
 
-- [ ] T006 Migration inicial da campanha — `supabase/migrations/NNNN_<slug>.sql` — **somente lead**; revisão humana de schema real, RLS, grants, funções, índices e ordem.
+- [ ] T006 Migration inicial da campanha — `supabase/migrations/NNNN_<slug>.sql` — **somente lead**; revisão humana de schema real, RLS, grants, funções, índices, guards, owners, bootstrap/ativação por RPCs, lock matrix, enforcement SQL da C05 e ordem.
 - [ ] T007 Regenerar tipos — `src/lib/database.types.ts` — processo oficial + `pnpm schema:check` no ambiente autorizado.
 - [ ] T008 Inventário LGPD e retenção — `docs/lgpd/inventario-dados.md`, `docs/lgpd/politica-retencao.md` — revisão humana cobrindo participantes, ledger, regularização, feedback, entrega, telemetria e prazos de purga.
 - [ ] T009 Whitelist de telemetria — migration do lead + `src/lib/produto-eventos*` — testes de ações aceitas/rejeitadas, sem PII/texto livre.
@@ -44,8 +44,8 @@
 
 - [ ] T024 [US2] Queries server — `src/lib/queries-campanha.ts` — leitura por papel com `React.cache`; sem service role em contexto de jovem; `npx tsc --noEmit`.
 - [ ] T025 [US2] Actions da campanha — `src/lib/actions-campanha.ts`, `src/lib/escritas.ts` — retorno `{ ok }`/`{ error }`, validação compartilhada.
-- [ ] T026 [US2] Job `campanha_d0` — `src/lib/jobs-campanha.ts`, registro no tick — `tests/jobs-campanha.test.ts` prova execução uma vez e congelamento.
-- [ ] T027 [US2] Job `campanha_creditos` — `src/lib/jobs-campanha.ts`, tick — repetição idempotente, edição/remoção posterior não remove pontos, fora da janela não credita; crédito recorrente só quando agendado ≥24h antes e registrado ≤24h depois em `America/Sao_Paulo`.
+- [ ] T026 [US2] Job `campanha_d0` — `src/lib/jobs-campanha.ts`, registro no tick — `tests/jobs-campanha.test.ts` prova execução uma vez, congelamento, snapshot excluindo coberturas já aprovadas e nenhuma escrita fora das RPCs de configuração.
+- [ ] T027 [US2] Job `campanha_creditos` — `src/lib/jobs-campanha.ts`, tick — repetição idempotente, edição/remoção posterior não remove pontos, fora da janela não credita; crédito recorrente só quando agendado ≥24h antes e registrado ≤24h depois em `America/Sao_Paulo`; cutoff único capturado antes da primeira leitura, batches determinísticos por `profile_id`, fail-fast sem skip por participante e consolidação registrada só após rodada completa.
 - [ ] T028 [US2] Card âncora mentor/staff — `src/components/campanha/*` + slot de destaques — critérios de progresso, requisitos, copy calma e ausência de ranking/cadeado.
 - [ ] T029 [US4] Card da campanha do jovem — `src/components/campanha/*` + home do jovem — flag `superficies.jovem`; sem dependência de mentor/responsável.
 - [ ] T030 [US2] Telemetria de interação — `src/lib/produto-eventos*` + componentes — payload whitelistado sem PII.
@@ -92,7 +92,7 @@
 - [ ] T056 [P] Revisão independente de RLS/LGPD/anistia — checklists em `specs/031-campanha-deixa-em-dia/checklists/` — revisor humano marca todos os itens.
 - [ ] T057 QA em aparelho real — relatório/screens/vídeos — iPhone e Android médio; carrossel e 3D/fallback.
 - [ ] T058 DoD completo — comandos de `plan.md` — saída colada no PR; e2e local conforme `docs/convencoes/ci-e2e.md`.
-- [ ] T059 Runbook do D0 — documento operacional ou seção do PR — migration em staging, validação, release, linha da campanha, job `campanha_d0`, conferência de `S0`, contagem de participantes com 2+ duplas com `S0>0`, ativação.
+- [ ] T059 Runbook do D0 — documento operacional ou seção do PR — migration em staging, validação, release, sequência exclusiva `campanha_configurar` com `ativa=false`/`superficies={"equipe":true,"jovem":true,"estudio3d":true}` → `campanha_kits_estoque_definir(...,40)` → job `campanha_d0` → conferência de `S0` e participantes com 2+ duplas → `campanha_ativar`; sem INSERT/UPDATE direto; exceção tardia escala ao lead.
 - [ ] T060 Encerramento da campanha — job final/flags/retenção — estado pós-campanha sem novos incentivos e purga conforme retenção aprovada.
 
 ## Fase 10 — Emendas da revisão independente
@@ -104,6 +104,17 @@
 - [ ] T065 Anulação administrativa de regularização — action/RPC/painel — e2e permitido/negado; overlay some, pontos monotônicos permanecem, motivo/autor auditados; anulação com contestação pendente grava desfecho `procedente` atomicamente; após trava não reescreve `kit_completo_em`, marca revisão/ajuste e bloqueia entrega; reenvio comum após anulação é negado.
 - [ ] T066 Revisão da semântica de snapshots históricos — jobs/resumos/relatórios — snapshots antigos não reescritos; novos aplicam overlay; teste de regressão.
 
+## Fase 11 — Delta de fechamento v2 antes de C3/C5
+
+- [ ] T067 Incorporar R7/rematch pós-D0 ao SQL e ao domínio — `0250`/lead + `src/lib/campanha/*` — cobertura pré-D0 afeta snapshot; pós-D0 só overlay operacional e regra 16/12 de jovem participante; nunca altera `S0`, estoque, participação, entrega ou kit adulto.
+- [ ] T068 Implementar bootstrap/ativação auditados — RPCs `campanha_configurar`, `campanha_kits_estoque_definir`, `campanha_ativar`, `campanha_desativar`, `campanha_superficies_definir` + `campanha_config_eventos` — teste SQL cobre sequência completa sem INSERT/UPDATE direto, ativação antes do D0 negada e kill switch sem apagar fatos.
+- [ ] T069 Implementar prova transacional de consolidação/liberação — `campanha_consolidacao_registrar`, travas com cutoff e `campanha_entrega_liberar` — teste SQL cobre cutoff único, token posterior falhando, rodada incompleta sem consolidação, espera aberta, contestação pendente, desfecho/mutação posterior e entrega bloqueada.
+- [ ] T070 Aplicar lock matrix canônica — todas as RPCs mutadoras/liberação — mutações que alteram pré-condição seguram `campanhas FOR SHARE`, consolidação/liberação `FOR UPDATE`, ordem global sem inversão; teste permanente com sessões concorrentes reais: liberação × trava, entrega × estoque, anulação × trava, revogação × trava e duas entregas no pool de 40.
+- [ ] T071 Enforcement SQL da C05 — `registrar_produto_eventos` + `campanha_produto_evento_server` — mentorado autenticado gravando `campanha_*` resulta em zero linha mesmo forçando beacon; papel real e whitelist validados no servidor.
+- [ ] T072 Implementar helpers de rematch/cobertura — `campanha_rematch_numeros_kit`, `campanha_participante_tem_regularizacao_viva`, aprovação/revogação comum — teste SQL cobre linhagem, ciclo, fato real posterior, revogação automática/manual pelo mesmo caminho e bloqueio transacional de entrega pendente.
+- [ ] T073 Corrigir `rematch_dupla` — migration 0251 do lead — mapa transacional de `sessao_id`, cópia de coberturas reais, sem copiar anistia/texto/estoque de campanha e com overlay operacional usando `anistia_numeros_cobertos`.
+- [ ] T074 Conferir vocabulário do ledger, owners/guards e C11 — migration + teste SQL permanente — `origem in ('derivado','excecao')`, UPDATE/DELETE direto negado, escrita fora de RPC definer negada, owners de funções/views iguais aos do ambiente e supervisão limitada a números/estado neutro de dupla supervisionada, sem painel/texto/motivo/autor/escrita.
+
 ## Dependências
 
 1. T001 bloqueia implementação de produto; T002 informa T013/T034/T035.
@@ -111,4 +122,5 @@
 3. T010–T015 precedem card, fluxo de regularização e painel.
 4. T016–T023 podem rodar em paralelo com domínio.
 5. 3D depende de go/no-go T004 e não bloqueia lançamento com pôsteres.
-6. Go-live do jovem depende de C03/C06 e T053.
+6. Go-live do jovem depende de C03/C06 e T053; a ativação inicial aprovada já liga `jovem` e `estudio3d`, mas qualquer incidente operacional é mitigado por `campanha_superficies_definir`/kill switch.
+7. T067–T074 são pré-condições documentais/SQL para C3b/C4/C5 contra dados reais; C3 pode preparar harness sem migration própria.

@@ -20,6 +20,7 @@
 4. Jovem participa como premiado, com trilha de **70 pontos quando há encontro avaliável e 60 quando não há**; pela emenda D2 de 04/12/2026, o jovem converge para **kit padrão** e **kit completo**, sem nível físico paralelo.
 5. Pontos são **somente gamificação** na v1; não destravam kit, prioridade material, cor ou benefício adicional.
 6. Banners existentes viram cards adaptados; a campanha não é uma faixa nova empilhada.
+7. Em 05/12/2026 ficaram fechados: R7/rematch pós-D0, C11 mínima de supervisão, ativação inicial com equipe/jovem/3D ligados e bootstrap operacional exclusivamente por RPCs auditadas.
 
 ## Emenda de 04/12/2026 — D2, copy e endereço da plataforma
 
@@ -28,6 +29,18 @@
 3. **FR-033:** o kit em espera usa **“Passos concluídos · confirmação em [data]”** e contestação pendente usa **“Em análise pela coordenação”**.
 4. **Contadores de encontros:** os rótulos de interface são **“Realizados com registro”**, **“Por plano”** e **“Regularizados”**.
 5. **Endereço:** a campanha não coleta endereço em formulário próprio nem o copia para a entrega. Quando houver envio, a interface aponta para o endereço já cadastrado no perfil (`/perfil#endereco` ou `/jovem/perfil#endereco`) e nunca exibe o endereço na superfície da campanha.
+
+## Emenda de 05/12/2026 — fechamento operacional, rematch e enforcement SQL
+
+1. **R7/rematch pós-D0 fechado:** participação, `S0`, estoque da campanha, travas de kit e linhas de entrega ficam congelados no D0. Cobertura de rematch aprovada antes do D0 entra no snapshot; cobertura aprovada depois do D0 entra no overlay operacional e na regra 16/12 somente de jovem já participante, mas não reduz `S0`, não altera estoque, não cria participação ou entrega e não destrava kit de mentor/adulto.
+2. **Exceção tardia:** pessoa fora do snapshot não entra por caminho automático nem self-service. Qualquer inclusão retroativa é exceção corretiva lead-only, transacional e com evidência no runbook/PR; não existe RPC pública de inclusão retroativa na v1.
+3. **C11 mínima:** supervisão não tem painel, texto, motivo, autor nem escrita. Quando supervisiona a dupla, pode ler somente números/estado neutro por `anistia_cobertura`/`anistia_numeros_cobertos`, por meio de `public.supervisiona_dupla`.
+4. **Bootstrap e ativação auditados:** configuração, estoque, ativação, kill switch e mudança de superfícies acontecem somente por RPCs auditadas (`campanha_configurar`, `campanha_kits_estoque_definir`, `campanha_ativar`, `campanha_desativar`, `campanha_superficies_definir`). O runbook não usa INSERT/UPDATE direto. A campanha nasce `ativa=false`; ativação exige D0 conferido e estoque definido.
+5. **Superfícies-alvo:** a configuração inicial é `superficies={"equipe":true,"jovem":true,"estudio3d":true}`. Jovem e 3D estão ligados por decisão de produto; incidentes jurídicos, de licença ou assets são mitigados por kill switch de superfície, não por adiamento da decisão.
+6. **Prova transacional de consolidação:** o job captura um único cutoff `avaliadoEm` antes da primeira leitura. Todas as travas usam esse cutoff; se qualquer mutação posterior ao cutoff invalidar a leitura, a RPC falha e a rodada inteira falha. `campanha_consolidacao_registrar` só é chamada após rodada completa sem falha, e a liberação de entregas exige consolidação posterior ao fim da janela, à última espera de 72h, ao último desfecho e à última mutação de overlay.
+7. **Lock matrix obrigatória:** RPCs que alteram pré-condição de liberação seguram a linha da campanha `FOR SHARE`; liberação e consolidação seguram `FOR UPDATE`. A ordem canônica é campanhas → estoque → anistias → coberturas de rematch → participantes ordenados → entregas ordenadas → inserts append-only. Nenhuma RPC inverte essa ordem.
+8. **C05 enforced no banco:** o cliente pode omitir telemetria do jovem, mas isso é só defesa em profundidade. `registrar_produto_eventos` descarta no SQL qualquer ação `campanha_*` enviada por mentorado; eventos server-side de campanha validam whitelist, papel real e payload mínimo, sem texto livre.
+9. **Vocabulário do ledger:** `campanha_pontos.origem` usa somente `origem in ('derivado','excecao')`. Regularização não é uma origem de crédito distinta: créditos derivados de fatos permanecem `derivado`; exceções auditadas usam `excecao`.
 
 ## Fatos de domínio obrigatórios
 
@@ -129,6 +142,10 @@
 - Repetição de submit, job executado duas vezes, edição/remoção posterior de registro e reabertura de dados.
 - Reduced motion, mobile 375px, desktop 1440px, dark/light, falha de WebGL e headless sem GPU.
 - Flag desligada antes, durante e depois da campanha.
+- Cobertura de rematch aprovada antes e depois do D0, anulação da origem, revogação manual e sucessora com fato real posterior.
+- Liberação concorrente com trava automática, entrega concorrente com definição de estoque e duas entregas simultâneas no pool de 40.
+- Rodada do job interrompida por RPC/token/leitura: nenhuma consolidação parcial pode ser registrada.
+- Mentorado forçando beacon `campanha_*`: o banco descarta mesmo quando o cliente falha em suprimir.
 
 ## Requisitos funcionais
 
@@ -166,6 +183,14 @@
 - **FR-032:** depois de anulação, o fluxo comum NÃO DEVE permitir reenvio pelo participante; correção excepcional é administrativa/lead e fora do fluxo comum.
 - **FR-033:** antes de os requisitos estarem cumpridos, o participante vê apenas o que falta, sem copy de revisão/espera; no estado “kit em espera”, a copy DEVE ser “Passos concluídos · confirmação em [data]”; se houver contestação, DEVE ser “Em análise pela coordenação”, neutra e sem expor motivo.
 - **FR-034:** o painel da coordenação DEVE listar regularizações vivas em janela de revisão desde o envio, mesmo que os demais requisitos do kit estejam pendentes, ordenadas ou sinalizadas pelo tempo restante/contagem regressiva até `âncora + 72h`; contestações pendentes DEVEM aparecer separadas das regularizações sem contestação.
+- **FR-035:** cobertura de rematch aprovada depois do D0 DEVE alimentar o overlay operacional da sucessora e a regra 16/12 somente de jovem participante; NÃO DEVE alterar `S0`, estoque, participação, entrega nem kit de mentor/adulto.
+- **FR-036:** bootstrap, estoque, ativação, kill switch e mudança de superfícies DEVEM ser executados somente por RPC auditada com evento append-only; escrita direta em `campanhas` ou estoque é proibida.
+- **FR-037:** a campanha DEVE nascer inativa com `superficies={"equipe":true,"jovem":true,"estudio3d":true}`; `campanha_ativar` DEVE falhar antes do D0 e sem estoque definido.
+- **FR-038:** supervisão NÃO DEVE ter painel nem texto/motivo/autor de regularização; quando autorizada pela dupla supervisionada, DEVE receber somente números/estado neutro pelo recorte de cobertura.
+- **FR-039:** consolidação final DEVE ser prova transacional baseada em cutoff único do job; liberação de entregas DEVE falhar sem consolidação suficiente, com espera aberta, contestação pendente, desfecho/mutação posterior à consolidação ou entrega bloqueada.
+- **FR-040:** toda mutação que altera pré-condição de liberação DEVE seguir a lock matrix canônica e segurar a campanha `FOR SHARE`; liberação/consolidação usam `FOR UPDATE`.
+- **FR-041:** telemetria `campanha_*` de mentorado DEVE ser descartada no SQL; o filtro de cliente é apenas defesa em profundidade.
+- **FR-042:** `campanha_pontos.origem` DEVE aceitar somente `derivado` ou `excecao`.
 
 ## Requisitos não funcionais
 
@@ -187,6 +212,8 @@ Em linguagem de domínio, sem DDL:
 - **Regularização de período:** campanha, dupla, números cobertos vindos do snapshot, quantidade declarada, resumo, combinado, autor, anulação auditada.
 - **Entrega:** status, data, quem registrou e observação curta; nunca copia nem expõe endereço.
 - **Conquista:** kit padrão/completo, quando travou, origem regra/exceção e se passou pela espera de 72h.
+- **Evento de configuração:** bootstrap, estoque, ativação, kill switch e superfícies, append-only, com motivo/canal/ator.
+- **Cobertura de rematch:** números aprovados para a sucessora, sem texto copiado, com aprovação/revogação auditadas e efeito limitado pelo R7.
 
 ## Critérios de sucesso
 
@@ -198,6 +225,8 @@ Em linguagem de domínio, sem DDL:
 - **SC-006:** `/demo` e testes app cobrem permitido e negado por papel, com mutação bloqueada na demo.
 - **SC-007:** kit completo obtido por regularização só muda para travado após 72h sem contestação pendente, e contestação/anulação/rejeição são auditáveis.
 - **SC-008:** nenhum texto visível promete estoque infinito nem transforma pontos em corrida material.
+- **SC-009:** teste SQL permanente cobre bootstrap por RPCs, ativação antes do D0 negada, C05 no banco, R7 antes/depois do D0, locks/corridas e pool de 40 sem consumo duplo.
+- **SC-010:** a liberação só ocorre depois de consolidação comprovadamente posterior ao fim da janela, à última espera de 72h e à última mutação relevante.
 
 ## Premissas
 

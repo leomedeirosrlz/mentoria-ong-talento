@@ -11,6 +11,62 @@ Todas as RPCs de escrita devem ser `security definer`, com `search_path` fixo, v
 - `my_profile_id()` e `my_role()` são a fonte de identidade/papel; parâmetro de ator nunca é aceito do cliente.
 - `campanha_id` pode ser resolvido pela campanha ativa quando não houver necessidade de passar id; se for parâmetro, validar janela/flag.
 - Toda RPC nova precisa de caso e2e permitido e negado.
+- Nenhuma operação de configuração, bootstrap, estoque, ativação ou kill switch usa INSERT/UPDATE direto. O caminho autorizado é exclusivamente pelas RPCs operacionais auditadas abaixo.
+- Toda RPC que altera pré-condição de liberação segue a lock matrix da §12.
+- O ledger de pontos usa vocabulário fechado `origem in ('derivado','excecao')`; não existe origem `anistia`.
+
+## 1.1 RPCs operacionais de bootstrap, estoque e superfícies
+
+### `campanha_configurar`
+
+```text
+campanha_configurar(
+  p_id text,
+  p_inicio date,
+  p_fim date,
+  p_regra_versao text,
+  p_superficies jsonb default '{"equipe":true,"jovem":true,"estudio3d":true}'::jsonb,
+  p_motivo text default null
+) returns void
+```
+
+Cria a campanha com `ativa=false` ou atualiza configuração somente antes do D0. Valida janela, versão e exatamente as chaves booleanas `equipe`, `jovem`, `estudio3d`; nunca altera `d0_em`, `entrega_liberada_em` ou participantes. Grava evento append-only `configuracao` em `campanha_config_eventos`.
+
+### `campanha_kits_estoque_definir`
+
+```text
+campanha_kits_estoque_definir(p_campanha text, p_quantidade integer) returns void
+```
+
+Define o pool físico antes da liberação. A quantidade nunca pode ficar menor que o consumo já gravado; depois de `entrega_liberada_em`, qualquer edição falha. Grava evento `estoque_definido` com motivo/correção, sem dados pessoais.
+
+### `campanha_ativar` e `campanha_desativar`
+
+```text
+campanha_ativar(p_campanha text, p_motivo text) returns void
+campanha_desativar(p_campanha text, p_motivo text) returns void
+```
+
+`campanha_ativar` exige `d0_em is not null`, estoque definido, motivo 3–200 caracteres e respeita o índice de no máximo uma campanha ativa. `campanha_desativar` é o kill switch operacional e pode ocorrer a qualquer momento. Ambas gravam evento próprio e nunca apagam fatos, conquistas, pontos, anistias ou entregas.
+
+### `campanha_superficies_definir`
+
+```text
+campanha_superficies_definir(p_campanha text, p_superficies jsonb, p_motivo text) returns void
+```
+
+Liga/desliga somente as três chaves booleanas aprovadas, com motivo 3–200 caracteres. A configuração-alvo inicial é `{"equipe":true,"jovem":true,"estudio3d":true}`; jovem e 3D estão ligados por decisão fechada. Incidentes jurídicos/licença/assets são mitigados por essa RPC ou kill switch, sem deploy e sem UPDATE direto.
+
+### Autorização operacional
+
+As cinco RPCs acima usam helper interno `campanha_assert_operacional()`:
+
+- JWT `authenticated`: exige `public.my_role()='coordenacao'`;
+- JWT `service_role`: permite caminho de job/operação;
+- sem JWT: permite somente SQL administrativo com `session_user in ('postgres','supabase_admin')` e registra `ator_canal='sql_sem_jwt'`;
+- demais canais são negados.
+
+`session_user` é usado porque, dentro de `security definer`, `current_user` vira o owner da função. Grants: `anon=false`, `authenticated=true`, `service_role=true`, sempre com autorização fina no corpo.
 
 ## 2. `campanha_anistia_registrar`
 
@@ -167,7 +223,7 @@ campanha_feedback_enviar(p_respostas jsonb) returns void
 anistia_cobertura(p_dupla uuid) returns table(numeros int[], d0_em timestamptz)
 ```
 
-**Quem lê:** qualquer papel que já tenha acesso à dupla, incluindo jovem da própria dupla.
+**Quem lê:** qualquer papel que já tenha acesso à dupla, incluindo jovem da própria dupla. Supervisão só lê quando `public.supervisiona_dupla(p_dupla)` for verdadeiro; esse é o máximo da C11 mínima.
 
 **Retorna:** somente números cobertos e referência temporal. Nunca retorna resumo, combinado, motivo de anulação, autor ou dados pessoais.
 
@@ -185,15 +241,100 @@ anistia_cobertura(p_dupla uuid) returns table(numeros int[], d0_em timestamptz)
 ### `campanha_creditos`
 
 - roda no tick diário e pode ser disparado manualmente com bearer no ambiente autorizado;
+- captura `avaliadoEm` **antes da primeira leitura** e usa o mesmo cutoff em `campanha_kit_padrao_travar`, `campanha_kit_travar_regra` e `campanha_consolidacao_registrar`;
+- processa participantes em batches determinísticos ordenados por `profile_id`; volume sintético de pelo menos 3× a escala esperada precisa caber com folga em `maxDuration=60` antes da release;
+- é fail-fast: erro de RPC, token vencido ou falha de leitura interrompe a rodada e retorna `ok:false`; não existe catch por participante que transforme falha em skip;
+- escritas parciais de créditos/travas são toleradas porque são idempotentes, mas `campanha_consolidacao_registrar` só é chamada quando a rodada inteira termina sem falha;
 - calcula créditos derivados e grava chaves ainda ausentes;
 - consolida travas de kit, incluindo espera de 72h; nunca trava com contestação pendente; rejeitada a contestação, trava na primeira consolidação em ou após `kit_completo_pendente_desde + 72h` com requisitos ainda cumpridos;
 - espera aberta dentro da janela vence normalmente depois do fim da campanha; a consolidação de travas continua até a última espera vencer (72h + 1 consolidação), avaliando os requisitos como estavam no fim da janela; contestação e anulação continuam valendo dentro das 72h da espera;
 - não credita pontos novos fora da janela;
 - repetir não duplica nada.
 
+### `campanha_consolidacao_registrar`
+
+```text
+campanha_consolidacao_registrar(p_campanha text, p_avaliado_em timestamptz) returns void
+```
+
+Interna (`anon=false`, `authenticated=false`, `service_role=true`). Faz `FOR UPDATE` na campanha, rejeita cutoff nulo/futuro e grava `ultima_consolidacao_em` monotonicamente. `p_avaliado_em` é o cutoff de leitura do job, não o timestamp de término.
+
+### `campanha_entrega_liberar`
+
+```text
+campanha_entrega_liberar(p_campanha text) returns void
+```
+
+Liberação operacional somente após prova transacional suficiente: `FOR UPDATE` na campanha, D0 presente, zero contestações pendentes, zero entrega bloqueada sem decisão e `ultima_consolidacao_em` posterior ao maior entre fim da janela, última espera de 72h, último desfecho e última mutação relevante de overlay. Repetição exata é idempotente.
+
 Esses jobs não recebem input de participante e não devem ser invocáveis sem `CRON_SECRET`/contexto autorizado.
 
-## 11. Casos negados obrigatórios
+## 11. R7/rematch pós-D0 e helpers internos
+
+### `campanha_rematch_cobertura_aprovar`
+
+Somente coordenação. Implementa o R7 fechado. Valida linhagem por `remanejada_de` com proteção contra ciclo, números contidos na anistia de origem viva e ausência de fato real posterior na sucessora. Não copia texto. Antes do D0, o efeito no snapshot acontece porque o D0 ainda não rodou; depois do D0, nunca recalcula `s0` nem escreve participação, estoque, entrega, pontos ou kit de mentor/adulto. Se houver jovem participante na sucessora, avança `kit_completo_pendente_desde` dele para `greatest(âncora atual, aprovado_em)`.
+
+### `campanha_rematch_cobertura_revogar`
+
+Wrapper de coordenação sobre o helper interno comum `campanha_rematch_cobertura_revogar_interno`. O helper faz `FOR UPDATE` na cobertura, é idempotente, grava autor/motivo uma única vez e, para jovem participante da sucessora que já tenha `kit_completo_em` com `via='regra'` e entrega pendente, marca entrega bloqueada + evento `bloqueio` na mesma transação. Não apaga pontos nem reescreve `kit_completo_em`. `campanha_anistia_anular` chama o mesmo helper para todas as coberturas vivas da origem na mesma transação.
+
+### Helpers sem EXECUTE direto
+
+- `campanha_rematch_numeros_kit(p_campanha,p_profile,p_dupla)`: fonte de cobertura de rematch na regra 16/12; retorna vazio fora de jovem participante;
+- `campanha_participante_tem_regularizacao_viva(p_campanha,p_profile)`: vínculo para contestação/liberação, sem mentor da sucessora;
+- `campanha_assert_operacional()` e triggers/guards: composição interna de RPCs definer.
+
+## 12. Lock matrix obrigatória
+
+Ordem canônica global:
+
+```text
+campanhas
+→ campanha_kits_estoque
+→ campanha_anistias
+→ campanha_rematch_coberturas
+→ campanha_participantes (ordenado por profile_id)
+→ campanha_entregas (ordenado por profile_id)
+→ inserts append-only (pontos/eventos/config_eventos)
+```
+
+| RPC/grupo | Locks obrigatórios em ordem |
+|---|---|
+| configuração, ativação, desativação, superfícies | `campanhas FOR UPDATE` |
+| definição de estoque | `campanhas FOR SHARE` → `campanha_kits_estoque FOR UPDATE` |
+| `campanha_d0_congelar` | `campanhas FOR UPDATE` → `campanha_kits_estoque FOR SHARE` → inserts de participantes/estoque/entregas |
+| consolidação/liberação | `campanhas FOR UPDATE` |
+| entrega registrada | `campanhas FOR SHARE` → estoque `FOR UPDATE` → participante `FOR UPDATE` → entrega `FOR UPDATE` |
+| registro de anistia | `campanhas FOR SHARE` → participantes afetados `FOR UPDATE` ordenados |
+| anulação de anistia | `campanhas FOR SHARE` → anistia `FOR UPDATE` → coberturas vivas ordenadas `FOR UPDATE` → participantes ordenados `FOR UPDATE` → entregas `FOR UPDATE` |
+| aprovação de cobertura | `campanhas FOR SHARE` → anistia origem `FOR SHARE` → participante jovem da sucessora `FOR UPDATE`, se existir |
+| revogação de cobertura | `campanhas FOR SHARE` → cobertura `FOR UPDATE` → participante jovem `FOR UPDATE` → entrega `FOR UPDATE` quando houver bloqueio |
+| contestação/rejeição/exceção/rebaixamento/reversão/desbloqueio/ajustes | `campanhas FOR SHARE` → participante `FOR UPDATE` → entrega `FOR UPDATE` quando tocar estado/elegibilidade |
+| travas automáticas de kit | `campanhas FOR SHARE` → participante `FOR UPDATE` |
+
+Nenhuma RPC inverte essa ordem. Quando um nível não é necessário, ele é omitido; nunca é travado depois de nível inferior. O teste permanente precisa usar sessões concorrentes reais para liberação × trava, entrega × estoque, anulação × trava, revogação × trava e duas entregas simultâneas no pool de 40.
+
+## 13. Enforcement SQL da C05
+
+`registrar_produto_eventos` preserva as ações antigas e o comportamento da 0221, mas descarta no SQL qualquer ação `campanha_*` enviada por usuário cujo papel real é `mentorado`. O retorno conta somente inserções reais.
+
+`campanha_produto_evento_server` valida whitelist, papel real em `profiles.role`, teto/chaves de `meta` e ausência de texto livre; retorna `false` sem inserir para `campanha_*` de mentorado. Grants: `anon=false`, `authenticated=false`, `service_role=true`. O filtro TypeScript/cliente é somente defesa em profundidade.
+
+## 14. Runbook operacional autorizado
+
+Sequência sem escrita direta:
+
+1. `campanha_configurar(...)` com `ativa=false` e `superficies={"equipe":true,"jovem":true,"estudio3d":true}`;
+2. `campanha_kits_estoque_definir(...,40)`;
+3. disparar `campanha_d0` e conferir contagens;
+4. `campanha_ativar(...)` somente após conferência;
+5. ajustar superfícies/kill switch somente por `campanha_superficies_definir`/`campanha_desativar`;
+6. após fim + esperas + consolidação final comprovada, `campanha_entrega_liberar`.
+
+Pessoa fora do snapshot não é incluída por RPC pública. Exceção tardia exigindo correção para no runbook e escala ao lead.
+
+## 15. Casos negados obrigatórios
 
 | Caso | Resultado esperado |
 |---|---|
@@ -205,5 +346,5 @@ Esses jobs não recebem input de participante e não devem ser invocáveis sem `
 | participante lê texto de regularização alheia | negado/sem dados |
 | jovem lê `anistia_cobertura` de dupla alheia | negado/sem dados |
 | supervisor escreve qualquer operação sensível, inclusive contestação/anulação | negado no default |
-| supervisor lê texto da regularização | negado no default; no máximo números/estado se C11 for aprovada |
+| supervisor lê texto da regularização | negado; no máximo números/estado neutro de dupla supervisionada pela C11 mínima |
 | chamada sem sessão | negada, exceto superfície demo simulada em TypeScript |
