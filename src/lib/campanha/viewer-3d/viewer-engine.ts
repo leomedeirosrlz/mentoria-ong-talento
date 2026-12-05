@@ -214,6 +214,24 @@ function nivelarNoChao(
   return new THREE.Box3().setFromObject(obj);
 }
 
+/** Corta o tufo triplicado gerado na extremidade metálica das canetas (artefato do GLB). */
+function aplicarCortePontasCanetas(raiz: THREE.Object3D) {
+  raiz.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(raiz);
+  const comprimento = Math.max(0.001, box.max.z - box.min.z);
+  const zLimite = box.max.z - comprimento * 0.13;
+  const planoMundo = new THREE.Plane(new THREE.Vector3(0, 0, -1), zLimite);
+  raiz.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      mat.clippingPlanes = [planoMundo.clone()];
+      mat.clipShadows = true;
+      mat.needsUpdate = true;
+    }
+  });
+}
+
 function descartarObjeto3D(raiz: THREE.Object3D) {
   raiz.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
@@ -373,6 +391,7 @@ export async function mountKitViewer(
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = nivel === "T2";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true;
   renderer.setPixelRatio(dprEfetivo);
 
   const rectInicial = canvas.getBoundingClientRect();
@@ -793,6 +812,7 @@ export async function mountKitViewer(
         canetas.rotation.set(-Math.PI / 2, 0, 0.14);
         alvosConjunto.canetas = nivelarNoChao(canetas, 0.132, 0.04);
         grupoRaiz.add(canetas);
+        aplicarCortePontasCanetas(canetas);
 
         // 4. Copo 350 ml atrás e à direita da caderneta (exclusivo do kit completo)
         if (gltfCopo) {
