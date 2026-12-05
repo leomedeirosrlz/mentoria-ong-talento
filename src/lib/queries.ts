@@ -4,6 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { comparaNome, registroTardio } from "./ciclo";
+import { anexarOverlayOperacional } from "./queries-campanha";
+
 import { relerPlanoPropostoDeMembro } from "./notificar";
 import { relerTitulosNotificacao } from "./notificacao-releitura";
 import type { DuplaDesfecho } from "./dupla-desfecho";
@@ -514,7 +516,7 @@ export const getDuplas = cache(async (): Promise<Dupla[]> => {
   ]);
   if (error) throw error;
   return comGravatarMentores(
-    mergeContatoDuplas((data as unknown as Dupla[]) ?? [], contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional((data as unknown as Dupla[]) ?? []), contatos)
   );
 });
 
@@ -535,7 +537,7 @@ export const getDupla = cache(async (id: string): Promise<Dupla | null> => {
   if (error) throw error;
   if (!data) return null;
   const [dupla] = await comGravatarMentores(
-    mergeContatoDuplas([data as unknown as Dupla], contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional([data as unknown as Dupla]), contatos)
   );
   return dupla;
 });
@@ -558,7 +560,7 @@ export const getMinhasDuplas = cache(async (): Promise<Dupla[]> => {
   ]);
   if (error) throw error;
   return comGravatarMentores(
-    mergeContatoDuplas((data as unknown as Dupla[]) ?? [], contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional((data as unknown as Dupla[]) ?? []), contatos)
   );
 });
 

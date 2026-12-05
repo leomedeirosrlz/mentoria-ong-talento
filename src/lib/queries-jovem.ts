@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { comparaNome } from "./ciclo";
+import { anexarOverlayOperacional } from "./queries-campanha";
 import { demoRole, demoTermoSimulado } from "./demo/mode";
 import {
   demoDevolutivas,
@@ -86,7 +87,8 @@ export const getJovemDuplas = cache(async (): Promise<JovemDupla[]> => {
     console.error("getJovemDuplas:", error);
     return [];
   }
-  return data ?? [];
+  const duplas = (data ?? []).filter((d): d is JovemDupla & { id: string } => d.id != null);
+  return anexarOverlayOperacional(duplas);
 });
 
 /** Adultos alcançáveis (view jovem_contatos): mentor + supervisor das
