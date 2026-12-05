@@ -161,8 +161,8 @@ campanha_anistia_anular(p_id uuid, p_motivo text) returns void
 
 ```text
 campanha_entrega_registrar(
+  p_campanha text,
   p_profile uuid,
-  p_status text,
   p_obs text default null
 ) returns void
 ```
@@ -171,12 +171,27 @@ campanha_entrega_registrar(
 
 **Valida:**
 
-1. participante existe na campanha;
-2. status permitido pela máquina de entrega definida pelo lead;
-3. observação curta, sem endereço/dados excessivos;
-4. entrega presencial/operacional, sem criar logística postal.
+1. campanha existe e `p_profile` é participante dela;
+2. `campanhas.entrega_liberada_em` já está preenchido; antes desse marco a RPC falha para qualquer participante;
+3. `campanha_entregas.status='pendente'` e `kit_consumido_em` ainda é nulo, porque a entrega física é única por pessoa/campanha;
+4. observação curta, sem endereço/dados excessivos;
+5. entrega presencial/casa a casa, sem criar logística postal;
+6. cliente não escolhe nível nem status: a assinatura não tem `p_kit` nem `p_status`; o servidor recalcula elegibilidade no instante da entrega;
+7. o nível efetivo é o maior travado e liberado naquele instante: `completo` se `kit_completo_em` existir, não houver contestação pendente nem bloqueio pós-anulação e `rebaixado_para_padrao_em` for nulo; senão `padrao` se `kit_padrao_em` existir; sem nenhum dos dois, a RPC falha;
+8. há saldo no pool físico único, medido pelo consumo total de `kit_consumido_em`, sem seleção nem reserva automática por nível.
 
-**Efeitos:** atualiza `entrega_status`, `entregue_em`, `entregue_por`, `entrega_obs` de forma auditável.
+**Efeitos:** na mesma transação, grava uma única vez `status='entregue'`, `kit_entregue` calculado no servidor, `entregue_em`, `entregue_por`, `kit_consumido_em` e `obs` em `campanha_entregas`, além de evento auditável append-only `entrega` em `campanha_entrega_eventos`. Progressão posterior para kit completo não altera uma entrega já consumida nem gera segundo consumo; permanece como conquista/painel.
+
+**Fora desta assinatura:** bloqueio decorrente de anulação/revogação acontece na transação da RPC causadora. Desbloqueio, ajuste operacional, encerramento de ajuste, rebaixamento e eventual reversão usam RPCs próprias e auditadas da coordenação, nunca um status enviado a `campanha_entrega_registrar`.
+
+```text
+campanha_entrega_desbloquear(p_campanha text, p_profile uuid, p_motivo text) returns void
+campanha_entrega_ajuste_registrar(p_campanha text, p_profile uuid, p_motivo text) returns void
+campanha_entrega_ajuste_encerrar(p_campanha text, p_profile uuid, p_motivo text) returns void
+campanha_entrega_rebaixar(p_campanha text, p_profile uuid, p_motivo text) returns void
+```
+
+Essas RPCs exigem motivo curto e gravam evento append-only. `desbloquear` faz `bloqueada -> pendente`; `ajuste_registrar` faz `entregue -> ajuste_operacional` sem alterar consumo; `ajuste_encerrar` faz `ajuste_operacional -> entregue` sem alterar consumo; `rebaixar` grava `rebaixado_para_padrao_em`/motivo e impede seleção posterior de `completo` até eventual reversão auditada explicitamente permitida pelo lead.
 
 ## 7. `campanha_excecao_conceder`
 

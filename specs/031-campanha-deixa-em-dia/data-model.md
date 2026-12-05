@@ -94,10 +94,6 @@ Uma linha por campanha × pessoa.
 | `kit_completo_contestacao_desfecho_motivo` | text | não | motivo curto do desfecho |
 | `excecao_motivo` | text | não | curto, auditável |
 | `excecao_por` | uuid | não | quem concedeu |
-| `entrega_status` | text | sim | pendente/entregue/bloqueada/ajuste operacional conforme máquina aprovada pelo lead |
-| `entregue_em` | timestamptz | não | data da entrega presencial |
-| `entregue_por` | uuid | não | coordenação que registrou |
-| `entrega_obs` | text | não | máximo curto; sem endereço |
 | `feedback` | jsonb | não | fallback de respostas fechadas se nem link manual nominado nem resposta autenticada for usado |
 
 Invariantes:
@@ -115,9 +111,66 @@ Invariantes:
 - travas de kit nunca retrocedem por efeito automático; anulação após trava não apaga pontos nem reescreve `kit_completo_em`, e a entrega física entra em bloqueio/ajuste operacional;
 - revogação digital de trava já consolidada fica fora da v1 salvo decisão explícita do lead para abuso claro;
 - exceção exige motivo e autor;
-- dados de exceção/entrega observacional não são expostos ao participante além do necessário.
+- dados de exceção e observações operacionais de entrega não são expostos ao participante além do necessário.
 
-### 2.3 `campanha_pontos`
+### 2.3 `campanha_entregas`
+
+Estado operacional e consumo da entrega física única. As travas de conquista continuam em `campanha_participantes`; esta tabela não representa uma segunda conquista.
+
+| Campo conceitual | Tipo proposto | Obrigatório | Notas |
+|---|---|---|---|
+| `campanha_id` | text | sim | parte da PK composta |
+| `profile_id` | uuid | sim | parte da PK composta e FK com participante |
+| `status` | text | sim | `pendente`, `entregue`, `bloqueada` ou `ajuste_operacional` |
+| `kit_entregue` | text | não | `padrao` ou `completo`, calculado pelo servidor no instante da entrega |
+| `entregue_em` | timestamptz | não | consumo presencial efetivo |
+| `entregue_por` | uuid FK | não | coordenação que registrou |
+| `obs` | text | não | máximo curto; sem endereço |
+| `kit_consumido_em` | timestamptz | não | consumo único do pool físico |
+| `rebaixado_para_padrao_em` | timestamptz | não | rebaixamento operacional auditado |
+| `rebaixado_motivo` | text | não | motivo curto do rebaixamento |
+| `atualizado_em` | timestamptz | sim | trilha operacional |
+
+Invariantes:
+
+- unique `(campanha_id, profile_id)` pela PK composta; a linha nasce semeada no D0 na mesma transação de `campanha_d0_congelar`, ou por upsert transacional documentado pelo lead antes de qualquer evento/bloqueio/entrega;
+- `campanha_entrega_registrar` só executa `pendente -> entregue`, depois de `campanhas.entrega_liberada_em`; cliente não envia nível nem status;
+- o servidor escolhe o maior nível elegível no instante da entrega: `completo` somente se houver `kit_completo_em`, não houver contestação pendente nem bloqueio pós-anulação e `rebaixado_para_padrao_em` for nulo; senão `padrao` se houver `kit_padrao_em`;
+- `kit_consumido_em`, `entregue_em` e `kit_entregue` são imutáveis depois de preenchidos; progressão posterior do completo não altera o consumo nem gera segunda entrega;
+- consumo do pool físico é `count(kit_consumido_em)`, independentemente do nível; falta de composição por nível vira decisão operacional auditada, não seleção externa em `campanha_entrega_registrar`;
+- `entregue -> ajuste_operacional` e `ajuste_operacional -> entregue` não alteram consumo;
+- bloqueio por anulação/revogação acontece na transação da RPC causadora; desbloqueio, ajuste, rebaixamento e eventual reversão ficam em RPCs próprias;
+- entrega é casa a casa; não persistir endereço, tentativa, ausência, retorno nem logística postal.
+
+### 2.4 `campanha_entrega_eventos`
+
+Ledger append-only da máquina de entrega.
+
+| Campo conceitual | Tipo proposto | Obrigatório | Notas |
+|---|---|---|---|
+| `id` | bigint identity PK | sim | técnico |
+| `campanha_id`/`profile_id` | text/uuid FK | sim | entrega afetada |
+| `tipo` | text | sim | `trava_padrao`, `trava_completo`, `entrega`, `bloqueio`, `desbloqueio`, `ajuste_operacional` ou `rebaixamento` |
+| `kit` | text | não | `padrao` ou `completo` quando aplicável |
+| `status` | text | não | estado registrado quando aplicável |
+| `obs` | text | não | curto, sem endereço |
+| `criado_por` | uuid FK | condicional | obrigatório para ação humana; nulo somente em evento automático explicitamente listado |
+| `criado_em` | timestamptz | sim | default now |
+
+O evento `entrega` é gravado na mesma transação de `campanha_entrega_registrar`. UPDATE/DELETE direto é proibido.
+
+### 2.5 `campanha_kits_estoque`
+
+Pool físico único da campanha, separado do snapshot operacional `S0`.
+
+| Campo conceitual | Tipo proposto | Obrigatório | Notas |
+|---|---|---|---|
+| `campanha_id` | text PK/FK | sim | uma linha por campanha |
+| `quantidade_inicial` | integer | sim | pool físico autorizado; no runbook inicial, 40 |
+
+A quantidade nunca pode ficar menor que o consumo já gravado e não pode ser editada depois de `entrega_liberada_em`. Composição por nível pode existir para conferência operacional, mas não cria seleção, reserva, espera ou rebaixamento automático.
+
+### 2.6 `campanha_pontos`
 
 Ledger append-only.
 
@@ -138,7 +191,7 @@ Invariantes:
 - caps são calculados no domínio e consolidados por chaves únicas;
 - pontos são gamificação e não prova suficiente de kit.
 
-### 2.4 `campanha_anistias`
+### 2.7 `campanha_anistias`
 
 Regularização de período. Nome técnico interno pode permanecer `anistia`; copy usa “regularizar o período”.
 
@@ -204,13 +257,52 @@ create table public.campanha_participantes (
   kit_completo_contestacao_desfecho_motivo text,
   excecao_motivo text,
   excecao_por uuid,
-  entrega_status text not null default 'pendente',
-  entregue_em timestamptz,
-  entregue_por uuid,
-  entrega_obs text check (char_length(entrega_obs) <= 200),
   feedback jsonb,
   primary key (campanha_id, profile_id),
   check (kit_completo_em is null or kit_padrao_em is not null)
+);
+
+create table public.campanha_entregas (
+  campanha_id text not null,
+  profile_id uuid not null,
+  status text not null default 'pendente'
+    check (status in ('pendente','entregue','bloqueada','ajuste_operacional')),
+  kit_entregue text check (kit_entregue in ('padrao','completo')),
+  entregue_em timestamptz,
+  entregue_por uuid references public.profiles(id),
+  obs text check (obs is null or char_length(obs) <= 200),
+  kit_consumido_em timestamptz,
+  rebaixado_para_padrao_em timestamptz,
+  rebaixado_motivo text check (rebaixado_motivo is null or char_length(rebaixado_motivo) <= 200),
+  atualizado_em timestamptz not null default now(),
+  primary key (campanha_id, profile_id),
+  foreign key (campanha_id, profile_id)
+    references public.campanha_participantes(campanha_id, profile_id),
+  check ((entregue_em is null) = (kit_entregue is null)),
+  check ((kit_consumido_em is null) = (entregue_em is null)),
+  check (num_nulls(entregue_em, entregue_por) in (0,2)),
+  check (num_nulls(rebaixado_para_padrao_em, rebaixado_motivo) in (0,2)),
+  check ((status in ('entregue','ajuste_operacional')) = (kit_consumido_em is not null))
+);
+
+create table public.campanha_entrega_eventos (
+  id bigint generated always as identity primary key,
+  campanha_id text not null,
+  profile_id uuid not null,
+  tipo text not null check (tipo in ('trava_padrao','trava_completo','entrega','bloqueio','desbloqueio','ajuste_operacional','rebaixamento')),
+  kit text check (kit in ('padrao','completo')),
+  status text check (status in ('pendente','entregue','bloqueada','ajuste_operacional')),
+  obs text check (obs is null or char_length(obs) <= 200),
+  criado_por uuid references public.profiles(id),
+  criado_em timestamptz not null default now(),
+  foreign key (campanha_id, profile_id)
+    references public.campanha_entregas(campanha_id, profile_id),
+  check (criado_por is not null or tipo in ('trava_padrao','trava_completo'))
+);
+
+create table public.campanha_kits_estoque (
+  campanha_id text primary key references public.campanhas(id),
+  quantidade_inicial integer not null check (quantidade_inicial >= 0)
 );
 
 create table public.campanha_pontos (
@@ -296,7 +388,8 @@ Snapshots históricos como `dupla_saude_snapshots` e `dupla_resumo_ia` não são
 5. Supervisão: C11 mínima fechada; sem view/painel e sem texto/motivo/autor. Somente números/estado neutro por `anistia_cobertura` quando `public.supervisiona_dupla` for verdadeiro.
 6. Jovem lê números cobertos da própria dupla via `anistia_cobertura`, nunca texto.
 7. Nenhum grant direto de insert/update/delete para cliente nas tabelas sensíveis.
-8. RPCs de escrita usam `security definer`, `search_path` fixo e validação de papel/membro.
+8. `authenticated` não acessa diretamente as tabelas-base `campanha_entregas`/`campanha_entrega_eventos`; a coordenação lê por views `security_barrier`, e o participante lê somente recorte seguro sem `obs` nem `entregue_por`.
+9. RPCs de escrita usam `security definer`, `search_path` fixo e validação de papel/membro.
 
 ### 4.1 Imutabilidade física/lógica do ledger
 
@@ -317,7 +410,11 @@ Detalhes em `contracts/campanha-rpcs.md`.
 | `campanha_anistia_anular` | RPC escrita | anula com motivo; apenas coordenação |
 | `campanha_kit_contestar` | RPC escrita | contesta regularização em janela de revisão (até âncora + 72h), com autor/motivo; apenas coordenação |
 | `campanha_kit_contestacao_rejeitar` | RPC escrita | grava desfecho `rejeitada` com autor/motivo/timestamp; apenas coordenação |
-| `campanha_entrega_registrar` | RPC escrita | registra entrega presencial |
+| `campanha_entrega_registrar` | RPC escrita | registra a entrega física única; servidor escolhe o maior nível elegível no instante |
+| `campanha_entrega_rebaixar` | RPC coordenação | rebaixa a elegibilidade para `padrao` com motivo auditado |
+| `campanha_entrega_desbloquear` | RPC coordenação | desbloqueia entrega pendente com motivo auditado |
+| `campanha_entrega_ajuste_registrar` | RPC coordenação | marca ajuste operacional sem alterar consumo |
+| `campanha_entrega_ajuste_encerrar` | RPC coordenação | encerra ajuste operacional sem alterar consumo |
 | `campanha_excecao_conceder` | RPC escrita | concede kit completo por exceção auditada |
 | `campanha_feedback_enviar` | RPC escrita | fallback de respostas fechadas quando formulário nominado/autenticado não for usado |
 | `anistia_cobertura` | função/view recorte | devolve números cobertos e D0, sem texto livre; supervisão só em dupla supervisionada |
