@@ -19,12 +19,18 @@ import {
 } from "@/lib/actions-campanha";
 import {
   acoesEntregaDisponiveis,
-  contestacaoPendente,
   estadoConquista,
+  estadoRevisaoRegularizacao,
+  janelaContestacaoAberta,
+  rotuloDesfechoContestacao,
   rotuloKit,
+  rotuloPapelParticipante,
   rotuloStatusEntrega,
+  adicionar72h,
   type PainelOperacionalVM,
   type ParticipanteOperacionalVM,
+  type ParticipanteRegularizacaoVM,
+  type RegularizacaoOperacionalVM,
 } from "@/lib/campanha-operacional";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,10 +113,6 @@ export function PainelOperacionalCampanha({ dados }: { dados: PainelOperacionalV
     }
   }
 
-  function participanteDaRegularizacao(profileId: string) {
-    return dados.participantes.find((p) => p.profileId === profileId);
-  }
-
   function acoesParticipante(p: ParticipanteOperacionalVM) {
     const acoes = acoesEntregaDisponiveis({
       entregaLiberada: dados.campanha.entregaLiberadaEm != null,
@@ -145,6 +147,77 @@ export function PainelOperacionalCampanha({ dados }: { dados: PainelOperacionalV
       </div>
     );
   }
+
+  function blocoParticipanteRegularizacao(r: RegularizacaoOperacionalVM, p: ParticipanteRegularizacaoVM) {
+    const pendente = p.contestadoEm != null && p.contestacaoDesfecho == null;
+    const janelaAte = p.pendenteDesde ? adicionar72h(p.pendenteDesde) : null;
+    const janelaAberta = janelaContestacaoAberta(p.pendenteDesde, new Date());
+    return (
+      <div key={p.profileId} className="mt-3 rounded-lg border border-border p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium">{p.nome}</p>
+          <Badge variant="outline">{rotuloPapelParticipante(p.papel)}</Badge>
+          {pendente
+            ? <Badge variant="destructive">Contestação pendente</Badge>
+            : p.contestadoEm
+              ? <Badge variant="secondary">{rotuloDesfechoContestacao(p.contestacaoDesfecho)}</Badge>
+              : <Badge variant="outline">Sem contestação</Badge>}
+          {!p.emCampanha && <Badge variant="outline">Fora desta campanha</Badge>}
+        </div>
+        {p.pendenteDesde && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Janela de contestação {janelaAberta ? "aberta" : "encerrada"} até {dataCurta(janelaAte)}
+          </p>
+        )}
+        {p.contestadoEm && (
+          <div className="mt-2 text-sm">
+            <p><span className="font-medium">Contestada por {p.contestadoPorNome ?? "Coordenação"} em {dataCurta(p.contestadoEm)}:</span> {p.contestadoMotivo}</p>
+            {p.contestacaoDesfecho && (
+              <p className="mt-1"><span className="font-medium">{rotuloDesfechoContestacao(p.contestacaoDesfecho)} por {p.desfechoPorNome ?? "Coordenação"} em {dataCurta(p.desfechoEm)}:</span> {p.desfechoMotivo}</p>
+            )}
+          </div>
+        )}
+        {!r.anuladaEm && p.emCampanha && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {!p.contestadoEm && !p.kitCompletoEm && (
+              <FormOperacao titulo={`Contestar kit de ${p.nome}`} submitLabel="Contestar" pending={pending === `contestar:${r.id}:${p.profileId}`} onEnviar={async (f) => executar(`contestar:${r.id}:${p.profileId}`, contestarRegularizacaoKit({ campanhaId, profileId: p.profileId, motivo: String(f.get("motivo") ?? "") }), "Contestação registrada.")}>{motivoInput()}</FormOperacao>
+            )}
+            {pendente && (
+              <FormOperacao titulo={`Rejeitar contestação de ${p.nome}`} submitLabel="Rejeitar" pending={pending === `rejeitar:${r.id}:${p.profileId}`} onEnviar={async (f) => executar(`rejeitar:${r.id}:${p.profileId}`, rejeitarContestacaoKit({ campanhaId, profileId: p.profileId, motivo: String(f.get("motivo") ?? "") }), "Contestação rejeitada.")}>{motivoInput()}</FormOperacao>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function cartaoRegularizacao(r: RegularizacaoOperacionalVM) {
+    return (
+      <Card key={r.id} size="sm" className="p-4">
+        <div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{r.duplaRotulo}</h4>{r.anuladaEm ? <Badge variant="destructive">Anulada</Badge> : <Badge variant="secondary">Viva</Badge>}</div>
+        <p className="mt-1 text-sm text-muted-foreground">Passos {r.numeros.join(", ")} · enviada por {r.participanteNome} em {dataCurta(r.criadoEm)} · revisão até {dataCurta(r.prazo72hEm)}</p>
+        {r.resumo && <p className="mt-2 text-sm"><span className="font-medium">Resumo:</span> {r.resumo}</p>}
+        {r.combinado && <p className="mt-1 text-sm"><span className="font-medium">Combinado:</span> {r.combinado}</p>}
+        {r.participantesDupla.map((p) => blocoParticipanteRegularizacao(r, p))}
+        {r.participantesDupla.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Dupla não identificada nesta campanha.</p>}
+        {!r.anuladaEm && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <FormOperacao titulo="Anular regularização" submitLabel="Anular" pending={pending === `anular:${r.id}`} onEnviar={async (f) => executar(`anular:${r.id}`, anularRegularizacaoCampanha({ campanhaId, regularizacaoId: r.id, motivo: String(f.get("motivo") ?? "") }), "Regularização anulada.")}>{motivoInput()}</FormOperacao>
+          </div>
+        )}
+      </Card>
+    );
+  }
+
+  const gruposRevisao = (["pendente", "sem_contestacao", "resolvida"] as const).map((estado) => ({
+    estado,
+    titulo: estado === "pendente"
+      ? "Contestações pendentes"
+      : estado === "sem_contestacao"
+        ? "Regularizações sem contestação"
+        : "Contestações resolvidas",
+    itens: dados.regularizacoes.filter((r) => estadoRevisaoRegularizacao(r) === estado),
+  }));
 
   return (
     <div className="space-y-6">
@@ -200,26 +273,13 @@ export function PainelOperacionalCampanha({ dados }: { dados: PainelOperacionalV
       </section>
 
       <section className="space-y-3" aria-labelledby="revisoes-operacao">
-        <div><h2 id="revisoes-operacao" className="text-lg font-semibold">Regularizações e contestações</h2><p className="text-sm text-muted-foreground">Textos restritos à coordenação, com prazo de revisão de 72h.</p></div>
-        {dados.regularizacoes.map((r) => {
-          const p = participanteDaRegularizacao(r.participanteId);
-          const pendente = p ? contestacaoPendente(p) : false;
-          return (
-            <Card key={r.id} size="sm" className="p-4">
-              <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{r.participanteNome}</h3><Badge variant="outline">{r.duplaRotulo}</Badge>{r.anuladaEm ? <Badge variant="destructive">Anulada</Badge> : <Badge variant="secondary">Viva</Badge>}</div>
-              <p className="mt-1 text-sm text-muted-foreground">Passos {r.numeros.join(", ")} · enviada em {dataCurta(r.criadoEm)} · revisão até {dataCurta(r.prazo72hEm)}</p>
-              {r.resumo && <p className="mt-2 text-sm"><span className="font-medium">Resumo:</span> {r.resumo}</p>}
-              {r.combinado && <p className="mt-1 text-sm"><span className="font-medium">Combinado:</span> {r.combinado}</p>}
-              {!r.anuladaEm && p && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <FormOperacao titulo="Contestar regularização" submitLabel="Contestar" pending={pending === `contestar:${r.id}`} onEnviar={async (f) => executar(`contestar:${r.id}`, contestarRegularizacaoKit({ campanhaId, profileId: r.participanteId, motivo: String(f.get("motivo") ?? "") }), "Contestação registrada.")}>{motivoInput()}</FormOperacao>
-                  {pendente && <FormOperacao titulo="Rejeitar contestação" submitLabel="Rejeitar" pending={pending === `rejeitar:${r.id}`} onEnviar={async (f) => executar(`rejeitar:${r.id}`, rejeitarContestacaoKit({ campanhaId, profileId: r.participanteId, motivo: String(f.get("motivo") ?? "") }), "Contestação rejeitada.")}>{motivoInput()}</FormOperacao>}
-                  <FormOperacao titulo="Anular regularização" submitLabel="Anular" pending={pending === `anular:${r.id}`} onEnviar={async (f) => executar(`anular:${r.id}`, anularRegularizacaoCampanha({ campanhaId, regularizacaoId: r.id, motivo: String(f.get("motivo") ?? "") }), "Regularização anulada.")}>{motivoInput()}</FormOperacao>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+        <div><h2 id="revisoes-operacao" className="text-lg font-semibold">Regularizações e contestações</h2><p className="text-sm text-muted-foreground">Textos restritos à coordenação. A contestação é por participante e a janela de 72h abre para mentor e jovem da dupla.</p></div>
+        {gruposRevisao.map(({ estado, titulo, itens }) => itens.length === 0 ? null : (
+          <div key={estado} className="space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h3>
+            {itens.map((r) => cartaoRegularizacao(r))}
+          </div>
+        ))}
         {dados.regularizacoes.length === 0 && <Card className="p-6 text-sm text-muted-foreground">Nenhuma regularização registrada.</Card>}
       </section>
 
@@ -234,14 +294,29 @@ export function PainelOperacionalCampanha({ dados }: { dados: PainelOperacionalV
             </FormOperacao>
           </Card>
         ))}
-        <Card size="sm" className="p-4">
-          <h3 className="font-semibold">Revogar cobertura existente</h3>
-          <p className="mt-1 flex items-start gap-2 text-sm text-muted-foreground"><WarningCircle className="mt-0.5 shrink-0" aria-hidden />A leitura de coberturas aprovadas não tem view de coordenação na migration atual. Informe o id auditado da cobertura.</p>
-          <FormOperacao titulo="Revogar cobertura" submitLabel="Revogar" pending={pending === "revogar-rematch"} onEnviar={async (f) => executar("revogar-rematch", revogarCoberturaRematchCampanha({ coberturaId: String(f.get("coberturaId") ?? ""), motivo: String(f.get("motivo") ?? "") }), "Cobertura revogada.")}>
-            <Input name="coberturaId" required placeholder="Id da cobertura" aria-label="Id da cobertura" />
-            {motivoInput()}
-          </FormOperacao>
-        </Card>
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Coberturas vivas</h3>
+          {!dados.coberturasDisponiveis && (
+            <Card size="sm" className="p-4">
+              <p className="flex items-start gap-2 text-sm text-muted-foreground"><WarningCircle className="mt-0.5 shrink-0" aria-hidden />A revogação sem digitação de id depende da view campanha_rematch_coberturas_coordenacao, que ainda não foi aplicada no banco. A integração desta tela já segue o contrato combinado e passa a listar as coberturas assim que a migration entrar.</p>
+            </Card>
+          )}
+          {dados.coberturasDisponiveis && dados.coberturas.length === 0 && (
+            <Card className="p-6 text-sm text-muted-foreground">Nenhuma cobertura viva nesta campanha.</Card>
+          )}
+          {dados.coberturas.map((g) => (
+            <Card key={g.chave} size="sm" className="p-4">
+              <h4 className="font-semibold">{g.duplaOrigemRotulo} para {g.duplaSucessoraRotulo}</h4>
+              <p className="mt-1 text-sm text-muted-foreground">Passos {g.numeros.join(", ")} · aprovada por {g.aprovadoPorNome} em {dataCurta(g.aprovadoEm)}</p>
+              <p className="mt-1 text-sm"><span className="font-medium">Motivo:</span> {g.motivo}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <FormOperacao titulo="Revogar cobertura" descricao={`Revoga os passos ${g.numeros.join(", ")} em uma única operação.`} submitLabel="Revogar" pending={pending === `revogar:${g.chave}`} onEnviar={async (f) => executar(`revogar:${g.chave}`, revogarCoberturaRematchCampanha({ coberturaIds: g.coberturaIds, motivo: String(f.get("motivo") ?? "") }), "Cobertura revogada.")}>
+                  {motivoInput()}
+                </FormOperacao>
+              </div>
+            </Card>
+          ))}
+        </div>
       </section>
     </div>
   );

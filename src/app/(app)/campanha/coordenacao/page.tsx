@@ -5,9 +5,12 @@ import { PageHeader } from "@/components/page-header";
 import { PainelOperacionalCampanha } from "@/components/campanha-operacao/painel-operacional";
 import {
   adicionar72h,
+  agruparCoberturasVivas,
   type CampanhaResumoOperacional,
+  type CoberturaRematchLinha,
   type OpcaoRematchVM,
   type ParticipanteOperacionalVM,
+  type ParticipanteRegularizacaoVM,
   type RegularizacaoOperacionalVM,
 } from "@/lib/campanha-operacional";
 import { getMe } from "@/lib/queries";
@@ -111,7 +114,12 @@ export default async function CampanhaCoordenacaoPage({
         kitCompletoVia: p.kit_completo_via,
         pendenteDesde: p.kit_completo_pendente_desde,
         contestadoEm: p.kit_completo_contestado_em,
+        contestadoPorId: p.kit_completo_contestado_por,
+        contestadoMotivo: p.kit_completo_contestado_motivo,
         contestacaoDesfecho: p.kit_completo_contestacao_desfecho,
+        desfechoEm: p.kit_completo_contestacao_desfecho_em,
+        desfechoPorId: p.kit_completo_contestacao_desfecho_por,
+        desfechoMotivo: p.kit_completo_contestacao_desfecho_motivo,
         excecaoMotivo: p.excecao_motivo,
         kitPrevisto: (previa.get(p.profile_id!) as string | undefined) ?? null,
         entregaStatus: e?.status ?? "pendente",
@@ -122,6 +130,42 @@ export default async function CampanhaCoordenacaoPage({
       };
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  // A contestação é por participante e a janela de 72h abre para mentor e
+  // jovem da dupla: o painel precisa enxergar e mirar os dois lados, não só
+  // o mentor gravado em anistias.participante_id.
+  const porProfile = new Map(participantes.map((p) => [p.profileId, p]));
+  const participanteDupla = (
+    duplaId: string,
+    papel: "mentor" | "jovem",
+  ): ParticipanteRegularizacaoVM | null => {
+    const d = duplas.get(duplaId);
+    if (!d) return null;
+    const profileId = papel === "mentor"
+      ? d.mentor_id
+      : mentorados.get(d.mentorado_id)?.profile_id ?? null;
+    if (!profileId) return null;
+    const campanhaRow = porProfile.get(profileId);
+    return {
+      profileId,
+      nome: papel === "mentor"
+        ? nomes.get(profileId) ?? "Mentor(a)"
+        : nomeDe(mentorados.get(d.mentorado_id)),
+      papel,
+      emCampanha: campanhaRow != null,
+      pendenteDesde: campanhaRow?.pendenteDesde ?? null,
+      kitCompletoEm: campanhaRow?.kitCompletoEm ?? null,
+      contestadoEm: campanhaRow?.contestadoEm ?? null,
+      contestadoPorNome: campanhaRow?.contestadoPorId
+        ? nomes.get(campanhaRow.contestadoPorId) ?? "Coordenação" : null,
+      contestadoMotivo: campanhaRow?.contestadoMotivo ?? null,
+      contestacaoDesfecho: campanhaRow?.contestacaoDesfecho ?? null,
+      desfechoEm: campanhaRow?.desfechoEm ?? null,
+      desfechoPorNome: campanhaRow?.desfechoPorId
+        ? nomes.get(campanhaRow.desfechoPorId) ?? "Coordenação" : null,
+      desfechoMotivo: campanhaRow?.desfechoMotivo ?? null,
+    };
+  };
 
   const regularizacoes: RegularizacaoOperacionalVM[] = (anistiasR.data ?? []).map((a) => ({
     id: a.id!,
@@ -135,6 +179,9 @@ export default async function CampanhaCoordenacaoPage({
     resumo: a.resumo,
     combinado: a.combinado,
     prazo72hEm: adicionar72h(a.criado_em!),
+    participantesDupla: (["mentor", "jovem"] as const)
+      .map((papel) => participanteDupla(a.dupla_id!, papel))
+      .filter((x): x is ParticipanteRegularizacaoVM => x != null),
   }));
 
   const rematches: OpcaoRematchVM[] = regularizacoes.flatMap((a) => {
@@ -150,6 +197,41 @@ export default async function CampanhaCoordenacaoPage({
         numeros: a.numeros,
       }));
   });
+
+  // B2: leitura da futura view de coberturas. O contrato de colunas é o
+  // acordado na revisão C4 e o client fica isolado com tipos locais porque a
+  // migration ainda não existe — PGRST205 (objeto ausente no schema cache do
+  // PostgREST) vira feature indisponível, qualquer outro erro derruba a tela
+  // como as demais leituras.
+  type ClienteCoberturas = {
+    from: (tabela: string) => {
+      select: (colunas: string) => {
+        eq: (coluna: string, valor: string) => Promise<{
+          data: CoberturaRematchLinha[] | null;
+          error: { code?: string; message?: string } | null;
+        }>;
+      };
+    };
+  };
+  const coberturasCols = "id,campanha_id,origem_anistia_id,dupla_origem_id,dupla_id,numero,motivo,aprovado_por,aprovado_em,revogado_em,revogado_por,revogado_motivo";
+  const coberturasR = await (supabase as unknown as ClienteCoberturas)
+    .from("campanha_rematch_coberturas_coordenacao")
+    .select(coberturasCols)
+    .eq("campanha_id", campanha.id);
+  const ausente = coberturasR.error != null
+    && (coberturasR.error.code === "PGRST205"
+      || (coberturasR.error.message ?? "").includes("schema cache"));
+  if (coberturasR.error && !ausente) {
+    erro("Falha ao ler coberturas de rematch.", coberturasR.error);
+  }
+  const coberturasDisponiveis = coberturasR.error == null;
+  const coberturas = coberturasDisponiveis
+    ? agruparCoberturasVivas(
+        coberturasR.data ?? [],
+        rotuloDupla,
+        (id) => nomes.get(id) ?? "Coordenação",
+      )
+    : [];
 
   const contagens = { padrao: 0, completo: 0, total: 0 };
   for (const kit of previa.values()) {
@@ -175,7 +257,7 @@ export default async function CampanhaCoordenacaoPage({
         ) : undefined}
       />
       <PainelOperacionalCampanha
-        dados={{ campanha, campanhas, participantes, regularizacoes, rematches, previaContagens: contagens }}
+        dados={{ campanha, campanhas, participantes, regularizacoes, rematches, coberturas, coberturasDisponiveis, previaContagens: contagens }}
       />
     </div>
   );

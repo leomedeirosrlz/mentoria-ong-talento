@@ -21,7 +21,12 @@ export type ParticipanteOperacionalVM = {
   kitCompletoVia: string | null;
   pendenteDesde: string | null;
   contestadoEm: string | null;
+  contestadoPorId: string | null;
+  contestadoMotivo: string | null;
   contestacaoDesfecho: string | null;
+  desfechoEm: string | null;
+  desfechoPorId: string | null;
+  desfechoMotivo: string | null;
   excecaoMotivo: string | null;
   kitPrevisto: string | null;
   entregaStatus: string;
@@ -29,6 +34,25 @@ export type ParticipanteOperacionalVM = {
   entregueEm: string | null;
   entregaObs: string | null;
   rebaixadoEm: string | null;
+};
+
+/** Recorte de um participante da dupla regularizada (mentor ou jovem) com o
+ *  estado da contestação dele. A contestação é por participante: a janela de
+ *  72h abre para os dois lados da dupla e a RPC decide por profile_id. */
+export type ParticipanteRegularizacaoVM = {
+  profileId: string;
+  nome: string;
+  papel: "mentor" | "jovem";
+  emCampanha: boolean;
+  pendenteDesde: string | null;
+  kitCompletoEm: string | null;
+  contestadoEm: string | null;
+  contestadoPorNome: string | null;
+  contestadoMotivo: string | null;
+  contestacaoDesfecho: string | null;
+  desfechoEm: string | null;
+  desfechoPorNome: string | null;
+  desfechoMotivo: string | null;
 };
 
 export type RegularizacaoOperacionalVM = {
@@ -43,6 +67,7 @@ export type RegularizacaoOperacionalVM = {
   resumo: string | null;
   combinado: string | null;
   prazo72hEm: string;
+  participantesDupla: ParticipanteRegularizacaoVM[];
 };
 
 export type OpcaoRematchVM = {
@@ -54,12 +79,77 @@ export type OpcaoRematchVM = {
   numeros: number[];
 };
 
+/** Linha da futura view `campanha_rematch_coberturas_coordenacao` (contrato
+ *  combinado na revisão C4). Enquanto a migration não existe, a página trata
+ *  a leitura como indisponível em vez de fingir dado. */
+export type CoberturaRematchLinha = {
+  id: string;
+  campanha_id: string;
+  origem_anistia_id: string;
+  dupla_origem_id: string;
+  dupla_id: string;
+  numero: number;
+  motivo: string;
+  aprovado_por: string;
+  aprovado_em: string;
+  revogado_em: string | null;
+  revogado_por: string | null;
+  revogado_motivo: string | null;
+};
+
+/** Grupo operacional de revogação: a aprovação insere uma linha por número
+ *  com o mesmo timestamp/motivo, então o lote é identificado por origem,
+ *  dupla e instante. A revogação chama a RPC auditada uma vez por linha. */
+export type CoberturaRematchGrupoVM = {
+  chave: string;
+  coberturaIds: string[];
+  origemAnistiaId: string;
+  duplaOrigemRotulo: string;
+  duplaSucessoraId: string;
+  duplaSucessoraRotulo: string;
+  numeros: number[];
+  motivo: string;
+  aprovadoPorNome: string;
+  aprovadoEm: string;
+};
+
+export function agruparCoberturasVivas(
+  linhas: CoberturaRematchLinha[],
+  rotuloDupla: (id: string) => string,
+  nomePerfil: (id: string) => string,
+): CoberturaRematchGrupoVM[] {
+  const grupos = new Map<string, CoberturaRematchGrupoVM>();
+  for (const l of linhas.filter((x) => x.revogado_em == null)) {
+    const chave = `${l.origem_anistia_id}:${l.dupla_id}:${l.aprovado_em}`;
+    const g = grupos.get(chave) ?? {
+      chave,
+      coberturaIds: [],
+      origemAnistiaId: l.origem_anistia_id,
+      duplaOrigemRotulo: rotuloDupla(l.dupla_origem_id),
+      duplaSucessoraId: l.dupla_id,
+      duplaSucessoraRotulo: rotuloDupla(l.dupla_id),
+      numeros: [],
+      motivo: l.motivo,
+      aprovadoPorNome: nomePerfil(l.aprovado_por),
+      aprovadoEm: l.aprovado_em,
+    };
+    g.coberturaIds.push(l.id);
+    g.numeros.push(Number(l.numero));
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()]
+    .map((g) => ({ ...g, numeros: g.numeros.sort((a, b) => a - b) }))
+    .sort((a, b) => b.aprovadoEm.localeCompare(a.aprovadoEm));
+}
+
 export type PainelOperacionalVM = {
   campanha: CampanhaResumoOperacional;
   campanhas: CampanhaResumoOperacional[];
   participantes: ParticipanteOperacionalVM[];
   regularizacoes: RegularizacaoOperacionalVM[];
   rematches: OpcaoRematchVM[];
+  coberturas: CoberturaRematchGrupoVM[];
+  coberturasDisponiveis: boolean;
   previaContagens: { padrao: number; completo: number; total: number };
 };
 
@@ -121,4 +211,36 @@ export function estadoConquista(p: Pick<ParticipanteOperacionalVM,
   if (p.pendenteDesde) return "Em espera de 72h";
   if (p.kitPadraoEm) return "Padrão garantido";
   return "Sem trava";
+}
+
+/** Janela de contestação de 72h contada da âncora (`pendente_desde`), igual
+ *  à regra da RPC. `agora` entra explícito para o painel não depender de
+ *  relógio em teste. */
+export function janelaContestacaoAberta(pendenteDesde: string | null, agora: Date): boolean {
+  if (!pendenteDesde) return false;
+  const limite = new Date(pendenteDesde).getTime() + 72 * 60 * 60 * 1000;
+  return agora.getTime() < limite;
+}
+
+export type EstadoRevisaoRegularizacao = "pendente" | "resolvida" | "sem_contestacao";
+
+/** Agrupamento visual da fila de revisão: contestação pendente de qualquer
+ *  participante da dupla manda a regularização para o topo operacional. */
+export function estadoRevisaoRegularizacao(
+  r: Pick<RegularizacaoOperacionalVM, "participantesDupla">,
+): EstadoRevisaoRegularizacao {
+  const ps = r.participantesDupla;
+  if (ps.some((p) => p.contestadoEm != null && p.contestacaoDesfecho == null)) return "pendente";
+  if (ps.some((p) => p.contestadoEm != null)) return "resolvida";
+  return "sem_contestacao";
+}
+
+export function rotuloDesfechoContestacao(desfecho: string | null): string {
+  if (desfecho === "rejeitada") return "Rejeitada (conquista mantida)";
+  if (desfecho === "procedente") return "Procedente (kit negado)";
+  return "Sem desfecho";
+}
+
+export function rotuloPapelParticipante(papel: "mentor" | "jovem"): string {
+  return papel === "mentor" ? "Mentor(a)" : "Jovem";
 }

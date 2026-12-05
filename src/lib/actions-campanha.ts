@@ -28,6 +28,7 @@ function motivoValido(motivo: string): string | null {
 function revalidarCampanha(duplaId?: string) {
   revalidatePath("/");
   revalidatePath("/campanha");
+  revalidatePath("/campanha/coordenacao");
   revalidatePath("/jovem");
   revalidatePath("/jovem/campanha");
   revalidatePath("/jovem/agenda");
@@ -190,19 +191,37 @@ export async function aprovarCoberturaRematchCampanha(input: {
   return { ok: true };
 }
 
+/** A aprovação grava uma linha por número e a RPC revoga por linha. O painel
+ *  opera o lote visual: cada id segue em sequência e a primeira falha
+ *  interrompe, com o aviso de quantas linhas já foram revogadas (não há
+ *  transação única entre RPCs). */
 export async function revogarCoberturaRematchCampanha(input: {
-  coberturaId: string;
+  coberturaIds: string[];
   motivo: string;
 }) {
   const invalido = motivoValido(input.motivo);
   if (invalido) return { error: invalido };
+  if (!Array.isArray(input.coberturaIds) || input.coberturaIds.length === 0) {
+    return { error: "Selecione ao menos uma cobertura para revogar." };
+  }
   const ctx = await contexto();
   if ("error" in ctx) return { error: ctx.error };
-  const { error } = await ctx.supabase.rpc("campanha_rematch_cobertura_revogar", {
-    p_cobertura: input.coberturaId,
-    p_motivo: input.motivo.trim(),
-  });
-  if (error) return { error: erroCampanha(error) };
+  let feitas = 0;
+  for (const coberturaId of input.coberturaIds) {
+    const { error } = await ctx.supabase.rpc("campanha_rematch_cobertura_revogar", {
+      p_cobertura: coberturaId,
+      p_motivo: input.motivo.trim(),
+    });
+    if (error) {
+      const base = erroCampanha(error);
+      return {
+        error: feitas > 0
+          ? `Revogação interrompida após ${feitas} de ${input.coberturaIds.length} passos. ${base}`
+          : base,
+      };
+    }
+    feitas += 1;
+  }
   revalidarCampanha();
   return { ok: true };
 }
