@@ -5,8 +5,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  adquirirLockCampanhas,
   assertSchemaCampanha,
   bancoSql,
+  campanhasAtivasIds,
   chamar,
   chamarTabela,
   comoPapel,
@@ -121,23 +123,35 @@ async function criarDuplaDpp(sql: Sql, prefixo: string): Promise<DuplaFixture> {
 describeSql(`campanha 031 rematch/telemetria SQL em Postgres efêmero (${motivoSkip})`, () => {
   const sql = bancoSql();
   let coord: Ator;
+  let lockCampanhas: Awaited<ReturnType<typeof adquirirLockCampanhas>>;
+  let ativasAnteriores: string[] = [];
 
   beforeAll(async () => {
+    // posse exclusiva da vaga de campanha ativa: atravessa workers e
+    // processos porque o lock vive no Postgres do efêmero
+    lockCampanhas = await adquirirLockCampanhas();
     await assertSchemaCampanha(sql);
     coord = await criarCoordenacao(sql);
-  }, 30_000);
+    ativasAnteriores = await campanhasAtivasIds(sql);
+  }, 60_000);
 
   afterAll(async () => {
-    // rede de segurança: nenhuma campanha ativa desta execução pode vazar
-    // para os outros specs (a constraint de uma-ativa é global no banco)
+    // isolamento por construção: sobras da própria execução saem da vaga e
+    // campanhas estrangeiras que estavam ativas antes voltam ao estado anterior
     try {
-      const ativas = await sql<{ id: string }[]>`
-        select id from public.campanhas where ativa and id like ${`t031-%-${execucao}`}
-      `;
+      const ativas = await campanhasAtivasIds(sql);
       for (const c of ativas) {
-        await sql`update public.campanhas set ativa = false where id = ${c.id}`;
+        if (c.startsWith("t031-") && c.endsWith(execucao)) {
+          await sql`update public.campanhas set ativa = false where id = ${c}`;
+        }
+      }
+      for (const anterior of ativasAnteriores) {
+        const propria = anterior.startsWith("t031-") && anterior.endsWith(execucao);
+        if (propria) continue;
+        await sql`update public.campanhas set ativa = true where id = ${anterior} and ativa = false`;
       }
     } finally {
+      await lockCampanhas?.liberar();
       await fecharBanco();
     }
   });

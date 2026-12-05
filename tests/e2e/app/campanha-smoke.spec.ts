@@ -167,78 +167,73 @@ async function bootstrapCampanha() {
     });
   }
 
-  // 4) ativar — idempotente na repetição exata. Se outra campanha já estiver
-  //    ativa (spec paralelo na mesma efêmera), o índice de uma ativa recusa:
-  //    tolerável, as páginas leem a mais recente e os asserts seguem.
-  try {
-    await rpcViaServiceRole("campanha_ativar", {
-      p_campanha: CAMPANHA_ID,
-      p_motivo: "Ativação e2e do smoke da campanha",
-    });
-  } catch (e) {
-    const ativas = await buscarViaServiceRole<{ id: string }[]>(
-      "campanhas",
-      "select=id&ativa=eq.true&limit=1"
-    );
-    if (ativas.length === 0) throw e;
+  // 4) ativar — idempotente na repetição exata. Se outra campanha segurar a
+  //    vaga única neste instante, re-tenta algumas vezes: os specs SQL da
+  //    campanha passam pelo advisory lock e liberam a vaga em segundos.
+  let ativou = false;
+  for (let tentativa = 1; tentativa <= 20 && !ativou; tentativa += 1) {
+    try {
+      await rpcViaServiceRole("campanha_ativar", {
+        p_campanha: CAMPANHA_ID,
+        p_motivo: "Ativação e2e do smoke da campanha",
+      });
+      ativou = true;
+    } catch (e) {
+      const ativas = await buscarViaServiceRole<{ id: string }[]>(
+        "campanhas",
+        "select=id&ativa=eq.true&limit=1"
+      );
+      if (ativas.length === 0) throw e;
+      await new Promise((r) => setTimeout(r, 750));
+    }
   }
-}
 
-/** 404 da rota = kill switch/superfície desligada/sem elegíveis — estado
- *  neutro documentado, não falha. Qualquer outro status <500 segue pro
- *  assert de conteúdo. */
-function aceitar404(
-  resp: { status(): number } | null,
-  rota: string
-): boolean {
-  if (resp?.status() !== 404) return false;
-  test.info().annotations.push({
-    type: "nota",
-    description: `${rota} → 404 controlado (kill switch, superfície desligada ou sem elegíveis)`,
-  });
-  return true;
+  // bootstrap sem campanha ativa no fim é falha de setup, não estado neutro:
+  // melhor quebrar aqui do que produzir asserts vacuosos nas 4 rotas
+  const final = await lerCampanhaE2e();
+  if (!final?.ativa || !final.d0_em) {
+    throw new Error(
+      `bootstrap incompleto: campanha ${CAMPANHA_ID} ativa=${final?.ativa} d0=${final?.d0_em ?? "ausente"}`
+    );
+  }
 }
 
 test.describe("Campanha 031 — smoke das rotas reais", () => {
   test.beforeAll(bootstrapCampanha);
 
-  test("mentor: GET /campanha — conteúdo real ou 404 controlado", async ({
+  test("mentor: GET /campanha — trilha e passos reais do participante", async ({
     page,
   }) => {
     await loginComSenha(page, MENTOR_EMAIL, SENHA);
     const res = await page.goto("/campanha");
     expect(res, "navegação sem resposta").not.toBeNull();
-    if (aceitar404(res, "/campanha")) return;
-    expect(res!.status(), "GET /campanha não pode ser erro 5xx").toBeLessThan(
-      500
-    );
+    // depois do bootstrap ativo, 404 é falha funcional (superfície desligada,
+    // campanha inativa ou kill switch indevido), não estado aceitável
+    expect(res!.status(), "GET /campanha não pode 404 nem 5xx").toBeLessThan(400);
 
-    // o h1 carrega o título da edição em toda fase que renderiza —
-    // ativa, inelegível, desligada ou encerrada
     await expect(
       page.getByRole("heading", { level: 1, name: "Deixa em dia" })
     ).toBeVisible({ timeout: 15_000 });
-    // e abaixo dele vem o conteúdo da fase: a trilha e os passos quando
-    // participante, o estado inelegível neutro quando não
+    // o mentor da dupla fixture é participante com trilha e estoque: a página
+    // precisa mostrar a trilha real — passos da dupla ou kits a desbloquear —
+    // e nunca os estados neutros de inelegível/pausada
     await expect(
       page
         .getByRole("heading", { name: "Seus passos" })
         .or(page.getByRole("heading", { name: "Kits para desbloquear" }))
-        .or(
-          page.getByRole("heading", {
-            name: "Edição sem trilha de kits para este perfil",
-          })
-        )
-        .or(
-          page.getByRole("heading", {
-            name: "Campanha pausada nesta edição",
-          })
-        )
         .first()
     ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("heading", {
+        name: "Edição sem trilha de kits para este perfil",
+      })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Campanha pausada nesta edição" })
+    ).toHaveCount(0);
   });
 
-  test("coordenação: GET /campanha/coordenacao — painel ou estado neutro", async ({
+  test("coordenação: GET /campanha/coordenacao — painel operacional real", async ({
     page,
   }) => {
     await loginComSenha(page, COORD_EMAIL, COORD_SENHA);
@@ -249,67 +244,65 @@ test.describe("Campanha 031 — smoke das rotas reais", () => {
       "GET /campanha/coordenacao não pode ser erro 5xx"
     ).toBeLessThan(500);
 
-    // com campanha configurada o h1 é "Campanha Deixa em dia"; sem nenhuma
-    // é "Campanha" com a meta "Nenhuma campanha configurada." — os dois são
-    // renderização honesta do painel, sem crash
     await expect(
       page.getByRole("heading", { level: 1, name: /Campanha/ })
     ).toBeVisible({ timeout: 15_000 });
+    // com a campanha bootstrapada ativa o painel operacional renderiza as
+    // seções reais — não basta o h1 genérico do estado vazio
+    await expect(
+      page.getByRole("heading", { name: "Participantes e entregas" })
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("heading", { name: "Regularizações e contestações" })
+    ).toBeVisible({ timeout: 15_000 });
   });
 
-  test("jovem: GET /jovem/campanha — conteúdo real ou 404 controlado", async ({
+  test("jovem: GET /jovem/campanha — trilha e kits reais do participante", async ({
     page,
   }) => {
     await loginComSenha(page, JOVEM_EMAIL, SENHA);
     const res = await page.goto("/jovem/campanha");
     expect(res, "navegação sem resposta").not.toBeNull();
-    if (aceitar404(res, "/jovem/campanha")) return;
-    expect(
-      res!.status(),
-      "GET /jovem/campanha não pode ser erro 5xx"
-    ).toBeLessThan(500);
+    expect(res!.status(), "GET /jovem/campanha não pode 404 nem 5xx").toBeLessThan(400);
 
     await expect(
       page.getByRole("heading", { level: 1, name: "Deixa em dia" })
     ).toBeVisible({ timeout: 15_000 });
+    // o jovem da dupla fixture entra no D0 como participante da trilha jovem:
+    // passos 16/12 ou vitrine de kits precisam renderizar — estados neutros
+    // de indisponível/pausada são regressão funcional, não variação válida
     await expect(
       page
         .getByRole("heading", { name: "Seus passos" })
         .or(page.getByRole("heading", { name: "Kits da edição" }))
-        .or(
-          page.getByRole("heading", {
-            name: "Edição indisponível para sua conta",
-          })
-        )
-        .or(
-          page.getByRole("heading", { name: "Campanha pausada no momento" })
-        )
         .first()
     ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("heading", { name: "Edição indisponível para sua conta" })
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Campanha pausada no momento" })
+    ).toHaveCount(0);
   });
 
-  test("mentor: GET /campanha/anistia/[dupla] — wizard ou 404 controlado", async ({
+  test("mentor: GET /campanha/anistia/[dupla] — wizard com números elegíveis reais", async ({
     page,
   }) => {
+    // a fixture tem estoque congelado na dupla: a prévia precisa oferecer
+    // números elegíveis — sem eles o wizard 404 é falha de bootstrap/regra
     const elegiveis = await buscarViaServiceRole<{ numero: number }[]>(
       "campanha_estoque",
       `select=numero&campanha_id=eq.${CAMPANHA_ID}&dupla_id=eq.${DUPLA_ID}&limit=1`
     );
-    test.info().annotations.push({
-      type: "nota",
-      description: `estoque da dupla na campanha e2e: ${elegiveis.length > 0 ? "com números" : "vazio"}`,
-    });
+    expect(
+      elegiveis.length,
+      "estoque da dupla fixture na campanha e2e não pode estar vazio"
+    ).toBeGreaterThan(0);
 
     await loginComSenha(page, MENTOR_EMAIL, SENHA);
     const res = await page.goto(`/campanha/anistia/${DUPLA_ID}`);
     expect(res, "navegação sem resposta").not.toBeNull();
-    // 404 honesto quando a campanha lida pela rota não está ativa ou a
-    // prévia não tem números elegíveis pra esta dupla
-    if (aceitar404(res, "/campanha/anistia")) return;
-    expect(
-      res!.status(),
-      "GET /campanha/anistia não pode ser erro 5xx"
-    ).toBeLessThan(500);
+    expect(res!.status(), "GET /campanha/anistia não pode 404 nem 5xx").toBeLessThan(400);
 
     await expect(
       page.locator('[data-campanha-wizard="regularizacao"]')

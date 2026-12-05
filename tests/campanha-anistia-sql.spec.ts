@@ -4,8 +4,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  adquirirLockCampanhas,
   assertSchemaCampanha,
   bancoSql,
+  campanhasAtivasIds,
   chamar,
   chamarTabela,
   comJwtNaConexao,
@@ -203,14 +205,43 @@ async function bootstrapEntregaElegivel(sql: Sql, coord: Ator, id: string): Prom
 describeSql(`campanha 031 SQL em Postgres efêmero (${motivoSkip})`, () => {
   const sql = bancoSql();
   let coord: Ator;
+  let lockCampanhas: Awaited<ReturnType<typeof adquirirLockCampanhas>>;
+  let ativasAnteriores: string[] = [];
 
   beforeAll(async () => {
+    // posse exclusiva da vaga de campanha ativa (constraint global):
+    // o lock de sessão no Postgres atravessa workers e processos
+    lockCampanhas = await adquirirLockCampanhas();
     await assertSchemaCampanha(sql);
     coord = await criarCoordenacao(sql);
-  }, 30_000);
+    ativasAnteriores = await campanhasAtivasIds(sql);
+    // com o lock em mãos a vaga é nossa: campanhas estrangeiras ativas saem
+    // agora e voltam no afterAll — a constraint é global e qualquer ativação
+    // daqui em diante colidiria com elas
+    for (const anterior of ativasAnteriores) {
+      await sql`update public.campanhas set ativa = false where id = ${anterior}`;
+    }
+  }, 60_000);
 
   afterAll(async () => {
-    await fecharBanco();
+    // sobras da execução saem da vaga e campanhas estrangeiras que estavam
+    // ativas antes são restauradas — nada fora do namespace é perdido
+    try {
+      const ativas = await campanhasAtivasIds(sql);
+      for (const c of ativas) {
+        if (c.startsWith("t031-") && c.endsWith(execucao)) {
+          await sql`update public.campanhas set ativa = false where id = ${c}`;
+        }
+      }
+      for (const anterior of ativasAnteriores) {
+        const propria = anterior.startsWith("t031-") && anterior.endsWith(execucao);
+        if (propria) continue;
+        await sql`update public.campanhas set ativa = true where id = ${anterior} and ativa = false`;
+      }
+    } finally {
+      await lockCampanhas?.liberar();
+      await fecharBanco();
+    }
   });
 
   it("D37.1/D37.2 bootstrap auditado por RPCs, ativação exige D0 e kill switch preserva fatos", async () => {

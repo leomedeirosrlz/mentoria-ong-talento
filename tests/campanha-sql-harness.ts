@@ -212,6 +212,40 @@ export async function conexaoIndependente(): Promise<{ sql: Sql; close: () => Pr
   return { sql: conn, close: () => conn.end({ timeout: 2 }) };
 }
 
+// Lock server-wide das provas SQL da campanha: pg_advisory_lock de sessão em
+// conexão dedicada atravessa workers e processos porque vive no Postgres do
+// efêmero. Toda spec que ativa campanha passa por aqui — a constraint
+// campanhas_uma_ativa_uk é global, então a posse da vaga precisa ser exclusiva
+// por construção, não por disciplina de quem chama o runner. Se o processo
+// morrer, o fechamento da conexão devolve o lock sozinho.
+const CHAVE_LOCK_CAMPANHAS = 731031;
+
+export type LockCampanhas = { liberar: () => Promise<void> };
+
+export async function adquirirLockCampanhas(): Promise<LockCampanhas> {
+  const conn = postgres(urlBancoEfemero().toString(), { max: 1, prepare: false });
+  await conn`select pg_advisory_lock(${CHAVE_LOCK_CAMPANHAS})`;
+  let solto = false;
+  return {
+    liberar: async () => {
+      if (solto) return;
+      solto = true;
+      try {
+        await conn`select pg_advisory_unlock(${CHAVE_LOCK_CAMPANHAS})`;
+      } finally {
+        await conn.end({ timeout: 2 });
+      }
+    },
+  };
+}
+
+export async function campanhasAtivasIds(sql: Sql): Promise<string[]> {
+  const rows = await sql<{ id: string }[]>`
+    select id from public.campanhas where ativa
+  `;
+  return rows.map((r) => r.id);
+}
+
 export async function comJwtNaConexao<T>(
   sql: Sql,
   ator: Ator,

@@ -6,8 +6,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  adquirirLockCampanhas,
   assertSchemaCampanha,
   bancoSql,
+  campanhasAtivasIds,
   chamar,
   chamarTabela,
   comoPapel,
@@ -111,23 +113,35 @@ async function criarDuplaDpp(sql: Sql, prefixo: string): Promise<DuplaFixture> {
 describeSql(`campanha 031 contestação SQL em Postgres efêmero (${motivoSkip})`, () => {
   const sql = bancoSql();
   let coord: Ator;
+  let lockCampanhas: Awaited<ReturnType<typeof adquirirLockCampanhas>>;
+  let ativasAnteriores: string[] = [];
 
   beforeAll(async () => {
+    // posse exclusiva da vaga de campanha ativa: atravessa workers e
+    // processos porque o lock vive no Postgres do efêmero
+    lockCampanhas = await adquirirLockCampanhas();
     await assertSchemaCampanha(sql);
     coord = await criarCoordenacao(sql);
-  }, 30_000);
+    ativasAnteriores = await campanhasAtivasIds(sql);
+  }, 60_000);
 
   afterAll(async () => {
-    // rede de segurança: campanha ativa deixada para trás derruba os outros
-    // specs SQL do mesmo efêmero (campanhas_uma_ativa_uk é global)
+    // isolamento por construção: sobras da própria execução saem da vaga e
+    // campanhas estrangeiras que estavam ativas antes voltam ao estado anterior
     try {
-      const ativas = await sql<{ id: string }[]>`
-        select id from public.campanhas where ativa and id like ${`t031-%-${execucao}`}
-      `;
+      const ativas = await campanhasAtivasIds(sql);
       for (const c of ativas) {
-        await sql`update public.campanhas set ativa = false where id = ${c.id}`;
+        if (c.startsWith("t031-") && c.endsWith(execucao)) {
+          await sql`update public.campanhas set ativa = false where id = ${c}`;
+        }
+      }
+      for (const anterior of ativasAnteriores) {
+        const propria = anterior.startsWith("t031-") && anterior.endsWith(execucao);
+        if (propria) continue;
+        await sql`update public.campanhas set ativa = true where id = ${anterior} and ativa = false`;
       }
     } finally {
+      await lockCampanhas?.liberar();
       await fecharBanco();
     }
   });
@@ -170,7 +184,9 @@ describeSql(`campanha 031 contestação SQL em Postgres efêmero (${motivoSkip})
         {
           participantes: [
             { profile_id: dupA.mentor_id, trilha: "mentor_com_dupla", estoque: [{ dupla_id: dupA.dupla_id, numeros: NUMEROS }] },
+            { profile_id: dupA.jovem_id, trilha: "jovem", estoque: [{ dupla_id: dupA.dupla_id, numeros: NUMEROS }] },
             { profile_id: dupB.mentor_id, trilha: "mentor_com_dupla", estoque: [{ dupla_id: dupB.dupla_id, numeros: NUMEROS }] },
+            { profile_id: dupB.jovem_id, trilha: "jovem", estoque: [{ dupla_id: dupB.dupla_id, numeros: NUMEROS }] },
           ],
         },
       ]);
@@ -226,6 +242,8 @@ describeSql(`campanha 031 contestação SQL em Postgres efêmero (${motivoSkip})
     // a âncora abriu para os dois mentores no registro
     expect((await participante(dupA.mentor_id)).kit_completo_pendente_desde).not.toBeNull();
     expect((await participante(dupB.mentor_id)).kit_completo_pendente_desde).not.toBeNull();
+    expect((await participante(dupA.jovem_id)).kit_completo_pendente_desde).not.toBeNull();
+    expect((await participante(dupB.jovem_id)).kit_completo_pendente_desde).not.toBeNull();
 
     // (3) papel negado: mentor comum não contesta — só coordenação
     await expect(
@@ -267,6 +285,22 @@ describeSql(`campanha 031 contestação SQL em Postgres efêmero (${motivoSkip})
       select anulada_em::text from public.campanha_anistias where id = ${anistiaA}
     `;
     expect(anistA?.anulada_em).toBeNull();
+
+    // A2: o mesmo ciclo vale para o participante jovem — a regularização viva
+    // da dupla sustenta a contestação dele e o carimbo é independente por pessoa
+    await comoPapel(sql, coord, "authenticated", async (tx) => {
+      await chamar(tx, "campanha_kit_contestar", [id, dupA.jovem_id, "resumo do jovem diverge do cru"]);
+    });
+    const contJovem = await participante(dupA.jovem_id);
+    expect(contJovem.kit_completo_contestado_em).not.toBeNull();
+    expect(contJovem.kit_completo_contestacao_desfecho).toBeNull();
+    await comoPapel(sql, coord, "authenticated", async (tx) => {
+      await chamar(tx, "campanha_kit_contestacao_rejeitar", [id, dupA.jovem_id, "cru confirma o resumo do jovem"]);
+    });
+    const contJovem2 = await participante(dupA.jovem_id);
+    expect(contJovem2.kit_completo_contestacao_desfecho).toBe("rejeitada");
+    expect(contJovem2.kit_completo_pendente_desde).toBe(contJovem.kit_completo_pendente_desde);
+    expect(contJovem2.kit_completo_contestado_motivo).toBe("resumo do jovem diverge do cru");
 
     // overlay da dupla B inclui os números antes da anulação
     const [cobAntes] = await coberturaDe(dupB.dupla_id);
