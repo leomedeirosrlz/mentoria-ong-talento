@@ -21,6 +21,8 @@ export default defineConfig({
       // a prova SQL da campanha é permanente, mas opt-in por env/migration;
       // fora disso ela coleta e skipa sem abrir conexão com Postgres
       "tests/campanha-anistia-sql.spec.ts",
+      "tests/campanha-rematch-telemetria-sql.spec.ts",
+      "tests/campanha-contestacao-sql.spec.ts",
     ],
   },
 });
