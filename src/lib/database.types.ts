@@ -430,6 +430,1077 @@ export type Database = {
           },
         ]
       }
+      campanha_anistias: {
+        Row: {
+          anulada_em: string | null
+          anulada_motivo: string | null
+          anulada_por: string | null
+          campanha_id: string
+          combinado: string | null
+          criado_em: string
+          criado_por: string
+          declarados_estimativa: boolean
+          dupla_id: string
+          encontros_declarados: number
+          id: string
+          numeros: number[]
+          participante_id: string
+          resumo: string | null
+          texto_purgado_em: string | null
+        }
+        Insert: {
+          anulada_em?: string | null
+          anulada_motivo?: string | null
+          anulada_por?: string | null
+          campanha_id: string
+          combinado?: string | null
+          criado_em?: string
+          criado_por: string
+          declarados_estimativa: boolean
+          dupla_id: string
+          encontros_declarados: number
+          id?: string
+          numeros: number[]
+          participante_id: string
+          resumo?: string | null
+          texto_purgado_em?: string | null
+        }
+        Update: {
+          anulada_em?: string | null
+          anulada_motivo?: string | null
+          anulada_por?: string | null
+          campanha_id?: string
+          combinado?: string | null
+          criado_em?: string
+          criado_por?: string
+          declarados_estimativa?: boolean
+          dupla_id?: string
+          encontros_declarados?: number
+          id?: string
+          numeros?: number[]
+          participante_id?: string
+          resumo?: string | null
+          texto_purgado_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_config_eventos: {
+        Row: {
+          ator_canal: string
+          campanha_id: string
+          criado_em: string
+          criado_por: string | null
+          id: number
+          motivo: string | null
+          payload: Json
+          tipo: string
+        }
+        Insert: {
+          ator_canal: string
+          campanha_id: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: never
+          motivo?: string | null
+          payload?: Json
+          tipo: string
+        }
+        Update: {
+          ator_canal?: string
+          campanha_id?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: never
+          motivo?: string | null
+          payload?: Json
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_config_eventos_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_entrega_eventos: {
+        Row: {
+          campanha_id: string
+          criado_em: string
+          criado_por: string | null
+          id: number
+          kit: string | null
+          obs: string | null
+          profile_id: string
+          status: string | null
+          tipo: string
+        }
+        Insert: {
+          campanha_id: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: never
+          kit?: string | null
+          obs?: string | null
+          profile_id: string
+          status?: string | null
+          tipo: string
+        }
+        Update: {
+          campanha_id?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: never
+          kit?: string | null
+          obs?: string | null
+          profile_id?: string
+          status?: string | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_entrega_eventos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_entregas"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_entregas_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_entregas: {
+        Row: {
+          atualizado_em: string
+          campanha_id: string
+          entregue_em: string | null
+          entregue_por: string | null
+          kit_consumido_em: string | null
+          kit_entregue: string | null
+          obs: string | null
+          profile_id: string
+          rebaixado_motivo: string | null
+          rebaixado_para_padrao_em: string | null
+          status: string
+        }
+        Insert: {
+          atualizado_em?: string
+          campanha_id: string
+          entregue_em?: string | null
+          entregue_por?: string | null
+          kit_consumido_em?: string | null
+          kit_entregue?: string | null
+          obs?: string | null
+          profile_id: string
+          rebaixado_motivo?: string | null
+          rebaixado_para_padrao_em?: string | null
+          status?: string
+        }
+        Update: {
+          atualizado_em?: string
+          campanha_id?: string
+          entregue_em?: string | null
+          entregue_por?: string | null
+          kit_consumido_em?: string | null
+          kit_entregue?: string | null
+          obs?: string | null
+          profile_id?: string
+          rebaixado_motivo?: string | null
+          rebaixado_para_padrao_em?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_entregas_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_estoque: {
+        Row: {
+          campanha_id: string
+          criado_em: string
+          dupla_id: string
+          numero: number
+          profile_id: string
+        }
+        Insert: {
+          campanha_id: string
+          criado_em?: string
+          dupla_id: string
+          numero: number
+          profile_id: string
+        }
+        Update: {
+          campanha_id?: string
+          criado_em?: string
+          dupla_id?: string
+          numero?: number
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_estoque_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_estoque_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_estoque_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_estoque_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_estoque_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_kits_estoque: {
+        Row: {
+          campanha_id: string
+          quantidade_inicial: number
+        }
+        Insert: {
+          campanha_id: string
+          quantidade_inicial: number
+        }
+        Update: {
+          campanha_id?: string
+          quantidade_inicial?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_kits_estoque_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: true
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_participantes: {
+        Row: {
+          campanha_id: string
+          excecao_motivo: string | null
+          excecao_por: string | null
+          kit_completo_contestacao_desfecho: string | null
+          kit_completo_contestacao_desfecho_em: string | null
+          kit_completo_contestacao_desfecho_motivo: string | null
+          kit_completo_contestacao_desfecho_por: string | null
+          kit_completo_contestado_em: string | null
+          kit_completo_contestado_motivo: string | null
+          kit_completo_contestado_por: string | null
+          kit_completo_em: string | null
+          kit_completo_pendente_desde: string | null
+          kit_completo_via: string | null
+          kit_padrao_em: string | null
+          profile_id: string
+          s0: number
+          trilha: string
+        }
+        Insert: {
+          campanha_id: string
+          excecao_motivo?: string | null
+          excecao_por?: string | null
+          kit_completo_contestacao_desfecho?: string | null
+          kit_completo_contestacao_desfecho_em?: string | null
+          kit_completo_contestacao_desfecho_motivo?: string | null
+          kit_completo_contestacao_desfecho_por?: string | null
+          kit_completo_contestado_em?: string | null
+          kit_completo_contestado_motivo?: string | null
+          kit_completo_contestado_por?: string | null
+          kit_completo_em?: string | null
+          kit_completo_pendente_desde?: string | null
+          kit_completo_via?: string | null
+          kit_padrao_em?: string | null
+          profile_id: string
+          s0?: number
+          trilha: string
+        }
+        Update: {
+          campanha_id?: string
+          excecao_motivo?: string | null
+          excecao_por?: string | null
+          kit_completo_contestacao_desfecho?: string | null
+          kit_completo_contestacao_desfecho_em?: string | null
+          kit_completo_contestacao_desfecho_motivo?: string | null
+          kit_completo_contestacao_desfecho_por?: string | null
+          kit_completo_contestado_em?: string | null
+          kit_completo_contestado_motivo?: string | null
+          kit_completo_contestado_por?: string | null
+          kit_completo_em?: string | null
+          kit_completo_pendente_desde?: string | null
+          kit_completo_via?: string | null
+          kit_padrao_em?: string | null
+          profile_id?: string
+          s0?: number
+          trilha?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_participantes_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_pontos: {
+        Row: {
+          campanha_id: string
+          chave: string
+          criado_em: string
+          id: number
+          origem: string
+          pontos: number
+          profile_id: string
+        }
+        Insert: {
+          campanha_id: string
+          chave: string
+          criado_em?: string
+          id?: never
+          origem: string
+          pontos: number
+          profile_id: string
+        }
+        Update: {
+          campanha_id?: string
+          chave?: string
+          criado_em?: string
+          id?: never
+          origem?: string
+          pontos?: number
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_pontos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_pontos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_pontos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+        ]
+      }
+      campanha_rematch_coberturas: {
+        Row: {
+          aprovado_em: string
+          aprovado_por: string
+          dupla_id: string
+          id: string
+          motivo: string
+          numero: number
+          origem_anistia_id: string
+          revogado_em: string | null
+          revogado_motivo: string | null
+          revogado_por: string | null
+        }
+        Insert: {
+          aprovado_em?: string
+          aprovado_por: string
+          dupla_id: string
+          id?: string
+          motivo: string
+          numero: number
+          origem_anistia_id: string
+          revogado_em?: string | null
+          revogado_motivo?: string | null
+          revogado_por?: string | null
+        }
+        Update: {
+          aprovado_em?: string
+          aprovado_por?: string
+          dupla_id?: string
+          id?: string
+          motivo?: string
+          numero?: number
+          origem_anistia_id?: string
+          revogado_em?: string | null
+          revogado_motivo?: string | null
+          revogado_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_origem_anistia_id_fkey"
+            columns: ["origem_anistia_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_anistias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_origem_anistia_id_fkey"
+            columns: ["origem_anistia_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_anistias_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_origem_anistia_id_fkey"
+            columns: ["origem_anistia_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_anistias_participante"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanhas: {
+        Row: {
+          ativa: boolean
+          d0_em: string | null
+          entrega_liberada_em: string | null
+          fim: string
+          id: string
+          inicio: string
+          regra_versao: string
+          superficies: Json
+          ultima_consolidacao_em: string | null
+        }
+        Insert: {
+          ativa?: boolean
+          d0_em?: string | null
+          entrega_liberada_em?: string | null
+          fim: string
+          id: string
+          inicio: string
+          regra_versao: string
+          superficies?: Json
+          ultima_consolidacao_em?: string | null
+        }
+        Update: {
+          ativa?: boolean
+          d0_em?: string | null
+          entrega_liberada_em?: string | null
+          fim?: string
+          id?: string
+          inicio?: string
+          regra_versao?: string
+          superficies?: Json
+          ultima_consolidacao_em?: string | null
+        }
+        Relationships: []
+      }
       chamado_anexos: {
         Row: {
           chamado_id: string
@@ -7467,6 +8538,944 @@ export type Database = {
       }
     }
     Views: {
+      campanha_anistias_coordenacao: {
+        Row: {
+          anulada_em: string | null
+          anulada_motivo: string | null
+          anulada_por: string | null
+          campanha_id: string | null
+          combinado: string | null
+          criado_em: string | null
+          criado_por: string | null
+          declarados_estimativa: boolean | null
+          dupla_id: string | null
+          encontros_declarados: number | null
+          id: string | null
+          numeros: number[] | null
+          participante_id: string | null
+          resumo: string | null
+          texto_purgado_em: string | null
+        }
+        Insert: {
+          anulada_em?: string | null
+          anulada_motivo?: string | null
+          anulada_por?: string | null
+          campanha_id?: string | null
+          combinado?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          declarados_estimativa?: boolean | null
+          dupla_id?: string | null
+          encontros_declarados?: number | null
+          id?: string | null
+          numeros?: number[] | null
+          participante_id?: string | null
+          resumo?: string | null
+          texto_purgado_em?: string | null
+        }
+        Update: {
+          anulada_em?: string | null
+          anulada_motivo?: string | null
+          anulada_por?: string | null
+          campanha_id?: string | null
+          combinado?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          declarados_estimativa?: boolean | null
+          dupla_id?: string | null
+          encontros_declarados?: number | null
+          id?: string | null
+          numeros?: number[] | null
+          participante_id?: string | null
+          resumo?: string | null
+          texto_purgado_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_anulada_por_fkey"
+            columns: ["anulada_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_anistias_participante: {
+        Row: {
+          anulada: boolean | null
+          campanha_id: string | null
+          combinado: string | null
+          criado_em: string | null
+          declarados_estimativa: boolean | null
+          dupla_id: string | null
+          encontros_declarados: number | null
+          id: string | null
+          numeros: number[] | null
+          participante_id: string | null
+          resumo: string | null
+          texto_purgado_em: string | null
+        }
+        Insert: {
+          anulada?: never
+          campanha_id?: string | null
+          combinado?: string | null
+          criado_em?: string | null
+          declarados_estimativa?: boolean | null
+          dupla_id?: string | null
+          encontros_declarados?: number | null
+          id?: string | null
+          numeros?: number[] | null
+          participante_id?: string | null
+          resumo?: string | null
+          texto_purgado_em?: string | null
+        }
+        Update: {
+          anulada?: never
+          campanha_id?: string | null
+          combinado?: string | null
+          criado_em?: string | null
+          declarados_estimativa?: boolean | null
+          dupla_id?: string | null
+          encontros_declarados?: number | null
+          id?: string | null
+          numeros?: number[] | null
+          participante_id?: string | null
+          resumo?: string | null
+          texto_purgado_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_participante_id_fkey"
+            columns: ["campanha_id", "participante_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_participante_id_fkey"
+            columns: ["participante_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_config_eventos_coordenacao: {
+        Row: {
+          ator_canal: string | null
+          campanha_id: string | null
+          criado_em: string | null
+          criado_por: string | null
+          id: number | null
+          motivo: string | null
+          payload: Json | null
+          tipo: string | null
+        }
+        Insert: {
+          ator_canal?: string | null
+          campanha_id?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          id?: number | null
+          motivo?: string | null
+          payload?: Json | null
+          tipo?: string | null
+        }
+        Update: {
+          ator_canal?: string | null
+          campanha_id?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          id?: number | null
+          motivo?: string | null
+          payload?: Json | null
+          tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_config_eventos_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_config_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_entrega_eventos_coordenacao: {
+        Row: {
+          campanha_id: string | null
+          criado_em: string | null
+          criado_por: string | null
+          id: number | null
+          kit: string | null
+          obs: string | null
+          profile_id: string | null
+          status: string | null
+          tipo: string | null
+        }
+        Insert: {
+          campanha_id?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          id?: number | null
+          kit?: string | null
+          obs?: string | null
+          profile_id?: string | null
+          status?: string | null
+          tipo?: string | null
+        }
+        Update: {
+          campanha_id?: string | null
+          criado_em?: string | null
+          criado_por?: string | null
+          id?: number | null
+          kit?: string | null
+          obs?: string | null
+          profile_id?: string | null
+          status?: string | null
+          tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_entrega_eventos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_entregas"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_entregas_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entrega_eventos_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_entregas_coordenacao: {
+        Row: {
+          atualizado_em: string | null
+          campanha_id: string | null
+          entregue_em: string | null
+          entregue_por: string | null
+          kit_consumido_em: string | null
+          kit_entregue: string | null
+          obs: string | null
+          profile_id: string | null
+          rebaixado_motivo: string | null
+          rebaixado_para_padrao_em: string | null
+          status: string | null
+        }
+        Insert: {
+          atualizado_em?: string | null
+          campanha_id?: string | null
+          entregue_em?: string | null
+          entregue_por?: string | null
+          kit_consumido_em?: string | null
+          kit_entregue?: string | null
+          obs?: string | null
+          profile_id?: string | null
+          rebaixado_motivo?: string | null
+          rebaixado_para_padrao_em?: string | null
+          status?: string | null
+        }
+        Update: {
+          atualizado_em?: string | null
+          campanha_id?: string | null
+          entregue_em?: string | null
+          entregue_por?: string | null
+          kit_consumido_em?: string | null
+          kit_entregue?: string | null
+          obs?: string | null
+          profile_id?: string | null
+          rebaixado_motivo?: string | null
+          rebaixado_para_padrao_em?: string | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_entregas_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "campanha_painel_coordenacao"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "campanha_participante_proprio"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_campanha_id_profile_id_fkey"
+            columns: ["campanha_id", "profile_id"]
+            isOneToOne: true
+            referencedRelation: "campanha_participantes"
+            referencedColumns: ["campanha_id", "profile_id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_entregas_entregue_por_fkey"
+            columns: ["entregue_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_painel_coordenacao: {
+        Row: {
+          campanha_id: string | null
+          excecao_motivo: string | null
+          excecao_por: string | null
+          kit_completo_contestacao_desfecho: string | null
+          kit_completo_contestacao_desfecho_em: string | null
+          kit_completo_contestacao_desfecho_motivo: string | null
+          kit_completo_contestacao_desfecho_por: string | null
+          kit_completo_contestado_em: string | null
+          kit_completo_contestado_motivo: string | null
+          kit_completo_contestado_por: string | null
+          kit_completo_em: string | null
+          kit_completo_pendente_desde: string | null
+          kit_completo_via: string | null
+          kit_padrao_em: string | null
+          profile_id: string | null
+          s0: number | null
+          trilha: string | null
+        }
+        Insert: {
+          campanha_id?: string | null
+          excecao_motivo?: string | null
+          excecao_por?: string | null
+          kit_completo_contestacao_desfecho?: string | null
+          kit_completo_contestacao_desfecho_em?: string | null
+          kit_completo_contestacao_desfecho_motivo?: string | null
+          kit_completo_contestacao_desfecho_por?: string | null
+          kit_completo_contestado_em?: string | null
+          kit_completo_contestado_motivo?: string | null
+          kit_completo_contestado_por?: string | null
+          kit_completo_em?: string | null
+          kit_completo_pendente_desde?: string | null
+          kit_completo_via?: string | null
+          kit_padrao_em?: string | null
+          profile_id?: string | null
+          s0?: number | null
+          trilha?: string | null
+        }
+        Update: {
+          campanha_id?: string | null
+          excecao_motivo?: string | null
+          excecao_por?: string | null
+          kit_completo_contestacao_desfecho?: string | null
+          kit_completo_contestacao_desfecho_em?: string | null
+          kit_completo_contestacao_desfecho_motivo?: string | null
+          kit_completo_contestacao_desfecho_por?: string | null
+          kit_completo_contestado_em?: string | null
+          kit_completo_contestado_motivo?: string | null
+          kit_completo_contestado_por?: string | null
+          kit_completo_em?: string | null
+          kit_completo_pendente_desde?: string | null
+          kit_completo_via?: string | null
+          kit_padrao_em?: string | null
+          profile_id?: string | null
+          s0?: number | null
+          trilha?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_participantes_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_excecao_por_fkey"
+            columns: ["excecao_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestacao_desfecho_p_fkey"
+            columns: ["kit_completo_contestacao_desfecho_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_kit_completo_contestado_por_fkey"
+            columns: ["kit_completo_contestado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campanha_participante_proprio: {
+        Row: {
+          campanha_id: string | null
+          em_revisao: boolean | null
+          entrega_kit: string | null
+          entrega_status: string | null
+          entregue_em: string | null
+          kit_completo_em: string | null
+          kit_completo_pendente_desde: string | null
+          kit_completo_via: string | null
+          kit_padrao_em: string | null
+          profile_id: string | null
+          s0: number | null
+          trilha: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_participantes_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_participantes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chamados_contexto: {
         Row: {
           atribuido_nome: string | null
@@ -8323,6 +10332,43 @@ export type Database = {
       }
     }
     Functions: {
+      __plpgsql_show_dependency_tb:
+        | {
+            Args: {
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              funcoid: unknown
+              relid?: unknown
+            }
+            Returns: {
+              name: string
+              oid: unknown
+              params: string
+              schema: string
+              type: string
+            }[]
+          }
+        | {
+            Args: {
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              name: string
+              relid?: unknown
+            }
+            Returns: {
+              name: string
+              oid: unknown
+              params: string
+              schema: string
+              type: string
+            }[]
+          }
       abrir_chamado: {
         Args: {
           p_assunto: string
@@ -8421,6 +10467,23 @@ export type Database = {
         }
         Returns: Json
       }
+      anistia_cobertura:
+        | {
+            Args: { p_dupla: string }
+            Returns: {
+              d0_em: string
+              numeros: number[]
+            }[]
+          }
+        | {
+            Args: { p_duplas: string[] }
+            Returns: {
+              d0_em: string
+              dupla_id: string
+              numeros: number[]
+            }[]
+          }
+      anistia_numeros_cobertos: { Args: { p_dupla: string }; Returns: number[] }
       areas_perfil_ok: { Args: { areas: string[] }; Returns: boolean }
       assinar_com_token: {
         Args: {
@@ -8458,6 +10521,200 @@ export type Database = {
         Returns: Json
       }
       avaliacao_por_token: { Args: { p_token: string }; Returns: Json }
+      campanha_anistia_anular: {
+        Args: { p_campanha: string; p_id: string; p_motivo: string }
+        Returns: undefined
+      }
+      campanha_anistia_calcular_numeros: {
+        Args: { p_campanha: string; p_dupla: string }
+        Returns: number[]
+      }
+      campanha_anistia_previa: {
+        Args: { p_dupla: string }
+        Returns: {
+          numeros: number[]
+          quantidade: number
+          s0: number
+        }[]
+      }
+      campanha_anistia_registrar: {
+        Args: {
+          p_combinado: string
+          p_declarados: number
+          p_declarados_estimativa: boolean
+          p_dupla: string
+          p_resumo: string
+        }
+        Returns: string
+      }
+      campanha_assert_coordenacao: { Args: never; Returns: undefined }
+      campanha_assert_operacional: { Args: never; Returns: string }
+      campanha_assert_service: { Args: never; Returns: undefined }
+      campanha_assert_superficies: {
+        Args: { p_superficies: Json }
+        Returns: undefined
+      }
+      campanha_assert_token_n1: {
+        Args: { p_avaliado_em: string; p_campanha: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_ativar: {
+        Args: { p_campanha: string; p_motivo: string }
+        Returns: undefined
+      }
+      campanha_configurar: {
+        Args: {
+          p_fim: string
+          p_id: string
+          p_inicio: string
+          p_motivo?: string
+          p_regra_versao: string
+          p_superficies?: Json
+        }
+        Returns: undefined
+      }
+      campanha_consolidacao_registrar: {
+        Args: { p_avaliado_em: string; p_campanha: string }
+        Returns: undefined
+      }
+      campanha_d0_congelar: {
+        Args: { p_campanha: string; p_snapshot: Json }
+        Returns: undefined
+      }
+      campanha_desativar: {
+        Args: { p_campanha: string; p_motivo: string }
+        Returns: undefined
+      }
+      campanha_duplas_afetadas: {
+        Args: { p_profile: string }
+        Returns: string[]
+      }
+      campanha_entrega_ajuste_encerrar: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_entrega_ajuste_registrar: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_entrega_desbloquear: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_entrega_liberar: {
+        Args: { p_campanha: string }
+        Returns: undefined
+      }
+      campanha_entrega_previa_separacao: {
+        Args: { p_campanha: string }
+        Returns: {
+          kit_previsto: string
+          profile_id: string
+        }[]
+      }
+      campanha_entrega_rebaixamento_reverter: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_entrega_rebaixar: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_entrega_registrar: {
+        Args: { p_campanha: string; p_obs?: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_excecao_conceder: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_kit_contestacao_rejeitar: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_kit_contestar: {
+        Args: { p_campanha: string; p_motivo: string; p_profile: string }
+        Returns: undefined
+      }
+      campanha_kit_padrao_travar: {
+        Args: { p_avaliado_em: string; p_campanha: string; p_profile: string }
+        Returns: boolean
+      }
+      campanha_kit_travar_regra: {
+        Args: { p_avaliado_em: string; p_campanha: string; p_profile: string }
+        Returns: boolean
+      }
+      campanha_kits_estoque_definir: {
+        Args: { p_campanha: string; p_motivo?: string; p_quantidade: number }
+        Returns: undefined
+      }
+      campanha_numeros_realizados: {
+        Args: { p_dupla: string }
+        Returns: number[]
+      }
+      campanha_participante_tem_regularizacao_viva: {
+        Args: { p_campanha: string; p_profile: string }
+        Returns: boolean
+      }
+      campanha_ponto_creditar: {
+        Args: {
+          p_campanha: string
+          p_chave: string
+          p_fato_em: string
+          p_origem: string
+          p_pontos: number
+          p_profile: string
+        }
+        Returns: boolean
+      }
+      campanha_pontos_creditar_lote: {
+        Args: { p_campanha: string; p_itens: Json }
+        Returns: number
+      }
+      campanha_produto_evento_server: {
+        Args: {
+          p_acao: string
+          p_fato_em: string
+          p_meta: Json
+          p_profile: string
+          p_superficie: string
+        }
+        Returns: boolean
+      }
+      campanha_rematch_campanha_efeito: {
+        Args: { p_dupla: string }
+        Returns: string
+      }
+      campanha_rematch_cobertura_aprovar: {
+        Args: {
+          p_dupla: string
+          p_motivo: string
+          p_numeros: number[]
+          p_origem_anistia: string
+        }
+        Returns: undefined
+      }
+      campanha_rematch_cobertura_revogar: {
+        Args: { p_cobertura: string; p_motivo: string }
+        Returns: undefined
+      }
+      campanha_rematch_cobertura_revogar_interno: {
+        Args: { p_actor: string; p_id: string; p_motivo: string }
+        Returns: undefined
+      }
+      campanha_rematch_numeros_kit: {
+        Args: { p_campanha: string; p_dupla: string; p_profile: string }
+        Returns: number[]
+      }
+      campanha_resolver_envio: { Args: never; Returns: string }
+      campanha_resolver_operacional: {
+        Args: { p_campanha: string }
+        Returns: string
+      }
+      campanha_superficies_definir: {
+        Args: { p_campanha: string; p_motivo: string; p_superficies: Json }
+        Returns: undefined
+      }
       cancelar_solicitacao: { Args: { p_id: string }; Returns: undefined }
       chamado_do_registro: { Args: { p_registro_id: string }; Returns: Json }
       chamado_evento: {
@@ -8943,6 +11200,276 @@ export type Database = {
         }
         Returns: Json
       }
+      plpgsql_check_function:
+        | {
+            Args: {
+              all_warnings?: boolean
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              compatibility_warnings?: boolean
+              constant_tracing?: boolean
+              extra_warnings?: boolean
+              fatal_errors?: boolean
+              format?: string
+              funcoid: unknown
+              incomment_options_usage_warning?: boolean
+              newtable?: unknown
+              oldtable?: unknown
+              other_warnings?: boolean
+              performance_warnings?: boolean
+              relid?: unknown
+              security_warnings?: boolean
+              use_incomment_options?: boolean
+              without_warnings?: boolean
+            }
+            Returns: string[]
+          }
+        | {
+            Args: {
+              all_warnings?: boolean
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              compatibility_warnings?: boolean
+              constant_tracing?: boolean
+              extra_warnings?: boolean
+              fatal_errors?: boolean
+              format?: string
+              incomment_options_usage_warning?: boolean
+              name: string
+              newtable?: unknown
+              oldtable?: unknown
+              other_warnings?: boolean
+              performance_warnings?: boolean
+              relid?: unknown
+              security_warnings?: boolean
+              use_incomment_options?: boolean
+              without_warnings?: boolean
+            }
+            Returns: string[]
+          }
+      plpgsql_check_function_tb:
+        | {
+            Args: {
+              all_warnings?: boolean
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              compatibility_warnings?: boolean
+              constant_tracing?: boolean
+              extra_warnings?: boolean
+              fatal_errors?: boolean
+              funcoid: unknown
+              incomment_options_usage_warning?: boolean
+              newtable?: unknown
+              oldtable?: unknown
+              other_warnings?: boolean
+              performance_warnings?: boolean
+              relid?: unknown
+              security_warnings?: boolean
+              use_incomment_options?: boolean
+              without_warnings?: boolean
+            }
+            Returns: {
+              context: string
+              detail: string
+              functionid: unknown
+              hint: string
+              level: string
+              lineno: number
+              message: string
+              position: number
+              query: string
+              sqlstate: string
+              statement: string
+            }[]
+          }
+        | {
+            Args: {
+              all_warnings?: boolean
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              compatibility_warnings?: boolean
+              constant_tracing?: boolean
+              extra_warnings?: boolean
+              fatal_errors?: boolean
+              incomment_options_usage_warning?: boolean
+              name: string
+              newtable?: unknown
+              oldtable?: unknown
+              other_warnings?: boolean
+              performance_warnings?: boolean
+              relid?: unknown
+              security_warnings?: boolean
+              use_incomment_options?: boolean
+              without_warnings?: boolean
+            }
+            Returns: {
+              context: string
+              detail: string
+              functionid: unknown
+              hint: string
+              level: string
+              lineno: number
+              message: string
+              position: number
+              query: string
+              sqlstate: string
+              statement: string
+            }[]
+          }
+      plpgsql_check_pragma: { Args: { name: string[] }; Returns: number }
+      plpgsql_check_profiler: { Args: { enable?: boolean }; Returns: boolean }
+      plpgsql_check_tracer: {
+        Args: { enable?: boolean; verbosity?: string }
+        Returns: boolean
+      }
+      plpgsql_coverage_branches:
+        | { Args: { funcoid: unknown }; Returns: number }
+        | { Args: { name: string }; Returns: number }
+      plpgsql_coverage_statements:
+        | { Args: { funcoid: unknown }; Returns: number }
+        | { Args: { name: string }; Returns: number }
+      plpgsql_profiler_function_statements_tb:
+        | {
+            Args: { funcoid: unknown }
+            Returns: {
+              avg_time: number
+              block_num: number
+              exec_stmts: number
+              exec_stmts_err: number
+              lineno: number
+              max_time: number
+              parent_note: string
+              parent_stmtid: number
+              processed_rows: number
+              queryid: number
+              stmtid: number
+              stmtname: string
+              total_time: number
+            }[]
+          }
+        | {
+            Args: { name: string }
+            Returns: {
+              avg_time: number
+              block_num: number
+              exec_stmts: number
+              exec_stmts_err: number
+              lineno: number
+              max_time: number
+              parent_note: string
+              parent_stmtid: number
+              processed_rows: number
+              queryid: number
+              stmtid: number
+              stmtname: string
+              total_time: number
+            }[]
+          }
+      plpgsql_profiler_function_tb:
+        | {
+            Args: { funcoid: unknown }
+            Returns: {
+              avg_time: number
+              cmds_on_row: number
+              exec_stmts: number
+              exec_stmts_err: number
+              lineno: number
+              max_time: number[]
+              processed_rows: number[]
+              queryids: number[]
+              source: string
+              stmt_lineno: number
+              total_time: number
+            }[]
+          }
+        | {
+            Args: { name: string }
+            Returns: {
+              avg_time: number
+              cmds_on_row: number
+              exec_stmts: number
+              exec_stmts_err: number
+              lineno: number
+              max_time: number[]
+              processed_rows: number[]
+              queryids: number[]
+              source: string
+              stmt_lineno: number
+              total_time: number
+            }[]
+          }
+      plpgsql_profiler_functions_all: {
+        Args: never
+        Returns: {
+          avg_time: number
+          exec_count: number
+          exec_stmts_err: number
+          funcoid: unknown
+          max_time: number
+          min_time: number
+          stddev_time: number
+          total_time: number
+        }[]
+      }
+      plpgsql_profiler_install_fake_queryid_hook: {
+        Args: never
+        Returns: undefined
+      }
+      plpgsql_profiler_remove_fake_queryid_hook: {
+        Args: never
+        Returns: undefined
+      }
+      plpgsql_profiler_reset: { Args: { funcoid: unknown }; Returns: undefined }
+      plpgsql_profiler_reset_all: { Args: never; Returns: undefined }
+      plpgsql_show_dependency_tb:
+        | {
+            Args: {
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              fnname: string
+              relid?: unknown
+            }
+            Returns: {
+              name: string
+              oid: unknown
+              params: string
+              schema: string
+              type: string
+            }[]
+          }
+        | {
+            Args: {
+              anycompatiblerangetype?: unknown
+              anycompatibletype?: unknown
+              anyelememttype?: unknown
+              anyenumtype?: unknown
+              anyrangetype?: unknown
+              funcoid: unknown
+              relid?: unknown
+            }
+            Returns: {
+              name: string
+              oid: unknown
+              params: string
+              schema: string
+              type: string
+            }[]
+          }
       pode_roteiro_plano: { Args: { p_plano: string }; Returns: boolean }
       postar_devolutiva: {
         Args: { p_dupla_id: string; p_texto: string }
