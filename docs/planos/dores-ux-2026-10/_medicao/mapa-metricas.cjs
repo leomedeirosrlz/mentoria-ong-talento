@@ -1,5 +1,8 @@
 // Mapeamento read-only: screenshots + métricas de DOM por papel e viewport.
 // Não clica em nada que grave dados; só navega e lê.
+/* eslint-disable @typescript-eslint/no-require-imports -- script .cjs rodado
+   direto com `node`; o createRequire ancora a resolução do playwright no
+   package.json da raiz, então require é o caminho correto aqui. */
 const { createRequire } = require("module");
 const fs = require("fs");
 const OUT = process.env.OUT || "/tmp/realiza-mapa"; // uso: OUT=<pasta> node mapa-metricas.cjs (app em :3100)
