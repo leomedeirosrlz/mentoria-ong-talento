@@ -68,7 +68,24 @@ As cinco RPCs acima usam helper interno `campanha_assert_operacional()`:
 
 `session_user` é usado porque, dentro de `security definer`, `current_user` vira o owner da função. Grants: `anon=false`, `authenticated=true`, `service_role=true`, sempre com autorização fina no corpo.
 
-## 2. `campanha_anistia_registrar`
+## 2. Prévia e registro de regularização
+
+### `campanha_anistia_previa`
+
+```text
+campanha_anistia_previa(p_dupla uuid)
+returns table(numeros smallint[], quantidade integer, s0 integer)
+```
+
+**Quem chama:** mentor DPP da própria dupla ou coordenação.
+
+**Valida:** usuário autenticado e autorização fina dentro da função; a campanha é resolvida no servidor por campanha ativa e janela vigente, sem `p_campanha`; a dupla existe e o chamador é o mentor DPP dela ou coordenação.
+
+**Retorna:** somente os números atualmente regularizáveis, a quantidade exata e o `s0` congelado da dupla. Não devolve texto, dados de outra dupla, autor ou motivo, não usa service role na query do cliente e não grava nada.
+
+**Casos negados:** mentor de outra dupla, jovem, especialista sem vínculo, supervisão e acesso anônimo.
+
+### `campanha_anistia_registrar`
 
 **Assinatura conceitual**
 
@@ -79,7 +96,7 @@ campanha_anistia_registrar(
   p_declarados_estimativa boolean,
   p_resumo text,
   p_combinado text
-) returns uuid ou registro da regularização viva
+) returns uuid
 ```
 
 **Quem chama:** mentor DPP da própria dupla ou coordenação.
@@ -87,17 +104,17 @@ campanha_anistia_registrar(
 **Valida:**
 
 1. usuário autenticado e papel permitido;
-2. campanha ativa e dentro da janela;
+2. campanha resolvida no servidor por `ativa` + janela vigente no instante do envio; a assinatura não recebe `p_campanha`;
 3. dupla participante tinha `S0 > 0` no snapshot;
 4. chamador é mentor da dupla ou coordenação;
 5. `p_declarados` entre 0 e `S0`; `p_declarados_estimativa` é booleano obrigatório e persistido para relatórios;
-6. resumo/combinado dentro dos limites e sem obrigatoriedade de dados sensíveis;
+6. resumo obrigatório de 20–300 caracteres e combinado obrigatório de 10–300 caracteres, sem obrigatoriedade de dados sensíveis;
 7. os números cobertos vêm do snapshot congelado, nunca do cliente;
-8. se já existe regularização viva da dupla nesta campanha, a chamada é idempotente: devolve essa regularização sem alterar texto, números nem âncora; se existe apenas regularização anulada, a chamada falha com erro de regra, sem escrita; caso contrário, cria a regularização.
+8. `participante_id` persistido é o mentor da dupla no envio, nunca um identificador vindo do cliente; se já existe regularização viva da dupla nesta campanha, a chamada é idempotente: devolve o `id` dessa regularização sem alterar texto, números nem âncora; se existe apenas regularização anulada, a chamada falha com erro de regra, sem escrita; caso contrário, cria a regularização.
 
 **Efeitos:**
 
-- cria a regularização ou, em repetição idempotente, devolve a regularização viva existente sem alterar texto, números nem âncora;
+- cria a regularização ou, em repetição idempotente, devolve o `id` da regularização viva existente sem alterar texto, números nem âncora;
 - conflito no índice parcial `campanha_anistias_viva_uk` por envio duplo simultâneo também devolve a regularização existente;
 - efeito operacional imediato pelo overlay;
 - não cria encontro/registro;
@@ -110,6 +127,7 @@ campanha_anistia_registrar(
 
 ```text
 campanha_kit_contestar(
+  p_campanha text,
   p_profile uuid,
   p_motivo text
 ) returns void
@@ -125,6 +143,7 @@ campanha_kit_contestar(
 
 ```text
 campanha_kit_contestacao_rejeitar(
+  p_campanha text,
   p_profile uuid,
   p_motivo text
 ) returns void
@@ -139,12 +158,12 @@ campanha_kit_contestacao_rejeitar(
 ## 5. `campanha_anistia_anular`
 
 ```text
-campanha_anistia_anular(p_id uuid, p_motivo text) returns void
+campanha_anistia_anular(p_campanha text, p_id uuid, p_motivo text) returns void
 ```
 
 **Quem chama:** somente coordenação.
 
-**Valida:** regularização viva, motivo curto obrigatório, campanha ainda auditável.
+**Valida:** regularização pertencente a `p_campanha`, motivo curto obrigatório e campanha ainda auditável. Se ela já estiver anulada, a repetição é idempotente e não sobrescreve autor, motivo nem timestamp.
 
 **Efeitos:**
 
@@ -189,14 +208,16 @@ campanha_entrega_desbloquear(p_campanha text, p_profile uuid, p_motivo text) ret
 campanha_entrega_ajuste_registrar(p_campanha text, p_profile uuid, p_motivo text) returns void
 campanha_entrega_ajuste_encerrar(p_campanha text, p_profile uuid, p_motivo text) returns void
 campanha_entrega_rebaixar(p_campanha text, p_profile uuid, p_motivo text) returns void
+campanha_entrega_rebaixamento_reverter(p_campanha text, p_profile uuid, p_motivo text) returns void
 ```
 
-Essas RPCs exigem motivo curto e gravam evento append-only. `desbloquear` faz `bloqueada -> pendente`; `ajuste_registrar` faz `entregue -> ajuste_operacional` sem alterar consumo; `ajuste_encerrar` faz `ajuste_operacional -> entregue` sem alterar consumo; `rebaixar` grava `rebaixado_para_padrao_em`/motivo e impede seleção posterior de `completo` até eventual reversão auditada explicitamente permitida pelo lead.
+Essas RPCs exigem motivo curto e gravam evento append-only. `desbloquear` faz `bloqueada -> pendente`; `ajuste_registrar` faz `entregue -> ajuste_operacional` sem alterar consumo; `ajuste_encerrar` faz `ajuste_operacional -> entregue` sem alterar consumo; `rebaixar` grava `rebaixado_para_padrao_em`/motivo e impede seleção posterior de `completo`; `rebaixamento_reverter` zera essa marcação com motivo e evento auditáveis.
 
 ## 7. `campanha_excecao_conceder`
 
 ```text
 campanha_excecao_conceder(
+  p_campanha text,
   p_profile uuid,
   p_motivo text
 ) returns void
@@ -265,6 +286,23 @@ anistia_cobertura(p_dupla uuid) returns table(numeros int[], d0_em timestamptz)
 - espera aberta dentro da janela vence normalmente depois do fim da campanha; a consolidação de travas continua até a última espera vencer (72h + 1 consolidação), avaliando os requisitos como estavam no fim da janela; contestação e anulação continuam valendo dentro das 72h da espera;
 - não credita pontos novos fora da janela;
 - repetir não duplica nada.
+
+### `campanha_ponto_creditar` e variante em lote
+
+```text
+campanha_ponto_creditar(
+  p_campanha text,
+  p_profile uuid,
+  p_chave text,
+  p_pontos smallint,
+  p_origem text,
+  p_fato_em timestamptz
+) returns boolean
+
+campanha_pontos_creditar_lote(p_campanha text, p_itens jsonb) returns integer
+```
+
+Internas (`anon=false`, `authenticated=false`, `service_role=true`). A elegibilidade temporal usa a data do fato convertida para `America/Sao_Paulo`, nunca `now()`, porque a consolidação pode rodar depois do fim da janela. A variante em lote recebe itens com `profile_id`, `chave`, `pontos`, `origem` e `fato_em` por item, validando cada fato contra a janela; caps e regras derivadas continuam no job/domínio. A inserção é idempotente por `(campanha_id, profile_id, chave)`.
 
 ### `campanha_consolidacao_registrar`
 

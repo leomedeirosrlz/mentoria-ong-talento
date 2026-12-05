@@ -79,7 +79,6 @@ Uma linha por campanha × pessoa.
 | `campanha_id` | text FK | sim | parte da PK composta |
 | `profile_id` | uuid FK | sim | parte da PK composta |
 | `trilha` | text | sim | `mentor_com_dupla`, `mentor_sem_dupla`, `especialista`, `hibrido_com_dupla`, `jovem` |
-| `estoque` | jsonb | sim | snapshot por dupla/passos congelados no D0 |
 | `s0` | integer | sim | total de itens congelados |
 | `kit_padrao_em` | timestamptz | não | primeira trava do kit padrão |
 | `kit_completo_em` | timestamptz | não | primeira trava do kit completo |
@@ -113,7 +112,26 @@ Invariantes:
 - exceção exige motivo e autor;
 - dados de exceção e observações operacionais de entrega não são expostos ao participante além do necessário.
 
-### 2.3 `campanha_entregas`
+### 2.3 `campanha_estoque`
+
+Snapshot normalizado do passivo congelado no D0. É a fonte única de `campanha_anistia_previa`, `campanha_anistia_registrar` e do cálculo de números regularizáveis.
+
+| Campo conceitual | Tipo proposto | Obrigatório | Notas |
+|---|---|---|---|
+| `campanha_id` | text | sim | parte da PK composta |
+| `profile_id` | uuid FK | sim | participante dono daquele passivo no D0 |
+| `dupla_id` | uuid FK | sim | parte da PK composta |
+| `numero` | smallint | sim | número 1–24; parte da PK composta |
+| `criado_em` | timestamptz | sim | inserção no D0 |
+
+Invariantes:
+
+- PK `(campanha_id, dupla_id, numero)`; uma linha por número devido no snapshot;
+- `s0` do participante é contagem derivada dessas linhas, nunca input do cliente;
+- depois do D0, insert/update/delete operacional é bloqueado fora da RPC autorizada;
+- números já cobertos por anistia viva anterior ou rematch vivo não entram no snapshot.
+
+### 2.4 `campanha_entregas`
 
 Estado operacional e consumo da entrega física única. As travas de conquista continuam em `campanha_participantes`; esta tabela não representa uma segunda conquista.
 
@@ -142,7 +160,7 @@ Invariantes:
 - bloqueio por anulação/revogação acontece na transação da RPC causadora; desbloqueio, ajuste, rebaixamento e eventual reversão ficam em RPCs próprias;
 - entrega é casa a casa; não persistir endereço, tentativa, ausência, retorno nem logística postal.
 
-### 2.4 `campanha_entrega_eventos`
+### 2.5 `campanha_entrega_eventos`
 
 Ledger append-only da máquina de entrega.
 
@@ -150,7 +168,7 @@ Ledger append-only da máquina de entrega.
 |---|---|---|---|
 | `id` | bigint identity PK | sim | técnico |
 | `campanha_id`/`profile_id` | text/uuid FK | sim | entrega afetada |
-| `tipo` | text | sim | `trava_padrao`, `trava_completo`, `entrega`, `bloqueio`, `desbloqueio`, `ajuste_operacional` ou `rebaixamento` |
+| `tipo` | text | sim | `trava_padrao`, `trava_completo`, `entrega`, `bloqueio`, `desbloqueio`, `ajuste_operacional`, `rebaixamento` ou `reversao_rebaixamento` |
 | `kit` | text | não | `padrao` ou `completo` quando aplicável |
 | `status` | text | não | estado registrado quando aplicável |
 | `obs` | text | não | curto, sem endereço |
@@ -159,7 +177,7 @@ Ledger append-only da máquina de entrega.
 
 O evento `entrega` é gravado na mesma transação de `campanha_entrega_registrar`. UPDATE/DELETE direto é proibido.
 
-### 2.5 `campanha_kits_estoque`
+### 2.6 `campanha_kits_estoque`
 
 Pool físico único da campanha, separado do snapshot operacional `S0`.
 
@@ -170,7 +188,7 @@ Pool físico único da campanha, separado do snapshot operacional `S0`.
 
 A quantidade nunca pode ficar menor que o consumo já gravado e não pode ser editada depois de `entrega_liberada_em`. Composição por nível pode existir para conferência operacional, mas não cria seleção, reserva, espera ou rebaixamento automático.
 
-### 2.6 `campanha_pontos`
+### 2.7 `campanha_pontos`
 
 Ledger append-only.
 
@@ -191,7 +209,7 @@ Invariantes:
 - caps são calculados no domínio e consolidados por chaves únicas;
 - pontos são gamificação e não prova suficiente de kit.
 
-### 2.7 `campanha_anistias`
+### 2.8 `campanha_anistias`
 
 Regularização de período. Nome técnico interno pode permanecer `anistia`; copy usa “regularizar o período”.
 
@@ -200,10 +218,11 @@ Regularização de período. Nome técnico interno pode permanecer `anistia`; co
 | `id` | uuid PK | sim | identificador |
 | `campanha_id` | text FK | sim | campanha |
 | `dupla_id` | uuid FK | sim | dupla regularizada |
-| `numeros` | int[] | sim | copiados do snapshot, nunca enviados livremente pelo cliente |
+| `participante_id` | uuid FK | sim | mentor participante dono da regularização |
+| `numeros` | smallint[] | sim | copiados do snapshot normalizado, nunca enviados livremente pelo cliente |
 | `encontros_declarados` | integer | sim | informativo, sem efeito em pontos nem impacto |
 | `declarados_estimativa` | boolean | sim | true quando a quantidade é estimativa declarada |
-| `resumo` | text | sim | curto; aviso contra dados sensíveis; teto do resumo permanece aberto em C20 |
+| `resumo` | text | sim | curto, 20–300 caracteres; aviso contra dados sensíveis |
 | `combinado` | text | sim | curto; retomada |
 | `criado_por` | uuid | sim | autor |
 | `criado_em` | timestamptz | sim | envio |
@@ -242,7 +261,6 @@ create table public.campanha_participantes (
   campanha_id text references public.campanhas(id),
   profile_id uuid references public.profiles(id),
   trilha text not null,
-  estoque jsonb not null default '[]',
   s0 int not null default 0,
   kit_padrao_em timestamptz,
   kit_completo_em timestamptz,
@@ -260,6 +278,17 @@ create table public.campanha_participantes (
   feedback jsonb,
   primary key (campanha_id, profile_id),
   check (kit_completo_em is null or kit_padrao_em is not null)
+);
+
+create table public.campanha_estoque (
+  campanha_id text not null,
+  profile_id uuid not null,
+  dupla_id uuid not null references public.duplas(id),
+  numero smallint not null check (numero between 1 and 24),
+  criado_em timestamptz not null default now(),
+  primary key (campanha_id, dupla_id, numero),
+  foreign key (campanha_id, profile_id)
+    references public.campanha_participantes(campanha_id, profile_id)
 );
 
 create table public.campanha_entregas (
@@ -289,7 +318,7 @@ create table public.campanha_entrega_eventos (
   id bigint generated always as identity primary key,
   campanha_id text not null,
   profile_id uuid not null,
-  tipo text not null check (tipo in ('trava_padrao','trava_completo','entrega','bloqueio','desbloqueio','ajuste_operacional','rebaixamento')),
+  tipo text not null check (tipo in ('trava_padrao','trava_completo','entrega','bloqueio','desbloqueio','ajuste_operacional','rebaixamento','reversao_rebaixamento')),
   kit text check (kit in ('padrao','completo')),
   status text check (status in ('pendente','entregue','bloqueada','ajuste_operacional')),
   obs text check (obs is null or char_length(obs) <= 200),
@@ -331,16 +360,19 @@ create table public.campanha_anistias (
   id uuid primary key default gen_random_uuid(),
   campanha_id text references public.campanhas(id),
   dupla_id uuid references public.duplas(id),
-  numeros int[] not null,
+  participante_id uuid not null references public.profiles(id),
+  numeros smallint[] not null,
   encontros_declarados int not null check (encontros_declarados >= 0),
   declarados_estimativa boolean not null default false,
-  resumo text not null check (char_length(resumo) >= 20), -- C20: teto 300/500 a confirmar pelo lead antes da migration
+  resumo text not null check (char_length(resumo) between 20 and 300),
   combinado text not null check (char_length(combinado) between 10 and 300),
   criado_por uuid not null,
   criado_em timestamptz not null default now(),
   anulada_em timestamptz,
   anulada_por uuid,
-  anulada_motivo text
+  anulada_motivo text,
+  foreign key (campanha_id, participante_id)
+    references public.campanha_participantes(campanha_id, profile_id)
 );
 
 create table public.campanha_rematch_coberturas (
@@ -406,12 +438,14 @@ Detalhes em `contracts/campanha-rpcs.md`.
 
 | Nome | Tipo | Finalidade |
 |---|---|---|
-| `campanha_anistia_registrar` | RPC escrita | cria regularização viva, idempotente, com números do snapshot |
+| `campanha_anistia_previa` | RPC leitura | devolve números, quantidade e `s0` da própria dupla sem service role no cliente |
+| `campanha_anistia_registrar` | RPC escrita | cria regularização viva idempotente, resolvendo campanha ativa+janela no servidor |
 | `campanha_anistia_anular` | RPC escrita | anula com motivo; apenas coordenação |
 | `campanha_kit_contestar` | RPC escrita | contesta regularização em janela de revisão (até âncora + 72h), com autor/motivo; apenas coordenação |
 | `campanha_kit_contestacao_rejeitar` | RPC escrita | grava desfecho `rejeitada` com autor/motivo/timestamp; apenas coordenação |
 | `campanha_entrega_registrar` | RPC escrita | registra a entrega física única; servidor escolhe o maior nível elegível no instante |
 | `campanha_entrega_rebaixar` | RPC coordenação | rebaixa a elegibilidade para `padrao` com motivo auditado |
+| `campanha_entrega_rebaixamento_reverter` | RPC coordenação | reverte rebaixamento com motivo e evento auditáveis |
 | `campanha_entrega_desbloquear` | RPC coordenação | desbloqueia entrega pendente com motivo auditado |
 | `campanha_entrega_ajuste_registrar` | RPC coordenação | marca ajuste operacional sem alterar consumo |
 | `campanha_entrega_ajuste_encerrar` | RPC coordenação | encerra ajuste operacional sem alterar consumo |
@@ -424,6 +458,8 @@ Detalhes em `contracts/campanha-rpcs.md`.
 | `campanha_superficies_definir` | RPC operacional | ajuste auditado das 3 flags de superfície |
 | `campanha_rematch_cobertura_aprovar` | RPC escrita | aprova números para sucessora sem copiar texto, limitado pelo R7 |
 | `campanha_rematch_cobertura_revogar` | RPC escrita | wrapper da revogação manual pelo helper comum |
+| `campanha_ponto_creditar` | RPC interna/service | crédito unitário idempotente usando `p_fato_em` na janela |
+| `campanha_pontos_creditar_lote` | RPC interna/service | crédito em lote com `fato_em` validado item a item |
 | `campanha_consolidacao_registrar` | RPC interna/service | registra cutoff monotônico da rodada completa |
 | `campanha_entrega_liberar` | RPC coordenação | libera entregas somente com prova transacional suficiente |
 
