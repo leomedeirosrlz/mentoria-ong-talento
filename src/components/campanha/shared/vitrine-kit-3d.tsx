@@ -44,6 +44,7 @@ import type {
   ModoCenaKit3D,
 } from "@/lib/campanha/viewer-3d/viewer-engine";
 import { cn } from "@/lib/utils";
+import { trackCampanha } from "./telemetria";
 
 export type VitrineKit3DProps = {
   kit: "padrao" | "completo";
@@ -165,6 +166,20 @@ export function VitrineKit3D({
     [nivelEfetivo, kit, focoEfetivo]
   );
 
+  // telemetria de fallback já na decisão inicial (sem webgl2, saveData,
+  // rede lenta ou escolha manual) — uma emissão por cena, nunca por render
+  const fallbackEmitidoRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hidratado || nivelEfetivo !== "T0") return;
+    const chaveCena = `${kit}:${focoEfetivo}`;
+    if (fallbackEmitidoRef.current === chaveCena) return;
+    fallbackEmitidoRef.current = chaveCena;
+    const motivo =
+      (decisao as { motivo?: string }).motivo ??
+      (webgl2Disponivel === false ? "sem_webgl2" : "modo_imagem");
+    trackCampanha("campanha_3d_fallback", { kit, motivo });
+  }, [hidratado, nivelEfetivo, decisao, kit, focoEfetivo, webgl2Disponivel]);
+
   const cenaKey =
     alvo3D.modo === "imagem"
       ? "imagem"
@@ -220,6 +235,7 @@ export function VitrineKit3D({
             setCarregando3D(false);
             setProntoPrimeiroQuadro(true);
             setAnuncioVivo("Visualização 3D interativa pronta.");
+            trackCampanha("campanha_3d_carregado", { kit, nivel: nivelMontagem });
           },
           onTierDowngrade(novoNivel) {
             if (cancelado) return;
@@ -230,6 +246,7 @@ export function VitrineKit3D({
           },
           onWebpUnsupported() {
             if (cancelado) return;
+            trackCampanha("campanha_3d_fallback", { kit, motivo: "webp_nao_suportado" });
             setFallbackMensagem("Exibindo fotos de estúdio neste navegador.");
             setCarregando3D(false);
             setProntoPrimeiroQuadro(false);
@@ -239,6 +256,7 @@ export function VitrineKit3D({
           },
           onContextLost() {
             if (cancelado) return;
+            trackCampanha("campanha_3d_fallback", { kit, motivo: "contexto_perdido" });
             setFallbackMensagem("Exibindo fotos de estúdio do kit.");
             setCarregando3D(false);
             setProntoPrimeiroQuadro(false);
@@ -248,6 +266,7 @@ export function VitrineKit3D({
           },
           onError() {
             if (cancelado) return;
+            trackCampanha("campanha_3d_fallback", { kit, motivo: "erro_viewer" });
             setFallbackMensagem("Não foi possível abrir o 3D. Exibindo fotos.");
             setCarregando3D(false);
             setProntoPrimeiroQuadro(false);
@@ -266,6 +285,7 @@ export function VitrineKit3D({
       })
       .catch(() => {
         if (cancelado) return;
+        trackCampanha("campanha_3d_fallback", { kit, motivo: "erro_import" });
         setFallbackMensagem("Não foi possível abrir o 3D. Exibindo fotos.");
         setCarregando3D(false);
         setProntoPrimeiroQuadro(false);

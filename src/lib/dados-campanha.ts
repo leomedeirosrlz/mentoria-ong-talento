@@ -1,0 +1,805 @@
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { getMe, getMinhasDuplas, getDupla, getCicloEventos } from "./queries";
+import { getMeuMentorProfile } from "./queries";
+import { getMinhaAssinaturaTermo } from "./queries-assinaturas";
+import { getMinhaGrade } from "./queries-especialista";
+import {
+  getJovemPerfil,
+  getJovemDuplas,
+  getJovemEncontros,
+  getJovemAssinaturas,
+} from "./queries-jovem";
+import { getJovemAvaliacoes } from "./queries-avaliacao";
+import {
+  getCampanhas,
+  getCampanhaParticipanteProprio,
+  getCampanhaAnistiaPrevia,
+  getNumerosRematchKitJovem,
+  progressoKitCompletoJovemDeCoberturas,
+} from "./queries-campanha";
+import {
+  acoesDaTrilha,
+  avaliarEsperaKit,
+  calcularProgressoKitCompletoJovem,
+  derivarCreditosAdulto,
+  derivarCreditosJovem,
+  estadoKitCompletoAdulto,
+  estadoKitCompletoJovem,
+  estadoKitPadraoAdulto,
+  estadoKitPadraoJovem,
+  tetoDaTrilha,
+  unirDerivadoLedger,
+  type CreditoCampanha,
+  type EventoHabitoCampanha,
+  type TrilhaAdultaCampanha,
+} from "./campanha";
+import { contagensResolucaoDaDupla } from "./relatorios/dados";
+import { devidosDaDupla, disponibilidadeVazia } from "./ciclo";
+import { temPapel, type Dupla, type Encontro } from "./types";
+import type {
+  EntregaKitVM,
+  ItemChecklistCampanhaVM,
+  PaginaCampanhaAdultoVM,
+  PaginaCampanhaJovemVM,
+  PassoElegivelRegularizacao,
+  ResumoPontosVM,
+} from "@/components/campanha/shared/tipos";
+import { NOTA_ESTOQUE_PADRAO } from "@/components/campanha/shared/formatadores";
+
+/** Adaptador servidor das superfícies reais da campanha 031. Toda leitura
+ *  usa o cliente autenticado do request — a RLS e as views security barrier
+ *  fazem o recorte de papel; nada aqui usa service role. O overlay
+ *  operacional chega pelas queries de dupla (anexarOverlayOperacional) e o
+ *  efeito de kit de rematch entra somente na fronteira 16/12 do jovem. */
+
+export type SuperficiesCampanha = {
+  equipe: boolean;
+  jovem: boolean;
+  estudio3d: boolean;
+};
+
+/** Parse defensivo das flags de superfície: ausente ou malformado liga
+ *  tudo, porque a configuração inicial aprovada é as três ligadas e a RPC
+ *  de superfícies valida o formato antes de gravar. */
+export function superficiesDe(campanha: { superficies: unknown }): SuperficiesCampanha {
+  const bruto = campanha.superficies as Record<string, unknown> | null;
+  return {
+    equipe: bruto?.equipe !== false,
+    jovem: bruto?.jovem !== false,
+    estudio3d: bruto?.estudio3d !== false,
+  };
+}
+
+/** Campanha de referência da v1: a mais recente. O índice do banco garante
+ *  no máximo uma ativa; quando inativa/encerrada, ainda é a edição cujas
+ *  conquistas permanecem visíveis. */
+export const getCampanhaAtual = cache(async () => {
+  const campanhas = await getCampanhas();
+  return campanhas[0] ?? null;
+});
+
+function jsonTemCelulas(valor: unknown): boolean {
+  if (!valor || typeof valor !== "object") return false;
+  const celulas = (valor as { celulas?: unknown }).celulas;
+  return Array.isArray(celulas) && celulas.length > 0;
+}
+
+/** Marca alta inferida do ledger: como o ledger é monotônico, um marco já
+ *  consolidado nunca pode regredir com a operação atual. Espelha a regra do
+ *  job sem depender de service role. */
+export function marcoInferidoDoLedger(chaves: ReadonlySet<string>, s0: number): number {
+  if (s0 <= 0) return 0;
+  if (chaves.has("regularizacao:zero")) return s0;
+  for (const marco of [100, 75, 50, 25]) {
+    if (chaves.has(`regularizacao:${marco}`)) {
+      return Math.ceil((marco * s0) / 100);
+    }
+  }
+  return chaves.has("regularizacao:primeiro") ? 1 : 0;
+}
+
+function dataSegura(valor: string | null | undefined): Date | null {
+  if (!valor) return null;
+  const d = new Date(valor);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function mapEntrega(
+  status: string | null,
+  entregueEm: string | null
+): EntregaKitVM {
+  if (!status) return { status: "nao_aplicavel" };
+  if (status === "entregue") return { status: "entregue", dataEm: entregueEm };
+  if (status === "bloqueada" || status === "ajuste_operacional") {
+    return { status: "bloqueada_revisao" };
+  }
+  return { status: "aguardando_combinado" };
+}
+
+type LinhaParticipante = {
+  trilha: string | null;
+  s0: number | null;
+  kit_padrao_em: string | null;
+  kit_completo_em: string | null;
+  kit_completo_pendente_desde: string | null;
+  em_revisao: boolean | null;
+  entrega_status: string | null;
+  entregue_em: string | null;
+};
+
+async function getLedgerProprio(campanhaId: string): Promise<CreditoCampanha[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("campanha_pontos")
+    .select("chave, pontos, origem")
+    .eq("campanha_id", campanhaId);
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    chave: row.chave,
+    pontos: row.pontos,
+    origem: row.origem === "excecao" ? "excecao" : "derivado",
+  }));
+}
+
+async function getFeedbackEnviado(profileId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("formulario_respostas")
+    .select("id")
+    .eq("promovido_profile_id", profileId)
+    .limit(1);
+  if (error) return false;
+  return (data ?? []).length > 0;
+}
+
+function resumoPontos(
+  derivados: readonly CreditoCampanha[],
+  ledger: readonly CreditoCampanha[],
+  teto: number
+): ResumoPontosVM {
+  const uniao = unirDerivadoLedger(derivados, ledger);
+  return {
+    total: uniao.total,
+    consolidados: uniao.total - uniao.totalAConsolidar,
+    aConsolidar: uniao.totalAConsolidar,
+    teto,
+    creditos: uniao.creditos,
+  };
+}
+
+function esperaDeLinha(
+  part: LinhaParticipante | null,
+  agora: Date,
+  janela: { inicio: string; fim: string },
+  requisitosCumpridos: boolean,
+  temRegularizacaoViva: boolean
+) {
+  return avaliarEsperaKit({
+    agora,
+    janela,
+    requisitosCumpridos,
+    kitCompletoEm: dataSegura(part?.kit_completo_em),
+    pendenteDesde: dataSegura(part?.kit_completo_pendente_desde),
+    temRegularizacaoViva,
+    contestacao: part?.em_revisao ? { criadaEm: agora, desfecho: null } : null,
+  });
+}
+
+function itemDeRequisito(
+  requisito: { chave: string; titulo: string; cumprido: boolean; detalhe?: string },
+  acoes: ReadonlyMap<string, { rotulo: string; href: string }>,
+  pontos?: number
+): ItemChecklistCampanhaVM {
+  const acao = !requisito.cumprido ? acoes.get(requisito.chave) : undefined;
+  return {
+    chave: requisito.chave,
+    titulo: requisito.titulo.charAt(0).toUpperCase() + requisito.titulo.slice(1),
+    cumprido: requisito.cumprido,
+    obrigatorioKit: true,
+    pontos,
+    acao: acao ?? null,
+    nota: requisito.detalhe ?? null,
+  };
+}
+
+function faseDaCampanha(
+  campanha: { ativa: boolean; fim: string },
+  participante: boolean,
+  agora: Date
+): "ativa" | "encerrada" | "desligada" | "inelegivel" {
+  if (!participante) return "inelegivel";
+  if (!campanha.ativa) return "desligada";
+  const hojeSp = agora.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  if (hojeSp > campanha.fim) return "encerrada";
+  return "ativa";
+}
+
+function eventosHabitoDeDuplas(duplas: readonly Dupla[], profileId: string): EventoHabitoCampanha[] {
+  const eventos: EventoHabitoCampanha[] = [];
+  for (const dupla of duplas) {
+    const cobertos = new Set(dupla.regularizacao?.numeros ?? []);
+    for (const encontro of dupla.encontros ?? []) {
+      const registro = encontro.registro as
+        | { created_by?: string | null; created_at?: string | null }
+        | Array<{ created_by?: string | null; created_at?: string | null }>
+        | null
+        | undefined;
+      const registros = Array.isArray(registro) ? registro : registro ? [registro] : [];
+      const proprio = registros.find((r) => r.created_by === profileId);
+      const realizadoBase = encontro.realizado_em ?? encontro.data_hora;
+      if (!realizadoBase) continue;
+      const realizadoEm = new Date(realizadoBase);
+      if (Number.isNaN(realizadoEm.getTime())) continue;
+      const criadoEm = (encontro as Encontro & { created_at?: string | null }).created_at;
+      eventos.push({
+        encontroId: encontro.id,
+        duplaId: dupla.id,
+        encontroRealizado: encontro.status === "realizado",
+        registroProprioElegivel: Boolean(proprio),
+        deRegularizacao: cobertos.has(Number(encontro.numero)),
+        realizadoEm,
+        agendadoEm: dataSegura(criadoEm) ?? realizadoEm,
+        registradoEm: dataSegura(proprio?.created_at) ?? realizadoEm,
+      });
+    }
+  }
+  return eventos;
+}
+
+export type DadosPaginaAdulto = {
+  vm: PaginaCampanhaAdultoVM;
+  estudio3d: boolean;
+  campanhaEncerrada: boolean;
+};
+
+/** Monta o VM real da superfície adulto/equipe. Retorna null quando não há
+ *  campanha ou a superfície equipe está desligada — a rota traduz para 404,
+ *  conforme FR-024 (kill switch esconde rotas sem apagar conquistas). */
+export async function getDadosPaginaCampanhaAdulto(): Promise<DadosPaginaAdulto | null> {
+  const me = await getMe();
+  if (!me) return null;
+  const campanha = await getCampanhaAtual();
+  if (!campanha) return null;
+  const superficies = superficiesDe(campanha);
+  if (!superficies.equipe) return null;
+
+  const agora = new Date();
+  const janela = { inicio: campanha.inicio, fim: campanha.fim };
+  const [participantes, duplas, mentorProfile, assinatura, cicloEventos, ledger, feedbackEnviado] =
+    await Promise.all([
+      getCampanhaParticipanteProprio(),
+      getMinhasDuplas(),
+      getMeuMentorProfile(),
+      getMinhaAssinaturaTermo(),
+      getCicloEventos(),
+      getLedgerProprio(campanha.id),
+      getFeedbackEnviado(me.id),
+    ]);
+  const part = (participantes.find((p) => p.campanha_id === campanha.id) ??
+    null) as LinhaParticipante | null;
+
+  const mentorDpp = temPapel(me, "mentor_dpp");
+  const especialista = temPapel(me, "mentor_especialista");
+  const duplasDpp = duplas.filter(
+    (dupla) =>
+      dupla.trilha !== "especialista" &&
+      dupla.mentor?.id === me.id &&
+      (dupla.status === "ativa" || dupla.status === "pausada")
+  );
+  const trilha: TrilhaAdultaCampanha =
+    part?.trilha != null
+      ? (part.trilha as TrilhaAdultaCampanha)
+      : mentorDpp && duplasDpp.length > 0
+        ? especialista
+          ? "hibrido_com_dupla"
+          : "mentor_com_dupla"
+        : mentorDpp
+          ? "mentor_sem_dupla"
+          : "especialista";
+
+  const grade = especialista
+    ? await getMinhaGrade().catch(() => [])
+    : [];
+
+  const base = {
+    acessoOnboarding: Boolean(me.onboarded_em),
+    termoAssinado: assinatura?.status === "assinado",
+    perfilCompleto: Boolean(me.cadastro_confirmado_em),
+  };
+
+  const comDupla = trilha === "mentor_com_dupla" || trilha === "hibrido_com_dupla";
+
+  // Estoque S0: a prévia autorizada devolve os números ainda regularizáveis
+  // por dupla; resolvidos = s0 congelado menos o que resta regularizar. Fora
+  // da janela a prévia falha por regra do banco — a marca alta do ledger
+  // cobre a exibição pós-campanha.
+  let s0Total = part?.s0 ?? 0;
+  let resolvidosAtual = 0;
+  let previaDisponivel = false;
+  const previasPorDupla = new Map<string, { numeros: number[]; quantidade: number; s0: number }>();
+  if (comDupla) {
+    let somaS0 = 0;
+    for (const dupla of duplasDpp) {
+      try {
+        const previa = await getCampanhaAnistiaPrevia(dupla.id);
+        if (previa) {
+          previaDisponivel = true;
+          somaS0 += previa.s0 ?? 0;
+          resolvidosAtual += Math.max(0, (previa.s0 ?? 0) - (previa.quantidade ?? 0));
+          previasPorDupla.set(dupla.id, {
+            numeros: (previa.numeros ?? []).map(Number),
+            quantidade: previa.quantidade ?? 0,
+            s0: previa.s0 ?? 0,
+          });
+        }
+      } catch {
+        // fora da janela ou sem elegibilidade: o ledger segura a exibição
+      }
+    }
+    if (previaDisponivel && somaS0 > 0) s0Total = somaS0;
+  }
+
+  const chavesLedger = new Set(ledger.map((c) => c.chave));
+  const estoque = {
+    s0: s0Total,
+    resolvidosAtual,
+    maiorResolvidos: Math.max(resolvidosAtual, marcoInferidoDoLedger(chavesLedger, s0Total)),
+  };
+
+  const temDividaAtual = duplasDpp.some(
+    (dupla) => devidosDaDupla(dupla, cicloEventos, agora).length > 0
+  );
+
+  const eventosHabito = eventosHabitoDeDuplas(duplasDpp, me.id);
+  const excecaoConcedida = part != null && participantes.length > 0 && kitViaExcecao(part);
+
+  const kitPadrao = estadoKitPadraoAdulto(base);
+  const kitCompleto = estadoKitCompletoAdulto(
+    comDupla
+      ? {
+          trilha: trilha as "mentor_com_dupla" | "hibrido_com_dupla",
+          base,
+          estoque,
+          temDividaAtual,
+          excecaoConcedida,
+        }
+      : trilha === "especialista"
+        ? {
+            trilha: "especialista",
+            base,
+            gradeEspecialistaPreenchida: grade.length > 0,
+            excecaoConcedida,
+          }
+        : { trilha: "mentor_sem_dupla", base, excecaoConcedida }
+  );
+
+  const overlayNumeros = duplasDpp.flatMap((dupla) => dupla.regularizacao?.numeros ?? []);
+  const espera = esperaDeLinha(
+    part,
+    agora,
+    janela,
+    kitCompleto.completo,
+    overlayNumeros.length > 0 || part?.kit_completo_pendente_desde != null
+  );
+
+  const derivados = derivarCreditosAdulto({
+    trilha,
+    base,
+    estoque,
+    eventosHabito,
+    papel: {
+      disponibilidadePreenchida: jsonTemCelulas(mentorProfile?.disponibilidade),
+      gradeEspecialistaPreenchida: grade.length > 0,
+      feedbackEnviado,
+    },
+    janela,
+  });
+  const pontos = resumoPontos(derivados, ledger, tetoDaTrilha(trilha));
+
+  const duplaComElegiveis = duplasDpp.find(
+    (dupla) => (previasPorDupla.get(dupla.id)?.quantidade ?? 0) > 0
+  );
+  const acoes = new Map<string, { rotulo: string; href: string }>([
+    ["base:termo", { rotulo: "Assinar o termo", href: "/assinar" }],
+    ["base:perfil", { rotulo: "Completar o perfil", href: "/perfil" }],
+    ["divida:sem_divida_atual", { rotulo: "Ver a agenda", href: "/agenda" }],
+    ["papel:grade_especialista", { rotulo: "Preencher a grade", href: "/perfil" }],
+  ]);
+  if (duplaComElegiveis) {
+    acoes.set("estoque:zerado", {
+      rotulo: "Regularizar o período",
+      href: `/campanha/anistia/${duplaComElegiveis.id}`,
+    });
+  }
+
+  const catalogo = new Map(acoesDaTrilha(trilha).map((acao) => [acao.chave, acao]));
+  const checklistBase = kitPadrao.requisitos.map((requisito) =>
+    itemDeRequisito(requisito, acoes, catalogo.get(requisito.chave)?.pontos)
+  );
+  const checklistCompleto = kitCompleto.requisitos
+    .filter((requisito) => !checklistBase.some((item) => item.chave === requisito.chave))
+    .map((requisito) => itemDeRequisito(requisito, acoes));
+
+  const creditosHabito = pontos.creditos?.filter((c) => c.chave.startsWith("habito:")) ?? [];
+  const checklistHabito: ItemChecklistCampanhaVM[] = comDupla
+    ? [
+        {
+          chave: "habito:registro_em_dia",
+          titulo: "Registrar encontro em até 24 horas",
+          cumprido: creditosHabito.length >= 4,
+          obrigatorioKit: false,
+          pontos: 40,
+          nota: `${creditosHabito.length} de 4 registros em dia na edição`,
+          acao: { rotulo: "Ver a agenda", href: "/agenda" },
+        },
+      ]
+    : [];
+
+  const contagens = duplasDpp.reduce(
+    (acc, dupla) => {
+      const c = contagensResolucaoDaDupla(dupla, cicloEventos, agora);
+      return {
+        realizadosComRegistro: acc.realizadosComRegistro + c.realizadosComRegistro,
+        resolvidosPorPlano: acc.resolvidosPorPlano + c.resolvidosPlano,
+        regularizadosPorResumo: acc.regularizadosPorResumo + c.regularizados,
+      };
+    },
+    { realizadosComRegistro: 0, resolvidosPorPlano: 0, regularizadosPorResumo: 0 }
+  );
+
+  const primeiroPassoFaltante =
+    kitPadrao.requisitos.find((r) => !r.cumprido) ??
+    kitCompleto.requisitos.find((r) => !r.cumprido);
+  const acaoProxima = primeiroPassoFaltante ? acoes.get(primeiroPassoFaltante.chave) : undefined;
+
+  const fase = faseDaCampanha(campanha, part != null, agora);
+  const encerrada = fase === "encerrada";
+
+  const vm: PaginaCampanhaAdultoVM = {
+    resumo: {
+      tituloCampanha: "Deixa em dia",
+      fase,
+      janela,
+      trilha,
+      pontos,
+      kitPadrao,
+      kitCompleto,
+      esperaKitCompleto: espera,
+      revisaoPosTrava:
+        part?.kit_completo_em != null && part.entrega_status === "bloqueada",
+      kitPadraoTravadoEm: part?.kit_padrao_em ?? null,
+      kitCompletoTravadoEm: part?.kit_completo_em ?? null,
+      entrega: mapEntrega(part?.entrega_status ?? null, part?.entregue_em ?? null),
+      proximoPasso:
+        fase === "ativa" && acaoProxima
+          ? { ...acaoProxima, detalhe: primeiroPassoFaltante?.titulo ?? null }
+          : null,
+      acaoRegularizacao:
+        fase === "ativa" && duplaComElegiveis
+          ? {
+              rotulo: "Regularizar o período",
+              href: `/campanha/anistia/${duplaComElegiveis.id}`,
+            }
+          : null,
+      hrefDetalhes: "/campanha",
+      motivoInelegivel:
+        fase === "inelegivel"
+          ? "Você acompanha a campanha junto com sua equipe, sem trilha individual de brindes."
+          : null,
+      duplasAtivas: duplasDpp.length,
+      pendenciasS0Restantes: Math.max(0, s0Total - resolvidosAtual),
+      passosRegularizados: overlayNumeros.length,
+    },
+    checklistBase,
+    checklistCompleto,
+    checklistHabito,
+    resumoEncontros: comDupla ? contagens : null,
+    feedbackFinal: {
+      disponivel: encerrada || fase === "ativa",
+      enviado: feedbackEnviado,
+      pontos: 5,
+    },
+    notaEstoque: NOTA_ESTOQUE_PADRAO,
+  };
+
+  return { vm, estudio3d: superficies.estudio3d, campanhaEncerrada: encerrada };
+}
+
+function kitViaExcecao(part: LinhaParticipante): boolean {
+  return (part as { kit_completo_via?: string | null }).kit_completo_via === "excecao";
+}
+
+export type DadosPaginaJovem = {
+  vm: PaginaCampanhaJovemVM;
+  estudio3d: boolean;
+};
+
+/** Monta o VM real da superfície do jovem. Nenhuma leitura usa service
+ *  role: as views jovem_* e a RLS recortam o próprio mentorado. */
+export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | null> {
+  const me = await getMe();
+  if (!me) return null;
+  const campanha = await getCampanhaAtual();
+  if (!campanha) return null;
+  const superficies = superficiesDe(campanha);
+  if (!superficies.jovem) return null;
+
+  const agora = new Date();
+  const janela = { inicio: campanha.inicio, fim: campanha.fim };
+  const [participantes, perfil, duplas, encontros, assinaturas, avaliacoes, ledger, feedbackEnviado] =
+    await Promise.all([
+      getCampanhaParticipanteProprio(),
+      getJovemPerfil(),
+      getJovemDuplas(),
+      getJovemEncontros(),
+      getJovemAssinaturas(),
+      getJovemAvaliacoes(),
+      getLedgerProprio(campanha.id),
+      getFeedbackEnviado(me.id),
+    ]);
+  const part = (participantes.find((p) => p.campanha_id === campanha.id) ??
+    null) as LinhaParticipante | null;
+
+  const assinado = (slug: string) =>
+    assinaturas.some((doc) => doc.slug === slug && doc.status === "assinado");
+  const autorizacaoPendente = assinaturas.some(
+    (doc) => doc.slug === "autorizacao-responsavel" && doc.status === "pendente"
+  );
+
+  const realizadoNaJanela = encontros.filter((encontro) => {
+    if (encontro.status !== "realizado") return false;
+    const data = (encontro.realizado_em ?? encontro.data_hora ?? "").slice(0, 10);
+    return data >= janela.inicio && data <= janela.fim;
+  });
+  const numerosRealizados = [
+    ...new Set(
+      encontros
+        .filter((encontro) => encontro.status === "realizado")
+        .map((encontro) => Number(encontro.numero))
+    ),
+  ];
+
+  const overlayOperacional = [
+    ...new Set(
+      duplas.flatMap(
+        (dupla) =>
+          (dupla as { regularizacao?: { numeros: number[] } | null }).regularizacao?.numeros ?? []
+      )
+    ),
+  ];
+  const rematchKit: number[] = [];
+  if (part) {
+    for (const dupla of duplas) {
+      try {
+        rematchKit.push(
+          ...(await getNumerosRematchKitJovem({
+            campanhaId: campanha.id,
+            profileId: me.id,
+            duplaId: dupla.id as string,
+          }))
+        );
+      } catch {
+        // sem cobertura aprovada: o helper devolve vazio, falha não bloqueia a página
+      }
+    }
+  }
+  const progresso = progressoKitCompletoJovemDeCoberturas({
+    numerosRealizados,
+    numerosRegularizadosOperacionais: overlayOperacional,
+    numerosRematchComEfeitoKit: rematchKit,
+  });
+
+  const fatos = {
+    onboardingConcluido: Boolean(me.onboarded_em),
+    disponibilidadePreenchida: !disponibilidadeVazia(perfil?.disponibilidade as never),
+    termoProprioAssinado: assinado("termo-mentorando"),
+    autorizacaoResponsavelPendente: autorizacaoPendente,
+    existeEncontroAvaliavel: realizadoNaJanela.length > 0,
+    avaliacaoEnviada: avaliacoes.length > 0,
+    feedbackEnviado,
+  };
+
+  const kitPadrao = estadoKitPadraoJovem(fatos);
+  const kitCompleto = estadoKitCompletoJovem({
+    fatos,
+    encontros: {
+      numerosRealizados,
+      numerosRegularizados: [...overlayOperacional, ...rematchKit],
+    },
+  });
+  const espera = esperaDeLinha(
+    part,
+    agora,
+    janela,
+    kitCompleto.completo,
+    overlayOperacional.length > 0 || part?.kit_completo_pendente_desde != null
+  );
+
+  const derivados = derivarCreditosJovem(fatos);
+  const teto = tetoDaTrilha("jovem", { temEncontroAvaliavel: fatos.existeEncontroAvaliavel });
+  const pontos = resumoPontos(derivados, ledger, teto);
+
+  const acoesJovem = new Map<string, { rotulo: string; href: string }>([
+    ["jovem:disponibilidade", { rotulo: "Preencher disponibilidade", href: "/jovem/perfil" }],
+    ["jovem:documento_proprio", { rotulo: "Assinar o documento", href: "/jovem/materiais" }],
+    ["jovem:avaliacao_encontro", { rotulo: "Avaliar o encontro", href: "/jovem" }],
+  ]);
+
+  const itensDe = (requisitos: typeof kitPadrao.requisitos, pontosPorChave: Record<string, number>) =>
+    requisitos.map((requisito) => {
+      const acao = !requisito.cumprido ? acoesJovem.get(requisito.chave) : undefined;
+      return {
+        chave: requisito.chave,
+        titulo: requisito.titulo.charAt(0).toUpperCase() + requisito.titulo.slice(1),
+        cumprido: requisito.cumprido,
+        obrigatorioKit: true,
+        pontos: pontosPorChave[requisito.chave],
+        acao: acao ?? null,
+        nota: requisito.detalhe ?? null,
+      } satisfies ItemChecklistCampanhaVM;
+    });
+
+  const pontosBase = { "jovem:onboarding": 20, "jovem:disponibilidade": 15, "jovem:documento_proprio": 20 };
+  const checklistKitPadrao = itensDe(kitPadrao.requisitos, pontosBase);
+  const checklistKitCompleto = kitCompleto.requisitos
+    .filter((requisito) => requisito.chave === "jovem:encontros_16_12")
+    .map((requisito) => ({
+      chave: requisito.chave,
+      titulo: "Completar 16 encontros da dupla",
+      cumprido: requisito.cumprido,
+      obrigatorioKit: true,
+      acao: null,
+      nota: requisito.detalhe ?? null,
+    }) satisfies ItemChecklistCampanhaVM);
+
+  const checklistParticipacao: ItemChecklistCampanhaVM[] = [
+    {
+      chave: "jovem:avaliacao_encontro",
+      titulo: "Avaliar o primeiro encontro da janela",
+      cumprido: fatos.avaliacaoEnviada,
+      obrigatorioKit: false,
+      pontos: 10,
+      naoAplicavel: !fatos.existeEncontroAvaliavel,
+      acao:
+        fatos.existeEncontroAvaliavel && !fatos.avaliacaoEnviada
+          ? { rotulo: "Avaliar o encontro", href: "/jovem" }
+          : null,
+    },
+    {
+      chave: "jovem:feedback",
+      titulo: "Enviar o feedback final",
+      cumprido: fatos.feedbackEnviado,
+      obrigatorioKit: false,
+      pontos: 5,
+    },
+  ];
+
+  const primeiroPasso =
+    kitPadrao.requisitos.find((r) => !r.cumprido) ?? null;
+  const acaoProxima = primeiroPasso ? acoesJovem.get(primeiroPasso.chave) : undefined;
+
+  const fase = faseDaCampanha(campanha, part != null, agora);
+
+  const vm: PaginaCampanhaJovemVM = {
+    resumo: {
+      tituloCampanha: "Deixa em dia",
+      fase,
+      janela,
+      pontos,
+      temEncontroAvaliavel: fatos.existeEncontroAvaliavel,
+      kitPadrao,
+      kitCompleto,
+      esperaKitCompleto: espera,
+      progressoKitCompleto: progresso ?? calcularProgressoKitCompletoJovem({
+        numerosRealizados: [],
+        numerosRegularizados: [],
+      }),
+      kitPadraoTravadoEm: part?.kit_padrao_em ?? null,
+      kitCompletoTravadoEm: part?.kit_completo_em ?? null,
+      revisaoPosTrava:
+        part?.kit_completo_em != null && part.entrega_status === "bloqueada",
+      autorizacaoResponsavelPendente: autorizacaoPendente,
+      entrega: mapEntrega(part?.entrega_status ?? null, part?.entregue_em ?? null),
+      proximoPasso:
+        fase === "ativa" && acaoProxima
+          ? { ...acaoProxima, detalhe: primeiroPasso?.titulo ?? null }
+          : null,
+      hrefDetalhes: "/jovem/campanha",
+      motivoInelegivel:
+        fase === "inelegivel"
+          ? "Esta edição não tem uma trilha de brindes para você."
+          : null,
+    },
+    checklistKitPadrao,
+    checklistKitCompleto,
+    checklistParticipacao,
+    hrefAutorizacaoResponsavel: autorizacaoPendente ? "/jovem/materiais" : null,
+    notaEstoque: NOTA_ESTOQUE_PADRAO,
+  };
+
+  return { vm, estudio3d: superficies.estudio3d };
+}
+
+export type DadosWizardRegularizacao = {
+  duplaId: string;
+  duplaRotulo: string;
+  turmaNome: string;
+  passos: PassoElegivelRegularizacao[];
+  dataInicioCampanha: string;
+  bloqueadoPorAnulacao: boolean;
+};
+
+/** Dados reais do wizard de regularização: os números elegíveis vêm da
+ *  prévia autorizada do banco, nunca de seleção do cliente. */
+export async function getDadosWizardRegularizacao(
+  duplaId: string
+): Promise<DadosWizardRegularizacao | null> {
+  const me = await getMe();
+  if (!me) return null;
+  const campanha = await getCampanhaAtual();
+  if (!campanha || !campanha.ativa) return null;
+  const dupla = await getDupla(duplaId).catch(() => null);
+  if (!dupla) return null;
+  const souMentor = dupla.mentor?.id === me.id;
+  if (!souMentor && me.role !== "coordenacao") return null;
+
+  let previa: { numeros: number[]; quantidade: number; s0: number } | null = null;
+  try {
+    const bruta = await getCampanhaAnistiaPrevia(duplaId);
+    if (bruta) {
+      previa = {
+        numeros: (bruta.numeros ?? []).map(Number),
+        quantidade: bruta.quantidade ?? 0,
+        s0: bruta.s0 ?? 0,
+      };
+    }
+  } catch {
+    return null;
+  }
+  if (!previa) return null;
+
+  const cicloEventos = await getCicloEventos();
+  const passosOficiais = cicloEventos.filter(
+    (evento) =>
+      evento.cronograma_id === dupla.cronograma_id &&
+      evento.tipo === "encontro" &&
+      evento.numero != null
+  );
+  const dataPorNumero = new Map(passosOficiais.map((evento) => [evento.numero, evento.data]));
+  const devidos = devidosDaDupla(dupla, cicloEventos, new Date());
+  const tipoPorNumero = new Map(devidos.map((devido) => [devido.numero, devido.tipo]));
+  const realizados = new Set(
+    (dupla.encontros ?? [])
+      .filter((encontro) => encontro.status === "realizado")
+      .map((encontro) => Number(encontro.numero))
+  );
+  const jaRegularizados = new Set(dupla.regularizacao?.numeros ?? []);
+
+  const situacaoDe = (numero: number): PassoElegivelRegularizacao["situacao"] => {
+    const tipo = tipoPorNumero.get(numero);
+    if (tipo === "pendencia_registro") return "sem_registro";
+    if (tipo === "limbo") return "agendado_vencido";
+    return "sem_agendamento";
+  };
+
+  const passos: PassoElegivelRegularizacao[] = previa.numeros
+    .sort((a, b) => a - b)
+    .map((numero) => ({
+      numero,
+      tituloGuia: `Encontro ${numero}`,
+      semanaSugerida: dataPorNumero.get(numero) ?? "",
+      situacao: situacaoDe(numero),
+      realizadoFactual: realizados.has(numero),
+      jaRegularizado: jaRegularizados.has(numero),
+    }));
+
+  return {
+    duplaId,
+    duplaRotulo: dupla.mentorado?.nome ?? "Sua dupla",
+    turmaNome: dupla.turma ? `Turma ${dupla.turma}` : "",
+    passos,
+    dataInicioCampanha: campanha.inicio,
+    bloqueadoPorAnulacao: false,
+  };
+}
