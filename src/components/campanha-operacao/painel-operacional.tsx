@@ -28,6 +28,7 @@ import {
 } from "@/lib/campanha-operacional";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -228,7 +229,7 @@ export function PainelOperacionalCampanha({ dados }: { dados: PainelOperacionalV
           <Card key={`${r.regularizacaoId}:${r.duplaSucessoraId}`} size="sm" className="p-4">
             <h3 className="font-semibold">{r.duplaOrigemRotulo} para {r.duplaSucessoraRotulo}</h3>
             <FormOperacao titulo="Aprovar cobertura" submitLabel="Aprovar" pending={pending === `rematch:${r.regularizacaoId}`} onEnviar={async (f) => executar(`rematch:${r.regularizacaoId}`, aprovarCoberturaRematchCampanha({ duplaId: r.duplaSucessoraId, origemAnistiaId: r.regularizacaoId, numeros: f.getAll("numeros").map(Number), motivo: String(f.get("motivo") ?? "") }), "Cobertura de rematch aprovada.")}>
-              <fieldset className="max-h-36 overflow-y-auto rounded-lg border border-border p-2"><legend className="px-1 text-xs text-muted-foreground">Passos cobertos</legend><div className="grid grid-cols-6 gap-2">{r.numeros.map((n) => <label key={n} className="flex items-center gap-1 text-sm"><input type="checkbox" name="numeros" value={n} defaultChecked />{n}</label>)}</div></fieldset>
+              <fieldset className="max-h-36 overflow-y-auto rounded-lg border border-border p-2"><legend className="px-1 text-xs text-muted-foreground">Passos cobertos</legend><div className="grid grid-cols-6 gap-2">{r.numeros.map((n) => <label key={n} className="flex items-center gap-1 text-sm"><Checkbox name="numeros" value={String(n)} defaultChecked />{n}</label>)}</div></fieldset>
               {motivoInput()}
             </FormOperacao>
           </Card>
