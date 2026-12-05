@@ -333,14 +333,16 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     // e a linha agrupada some da lista única
     await expect(
       fazer.getByText(/esperando sua avaliação/)
-    ).toHaveCount(0);
+    ).toHaveCount(0, { timeout: 15_000 });
     const feita = secao.locator("li", { hasText: "16º encontro" });
+    // pós-write com refresh de servidor: 15s da convenção — o roundtrip
+    // server action + re-render em shard frio de CI passa dos 5s default
     await expect(
       feita.getByRole("img", { name: "4 de 5 estrelas" })
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
     await expect(
       feita.getByRole("button", { name: "Ver resposta" })
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
 
     // write real no banco — a linha saiu da conta do jovem
     const rows = await buscarViaServiceRole<

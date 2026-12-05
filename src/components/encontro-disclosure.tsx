@@ -178,9 +178,12 @@ export function JovemSecaoRecolhivel({
   // fechar a seção que o hash abriu: uma vez aberta por âncora, fica aberta
   const [jaAbriu, setJaAbriu] = useState(false);
   useEffect(() => {
-    // abre por âncora no load: fixa fora do ciclo de render (microtask)
-    if (window.location.hash === alvo) queueMicrotask(() => setJaAbriu(true));
-  }, [alvo]);
+    // trava em qualquer momento em que a âncora bate — não só no mount:
+    // navegação client-side que só troca o hash (login → /jovem#ancora)
+    // acontece DEPOIS do mount e o latch único não pegava, deixando a
+    // seção fechar no refresh seguinte (falha do shard de CI)
+    if (hashBate) queueMicrotask(() => setJaAbriu(true));
+  }, [hashBate]);
   const aberto = forcado ?? (hashBate || jaAbriu);
 
   return (
