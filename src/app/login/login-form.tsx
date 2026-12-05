@@ -48,6 +48,7 @@ export function LoginForm() {
   const [cooldown, setCooldown] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const alertaErroRef = useRef<HTMLParagraphElement | null>(null);
   const router = useRouter();
   const supabase = useMemo(() => createAuthClient(), []);
   // client implícito só pro pedido do link — o ssr força pkce, que prende o
@@ -452,6 +453,12 @@ export function LoginForm() {
   const erroLink = params.get("erro") != null;
   const painel = erroLink ? "erro-link" : enviado ? "enviado" : "form";
 
+  // erro de autenticação é a saída do submit: sem foco explícito o botão
+  // desabilitado devolve document.activeElement pro body e a pessoa perde o fio
+  useEffect(() => {
+    if (erro) alertaErroRef.current?.focus();
+  }, [erro, painel]);
+
   return (
     // flex + m-auto (não place-items-center): com o teclado virtual
     // encolhendo o viewport (resizes-content), o topo continua rolável.
@@ -478,9 +485,9 @@ export function LoginForm() {
           <span className="text-[var(--role-mentorado)]">.</span>
           <span className="text-[var(--brand-lime)]">VC</span>
         </p>
-        <h1 className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+        <p className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
           Programa de Mentoria Social
-        </h1>
+        </p>
         <div className="relative mt-6 flex items-end justify-center gap-3">
           {FOTOS_MOBILE.map((f) => (
             <motion.div
@@ -498,9 +505,9 @@ export function LoginForm() {
 
       <div className="m-auto w-full max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-6 lg:max-w-md lg:pt-0">
         {/* marca já veio no painel/banda — aqui vai o título da ação */}
-        <div className="mb-8 hidden lg:block">
-          <h1 className="text-xl font-semibold tracking-tight">Entrar</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
+        <div className="lg:mb-8">
+          <h1 className="text-xl font-semibold tracking-tight max-lg:sr-only">Entrar</h1>
+          <p className="mt-1.5 hidden text-sm text-muted-foreground lg:block">
             Use o e-mail cadastrado no programa.
           </p>
         </div>
@@ -559,7 +566,12 @@ export function LoginForm() {
               <div className="mt-5 space-y-2">
                 {/* falha do reenvio — o form está desmontado, o erro mora aqui */}
                 {erro && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p
+                    ref={alertaErroRef}
+                    role="alert"
+                    tabIndex={-1}
+                    className="text-sm text-destructive outline-none"
+                  >
                     {erro}{" "}
                     {erro === NAO_CADASTRADO && (
                       <a
@@ -705,7 +717,12 @@ export function LoginForm() {
                 </AnimatePresence>
 
                 {erro && (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p
+                    ref={alertaErroRef}
+                    role="alert"
+                    tabIndex={-1}
+                    className="text-sm text-destructive outline-none"
+                  >
                     {erro}{" "}
                     {/* allowlist miss gets a real way out: the mailto carries
                         the typed email in the body so it is not retyped (REALIZA-35) */}

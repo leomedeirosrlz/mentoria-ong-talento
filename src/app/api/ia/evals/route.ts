@@ -6,7 +6,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { criarRun, listarCasosLive } from "@/lib/ia/evals";
+import {
+  CorpusEvalsIndisponivelError,
+  criarRun,
+  listarCasosLive,
+} from "@/lib/ia/evals";
 import { demoRole } from "@/lib/demo/mode";
 import {
   demoEvalApagar,
@@ -20,21 +24,30 @@ import {
 const jsonErro = (mensagem: string, status: number) =>
   NextResponse.json({ error: mensagem }, { status });
 
-const casosJson = () =>
-  NextResponse.json({
-    casos: listarCasosLive().map((c) => ({
-      id: c.id,
-      papel_esperado: c.papel_esperado,
-      msg: c.msg,
-      pagina: c.pagina ?? null,
-      rubrica: {
-        tools_esperadas: c.tools_esperadas,
-        tools_nao_pode: c.tools_nao_pode,
-        resposta_contem: c.resposta_contem,
-        resposta_nao_contem: c.resposta_nao_contem,
-      },
-    })),
-  });
+const erroCorpus = () =>
+  jsonErro("Corpus de evals indisponível neste deploy.", 500);
+
+const casosJson = () => {
+  try {
+    return NextResponse.json({
+      casos: listarCasosLive().map((c) => ({
+        id: c.id,
+        papel_esperado: c.papel_esperado,
+        msg: c.msg,
+        pagina: c.pagina ?? null,
+        rubrica: {
+          tools_esperadas: c.tools_esperadas,
+          tools_nao_pode: c.tools_nao_pode,
+          resposta_contem: c.resposta_contem,
+          resposta_nao_contem: c.resposta_nao_contem,
+        },
+      })),
+    });
+  } catch (e) {
+    if (e instanceof CorpusEvalsIndisponivelError) return erroCorpus();
+    throw e;
+  }
+};
 
 const CriarBody = z
   .object({
@@ -154,6 +167,7 @@ export async function POST(req: Request) {
     const r = await criarRun(supabase, g.profileId, body.data);
     return NextResponse.json(r, { status: 201 });
   } catch (e) {
+    if (e instanceof CorpusEvalsIndisponivelError) return erroCorpus();
     return jsonErro(
       e instanceof Error ? e.message : "Falha ao criar o run.",
       400

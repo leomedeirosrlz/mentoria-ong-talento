@@ -41,3 +41,4 @@ graphify-out/
 HANDOFF.md
 skills-lock.json
 .mockshots/
+next-env.d.ts

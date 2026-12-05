@@ -129,6 +129,27 @@ async function lerStream(res: Response): Promise<string> {
   return texto;
 }
 
+type EvSse = { type?: string; c?: string; b?: Record<string, unknown> };
+
+/** Eventos data: do SSE, na ordem — o comentário inicial ": ok" fica fora. */
+function eventosSse(texto: string): EvSse[] {
+  return texto
+    .split("\n\n")
+    .flatMap((evento) =>
+      evento
+        .split("\n")
+        .filter((linha) => linha.startsWith("data:"))
+        .map((linha) => {
+          try {
+            return JSON.parse(linha.slice(5)) as EvSse;
+          } catch {
+            return null;
+          }
+        })
+    )
+    .filter((ev): ev is EvSse => ev !== null);
+}
+
 const chamadasStream = () =>
   m.chamarModeloStream.mock.calls as unknown as [MsgChat[], string, {
     onToken: (t: string) => void;
@@ -288,6 +309,77 @@ describe("stream SSE", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  const passoPlano = (numero: number, dia: string, titulo = `Encontro ${numero}`) => ({
+    numero,
+    titulo,
+    acao: "agendar",
+    encontro_id: null,
+    data_sugerida: dia,
+    data_oficial: "2029-12-01",
+    vence_no_caminho: false,
+    precondicao: null,
+    aviso: null,
+  });
+
+  /** Payload realista do plano_em_dia: a base e o caminho repetem passos —
+   *  é essa duplicação que o tool-result do modelo deixa de carregar. */
+  function planoComCaminho() {
+    const passosCaminho = [
+      passoPlano(6, "2030-01-05", "Escolhas"),
+      passoPlano(7, "2030-01-05", "Metas em ação"),
+    ];
+    const cenario = {
+      id: "fusao_pares",
+      rotulo: "fusão em pares",
+      viavel: true,
+      data: "2030-01-05",
+      sessoes: 4,
+      ritmo: 1,
+      fusao: [[6, 7]],
+      decisaoRecesso: null,
+      recesso: null,
+    };
+    return {
+      dupla_id: "d-1",
+      trilha: "dpp",
+      lado: "staff",
+      mentor: "Ricardo Alves",
+      mentorado: "Ana Beatriz",
+      aplicavel: true,
+      caminho: {
+        ...cenario,
+        exigencias: ["fundir 6+7"],
+        passos: passosCaminho,
+      },
+      cenarios: [cenario],
+      melhor: cenario,
+      em_dia: false,
+      estado: "recuperacao",
+      nivel: "semana_dupla",
+      ritmo: 1,
+      sugestao: null,
+      plano: null,
+      grade: { mentor: true, jovem: true, dias_comuns: 2, sem_grade: false },
+      recessos_pendentes: [],
+      doc: [
+        { kind: "par", html: "<p>Vocês combinam fundir os encontros 6 e 7.</p>" },
+        { kind: "par", html: "<p>A dupla fica em dia em 05/01/2030.</p>" },
+      ],
+      pendencias_registro: [],
+      passos: [
+        passoPlano(5, "2029-12-20", "Base: roda da vida"),
+        passoPlano(6, "2029-12-27", "Base: escolhas"),
+      ],
+      data_recuperacao: "2030-02-01",
+      data_projetada: "2030-02-01",
+      cabem_ate_encerramento: { cabem: 8, faltam: 8 },
+      alternativa_ritmo: null,
+      alternativa_recesso: null,
+      encerramento: "2030-03-01",
+      avisos: [],
+    };
+  }
+
   it("abre text/event-stream e o primeiro byte é o comentário ': ok'", async () => {
     m.chamarModeloStream.mockImplementation(
       async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
@@ -306,7 +398,24 @@ describe("stream SSE", () => {
     // comentário SSE sai antes de qualquer rodada do provider
     expect(texto.startsWith(": ok\n\n")).toBe(true);
     expect(texto).toContain('data: {"type":"token","c":"Tudo certo"}');
-    expect(texto).toContain('data: {"type":"done","tools":[]}');
+    expect(texto).toContain('data: {"type":"done","tools":[],"tools_tentadas":[],"tools_negadas":[]}');
+  });
+
+  it("sem plano emite tokens ao vivo antes do done", async () => {
+    m.chamarModeloStream.mockImplementation(
+      async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
+        opts.onToken("Tudo ");
+        opts.onToken("certo");
+        return { ok: true, content: "Tudo certo", toolCalls: [] };
+      }
+    );
+
+    const eventos = eventosSse(await lerStream(await POST(req())));
+    const tokens = eventos.filter((ev) => ev.type === "token");
+    const fim = eventos.findIndex((ev) => ev.type === "done");
+
+    expect(tokens.map((ev) => ev.c)).toEqual(["Tudo ", "certo"]);
+    expect(eventos.findIndex((ev) => ev.type === "token")).toBeLessThan(fim);
   });
 
   it("o resumo 'resposta' sai no lote com o request_id da reserva", async () => {
@@ -401,7 +510,7 @@ describe("stream SSE", () => {
     expect(texto).toContain(
       'data: {"type":"status","t":"Lendo o resumo da semana…"}'
     );
-    expect(texto).toContain('data: {"type":"done","tools":["resumo_semana"]}');
+    expect(texto).toContain('data: {"type":"done","tools":["resumo_semana"],"tools_tentadas":["resumo_semana"],"tools_negadas":[]}');
 
     // a resposta da tool entra no histórico da rodada seguinte
     const hist2 = chamadasStream()[1][0];
@@ -415,6 +524,157 @@ describe("stream SSE", () => {
       ok: true,
       dados: { total: 0, duplas: [] },
     });
+  });
+
+  it("rodada final vazia com plano emite a resposta determinística", async () => {
+    const passo = (numero: number, data: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: data,
+      data_oficial: data,
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    m.executarTool.mockResolvedValue({
+      ok: true,
+      dados: {
+        dupla_id: "d1",
+        mentor: "Rogério",
+        mentorado: "Jhonatan",
+        aplicavel: true,
+        em_dia: false,
+        estado: "recuperacao",
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+        caminho: {
+          rotulo: "fusão em pares",
+          data: "2026-12-20",
+          sessoes: 8,
+          ritmo: 1,
+          fusao: [[6, 7]],
+          decisaoRecesso: null,
+          exigencias: [],
+          passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+        },
+        pendencias_registro: [],
+        recessos_pendentes: [],
+        grade: null,
+        doc: null,
+        avisos: [],
+        nivel: null,
+        sugestao: null,
+        melhor: null,
+        cenarios: [],
+        data_recuperacao: "2026-12-20",
+        data_projetada: null,
+        cabem_ate_encerramento: null,
+        encerramento: "2027-03-05",
+      },
+    });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "call_plano",
+            type: "function",
+            function: {
+              name: "plano_em_dia",
+              arguments: '{"dupla_id":"d1"}',
+            },
+          },
+        ],
+      })
+      // o modelo fecha a rodada sem texto, como no caso real de fusão
+      .mockResolvedValueOnce({ ok: true, content: "", toolCalls: [] });
+
+    const texto = await lerStream(await POST(req()));
+    expect(texto).toContain("A dupla fica em dia em 20/12/2026");
+    expect(texto).toContain('"type":"done"');
+  });
+
+  it("limita o fan-out de tools por rodada e sintetiza o excedente", async () => {
+    m.executarTool.mockResolvedValue({
+      ok: true,
+      dados: { total: 0, duplas: [] },
+    });
+    const calls = Array.from({ length: 9 }, (_, i) => ({
+      id: `call_${i}`,
+      type: "function" as const,
+      function: { name: "resumo_semana", arguments: "{}" },
+    }));
+    m.chamarModeloStream
+      .mockResolvedValueOnce({ ok: true, content: "", toolCalls: calls })
+      .mockImplementationOnce(
+        async (
+          _msgs: MsgChat[],
+          _s: string,
+          opts: { onToken: (t: string) => void }
+        ) => {
+          opts.onToken("Feito.");
+          return { ok: true, content: "Feito.", toolCalls: [] };
+        }
+      );
+
+    const texto = await lerStream(await POST(req()));
+    expect(m.executarTool).toHaveBeenCalledTimes(8);
+    const hist2 = chamadasStream()[1][0];
+    const tools = hist2.filter((x) => x.role === "tool");
+    expect(tools).toHaveLength(9);
+    expect(String(tools[8].content)).toContain("limite de consultas");
+    expect(texto).toContain("Feito.");
+  });
+
+  it("fallback JSON com tool_call pura não ressuscita o parcial do stream", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0, duplas: [] } });
+    m.chamarModeloStream
+      // stream parcial: emite um rascunho e cai
+      .mockImplementationOnce(
+        async (
+          _msgs: MsgChat[],
+          _s: string,
+          opts: { onToken: (t: string) => void }
+        ) => {
+          opts.onToken("Rascunho abortado");
+          return { ok: false, erro: "stream caiu", fallback: true };
+        }
+      )
+      // rodada seguinte: sem texto, forçando o caminho que liberaria
+      // qualquer preâmbulo retido — é aqui que o parcial antigo vazaria
+      .mockImplementationOnce(async () => {
+        return { ok: true, content: "", toolCalls: [] };
+      });
+    // o fallback JSON volta só com tool_call, sem content
+    m.chamarModelo.mockResolvedValueOnce({
+      ok: true,
+      mensagem: {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          {
+            id: "call_1",
+            type: "function",
+            function: { name: "resumo_semana", arguments: "{}" },
+          },
+        ],
+      },
+    });
+
+    const texto = await lerStream(await POST(req()));
+    const eventos = eventosSse(texto);
+    const parcial = eventos.findIndex((ev) => ev.c === "Rascunho abortado");
+    const reset = eventos.findIndex((ev) => ev.type === "reset");
+
+    // o parcial chega ao vivo, mas o reset o descarta antes da tool —
+    // e nada depois do reset ressuscita esse texto
+    expect(parcial).toBeGreaterThanOrEqual(0);
+    expect(reset).toBeGreaterThan(parcial);
+    expect(eventos.slice(reset + 1).filter((ev) => ev.type === "token")).toEqual([]);
+    // rodada final vazia sem plano vira erro com retry, não done silencioso
+    expect(texto).toContain('"type":"error"');
   });
 
   it("escrita em prévia emite o card de confirmação e SANITIZA o tool-result (REALIZA-126)", async () => {
@@ -567,6 +827,392 @@ describe("stream SSE", () => {
     expect(evs.every((e) => e.request_id === "req-teste")).toBe(true);
   });
 
+  it("texto+tool sem plano emite reset e não duplica o preâmbulo", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0 } });
+    m.chamarModeloStream
+      .mockImplementationOnce(
+        async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
+          opts.onToken("Vou consultar os dados e já te digo.");
+          return {
+            ok: true,
+            content: "Vou consultar os dados e já te digo.",
+            toolCalls: [
+              {
+                id: "c-pre",
+                type: "function",
+                function: { name: "resumo_semana", arguments: "{}" },
+              },
+            ],
+          };
+        }
+      )
+      .mockImplementationOnce(
+        async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
+          opts.onToken("Resposta final sem repetir o preâmbulo.");
+          return {
+            ok: true,
+            content: "Resposta final sem repetir o preâmbulo.",
+            toolCalls: [],
+          };
+        }
+      );
+
+    const texto = await lerStream(await POST(req()));
+    const eventos = eventosSse(texto);
+    const preambulo = eventos.findIndex(
+      (ev) => ev.c === "Vou consultar os dados e já te digo."
+    );
+    const reset = eventos.findIndex((ev) => ev.type === "reset");
+    const depoisDoReset = eventos.slice(reset + 1).filter((ev) => ev.type === "token");
+
+    expect(preambulo).toBeGreaterThanOrEqual(0);
+    expect(reset).toBeGreaterThan(preambulo);
+    expect(
+      eventos.filter((ev) => ev.c === "Vou consultar os dados e já te digo.")
+    ).toHaveLength(1);
+    expect(depoisDoReset.map((ev) => ev.c).join("")).toBe(
+      "Resposta final sem repetir o preâmbulo."
+    );
+    expect(texto).toContain('"tools_tentadas":["resumo_semana"]');
+  });
+
+  it("com plano segura o preâmbulo e o libera quando a rodada seguinte não produz resposta", async () => {
+    m.executarTool.mockImplementation(async (nome: string) =>
+      nome === "plano_em_dia"
+        ? { ok: true, dados: planoComCaminho() }
+        : { ok: true, dados: { total: 0 } }
+    );
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-plano",
+            type: "function",
+            function: { name: "plano_em_dia", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "A dupla fica em dia em 05/01/2030.",
+        toolCalls: [
+          {
+            id: "c-pre",
+            type: "function",
+            function: { name: "resumo_semana", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ ok: true, content: "", toolCalls: [] });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).toContain('"c":"A dupla fica em dia em 05/01/2030."');
+    expect(texto).toContain('data: {"type":"done"');
+  });
+
+  it("done separa tool tentada e negada da lista de tools que serviram resposta", async () => {
+    m.executarTool.mockResolvedValue({
+      ok: false,
+      erro: "agendar_encontro não está disponível pro seu papel",
+    });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-neg",
+            type: "function",
+            function: { name: "agendar_encontro", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ ok: true, content: "Quem agenda é a dupla.", toolCalls: [] });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).toContain(
+      '"tools":[],"tools_tentadas":["agendar_encontro"],"tools_negadas":["agendar_encontro"]'
+    );
+  });
+
+  it("ao esgotar as iterações faz síntese final sem tools em vez de erro", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: { total: 0 } });
+    const chamadaTool = (id: string) => ({
+      ok: true,
+      content: "",
+      toolCalls: [
+        {
+          id,
+          type: "function",
+          function: { name: "resumo_semana", arguments: "{}" },
+        },
+      ],
+    });
+    for (let i = 0; i < 6; i++) {
+      m.chamarModeloStream.mockResolvedValueOnce(chamadaTool(`c-${i}`));
+    }
+    m.chamarModeloStream.mockResolvedValueOnce({
+      ok: true,
+      content: "Síntese com o que já foi consultado.",
+      toolCalls: [],
+    });
+
+    const texto = await lerStream(await POST(req()));
+    const chamadas = chamadasStream();
+
+    expect(chamadas).toHaveLength(7);
+    expect(chamadas[6][2].papeis).toEqual([]);
+    expect(texto).toContain('"c":"Síntese com o que já foi consultado."');
+    expect(texto).toContain('data: {"type":"done"');
+    expect(texto).not.toContain('"type":"error"');
+  });
+
+  it("com plano não vaza token antes da validação", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: planoComCaminho() });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-plano",
+            type: "function",
+            function: { name: "plano_em_dia", arguments: "{}" },
+          },
+        ],
+      })
+      .mockImplementationOnce(
+        async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
+          opts.onToken("A dupla fica ");
+          opts.onToken("em dia em 05/01/2030.");
+          return {
+            ok: true,
+            content: "A dupla fica em dia em 05/01/2030.",
+            toolCalls: [],
+          };
+        }
+      );
+
+    const eventos = eventosSse(await lerStream(await POST(req())));
+    const tokens = eventos.filter((ev) => ev.type === "token");
+
+    // a rodada depois do plano é bufferizada: nada de fragmento cru antes
+    // do guarda; a única emissão é o texto validado inteiro
+    expect(tokens.map((ev) => ev.c)).toEqual([
+      "A dupla fica em dia em 05/01/2030.",
+    ]);
+    expect(m.chamarModelo).not.toHaveBeenCalled();
+  });
+
+  it("tool-result do plano vai enxuto ao modelo e completo ao card", async () => {
+    const payload = planoComCaminho();
+    m.executarTool.mockResolvedValue({ ok: true, dados: payload });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-plano",
+            type: "function",
+            function: { name: "plano_em_dia", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "A dupla fica em dia em 05/01/2030.",
+        toolCalls: [],
+      });
+
+    const texto = await lerStream(await POST(req()));
+    const hist2 = chamadasStream()[1][0];
+    const toolMsg = hist2.find((x) => x.role === "tool");
+    const contentModelo = String(toolMsg?.content);
+    const resultado = JSON.parse(contentModelo) as {
+      ok: boolean;
+      dados: Record<string, unknown> & {
+        caminho?: { passos?: Record<string, unknown>[] };
+      };
+    };
+    const dadosModelo = resultado.dados;
+    const passosCaminho = dadosModelo.caminho?.passos ?? [];
+    const ui = eventosSse(texto).find((ev) => ev.type === "ui")?.b as
+      | {
+          passos?: { titulo?: string; data?: string }[];
+          doc?: unknown;
+        }
+      | undefined;
+
+    // medida do payload: sem os passos-base duplicados e sem o doc, mas
+    // com o caminho completo (nomes e datas que o modelo precisa narrar)
+    const completoModelo = JSON.stringify({ ok: true, dados: payload });
+    expect(contentModelo.length).toBeLessThan(completoModelo.length);
+    expect(dadosModelo.passos).toEqual([]);
+    expect("doc" in dadosModelo).toBe(false);
+    expect(dadosModelo.mentor).toBe("Ricardo Alves");
+    expect(dadosModelo.mentorado).toBe("Ana Beatriz");
+    expect(passosCaminho).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ titulo: "Escolhas", data_sugerida: "2030-01-05" }),
+        expect.objectContaining({ titulo: "Metas em ação", data_sugerida: "2030-01-05" }),
+      ])
+    );
+
+    // o evento de UI continua completo: passos efetivos e doc do combinado
+    expect(ui?.passos?.map((p) => p.titulo)).toEqual(["Escolhas", "Metas em ação"]);
+    expect(ui?.passos?.map((p) => p.data)).toEqual(["2030-01-05", "2030-01-05"]);
+    expect(ui?.doc).toEqual(payload.doc);
+  });
+
+  it("o guarda não aceita data que só existia nos passos-base removidos", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: planoComCaminho() });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-plano",
+            type: "function",
+            function: { name: "plano_em_dia", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "A dupla fica em dia em 20/12/2029.",
+        toolCalls: [],
+      });
+    m.chamarModelo.mockResolvedValue({ ok: false, erro: "sem correção" });
+
+    const texto = await lerStream(await POST(req()));
+
+    // 20/12/2029 era só da simulação base, que o modelo já não recebe;
+    // o guarda corrige pra data do caminho em vez de validar a inventada
+    expect(texto).not.toContain('"c":"A dupla fica em dia em 20/12/2029.');
+    expect(texto).toContain("05/01/2030");
+  });
+
+  it("resposta truncada com plano passa pelo guarda antes de aparecer", async () => {
+    m.executarTool.mockResolvedValue({
+      ok: true,
+      dados: {
+        aplicavel: true,
+        estado: "recuperacao",
+        em_dia: false,
+        melhor: null,
+        caminho: null,
+        cenarios: [],
+      },
+    });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "c-plano",
+            type: "function",
+            function: { name: "plano_em_dia", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "Recupera em 01/01/2030",
+        toolCalls: [],
+        truncado: true,
+      });
+    m.chamarModelo.mockResolvedValue({ ok: false, erro: "sem correção" });
+
+    const texto = await lerStream(await POST(req()));
+
+    expect(texto).not.toContain('"c":"Recupera em 01/01/2030');
+    expect(texto).toContain('data: {"type":"done"');
+  });
+
+  it("fallback JSON com parcial emite reset antes do content novo", async () => {
+    m.chamarModeloStream.mockImplementation(
+      async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
+        opts.onToken("Rascunho abortado");
+        return { ok: false, erro: "stream caiu", fallback: true };
+      }
+    );
+    m.chamarModelo.mockResolvedValue({
+      ok: true,
+      mensagem: { role: "assistant", content: "Resposta via JSON." },
+    });
+
+    const eventos = eventosSse(await lerStream(await POST(req())));
+    const parcial = eventos.findIndex((ev) => ev.c === "Rascunho abortado");
+    const reset = eventos.findIndex((ev) => ev.type === "reset");
+    const novo = eventos.findIndex((ev) => ev.c === "Resposta via JSON.");
+
+    expect(parcial).toBeGreaterThanOrEqual(0);
+    expect(reset).toBeGreaterThan(parcial);
+    expect(novo).toBeGreaterThan(reset);
+    expect(eventos.slice(reset + 1).filter((ev) => ev.type === "token").map((ev) => ev.c).join("")).toBe(
+      "Resposta via JSON."
+    );
+  });
+
+  it("erro do provider depois de parcial emite reset antes do error", async () => {
+    m.chamarModeloStream.mockImplementation(
+      async (_msgs: MsgChat[], _s: string, opts: { onToken: (t: string) => void }) => {
+        opts.onToken("Parcial visível");
+        return { ok: false, erro: "caiu geral" };
+      }
+    );
+
+    const eventos = eventosSse(await lerStream(await POST(req())));
+    const parcial = eventos.findIndex((ev) => ev.c === "Parcial visível");
+    const reset = eventos.findIndex((ev) => ev.type === "reset");
+    const erro = eventos.findIndex((ev) => ev.type === "error");
+
+    expect(parcial).toBeGreaterThanOrEqual(0);
+    expect(reset).toBeGreaterThan(parcial);
+    expect(erro).toBeGreaterThan(reset);
+  });
+
+  it("fallback sem orçamento descarta o parcial antes do error", async () => {
+    const agora = Date.now;
+    let adiantar = 0;
+    const relogio = vi
+      .spyOn(Date, "now")
+      .mockImplementation(() => agora() + adiantar);
+    try {
+      m.chamarModeloStream.mockImplementation(
+        async (
+          _msgs: MsgChat[],
+          _s: string,
+          opts: { onToken: (t: string) => void }
+        ) => {
+          opts.onToken("Parcial sem orçamento");
+          adiantar = 60_000;
+          return { ok: false, erro: "stream caiu", fallback: true };
+        }
+      );
+
+      const eventos = eventosSse(await lerStream(await POST(req())));
+      const parcial = eventos.findIndex(
+        (ev) => ev.c === "Parcial sem orçamento"
+      );
+      const reset = eventos.findIndex((ev) => ev.type === "reset");
+      const erro = eventos.findIndex((ev) => ev.type === "error");
+
+      expect(parcial).toBeGreaterThanOrEqual(0);
+      expect(reset).toBeGreaterThan(parcial);
+      expect(erro).toBeGreaterThan(reset);
+    } finally {
+      relogio.mockRestore();
+    }
+  });
+
   it("provider sem SSE refaz a rodada em JSON (fallback) e emite o resto", async () => {
     m.chamarModeloStream.mockResolvedValue({
       ok: false,
@@ -583,7 +1229,7 @@ describe("stream SSE", () => {
     expect(texto).toContain(
       'data: {"type":"token","c":"Resposta via JSON."}'
     );
-    expect(texto).toContain('data: {"type":"done","tools":[]}');
+    expect(texto).toContain('data: {"type":"done","tools":[],"tools_tentadas":[],"tools_negadas":[]}');
   });
 
   it("falha do provider vira evento error no stream, não exception", async () => {
@@ -802,6 +1448,38 @@ describe("roteador — papel × tarefa e auditoria (REALIZA-299)", () => {
       (e) => e.tool === "resposta"
     )!;
     expect(resposta.tier).toBe("balanceado");
+  });
+
+  it("pergunta de plano sobe o esforço para médio; conversa comum fica no baixo", async () => {
+    m.from.mockImplementation(() =>
+      queryComData([
+        {
+          chave: "esforco",
+          valor: { balanceado: "baixo", forte: "alto", rapido: "baixo" },
+        },
+      ])
+    );
+    m.chamarModeloStream.mockResolvedValue({
+      ok: true,
+      content: "ok",
+      toolCalls: [],
+    });
+
+    await lerStream(
+      await POST(
+        req({
+          messages: [
+            { role: "user", content: "como a dupla fica em dia no recesso?" },
+          ],
+        })
+      )
+    );
+    expect(chamadasStream().at(-1)![2].esforco).toBe("medio");
+
+    await lerStream(
+      await POST(req({ messages: [{ role: "user", content: "oi, tudo bem?" }] }))
+    );
+    expect(chamadasStream().at(-1)![2].esforco).toBe("baixo");
   });
 });
 

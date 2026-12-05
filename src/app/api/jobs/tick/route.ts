@@ -14,6 +14,7 @@ import {
   rodarPlanoCiclo,
   rodarResumoDuplas,
 } from "@/lib/jobs-resumo-dupla";
+import { rodarCampanhaCreditos, rodarCampanhaD0 } from "@/lib/jobs-campanha";
 
 export const dynamic = "force-dynamic";
 // o diário cabe folgado; a folga é pro backfill (dias corridos × duplas)
@@ -54,6 +55,10 @@ const JOBS: Record<string, (ctx: JobContext) => Promise<JobResult>> = {
   // REALIZA-459 — resumo consolidado por dupla (0221): só regrava quando
   // o fontes_hash muda, então o re-run diário é inócuo
   resumo_duplas: rodarResumoDuplas,
+  // REALIZA-031 — consolidação diária da campanha; o D0 é one-shot operacional
+  // e fica fora do run completo sem ?job= explícito (ver filtro abaixo)
+  campanha_creditos: rodarCampanhaCreditos,
+  campanha_d0: rodarCampanhaD0,
 };
 
 async function tick(request: NextRequest): Promise<NextResponse> {
@@ -65,7 +70,7 @@ async function tick(request: NextRequest): Promise<NextResponse> {
 
   const soJob = request.nextUrl.searchParams.get("job");
   const alvos = Object.entries(JOBS).filter(
-    ([nome]) => !soJob || nome === soJob
+    ([nome]) => (!soJob || nome === soJob) && (soJob != null || nome !== "campanha_d0")
   );
   if (soJob && alvos.length === 0) {
     return NextResponse.json(

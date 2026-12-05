@@ -1,6 +1,8 @@
 import {
   cobertosDaDupla,
+  encontrosComRegularizacao,
   encontroTemConteudo,
+  numerosRegularizadosDaDupla,
   passoEsp,
   passosCobertosCandidatos,
   type PassoGuia,
@@ -118,14 +120,16 @@ export function filaRegistrosPendentes(
 ): { encontroId: string; numero: number }[] {
   // coberto pela sessão combinada já tem conteúdo (o da âncora) — fora da
   // fila, senão o "registrar também" ofereceria um passo já entregue (018)
-  const cobertos = cobertosDaDupla(dupla.encontros);
-  return dupla.encontros
+  const encontros = encontrosComRegularizacao(dupla);
+  const cobertos = cobertosDaDupla(encontros);
+  return encontros
     .filter(
       (e) =>
         e.id !== opts.excluirEncontroId &&
         !encontroTemConteudo(e, cobertos) &&
         (e.status === "realizado" ||
-          ((e.status === "agendado" || e.status === "remarcado") &&
+          (!e.regularizado &&
+            (e.status === "agendado" || e.status === "remarcado") &&
             e.data_hora != null &&
             new Date(e.data_hora) <= opts.agora))
     )
@@ -148,13 +152,14 @@ export function coberturaDaSessao(input: {
   sessaoId?: string | null;
 }): { numero: number; titulo: string }[] | null {
   if (input.dupla.trilha === "especialista") return null;
+  const regularizados = numerosRegularizadosDaDupla(input.dupla);
   return passosCobertosCandidatos(
     input.passos,
-    input.dupla.encontros,
+    encontrosComRegularizacao(input.dupla),
     input.numero,
     input.agora,
     input.sessaoId
-  );
+  ).filter((p) => !regularizados.has(p.numero));
 }
 
 /** Demais membros do MESMO grupo `sessao_id` do encontro alvo, em ordem de

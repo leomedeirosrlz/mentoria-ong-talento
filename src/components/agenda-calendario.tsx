@@ -72,7 +72,6 @@ import {
 } from "@/components/ui/select";
 import {
   alvoAgendamento,
-  bucketsDoEncontro,
   cronogramaVigente,
   cronogramasOpcoes,
   cruzamentoDisponibilidade,
@@ -91,7 +90,9 @@ import {
   linkSeguro,
   coberturaEncontro,
   cobertosDaDupla,
+  encontrosComRegularizacao,
   encontroTemConteudo,
+  numerosRegularizadosDaDupla,
   periodosNoDia,
   passosDaTrilha,
   resumoSemanaDe,
@@ -267,9 +268,14 @@ function isoDoEncontro(e: Encontro): string | null {
   return e.status === "realizado" && e.realizado_em ? e.realizado_em : e.data_hora;
 }
 
+function instanteValido(iso: string | null): Date | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
 function instanteDoEncontro(e: Encontro): Date | null {
-  const iso = isoDoEncontro(e);
-  return iso ? new Date(iso) : null;
+  return instanteValido(isoDoEncontro(e));
 }
 
 /** "YYYY-MM-DD" no fuso do programa — mesma chave dos dias do grid. */
@@ -281,11 +287,12 @@ function diaDoEncontro(e: Encontro): string | null {
 /** Cor por estado do encontro da dupla (REALIZA-342) — um status só no lugar
  *  de encontro + registro: anel verde = agendado, laranja = falta o registro
  *  (inclui limbo, pra bater com a contagem dos buckets), verde cheio =
- *  registrado, apagado = não aconteceu. */
+ *  registrado, cinza tracejado = regularizado por resumo, apagado = não aconteceu. */
 const DOT_ESTADO: Record<EstadoEncontro, string> = {
   agendado: "ring-1 ring-inset ring-[var(--ok)]",
   pendente: "bg-[var(--warn)]",
   registrado: "bg-[var(--ok)]",
+  regularizado: "bg-muted border border-dashed border-muted-foreground/70",
   nao_aconteceu: "bg-muted-foreground",
 };
 
@@ -311,6 +318,7 @@ const DISCO_ESTADO: Record<EstadoEncontro, string> = {
   agendado: "bg-[var(--ok-bg)] text-[var(--ok-text)] ring-1 ring-inset ring-[var(--ok)]",
   pendente: "bg-[var(--warn)] text-[var(--status-foreground)]",
   registrado: "bg-[var(--ok)] text-[var(--status-foreground)]",
+  regularizado: "bg-muted text-muted-foreground border border-dashed border-muted-foreground/50",
   // cinza sólido: o muted quase igual ao card sumia sobre a tinta de
   // disponibilidade (feedback da mentora) — o tachado segue dizendo "não
   // rolou" sem depender só da cor
@@ -324,6 +332,7 @@ const INDICADOR_SEMANA: Record<EstadoSemana, string> = {
   pendente: "bg-[var(--warn)] text-[var(--status-foreground)]",
   por_vir: "bg-muted text-muted-foreground",
   agendado: DISCO_ESTADO.agendado,
+  regularizado: DISCO_ESTADO.regularizado,
   registrado: DISCO_ESTADO.registrado,
 };
 
@@ -335,10 +344,40 @@ const DISCO_REMARCADO =
 
 type ItemRemarcacao = { encontro: Encontro; dupla: Dupla; rem: EncontroRemarcacao };
 
+type BucketsAgenda = BucketsEncontro & {
+  regularizados: ItemDupla[];
+};
+
+function agruparBucketsAgenda(itens: ItemDupla[], agoraMs: number): BucketsAgenda {
+  const b: BucketsAgenda = {
+    pendentes: [],
+    agendados: [],
+    realizados: [],
+    regularizados: [],
+    naoAconteceram: [],
+  };
+  const mapas = new Map<string, Map<number, number>>();
+  const mapaDe = (d: Dupla) => {
+    let m = mapas.get(d.id);
+    if (!m) mapas.set(d.id, (m = cobertosDe(d)));
+    return m;
+  };
+  for (const item of itens) {
+    const estado = estadoDoEncontro(item.encontro, agoraMs, mapaDe(item.dupla));
+    if (estado === "registrado") b.realizados.push(item);
+    else if (estado === "pendente") b.pendentes.push(item);
+    else if (estado === "agendado") b.agendados.push(item);
+    else if (estado === "regularizado") b.regularizados.push(item);
+    else b.naoAconteceram.push(item);
+  }
+  return b;
+}
+
 const ROTULO_ESTADO_SEMANA: Record<EstadoSemana, string> = {
   pendente: "pendente",
   por_vir: "por vir",
   agendado: "agendado",
+  regularizado: "regularizado por resumo",
   registrado: "registrado",
 };
 
@@ -346,12 +385,14 @@ const ROTULO_ESTADO_SEMANA: Record<EstadoSemana, string> = {
  *  Mesma leitura dos buckets: limbo (agendado vencido) é pendência de registro,
  *  não "agendado" — a contagem falada não pode discordar da visual. */
 function resumoEncontrosDupla(itens: ItemDupla[], agora: number): string {
-  const b = bucketsDoEncontro(itens, agora);
+  const b = agruparBucketsAgenda(itens, agora);
   if (itens.length === 1)
     return `encontro da dupla ${
       b.pendentes.length === 1
         ? "pendente de registro"
-        : STATUS_ENCONTRO_LABEL[itens[0].encontro.status]
+        : b.regularizados.length === 1
+          ? "regularizado por resumo"
+          : STATUS_ENCONTRO_LABEL[itens[0].encontro.status]
     }`;
   const partes: string[] = [];
   if (b.pendentes.length > 0)
@@ -365,6 +406,10 @@ function resumoEncontrosDupla(itens: ItemDupla[], agora: number): string {
   if (b.realizados.length > 0)
     partes.push(
       `${b.realizados.length} ${b.realizados.length === 1 ? "realizado" : "realizados"}`
+    );
+  if (b.regularizados.length > 0)
+    partes.push(
+      `${b.regularizados.length} ${b.regularizados.length === 1 ? "regularizado por resumo" : "regularizados por resumo"}`
     );
   if (b.naoAconteceram.length > 0)
     partes.push(
@@ -474,15 +519,13 @@ function MarcadorTipo({ tipo, nome }: { tipo: CicloEvento["tipo"]; nome: string 
  *  conta no âmbar: pendência de registro, não "agendado"). Extraída pra a
  *  legenda nomear exatamente os números que a barra pinta. */
 function contagemEncontros(itens: ItemDupla[], agora: number) {
-  const cont = { ok: 0, warn: 0, agendado: 0, apagado: 0 };
+  const cont = { ok: 0, warn: 0, agendado: 0, regularizado: 0, apagado: 0 };
   for (const { encontro, dupla } of itens) {
-    const cobertos = cobertosDe(dupla);
-    if (encontro.status === "realizado")
-      // sessão combinada: o coberto conta "ok" — o registro da âncora vale
-      // por ele (018); sem o mapa o segmento pintava warn pra sempre
-      cont[encontroTemConteudo(encontro, cobertos) ? "ok" : "warn"]++;
-    else if (encontro.status === "agendado" || encontro.status === "remarcado")
-      cont[limboAberto(encontro, agora, cobertos) ? "warn" : "agendado"]++;
+    const estado = estadoDoEncontro(encontro, agora, cobertosDe(dupla));
+    if (estado === "registrado") cont.ok++;
+    else if (estado === "pendente") cont.warn++;
+    else if (estado === "agendado") cont.agendado++;
+    else if (estado === "regularizado") cont.regularizado++;
     else cont.apagado++;
   }
   return cont;
@@ -528,6 +571,11 @@ function ResumoEncontrosDupla({
           valor: cont.agendado,
           rotulo: "agendados",
           cls: "bg-muted-foreground/30",
+        },
+        {
+          valor: cont.regularizado,
+          rotulo: "regularizados por resumo",
+          cls: "bg-muted-foreground/20 border-x border-dashed border-muted-foreground/50",
         },
         {
           valor: cont.apagado,
@@ -577,6 +625,18 @@ function LegendaEncontrosDupla({
             className="size-2 rounded-full ring-1 ring-muted-foreground/60"
           />
           {cont.agendado} {cont.agendado === 1 ? "agendado" : "agendados"}
+        </span>
+      )}
+      {cont.regularizado > 0 && (
+        <span className={item}>
+          <span
+            aria-hidden
+            className="size-2 rounded-full border border-dashed border-muted-foreground/50 bg-muted"
+          />
+          {cont.regularizado}{" "}
+          {cont.regularizado === 1
+            ? "regularizado por resumo"
+            : "regularizados por resumo"}
         </span>
       )}
       {cont.apagado > 0 && (
@@ -657,12 +717,17 @@ function IndicadorSemanaMes({
       {previstos.map((e) => {
         const estado = duplas
           ? estadoDaSemana(
-              duplas.map((d) => d.encontros.find((x) => x.numero === e.numero) ?? null),
+              duplas.map(
+                (d) =>
+                  encontrosComRegularizacao(d).find((x) => x.numero === e.numero) ??
+                  null
+              ),
               semanaComecou,
               agoraMs,
               // sessão combinada (018): mapa paralelo, um por dupla —
               // encontro coberto lê "registrado" quando a âncora entrega
-              duplas.map((d) => cobertosDe(d))
+              duplas.map((d) => cobertosDe(d)),
+              duplas.map((d) => numerosRegularizadosDaDupla(d).has(e.numero!))
             )
           : null;
         // neutro = gramática do rail: lime passada, lime com anel na semana
@@ -712,7 +777,13 @@ function ChaveDotsDupla({
   disco?: boolean;
 }) {
   const item = "flex items-center gap-1.5";
-  const estados: EstadoEncontro[] = ["agendado", "pendente", "registrado", "nao_aconteceu"];
+  const estados: EstadoEncontro[] = [
+    "agendado",
+    "pendente",
+    "registrado",
+    "regularizado",
+    "nao_aconteceu",
+  ];
   return (
     <span
       className={cn(
@@ -800,7 +871,7 @@ export function AgendaCalendario({
   semanaId,
   diaInicial,
   janelaInicial = null,
-  duplas,
+  duplas: duplasBrutas,
   role,
   mentores = [],
   presencas = {},
@@ -861,6 +932,15 @@ export function AgendaCalendario({
   // de coorte (blocker REALIZA-195: papel staff decide o vocabulário)
   const ehMentorUi = ehMentor && !ehCoordSup;
   const router = useRouter();
+  const duplas = useMemo(
+    () =>
+      duplasBrutas.map((d) => {
+        if (d.trilha === "especialista") return d;
+        const encs = encontrosComRegularizacao(d);
+        return encs === d.encontros ? d : { ...d, encontros: encs };
+      }),
+    [duplasBrutas]
+  );
 
   // ===== cronograma selecionado (0061) =====
   // Opções por papel: coord/sup veem todos os cronogramas; o mentor vê os das
@@ -957,17 +1037,24 @@ export function AgendaCalendario({
 
   // data antiga de cada remarcação (REALIZA-341) — o disco cinza fica no dia
   // que a dupla tinha combinado; o encontro em si segue no dia novo
-  const remarcacoesPorDia = useMemo(() => {
+  const { remarcacoesPorDia, temDataInvalida } = useMemo(() => {
     const mapa = new Map<string, ItemRemarcacao[]>();
+    let temDataInvalida = false;
     for (const dupla of duplas) {
       if (dupla.status !== "ativa") continue;
       for (const encontro of dupla.encontros) {
         const diaAtual = diaDoEncontro(encontro);
+        if (isoDoEncontro(encontro) != null && !diaAtual) temDataInvalida = true;
         // um fantasma por dia e encontro (o mais recente vence), e nenhum no
         // dia em que ele acontece: ir e voltar pra mesma data não é rastro
         const porIso = new Map<string, EncontroRemarcacao>();
         for (const rem of encontro.remarcacoes ?? []) {
-          const iso = toDateStr(new Date(rem.data_anterior));
+          const anterior = instanteValido(rem.data_anterior);
+          if (!anterior) {
+            temDataInvalida = true;
+            continue;
+          }
+          const iso = toDateStr(anterior);
           if (iso === diaAtual) continue;
           const atual = porIso.get(iso);
           if (!atual || rem.created_at > atual.created_at) porIso.set(iso, rem);
@@ -976,7 +1063,7 @@ export function AgendaCalendario({
           mapa.set(iso, [...(mapa.get(iso) ?? []), { encontro, dupla, rem }]);
       }
     }
-    return mapa;
+    return { remarcacoesPorDia: mapa, temDataInvalida };
   }, [duplas]);
 
   // ===== overlay de disponibilidade (REALIZA-24) =====
@@ -1103,8 +1190,8 @@ export function AgendaCalendario({
     return [...set].sort((a, b) => a - b);
   }, [porDia]);
 
-  const minMes = mesesComEventos[0] ?? 0;
-  const maxMes = mesesComEventos[mesesComEventos.length - 1] ?? 0;
+  const minMes = mesesComEventos[0] ?? mesIndice(hoje);
+  const maxMes = mesesComEventos[mesesComEventos.length - 1] ?? minMes;
   // a régua da navegação por dia (visão "dia"): os dias dentro dos meses do
   // ciclo — do 1º dia do primeiro mês ao último do último
   const minDia = faixaDoMes(minMes)[0];
@@ -1534,12 +1621,12 @@ export function AgendaCalendario({
     return mapa;
   }, [ehMentorUi, duplas, eventos, hoje]);
   // o clique numa coluna vazia só propõe slot pra dupla com encontro
-  // pendente — cicloCompleto apaga a dupla do gesto; na trilha especialista
+  // pendente — a supressão operacional apaga a dupla do gesto; na trilha especialista
   // sem row alvo a action recusaria criar do zero (a sessão nasce de pedido
   // aceito, não da grade), então ela nem entra no gesto
   const duplasAgendaveis = duplasAtivas.filter((d) => {
     const alvo = alvosPorDupla.get(d.id);
-    if (!alvo || alvo.cicloCompleto) return false;
+    if (!alvo || alvo.suprimirCtaOperacional) return false;
     return d.trilha !== "especialista" || alvo.encontroAlvo != null;
   });
 
@@ -1797,14 +1884,16 @@ export function AgendaCalendario({
   const itensBoard = oficialSemana?.numero != null
     ? (itensPorNumero.get(oficialSemana.numero) ?? [])
     : itensDaSemana;
-  const bucketsSemana = bucketsDoEncontro(itensBoard, agoraMs);
+  const bucketsSemana = agruparBucketsAgenda(itensBoard, agoraMs);
 
   // a coorte invisível: duplas ativas DPP sem nenhuma row do número oficial
   // (o helper filtra por evento.cronograma_id internamente — mesmo número em
-  // outra turma não entra na conta)
+  // outra turma não entra na conta). Passos regularizados não cobram nudge.
   const semEncontroSemana =
     oficialSemana?.numero != null
-      ? duplasSemEncontroDoNumero(duplas, oficialSemana)
+      ? duplasSemEncontroDoNumero(duplas, oficialSemana).filter(
+          (d) => !numerosRegularizadosDaDupla(d).has(oficialSemana.numero!)
+        )
       : [];
   const resumoOficial = oficialSemana
     ? resumoSemanaDe(duplas, oficialSemana, { seg: segSel, dom: domSel })
@@ -1835,6 +1924,7 @@ export function AgendaCalendario({
       comRegistro: 0,
       aguardando: 0,
       agendados: 0,
+      regularizados: 0,
       naoAconteceram: 0,
       semData: 0,
     };
@@ -1842,14 +1932,22 @@ export function AgendaCalendario({
       if (e.data == null || e.data > hoje) continue; // acumulado = passado
       const resumoN = resumoSemanaDe(duplas, e);
       const itensN = itensPorNumero.get(e.numero!) ?? [];
-      const b = bucketsDoEncontro(itensN, agoraMs);
+      const b = agruparBucketsAgenda(itensN, agoraMs);
       const total = resumoN?.total ?? 0;
+      const semDataBruto = Math.max(0, total - itensN.length);
+      const regSemRow = Math.min(
+        semDataBruto,
+        duplasSemEncontroDoNumero(duplas, e).filter((d) =>
+          numerosRegularizadosDaDupla(d).has(e.numero!)
+        ).length
+      );
       a.esperados += total;
       a.comRegistro += b.realizados.length;
       a.aguardando += b.pendentes.length;
       a.agendados += b.agendados.length;
+      a.regularizados += b.regularizados.length + regSemRow;
       a.naoAconteceram += b.naoAconteceram.length;
-      a.semData += Math.max(0, total - itensN.length);
+      a.semData += Math.max(0, semDataBruto - regSemRow);
     }
     return a;
   }, [encontrosCiclo, itensPorNumero, duplas, hoje, agoraMs]);
@@ -1862,9 +1960,11 @@ export function AgendaCalendario({
     ) ?? null;
   const faltantesDoDia =
     ehCoordSup && oficialDoDia?.numero != null
-      ? duplasSemEncontroDoNumero(duplas, oficialDoDia)
+      ? duplasSemEncontroDoNumero(duplas, oficialDoDia).filter(
+          (d) => !numerosRegularizadosDaDupla(d).has(oficialDoDia.numero!)
+        )
       : [];
-  const bucketsDoDia = bucketsDoEncontro(itensDupla, agoraMs);
+  const bucketsDoDia = agruparBucketsAgenda(itensDupla, agoraMs);
   const remarcacoesDoSel = remarcacoesPorDia.get(selecionado) ?? [];
 
   // eventos do painel: os do dia + (mentor) os encontros oficiais da semana +
@@ -2007,7 +2107,9 @@ export function AgendaCalendario({
           {rowDupla({ encontro: linha.encontro, dupla: d }, indice, selecionado)}
         </ul>
         {linha.tipo === "remarcar" &&
-          !limboAberto(linha.encontro, agoraMs, cobertosDe(d)) && (
+          !limboAberto(linha.encontro, agoraMs, cobertosDe(d)) &&
+          estadoDoEncontro(linha.encontro, agoraMs, cobertosDe(d)) !==
+            "regularizado" && (
           <div className="flex flex-wrap items-center gap-2 pb-1.5 pl-[1.625rem] pr-2">
             <AgendarEncontroDialog
               duplaId={d.id}
@@ -2100,11 +2202,14 @@ export function AgendaCalendario({
                       // agendado por vir (ou não aconteceu) ganha o Remarcar
                       // numerado sob a própria linha — em limbo a row já traz
                       // Remarcar + Não aconteceu, sem duplicar
+                      const stItem = estadoDoEncontro(
+                        e,
+                        agoraMs,
+                        cobertosDe(item.dupla)
+                      );
                       const remarcavel =
                         item.dupla.status === "ativa" &&
-                        (((e.status === "agendado" || e.status === "remarcado") &&
-                          !limboAberto(e, agoraMs, cobertosDe(item.dupla))) ||
-                          e.status === "nao_aconteceu");
+                        (stItem === "agendado" || stItem === "nao_aconteceu");
                       return (
                         <div key={e.id}>
                           <ul>{rowDupla(item, i, selecionado)}</ul>
@@ -2482,7 +2587,12 @@ export function AgendaCalendario({
     </>
   );
 
-  if (eventosSel.length === 0) return null;
+  const avisoData = temDataInvalida ? (
+    <p role="status" className="px-4 py-2 text-sm text-muted-foreground">
+      Há encontros ou remarcações com data inválida. Confira a ficha da dupla.
+    </p>
+  ) : null;
+  if (eventosSel.length === 0) return avisoData;
 
   // A faixa "Semana do programa" NÃO mora aqui (decisão de produto, out/2026):
   // ela é leitura de monitoramento e vive no monitoramento, na auxiliar e na
@@ -2500,6 +2610,7 @@ export function AgendaCalendario({
     >
       {/* ===== calendário / board da semana / lista do ciclo ===== */}
       <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)] lg:col-start-1 lg:row-start-1">
+        {avisoData}
         {/* etapas de preparação (0062) — contexto do cronograma, não
             protagonista: colapsável no topo, com status. As concluídas sem
             data (ONG parceira) só existem aqui — fora da grade e da semana */}
@@ -3191,16 +3302,11 @@ export function AgendaCalendario({
                                 "ms-auto text-[11px] font-medium leading-none tabular-nums",
                                 duplasDoDia.some(
                                   ({ encontro, dupla }) =>
-                                    (encontro.status === "realizado" &&
-                                      !encontroTemConteudo(
-                                        encontro,
-                                        cobertosDe(dupla)
-                                      )) ||
-                                    limboAberto(
+                                    estadoDoEncontro(
                                       encontro,
                                       agoraMs,
                                       cobertosDe(dupla)
-                                    )
+                                    ) === "pendente"
                                 )
                                   ? "text-[var(--warn-text)]"
                                   : "text-muted-foreground"
@@ -3596,6 +3702,11 @@ export function AgendaCalendario({
                       cls: "bg-muted-foreground/40",
                     },
                     {
+                      valor: acumCiclo.regularizados,
+                      rotulo: "regularizados por resumo",
+                      cls: "bg-muted-foreground/20 border-x border-dashed border-muted-foreground/50",
+                    },
+                    {
                       valor: acumCiclo.naoAconteceram,
                       rotulo: "não aconteceram",
                       cls: "bg-muted-foreground/25",
@@ -3631,9 +3742,11 @@ export function AgendaCalendario({
                   const passouN = e.data != null && e.data <= hoje;
                   // "com encontro marcado" = tem row que não seja
                   // não-aconteceu/cancelado — a fração honesta da semana futura
+                  const bN = agruparBucketsAgenda(itensN, agoraMs);
                   const marcaramN =
                     itensN.length -
-                    bucketsDoEncontro(itensN, agoraMs).naoAconteceram.length;
+                    bN.naoAconteceram.length -
+                    bN.regularizados.length;
                   const nomeEvento = ehEncontro
                     ? `${e.numero}º encontro · ${e.titulo}`
                     : e.titulo;
@@ -4093,11 +4206,12 @@ function EncontroDuplaRow({
   // a linha cobraria registro de um passo que a sessão já entregou
   const cobertos = cobertosDe(dupla);
   const temConteudo = encontroTemConteudo(encontro, cobertos);
+  const estado = estadoDoEncontro(encontro, agora, cobertos);
+  const ehRegularizado = estado === "regularizado";
   // agendado cuja hora já passou sem virar realizado nem não-aconteceu — a
   // mesma leitura de "limbo" da trilha (jornadaDaDupla) e da ficha
   const limbo = limboAberto(encontro, agora, cobertos);
-  const registroPendente =
-    !temConteudo && (encontro.status === "realizado" || limbo);
+  const registroPendente = estado === "pendente";
   // nudge da coord/sup sobre a pendência — os dois lados da dupla; limbo
   // pergunta "rolou?", realizado cobra o registro (tipos nudge/contato
   // coexistem no dedupe de 60s do /api/nudge). Sem useMemo manual: o
@@ -4149,6 +4263,7 @@ function EncontroDuplaRow({
   const podeTerRegistro =
     ehMentor &&
     !temConteudo &&
+    !ehRegularizado &&
     (encontro.status === "realizado" ||
       encontro.data_hora != null);
 
@@ -4171,7 +4286,8 @@ function EncontroDuplaRow({
   // pro mentor); coord/sup monitoram e repassam o link, então copiam — um
   // "abrir" acidental na call da dupla é pior que a fricção de colar
   const linkChamada =
-    encontro.status === "agendado" || encontro.status === "remarcado"
+    !ehRegularizado &&
+    (encontro.status === "agendado" || encontro.status === "remarcado")
       ? linkSeguro(encontro.link)
       : null;
   const chamada =
@@ -4196,6 +4312,7 @@ function EncontroDuplaRow({
   // Coord/sup copiam o link, nunca editam (regra da action, não só daqui)
   const editarLink =
     ehMentor &&
+    !ehRegularizado &&
     (encontro.status === "agendado" || encontro.status === "remarcado") ? (
       <EditarLinkDialog encontroId={encontro.id} linkAtual={encontro.link} />
     ) : null;
@@ -4251,11 +4368,15 @@ function EncontroDuplaRow({
               {dupla.mentorado.nome_social || dupla.mentorado.nome}
             </span>
             <span className="block break-words text-xs text-muted-foreground">
-              {encontro.numero}º encontro · {STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase()}
+              {encontro.numero}º encontro ·{" "}
+              {ehRegularizado
+                ? "regularizado por resumo"
+                : STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase()}
               {iso
                 ? `, ${mesmoDia ? `às ${fmtHora.format(new Date(iso))}` : formatDateTime(iso)}`
                 : ", data a definir"}
-              {encontro.status === "realizado" &&
+              {!ehRegularizado &&
+                encontro.status === "realizado" &&
                 (temConteudo ? (
                   <span className="text-[var(--ok-text)]">, registro entregue</span>
                 ) : (
@@ -4293,11 +4414,15 @@ function EncontroDuplaRow({
                 />
               </span>
               <span className="block break-words text-xs text-muted-foreground">
-                {encontro.numero}º encontro · {STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase()}
+                {encontro.numero}º encontro ·{" "}
+                {ehRegularizado
+                  ? "regularizado por resumo"
+                  : STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase()}
                 {iso
                   ? `, ${mesmoDia ? `às ${fmtHora.format(new Date(iso))}` : formatDateTime(iso)}`
                   : ", data a definir"}
-                {encontro.status === "realizado" &&
+                {!ehRegularizado &&
+                  encontro.status === "realizado" &&
                   (temConteudo ? (
                     <span className="text-[var(--ok-text)]">, registro entregue</span>
                   ) : (
@@ -4481,7 +4606,7 @@ function MaterialDoEncontro({ m }: { m: Material }) {
  *  Ordem fixa é a apresentação, não o dado: a fileira inteira não renderiza
  *  quando está vazia. */
 const ROTULOS_BUCKETS: {
-  chave: keyof BucketsEncontro;
+  chave: keyof BucketsAgenda;
   rotulo: string;
   dot: string;
   aberto: boolean;
@@ -4490,6 +4615,12 @@ const ROTULOS_BUCKETS: {
   // anel vazio — mesma gramática de corDotEncontro (agendado é futuro)
   { chave: "agendados", rotulo: "Agendados", dot: "ring-1 ring-inset ring-muted-foreground/60", aberto: false },
   { chave: "realizados", rotulo: "Realizados", dot: "bg-[var(--ok)]", aberto: false },
+  {
+    chave: "regularizados",
+    rotulo: "Regularizados por resumo",
+    dot: "bg-muted border border-dashed border-muted-foreground/70",
+    aberto: false,
+  },
   {
     chave: "naoAconteceram",
     rotulo: "Não aconteceram",
@@ -4502,7 +4633,7 @@ function BucketsEncontros({
   buckets,
   renderItem,
 }: {
-  buckets: BucketsEncontro;
+  buckets: BucketsAgenda;
   renderItem: (item: ItemEncontroDupla, i: number) => ReactNode;
 }) {
   return (
@@ -4641,7 +4772,7 @@ function LegendaAgenda({
           <span className="text-xs font-medium text-muted-foreground">
             Encontro da semana:
           </span>
-          {(["pendente", "agendado", "registrado", "por_vir"] as const).map((estado) => (
+          {(["pendente", "agendado", "registrado", "regularizado", "por_vir"] as const).map((estado) => (
             <span key={estado} className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span
                 aria-hidden
@@ -4791,10 +4922,7 @@ function minutosDoDia(d: Date): number {
  *  detalhe do dia. */
 function hrefEncontroMentor(item: ItemDupla, agora: number): string {
   const { encontro, dupla } = item;
-  const cobertos = cobertosDe(dupla);
-  const pendente =
-    !encontroTemConteudo(encontro, cobertos) &&
-    (encontro.status === "realizado" || limboAberto(encontro, agora, cobertos));
+  const pendente = estadoDoEncontro(encontro, agora, cobertosDe(dupla)) === "pendente";
   return pendente
     ? `/duplas/${dupla.id}#registrar-${encontro.id}`
     : `/duplas/${dupla.id}`;
@@ -4892,11 +5020,16 @@ function BlocoEncontro({
   const { encontro, dupla } = item;
   const instante = instanteDoEncontro(encontro);
   const iso = isoDoEncontro(encontro);
+  const estado = estadoDoEncontro(encontro, agora, cobertosDe(dupla));
+  const statusTexto =
+    estado === "regularizado"
+      ? "regularizado por resumo"
+      : STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase();
   return (
     <Link
       href={hrefEncontroMentor(item, agora)}
       prefetch={false}
-      title={`${encontro.numero}º encontro · ${STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase()}${iso ? `, ${formatDateTime(iso)}` : ""}`}
+      title={`${encontro.numero}º encontro · ${statusTexto}${iso ? `, ${formatDateTime(iso)}` : ""}`}
       className={cn(
         // o bloco flutua sobre a superfície clicável da coluna — o clique nele
         // é navegação pra ficha, nunca dispara o agendamento
@@ -4923,7 +5056,7 @@ function BlocoEncontro({
           </span>
         )}
         <span className="sr-only">
-          , {STATUS_ENCONTRO_LABEL[encontro.status].toLowerCase()}
+          , {statusTexto}
         </span>
       </span>
     </Link>

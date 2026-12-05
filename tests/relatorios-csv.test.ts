@@ -115,6 +115,9 @@ describe("csvAderencia", () => {
     mentorado: "Ana",
     esperados: 6,
     realizados: 5,
+    realizadosComRegistro: 4,
+    resolvidosPlano: 1,
+    regularizados: 1,
     aderencia: 83,
     atrasoMedioRegistro: 1.5,
     avaliacaoMedia: 3.5,
@@ -126,7 +129,7 @@ describe("csvAderencia", () => {
   it("header e colunas na ordem do spec", () => {
     const ls = linhas(csvAderencia([base]));
     expect(ls[0]).toBe(
-      '"turma";"cronograma";"trilha";"mentor";"mentorado";"encontros_esperados";"encontros_realizados";"aderencia_pct";"atraso_medio_registro_dias";"avaliacao_media";"remarcacoes";"semaforo";"motivos"'
+      '"turma";"cronograma";"trilha";"mentor";"mentorado";"encontros_esperados";"encontros_realizados";"encontros_realizados_com_registro";"encontros_resolvidos_plano";"encontros_regularizados_resumo";"aderencia_pct";"atraso_medio_registro_dias";"avaliacao_media";"remarcacoes";"semaforo";"motivos"'
     );
     expect(ls[1]).toContain('"em atenção"');
     expect(ls[1]).toContain('"83%"');
@@ -140,9 +143,9 @@ describe("csvAderencia", () => {
       ])
     );
     const c = ls[1].split(";");
-    expect(c[7]).toBe('""');
-    expect(c[8]).toBe('""');
-    expect(c[9]).toBe('""');
+    expect(c[10]).toBe('""');
+    expect(c[11]).toBe('""');
+    expect(c[12]).toBe('""');
   });
 
   it("motivos passa pelo anti-fórmula do celula", () => {

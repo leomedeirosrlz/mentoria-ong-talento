@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { comparaNome } from "./ciclo";
+import { anexarOverlayOperacional } from "./queries-campanha";
 import { demoRole, demoTermoSimulado } from "./demo/mode";
 import {
   demoDevolutivas,
@@ -19,6 +20,7 @@ import {
 } from "./demo/queries";
 import { demoJovemJornada } from "./demo/forms-data";
 import type { JovemJornadaDados } from "./jornada";
+import { garantirDocumentosDoRequest } from "./documentos-devidos";
 import { pedidoEmAberto } from "./jovem-especialista";
 import {
   getPropostasMap,
@@ -85,7 +87,8 @@ export const getJovemDuplas = cache(async (): Promise<JovemDupla[]> => {
     console.error("getJovemDuplas:", error);
     return [];
   }
-  return data ?? [];
+  const duplas = (data ?? []).filter((d): d is JovemDupla & { id: string } => d.id != null);
+  return anexarOverlayOperacional(duplas);
 });
 
 /** Adultos alcançáveis (view jovem_contatos): mentor + supervisor das
@@ -219,6 +222,10 @@ export const getJovemAssinaturas = cache(
     const demo = await demoRole();
     if (demo)
       return demoJovemAssinaturas(demo, await demoTermoSimulado());
+    // a página e o layout renderizam em paralelo — sem esta dependência a
+    // primeira query podia ficar memoizada antes da autoemissão e esconder
+    // o termo do wizard no 1º login
+    await garantirDocumentosDoRequest();
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("jovem_assinaturas")

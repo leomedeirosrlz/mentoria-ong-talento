@@ -118,6 +118,9 @@ const nextConfig: NextConfig = {
   // standalone e a function da Vercel não carregam o corpus e as páginas
   // de documento cairiam em 404.
   outputFileTracingIncludes: {
+    // O painel de evals lê o corpus em runtime; sem o include explícito o
+    // standalone não carrega o JSON e /api/ia/evals quebra com ENOENT.
+    "/api/ia/evals": ["./tests/evals/casos.json"],
     "/materiais/documento/*": ["./docs/rag/**/*.md"],
     "/jovem/materiais/documento/*": ["./docs/rag/**/*.md"],
     // roteiros do plano (020): as rotas da semana e as superfícies de

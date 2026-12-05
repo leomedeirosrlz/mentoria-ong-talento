@@ -72,8 +72,9 @@ function naTerca(min: number, hora = "19:00") {
  *  dois níveis (texto → row com botões e badge). O `exact` é o que separa
  *  o 6º do 16º. */
 function linha(secao: Locator, n: number) {
+  // o rótulo pode ganhar sufixo ("· adiantado") — prefixo casa os dois
   return secao
-    .getByText(`${n}º encontro`, { exact: true })
+    .getByText(new RegExp(`^${n}º encontro`))
     .locator("xpath=../..");
 }
 
@@ -231,7 +232,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await dialog.getByRole("combobox", { name: "Qual encontro?" }).click();
     await page.getByRole("option", { name: /^6º encontro/ }).click();
 
-    await preencherDiaHora(dialog, emDias(7));
+    await preencherDiaHora(dialog, emDias(9));
     await dialog
       .getByRole("button", { name: "Confirmar agendamento" })
       .click();
@@ -247,7 +248,9 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
       'section[aria-labelledby="agenda-proximos"]'
     );
     const linha6 = linha(proximos, 6);
-    await expect(linha6.getByText("Agendado")).toBeVisible({
+    await expect(
+      linha6.getByText("Agendado").filter({ visible: true })
+    ).toBeVisible({
       timeout: 15_000,
     });
     await abrirMenuEncontro(page, linha6);
@@ -520,7 +523,9 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     ).toBeVisible({ timeout: 15_000 });
     // o botão some e vira badge no histórico
     await expect(
-      linha(historico, 6).getByText("Não aconteceu", { exact: true })
+      linha(historico, 6)
+        .getByText("Não aconteceu", { exact: true })
+        .filter({ visible: true })
     ).toBeVisible({ timeout: 15_000 });
 
     const [row] = await buscarViaServiceRole<{ status: string }[]>(
@@ -559,10 +564,12 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     const corrigir = linha(historico, 7).getByRole("button", {
       name: "Corrigir",
     });
+    // o gesto mora no card "Precisa de você" ("Já aconteceu"), não na linha
     await agirComConfirma(
       () =>
-        linha(historico, 7)
-          .getByRole("button", { name: "Aconteceu", exact: true })
+        page
+          .getByRole("button", { name: "Já aconteceu" })
+          .first()
           .click({ timeout: 5_000 }),
       () => corrigir.isVisible()
     );
@@ -835,7 +842,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await agirComConfirma(
       () =>
         abrirMenuEncontro(page, linha(historico, 4)).then(() =>
-          page.getByRole("menuitem", { name: "Remarcar" }).click()
+          page.getByRole("menuitem", { name: /^(Remarcar|Outra data)/ }).click()
         ),
       () =>
         dialog.getByRole("heading", { name: "4º encontro" }).isVisible()
@@ -861,7 +868,9 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     const proximos = page.locator(
       'section[aria-labelledby="agenda-proximos"]'
     );
-    await expect(linha(proximos, 4).getByText("Agendado")).toBeVisible({
+    await expect(
+      linha(proximos, 4).getByText("Agendado").filter({ visible: true })
+    ).toBeVisible({
       timeout: 15_000,
     });
     await expect(historico.getByText("4º encontro")).toHaveCount(0, {
@@ -941,6 +950,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await dialog.locator("#retro-numero-select").click();
     await page.getByRole("option", { name: "6º encontro" }).click();
     await preencherDiaHora(dialog, emDias(-3));
+    // 0248: atraso não pede motivo; o registro nasce marcado como tardio
     await dialog
       .getByRole("button", { name: "Registrar encontro" })
       .click();
@@ -1046,6 +1056,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
           .isVisible()
     );
     await preencherDiaHora(dialog, emDias(-6));
+    // 0248: a correção também é tardia e não pede motivo
     await dialog
       .getByRole("button", { name: "Salvar correção" })
       .click();
@@ -1160,6 +1171,9 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
       p_dupla: DUPLA_ID,
       p_numero: 10,
       p_data_hora: new Date(Date.now() - 3600e3).toISOString(),
+      // 0242: o passo de outubro é tardio — com motivo a RPC chega no
+      // guard de status, que é o que este caso prova
+      p_motivo_tardio: "validando guard",
     });
     expect((await travado.json()).error).toContain("não realizado");
     const [r10] = await buscarViaServiceRole<{ status: string }[]>(
@@ -1196,6 +1210,9 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
       p_dupla: DUPLA_ID,
       p_numero: 9,
       p_data_hora: new Date(Date.now() - 86400e3).toISOString(),
+      // motivo presente pra chegar no guard de "row futura" (0242 cobra o
+      // motivo tardio antes)
+      p_motivo_tardio: "validando guard",
     });
     expect((await cedo9.json()).error).toContain("futuro");
     const [r9] = await buscarViaServiceRole<{ status: string }[]>(
@@ -1340,14 +1357,19 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
       page.getByRole("link", { name: "Registrar 8º encontro" })
     ).toBeVisible();
 
-    const mais = page.getByRole("button", { name: "Mais ações da dupla" });
-    await expect(mais).toBeVisible();
-    await mais.click();
-    const popup = page.locator('[data-slot="dropdown-menu-content"]');
-    await expect(popup).toBeVisible();
-    const item = popup.getByRole("menuitem", {
+    // a barra expõe até duas rotinas em linha: "Agendar Nº" pode estar ali
+    // (segunda vaga) ou no ⋯ quando as duas já estão ocupadas
+    const inlineAgendar = page.getByRole("button", {
       name: /^Agendar \d+º encontro$/,
     });
+    let item = inlineAgendar.first();
+    if (!(await inlineAgendar.count())) {
+      const mais = page.getByRole("button", { name: "Mais ações da dupla" });
+      await mais.click();
+      item = page
+        .locator('[data-slot="dropdown-menu-content"]')
+        .getByRole("menuitem", { name: /^Agendar \d+º encontro$/ });
+    }
     await expect(item).toBeVisible();
     const numero = (await item.innerText()).match(/(\d+)º/)?.[1];
     expect(numero).toBeTruthy();

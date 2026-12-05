@@ -934,16 +934,19 @@ function build(): DemoData {
 
   // created_at alimenta o "no programa desde" do /perfil
 
-  // Personas: perfil profissional vazio de propósito — o onboarding da demo
-  // pergunta bio/áreas/voluntariado, e `onboarded_em` é sempre null (a camada
-  // de queries injeta o valor do cookie demo_onboarded por cima).
+  // Personas: marina, ricardo e sofia já têm bio e cadastro civil completos
+  // para os destaques saudáveis; paulo segue pendente de propósito. O restante
+  // do perfil profissional fica enxuto, e `onboarded_em` é sempre null (a
+  // camada de queries injeta o valor do cookie demo_onboarded por cima).
   const marina: Profile = {
     id: uid(P.marina), user_id: uid(0xf001), nome: "Marina Duarte",
     email: "marina.duarte@realiza.vc", whatsapp: "5511987654001",
     role: "coordenacao", ativo: true, avatar_path: "demo/avatars/marina.svg",
     created_at: haDias(400),
+    cadastro_confirmado_em: haDias(30),
     documento_path: "documentos/termo-marina-duarte.pdf",
-    bio: null, linkedin: null, areas: null, voluntariado: null, onboarded_em: null,
+    bio: "Coordenadora de programas sociais há 12 anos, com foco em mentoria e educação.",
+    linkedin: null, areas: null, voluntariado: null, onboarded_em: null,
     nome_social: null, data_nascimento: "1988-03-15", genero: "feminino",
     cidade: "São Paulo", uf: "SP",
     interesses: ["gestão de programas sociais", "educação", "mentoria"],
@@ -980,8 +983,10 @@ function build(): DemoData {
     email: "ricardo.tavares@realiza.vc", whatsapp: "5511987654003",
     role: "mentor_dpp", ativo: true, avatar_path: "demo/avatars/ricardo.svg",
     created_at: haDias(45),
+    cadastro_confirmado_em: haDias(30),
     documento_path: "documentos/termo-ricardo-tavares.pdf",
-    bio: null, linkedin: null, areas: null, voluntariado: null, onboarded_em: null,
+    bio: "Product manager em fintech, mentor de carreira e tecnologia há 8 anos.",
+    linkedin: null, areas: null, voluntariado: null, onboarded_em: null,
     nome_social: null, data_nascimento: "1990-01-18", genero: "masculino",
     cidade: "São Paulo", uf: "SP",
     interesses: ["carreira", "produto", "tecnologia"],
@@ -1003,11 +1008,13 @@ function build(): DemoData {
     email: "sofia.nogueira@realiza.vc", whatsapp: "5511987654004",
     role: "mentor_especialista", ativo: true, avatar_path: "demo/avatars/sofia.svg",
     created_at: haDias(55),
+    cadastro_confirmado_em: haDias(30),
     documento_path: "documentos/termo-sofia-nogueira.pdf",
     // áreas = a matéria-prima dos chips do mural ("Combina com você" e um
     // chip por tema): inglês é o que fez o Carlos direcionar o pedido do
     // Caio pra ela; matemática é a base das trilhas que ela já carrega
-    bio: null, linkedin: null,
+    bio: "Professora de matemática há 10 anos, apaixonada por destravar a base de exatas.",
+    linkedin: null,
     areas: ["inglês", "matemática", "redação"],
     voluntariado: null, onboarded_em: null,
     nome_social: null, data_nascimento: "1992-09-05", genero: "feminino",
@@ -1018,6 +1025,11 @@ function build(): DemoData {
     cargo: "Professora de matemática", empresa: "Colégio particular",
     voluntario: true,
     origem: "Voluntária desde o ciclo anterior", consent_lgpd_em: haDias(50),
+    dados_civis: {
+      nome_civil: "Sofia Nogueira Prado", rg: "38.412.907-6",
+      cpf: "52998224725", data_nascimento: "1992-09-05",
+      endereco: { logradouro: "Rua Treze de Maio", numero: "830", complemento: "ap 42", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP", cep: "01327100" },
+    },
   };
 
   const beatriz: Profile = {
@@ -2290,7 +2302,7 @@ function build(): DemoData {
   // texto no passo, no evento, na row (motivo_reagendamento) e na
   // remarcação do trigger; aqui a const segura a mesma amarra
   const MOTIVO_PASSO_5 =
-    "A terça encavalou de novo, a quinta fecha o ritmo do combinado";
+    "A terça encavalou de novo, a quinta fecha o ritmo do plano";
   // E o mesmo instante vai na row (data_hora = em(dia, "19:00") do
   // `agendado`), no passo (data_nova) e no evento (meta.data_nova)
   const DATA_NOVA_5 = em(addDias(diaEncontro(5), 9), "19:00");
@@ -2380,6 +2392,10 @@ function build(): DemoData {
         updated_at: haDias(1, "08:30"),
       },
     ],
+    // Campanha 031: cobre passos já realizados de propósito — a persona
+    // saudável mostra a regularização propagada sem mudar o estado rígido
+    // das telas demo; o fato real continua prevalecendo sobre o overlay.
+    regularizacao: { numeros: [1, 2], anulada_em: null },
   };
   // combinados do preparo (0157): o pendente do 3º encontro reaparece no
   // "De antes" dos cards seguintes e alimenta o aviso "Combinados em
@@ -3307,7 +3323,20 @@ function build(): DemoData {
   // d-t2b · Luiza × Laura — o "segundo ciclo" que a bio dela anuncia: depois
   // de concluir a jornada com a Isabela, voltou mentora na turma nova
   const encT2b: Encontro[] = [
-    agendado(uid(D.t2b), 1, diaE1T2, { link: MEET }),
+    // a terça já passou? então o 1º rolou e tem registro; senão fica
+    // agendado — a dupla "em dia" conta a mesma história em qualquer dia
+    e1T2Passou
+      ? comRegistro(
+          realizado(uid(D.t2b), 1, diaE1T2, { duracao: 60 }),
+          luiza, "Laura", "dpp",
+          {
+            reflexoes:
+              "Primeiro encontro da T2 com a Laura — retomada da jornada depois do ciclo anterior. Alinhamos expectativas e o combinado de participação.",
+            observacoes:
+              "Combinado: ela organiza a agenda da semana e traz as metas do ciclo novo no próximo encontro.",
+          }
+        )
+      : agendado(uid(D.t2b), 1, diaE1T2, { link: MEET }),
     agendado(uid(D.t2b), 2, diaEncontroT2(2), {}),
   ];
 
@@ -3378,6 +3407,9 @@ function build(): DemoData {
         "mentorado", addDias(HOJE, 4), "pendente"),
     ],
     notas: [],
+    // Campanha 031: o limbo do 3º encontro teve regularização anulada —
+    // a fixture guarda o caso sem alterar a cobrança que as telas já esperam.
+    regularizacao: { numeros: [3], anulada_em: haDias(1, "12:00") },
   };
 
   // d-reman · Patrícia × Eduardo — o primeiro par do Eduardo na T1: a
@@ -3760,7 +3792,7 @@ function build(): DemoData {
     { id: uid(0x2037), titulo: "Cronograma do programa — Turma 1", descricao: null, tipo: "conteudo", url: null, path: "doc:ciclo-cronograma", audiencia: "dpp", encontro_num: null, ordem: 26 },
     { id: uid(0x2038), titulo: "Cronograma do programa — Turma 2", descricao: null, tipo: "conteudo", url: null, path: "doc:ciclo-turma2-cronograma", audiencia: "dpp", encontro_num: null, ordem: 27 },
     { id: uid(0x2039), titulo: "Plataforma de mentoria", descricao: "Onde os encontros oficiais são agendados e avaliados.", tipo: "link", url: "https://mentoria.realiza.vc", path: null, audiencia: "todos", encontro_num: null, ordem: 28 },
-    { id: uid(0x203a), titulo: "Formação EaD gratuita", descricao: "Trilha opcional com certificado para mentores.", tipo: "link", url: "https://ead.realiza.vc", path: null, audiencia: "todos", encontro_num: null, ordem: 29 },
+    { id: uid(0x203a), titulo: "Formação EaD gratuita", descricao: "Curso gratuito com certificado.", tipo: "link", url: "https://ead.realiza.vc", path: null, audiencia: "todos", encontro_num: null, ordem: 29 },
     { id: uid(0x203b), titulo: "Checklist de competências do mentor", descricao: "As 10 competências do guia para marcar antes do ciclo e no 16º encontro.", tipo: "template", url: null, path: "doc:checklist-competencias", audiencia: "dpp", encontro_num: null, ordem: 30 },
   ];
   // audiências da 0167: material de mentor serve o supervisor, Feedback

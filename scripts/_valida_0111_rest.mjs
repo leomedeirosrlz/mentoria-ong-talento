@@ -1,4 +1,5 @@
 // valida 0111 (relatorio_links + turma_inscricoes, REALIZA-167) contra o
+// LEGADO/manual: fora do fluxo e2e aprovado e fora da guarda de alvo; não usar para e2e nem contra o stack realiza.vc.
 // stack local (kong :54321) — fixtures próprias via service key, mesmo
 // pipeline da app (RLS + grants de verdade). Em staging roda também: o
 // slug seed 't2-x7k4m9qf2w8j' é literal e existe nos dois ambientes; o

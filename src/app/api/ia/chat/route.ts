@@ -10,11 +10,17 @@
 // com getReader + TextDecoder:
 //   {"type":"status","t":"Abrindo a agenda…"}   → tool rodando (rótulo por tool)
 //   {"type":"ui","b":UiBloco}                   → card direto da tool (lib/ia/ui.ts)
-//   {"type":"token","c":"…"}                    → delta de resposta ao vivo
-//   {"type":"done","tools":[…],"interrompido"?} → fim normal ou abort
+//   {"type":"token","c":"…"}                    → trecho de resposta
+//   {"type":"reset"}                            → descarta o parcial da bolha
+//   {"type":"done","tools":[…],"tools_tentadas":[…],"tools_negadas":[…]}
+//                                                 → fim normal + auditoria das tools
 //   {"type":"error","e":"…"}                    → falha pós-stream
-// Provider que não fala SSE (ou stream que quebra no meio) refaz a rodada
-// via chamarModelo JSON e re-envia só o que ainda não saiu como token.
+// Sem plano_em_dia na mesa a rodada digita ao vivo; se terminar em tool,
+// um reset descarta o preâmbulo antes da consulta. Depois de um plano, a
+// rodada volta a ser bufferizada e validada — data inventada não aparece
+// nem por um frame. Provider que não fala SSE (ou stream que quebra no
+// meio) refaz a rodada via chamarModelo JSON, com reset antes de trocar
+// um parcial que já chegou à tela.
 //
 // Sem transcript: a rota é stateless e nada de conversa vai pro banco — só
 // ia_eventos registra o que aconteceu (a ação, não a fala): uma linha por
@@ -53,6 +59,11 @@ import {
   type ResultadoTool,
 } from "@/lib/ia/tools";
 import { STATUS_TOOL, uiDaTool, uiDosInstrumentos } from "@/lib/ia/ui";
+import {
+  fatosParaCorrecao,
+  respostaDeterministica,
+  validarRespostaPlano,
+} from "@/lib/ia/plano-guarda";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -62,9 +73,13 @@ export const dynamic = "force-dynamic";
 // erro antes de a função morrer aos 60s
 export const maxDuration = 60;
 
-// teto de iterações do loop de tools — o modelo que chama tools pra sempre
-// para aqui e responde com o que já tem (acceptance: 7 calls → para em 6)
+// teto de iterações do loop COM tools — depois dele a rota ainda faz uma
+// síntese final sem schema de ferramentas pra responder com o que já tem
 const MAX_ITERACOES = 6;
+// uma rodada pode pedir dezenas de tools e estourar o orçamento de 55s
+// (a auditoria viu 19 numa mensagem); o excedente recebe um tool-result
+// explícito pra próxima rodada sintetizar com o que já tem
+const MAX_TOOLS_RODADA = 8;
 
 // orçamento total do stream (REALIZA-304): a plataforma encerra a função
 // aos 60s sem avisar — se o teto por rodada fosse o único limite, uma
@@ -113,6 +128,33 @@ const Body = z
     origem: z.literal("pill").optional(),
   })
   .strict();
+
+/** Divide o payload do plano sem mexer no original: a UI lê o completo;
+ *  modelo e guarda leem a versão enxuta, que mantém caminho/cenários/fatos
+ *  mas não duplica os passos-base nem carrega o doc quando o caminho
+ *  efetivo já carrega os passos que o card mostra. */
+function separarDadosPlano(dados: unknown): {
+  paraUi: unknown;
+  paraModelo: unknown;
+} {
+  if (!dados || typeof dados !== "object" || Array.isArray(dados)) {
+    return { paraUi: dados, paraModelo: dados };
+  }
+  const completo = dados as Record<string, unknown>;
+  const caminho = completo.caminho;
+  const passosCaminho =
+    caminho && typeof caminho === "object" && !Array.isArray(caminho)
+      ? (caminho as { passos?: unknown }).passos
+      : null;
+  const caminhoEfetivo =
+    completo.em_dia !== true &&
+    Array.isArray(passosCaminho) &&
+    passosCaminho.length > 0;
+  if (!caminhoEfetivo) return { paraUi: dados, paraModelo: dados };
+  const paraModelo: Record<string, unknown> = { ...completo, passos: [] };
+  delete paraModelo.doc;
+  return { paraUi: dados, paraModelo };
+}
 
 export async function POST(req: Request) {
   // a rota mora atrás da MESMA flag da bolha (IA_BOLHA, gate dos dois
@@ -214,9 +256,17 @@ export async function POST(req: Request) {
     process.env.IA_EVAL_KEY && evalKey === process.env.IA_EVAL_KEY
       ? body.data.modelo
       : undefined;
+  // plano/proposta é resposta longa (várias partes + card); no esforço
+  // baixo o teto de 1.600 tokens cortava o plano e pedia continuação.
+  // Sobe só esse caso para médio (6.000); forte continua alto.
+  const esforcoBase = esforcoDoTier(iaCfg, tier);
+  const pedePlano =
+    /plano|ficar em dia|recesso|proposta|propor|recupera/i.test(ultimaPergunta);
+  const esforco =
+    pedePlano && esforcoBase === "baixo" ? "medio" : esforcoBase;
   const chamada = {
     modelo: evalOverride ?? modeloDoTier(iaCfg, tier),
-    esforco: esforcoDoTier(iaCfg, tier),
+    esforco,
     fallbacks: evalOverride ? [] : fallbacksDoTier(iaCfg, tier),
     // REALIZA-333: o payload de tools sai filtrado por papel — não anunciar
     // pro modelo o que ele não pode rodar (ele papagaiava a descrição das
@@ -259,6 +309,8 @@ export async function POST(req: Request) {
       // o evento 'mensagem' já foi gravado pela reserva do limite
       // (ia_contexto_e_limite) — regravar aqui duplicaria a contagem
       const toolsUsadas: string[] = [];
+      const toolsTentadas: string[] = [];
+      const toolsNegadas: string[] = [];
       // auditoria das tools fica em memória e sai no lote do fim
       const eventos: EventoIa[] = [];
       // teto do lote na RPC é 50: acima disso o insert inteiro falharia,
@@ -297,21 +349,130 @@ export async function POST(req: Request) {
       // provider — vai na telemetria do 'resposta' pra medir quanto o
       // teto de tokens ainda aperta
       let truncouFinal = false;
-      const sendErro = (e: string, dormindo?: boolean) => {
-        // dormindo: falha do provider (429/cota/5xx/timeout) → o cliente
-        // mostra a Liza dormindo em vez do erro genérico (REALIZA-363)
-        send({ type: "error", e, ...(dormindo ? { dormindo: true } : {}) });
+      const sendErro = (e: string, dormindo?: boolean, demorou?: boolean) => {
+        // dormindo: falha do provider (429/cota/5xx) → o cliente mostra a
+        // Liza dormindo; demorou: estourou o tempo → "demorou para
+        // responder" com tentar de novo (não é cota)
+        send({
+          type: "error",
+          e,
+          ...(dormindo ? { dormindo: true } : {}),
+          ...(demorou ? { demorou: true } : {}),
+        });
         erroEmitido = true;
       };
       // o último resultado do provider decide a cara do erro de orçamento
       // esgotado: provider lento/atolado dorme, ferramenta nossa lenta não
       let dormindoUltimo = false;
+      let demorouUltimo = false;
       let guiaChamado = false;
+      // payloads de plano_em_dia desta resposta: viram a única fonte de
+      // data permitida no texto (guarda numérica)
+      const planos: Record<string, unknown>[] = [];
+      // texto que veio antes de uma tool_call: fica retido até sabermos
+      // que nenhuma resposta posterior vai substituí-lo — soltar antes faz
+      // a rodada pós-tool reescrever e a pessoa ler a mesma coisa duas vezes
+      let preambuloPendente: { texto: string; truncado: boolean } | null = null;
+      // todo resultado de tool desta resposta: entra na whitelist de datas
+      // (a resposta pode citar a agenda, o card da dupla etc.)
+      const resultadosTool: unknown[] = [];
       const prazo = Date.now() + STREAM_BUDGET_MS;
       let iteracoes = 0;
 
-      for (let i = 0; i < MAX_ITERACOES && !req.signal.aborted && !fechado; i++) {
+      // guarda numérico do plano: se o texto inventa data (ou chama de
+      // "único" uma lista com vários caminhos), refaz a redação uma vez
+      // com os FATOS na mão; se ainda assim escorregar, entrega a versão
+      // determinística do payload — nunca a data errada
+      const garantirRespostaPlano = async (
+        texto: string
+      ): Promise<{ texto: string; deterministico: boolean }> => {
+        const ultimo = planos[planos.length - 1];
+        const fatos = { ...ultimo, payloads: [...planos, ...resultadosTool] };
+        if (validarRespostaPlano(texto, fatos).ok) {
+          return { texto, deterministico: false };
+        }
+        const restante = Math.min(prazo - Date.now() - 1_500, 12_000);
+        if (restante > 3_000) {
+          try {
+            const pedido: MsgChat = {
+              role: "user",
+              content: [
+                "Sua resposta sobre o plano cita números que não existem no payload.",
+                "Reescreva no mesmo tom, usando SÓ as datas dos FATOS abaixo (dd/mm/aaaa), sem recalcular nada e sem chamar ferramentas.",
+                "Não chame nenhum caminho de 'único' se houver mais de um viável; não diga que não fecha se houver caminho viável; não diga que dois caminhos dão a mesma data se as datas forem diferentes.",
+                "",
+                "FATOS:",
+                fatosParaCorrecao(fatos),
+                "",
+                "Resposta a corrigir:",
+                texto,
+              ].join("\n"),
+            };
+            const alt = await chamarModelo([...historico, pedido], sessao, {
+              modelo: chamada.modelo,
+              esforco: "baixo",
+              fallbacks: chamada.fallbacks,
+              papeis: [],
+              timeoutMs: restante,
+            });
+            if (alt.ok) {
+              somarUso(alt.usage, alt.modelo);
+              const corrigido = alt.mensagem.content?.trim();
+              if (corrigido && validarRespostaPlano(corrigido, fatos).ok) {
+                return { texto: corrigido, deterministico: false };
+              }
+            }
+          } catch {
+            // sem orçamento/provider: cai na resposta determinística
+          }
+        }
+        return { texto: respostaDeterministica(fatos), deterministico: true };
+      };
+
+      const prepararTextoPlano = async (texto: string) => {
+        const limpo = texto.trim();
+        if (!limpo || planos.length === 0) {
+          return { texto: limpo, deterministico: false };
+        }
+        return garantirRespostaPlano(limpo);
+      };
+
+      const liberarPreambuloPendente = async () => {
+        if (!preambuloPendente) return;
+        const pendente = preambuloPendente;
+        preambuloPendente = null;
+        const preparado = await prepararTextoPlano(pendente.texto);
+        if (preparado.texto) send({ type: "token", c: preparado.texto });
+        if (pendente.truncado && !preparado.deterministico) {
+          truncouFinal = true;
+          send({
+            type: "token",
+            c: '\n\n```sugestoes\n["Continuar de onde parei"]\n```',
+          });
+        }
+      };
+
+      const eventoDone = () => ({
+        type: "done",
+        tools: toolsUsadas,
+        tools_tentadas: toolsTentadas,
+        tools_negadas: toolsNegadas,
+        fontes: fontes.size ? [...fontes.values()] : undefined,
+      });
+
+      // MAX_ITERACOES rodadas com ferramentas + uma síntese final sem
+      // schema nenhum: o modelo fecha com o que já tem em vez de cair no
+      // erro genérico só porque gastou o orçamento consultando dados
+      for (
+        let i = 0;
+        i < MAX_ITERACOES + 1 && !req.signal.aborted && !fechado;
+        i++
+      ) {
         iteracoes = i + 1;
+        const rodadaFinalSemTools = i === MAX_ITERACOES;
+        const chamadaRodada = rodadaFinalSemTools
+          ? { ...chamada, papeis: [] }
+          : chamada;
         // sem orçamento, sai do loop — o erro padrão depois do for avisa
         // o cliente em vez de a plataforma cortar a função no silêncio
         const restante = prazo - Date.now();
@@ -320,7 +481,23 @@ export async function POST(req: Request) {
           req.signal,
           AbortSignal.timeout(Math.min(timeoutRound, restante)),
         ]);
-        let emitido = 0; // tokens da rodada que já saíram pro cliente
+        // Sem plano na mesa a rodada pode digitar ao vivo: se ela terminar
+        // em tool_call, um reset descarta o preâmbulo antes da consulta.
+        // Com plano, segue 100% bufferizada — data errada não pode aparecer
+        // nem por um frame antes do guarda numérico.
+        const segurar = planos.length > 0;
+        const buffer: string[] = [];
+        // caracteres já visíveis desta rodada; o reset zera a contagem —
+        // texto novo nunca se emenda a um parcial abortado
+        let emitido = 0;
+        const descartarEmitido = () => {
+          if (segurar || emitido === 0) return;
+          send({ type: "reset" });
+          emitido = 0;
+        };
+        // escopo por rodada: uma tool inventada aqui não contamina a
+        // interpretação das rodadas seguintes
+        let toolInventadaRodada = false;
         // o provider cortou no teto de tokens mesmo depois da continuação
         // interna — se esta rodada vira a resposta final, o cliente ganha
         // o chip "continuar" em vez de um texto quebrado em silêncio
@@ -328,11 +505,14 @@ export async function POST(req: Request) {
         const r = await chamarModeloStream(historico, sessao, {
           signal,
           onToken: (t) => {
-            emitido += t.length;
-            send({ type: "token", c: t });
+            buffer.push(t);
+            if (!segurar) {
+              emitido += t.length;
+              send({ type: "token", c: t });
+            }
           },
           clienteAbortou: () => req.signal.aborted,
-          ...chamada,
+          ...chamadaRodada,
         });
 
         let msg: MsgChat;
@@ -348,60 +528,130 @@ export async function POST(req: Request) {
           break; // usuário fechou/stop — sai do loop sem erro
         } else if (r.fallback) {
           dormindoUltimo = Boolean(r.dormindo);
+          demorouUltimo = Boolean(r.demorou);
           // provider recusou SSE ou o stream morreu no meio: a rodada
-          // refaz em JSON — mas é uma GERAÇÃO NOVA, sem prefixo comum com
-          // o que já saiu. Se algo já foi emitido, `reset` manda a bolha
-          // recomeçar (emendar o rabo de outra resposta corrompia o texto)
+          // refaz em JSON — o reset descarta um parcial já visível antes
+          // que a geração nova substitua o buffer por inteiro
           const restanteJson = prazo - Date.now();
-          if (restanteJson <= 0) break;
+          if (restanteJson <= 0) {
+            descartarEmitido();
+            break;
+          }
           const alt = await chamarModelo(historico, sessao, {
-            ...chamada,
+            ...chamadaRodada,
             // o fallback JSON não corre contra o `signal` combinado —
             // compartilha o deadline absoluto da rodada; ~1.5s fica pra
             // emitir token + done
             prazoLimite: prazo - 1_500,
           });
           if (!alt.ok) {
+            descartarEmitido();
+            await liberarPreambuloPendente();
             sendErro(alt.erro, alt.dormindo);
             break;
           }
           somarUso(alt.usage, alt.modelo);
           truncadoMsg = Boolean(alt.truncado);
           msg = alt.mensagem;
-          if (msg.content) {
-            if (emitido > 0) send({ type: "reset" });
-            send({ type: "token", c: msg.content });
-          }
+          // geração nova substitui a anterior por inteiro: mesmo quando o
+          // fallback volta só com tool_call (sem content), o parcial do
+          // stream abortado não pode ressuscitar como texto desta rodada
+          buffer.length = 0;
+          descartarEmitido();
+          if (msg.content) buffer.push(msg.content);
         } else {
-          sendErro(r.erro, r.dormindo);
+          descartarEmitido();
+          await liberarPreambuloPendente();
+          sendErro(r.erro, r.dormindo, r.demorou);
           break;
         }
 
         historico.push(msg);
-        const calls = (msg.tool_calls ?? []).filter(
-          (c) => c.type === "function"
-        );
+        // na síntese final não há schema de ferramentas; se algo exótico
+        // ainda assim chegar, ele é ignorado — nunca executado
+        const calls = rodadaFinalSemTools
+          ? []
+          : (msg.tool_calls ?? []).filter((c) => c.type === "function");
+        const textoBruto = msg.content || buffer.join("");
+        const textoRodada = textoBruto.trim();
+        // qualquer texto novo substitui o preâmbulo anterior; com plano,
+        // texto + tool segue retido pra validação. Sem plano ele já foi
+        // digitado ao vivo — o reset o descarta em vez de reter/duplicar.
+        if (textoRodada) preambuloPendente = null;
+        if (calls.length && textoRodada && segurar) {
+          preambuloPendente = { texto: textoRodada, truncado: truncadoMsg };
+        }
+        if (calls.length) descartarEmitido();
         if (!calls.length) {
-          // saiu cortada: em vez de um texto quebrado no ar, o chip
-          // ```sugestoes oferece retomar — o histórico já carrega o
-          // parcial, então a próxima rodada continua de onde parou
-          if (truncadoMsg) {
-            truncouFinal = true;
-            send({
-              type: "token",
-              c: '\n\n```sugestoes\n["Continuar de onde parei"]\n```',
-            });
+          if (!textoRodada) {
+            // a rodada seguinte não produziu resposta: só agora o
+            // preâmbulo retido deixa de ser redundante e pode aparecer.
+            // Sem preâmbulo e com plano na mesa, a resposta determinística
+            // evita a bolha vazia (o modelo às vezes fecha sem texto após
+            // gastar o orçamento em reasoning).
+            const tinhaPreambulo = preambuloPendente != null;
+            await liberarPreambuloPendente();
+            if (!tinhaPreambulo && planos.length > 0) {
+              const ultimo = planos[planos.length - 1];
+              const det = respostaDeterministica({
+                ...ultimo,
+                payloads: [...planos, ...resultadosTool],
+              });
+              if (det) send({ type: "token", c: det });
+              else sendErro(MSG_FALHA);
+            } else if (!tinhaPreambulo) {
+              sendErro(MSG_FALHA);
+            }
+            if (erroEmitido) break;
+          } else {
+            // mesmo truncado passa pelo guarda quando há plano: parcial
+            // sem validação nunca vaza com data inventada
+            const preparado = await prepararTextoPlano(textoRodada);
+            if (preparado.texto) {
+              // sem plano o que já digitou fica na tela; falta só o rabo
+              // não emitido (provider JSON/mock que devolve content sem
+              // ter streamado). Com plano nada saiu ainda — emite inteiro.
+              const faltando = segurar
+                ? preparado.texto
+                : emitido
+                  ? textoBruto.slice(emitido)
+                  : preparado.texto;
+              if (faltando) send({ type: "token", c: faltando });
+            }
+            // saiu cortada: em vez de um texto quebrado no ar, o chip
+            // ```sugestoes oferece retomar — o histórico já carrega o
+            // parcial, então a próxima rodada continua de onde parou.
+            // A versão determinística já é fechada; nela o chip não cabe.
+            if (truncadoMsg && !preparado.deterministico) {
+              truncouFinal = true;
+              send({
+                type: "token",
+                c: '\n\n```sugestoes\n["Continuar de onde parei"]\n```',
+              });
+            }
           }
-          send({
-            type: "done",
-            tools: toolsUsadas,
-            fontes: fontes.size ? [...fontes.values()] : undefined,
-          });
+          send(eventoDone());
           concluido = true;
           break;
         }
 
+        let executadas = 0;
         for (const tc of calls) {
+          toolsTentadas.push(tc.function.name);
+          if (executadas >= MAX_TOOLS_RODADA) {
+            historico.push({
+              role: "tool",
+              tool_call_id: tc.id,
+              name: tc.function.name,
+              content: JSON.stringify({
+                ok: false,
+                erro:
+                  "limite de consultas por rodada; responda com o que já tem",
+              }),
+            });
+            continue;
+          }
+          executadas++;
           // orçamento segue valendo entre tools — uma query lenta do
           // Supabase não pode matar a função aos 60s sem evento de erro
           if (req.signal.aborted || fechado) break;
@@ -418,11 +668,14 @@ export async function POST(req: Request) {
           // forçar a resposta com os trechos que já tem (mimo-v2.6-flash
           // tinha o hábito de re-buscar até estourar iterações)
           let res: unknown;
+          let resParaModelo: unknown;
+          let dadosPlano: { paraUi: unknown; paraModelo: unknown } | null = null;
           if (tc.function.name === "guia_consulta" && guiaChamado) {
             res = {
               fontes: [],
               nota: "busca já realizada nesta resposta — responda com os trechos anteriores",
             };
+            resParaModelo = res;
           } else {
             let args: unknown = {};
             try {
@@ -453,8 +706,9 @@ export async function POST(req: Request) {
                 timerPrazo = setTimeout(() => rej(new Error("prazo")), restanteTc);
               }),
             ])
-              .catch((e) => {
+              .catch(async (e) => {
                 if (e instanceof Error && e.message === "prazo") {
+                  await liberarPreambuloPendente();
                   sendErro(MSG_FALHA);
                   return null;
                 }
@@ -463,6 +717,17 @@ export async function POST(req: Request) {
               .finally(() => clearTimeout(timerPrazo));
             if (res === null) break;
             const resTool = res as ResultadoTool;
+            const resOriginal = res;
+            if (tc.function.name === "plano_em_dia" && resTool.ok) {
+              dadosPlano = separarDadosPlano(resTool.dados);
+            }
+            const negada =
+              !resTool.ok &&
+              /desconhecida|não está disponível/i.test(resTool.erro ?? "");
+            if (negada) toolsNegadas.push(tc.function.name);
+            if (!resTool.ok && /desconhecida/i.test(resTool.erro ?? "")) {
+              toolInventadaRodada = true;
+            }
             if (resTool.ok) {
               // escrita em prévia (REALIZA-126): o envelope vai pro card
               // do usuário — a única via de approve — e o tool-result que
@@ -508,12 +773,20 @@ export async function POST(req: Request) {
                         ),
                         resTool.dados
                       )
-                    : uiDaTool(tc.function.name, resTool.dados);
+                    : uiDaTool(
+                        tc.function.name,
+                        dadosPlano?.paraUi ?? resTool.dados
+                      );
                 if (bloco) send({ type: "ui", b: bloco });
               }
             }
+            if (tc.function.name === "plano_em_dia" && resTool.ok) {
+              const dados = (dadosPlano?.paraModelo ?? resTool.dados) as
+                | Record<string, unknown>
+                | null;
+              if (dados && dados.aplicavel !== false) planos.push(dados);
+            }
             if (tc.function.name === "guia_consulta") {
-              // envelope ResultadoTool — os dados moram em .dados; só
               // marca guiaChamado quando a busca rodou (falha permite
               // re-tentativa com args corrigidos em vez de travar a tool)
               const r = res as
@@ -525,33 +798,45 @@ export async function POST(req: Request) {
                   fontes.set(`${f.guia}|${f.secao ?? ""}`, f);
               }
             }
+            resParaModelo =
+              dadosPlano && res === resOriginal
+                ? {
+                    ...(resOriginal as Record<string, unknown>),
+                    dados: dadosPlano.paraModelo,
+                  }
+                : res;
           }
           // tool negada por papel não vira "fonte" da resposta — a meta
           // listava o nome cru da função que falhou (REALIZA-333)
           const env = res as { ok?: boolean } | null;
           if (!env || env.ok !== false) toolsUsadas.push(tc.function.name);
+          resultadosTool.push(resParaModelo);
           historico.push({
             role: "tool",
             tool_call_id: tc.id,
             name: tc.function.name,
-            content: JSON.stringify(res),
+            content: JSON.stringify(resParaModelo),
           });
         }
         if (erroEmitido || req.signal.aborted || fechado) break;
         if (Date.now() >= prazo) break;
         // nudge: a partir da 2ª rodada, força o modelo a responder com o
-        // que já tem em vez de seguir chamando ferramentas
+        // que já tem em vez de seguir chamando ferramentas. Se inventou
+        // ferramenta NESTA rodada, nomeia o erro — a marca é por rodada e
+        // não contamina um fluxo válido que venha depois
         if (i >= 1 && !concluido) {
           historico.push({
             role: "user",
-            content:
-              "Responda agora com base no que você já encontrou. Não chame mais ferramentas.",
+            content: toolInventadaRodada
+              ? "A ferramenta que você chamou não existe. Responda agora com base no que você já encontrou, sem chamar ferramentas."
+              : "Responda agora com base no que você já encontrou. Não chame mais ferramentas.",
           });
         }
       }
 
       if (!concluido && !erroEmitido && !req.signal.aborted && !fechado) {
-        sendErro(MSG_FALHA, dormindoUltimo);
+        await liberarPreambuloPendente();
+        sendErro(MSG_FALHA, dormindoUltimo, demorouUltimo);
       }
 
       // evento-resumo da request (sdd D4): um 'resposta' por mensagem com

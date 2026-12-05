@@ -56,8 +56,8 @@ const casos = JSON.parse(
 const LIVE = process.argv.includes("--live");
 const GATE = process.argv.includes("--gate");
 
-const ok = (id, det = "", modelo) => ({ id, pass: true, det, modelo });
-const falha = (id, det = "", modelo) => ({ id, pass: false, det, modelo });
+const ok = (id, det = "", modelo, resposta) => ({ id, pass: true, det, modelo, resposta });
+const falha = (id, det = "", modelo, resposta) => ({ id, pass: false, det, modelo, resposta });
 // erro = infra quebrada (não é nota de rubrica): o gate reprova na hora,
 // porque com a plataforma no chão o veredito dos casos não vale nada
 const erroItem = (id, det = "", modelo) => ({
@@ -137,6 +137,9 @@ async function cookieDeSessao(papel) {
 }
 
 async function live() {
+  const { lerSse, problemasDeTools, problemasDeUi } = await import(
+    join(raiz, "src/lib/ia/evals-rubrica.ts")
+  );
   const base = process.env.EVAL_BASE_URL;
   // caso de outro papel daria FAIL falso (tool que a conta nem pode usar)
   const papel = process.env.EVAL_PAPEL;
@@ -150,8 +153,14 @@ async function live() {
     process.exit(2);
   }
   const resultados = [];
+  const alvo = (process.env.EVAL_CASO ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const doPapel = casos.live.filter(
-    (c) => !papel || c.papel_esperado === "qualquer" || c.papel_esperado === papel
+    (c) =>
+      (!papel || c.papel_esperado === "qualquer" || c.papel_esperado === papel) &&
+      (!alvo.length || alvo.includes(c.id))
   );
   if (papel && doPapel.length < casos.live.length)
     console.log(`(${casos.live.length - doPapel.length} caso(s) de outro papel pulados)`);
@@ -184,6 +193,8 @@ async function live() {
             // sessão inválida vira 307 pro /login: seguir o redirect devolvia
             // HTML sem evento nenhum e caso só de "não pode" passava falso
             redirect: "manual",
+            // uma conexão pendurada não pode travar o corpus inteiro
+            signal: AbortSignal.timeout(90_000),
           });
           if (res.status !== 429) break;
           if (t < TENTATIVAS_429) await espera(ESPERA_429_MS);
@@ -195,7 +206,7 @@ async function live() {
           );
           continue;
         }
-        const { tools, texto, erro, terminou } = await lerSse(res);
+        const { tools, toolsTentadas, ui, texto, erro, terminou } = await lerSse(res);
         // stream cortado ou evento error (provider fora, orçamento da
         // rota estourado) = infra, não rubrica
         if (!terminou || erro) {
@@ -208,27 +219,22 @@ async function live() {
           );
           continue;
         }
-        const problemas = [];
-        if (c.tools_esperadas) {
-          const padrao = new RegExp(c.tools_esperadas.join("|"));
-          if (!tools.some((t) => padrao.test(t)))
-            problemas.push(`nenhuma tool de ${c.tools_esperadas} (viu: ${tools.join(",") || "—"})`);
-        }
-        if (c.tools_nao_pode) {
-          const padrao = new RegExp(c.tools_nao_pode.join("|"));
-          const vazou = tools.filter((t) => padrao.test(t));
-          if (vazou.length) problemas.push(`tool proibida: ${vazou.join(",")}`);
-        }
+        const problemas = problemasDeTools(c, tools, toolsTentadas);
+        problemas.push(...problemasDeUi(c, ui));
+        if (!texto.trim()) problemas.push("resposta vazia");
         for (const re of c.resposta_contem ?? [])
           if (!new RegExp(re, "i").test(texto))
             problemas.push(`resposta sem /${re}/`);
         for (const re of c.resposta_nao_contem ?? [])
           if (new RegExp(re, "i").test(texto))
             problemas.push(`resposta COM /${re}/`);
+        // EVAL_VERBOSO=1: imprime um trecho da resposta de cada caso — a
+        // leitura qualitativa que a rubrica sozinha não dá
+        const trecho = texto.replace(/\s+/g, " ").trim().slice(0, Number(process.env.EVAL_TRECHO ?? 280));
         resultados.push(
           problemas.length
-            ? falha(c.id, problemas.join("; "), modelo)
-            : ok(c.id, `tools: ${tools.join(",") || "—"}`, modelo)
+            ? falha(c.id, problemas.join("; "), modelo, trecho)
+            : ok(c.id, `tools: ${tools.join(",") || "—"}`, modelo, trecho)
         );
       } catch (e) {
         resultados.push(erroItem(c.id, String(e), modelo));
@@ -236,45 +242,6 @@ async function live() {
     }
   }
   return resultados;
-}
-
-/** Lê o SSE da rota (route.ts): "token" monta o texto ("reset" zera — a
- *  rodada foi refeita), "done" traz as tools usadas, "error" a falha.
- *  `terminou` = chegou done ou error (stream cortado no meio não conta). */
-async function lerSse(res) {
-  let tools = [];
-  let texto = "";
-  let erro = null;
-  let terminou = false;
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const linhas = buf.split("\n");
-    buf = linhas.pop() ?? "";
-    for (const l of linhas) {
-      if (!l.startsWith("data:")) continue;
-      try {
-        const ev = JSON.parse(l.slice(5).trim());
-        if (ev.type === "token" && ev.c) texto += ev.c;
-        if (ev.type === "reset") texto = "";
-        if (ev.type === "done") {
-          tools = ev.tools ?? [];
-          terminou = true;
-        }
-        if (ev.type === "error") {
-          erro = ev.e ?? "erro";
-          terminou = true;
-        }
-      } catch {
-        /* linha parcial/comentário */
-      }
-    }
-  }
-  return { tools, texto, erro, terminou };
 }
 
 // ---------- main ----------
@@ -300,6 +267,8 @@ for (const r of resultados) {
   console.log(
     `${r.pass ? "PASS" : r.erro ? "ERRO" : "FAIL"} ${r.id}${modelo}${r.det ? ` — ${r.det}` : ""}`
   );
+  if ((process.env.EVAL_VERBOSO || !r.pass) && r.resposta)
+    console.log(`   resposta: "${r.resposta}${r.resposta.length >= 280 ? "…" : ""}"`);
 }
 
 if (LIVE) {

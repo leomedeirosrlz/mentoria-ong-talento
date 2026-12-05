@@ -15,13 +15,104 @@ const BEARER_PATH =
   /(\/(?:f|t|assinar|avaliar|resumo|api\/assinar-token)\/)[^/?#&\s'"]+/g;
 
 const SECRET_PARAM =
-  /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description)=[^&#\s]*/g;
+  /(^|[?&#])(access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description|args\[\]|args%5B%5D)=[^&#\s]*/gi;
+
+// Fragmento de URL nunca é necessário pra debugar, mas o '#' também aparece
+// em texto que não é URL — notadamente "Minified React error #NNN". Primeiro
+// cai fora qualquer fragmento abertamente credencial (mesmo sem URL em volta);
+// depois o fragmento genérico some só quando o token antes dele parece URL/path.
+const SENSITIVE_FRAGMENT =
+  /#(?=(?:access_token|refresh_token|token_hash|id_token|code|h|state|next|to|error_code|error_description)=)[^\s"'<>]*/gi;
+
+const stripUrlFragments = (value: string) =>
+  value
+    .replace(SENSITIVE_FRAGMENT, "")
+    .replace(
+      /((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s"'<>]*?)#[^\s"'<>]*/gi,
+      "$1"
+    );
 
 const scrubUrl = (url: string) =>
-  url
-    .replace(/#.*$/, "") // fragment nunca é necessário pra debugar
+  stripUrlFragments(url)
     .replace(BEARER_PATH, "$1[redacted]")
     .replace(SECRET_PARAM, "$1$2=[redacted]");
+
+// O ConsoleIntegration do Sentry guarda valores em estruturas aninhadas —
+// notadamente breadcrumb.data.arguments[]. O scrub percorre arrays/objetos
+// simples em profundidade limitada, mutando o evento JSON-like já montado pelo
+// SDK; ciclos são ignorados porque não serializam no envelope.
+const scrubNestedValue = (
+  value: unknown,
+  depth = 0,
+  seen = new WeakSet<object>()
+): unknown => {
+  if (typeof value === "string") return scrubUrl(value);
+  if (depth >= 8 || value === null || typeof value !== "object") return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      value[index] = scrubNestedValue(value[index], depth + 1, seen);
+    }
+    return value;
+  }
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    record[key] = scrubNestedValue(record[key], depth + 1, seen);
+  }
+  return value;
+};
+
+const normalizeEnvironment = (value: string | undefined) => {
+  const env = value?.trim();
+  if (!env) return null;
+  if (env === "development") return "local";
+  if (env === "test") return "ci";
+  // deploy.yml passa github.ref_name para o build self-host; main é produção
+  // real, não um ambiente solto chamado "main".
+  if (env === "main") return "production";
+  return env;
+};
+
+/** Ambiente explícito do Sentry. VERCEL_ENV ganha quando existe porque é a
+ *  plataforma; APP_ENV é override operacional do self-host. `self-host` é
+ *  produção real e vira environment production — a plataforma vai na tag
+ *  deploy_target. Sem nenhuma env explícita, o fallback é local: NODE_ENV
+ *  production descreve só o tipo de build. */
+export function resolveSentryEnvironment(env: {
+  appEnv?: string;
+  vercelEnv?: string;
+  nodeEnv?: string;
+}): string {
+  const explicit = normalizeEnvironment(env.vercelEnv) ?? normalizeEnvironment(env.appEnv);
+  if (explicit === "self-host") return "production";
+  if (explicit) return explicit;
+  return "local";
+}
+
+export function resolveSentryDeployTarget({
+  appEnv,
+  vercelEnv,
+}: {
+  appEnv?: string;
+  vercelEnv?: string;
+}): string {
+  if (vercelEnv?.trim()) return "vercel";
+  if (["self-host", "production", "staging", "main"].includes(appEnv?.trim() ?? "")) return "self-host";
+  return "local";
+}
+
+/** Matriz de envio: production/preview/staging emitem; local/ci ficam mudos
+ *  por padrão pra não sujar o projeto. Debug local explícito reabre a porta. */
+export function isSentryEnabled({
+  environment,
+  forceEnable,
+}: {
+  environment: string;
+  forceEnable?: string;
+}): boolean {
+  return ["production", "preview", "staging"].includes(environment) || forceEnable === "1";
+}
 
 export function scrubSentryEvent<T extends Event>(event: T): T {
   if (event.request?.url) {
@@ -56,10 +147,7 @@ export function scrubSentryEvent<T extends Event>(event: T): T {
     }
     if (!crumb.data) continue;
     for (const key of Object.keys(crumb.data)) {
-      const value = crumb.data[key];
-      if (typeof value === "string") {
-        crumb.data[key] = scrubUrl(value);
-      }
+      crumb.data[key] = scrubNestedValue(crumb.data[key]);
     }
   }
   // mesmo eco de input inválido nas mensagens de exceção

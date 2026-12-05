@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   executarTool,
+  projetarFicha,
+  projetarResumo,
   IA_TOOLS,
   IA_TOOL_CATALOGO,
   IA_TOOL_NOMES,
@@ -16,11 +18,13 @@ import {
   IA_INSIGHTS_SELECT,
   IA_REGISTRO_SELECT,
   IA_SAUDE_SELECT,
+  type DuplaIa,
 } from "@/lib/ia/queries";import { limparCacheIaConfig } from "@/lib/ia/config";
 import { limparCacheGuias } from "@/lib/ia/guias";
 import {
   CICLO_16,
   CRON_T1,
+  encAgendado,
   encRealizado,
   mkDupla,
   mkEncaminhamento,
@@ -74,6 +78,9 @@ function supaFake({
   let auditAwaited = false;
 
   const builder = (tabela: string) => {
+    // a checagem de "outro encontro no dia" usa gte+lt; nos testes a faixa
+    // responde vazia — o cenário de colisão tem teste próprio
+    let faixaVazia = false;
     const rows = () => tabelas[tabela] ?? [];
     const b: Record<string, unknown> = {
       select: (sel?: unknown) => {
@@ -81,6 +88,7 @@ function supaFake({
         return b;
       },
       in: () => b,
+      or: () => b,
       eq: (campo: string, valor: unknown) => {
         eqCalls.push({ tabela, campo, valor });
         return b;
@@ -88,6 +96,10 @@ function supaFake({
       neq: () => b,
       gt: () => b,
       gte: () => b,
+      lt: () => {
+        faixaVazia = true;
+        return b;
+      },
       lte: () => b,
       order: (campo: string, op?: unknown) => {
         orderCalls.push({ tabela, campo, op });
@@ -234,6 +246,7 @@ describe("registry", () => {
         "mural_especialista",
         "operacional_insights",
         "pedir_reabertura_chamado",
+        "pessoas_agregado",
         "pessoas_busca",
         "plano_aplicar_passo",
         "plano_em_dia",
@@ -415,6 +428,164 @@ describe("executarTool — gate de papel", () => {
   });
 });
 
+// ---------- pessoas_agregado (BI demográfico, onda 5) ----------
+// Fixture que o PostgREST real devolveria: o .or() da query já tira a
+// conta de jovem (role=mentorado) e o .eq("ativo") filtra inativas — o
+// fake não aplica filtro, então a semente já vem com o recorte aplicado.
+const TABELAS_BI = {
+  profiles: [
+    {
+      id: "p-1",
+      nome: "Ana Híbrida",
+      nome_social: null,
+      role: "mentor_dpp",
+      ativo: true,
+      uf: "sp",
+      profile_papeis: [
+        { papel: "mentor_dpp" },
+        { papel: "mentor_especialista" },
+      ],
+    },
+    {
+      id: "p-2",
+      nome: "Beto Coord",
+      nome_social: null,
+      role: "coordenacao",
+      ativo: true,
+      uf: "RJ",
+      profile_papeis: [{ papel: "coordenacao" }],
+    },
+  ],
+  mentorados: [
+    { id: "m-1", nome: "Caio", nome_social: null, situacao: "ativo", uf: "SP", profile_id: null },
+    { id: "m-2", nome: "Duda", nome_social: null, situacao: "ativo", uf: "SP", profile_id: "p-9" },
+  ],
+  profiles_pessoal: [
+    { id: "p-1", data_nascimento: "1990-01-01", genero: "feminino" },
+    { id: "p-2", data_nascimento: "1980-05-05", genero: "masculino" },
+  ],
+  mentorados_pessoal: [
+    { id: "m-1", data_nascimento: "2008-04-12", genero: "feminino" },
+    { id: "m-2", data_nascimento: "2009-08-30", genero: "masculino" },
+  ],
+  duplas: [
+    { mentor_id: "p-1", mentorado_id: "m-1", trilha: "dpp", status: "ativa" },
+    { mentor_id: "p-1", mentorado_id: "m-2", trilha: "especialista", status: "pausada" },
+  ],
+};
+
+describe("executarTool — pessoas_agregado", () => {
+  it("coord recebe grupos por estado, título e recorte, sem nascimento no payload", async () => {
+    const { supabase } = supaFake({ tabelas: TABELAS_BI });
+    const r = await executarTool(
+      "pessoas_agregado",
+      { dimensao: "estado" },
+      supabase,
+      "chat"
+    );
+    const d = dadosDe(r) as {
+      titulo: string;
+      total_pessoas: number;
+      grupos: { chave: string; rotulo: string; pessoas: number }[];
+      linhas: Record<string, unknown>[];
+    };
+    expect(d.titulo).toBe("Pessoas por estado (UF)");
+    expect(d.total_pessoas).toBe(4);
+    expect(d.grupos.find((g) => g.chave === "SP")?.pessoas).toBe(3);
+    expect(d.grupos.find((g) => g.chave === "RJ")?.pessoas).toBe(1);
+    // nascimento só virou faixa no servidor — nunca data exata; e a
+    // allowlist do select nem pede cor/raça, civis, motivação ou intake
+    expect(JSON.stringify(d)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    for (const campo of [
+      "cor_raca",
+      "dados_civis",
+      "motivacao",
+      "form_bruto",
+      "whatsapp",
+      "email",
+      "cpf",
+    ])
+      expect(JSON.stringify(d)).not.toContain(campo);
+  });
+
+  it("trilha conta participação (híbrido nas duas linhas) e marca o flag", async () => {
+    const { supabase } = supaFake({ tabelas: TABELAS_BI });
+    const r = await executarTool(
+      "pessoas_agregado",
+      { dimensao: "trilha" },
+      supabase,
+      "chat"
+    );
+    const d = dadosDe(r) as {
+      participacao_multipla: boolean;
+      grupos: { chave: string; pessoas: number }[];
+    };
+    expect(d.participacao_multipla).toBe(true);
+    expect(d.grupos.find((g) => g.chave === "dpp")?.pessoas).toBe(2);
+    expect(d.grupos.find((g) => g.chave === "especialista")?.pessoas).toBe(2);
+    expect(d.grupos.find((g) => g.chave === "sem_trilha")?.pessoas).toBe(1);
+  });
+
+  it("o select das views sensíveis pede só id, nascimento e gênero", async () => {
+    const { supabase, selectCalls } = supaFake({ tabelas: TABELAS_BI });
+    await executarTool(
+      "pessoas_agregado",
+      { dimensao: "estado" },
+      supabase,
+      "chat"
+    );
+    for (const s of selectCalls.filter(
+      (c) => c.tabela === "profiles_pessoal" || c.tabela === "mentorados_pessoal"
+    )) {
+      expect(s.sel).toBe("id, data_nascimento, genero");
+    }
+  });
+
+  it("mentor e jovem não chamam — o gate sai antes de ler", async () => {
+    for (const papel of ["mentor_dpp", "mentor_especialista", "mentorado"] as const) {
+      const { supabase, fromCalls } = supaFake({ papel });
+      const r = await executarTool(
+        "pessoas_agregado",
+        { dimensao: "estado" },
+        supabase,
+        "chat"
+      );
+      expect(r.ok).toBe(false);
+      expect(fromCalls).toHaveLength(0);
+    }
+  });
+
+  it("supervisor agrega estado/papel/trilha; gênero e idade são da coordenação", async () => {
+    const a = supaFake({ papel: "supervisor", tabelas: TABELAS_BI });
+    const ok = await executarTool(
+      "pessoas_agregado",
+      { dimensao: "estado" },
+      a.supabase,
+      "chat"
+    );
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      const d = ok.dados as { linhas: Record<string, unknown>[] };
+      for (const l of d.linhas) {
+        expect(l).not.toHaveProperty("genero");
+        expect(l).not.toHaveProperty("faixa_idade");
+      }
+    }
+
+    for (const args of [
+      { dimensao: "genero" },
+      { dimensao: "faixa_idade" },
+      { dimensao: "estado", genero: "feminino" },
+      { dimensao: "estado", faixa_idade: "ate_17" },
+    ] as const) {
+      const b = supaFake({ papel: "supervisor", tabelas: TABELAS_BI });
+      const r = await executarTool("pessoas_agregado", args, b.supabase, "chat");
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.erro).toContain("coordenação");
+    }
+  });
+});
+
 describe("executarTool — allowlist", () => {
   it("o select de registros nem pede os campos de texto livre", () => {
     for (const campo of [
@@ -546,6 +717,61 @@ describe("executarTool — tools", () => {
     expect(dados.duplas[0].dupla_id).toBe("d-1");
     expect(dados.duplas[0].motivo).toContain("atraso");
     expect(dados.duplas[1].semaforo).toBe("ok");
+  });
+
+  it("projeções da Liza separam regularizado nos três estados do overlay", () => {
+    const base = {
+      iniciada_em: "2025-10-01",
+      encontros: [encRealizado(1, "2025-10-07")],
+    };
+    const viva = mkDupla({
+      ...base,
+      regularizacao: { numeros: [2], anulada_em: null },
+    }) as unknown as DuplaIa;
+    const anulada = mkDupla({
+      ...base,
+      regularizacao: { numeros: [2], anulada_em: "2025-10-15T10:00:00Z" },
+    }) as unknown as DuplaIa;
+    const sem = mkDupla(base) as unknown as DuplaIa;
+
+    const itemViva = projetarResumo([viva], CICLO_16).duplas[0];
+    expect(itemViva).toMatchObject({
+      realizados_com_registro: 1,
+      resolvidos_por_plano: 0,
+      regularizados_por_resumo: 1,
+    });
+    expect(projetarResumo([anulada], CICLO_16).duplas[0].regularizados_por_resumo).toBe(0);
+    expect(projetarResumo([sem], CICLO_16).duplas[0].regularizados_por_resumo).toBe(0);
+  });
+
+  it("ficha_dupla marca regularizado sem reclassificar o status do encontro", () => {
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: { numeros: [2], anulada_em: null },
+      encontros: [encAgendado(2, "2025-10-14")],
+    }) as unknown as DuplaIa;
+    const ficha = projetarFicha(dupla, CICLO_16);
+    expect(ficha.regularizados_por_resumo).toBe(1);
+    expect(ficha.encontros[0]).toMatchObject({
+      numero: 2,
+      status: "agendado",
+      regularizado: true,
+    });
+  });
+
+  it("ficha_dupla nunca marca encontro realizado como regularizado", () => {
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: { numeros: [2], anulada_em: null },
+      encontros: [encRealizado(2, "2025-10-14", null)],
+    }) as unknown as DuplaIa;
+    const ficha = projetarFicha(dupla, CICLO_16);
+    expect(ficha.regularizados_por_resumo).toBe(0);
+    expect(ficha.encontros[0]).toMatchObject({
+      numero: 2,
+      status: "realizado",
+      regularizado: false,
+    });
   });
 
   it("ficha_dupla junta semáforo + encontros pro adulto", async () => {
@@ -879,6 +1105,73 @@ describe("executarTool — tools", () => {
       mentor: "Ana",
       mentorado: "Lu", // nome_social ganha
       atrasados: 2,
+    });
+  });
+
+  it("historico_encontros separa regularizado, fato real e anulação", async () => {
+    const passado = new Date(Date.now() - 86_400_000).toISOString();
+    const dupla = (
+      id: string,
+      regularizacao?: { numeros: number[]; anulada_em: string | null },
+      trilha = "dpp"
+    ) => ({
+      id,
+      trilha,
+      mentor: { nome: "Ana", nome_social: null },
+      mentorado: { nome: "Luisa", nome_social: null },
+      regularizacao,
+    });
+    const enc = (
+      numero: number,
+      status: string,
+      d: ReturnType<typeof dupla>
+    ) => ({
+      numero,
+      status,
+      data_hora: passado,
+      realizado_em: status === "realizado" ? passado : null,
+      dupla: d,
+    });
+    const viva = dupla("d-viva", { numeros: [1], anulada_em: null });
+    const real = dupla("d-real", { numeros: [1], anulada_em: null });
+    const anulada = dupla("d-anulada", {
+      numeros: [1],
+      anulada_em: "2026-01-01T00:00:00Z",
+    });
+    const especialista = dupla(
+      "d-especialista",
+      { numeros: [1], anulada_em: null },
+      "especialista"
+    );
+    const { supabase } = supaFake({
+      tabelas: {
+        encontros: [
+          enc(1, "agendado", viva),
+          enc(1, "realizado", real),
+          enc(1, "agendado", anulada),
+          enc(1, "agendado", especialista),
+        ],
+      },
+    });
+
+    const r = await executarTool("historico_encontros", {}, supabase, "chat");
+    const dados = dadosDe(r) as {
+      resumo: Record<string, number>;
+      por_dupla: Record<string, unknown>[];
+    };
+    expect(dados.resumo).toMatchObject({
+      esperados: 4,
+      realizados: 1,
+      regularizados: 1,
+      atrasados: 2,
+    });
+    expect(dados.por_dupla.find((d) => d.dupla_id === "d-viva")).toMatchObject({
+      regularizados: 1,
+      atrasados: 0,
+    });
+    expect(dados.por_dupla.find((d) => d.dupla_id === "d-real")).toMatchObject({
+      realizados: 1,
+      regularizados: 0,
     });
   });
 

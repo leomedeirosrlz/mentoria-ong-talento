@@ -281,6 +281,8 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     await loginComSenha(page, JOVEM_EMAIL, SENHA);
     await page.waitForURL((u) => u.pathname === "/jovem", { timeout: 15_000 });
 
+    // a seção nasce recolhida na home nova — a âncora abre ao hidratar
+    await page.goto("/jovem#avaliacoes-titulo");
     const secao = page.locator('section[aria-labelledby="avaliacoes-titulo"]');
     await expect(
       secao.getByRole("heading", { name: "Suas avaliações" })
@@ -331,14 +333,16 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     // e a linha agrupada some da lista única
     await expect(
       fazer.getByText(/esperando sua avaliação/)
-    ).toHaveCount(0);
+    ).toHaveCount(0, { timeout: 15_000 });
     const feita = secao.locator("li", { hasText: "16º encontro" });
+    // pós-write com refresh de servidor: 15s da convenção — o roundtrip
+    // server action + re-render em shard frio de CI passa dos 5s default
     await expect(
       feita.getByRole("img", { name: "4 de 5 estrelas" })
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
     await expect(
       feita.getByRole("button", { name: "Ver resposta" })
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15_000 });
 
     // write real no banco — a linha saiu da conta do jovem
     const rows = await buscarViaServiceRole<
@@ -377,6 +381,7 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     await loginComSenha(page, JOVEM_EMAIL, SENHA);
     await page.waitForURL((u) => u.pathname === "/jovem", { timeout: 15_000 });
 
+    await page.goto("/jovem#avaliacoes-titulo");
     const secao = page.locator('section[aria-labelledby="avaliacoes-titulo"]');
     await secao
       .locator("li", { hasText: "15º encontro" })

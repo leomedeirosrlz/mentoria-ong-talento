@@ -38,7 +38,7 @@ describe("rotas de cron", () => {
   });
 
   it("o tick orquestra exatamente os jobs conhecidos", () => {
-    const jobs = [...tick.matchAll(/^  ([a-z_]+): rodar/gm)].map((m) => m[1]);
+    const jobs = [...tick.matchAll(/^  ([a-z0-9_]+): rodar/gm)].map((m) => m[1]);
     expect(new Set(jobs).size, "job duplicado no registro").toBe(jobs.length);
     expect(jobs).toEqual([
       "saude_snapshots",
@@ -50,6 +50,10 @@ describe("rotas de cron", () => {
       // do dia já reflete expirações e conclusões da virada
       "plano_ciclo",
       "resumo_duplas",
+      // 031: créditos roda no tick diário; campanha_d0 fica registrado só
+      // para disparo manual explícito (?job=campanha_d0), nunca no run completo
+      "campanha_creditos",
+      "campanha_d0",
     ]);
   });
 });

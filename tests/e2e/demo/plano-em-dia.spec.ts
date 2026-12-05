@@ -2,13 +2,13 @@
 // 518: o card é LEITURA pra todo mundo — o gesto inteiro (ritmo, recesso,
 // grade, confirmar) mora na superfície "Combinar o plano", uma pergunta
 // por tela. Staff abre a superfície mas o recesso lá dentro é só leitura:
-// a decisão é da dupla. No dataset demo de hoje a d-risco (Fernanda ×
-// Dandara) já acumula devidos demais — nem 1 por dia fecha antes do
-// encerramento e o recesso segue pendente ("a dupla ainda não decidiu"),
-// então o card cai no estado "conversa" com a saída honesta: seguir se
-// encontrando no recesso fecha o plano. A d-ok é a paridade do recesso
-// DECIDIDO: a dupla marcou "vamos pausar os encontros" e os oficiais dentro
-// da janela viram devidos — o card aparece mesmo na dupla saudável.
+// a decisão é da dupla. O dataset é evergreen e ancora a T1 sempre na
+// semana do 5º encontro: a matemática exata conversa/recuperação fica nos
+// testes unitários com relógio fixo, enquanto este e2e cobre a superfície
+// real do card, o recesso pendente/decidido e os CTAs sem depender do dia
+// do run. A d-ok é a paridade do recesso DECIDIDO: a dupla marcou "vamos
+// pausar os encontros" e os oficiais dentro da janela viram devidos — o
+// card aparece mesmo na dupla saudável.
 
 import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
@@ -18,7 +18,7 @@ const D_OK = "de000000-0000-4000-8000-000000001537"; // Ricardo × Ana
 const D_PEND = "de000000-0000-4000-8000-000000001538"; // Carlos × Caio
 
 test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
-  test("coordenação na d-risco: conversa honesta, recesso pendente e CTA", async ({
+  test("coordenação na d-risco: card completo, recesso pendente e CTA único", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
@@ -26,18 +26,13 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
 
     const card = page.getByRole("region", { name: "Para ficar em dia" });
     await expect(card).toBeVisible();
-    // a projeção honesta quando nem o teto diário fecha: o card diz que
-    // não fecha em vez de prometer data, e aponta a conversa com a coord
-    await expect(
-      card.getByText("Não fecha até o encerramento", { exact: true })
-    ).toBeVisible();
-    await expect(
-      card.getByText("Nem com 1 encontro por dia fecha", { exact: true })
-    ).toBeVisible();
+    // o planner unificado fecha a d-risco no estado recuperacao: promete
+    // a data real sem transformar o caminho de fusão em headline. A
+    // matemática exata segue no unitário porque o dataset é evergreen.
+    await expect(card.getByText(/Em dia em/)).toBeVisible();
     await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
-    // seguir no recesso é a alavanca que fecha — sugestão, nunca decisão
     await expect(
-      card.getByText(/Se a dupla seguir se encontrando no recesso/)
+      card.getByText(/Este plano foi montado prevendo pausa no recesso/)
     ).toBeVisible();
     // os passos devidos abrem a lista: sugestão com a oficial passada ao
     // lado ("oficial era …"); os oficiais que vencem no caminho entram em
@@ -55,7 +50,7 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await expect(card.getByText("A decisão é da dupla.")).toBeVisible();
     await expect(card.getByText("a dupla ainda não decidiu")).toBeVisible();
     await expect(
-      card.getByText("Falta 1 decisão da dupla pra fechar a proposta.")
+      card.getByText(/Falta a dupla decidir o recesso/)
     ).toBeVisible();
     await expect(
       card.getByRole("button", { name: /Vamos (pausar|seguir)/ })
@@ -65,16 +60,13 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await expect(
       page.getByText("Recesso do programa", { exact: true })
     ).toHaveCount(0);
-    // o gesto é um só: "Combinar o plano" abre a superfície; no estado
-    // conversa a saída é falar com a coordenação
+    // o gesto é um só: "Combinar o plano" abre a superfície; o card não
+    // vira atalho de agenda solta
     await expect(
       card.getByRole("button", { name: /Agendar|Remarcar/ })
     ).toHaveCount(0);
     await expect(
       card.getByRole("button", { name: "Combinar o plano" })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: "Falar com a coordenação" })
     ).toBeVisible();
   });
 
@@ -105,31 +97,42 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await expect(avancar).toBeEnabled({ timeout: 15_000 });
     await avancar.click();
 
-    // recesso no caminho: staff lê o estado e a régua "a decisão é da
-    // dupla" — sem radio pra responder por eles
-    await expect(dialog.getByText(/recesso no caminho/i)).toBeVisible({
-      timeout: 15_000,
-    });
+    // staff não responde pelo recesso: a etapa interativa é pulada e a
+    // suposição de pausa aparece na revisão, sem radio
+    await expect(dialog.getByText(/recesso no caminho/i)).not.toBeVisible();
+    for (let i = 0; i < 4; i++) {
+      if (
+        await dialog
+          .getByText(/Este plano foi montado prevendo pausa no recesso/)
+          .isVisible()
+          .catch(() => false)
+      )
+        break;
+      const avancar2 = dialog.getByRole("button", { name: "Avançar" });
+      if (await avancar2.isEnabled().catch(() => false)) await avancar2.click();
+      await page.waitForTimeout(350);
+    }
     await expect(
-      dialog.getByText(/A decisão é da dupla/)
-    ).toBeVisible();
+      dialog.getByText(/Este plano foi montado prevendo pausa no recesso/)
+    ).toBeVisible({ timeout: 15_000 });
     await expect(
       dialog.getByRole("radio", { name: /Vamos (usar|seguir)/ })
     ).toHaveCount(0);
   });
 
-  test("coordenação na d-atraso (3 devidos): recuperação com proposta", async ({
+  test("coordenação na d-atraso: devidos renderizam com CTA do combinado", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto(`/duplas/${D_ATRASO}?aba=agora`);
 
-    // 513: 3º e 4º "não aconteceram" e o 5º venceu em limbo — os três
-    // devidos acendem a recuperação possível, com CTA do combinado
+    // 513: 3º e 4º "não aconteceram" e o 5º venceu em limbo. O estado
+    // exato depende da semana evergreen; aqui importa a renderização real
+    // dos devidos, da pendência e do gesto único de combinar o plano
     const card = page.getByRole("region", { name: "Para ficar em dia" });
     await expect(card).toBeVisible();
-    await expect(card.getByText(/Em dia em/)).toBeVisible();
     await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
+    await expect(card.locator("ol li").first()).toBeVisible();
     await expect(
       card.getByRole("button", { name: "Combinar o plano" })
     ).toBeVisible();
@@ -151,7 +154,7 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await expect(card).toBeVisible();
     await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
     await expect(
-      card.getByRole("link", { name: "Ver o combinado" })
+      card.getByRole("link", { name: "Ver o plano" })
     ).toBeVisible();
     await expect(
       card.getByRole("button", { name: /Vamos (pausar|seguir)/ })

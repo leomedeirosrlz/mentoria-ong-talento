@@ -7,11 +7,13 @@ import {
   eventoDaSemana,
   cobertosDaDupla,
   encontroTemConteudo,
+  encontrosComRegularizacao,
   eventosDoCronograma,
   formatDate,
   formatDateTime,
   jornadaDaDupla,
   linkSeguro,
+  numerosRegularizadosDaDupla,
   passosDaTrilha,
   rotuloEncontro,
   saudadeDaDupla,
@@ -49,6 +51,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
+import { ocupadosAgendados } from "@/lib/sugestoes-encontro";
 import { CombinadoCheck } from "@/components/combinado-check";
 import { DuplaNomes } from "@/components/dupla-nomes";
 import { RegistrarRetroativoDialog } from "@/components/registrar-retroativo-dialog";
@@ -154,7 +157,7 @@ export async function MentorHome({
       {/* cabeçalho + faixa de pendência formam um grupo só: a faixa é linha
           única de largura total logo abaixo da "Semana do Nº", nunca célula
           da grade (em xl ela esticava na altura do 1º card) */}
-      <div className={cn("space-y-4", duplas.length > 1 && "xl:col-span-2")}>
+      <div className={cn("min-w-0 space-y-4", duplas.length > 1 && "xl:col-span-2")}>
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
           {eventoSemana && !soEspecialista && (
@@ -214,7 +217,13 @@ export async function MentorHome({
         const totalDupla = totalDaTrilha(dupla.trilha, eventosDaDupla);
         const proximoAgendado = saude.proximo;
         const {
-          proximoNumero, encontroAlvo, sugeridoProximo, faltantes, cicloCompleto,
+          proximoNumero,
+          encontroAlvo,
+          sugeridoProximo,
+          faltantes,
+          cicloCompleto,
+          suprimirCtaOperacional,
+          operacaoRegularizadaSemCta,
         } = alvoAgendamento(dupla, eventos, hoje);
         const jornada = jornadaDaDupla(
           dupla,
@@ -223,12 +232,15 @@ export async function MentorHome({
         );
         // sessão combinada (018): o coberto já tem conteúdo via âncora —
         // sem o mapa o card cobraria registro de um passo entregue
-        const cobertos = cobertosDaDupla(dupla.encontros);
+        // rows enriquecidas só para a régua operacional: limbo regularizado
+        // não vira cobrança, mas nenhum fato real é reescrito
+        const encontrosOperacionais = encontrosComRegularizacao(dupla);
+        const cobertos = cobertosDaDupla(encontrosOperacionais);
         // pendência de registro mais antiga — realizado sem registro ou
         // limbo fechado: agendado/remarcado cujo horário previsto (início
         // + duração) já passou. Enquanto a chamada rola o encontro ainda
         // não é cobrança — a régua é a mesma `limboFechado` da agenda
-        const semRegistro = [...dupla.encontros]
+        const semRegistro = [...encontrosOperacionais]
           .sort((a, b) => a.numero - b.numero)
           .find(
             (e) =>
@@ -273,6 +285,10 @@ export async function MentorHome({
         // em cada frase, o substantivo sai do helper
         const comArtigo = (e: Encontro) =>
           `${ehEsp ? "A" : "O"} ${rotuloDe(e).charAt(0).toLowerCase()}${rotuloDe(e).slice(1)}`;
+        const ocupadosDupla = ocupadosAgendados(dupla.encontros, (e) => ({
+          rotulo: rotuloDe(e),
+          rotuloArtigo: comArtigo(e),
+        }));
 
         // máquina de estados do painel "O que fazer agora" — um primário por
         // dupla: pendência de registro vem antes de qualquer agendamento (a
@@ -292,18 +308,28 @@ export async function MentorHome({
         // Antes era o primeiro livre DEPOIS do agendado: com um buraco
         // atrás (9º marcado, 8º pulado) a home sugeria pular adiante pro
         // 10º — divergia do "resolve na ordem" das outras superfícies
-        const numerosOcupados = new Set(
-          dupla.encontros
+        const numerosCalendario = new Set(
+          eventosDaDupla
+            .filter((e) => e.tipo === "encontro" && e.numero != null)
+            .map((e) => e.numero!)
+        );
+        const regularizadosOperacionais = numerosRegularizadosDaDupla(
+          dupla,
+          ehEsp ? [] : numerosCalendario
+        );
+        const numerosOcupados = new Set([
+          ...dupla.encontros
             .filter(
               (e) =>
                 e.status === "realizado" ||
                 e.status === "agendado" ||
                 e.status === "remarcado"
             )
-            .map((e) => e.numero)
-        );
+            .map((e) => e.numero),
+          ...regularizadosOperacionais,
+        ]);
         let seguinteNumero: number | null = null;
-        if (agendado) {
+        if (agendado && !suprimirCtaOperacional) {
           // same queue as alvoAgendamento (ciclo.ts): restarts at the 1st
           // official step — pre-entry defasados lead the retro catch-up,
           // they are not a forbidden gap
@@ -577,7 +603,7 @@ export async function MentorHome({
                           "n de N" da Jornada e do "Abrir dupla" no header.
                           No limbo a pergunta "rolou?" tem duas saídas —
                           registrar (se sim) ou remarcar (se não) */}
-                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
                         <Link
                           href={`/duplas/${dupla.id}/registrar/${semRegistro.id}`}
                           className={buttonVariants({ size: "sm" })}
@@ -630,6 +656,7 @@ export async function MentorHome({
                             mostrar o dialog era um CTA com erro garantido */}
                         {seguinteNumero != null && !ehEsp && (
                           <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
                             duplaId={dupla.id}
                             numero={seguinteNumero}
                             atual={encontroSeguinte}
@@ -647,6 +674,13 @@ export async function MentorHome({
                           />
                         )}
                       </div>
+                    </>
+                  ) : operacaoRegularizadaSemCta ? (
+                    <>
+                      <p className="font-medium">Sem encontros a agendar agora.</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        Os passos restantes foram regularizados por resumo, sem virar encontros realizados.
+                      </p>
                     </>
                   ) : encontroAlvo ? (
                     // a row existe mas o horário já passou ou não aconteceu —
@@ -667,7 +701,7 @@ export async function MentorHome({
                             ? "Remarque quando puder, ou registre como foi na ficha se rolou."
                             : "Se rolou, registre na ficha da dupla; se não, remarque."}
                       </p>
-                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
                         {/* nao_aconteceu tem o Desfazer na ficha (undo da
                             marcação); pro cancelado e pro passado o caminho
                             é o registro — o salvarRegistro corrige o status */}
@@ -681,6 +715,7 @@ export async function MentorHome({
                             </Link>
                           )}
                         <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
                           duplaId={dupla.id}
                           numero={proximoNumero}
                           atual={encontroAlvo}
@@ -716,6 +751,7 @@ export async function MentorHome({
                       </p>
                       <div className="mt-3 flex justify-end">
                         <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
                           duplaId={dupla.id}
                           numero={proximoNumero}
                           atual={encontroAlvo}
@@ -728,7 +764,7 @@ export async function MentorHome({
                       </div>
                     </>
                   )}
-                  {ativa && !cicloCompleto && faltantes.length > 0 && (
+                  {ativa && !suprimirCtaOperacional && faltantes.length > 0 && (
                     <p className="mt-3 text-xs text-muted-foreground">
                       Encontraram-se sem agendar?{" "}
                       <RegistrarRetroativoDialog
@@ -875,7 +911,7 @@ export async function MentorHome({
                 </div>
                 <p className="mt-3 rounded-lg border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-3 py-2 text-sm">
                   {dupla.status === "concluida"
-                    ? "Jornada concluída. Agradecemos pelo ciclo!"
+                    ? "Jornada concluída. Foi um ciclo inteiro."
                     : "Dupla encerrada. Agradecemos pela jornada!"}
                 </p>
               </div>

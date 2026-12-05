@@ -256,10 +256,20 @@ export function CampoDisponibilidade({
   // ou apagar, fixado pela célula âncora) e o conjunto de trabalho —
   // pointerenter sucessivos não podem esperar o re-render entre eventos
   const pintura = useRef<{ alvo: boolean; set: Set<string> } | null>(null);
+  // toque no mobile: pointerdown só registra a âncora; o tap só pinta no
+  // pointerup, se o dedo não tiver andado. Assim o deslize horizontal
+  // rola a grade em vez de marcar disponibilidade sem intenção.
+  const toque = useRef<{
+    x: number;
+    y: number;
+    dia: DiaSemana;
+    periodo: Periodo;
+  } | null>(null);
 
   useEffect(() => {
     const fim = () => {
       pintura.current = null;
+      toque.current = null;
     };
     // pointerup fora da grade também encerra o gesto — sem listener de
     // janela o arrasto ficava preso quando o dedo soltava noutra área
@@ -299,6 +309,13 @@ export function CampoDisponibilidade({
       // botão secundário não pinta (e o menu de contexto segue vivo); um
       // segundo dedo no meio do gesto não reinicia a pintura
       if (e.button !== 0 || !e.isPrimary) return;
+      // touch: não pinta no down. O gesto pode ser scroll horizontal da
+      // grade em 320px; pintar aqui marcava a célula antes de o navegador
+      // decidir. O tap vira toggle no pointerup, com limite de movimento.
+      if (e.pointerType === "touch") {
+        toque.current = { x: e.clientX, y: e.clientY, dia, periodo };
+        return;
+      }
       // sem seleção de texto nem scroll durante o arraste; o click
       // sintético do pointer morre aqui — teclado alterna via onClick
       e.preventDefault();
@@ -322,6 +339,26 @@ export function CampoDisponibilidade({
     p.set = comCelula(p.set, dia, periodo, p.alvo);
     emitir(p.set);
   };
+
+  // tap no mobile: alterna só se o dedo soltou praticamente no mesmo ponto
+  // (deslize = scroll da grade, não pintura)
+  const up =
+    (dia: DiaSemana, periodo: Periodo) =>
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (e.pointerType !== "touch") return;
+      const t = toque.current;
+      toque.current = null;
+      if (!t || t.dia !== dia || t.periodo !== periodo) return;
+      if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8) return;
+      emitir(
+        comCelula(
+          marcadas,
+          dia,
+          periodo,
+          !marcadas.has(chaveCelula(dia, periodo))
+        )
+      );
+    };
 
   // só o click de teclado/AT (detail 0) alterna aqui — o click de pointer
   // (detail ≥1) já foi pintado no pointerdown e voltaria a desfazer a
@@ -390,14 +427,17 @@ export function CampoDisponibilidade({
         value={JSON.stringify(value ?? { celulas: [] })}
       />
       <legend className="sr-only">Disponibilidade semanal</legend>
-      <div
-        role="grid"
-        aria-label="Dias e períodos livres na semana"
-        // -mx-1 bleeds 4px into the page gutter on mobile for extra cell
-        // width; the corner placeholder hides below sm where the grid is
-        // 7 columns instead of 8
-        className="-mx-1 touch-none select-none space-y-1 sm:mx-0"
-      >
+      {/* em 320px as 7 colunas não cabem com alvo de 44px: a rolagem é
+          intencional e a grade inteira mantém a largura mínima em vez de
+          espremer as células. No desktop o arraste segue sem scroll da
+          grade (touch-none), no mobile o gesto horizontal pertence ao
+          scroll e o toque alterna a célula */}
+      <div className="-mx-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+        <div
+          role="grid"
+          aria-label="Dias e períodos livres na semana"
+          className="min-w-[20.5rem] touch-auto select-none space-y-1 sm:min-w-0 sm:touch-none"
+        >
         {/* cabeçalho de dias — cada um alterna a coluna inteira */}
         <div role="row" className={GRADE_COLS}>
           <span role="columnheader" aria-hidden className="hidden sm:block" />
@@ -441,6 +481,10 @@ export function CampoDisponibilidade({
                     aria-label={`${DIAS_SEMANA_LABELS[d]} ${PERIODO_DE[p]}`}
                     onPointerDown={down(d, p, idx)}
                     onPointerEnter={enter(d, p)}
+                    onPointerUp={up(d, p)}
+                    onPointerCancel={() => {
+                      toque.current = null;
+                    }}
                     onClick={alternar(d, p)}
                     onKeyDown={setas(di, pi)}
                     onFocus={() => setFoco(idx)}
@@ -458,10 +502,17 @@ export function CampoDisponibilidade({
             })}
           </div>
         ))}
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Arraste pra marcar ou desmarcar vários de uma vez; os cabeçalhos
-        alternam o dia ou o período inteiro.
+        <span className="sm:hidden">
+          Toque pra marcar ou desmarcar. Deslize a grade pros lados pra ver
+          todos os dias.
+        </span>
+        <span className="hidden sm:inline">
+          Arraste pra marcar ou desmarcar vários de uma vez; os cabeçalhos
+          alternam o dia ou o período inteiro.
+        </span>
       </p>
     </fieldset>
   );

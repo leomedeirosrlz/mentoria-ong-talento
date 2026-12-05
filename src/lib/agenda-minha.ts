@@ -9,6 +9,7 @@ import {
   alvoAgendamento,
   cobertosDaDupla,
   emLimbo,
+  encontrosComRegularizacao,
   encontroTemConteudo,
   eventosDoCronograma,
   formatDiaHora,
@@ -345,9 +346,10 @@ function avisosDaDupla(d: Dupla, hoje: string, agoraMs: number): AvisoAgenda[] {
   const avisos: AvisoAgenda[] = [];
   // sessão combinada (018): um mapa por dupla alimenta a régua — o coberto
   // já tem conteúdo via âncora e não pode aparecer como "falta registrar"
-  const cobertos = cobertosDaDupla(d.encontros);
+  const encontros = encontrosComRegularizacao(d);
+  const cobertos = cobertosDaDupla(encontros);
 
-  for (const e of [...d.encontros].sort((a, b) => a.numero - b.numero)) {
+  for (const e of [...encontros].sort((a, b) => a.numero - b.numero)) {
     if (!ehPendenciaRegistro(e, agoraMs, cobertos)) continue;
     const limbo =
       (e.status === "agendado" || e.status === "remarcado") &&
@@ -450,10 +452,11 @@ function itensDaDupla(
     .length || TRILHA_LEN.dpp;
   // sessão combinada (018): o mapa da dupla decide "tem conteúdo?" uma vez —
   // coberto não vira "registrar" nem "ainda não preenchido"
-  const cobertos = cobertosDaDupla(d.encontros);
+  const encontros = encontrosComRegularizacao(d);
+  const cobertos = cobertosDaDupla(encontros);
 
   // --- encontros reais da dupla ---
-  for (const e of d.encontros) {
+  for (const e of encontros) {
     const iso = isoDoEncontro(e);
     const dia = diaDoIso(iso);
     // pendência mora no aviso do topo — listar aqui duplicaria o sinal
@@ -595,7 +598,7 @@ function itensDaDupla(
       number,
       { dia: string | null; sugerido: string | null; encontro: Encontro | null }
     >();
-    if (!alvo.cicloCompleto && (alvo.encontroAlvo == null || alvoFalhou))
+    if (!alvo.suprimirCtaOperacional && (alvo.encontroAlvo == null || alvoFalhou))
       previstos.set(alvo.proximoNumero, {
         dia: dataOficialDe(alvo.proximoNumero),
         sugerido: alvo.sugeridoProximo ?? null,
@@ -612,9 +615,10 @@ function itensDaDupla(
     // seguidos deixavam o segundo sem nenhum caminho aqui (a data já passou,
     // então ele nem entra como item de dia) — a ficha já remarcava, a
     // agenda não
-    for (const e of d.encontros)
+    for (const e of encontros)
       if (
         (e.status === "nao_aconteceu" || e.status === "cancelado") &&
+        !e.regularizado &&
         !previstos.has(e.numero)
       )
         previstos.set(e.numero, { dia: null, sugerido: null, encontro: e });
@@ -676,7 +680,6 @@ function itensDaDupla(
           : null;
       const passo = passoEsp(s, trilha.sessoes);
       const meta: string[] = [];
-      if (trilha.especialista_nome) meta.push(`com ${trilha.especialista_nome}`);
       if (trilha.demanda) meta.push(trilha.demanda);
       if (s.status === "realizado" && registroTemConteudo(s.registro))
         meta.push("registro entregue");

@@ -23,7 +23,15 @@ export type AcaoProduto =
   | "plano_contestado"
   | "plano_passo"
   | "plano_intervencao"
-  | "plano_guia";
+  | "plano_guia"
+  // campanha 031: gestos client-side da régua de campanha ativa — página,
+  // carrossel, próximo passo e fallback do 3D
+  | "campanha_pagina_aberta"
+  | "campanha_carrossel_visto"
+  | "campanha_carrossel_trocado"
+  | "campanha_proximo_passo_clicado"
+  | "campanha_3d_carregado"
+  | "campanha_3d_fallback";
 
 /** Marcos de profundidade do gesto `rolagem` (REALIZA-453): o evento
  *  grava SÓ o maior marco alcançado na estadia — nunca fração contínua

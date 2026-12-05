@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   cobertosDaDupla,
   emLimbo,
+  encontrosOperacionaisComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
@@ -117,7 +118,8 @@ export function lembreteDaDupla(
   const agoraMs = agora.getTime();
   // sessão combinada (018): o coberto já tem conteúdo via âncora — o lembrete
   // não pode apontar "registrar o Nº" de um passo que a sessão já cobriu
-  const cobertos = cobertosDaDupla(d.encontros);
+  const encontros = encontrosOperacionaisComRegularizacao(d);
+  const cobertos = cobertosDaDupla(encontros);
   const mentorNome = (
     d.mentor?.nome_social ||
     d.mentor?.nome ||
@@ -136,7 +138,7 @@ export function lembreteDaDupla(
   // O nº oficial do cronograma DPP seria informação falsa aqui.
   if (d.trilha === "especialista") {
     if (caso === "registro_pendente") {
-      const pendReg = [...d.encontros]
+      const pendReg = [...encontros]
         .sort((a, b) => a.numero - b.numero)
         .find(
           (e) =>
@@ -149,7 +151,7 @@ export function lembreteDaDupla(
         href: pendReg ? hrefRegistro(pendReg.id) : undefined,
       };
     }
-    const pendEsp = [...d.encontros]
+    const pendEsp = [...encontros]
       .sort((a, b) => a.numero - b.numero)
       .find((e) => !encontroTemConteudo(e, cobertos) && emLimbo(e, agoraMs, cobertos));
     return {
@@ -166,7 +168,7 @@ export function lembreteDaDupla(
     eventosDoCronograma(eventos, d.cronograma_id),
     agora
   );
-  const limboEnc = [...d.encontros]
+  const limboEnc = [...encontros]
     .sort((a, b) => a.numero - b.numero)
     .find((e) => emLimbo(e, agoraMs, cobertos));
   const numLimbo = limboEnc?.numero;
@@ -175,7 +177,7 @@ export function lembreteDaDupla(
   const info = { mentorNome, mentoradoNome, autorNome };
 
   if (caso === "registro_pendente") {
-    const pendReg = [...d.encontros]
+    const pendReg = [...encontros]
       .sort((a, b) => a.numero - b.numero)
       .find(
         (e) =>

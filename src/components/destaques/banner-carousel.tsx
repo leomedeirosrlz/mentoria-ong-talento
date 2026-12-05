@@ -1,0 +1,567 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import {
+  animate,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  type MotionValue,
+} from "motion/react";
+import { CartaoDestaque } from "@/components/destaques/cartao-destaque";
+import { Button } from "@/components/ui/button";
+import type {
+  DestaqueAcaoId,
+  DestaqueCardItem,
+  DestaqueItem,
+  SuperficieDestaques,
+} from "@/lib/destaques";
+import { useFadeX } from "@/lib/use-fade-x";
+import { cn } from "@/lib/utils";
+
+const NUDGE_STORAGE_KEY = "realiza:destaques-nudge-v1";
+const NUDGE_ATRASO_MS = 1200;
+const DRAG_ATIVAR_PX = 4;
+const DRAG_SUPRIMIR_CLIQUE_PX = 8;
+
+function PilulaProgresso({
+  index,
+  total,
+  scrollXProgress,
+  ativo,
+  titulo,
+  compacta,
+  onSelect,
+}: {
+  index: number;
+  total: number;
+  scrollXProgress: MotionValue<number>;
+  ativo: boolean;
+  titulo: string;
+  compacta: boolean;
+  onSelect: () => void;
+}) {
+  const step = 1 / Math.max(1, total - 1);
+  const center = index * step;
+
+  const inputRange =
+    index === 0
+      ? [0, step]
+      : index === total - 1
+        ? [1 - step, 1]
+        : [Math.max(0, center - step), center, Math.min(1, center + step)];
+  // Descanso visual zero nas pílulas inativas (sem ponto residual à esquerda)
+  const outputRange = index === 0 ? [1, 0] : index === total - 1 ? [0, 1] : [0, 1, 0];
+
+  const scaleX = useTransform(scrollXProgress, inputRange, outputRange);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={onSelect}
+      aria-label={`Ir para destaque ${index + 1} de ${total}: ${titulo}`}
+      aria-current={ativo ? "true" : undefined}
+      className={cn(
+        "flex h-11 min-h-11 min-w-8 items-center justify-center rounded-full p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        compacta && !ativo && "scale-[0.75]"
+      )}
+    >
+      <span
+        aria-hidden
+        className="relative block h-1.5 w-6 overflow-hidden rounded-full bg-border"
+      >
+        <motion.span
+          aria-hidden
+          className="block h-full w-full origin-left rounded-full bg-foreground"
+          style={{ scaleX }}
+        />
+      </span>
+    </Button>
+  );
+}
+
+function tituloDoItem(item: DestaqueItem): string {
+  return item.kind === "campanha_slot" ? item.tituloAcessivel : item.titulo;
+}
+
+function BannerCarouselMulti({
+  slides,
+  campanha,
+  superficie,
+  onAcaoCard,
+}: {
+  slides: DestaqueItem[];
+  campanha?: ReactNode;
+  superficie: SuperficieDestaques;
+  onAcaoCard?: (acaoId: DestaqueAcaoId, item: DestaqueCardItem) => void;
+}) {
+  const scrollportId = useId();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const ulRef = useRef<HTMLUListElement | null>(null);
+  const slideRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const prefersReducedMotion = useReducedMotion();
+
+  const { ref: fadeRef, maskStyle } = useFadeX<HTMLDivElement>();
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [liveTexto, setLiveTexto] = useState("");
+
+  const interactedRef = useRef(false);
+  const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressClickRef = useRef(false);
+  const dragStateRef = useRef<{
+    ativo: boolean;
+    capturado: boolean;
+    pointerId: number;
+    startX: number;
+    startScrollLeft: number;
+    maxDelta: number;
+  }>({
+    ativo: false,
+    capturado: false,
+    pointerId: -1,
+    startX: 0,
+    startScrollLeft: 0,
+    maxDelta: 0,
+  });
+
+  const { scrollXProgress } = useScroll({ container: scrollRef });
+
+  const setScrollNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      scrollRef.current = node;
+      fadeRef(node);
+    },
+    [fadeRef]
+  );
+
+  const anunciarManual = useCallback(
+    (idx: number) => {
+      if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+      const slide = slides[idx];
+      if (!slide) return;
+      liveTimerRef.current = setTimeout(() => {
+        setLiveTexto(
+          `Mostrando destaque ${idx + 1} de ${slides.length}: ${tituloDoItem(slide)}`
+        );
+      }, 250);
+    },
+    [slides]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let melhorIdx = -1;
+        let melhorRatio = 0;
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+            const idxAttr = (entry.target as HTMLElement).dataset.slideIndex;
+            const idx = idxAttr ? Number(idxAttr) : -1;
+            if (idx >= 0 && entry.intersectionRatio >= melhorRatio) {
+              melhorRatio = entry.intersectionRatio;
+              melhorIdx = idx;
+            }
+          }
+        }
+        if (melhorIdx >= 0) setActiveIndex(melhorIdx);
+      },
+      { root, threshold: [0.6, 0.85] }
+    );
+
+    for (const el of slideRefs.current) {
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [slides.length]);
+
+  // Fallback aprovado do FR-027 — modo "só nudge" 1x por sessão (sem autoplay)
+  useEffect(() => {
+    interactedRef.current = false;
+    if (typeof window === "undefined") return;
+    const prefereReduzido =
+      prefersReducedMotion ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (slides.length < 2 || prefereReduzido) return;
+    if (document.visibilityState !== "visible") return;
+    try {
+      if (window.sessionStorage.getItem(NUDGE_STORAGE_KEY) === "1") return;
+    } catch {
+      return;
+    }
+
+    let animIda: ReturnType<typeof animate> | null = null;
+    let animVolta: ReturnType<typeof animate> | null = null;
+
+    const timer = window.setTimeout(() => {
+      if (interactedRef.current) return;
+      if (document.visibilityState !== "visible") return;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      const ul = ulRef.current;
+      if (!ul) return;
+      try {
+        window.sessionStorage.setItem(NUDGE_STORAGE_KEY, "1");
+      } catch {
+        // storage indisponível: segue sem persistir
+      }
+      // motion v13 exige no máximo 2 keyframes por chamada spring
+      animIda = animate(ul, { x: -16 }, { type: "spring", duration: 0.28, bounce: 0 });
+      animIda.then(() => {
+        if (!interactedRef.current && ulRef.current) {
+          animVolta = animate(
+            ulRef.current,
+            { x: 0 },
+            { type: "spring", duration: 0.35, bounce: 0 }
+          );
+        }
+      });
+    }, NUDGE_ATRASO_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+      animIda?.stop();
+      animVolta?.stop();
+    };
+  }, [slides.length, prefersReducedMotion]);
+
+  const marcarInteracao = useCallback(() => {
+    interactedRef.current = true;
+  }, []);
+
+  const irParaCard = useCallback(
+    (rawIdx: number, manual: boolean) => {
+      const idx = Math.max(0, Math.min(slides.length - 1, rawIdx));
+      marcarInteracao();
+      const scrollEl = scrollRef.current;
+      const slideEl = slideRefs.current[idx];
+      if (scrollEl && slideEl && typeof scrollEl.scrollBy === "function") {
+        // Movimento programático sem behavior:"smooth" no JS para que o guard
+        // global de prefers-reduced-motion em globals.css siga valendo.
+        if (idx === 0) {
+          if (scrollEl.scrollLeft !== 0) {
+            scrollEl.scrollBy({ left: -scrollEl.scrollLeft });
+          }
+        } else {
+          const padLeft =
+            parseFloat(getComputedStyle(scrollEl).scrollPaddingLeft) || 0;
+          const delta =
+            slideEl.getBoundingClientRect().left -
+            scrollEl.getBoundingClientRect().left -
+            padLeft;
+          if (Math.abs(delta) > 1) {
+            scrollEl.scrollBy({ left: delta });
+          }
+        }
+      }
+
+      setActiveIndex(idx);
+      if (manual) anunciarManual(idx);
+    },
+    [anunciarManual, marcarInteracao, slides.length]
+  );
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    marcarInteracao();
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const scrollEl = scrollRef.current;
+    if (!scrollEl) return;
+    dragStateRef.current = {
+      ativo: true,
+      capturado: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startScrollLeft: scrollEl.scrollLeft,
+      maxDelta: 0,
+    };
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragStateRef.current;
+    if (!d.ativo || e.pointerId !== d.pointerId) return;
+    const scrollEl = scrollRef.current;
+    if (!scrollEl) return;
+
+    const deltaX = e.clientX - d.startX;
+    d.maxDelta = Math.max(d.maxDelta, Math.abs(deltaX));
+
+    if (!d.capturado && d.maxDelta > DRAG_ATIVAR_PX) {
+      d.capturado = true;
+      setIsDragging(true);
+      try {
+        scrollEl.setPointerCapture(e.pointerId);
+      } catch {
+        // captura recusada
+      }
+    }
+
+    if (d.capturado) {
+      scrollEl.scrollLeft = d.startScrollLeft - deltaX;
+    }
+  };
+
+  const encerrarDrag = (e: PointerEvent<HTMLDivElement>) => {
+    const d = dragStateRef.current;
+    if (!d.ativo || e.pointerId !== d.pointerId) return;
+    const scrollEl = scrollRef.current;
+    if (d.capturado && scrollEl) {
+      try {
+        if (scrollEl.hasPointerCapture(e.pointerId)) {
+          scrollEl.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // captura já liberada
+      }
+    }
+    if (d.maxDelta > DRAG_SUPRIMIR_CLIQUE_PX) {
+      suppressClickRef.current = true;
+    }
+    d.ativo = false;
+    d.capturado = false;
+    setIsDragging(false);
+  };
+
+  const onClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const alvo = e.target as HTMLElement | null;
+    if (
+      alvo instanceof HTMLInputElement ||
+      alvo instanceof HTMLTextAreaElement ||
+      alvo instanceof HTMLSelectElement ||
+      alvo?.isContentEditable
+    ) {
+      return;
+    }
+
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      irParaCard(activeIndex - 1, true);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      irParaCard(activeIndex + 1, true);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      irParaCard(0, true);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      irParaCard(slides.length - 1, true);
+    }
+  };
+
+  const mostrarContador = slides.length >= 4;
+  const slideLargura =
+    superficie === "jovem"
+      ? "w-[calc(100%-28px)] @xl:w-[calc(100%-44px)] @3xl:w-[calc(100%-56px)]"
+      : "w-[calc(100%-28px)] @xl:w-[calc(100%-44px)] @3xl:w-[min(calc(100%-64px),840px)]";
+
+  return (
+    <section
+      role="region"
+      aria-roledescription="carrossel"
+      aria-label="Destaques e avisos"
+      className="@container w-full min-w-0"
+    >
+      {/* Desvio consciente de fade-x.tsx:16-17: [scrollbar-width:none] oculta a
+          barra nativa porque as pílulas e as setas cumprem o papel de affordance.
+          [touch-action:pan-x_pan-y_pinch-zoom] preserva swipe horizontal nativo
+          e passagem do scroll vertical da página sem sequestro em JS. */}
+      <div
+        id={scrollportId}
+        ref={setScrollNode}
+        tabIndex={0}
+        aria-label="Lista de destaques. Use as setas esquerda e direita para navegar."
+        style={slides.length >= 4 ? maskStyle : undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={encerrarDrag}
+        onPointerCancel={encerrarDrag}
+        onClickCapture={onClickCapture}
+        onKeyDown={onKeyDown}
+        onScroll={marcarInteracao}
+        className={cn(
+          "overflow-x-auto overscroll-x-contain scroll-px-6 px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [touch-action:pan-x_pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          isDragging
+            ? "cursor-grabbing select-none snap-none scroll-auto"
+            : "cursor-grab snap-x snap-mandatory scroll-smooth"
+        )}
+      >
+        <ul
+          ref={ulRef}
+          className="flex items-stretch gap-3 @xl:gap-3.5 @3xl:gap-4"
+        >
+          {slides.map((item, i) => (
+            <li
+              key={item.id}
+              ref={(el) => {
+                slideRefs.current[i] = el;
+              }}
+              data-slide-index={i}
+              onFocusCapture={marcarInteracao}
+              className={cn(
+                "destaque-slide-depth shrink-0 snap-start [scroll-snap-stop:always]",
+                slideLargura
+              )}
+            >
+              {item.kind === "campanha_slot" ? (
+                <div className="relative h-full w-full">
+                  {campanha}
+                  {i !== activeIndex && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => irParaCard(i, true)}
+                      aria-label={`Ver destaque: ${item.tituloAcessivel}`}
+                      className="absolute inset-0 z-20 h-full w-full rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                     />
+                  )}
+                </div>
+              ) : (
+                <CartaoDestaque
+                  item={item}
+                  modo="carrossel"
+                  ativo={i === activeIndex}
+                  onFocarCard={() => irParaCard(i, true)}
+                  onAcaoCard={onAcaoCard}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <div
+          className="flex items-center gap-0.5"
+          role="group"
+          aria-label="Selecionar destaque"
+        >
+          {slides.map((item, i) => (
+            <PilulaProgresso
+              key={item.id}
+              index={i}
+              total={slides.length}
+              scrollXProgress={scrollXProgress}
+              ativo={i === activeIndex}
+              titulo={tituloDoItem(item)}
+              compacta={mostrarContador}
+              onSelect={() => irParaCard(i, true)}
+            />
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {mostrarContador && (
+            <span className="px-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+              {activeIndex + 1} / {slides.length}
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            disabled={activeIndex === 0}
+            aria-controls={scrollportId}
+            aria-label="Destaque anterior"
+            onClick={() => irParaCard(activeIndex - 1, true)}
+            className="sr-only size-px focus-visible:not-sr-only focus-visible:inline-flex focus-visible:size-11 [@media(hover:hover)_and_(pointer:fine)]:not-sr-only [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:size-11"
+          >
+            <CaretLeft size={16} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            disabled={activeIndex === slides.length - 1}
+            aria-controls={scrollportId}
+            aria-label="Próximo destaque"
+            onClick={() => irParaCard(activeIndex + 1, true)}
+            className="sr-only size-px focus-visible:not-sr-only focus-visible:inline-flex focus-visible:size-11 [@media(hover:hover)_and_(pointer:fine)]:not-sr-only [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:size-11"
+          >
+            <CaretRight size={16} aria-hidden />
+          </Button>
+        </div>
+      </div>
+
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {liveTexto}
+      </div>
+    </section>
+  );
+}
+
+/** Primitiva de carrossel dos destaques da home (T017).
+ *  0 itens -> null; 1 item -> card/faixa sem controles nem nudge; 2–5 ->
+ *  scroll-snap nativo + modo "só nudge" + teclado APG e slot `campanha`. */
+export function BannerCarousel({
+  itens,
+  campanha,
+  superficie = "equipe",
+  onAcaoCard,
+}: {
+  itens: DestaqueItem[];
+  campanha?: ReactNode;
+  superficie?: SuperficieDestaques;
+  onAcaoCard?: (acaoId: DestaqueAcaoId, item: DestaqueCardItem) => void;
+}) {
+  const visiveis = itens.filter(
+    (item) => item.kind !== "campanha_slot" || Boolean(campanha)
+  );
+
+  if (visiveis.length === 0) return null;
+
+  if (visiveis.length === 1) {
+    const unico = visiveis[0];
+    if (unico.kind === "campanha_slot") {
+      return (
+        <section aria-label="Destaque" className="@container w-full min-w-0">
+          {campanha}
+        </section>
+      );
+    }
+    return (
+      <section aria-label="Destaque" className="@container w-full min-w-0">
+        <CartaoDestaque
+          item={unico}
+          modo={unico.permiteFaixaUnica ? "faixa" : "cheio"}
+          ativo
+          onAcaoCard={onAcaoCard}
+        />
+      </section>
+    );
+  }
+
+  return (
+    <BannerCarouselMulti
+      slides={visiveis.slice(0, 5)}
+      campanha={campanha}
+      superficie={superficie}
+      onAcaoCard={onAcaoCard}
+    />
+  );
+}

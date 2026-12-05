@@ -32,6 +32,7 @@ const UUID = "11111111-2222-4333-8444-555555555555";
 const ARGS_MINIMOS: Record<string, Record<string, unknown>> = {
   resumo_semana: {},
   operacional_insights: {},
+  pessoas_agregado: { dimensao: "estado" },
   ficha_dupla: { dupla_id: UUID },
   registros_da_dupla: { dupla_id: UUID },
   aguardando_par: {},
@@ -161,6 +162,18 @@ describe("allowlist — forma do registry", () => {
       const json = z.toJSONSchema(t.schema) as { type?: string };
       expect(json.type).toBe("object");
     }
+  });
+
+  it("agendar_encontro não é anunciado pra coordenação — quem marca é a dupla", () => {
+    expect(IA_TOOLS.agendar_encontro.roles).not.toContain("coordenacao");
+  });
+
+  it("plano_responder aceita decisões estruturadas de recesso", () => {
+    const r = IA_TOOLS.plano_responder.schema.safeParse({
+      ...ARGS_MINIMOS.plano_responder,
+      decisoes: [{ ciclo_evento_id: UUID, usa: true }],
+    });
+    expect(r.success).toBe(true);
   });
 
   it("todo schema é strict: args mínimos passam, chave extra não", () => {

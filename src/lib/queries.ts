@@ -4,6 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { comparaNome, registroTardio } from "./ciclo";
+import { anexarOverlayOperacional } from "./queries-campanha";
+
 import { relerPlanoPropostoDeMembro } from "./notificar";
 import { relerTitulosNotificacao } from "./notificacao-releitura";
 import type { DuplaDesfecho } from "./dupla-desfecho";
@@ -86,7 +88,7 @@ export type { MentorProfile } from "./types";
 // mesmo das vizinhas e o flag alimenta o status "termo pendente" do
 // /pessoas (e acorda os checks `=== false` que liam undefined)
 const PROFILE_COLS_PUBLICAS =
-  "id, user_id, nome, role, ativo, avatar_path, created_at, bio, linkedin, areas, voluntariado, voluntario, onboarded_em, nome_social, cidade, uf, interesses, cargo, empresa, origem, consent_lgpd_em";
+  "id, user_id, nome, role, ativo, avatar_path, created_at, bio, linkedin, areas, voluntariado, voluntario, onboarded_em, nome_social, cidade, uf, interesses, cargo, empresa, origem, consent_lgpd_em, cadastro_confirmado_em";
 
 /** Versão com papéis efetivos embutidos (WP6b) — usada onde a lista decide
  *  por papel, não por role primário (fila, pools de dialog). A policy de
@@ -514,7 +516,7 @@ export const getDuplas = cache(async (): Promise<Dupla[]> => {
   ]);
   if (error) throw error;
   return comGravatarMentores(
-    mergeContatoDuplas((data as unknown as Dupla[]) ?? [], contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional((data as unknown as Dupla[]) ?? []), contatos)
   );
 });
 
@@ -535,7 +537,7 @@ export const getDupla = cache(async (id: string): Promise<Dupla | null> => {
   if (error) throw error;
   if (!data) return null;
   const [dupla] = await comGravatarMentores(
-    mergeContatoDuplas([data as unknown as Dupla], contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional([data as unknown as Dupla]), contatos)
   );
   return dupla;
 });
@@ -558,7 +560,7 @@ export const getMinhasDuplas = cache(async (): Promise<Dupla[]> => {
   ]);
   if (error) throw error;
   return comGravatarMentores(
-    mergeContatoDuplas((data as unknown as Dupla[]) ?? [], contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional((data as unknown as Dupla[]) ?? []), contatos)
   );
 });
 

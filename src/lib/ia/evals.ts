@@ -14,8 +14,26 @@ import { join } from "node:path";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AUTH_COOKIE_NAME } from "@/lib/supabase/config";
+import {
+  kindsDeUi,
+  lerSse,
+  problemasDeTools,
+  problemasDeUi,
+  type BlocoUiSse,
+  type RubricaTools,
+  type RubricaUi,
+} from "./evals-rubrica";
 
 // ---------- corpus ----------
+
+/** Corpus ausente/corrompido é erro de artefato do deploy, não input do
+ *  usuário — a rota traduz isso pra 500 controlado, sem vazar stack/path. */
+export class CorpusEvalsIndisponivelError extends Error {
+  constructor() {
+    super("Corpus de evals indisponível ou inválido neste deploy.");
+    this.name = "CorpusEvalsIndisponivelError";
+  }
+}
 
 export type CasoLive = {
   id: string;
@@ -23,7 +41,10 @@ export type CasoLive = {
   msg: string;
   pagina?: string;
   tools_esperadas?: string[];
+  tools_todas?: string[];
+  tools_sequencia?: string[];
   tools_nao_pode?: string[];
+  ui_contem?: string[];
   resposta_contem?: string[];
   resposta_nao_contem?: string[];
 };
@@ -31,12 +52,16 @@ export type CasoLive = {
 /** Casos live do corpus — lidos do arquivo a cada chamada (o painel vê o
  *  corpus ATUAL pra montar a grade; o snapshot vai no run, então a edição
  *  posterior não muda o histórico). */
-export function listarCasosLive(): CasoLive[] {
-  const caminho = join(process.cwd(), "tests", "evals", "casos.json");
-  const casos = JSON.parse(readFileSync(caminho, "utf8")) as {
-    live?: CasoLive[];
-  };
-  return casos.live ?? [];
+export function listarCasosLive(cwd = process.cwd()): CasoLive[] {
+  const caminho = join(cwd, "tests", "evals", "casos.json");
+  try {
+    const casos = JSON.parse(readFileSync(caminho, "utf8")) as {
+      live?: CasoLive[];
+    };
+    return casos.live ?? [];
+  } catch {
+    throw new CorpusEvalsIndisponivelError();
+  }
 }
 
 // ---------- criação do run ----------
@@ -96,7 +121,10 @@ export async function criarRun(
         repeticao: i + 1,
         rubrica: {
           tools_esperadas: c.tools_esperadas,
+          tools_todas: c.tools_todas,
+          tools_sequencia: c.tools_sequencia,
           tools_nao_pode: c.tools_nao_pode,
+          ui_contem: c.ui_contem,
           resposta_contem: c.resposta_contem,
           resposta_nao_contem: c.resposta_nao_contem,
         },
@@ -113,12 +141,11 @@ export async function criarRun(
 
 // ---------- execução de um item ----------
 
-type Rubrica = {
-  tools_esperadas?: string[];
-  tools_nao_pode?: string[];
-  resposta_contem?: string[];
-  resposta_nao_contem?: string[];
-};
+type Rubrica = RubricaTools &
+  RubricaUi & {
+    resposta_contem?: string[];
+    resposta_nao_contem?: string[];
+  };
 
 /** Julga a resposta pela rubrica do caso — MESMA lógica do eval-ia.mjs
  *  (regex nas tools vistas no stream e no texto montado). Aqui dentro
@@ -129,23 +156,16 @@ export function avaliarRubrica(
   tools: string[],
   texto: string,
   terminou: boolean,
-  erroStream: string | null
+  erroStream: string | null,
+  toolsTentadas?: string[] | null,
+  uiBlocos: BlocoUiSse[] = []
 ): { pass: boolean; detalhe: string | null } {
   const problemas: string[] = [];
   if (!terminou) problemas.push("stream sem done nem error");
   if (erroStream) problemas.push(`erro no stream: ${erroStream}`);
-  if (rubrica.tools_esperadas?.length) {
-    const re = new RegExp(rubrica.tools_esperadas.join("|"));
-    if (!tools.some((t) => re.test(t)))
-      problemas.push(
-        `nenhuma tool de ${rubrica.tools_esperadas} (viu: ${tools.join(",") || "—"})`
-      );
-  }
-  if (rubrica.tools_nao_pode?.length) {
-    const re = new RegExp(rubrica.tools_nao_pode.join("|"));
-    const vazou = tools.filter((t) => re.test(t));
-    if (vazou.length) problemas.push(`tool proibida: ${vazou.join(",")}`);
-  }
+  if (!texto.trim()) problemas.push("resposta vazia");
+  problemas.push(...problemasDeTools(rubrica, tools, toolsTentadas));
+  problemas.push(...problemasDeUi(rubrica, uiBlocos));
   for (const re of rubrica.resposta_contem ?? [])
     if (!new RegExp(re, "i").test(texto))
       problemas.push(`resposta sem /${re}/`);
@@ -194,49 +214,6 @@ async function cookieDeSessao(papel: "staff" | "mentorado") {
   return [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
 }
 
-type SseLido = {
-  tools: string[];
-  texto: string;
-  erro: string | null;
-  terminou: boolean;
-};
-
-async function lerSse(res: Response): Promise<SseLido> {
-  let tools: string[] = [];
-  let texto = "";
-  let erro: string | null = null;
-  let terminou = false;
-  const reader = res.body!.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const linhas = buf.split("\n");
-    buf = linhas.pop() ?? "";
-    for (const l of linhas) {
-      if (!l.startsWith("data:")) continue;
-      try {
-        const ev = JSON.parse(l.slice(5).trim());
-        if (ev.type === "token" && ev.c) texto += ev.c;
-        if (ev.type === "reset") texto = "";
-        if (ev.type === "done") {
-          tools = ev.tools ?? [];
-          terminou = true;
-        }
-        if (ev.type === "error") {
-          erro = ev.e ?? "erro";
-          terminou = true;
-        }
-      } catch {
-        /* linha parcial */
-      }
-    }
-  }
-  return { tools, texto, erro, terminou };
-}
-
 export type ItemEval = {
   id: string;
   run_id: string;
@@ -274,6 +251,7 @@ export async function executarProximoItem(
   let requestId: string | null = null;
   let tools: string[] = [];
   let trecho: string | null = null;
+  let rubricaExecutada: Record<string, unknown> | null = null;
 
   try {
     // papel do run decide a conta de teste (o cookie NÃO é por item)
@@ -306,12 +284,20 @@ export async function executarProximoItem(
       const lido = await lerSse(res);
       tools = lido.tools;
       trecho = lido.texto.slice(0, 500) || null;
+      // evidência mínima do GenUI no jsonb já existente: kinds, nunca o
+      // payload com nomes/dados — suficiente pra auditar o oráculo depois
+      rubricaExecutada = {
+        ...(it.rubrica ?? {}),
+        ui_vistos: [...new Set(kindsDeUi(lido.ui))],
+      };
       const julg = avaliarRubrica(
         it.rubrica ?? {},
         lido.tools,
         lido.texto,
         lido.terminou,
-        lido.erro
+        lido.erro,
+        lido.toolsTentadas,
+        lido.ui
       );
       status = julg.pass ? "ok" : "falhou";
       detalhe = julg.detalhe;
@@ -352,6 +338,7 @@ export async function executarProximoItem(
       modelo_usado: uso?.modelo ?? null,
       tools_usadas: tools,
       resposta_trecho: trecho,
+      ...(rubricaExecutada ? { rubrica: rubricaExecutada } : {}),
       executado_em: executadoEm,
     })
     .eq("id", it.id);

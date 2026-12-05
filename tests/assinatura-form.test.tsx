@@ -19,12 +19,14 @@ vi.mock("@/lib/actions-endereco", () => ({
 
 import {
   AssinaturaForm,
+  DadosCivisFields,
   type CivisDigitados,
 } from "@/components/assinatura-form";
 import { PassoTermo } from "@/components/termo-vivo";
 import {
   assentar,
   autofiliar,
+  clicar,
   desfocar,
   digitar,
   focar,
@@ -152,5 +154,99 @@ describe("autofill e o termo vivo (R12)", () => {
     const ultimo = onMudanca.mock.calls.at(-1)?.[0] as CivisDigitados;
     expect(ultimo.endereco.logradouro).toBe("Rua das Flores");
     expect(ultimo.endereco.numero).toBe("100");
+  });
+});
+
+
+describe("endereço no exterior (spec 035/F2)", () => {
+  it("submit leva sem_cep_br sem CEP/UF e o retrato acompanha o modo", async () => {
+    const onMudanca = vi.fn();
+    const acao = vi.fn<(fd: FormData) => Promise<{ ok: boolean }>>()
+      .mockImplementation(async () => ({ ok: true }));
+    const { alvo } = montar(
+      <AssinaturaForm modo="termo" acao={acao} onMudanca={onMudanca} />
+    );
+    const linha = [...alvo.querySelectorAll("label")].find((l) =>
+      l.textContent?.includes("Moro fora do Brasil")
+    );
+    expect(linha).toBeTruthy();
+
+    act(() => clicar(linha!.querySelector('[role="checkbox"]')!));
+
+    const aposToggle = onMudanca.mock.calls.at(-1)?.[0] as CivisDigitados;
+    expect(aposToggle.endereco.sem_cep_br).toBe(true);
+
+    expect(alvo.querySelector('[name="logradouro"]')).toBeNull();
+    expect(alvo.querySelector('[name="complemento"]')).toBeNull();
+    act(() => digitar(alvo.querySelector<HTMLInputElement>('[name="cidade"]')!, "Toronto, Canadá"));
+
+    expect(alvo.querySelector('[name="cep"]')).toBeNull();
+    expect(alvo.querySelector('[name="uf"]')).toBeNull();
+
+    act(() => submeter(alvo.querySelector("form")!));
+    await assentar();
+
+    const fd = acao.mock.calls[0]?.[0] as FormData;
+    expect(fd.get("sem_cep_br")).toBe("1");
+    expect(fd.get("cep")).toBeNull();
+    expect(fd.get("uf")).toBeNull();
+    expect(fd.get("logradouro")).toBeNull();
+    expect(fd.get("complemento")).toBeNull();
+    expect(fd.get("cidade")).toBe("Toronto, Canadá");
+
+    const ultimo = onMudanca.mock.calls.at(-1)?.[0] as CivisDigitados;
+    expect(ultimo.endereco.sem_cep_br).toBe(true);
+    expect(ultimo.endereco.cidade).toBe("Toronto, Canadá");
+  });
+});
+
+
+describe("compatibilidade dos dialogs admin", () => {
+  it("DadosCivisFields compacto mantém o contrato BR e oferece exterior", () => {
+    const { alvo, desmontar } = montar(
+      <form>
+        <DadosCivisFields prefix="civis_" opcional compacto />
+      </form>
+    );
+
+    expect(alvo.textContent).toContain("Moro fora do Brasil");
+    expect(alvo.querySelector('[name="civis_cep"]')).not.toBeNull();
+    expect(alvo.querySelector('[name="civis_cidade"]')).toBeNull();
+    expect(alvo.querySelector('[name="civis_uf"]')).toBeNull();
+    desmontar();
+  });
+
+  it("compacto com sem_cep_br true expõe cidade própria e omite CEP/UF", () => {
+    const { alvo, desmontar } = montar(
+      <form>
+        <DadosCivisFields
+          prefix="civis_"
+          opcional
+          compacto
+          defaults={{
+            nome_civil: null,
+            rg: null,
+            cpf: null,
+            data_nascimento: null,
+            endereco: {
+              logradouro: "250 Bloor St W",
+              numero: null,
+              complemento: "Apt 402, M8X 0B2",
+              bairro: null,
+              cidade: "Toronto, Canadá",
+              uf: null,
+              cep: null,
+              sem_cep_br: true,
+            },
+          }}
+        />
+      </form>
+    );
+
+    expect(alvo.querySelector('[name="civis_sem_cep_br"]')).not.toBeNull();
+    expect(alvo.querySelector<HTMLInputElement>('[name="civis_cidade"]')?.value).toBe("Toronto, Canadá");
+    expect(alvo.querySelector('[name="civis_cep"]')).toBeNull();
+    expect(alvo.querySelector('[name="civis_uf"]')).toBeNull();
+    desmontar();
   });
 });

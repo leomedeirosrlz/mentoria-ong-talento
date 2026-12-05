@@ -7,10 +7,12 @@ import {
   diaSemanaDe,
   duplasSemEncontroDoNumero,
   emLimbo,
+  encontrosOperacionaisComRegularizacao,
   encontroTemConteudo,
   eventoDaSemana,
   eventosDoCronograma,
   lembreteBloqueadoAte,
+  numerosRegularizadosDaDupla,
   registroTemConteudo,
   resumoSemanaDe,
   saudadeDaDupla,
@@ -122,9 +124,10 @@ function metaTurma(duplasAtivas: Dupla[], vig: EventoDatado | null): string {
 function pendenciaDeRegistro(d: Dupla, agoraMs: number): Encontro | null {
   // sessão combinada (018): o coberto já tem conteúdo via âncora — sem o
   // mapa a coordenação cobraria registro de um passo entregue
-  const cobertos = cobertosDaDupla(d.encontros);
+  const encontros = encontrosOperacionaisComRegularizacao(d);
+  const cobertos = cobertosDaDupla(encontros);
   return (
-    d.encontros
+    encontros
       .filter(
         (e) =>
           !encontroTemConteudo(e, cobertos) &&
@@ -158,13 +161,38 @@ export type ResumoTurmaCard = {
   realizaram: number;
   /** com row do número vigente mas ainda não realizaram. */
   agendadas: number;
+  /** cobertas por regularização viva, sem virar encontro realizado. */
+  regularizados: number;
   semAgendamento: number;
   regua: ReguaPasso[];
 };
 
+function agendadoFuturo(e: Encontro, agoraMs: number): boolean {
+  return (
+    (e.status === "agendado" || e.status === "remarcado") &&
+    e.data_hora != null &&
+    new Date(e.data_hora).getTime() >= agoraMs
+  );
+}
+
+/** Regularização operacional do vigente: cobre a dívida sem apagar fato.
+ *  Um realizado no número continuará contando como realizado; um agendado
+ *  futuro continuará contando como agendado. O passo regularizado entra no
+ *  balde próprio quando só há buraco, falha ou limbo histórico. */
+function vigenteRegularizadoOperacional(
+  d: Dupla,
+  numero: number,
+  agoraMs: number
+): boolean {
+  if (!numerosRegularizadosDaDupla(d).has(numero)) return false;
+  const rows = d.encontros.filter((e) => e.numero === numero);
+  if (rows.some((e) => e.status === "realizado")) return false;
+  return !rows.some((e) => agendadoFuturo(e, agoraMs));
+}
+
 /** Um resumo por cronograma ativo — a linha da tela decompõe as ativas em
- *  realizaram / agendadas / semAgendamento (soma = ativas). `hoje` só vem
- *  de Date pra testes; internamente vira data SP. */
+ *  realizaram / agendadas / regularizados / semAgendamento (soma = ativas).
+ *  `hoje` só vem de Date pra testes; internamente vira data SP. */
 export function resumosPorCronograma(
   duplas: Dupla[],
   cronogramas: Cronograma[],
@@ -196,19 +224,29 @@ export function resumosPorCronograma(
     // "agendadas" conta direto (row vigente com status de futuro) — a conta
     // por subtração contava dupla nova (iniciada após a data oficial) e
     // cancelado/não-aconteceu como se tivessem marcado, o que elas não têm
+    const agoraMs = hoje.getTime();
     const agendadas = vig
       ? ativas.filter((d) =>
-          d.encontros.some(
+          encontrosOperacionaisComRegularizacao(d).some(
             (e) =>
               e.numero === vig.numero &&
-              (e.status === "agendado" || e.status === "remarcado")
+              (e.status === "agendado" || e.status === "remarcado") &&
+              (!e.regularizado || agendadoFuturo(e, agoraMs))
           )
+        ).length
+      : 0;
+    const regularizados = vig
+      ? ativas.filter((d) =>
+          vigenteRegularizadoOperacional(d, vig.numero!, agoraMs)
         ).length
       : 0;
     // "sem agendamento" = o resto: sem row (incl. dupla nova), cancelado ou
     // não-aconteceu — pra monitoramento todos significam "não vai rolar sem
-    // ação da dupla"
-    const semAgendamento = Math.max(0, ativas.length - realizaram - agendadas);
+    // ação da dupla". Regularizado fica fora dessa cobrança e no balde próprio.
+    const semAgendamento = Math.max(
+      0,
+      ativas.length - realizaram - agendadas - regularizados
+    );
     const regua: ReguaPasso[] = evs
       .filter((e) => e.tipo === "encontro")
       .map((e) => ({
@@ -233,6 +271,7 @@ export function resumosPorCronograma(
       pausadas,
       realizaram,
       agendadas,
+      regularizados,
       semAgendamento,
       regua,
     });
@@ -408,7 +447,9 @@ export function paraAcompanhar(
     if (vig)
       // incluirNovas: a dupla formada depois da data oficial não "faltou",
       // mas o 1º agendamento dela é exatamente o que a fila precisa mostrar
-      for (const d of duplasSemEncontroDoNumero(duplas, vig, true))
+      for (const d of duplasSemEncontroDoNumero(duplas, vig, true).filter(
+        (x) => !numerosRegularizadosDaDupla(x).has(vig.numero!)
+      ))
         semDataIds.add(d.id);
 
   const itens: ItemParaAcompanhar[] = [];
@@ -794,6 +835,8 @@ export type CoberturaVigente = {
   aguardandoRegistro: number;
   agendadas: number;
   naoAconteceram: number;
+  /** cobertas por regularização viva, sem virar encontro realizado. */
+  regularizados: number;
   /** sem row do número vigente — o buraco visível da barra. */
   semAgendamento: number;
 };
@@ -813,13 +856,28 @@ function coberturaDoVigente(
       d.status === "ativa" &&
       d.trilha !== "especialista"
   );
-  const itens = vig
+  const todosItens = vig
     ? ativas.flatMap((d) =>
-        d.encontros
+        encontrosOperacionaisComRegularizacao(d)
           .filter((e) => e.numero === vig.numero)
           .map((e) => ({ encontro: e, dupla: d }))
       )
     : [];
+  // o passo regularizado não é pendência nem falha operacional. Agendado
+  // futuro segue fato/agenda; realizado segue fato e cobrança de registro.
+  const regularizadoOperacional = (e: Encontro) =>
+    e.regularizado === true &&
+    e.status !== "realizado" &&
+    !agendadoFuturo(e, agoraMs);
+  const itens = todosItens.filter((i) => !regularizadoOperacional(i.encontro));
+  const regularizadosComRow = todosItens.length - itens.length;
+  const semRowRegularizadas = vig
+    ? ativas.filter(
+        (d) =>
+          !d.encontros.some((e) => e.numero === vig.numero) &&
+          numerosRegularizadosDaDupla(d).has(vig.numero!)
+      ).length
+    : 0;
   const buckets = bucketsDoEncontro(itens, agoraMs);
   // `realizados` do bucket já são só os com registro entregue; `pendentes`
   // = realizaram sem registrar + agendados vencidos (limbo) — a mesma régua
@@ -836,7 +894,11 @@ function coberturaDoVigente(
     aguardandoRegistro: buckets.pendentes.length,
     agendadas: buckets.agendados.length,
     naoAconteceram: buckets.naoAconteceram.length,
-    semAgendamento: ativas.length - itens.length,
+    regularizados: regularizadosComRow + semRowRegularizadas,
+    semAgendamento: Math.max(
+      0,
+      ativas.length - todosItens.length - semRowRegularizadas
+    ),
   };
 }
 

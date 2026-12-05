@@ -300,11 +300,17 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
     await page.getByRole("button", { name: "Ver acessos" }).click();
     const acessos = page.getByRole("dialog", { name: "Acessos aos links" });
     await expect(acessos).toBeVisible({ timeout: 15_000 });
-    await page.keyboard.press("Escape");
+    // fecha pelo controle real e espera o hook "voltar fecha modal" desfazer
+    // a entrada artificial antes de navegar; networkidle não observa esse
+    // history.back() agendado nem a transição do App Router
+    await acessos.getByRole("button", { name: "Fechar" }).click();
+    await expect(acessos).toBeHidden();
+    await page.waitForFunction(
+      () => window.history.state?.__modalVoltar == null
+    );
 
-    // e a senha devolvida abre o gate público de verdade
-    // o router.refresh() do Compartilhar/Redefinir ainda pode estar em voo:
-    // navegar antes disso faz o goto morrer em ERR_ABORTED
+    // e a senha devolvida abre o gate público de verdade — o router.refresh()
+    // do Compartilhar/Redefinir ainda pode estar em voo
     await page.waitForLoadState("networkidle");
     await page.goto(`/resumo/${slug}`);
     await expect(

@@ -9,13 +9,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DUPLA_SELECT } from "@/lib/queries";
 import {
+  cobertosDaDupla,
+  defasadosVencidos,
   diasAtrasoRegistro,
   diffDias,
   encontroEsperado,
+  encontrosComRegularizacao,
+  encontroTemConteudo,
   eventosDoCronograma,
+  numerosRegularizadosDaDupla,
   papelLabel,
   registroTemConteudo,
   saudadeDaDupla,
+  toDateStr,
   TRILHA_LABEL,
   type DuplaSaude,
   type Semaforo,
@@ -141,6 +147,102 @@ async function duplasMapaReal(
 // nova de semáforo — reusa, não reimplementa).
 // =====================================================================
 
+export type ContagensResolucaoDupla = {
+  /** Passos devidos realizados e cobertos por registro com conteúdo. */
+  realizadosComRegistro: number;
+  /** Passos devidos com data combinada futura em plano aceito/ativo. */
+  resolvidosPlano: number;
+  /** Passos devidos cobertos por regularização viva, sem virar realizado. */
+  regularizados: number;
+};
+
+/** Recorte operacional da régua do semáforo para relatórios: a contagem
+ *  separa as três formas de resolver um passo sem mudar o denominador
+ *  histórico. Regularização ganha de plano quando os dois cobrem o mesmo
+ *  número (C16: dentro de plano vivo ela vira estado neutro regularizado);
+ *  realizado sempre ganha dos dois (FR-014). Especialista não tem overlay
+ *  ordinal de regularização. */
+export function contagensResolucaoDaDupla(
+  dupla: Dupla,
+  eventos: CicloEvento[],
+  hoje = new Date()
+): ContagensResolucaoDupla {
+  const vazio = { realizadosComRegistro: 0, resolvidosPlano: 0, regularizados: 0 };
+  if (dupla.trilha === "especialista") return vazio;
+  const eventosCronograma = eventosDoCronograma(eventos, dupla.cronograma_id);
+  const numerosValidos = new Set(
+    eventosCronograma
+      .filter((e) => e.tipo === "encontro" && e.data != null && e.numero != null)
+      .map((e) => e.numero!)
+  );
+  const encontros = encontrosComRegularizacao(dupla, numerosValidos);
+  const cobertos = cobertosDaDupla(encontros);
+  const hojeStr = toDateStr(hoje);
+  const defasados = dupla.iniciada_em
+    ? defasadosVencidos(eventosCronograma, dupla.iniciada_em, hojeStr)
+    : [];
+  const numerosEsperados = new Set<number>([
+    ...eventosCronograma
+      .filter(
+        (e) =>
+          e.tipo === "encontro" &&
+          e.data != null &&
+          e.numero != null &&
+          e.data <= hojeStr &&
+          (!dupla.iniciada_em || e.data >= dupla.iniciada_em)
+      )
+      .map((e) => e.numero!),
+    ...defasados.map((e) => e.numero!),
+  ]);
+  const porNumero = new Map(encontros.map((e) => [e.numero, e]));
+  const numerosRealizados = new Set(
+    encontros.filter((e) => e.status === "realizado").map((e) => e.numero)
+  );
+
+  const numerosRegularizados = new Set<number>();
+  for (const n of numerosRegularizadosDaDupla(dupla, numerosValidos)) {
+    if (numerosEsperados.has(n) && !numerosRealizados.has(n)) {
+      numerosRegularizados.add(n);
+    }
+  }
+
+  const numerosPlano = new Set<number>();
+  for (const p of dupla.planos ?? []) {
+    if (p.status !== "aceito" && p.status !== "ativo") continue;
+    for (const n of p.escopo?.numeros ?? []) {
+      if (
+        numerosEsperados.has(n) &&
+        !numerosRealizados.has(n) &&
+        !numerosRegularizados.has(n) &&
+        encontros.some(
+          (e) =>
+            e.numero === n &&
+            (e.status === "agendado" || e.status === "remarcado") &&
+            e.data_hora != null &&
+            new Date(e.data_hora).getTime() > hoje.getTime()
+        )
+      )
+        numerosPlano.add(n);
+    }
+  }
+
+  let realizadosComRegistro = 0;
+  for (const n of numerosEsperados) {
+    const encontro = porNumero.get(n);
+    if (
+      encontro?.status === "realizado" &&
+      encontroTemConteudo(encontro, cobertos)
+    )
+      realizadosComRegistro++;
+  }
+
+  return {
+    realizadosComRegistro,
+    resolvidosPlano: numerosPlano.size,
+    regularizados: numerosRegularizados.size,
+  };
+}
+
 /** A linha de uma dupla + a saúde por trás dela: a seção acionável do hub
  *  (REALIZA-389) lê os dois da mesma derivação — um número só, duas
  *  leituras (ficha e export nunca divergem). */
@@ -159,6 +261,7 @@ export function itemAderencia(
   const realizados = d.encontros.filter(
     (e) => e.status === "realizado"
   ).length;
+  const resolucao = contagensResolucaoDaDupla(d, eventos, hoje);
   // atraso de entrega e avaliação do mentor são medidos no row real — a
   // sessão combinada (018) tem UMA entrega (a da âncora): contar o coberto
   // duplicaria a amostra e enviesaria as médias
@@ -182,6 +285,9 @@ export function itemAderencia(
       mentorado: d.mentorado?.nome_social || d.mentorado?.nome || "",
       esperados,
       realizados,
+      realizadosComRegistro: resolucao.realizadosComRegistro,
+      resolvidosPlano: resolucao.resolvidosPlano,
+      regularizados: resolucao.regularizados,
       // % inteira da aderência — aderência >100 (reposição) aparece honesto
       aderencia:
         esperados > 0 ? Math.round((realizados / esperados) * 100) : null,

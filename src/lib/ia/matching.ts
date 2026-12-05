@@ -3,9 +3,8 @@
 // em ../matching.ts; aqui ficam as bordas: fetch, LLM, embedding e
 // escrita na matching_perfis via service role.
 //
-// Quem dispara: `depoisDe` nas actions de cadastro/edição/onboarding/
-// papel/ativação/saída — pós-resposta via after() pra IA nunca segurar
-// um save. A sync é idempotente e se auto-corrige: decide sozinha entre
+// Ações interativas aguardam o pareamento; importações o fazem após responder.
+// A sync é idempotente e se auto-corrige: decide sozinha entre
 // recomputar (mentor ativo / jovem ativo) e remover (perdeu o papel,
 // desativou, saiu do programa) — os hooks não precisam saber o estado.
 //
@@ -16,7 +15,6 @@
 // Parear segue funcionando na ordem determinística de sempre.
 
 import { createHash } from "node:crypto";
-import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AppRole } from "@/lib/types";
 import {
@@ -38,7 +36,7 @@ export function docHash(doc: string): string {
 
 const TEMAS_MAX = 6;
 
-async function extrairTemas(doc: string): Promise<string[] | null> {
+async function extrairTemas(doc: string, timeoutMs: number): Promise<string[] | null> {
   if (!doc.trim()) return [];
   const res = await chamarModelo(
     [
@@ -54,10 +52,12 @@ async function extrairTemas(doc: string): Promise<string[] | null> {
     undefined,
     // sem papéis → payload sem tools: anunciar tools aqui só ensinaria o
     // modelo a chamar função em vez de responder o array
-    { papeis: [] }
+    { papeis: [], timeoutMs }
   );
-  if (!res.ok) return null;
-  return sanitizarTemas(res.mensagem.content);
+  if (!res.ok || res.truncado) return null;
+  const temas = sanitizarTemas(res.mensagem.content);
+  // [] explícito é válido; resposta sem um array utilizável deve ser refeita.
+  return temas.length || /^\s*\[\s*\]\s*$/.test(res.mensagem.content ?? "") ? temas : null;
 }
 
 const SELECT_MENTOR =
@@ -72,7 +72,8 @@ const SELECT_MENTORADO =
  *  resposta, um soluço de IA não pode virar erro de cadastro. */
 export async function recomputarMatchingPerfil(
   tipo: DonoTipo,
-  id: string
+  id: string,
+  timeoutMs = 8_000
 ): Promise<void> {
   try {
     const admin = createAdminClient();
@@ -103,22 +104,23 @@ export async function recomputarMatchingPerfil(
       .maybeSingle();
     if (atual?.doc_hash === hash) return;
 
+    const precisaVetor = embedConfigurado();
     const [temas, vec] = await Promise.all([
-      extrairTemas(doc),
-      embedConfigurado() ? embedQuery(doc) : Promise.resolve(null),
+      extrairTemas(doc, timeoutMs),
+      precisaVetor ? embedQuery(doc) : null,
     ]);
 
     const patch: Record<string, unknown> = {
       dono_tipo: tipo,
       dono_id: id,
       doc,
-      doc_hash: hash,
+      doc_hash: temas != null && (!precisaVetor || vec?.length) ? hash : "",
       gerado_em: new Date().toISOString(),
     };
     // null = falha/ausência de provider → não escreve o campo (o upsert
     // preserva o valor anterior); [] de temas é resposta válida e grava
     if (temas != null) patch.temas = temas;
-    if (vec) patch.embedding = `[${vec.join(",")}]`;
+    if (vec?.length) patch.embedding = `[${vec.join(",")}]`;
 
     const { error } = await admin
       .from("matching_perfis")
@@ -151,7 +153,8 @@ const PAPEIS_MENTOR: AppRole[] = ["mentor_dpp", "mentor_especialista"];
  *  mentor). Especialista também vetoriza — não entra na fila DPP, mas o
  *  doc dele já serve pro pareamento por demanda quando chegar lá. */
 export async function sincronizarMatchingPerfilPessoa(
-  profileId: string
+  profileId: string,
+  timeoutMs = 8_000
 ): Promise<void> {
   try {
     const admin = createAdminClient();
@@ -171,7 +174,7 @@ export async function sincronizarMatchingPerfilPessoa(
     if (!p?.ativo || !PAPEIS_MENTOR.some((r) => papeis.has(r))) {
       return removerMatchingPerfil("mentor", profileId);
     }
-    return recomputarMatchingPerfil("mentor", profileId);
+    return recomputarMatchingPerfil("mentor", profileId, timeoutMs);
   } catch (e) {
     console.error("sincronizarMatchingPerfilPessoa:", e);
   }
@@ -180,7 +183,8 @@ export async function sincronizarMatchingPerfilPessoa(
 /** Idem pro jovem: recompute só enquanto ativo no programa; desistente/
  *  concluído sai do pool semântico junto com o pool visual. */
 export async function sincronizarMatchingPerfilMentorado(
-  mentoradoId: string
+  mentoradoId: string,
+  timeoutMs = 8_000
 ): Promise<void> {
   try {
     const admin = createAdminClient();
@@ -192,19 +196,8 @@ export async function sincronizarMatchingPerfilMentorado(
     if (!m || m.situacao !== "ativo") {
       return removerMatchingPerfil("mentorado", mentoradoId);
     }
-    return recomputarMatchingPerfil("mentorado", mentoradoId);
+    return recomputarMatchingPerfil("mentorado", mentoradoId, timeoutMs);
   } catch (e) {
     console.error("sincronizarMatchingPerfilMentorado:", e);
-  }
-}
-
-/** Agenda o trabalho depois da resposta — `after` lança fora de request
- *  scope (testes, chamadas programáticas); nesses contextos o recompute
- *  simplesmente não dispara, e cadastro nunca quebra por causa de IA. */
-export function depoisDe(task: () => Promise<void> | void): void {
-  try {
-    after(task);
-  } catch {
-    // sem request scope não há pós-resposta pra agendar — skip silencioso
   }
 }

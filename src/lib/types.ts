@@ -152,6 +152,9 @@ export type Profile = {
   origem?: string | null;
   /** Carimbo do consentimento LGPD no cadastro. */
   consent_lgpd_em?: string | null;
+  /** Carimbo da conferência dos dados pré-preenchidos pela coordenação.
+   *  Escrita exclusiva da RPC da Spec 035; ausente em bases antigas. */
+  cadastro_confirmado_em?: string | null;
   /** Dados civis pra documentos (0046): RG/CPF/endereço extraídos uma vez —
    *  planilha ou cadastro — e o termo preenche sozinho. Sensível: fora do
    *  grant de SELECT — coordenação lê/edita por profiles_pessoal, o próprio
@@ -484,6 +487,22 @@ export type RegistroAnexo = {
   autor?: { nome: string; nome_social?: string | null } | null;
 };
 
+/** Recorte mínimo da regularização de período (031) necessário ao overlay
+ *  puro: os números copiados do snapshot D0 e a marca de anulação. Texto,
+ *  métricas declaradas e auditoria ficam na estrutura própria da campanha —
+ *  nunca viram encontro, registro nem cobertura.
+ *
+ *  Contrato de entrada: `numeros` já deve ser a interseção validada pela
+ *  camada de dados com o S0 congelado no D0 — só passos devidos naquele
+ *  snapshot. O domínio puro não conhece o D0 e não consegue reconstruir essa
+ *  interseção; quando conhece os passos válidos da trilha/calendário, ele ainda
+ *  descarta número fora desse conjunto como defesa, mas isso não substitui a
+ *  validação temporal do snapshot. */
+export type DuplaRegularizacao = {
+  numeros: number[];
+  anulada_em?: string | null;
+};
+
 export type Encontro = {
   id: string;
   dupla_id: string;
@@ -497,6 +516,11 @@ export type Encontro = {
   link: string | null;
   /** Por que a dupla remarcou (label do preset ou texto livre) — só escrito quando a data muda. */
   motivo_reagendamento: string | null;
+  /** Motivo do registro retroativo tardio (0242) — auditável; opcional até
+   *  a migration aplicada regenerar o contrato de leitura. */
+  motivo_retroativo?: string | null;
+  /** true quando o registro retroativo passou de 7 dias do vencimento oficial. */
+  retroativo_tardio?: boolean;
   /** Sessão combinada (0226): uuid compartilhado por todos os encontros que
    *  aconteceram numa sessão só — mesmo sessao_id = mesma sessão física.
    *  null = encontro de sessão própria (o comum). */
@@ -510,6 +534,9 @@ export type Encontro = {
    *  da dupla. Cada mudança de data_hora vira uma linha; o agendamento
    *  inicial não entra. */
   remarcacoes?: EncontroRemarcacao[];
+  /** Overlay puro da regularização (031): o enriquecedor da dupla marca a
+   *  row quando o número está coberto. Nunca significa sessão realizada. */
+  regularizado?: boolean;
 };
 
 /** Linha de `encontro_remarcacoes` (REALIZA-341, migration 0153) — uma
@@ -597,12 +624,22 @@ export type DuplaPlanoEscopo = {
     /** Duração da sessão combinada em min — 120 (2h) é o padrão. */
     duracao_min?: number;
   }[];
+  /** Carimbo da RPC (0245): a proposta carregava suposição de recesso da
+   *  equipe — quem aceita confirma ou troca antes de o plano valer. */
+  assumido?: boolean;
   /** Snapshot das decisões do gesto (518: recessos e grade; 018:
    *  fusão) — viaja no jsonb do escopo sem DDL. `fusao` registra o
    *  aceite consciente do aviso de prática (avisa sempre, bloqueia
    *  nunca). */
   decisoes?: {
-    recessos?: { cicloEventoId: string; usa: boolean }[];
+    recessos?: {
+      cicloEventoId: string;
+      usa: boolean;
+      /** Autoria da decisão (0245): "dupla" = a dupla respondeu;
+       *  "proposta" = suposição da equipe que espera confirmação no
+       *  aceite. Ausente em escopos antigos, todos "dupla". */
+      origem?: "dupla" | "proposta";
+    }[];
     sem_grade?: boolean;
     ajuste_no_aceite?: boolean;
     fusao?: {
@@ -797,6 +834,10 @@ export type Dupla = {
   /** Ajustes de guia por encontro (0220) — jovem fora da policy nesta
    *  fatia, então o embed não chega a ele. */
   guia_ajustes?: EncontroGuiaAjuste[];
+  /** Regularização viva/anulada da campanha (031) já recortada pra esta
+   *  dupla. O overlay lê só os números e `anulada_em`; a persistência e o
+   *  snapshot D0 ficam na frente de dados da campanha. */
+  regularizacao?: DuplaRegularizacao | null;
 };
 
 /** Versão enxuta de Dupla — só os ids de vínculo + turma (a filiação da
@@ -1206,6 +1247,8 @@ export type Endereco = {
   cidade: string | null;
   uf: string | null;
   cep: string | null;
+  /** Endereço fora do Brasil: dispensa CEP/UF brasileiros quando true. */
+  sem_cep_br?: boolean;
 };
 
 /** Dados civis capturados no ato da assinatura — imutável, vive no snapshot

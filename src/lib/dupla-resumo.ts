@@ -2,11 +2,14 @@ import { createHash } from "node:crypto";
 import {
   cobertosDaDupla,
   encontroTemConteudo,
+  encontrosOperacionaisComRegularizacao,
+  numerosRegularizadosDaDupla,
   saudadeDaDupla,
   passosDaTrilha,
   eventosDoCronograma,
 } from "@/lib/ciclo";
 import type { CicloEvento, Dupla, DuplaPlano } from "@/lib/types";
+import { encontrosPrevistos } from "@/lib/proximo-encontro";
 
 /** Resumo determinístico da dupla pra Liza (0221 — REALIZA-459): o que a
  *  tool `resumo_dupla` e a página consolidam sem recomputar saúde/plano.
@@ -28,6 +31,8 @@ export type ResumoDupla = {
       titulo: string;
       data: string | null;
       status: string;
+      /** número maior marcado antes de um pendente menor (QA 25/11). */
+      adiantado: boolean;
     }[];
     pendentes_registro: number[];
   };
@@ -73,25 +78,37 @@ export function montarResumoDupla(
   const saude = saudadeDaDupla(dupla, eventos, ref);
   const cronograma = eventosDoCronograma(eventos, dupla.cronograma_id);
   const passos = passosDaTrilha(dupla.trilha, cronograma);
+  const numerosPassos = passos.map((p) => p.numero);
+  const regularizados = numerosRegularizadosDaDupla(
+    dupla,
+    dupla.trilha === "especialista" ? [] : numerosPassos
+  );
+  const encontrosOperacionais = encontrosOperacionaisComRegularizacao(
+    dupla,
+    numerosPassos
+  );
   const tituloPorNumero = new Map(passos.map((p) => [p.numero, p.titulo]));
   const plano = planoVivo(dupla);
   // sessão combinada (018): coberto já tem conteúdo via âncora — não entra
   // na lista de quem deve registro
   const cobertos = cobertosDaDupla(dupla.encontros);
 
-  const proximos = dupla.encontros
-    .filter(
-      (e) =>
-        (e.status === "agendado" || e.status === "remarcado") &&
-        (e.data_hora == null || new Date(e.data_hora).getTime() >= ref.getTime())
-    )
-    .sort((a, b) => (a.numero ?? 0) - (b.numero ?? 0))
+  // a régua única do "próximo" (QA 25/11): por data — o resumo não pode
+  // discordar da home/agenda, e o adiantado sai marcado em vez de ler
+  // como lista fora de ordem
+  const proximos = encontrosPrevistos(encontrosOperacionais, ref, {
+    numerosOficiais: () =>
+      dupla.trilha === "especialista"
+        ? []
+        : numerosPassos.filter((n) => !regularizados.has(n)),
+  })
     .slice(0, 4)
     .map((e) => ({
       numero: e.numero,
       titulo: tituloPorNumero.get(e.numero ?? -1) ?? `Encontro ${e.numero}`,
       data: e.data_hora,
       status: e.status,
+      adiantado: e.adiantado,
     }));
 
   const resumo: ResumoDupla = {

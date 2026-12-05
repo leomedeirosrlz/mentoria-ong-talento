@@ -3,6 +3,7 @@ import {
   CalendarBlank,
   CalendarPlus,
   CaretDown,
+  FileText,
   HandHeart,
   VideoCamera,
 } from "@phosphor-icons/react/dist/ssr";
@@ -24,6 +25,7 @@ import {
   type PassoGuia,
 } from "@/lib/ciclo";
 import { hrefMaterial } from "@/lib/materiais";
+import { passoRegularizadoVisual } from "@/lib/estado-encontro";
 import type { DestinoWA } from "@/components/whatsapp-rapido";
 import { WhatsAppRapido } from "@/components/whatsapp-rapido";
 import { AvaliacaoBadge } from "@/components/semaforo";
@@ -86,6 +88,7 @@ export function EncontroRow({
   linkAvaliacao,
   estrelaJovem,
   piso,
+  ocupadosAgenda,
   ehEsp,
   urlBase,
   jovemNome,
@@ -97,6 +100,8 @@ export function EncontroRow({
   cobertura,
   sessaoGrupo,
   ancora,
+  regularizado = false,
+  agoraMs,
 }: {
   /** Passo do guia da trilha (data sugerida no DPP; sem data no especialista). */
   passo: PassoGuia;
@@ -141,6 +146,7 @@ export function EncontroRow({
   estrelaJovem: number | null;
   /** YYYY-MM-DD do início da dupla — piso de data do dialog de remarcar. */
   piso?: string;
+  ocupadosAgenda?: import("@/lib/sugestoes-encontro").OcupadoRotulado[];
   /** Trilha especialista — o remarcar da linha se lê "sessão de especialista". */
   ehEsp: boolean;
   /** Origem pública (NEXT_PUBLIC_SITE_URL) — monta o /avaliar/<token>. */
@@ -170,6 +176,11 @@ export function EncontroRow({
    *  e a avaliação do jovem moram nela — a linha mostra os da sessão, não
    *  "pendente" fantasma. Só chega quando o próprio não tem registro. */
   ancora?: Encontro | null;
+  /** Passo coberto por regularização ativa da dupla (031) — mesmo quando não
+   *  há row criada, não deve cobrar agendamento/registro nem parecer realizado. */
+  regularizado?: boolean;
+  /** Referência de instante para separar agendado futuro de limbo vencido. */
+  agoraMs?: number;
 }) {
   const feito = encontro?.status === "realizado";
   const naoAconteceu = encontro?.status === "nao_aconteceu";
@@ -184,6 +195,17 @@ export function EncontroRow({
   const ancoraDaSessao = encontro?.registro == null ? (ancora ?? null) : null;
   const coberto = ancoraDaSessao?.registro != null;
   const reg = encontro?.registro ?? ancoraDaSessao?.registro ?? null;
+  // Precedência factual: realizado + registro/cobertura e agendado futuro
+  // vencem a regularização. Nos demais casos (sem row, limbo, realizado sem
+  // registro, não aconteceu/cancelado), a regularização coloca em estado neutro.
+  const cobertosLinha =
+    coberto && encontro ? new Map([[encontro.numero, ancoraDaSessao!.numero]]) : undefined;
+  const ehRegularizado = passoRegularizadoVisual(
+    encontro,
+    regularizado,
+    cobertosLinha,
+    agoraMs
+  );
   // avaliação do jovem: uma por sessão, na âncora (0228) — o coberto lê a
   // da sessão
   const avaliacaoJovem =
@@ -196,7 +218,7 @@ export function EncontroRow({
   // realizado sem registro — a dupla deve o follow-up; marca a linha em warn
   // suave. Em dupla pausada/encerrada ninguém pode registrar: a badge e a
   // lavagem viram ruído de algo sem saída e são suprimidas
-  const registroPendente = feito && !reg && ativa;
+  const registroPendente = feito && !reg && ativa && !ehRegularizado;
   // realizado_em ≠ data_hora: aconteceu em data diferente da agendada/registrada
   const diverge =
     feito && encontro?.realizado_em != null && encontro.realizado_em !== encontro.data_hora;
@@ -238,7 +260,7 @@ export function EncontroRow({
       node
     ) : null;
   };
-  const podeRegistrar = !!(encontro && !reg && podeEditar);
+  const podeRegistrar = !!(encontro && !reg && podeEditar && !ehRegularizado);
   // remarcar e trocar o link são gestos do encontro em aberto — o servidor
   // aceita reagendar remarcado/nao_aconteceu/cancelado via `atual` (só
   // realizado é barrado), então a linha oferece o mesmo caminho da agenda;
@@ -248,22 +270,24 @@ export function EncontroRow({
     encontro?.status === "remarcado" ||
     encontro?.status === "nao_aconteceu" ||
     encontro?.status === "cancelado";
-  const podeRemarcar = emAberto && podeEditar;
+  const podeRemarcar = emAberto && podeEditar && !ehRegularizado;
   // passo ainda sem row: a linha também oferece o agendamento (o dialog
   // cobre os dois sentidos — data futura agenda, passada vira retroativo)
   // e avisa quando um passo anterior segue pendente. Antes a linha ficava
   // muda e o único caminho era o cabeçalho, que só opera o alvo
-  const podeAgendarPasso = encontro == null && souMentor && ativa;
+  const podeAgendarPasso = encontro == null && souMentor && ativa && !ehRegularizado;
   // ≤3 ações por linha: status à esquerda, primária da pendência, o resto ghost
   const temAcoes =
+    ehRegularizado ||
     registroPendente ||
     podeRegistrar ||
     podeRemarcar ||
     podeAgendarPasso ||
     ((encontro?.status === "agendado" || encontro?.status === "remarcado") &&
       podeMarcar &&
+      !ehRegularizado &&
       !!encontro.data_hora) ||
-    (naoAconteceu && podeMarcar) ||
+    (naoAconteceu && podeMarcar && !ehRegularizado) ||
     !!reg?.precisa_apoio;
   // linha 1 (data + situação): a 1ª cláusula é a semana que o guia sugere,
   // rotulada — sem o rótulo a data solta não dizia de onde vinha, e a
@@ -355,17 +379,19 @@ export function EncontroRow({
         <div className="flex min-w-[min(100%,16rem)] flex-1 items-center gap-4">
           <span
             className={cn(
-              // disco do nº do encontro — lime cheio = aconteceu; lime de
-              // contorno = compromisso firmado (agendado/remarcado); muted =
-              // passo do guia ainda sem data; riscado = não aconteceu
+              // disco do nº do encontro — regularizado por resumo = neutro tracejado
+              // (nunca lime/ok); lime cheio = aconteceu factualmente; lime de contorno =
+              // compromisso firmado (agendado/remarcado); muted = passo sem data; riscado = não aconteceu
               "grid size-8 shrink-0 place-items-center rounded-full font-mono text-xs font-semibold tabular-nums",
-              feito
-                ? "bg-[var(--brand-lime)] text-[var(--brand-ink)]"
-                : naoAconteceu
-                  ? "bg-muted text-muted-foreground/60 line-through"
-                  : marcado
-                    ? "bg-[var(--brand-lime)]/20 text-foreground ring-1 ring-[var(--brand-lime)]/60"
-                    : "bg-muted text-muted-foreground"
+              ehRegularizado
+                ? "border border-dashed border-muted-foreground/50 bg-muted text-muted-foreground"
+                : feito
+                  ? "bg-[var(--brand-lime)] text-[var(--brand-ink)]"
+                  : naoAconteceu
+                    ? "bg-muted text-muted-foreground/60 line-through"
+                    : marcado
+                      ? "bg-[var(--brand-lime)]/20 text-foreground ring-1 ring-[var(--brand-lime)]/60"
+                      : "bg-muted text-muted-foreground"
             )}
           >
             {passo.numero}
@@ -463,12 +489,21 @@ export function EncontroRow({
           // ml-auto ancora as ações à direita do bloco de título mesmo quando o
           // wrap joga o grupo pra linha de baixo no mobile
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {ehRegularizado && (
+              <Badge
+                variant="outline"
+                className="shrink-0 gap-1 border-border bg-muted text-muted-foreground"
+              >
+                <FileText aria-hidden size={12} />
+                Regularizado por resumo
+              </Badge>
+            )}
             {registroPendente && (
               <Badge variant="outline" className="border-[var(--warn)] text-[var(--warn-text)] shrink-0">
                 registro pendente
               </Badge>
             )}
-            {encontro && !reg && podeEditar &&
+            {encontro && !reg && podeEditar && !ehRegularizado &&
               liberadoNoHorario(
                 <RegistroInlineTrigger encontroId={encontro.id} primario={!naoAconteceu} />
               )}
@@ -482,6 +517,7 @@ export function EncontroRow({
                 atual={encontro}
                 piso={piso}
                 jovemNome={jovemNome}
+                ocupados={ocupadosAgenda}
                 rotulo={ehEsp ? "sessão de especialista" : undefined}
                 trigger={
                   <Button
@@ -499,12 +535,13 @@ export function EncontroRow({
                 pra quem ficou com a aba aberta atravessando o encontro */}
             {(encontro?.status === "agendado" || encontro?.status === "remarcado") &&
               podeMarcar &&
+              !ehRegularizado &&
               encontro.data_hora && (
               <RevelarApos from={encontro.data_hora}>
                 <NaoAconteceuButton encontroId={encontro.id} duplaId={duplaId} />
               </RevelarApos>
             )}
-            {naoAconteceu && podeMarcar && (
+            {naoAconteceu && podeMarcar && !ehRegularizado && (
               <DesfazerNaoAconteceuButton encontroId={encontro.id} duplaId={duplaId} />
             )}
             {podeAgendarPasso && (
@@ -524,6 +561,7 @@ export function EncontroRow({
                   }
                   piso={piso}
                   jovemNome={jovemNome}
+                  ocupados={ocupadosAgenda}
                   rotulo={ehEsp ? "sessão de especialista" : undefined}
                   trigger={
                     <Button
@@ -537,7 +575,7 @@ export function EncontroRow({
                   }
                 />
                 {lacunaAnterior != null && (
-                  <span className="max-w-56 text-right text-[11px] leading-snug text-muted-foreground">
+                  <span className="max-w-56 text-right text-xs leading-snug text-muted-foreground sm:text-[11px]">
                     o {lacunaAnterior}º ainda está pendente, mas você pode agendar
                     este mesmo assim
                   </span>
@@ -571,7 +609,7 @@ export function EncontroRow({
       (reg != null ||
         (feito &&
           (avaliacaoJovem != null ||
-            (!souMentor && estrelaJovem == null)))) ? (
+            (!ehRegularizado && !souMentor && estrelaJovem == null)))) ? (
         <EncontroDisclosurePar encontroId={encontro.id}>
         <div className="grid gap-3 lg:grid-cols-2">
           {reg && encontro && (
@@ -746,7 +784,7 @@ export function EncontroRow({
           painel colapsa a faixa */}
       {/* coberto já tem o registro da sessão — o form dele não existe;
           quem registra é a linha da âncora */}
-      {encontro && podeEditar && !coberto &&
+      {encontro && podeEditar && !coberto && !ehRegularizado &&
         liberadoNoHorario(
           <RegistroInlinePanel
             encontroId={encontro.id}

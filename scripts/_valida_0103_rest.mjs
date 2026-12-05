@@ -1,4 +1,5 @@
 // valida 0103 contra o stack local (kong :54321) com logins GoTrue reais —
+// LEGADO/manual: fora do fluxo e2e aprovado e fora da guarda de alvo; não usar para e2e nem contra o stack realiza.vc.
 // mesmo pipeline da app (RLS + claims de verdade). Só roda no stack local.
 // uso: node scripts/_valida_0103_rest.mjs
 //

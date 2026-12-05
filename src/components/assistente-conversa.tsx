@@ -6,9 +6,9 @@
 // tokens chegam por rAF-batched setState (um render por frame, não por
 // delta), status das tool rounds vira linha "consultando dados…", stop
 // aborta o fetch no meio e retry reenvia a última pergunta. Transcript
-// só na ABA: sessionStorage mantém a conversa entre abrir/fechar do
-// painel, mas morre com a aba (LGPD — nada vai pro servidor; o que fica
-// é a ação em ia_eventos).
+// só na ABA: o histórico fica no localStorage do aparelho (LGPD — nada
+// vai pro servidor; o que fica é a ação em ia_eventos). A conversa abre
+// nova por default; a lista é a visão de histórico.
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
@@ -16,12 +16,13 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowClockwise,
   ArrowDown,
-  ArrowRight,
+  ArrowLeft,
   BookOpen,
   Check,
   Copy,
   MagnifyingGlass,
   PaperPlaneRight,
+  Plus,
   Square,
   ThumbsDown,
   ThumbsUp,
@@ -77,6 +78,9 @@ type Msg = {
   /** falha do provider (evento error da rota com `dormindo`): a bolha
    *  mostra a LizaDormindo em vez de texto de erro — REALIZA-363 */
   dormindo?: boolean;
+  /** estourou o tempo (não é cota): a bolha mostra "demorou" + tentar
+   *  de novo, sem a cara de dormindo */
+  demorou?: boolean;
 };
 
 /** Opções do envio: `origem` marca gestos que não vieram do composer
@@ -115,14 +119,19 @@ const semAnimacao = () =>
   document.visibilityState === "hidden";
 
 // conversas ficam no aparelho (localStorage, client-side — LGPD igual ao
-// sessionStorage anterior, mas sobrevivem ao fechamento). A mais recente
-// reabre como conversa ativa; a lista completa vira a visão "histórico".
-const STORAGE_MSGS = "assistente:msgs"; // legado — migrado pro histórico
+// sessionStorage anterior, mas sobrevivem ao fechamento). A conversa abre
+// nova por default; a lista completa vira a visão "histórico".
 const STORAGE_CONVERSAS = "assistente:conversas";
 const MAX_CONVERSAS = 12;
 const MAX_MSGS = 20;
 
 type Conversa = { id: string; titulo: string; em: number; msgs: Msg[] };
+
+// conversa ativa da MESMA entrada do app: vive na RAM do módulo (não no
+// storage). Navegar/fechar e reabrir o painel — ou remontar a bolha no
+// mesmo page load — restaura; fechar a aba/app (reload) zera e começa
+// nova. O histórico persistido segue acessível para retomar de propósito.
+let ativaRam: { id: string | null; msgs: Msg[] } | null = null;
 
 function lerConversas(): Conversa[] {
   try {
@@ -192,7 +201,7 @@ function agruparConversas(lista: Conversa[]) {
 }
 
 const DEMO_FALLBACK =
-  "Na demonstração a Liza tem respostas de exemplo. No ambiente real ela responde com os seus dados e os guias oficiais.";
+  "Na demonstração a Liza tem respostas de exemplo. Com os seus dados ela responde com eles e com os guias oficiais.";
 
 const FALHA =
   "Não consegui responder agora. Tente de novo em instantes.";
@@ -202,19 +211,19 @@ const FALHA =
 const DEMO_RESPOSTAS: [RegExp, string][] = [
   [
     /resumo|semana/i,
-    "Na demonstração o resumo sai de exemplo: há duplas em dia, uma pedindo apoio e outra com encontro atrasado. No ambiente real esta resposta vem dos seus dados.",
+    "Na demonstração o resumo sai de exemplo: há duplas em dia, uma pedindo apoio e outra com encontro atrasado. Com os seus dados esta resposta vem deles.",
   ],
   [
     /aguardando|par|fila/i,
-    "Na demonstração a fila mostra um jovem esperando par e uma mentora com vaga livre. No ambiente real é a fila de verdade.",
+    "Na demonstração a fila mostra um jovem esperando par e uma mentora com vaga livre. Com os seus dados é a fila de verdade.",
   ],
   [
     /capacidade|mentores/i,
-    "Na demonstração cada mentor ativo tem 1 ou 2 vagas conforme a trilha. No ambiente real a ocupação sai do cadastro.",
+    "Na demonstração cada mentor ativo tem 1 ou 2 vagas conforme a trilha. Com os seus dados a ocupação sai do cadastro.",
   ],
   [
     /dupla|encontro|registro|agenda/i,
-    "Na demonstração a sua dupla de exemplo tem encontros marcados e registros em dia. No ambiente real o assistente consulta a sua dupla.",
+    "Na demonstração a sua dupla de exemplo tem encontros marcados e registros em dia. Com os seus dados o assistente consulta a sua dupla.",
   ],
 ];
 
@@ -383,6 +392,9 @@ export function AssistenteConversa({
   const [longeDoFim, setLongeDoFim] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const pertoDoFim = useRef(true);
+  // o usuário subiu de propósito durante/antes do stream: não puxar de
+  // volta no fechamento (o layout shift de card não conta como gesto)
+  const usuarioSubiu = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   // espelhos pro cleanup de desmonte — setState não roda em cleanup e o
@@ -435,7 +447,7 @@ export function AssistenteConversa({
       ? "consultando"
       : "escrevendo"
     : ultimaMsg?.estado === "erro"
-      ? ultimaMsg.dormindo
+      ? ultimaMsg.dormindo && !ultimaMsg.demorou
         ? "sonolento"
         : "erro"
       : "parado";
@@ -509,43 +521,29 @@ export function AssistenteConversa({
     if (aberto) focarComposer(inputRef.current);
   }, [aberto]);
 
-  // restaura o histórico do aparelho (o storage sobrevive ao painel e à
-  // aba — continuidade entre sessões e entre desmontes de braço/config).
-  // Migra o sessionStorage antigo como a conversa ativa. rAF: setState
-  // fora do corpo do effect (regra react-hooks), mesmo padrão da bolha
+  // retoma a conversa da MESMA entrada (RAM); no primeiro page load do
+  // app a RAM está vazia e começa nova. O histórico persistido não é
+  // reaberto sozinho — só por escolha na lista.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
-      const lista = lerConversas();
-      try {
-        const salvo = sessionStorage.getItem(STORAGE_MSGS);
-        sessionStorage.removeItem(STORAGE_MSGS);
-        const antigas = salvo ? (JSON.parse(salvo) as Msg[]) : [];
-        if (Array.isArray(antigas) && antigas.length) {
-          const limpas = antigas.filter((m) => m.role && m.content).slice(-MAX_MSGS);
-          const ativa: Conversa = {
-            id: novoUuid(),
-            titulo: tituloDa(limpas),
-            em: limpas[limpas.length - 1]?.em ?? agora(),
-            msgs: limpas,
-          };
-          const prox = [ativa, ...lista].slice(0, MAX_CONVERSAS);
-          gravarConversas(prox);
-          setMsgs(limpas);
-          setConversaId(ativa.id);
-          setRestaurada(true);
-          return;
-        }
-      } catch {
-        // storage indisponível ou legado corrompido: segue com o histórico
-      }
-      if (lista.length) {
-        setMsgs(lista[0].msgs);
-        setConversaId(lista[0].id);
+      if (ativaRam) {
+        setConversaId(ativaRam.id);
+        setMsgs(ativaRam.msgs);
       }
       setRestaurada(true);
     });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  // espelho em RAM da conversa ativa — sobrevive à remontagem da bolha
+  // na mesma entrada; nunca vai pro storage por aqui
+  useEffect(() => {
+    if (!restaurada) return;
+    ativaRam = {
+      id: conversaId,
+      msgs: msgs.filter((m) => m.estado !== "stream"),
+    };
+  }, [msgs, conversaId, restaurada]);
 
   // persiste a conversa ativa no histórico — sem bolha de stream
   // intermediária nem campo de UI que o payload strict rejeitaria
@@ -578,6 +576,7 @@ export function AssistenteConversa({
    *  o header oferece "Nova conversa" */
   function novaConversa() {
     soltarStream();
+    ativaRam = null;
     setConversaId(null);
     setMsgs([]);
     setPending(false);
@@ -677,9 +676,13 @@ export function AssistenteConversa({
     // pra esvaziar a fila em ~700ms desde o último crescimento dela —
     // backlog grande acelera (nunca fica pra trás) e o fim da resposta
     // escorre curto em vez de despejar de uma vez
+    // texto validado do plano chega num token só (pode ter ~1.200 chars):
+    // uma janela fixa de 700ms vira rajada. O teto cresce com o backlog
+    // até ~2s; tokens pequenos continuam no ritmo antigo.
+    const janela = 700 + Math.min(1300, pend.length * 1.2);
     const restantes = Math.max(
       1,
-      Math.ceil((700 - (agora() - filaDesdeRef.current)) / (1000 / 60))
+      Math.ceil((janela - (agora() - filaDesdeRef.current)) / (1000 / 60))
     );
     let fatia = Math.max(2, Math.ceil(pend.length / restantes));
     // nunca corta no meio de um par surrogate — emoji/acento fora do BMP
@@ -763,6 +766,7 @@ export function AssistenteConversa({
       fontes?: FonteIa[];
       reqId?: string;
       dormindo?: boolean;
+      demorou?: boolean;
     }
   ) {
     const pend = tokensRef.current;
@@ -794,6 +798,7 @@ export function AssistenteConversa({
       fontes?: FonteIa[];
       reqId?: string;
       dormindo?: boolean;
+      demorou?: boolean;
     },
     pend = ""
   ) {
@@ -809,11 +814,13 @@ export function AssistenteConversa({
             // dormindo keeps only the real partial text — the error
             // string is replaced by the LizaDormindo card, not shown
             // as prose inside the bubble (REALIZA-363)
-            content: extra?.dormindo
-              ? content
-              : content || extra?.erro || FALHA,
+            content:
+              extra?.dormindo || extra?.demorou
+                ? content
+                : content || extra?.erro || FALHA,
             estado: "erro",
             dormindo: extra?.dormindo || undefined,
+            demorou: extra?.demorou || undefined,
             ui: ultima.ui,
           },
         ];
@@ -851,6 +858,10 @@ export function AssistenteConversa({
     } else {
       filaEnvioRef.current = null;
     }
+    // respostas longas (sobretudo o plano em um token validado) podem
+    // terminar fora da vista; se a pessoa não subiu, acompanha o fim
+    if (!usuarioSubiu.current)
+      requestAnimationFrame(() => rolarFim(true));
     focarComposer(inputRef.current);
   }
 
@@ -907,8 +918,10 @@ export function AssistenteConversa({
       let tools: string[] | undefined;
       let fontes: FonteIa[] | undefined;
       let falha: string | null = null;
-      // a rota marca erro do provider com `dormindo` (REALIZA-363)
+      // a rota marca erro do provider com `dormindo` (REALIZA-363) e
+      // estouro de tempo com `demorou` (não é cota: dá pra tentar de novo)
       let falhaDormindo = false;
+      let falhaDemorou = false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -936,15 +949,24 @@ export function AssistenteConversa({
               fontes = d.fontes;
             }
             else if (ev.type === "error") {
-              const d = ev as { e: string; dormindo?: boolean };
+              const d = ev as {
+                e: string;
+                dormindo?: boolean;
+                demorou?: boolean;
+              };
               falha = d.e;
               falhaDormindo = d.dormindo === true;
+              falhaDemorou = d.demorou === true;
             }
           }
         }
       }
       if (falha)
-        finalizar("erro", { erro: falha, dormindo: falhaDormindo || undefined });
+        finalizar("erro", {
+          erro: falha,
+          dormindo: falhaDormindo || undefined,
+          demorou: falhaDemorou || undefined,
+        });
       // stream fechou sem done (rede caiu no fim): finaliza com o que tem
       else finalizar("ok", { tools, fontes, reqId });
     } catch (e) {
@@ -993,6 +1015,7 @@ export function AssistenteConversa({
     setStatus(null);
     inicioRef.current = agora();
     pertoDoFim.current = true;
+    usuarioSubiu.current = false;
     requestAnimationFrame(() => rolarFim(true));
 
     if (demo) await rodarDemo(limpo);
@@ -1127,6 +1150,31 @@ export function AssistenteConversa({
           className="relative min-h-0 flex-1"
         >
           <div className="scroll-fina h-full overflow-y-auto overscroll-y-none px-4 py-4">
+            <div className="mb-3 flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Voltar para a conversa"
+                title="Voltar para a conversa"
+                onClick={alternarHistorico}
+                className="shrink-0 text-muted-foreground"
+              >
+                <ArrowLeft aria-hidden />
+              </Button>
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+                Conversas
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={novaConversa}
+                aria-label="Nova conversa"
+                className="shrink-0 gap-1.5"
+              >
+                <Plus size={14} aria-hidden />
+                <span className="hidden sm:inline">Nova conversa</span>
+              </Button>
+            </div>
             {conversas.length > 4 && (
               <label className="relative mb-3 block">
                 <span className="sr-only">Buscar conversa</span>
@@ -1143,9 +1191,20 @@ export function AssistenteConversa({
               </label>
             )}
             {conversas.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                Nenhuma conversa salva ainda. Elas ficam só neste aparelho.
-              </p>
+              <div className="py-10 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma conversa salva ainda. Elas ficam só neste aparelho.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={novaConversa}
+                  className="mt-3 gap-1.5"
+                >
+                  <Plus size={14} aria-hidden />
+                  Começar uma conversa
+                </Button>
+              </div>
             ) : grupos.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted-foreground">
                 Nenhuma conversa com esse termo.
@@ -1288,6 +1347,13 @@ export function AssistenteConversa({
       >
         <div
           ref={logRef}
+          onWheel={(e) => {
+            if (e.deltaY < 0) {
+              usuarioSubiu.current = true;
+              pertoDoFim.current = false;
+              setLongeDoFim(true);
+            }
+          }}
           onScroll={() => {
             const el = logRef.current;
             if (el) {
@@ -1296,9 +1362,12 @@ export function AssistenteConversa({
               // fundo (o limiar de 96px de "perto" puxava de volta a cada
               // token durante o stream). Re-atacha só chegando ao fundo
               // de verdade; scroll pra baixo no meio nunca vira "perto"
-              const subiu = el.scrollTop < ultimoTopRef.current - 1;
+              const subiu = el.scrollTop < ultimoTopRef.current - 8;
               ultimoTopRef.current = el.scrollTop;
-              if (subiu) pertoDoFim.current = false;
+              if (subiu) {
+                usuarioSubiu.current = true;
+                pertoDoFim.current = false;
+              }
               else if (
                 el.scrollHeight - el.scrollTop - el.clientHeight < 32
               )
@@ -1321,9 +1390,11 @@ export function AssistenteConversa({
                 ? ultimaMsg.estado === "erro"
                   ? // frase fixa: no erro o content pode ser a resposta
                     // parcial inteira, longa demais pra um anúncio
-                    ultimaMsg.dormindo
-                    ? "A Liza está dormindo e volta mais tarde."
-                    : "A Liza não conseguiu responder."
+                    ultimaMsg.demorou
+                    ? "A Liza demorou para responder. Tente de novo."
+                    : ultimaMsg.dormindo
+                      ? "A Liza está dormindo e volta mais tarde."
+                      : "A Liza não conseguiu responder."
                   : "A Liza respondeu."
                 : ""}
           </div>
@@ -1415,6 +1486,32 @@ export function AssistenteConversa({
                 ) : null}
                 {esperando ? (
                   indicador
+                ) : m.estado === "erro" && m.demorou ? (
+                  // estourou o tempo: não é cota — o parcial fica e a
+                  // saída é tentar de novo, sem a cara de dormindo
+                  <>
+                    {m.content ? (
+                      <RespostaMd analise={analise} ctx={ctx} />
+                    ) : null}
+                    <div className="mt-1 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+                      <p className="text-sm font-semibold">
+                        A Liza demorou para responder.
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        A consulta passou do tempo limite. Tente de novo.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={tentarDeNovo}
+                        className="mt-2 min-h-11 md:min-h-9"
+                      >
+                        <ArrowClockwise size={14} aria-hidden />
+                        Tentar de novo
+                      </Button>
+                    </div>
+                  </>
                 ) : m.estado === "erro" && m.dormindo ? (
                   // provider dormiu: o pedaço real que chegou fica legível
                   // e o card leva o "volte mais tarde" — sem texto de erro
@@ -1502,22 +1599,8 @@ export function AssistenteConversa({
                 )}
 
                 <div className={cn("space-y-1.5", rica ? "mt-2" : "mt-1.5 pl-8")}>
-                  {/* ações extraídas dos links internos da resposta */}
-                  {m.acoes?.length ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {m.acoes.map((a, j) => (
-                        <Link
-                          key={a.href}
-                          href={a.href}
-                          style={{ "--i": j } as CSSProperties}
-                          className="animate-enter inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground shadow-[var(--shadow-border)] transition-[color,border-color,transform] duration-150 ease-snappy hover:border-foreground/25 hover:text-foreground active:scale-[0.97] sm:text-[11px]"
-                        >
-                          {a.rotulo}
-                          <ArrowRight size={11} aria-hidden />
-                        </Link>
-                      ))}
-                    </div>
-                  ) : null}
+                  {/* os links internos já são clicáveis no corpo; os
+                      chips de ação repetiam o mesmo destino (auditoria) */}
                   {fontesDone.length || inline.length ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -1615,7 +1698,7 @@ export function AssistenteConversa({
                           {copiado === i ? "Copiado" : "Copiar"}
                         </button>
                       )}
-                      {m.estado === "erro" && (
+                      {m.estado === "erro" && !m.demorou && (
                         <button
                           type="button"
                           onClick={tentarDeNovo}

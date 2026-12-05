@@ -18,7 +18,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   cobertosDaDupla,
   emLimbo,
+  encontrosComRegularizacao,
   encontrosDaSemana,
+  eventosDoCronograma,
   formatDate,
   resumoSemanaDe,
   saudadeDaDupla,
@@ -28,7 +30,7 @@ import { primeiroNomeDaDupla } from "@/lib/agenda-minha";
 import { emailLayout, esc } from "@/lib/email-templates";
 import { SITE_URL } from "@/lib/email";
 import { DUPLA_SELECT } from "@/lib/queries";
-import type { AppRole, CicloEvento, Cronograma, Dupla } from "@/lib/types";
+import type { AppRole, CicloEvento, Cronograma, Dupla, Encontro } from "@/lib/types";
 
 /** Janela civil seg–dom (YYYY-MM-DD) — saída do semanaBounds. */
 export type SemanaDigest = { seg: string; dom: string };
@@ -351,6 +353,34 @@ export function corpoDigestSemanal({
  *  `semana` é a janela que o e-mail cobre; `agora` ancora semáforo/limbo;
  *  `config` é a digest_config — quem não passa recebe a leitura da row
  *  (ou o padrão quando ela não existe). */
+/** Encontros em limbo cobrados no digest, já com o overlay de
+ *  regularização aplicado. Regularizado nunca vira cobrança operacional;
+ *  anulação ou ausência do overlay restauram a leitura normal. */
+export function encontrosEmLimboDigest(
+  duplas: Dupla[],
+  eventos: CicloEvento[],
+  agora = new Date()
+): Encontro[] {
+  const agoraMs = agora.getTime();
+  return duplas
+    .filter((d) => d.status === "ativa")
+    // a régua do limbo é por dupla (018): o mapa de cobertos só existe
+    // dentro da lista da própria dupla — o flat não pode misturar
+    .flatMap((d) => {
+      const numerosValidos = new Set(
+        eventosDoCronograma(eventos, d.cronograma_id)
+          .filter((e) => e.tipo === "encontro" && e.data != null && e.numero != null)
+          .map((e) => e.numero!)
+      );
+      const encontros = encontrosComRegularizacao(
+        d,
+        d.trilha === "especialista" ? [] : numerosValidos
+      );
+      const cobertos = cobertosDaDupla(encontros);
+      return encontros.filter((e) => emLimbo(e, agoraMs, cobertos));
+    });
+}
+
 export async function montarDigestSemanal(
   supabase: SupabaseClient,
   semana: SemanaDigest,
@@ -426,7 +456,6 @@ export async function montarDigestSemanal(
 
   const riscos: RiscoLinha[] = [];
   let nAtencao = 0;
-  const agoraMs = agora.getTime();
   for (const d of duplas.filter((x) => x.status === "ativa")) {
     const saude = saudadeDaDupla(d, eventos, agora);
     if (saude.semaforo === "risco") {
@@ -436,14 +465,7 @@ export async function montarDigestSemanal(
       });
     } else if (saude.semaforo === "atencao") nAtencao++;
   }
-  const nLimbo = duplas
-    .filter((d) => d.status === "ativa")
-    // a régua do limbo é por dupla (018): o mapa de cobertos só existe
-    // dentro da lista da própria dupla — o flat não pode misturar
-    .flatMap((d) => {
-      const cobertos = cobertosDaDupla(d.encontros);
-      return d.encontros.filter((e) => emLimbo(e, agoraMs, cobertos));
-    }).length;
+  const nLimbo = encontrosEmLimboDigest(duplas, eventos, agora).length;
 
   const formacoesSemChamada = (fRes.data ?? []).filter(
     (f) =>

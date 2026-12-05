@@ -13,6 +13,7 @@ import {
 } from "@/lib/agenda-minha";
 import {
   alvoAgendamento,
+  encontrosOperacionaisComRegularizacao,
   formatDate,
   formatDiaHora,
   jornadaDaDupla,
@@ -37,7 +38,9 @@ import type {
   GradeJanela,
 } from "@/lib/types";
 import { AgendaEspHorarios } from "@/components/agenda-especialista-horarios";
+import { SessaoEspAcoes } from "@/components/agenda-especialista-sessao-acoes";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
+import { ocupadosAgendados } from "@/lib/sugestoes-encontro";
 import { Avatar } from "@/components/avatar";
 import { TrilhaPrazoBadge } from "@/components/trilha-prazo-badge";
 import { avatarPublicUrl } from "@/lib/avatar";
@@ -89,7 +92,10 @@ function recorteDaDupla(
 ): RecorteDupla {
   const pendentes: Encontro[] = [];
   const proximas: Encontro[] = [];
-  for (const e of d.encontros) {
+  // a pendência operacional lê a row anotada: limbo coberto por
+  // regularização viva não vira cobrança; realizado continua fato.
+  const encontros = encontrosOperacionaisComRegularizacao(d);
+  for (const e of encontros) {
     if (e.status === "realizado" && !e.registro) {
       pendentes.push(e);
     } else if (e.status === "agendado" || e.status === "remarcado") {
@@ -178,7 +184,7 @@ export function AgendaEspecialista({
               titulo: `Sessão ${passo} com ${r.nome} ficou sem confirmação`,
               detalhe: `Estava marcada para ${formatDiaHora(
                 e.data_hora
-              )}. Aconteceu? Confirme ou remarque na ficha.`,
+              )}. Aconteceu? Registre como foi ou remarque na ficha.`,
               href: `/duplas/${d.id}#registrar-${e.id}`,
               rotuloAcao: "Registrar sessão",
             }
@@ -443,6 +449,10 @@ function LinhaSessao({
                 </a>
               ) : (
                 <AgendarEncontroDialog
+                  ocupados={ocupadosAgendados(dupla.encontros, (x) => ({
+                    rotulo: `sessão ${passoEsp(x, dupla.encontros)}`,
+                    rotuloArtigo: `a sessão ${passoEsp(x, dupla.encontros)}`,
+                  }))}
                   duplaId={dupla.id}
                   numero={e.numero}
                   atual={e}
@@ -456,6 +466,11 @@ function LinhaSessao({
                     </Button>
                   }
                 />
+              )}
+              {/* QA 25/11: paridade com a sessão de mentor — trocar só o
+                  link mora no ⋯ */}
+              {(e.status === "agendado" || e.status === "remarcado") && (
+                <SessaoEspAcoes encontroId={e.id} linkAtual={e.link} />
               )}
             </div>
           )}

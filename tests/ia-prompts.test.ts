@@ -71,6 +71,14 @@ describe("rotas internas", () => {
 describe("guardrails", () => {
   const prompt = systemPromptIa(["coordenacao"]);
 
+  it("fixa regularizado por resumo como balde separado e sem texto livre", () => {
+    expect(prompt).toContain("regularizado por resumo");
+    expect(prompt).toContain("realizado com registro");
+    expect(prompt).toContain("resolvido por plano");
+    expect(prompt).toContain("Não leia, resuma nem exponha texto livre");
+    expect(prompt).toContain('Nunca use nem pronuncie a palavra "anistia"');
+  });
+
   it("proíbe inventar dados — números, nomes e fatos só vêm das tools", () => {
     expect(prompt).toContain("NUNCA invente dados");
     expect(prompt).toContain("ferramenta");
@@ -127,6 +135,14 @@ describe("guardrails", () => {
     expect(prompt).toContain("no máximo uma vez");
     // busca vazia vira resposta honesta, não alucinação
     expect(prompt).toContain("não está nos guias");
+  });
+
+  it("retroativo nunca pede motivo nem justificativa", () => {
+    const p = systemPromptIa(["mentorado"]);
+    expect(p).toContain("Retroativo (normal ou atrasado)");
+    expect(p).toContain("nunca peça nem sugira motivo ou justificativa");
+    expect(p).toContain("registrar direto");
+    expect(p).toContain("atraso não pede justificativa");
   });
 
   it("fixa o tom: pt-BR, sem emoji, markdown de chat moderno contido", () => {

@@ -9,9 +9,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { maskCpf } from "@/lib/utils";
-import { STATUS_CEP, useBuscaCep } from "@/lib/use-busca-cep";
 import type { ViaCepEndereco } from "@/lib/viacep";
 import type { DadosCivis, Endereco } from "@/lib/types";
+import { EnderecoCivilFields } from "@/components/endereco-civil-fields";
 
 type Resultado = { error?: string; ok?: boolean };
 
@@ -49,90 +49,24 @@ export function DadosCivisFields({
   opcional,
   prefix = "",
   compacto,
+  permitirExterior,
   onEndereco,
 }: {
   defaults?: DadosCivis | null;
   opcional?: boolean;
   prefix?: string;
   compacto?: boolean;
+  /** Os fluxos atuais já entendem `sem_cep_br`: assinatura usa
+   *  parseEnderecoCivilForm e os dialogs admin passam por parseCivis, que
+   *  preserva o modo exterior sem aplicar normalização brasileira. */
+  permitirExterior?: boolean;
   onEndereco?: (endereco: ViaCepEndereco) => void;
 }) {
   const req = opcional ? undefined : true;
   const n = (k: string) => `${prefix}${k}`;
-  const e = defaults?.endereco;
-  // bloco de endereço controlado: o autofill do ViaCEP (REALIZA-37) precisa
-  // escrever nos inputs — defaultValue não dá. Os `name`s seguem os mesmos,
-  // então FormData e parseCivis não veem diferença nenhuma. A máquina da
-  // busca (máscara, race-guard, status) mora no useBuscaCep compartilhado.
-  const [end, setEnd] = useState({
-    logradouro: e?.logradouro ?? "",
-    numero: e?.numero ?? "",
-    complemento: e?.complemento ?? "",
-    bairro: e?.bairro ?? "",
-    cidade: e?.cidade ?? "",
-    uf: e?.uf ?? "",
-  });
-  const busca = useBuscaCep({
-    cepInicial: e?.cep,
-    onEndereco: (endereco) => {
-      // numero/complemento nunca vêm do ViaCEP; em compacto cidade/UF
-      // não renderizam aqui — o hospedeiro alimenta os campos simples
-      // dele via onEndereco (só CEP novo dispara: edição manual segue
-      // valendo até a próxima busca)
-      setEnd((atual) => ({
-        ...atual,
-        logradouro: endereco.logradouro,
-        bairro: endereco.bairro,
-        ...(compacto
-          ? {}
-          : { cidade: endereco.cidade, uf: endereco.uf }),
-      }));
-      onEndereco?.(endereco);
-    },
-  });
-
-  const blocoRef = useRef<HTMLDivElement>(null);
-
-  /** Autofill do browser/gerenciador escreve nos inputs sem disparar
-   *  change — e num campo controlado o estado reporia o valor velho na
-   *  render seguinte. Foco ou blur em qualquer campo do bloco adota o
-   *  que está no DOM; o CEP adotado segue a régua normal de busca. */
-  function adotarAutofill() {
-    const root = blocoRef.current;
-    if (!root) return;
-    const valor = (k: string) =>
-      root.querySelector<HTMLInputElement>(`[name="${n(k)}"]`)?.value;
-    const cepDom = valor("cep");
-    if (cepDom !== undefined) busca.onCepBlur(cepDom);
-    setEnd((atual) => {
-      const prox = {
-        ...atual,
-        logradouro: valor("logradouro") ?? atual.logradouro,
-        numero: valor("numero") ?? atual.numero,
-        complemento: valor("complemento") ?? atual.complemento,
-        bairro: valor("bairro") ?? atual.bairro,
-        ...(compacto
-          ? {}
-          : {
-              cidade: valor("cidade") ?? atual.cidade,
-              uf: valor("uf")?.toUpperCase() ?? atual.uf,
-            }),
-      };
-      return (Object.keys(prox) as (keyof typeof prox)[]).every(
-        (k) => prox[k] === atual[k]
-      )
-        ? atual
-        : prox;
-    });
-  }
 
   return (
-    <div
-      ref={blocoRef}
-      onFocusCapture={adotarAutofill}
-      onBlurCapture={adotarAutofill}
-      className="grid gap-4 sm:grid-cols-2"
-    >
+    <div className="grid gap-4 sm:grid-cols-2">
       {!compacto && (
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor={n("nome_civil")}>Nome civil completo</Label>
@@ -183,121 +117,14 @@ export function DadosCivisFields({
           />
         </div>
       )}
-      <div className="space-y-2">
-        <Label htmlFor={n("cep")}>CEP</Label>
-        <div className="relative">
-          <Input
-            id={n("cep")}
-            name={n("cep")}
-            required={req}
-            inputMode="numeric"
-            autoComplete="postal-code"
-            maxLength={9}
-            placeholder="00000-000"
-            value={busca.cep}
-            onChange={(ev) => busca.onCepChange(ev.target.value)}
-            onBlur={(ev) => busca.onCepBlur(ev.currentTarget.value)}
-            aria-describedby={n("cep_status")}
-          />
-          {busca.buscando && (
-            <CircleNotch
-              size={16}
-              aria-hidden
-              className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted-foreground"
-            />
-          )}
-        </div>
-        {busca.status !== "idle" && (
-          <p
-            id={n("cep_status")}
-            aria-live="polite"
-            className="text-xs text-muted-foreground"
-          >
-            {STATUS_CEP[busca.status]}
-          </p>
-        )}
-      </div>
-      {/* a 320px o grid fixo [1fr_100px] espremia o Logradouro em ~124px —
-          número vira linha própria abaixo de 420px */}
-      <div className="sm:col-span-2 grid grid-cols-1 min-[420px]:grid-cols-[1fr_100px] gap-4">
-        <div className="space-y-2">
-          <Label htmlFor={n("logradouro")}>Logradouro</Label>
-          <Input
-            id={n("logradouro")}
-            name={n("logradouro")}
-            required={req}
-            placeholder="Rua, avenida…"
-            autoComplete="street-address"
-            autoCapitalize="words"
-            value={end.logradouro}
-            onChange={(ev) => setEnd({ ...end, logradouro: ev.target.value })}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={n("numero")}>Número</Label>
-          <Input
-            id={n("numero")}
-            name={n("numero")}
-            required={req}
-            value={end.numero}
-            onChange={(ev) => setEnd({ ...end, numero: ev.target.value })}
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={n("complemento")}>Complemento</Label>
-        <Input
-          id={n("complemento")}
-          name={n("complemento")}
-          placeholder="Opcional"
-          value={end.complemento}
-          onChange={(ev) => setEnd({ ...end, complemento: ev.target.value })}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={n("bairro")}>Bairro</Label>
-        <Input
-          id={n("bairro")}
-          name={n("bairro")}
-          required={req}
-          autoComplete="address-level3"
-          autoCapitalize="words"
-          value={end.bairro}
-          onChange={(ev) => setEnd({ ...end, bairro: ev.target.value })}
-        />
-      </div>
-      {!compacto && (
-        <>
-          <div className="space-y-2">
-            <Label htmlFor={n("cidade")}>Cidade</Label>
-            <Input
-              id={n("cidade")}
-              name={n("cidade")}
-              required={req}
-              autoComplete="address-level2"
-              autoCapitalize="words"
-              value={end.cidade}
-              onChange={(ev) => setEnd({ ...end, cidade: ev.target.value })}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor={n("uf")}>UF</Label>
-            <Input
-              id={n("uf")}
-              name={n("uf")}
-              required={req}
-              maxLength={2}
-              placeholder="SP"
-              autoComplete="address-level1"
-              className="uppercase"
-              value={end.uf}
-              onChange={(ev) =>
-                setEnd({ ...end, uf: ev.target.value.toUpperCase() })
-              }
-            />
-          </div>
-        </>
-      )}
+      <EnderecoCivilFields
+        defaults={defaults?.endereco}
+        prefix={prefix}
+        opcional={opcional}
+        compacto={compacto}
+        permitirExterior={permitirExterior}
+        onEndereco={onEndereco}
+      />
     </div>
   );
 }
@@ -374,6 +201,7 @@ export function AssinaturaForm({
         cidade: s("cidade") || null,
         uf: s("uf") || null,
         cep: s("cep").replace(/\D/g, "") || null,
+        sem_cep_br: ["1", "on", "true"].includes(s("sem_cep_br").toLowerCase()),
       },
       parentesco: s("parentesco") || null,
     };
@@ -455,7 +283,11 @@ export function AssinaturaForm({
         </>
       )}
 
-      <DadosCivisFields defaults={dados} onEndereco={reportarAutofill} />
+      <DadosCivisFields
+        defaults={dados}
+        permitirExterior
+        onEndereco={reportarAutofill}
+      />
 
       {etapas && (
         <h3
