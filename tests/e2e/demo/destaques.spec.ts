@@ -3,10 +3,16 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { entrarNaDemo, expect, test } from "../helpers";
 
+// evidências relativas ao repo (test-results é gitignored) — caminho
+// absoluto de máquina quebrava o mkdir no runner de CI (EACCES). O
+// override por env preserva o fluxo local de quem coleta num diretório
+// compartilhado fora do repo
 const EVIDENCIAS_DIR =
-  "/home/thiago/OpenBot/Shared/evidencias/031-destaques";
+  process.env.DESTAQUES_EVIDENCIAS_DIR ??
+  "test-results/evidencias/031-destaques";
 const EVIDENCIAS_JOVEM_DIR =
-  "/home/thiago/OpenBot/Shared/evidencias/031-destaques-jovem";
+  process.env.DESTAQUES_EVIDENCIAS_JOVEM_DIR ??
+  "test-results/evidencias/031-destaques-jovem";
 
 const FAB = '[aria-controls="painel-assistente"]';
 
