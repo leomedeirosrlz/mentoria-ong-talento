@@ -889,7 +889,7 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     expect(onAcaoCard).not.toHaveBeenCalled();
   });
 
-  it("CartaoDestaque full-bleed renderiza imagem de fundo, scrim, contraste semântico e data-destaque-corpo sem filete ou medalhão", () => {
+  it("CartaoDestaque full-bleed renderiza imagem de fundo, scrim, contraste semântico e data-destaque-corpo sem filete, medalhão ou badge visual", () => {
     const urgente: DestaqueCardItem = {
       id: "aviso-u",
       kind: "aviso_urgente",
@@ -912,8 +912,10 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     const imgUrg = mUrg.alvo.querySelector("img");
     expect(imgUrg?.getAttribute("src")).toBe("/banners/banner-aviso-urgente.webp");
     expect(imgUrg?.getAttribute("alt")).toBe("");
-    expect(mUrg.alvo.innerHTML).toContain("bg-[var(--danger)]");
-    expect(mUrg.alvo.innerHTML).toContain("text-[var(--status-foreground)]");
+    expect(mUrg.alvo.innerHTML).not.toContain('data-slot="badge"');
+    expect(mUrg.alvo.querySelector("h3")?.textContent).toBe(
+      "Urgente: Aviso urgente"
+    );
     expect(mUrg.alvo.innerHTML).not.toContain("ring-inset");
     expect(mUrg.alvo.innerHTML).not.toContain("w-[3px]");
     expect(
@@ -937,8 +939,10 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
       })
     );
     desmontarAtual = mImp.desmontar;
-    expect(mImp.alvo.innerHTML).toContain("bg-[var(--warn)]");
-    expect(mImp.alvo.innerHTML).toContain("text-[var(--status-foreground)]");
+    expect(mImp.alvo.innerHTML).not.toContain('data-slot="badge"');
+    expect(mImp.alvo.querySelector("h3")?.textContent).toBe(
+      "Importante: Aviso urgente"
+    );
     expect(mImp.alvo.innerHTML).not.toContain("bg-[var(--destaque)]");
     mImp.desmontar();
     desmontarAtual = null;

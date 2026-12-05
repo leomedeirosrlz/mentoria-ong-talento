@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Flag, Siren } from "@phosphor-icons/react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type {
   DestaqueAcaoId,
@@ -49,32 +48,8 @@ function classeDotChip(item: DestaqueCardItem): string {
   return "bg-white/70";
 }
 
-function ChipContextoBanner({ item }: { item: DestaqueCardItem }) {
-  if (item.kind === "aviso_urgente") {
-    return (
-      <Badge className="border-transparent bg-[var(--danger)] text-[var(--status-foreground)]">
-        <Siren data-icon="inline-start" aria-hidden />
-        {item.eyebrow}
-      </Badge>
-    );
-  }
-  if (item.kind === "aviso_importante") {
-    return (
-      <Badge className="border-transparent bg-[var(--warn)] text-[var(--status-foreground)]">
-        <Flag data-icon="inline-start" aria-hidden />
-        {item.eyebrow}
-      </Badge>
-    );
-  }
-  return (
-    <span className="inline-flex h-5 w-fit max-w-full shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 text-[11px] font-medium text-white backdrop-blur-sm">
-      <span
-        aria-hidden
-        className={cn("size-1.5 shrink-0 rounded-full", classeDotChip(item))}
-      />
-      <span className="truncate">{item.eyebrow}</span>
-    </span>
-  );
+function ContextoBannerAcessivel({ item }: { item: DestaqueCardItem }) {
+  return <span className="sr-only">{`${item.eyebrow}: `}</span>;
 }
 
 /** Cartão editorial full-bleed dos destaques da home (T017/T018 + Redesign 031/035).
@@ -156,19 +131,15 @@ export function CartaoDestaque({
 
         <div className="relative min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            {item.kind === "aviso_urgente" ||
-            item.kind === "aviso_importante" ? (
-              <ChipContextoBanner item={item} />
-            ) : (
-              <span
-                aria-hidden
-                className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  classeDotChip(item)
-                )}
-              />
-            )}
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                classeDotChip(item)
+              )}
+            />
             <h3 className="truncate text-sm font-semibold leading-tight text-white">
+              <ContextoBannerAcessivel item={item} />
               {item.titulo}
             </h3>
           </div>
@@ -291,10 +262,8 @@ export function CartaoDestaque({
         ))}
 
       <div className="relative flex min-w-0 flex-1 flex-col p-4 sm:max-w-[66%] sm:p-5">
-        <div className="flex shrink-0 items-center justify-between gap-2">
-          <ChipContextoBanner item={item} />
-
-          {item.metaDireita && (
+        {item.metaDireita && (
+          <div className="flex shrink-0 items-center justify-end gap-2">
             <span className="shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-white/80 sm:text-[11px]">
               {item.metaDireitaCurta ? (
                 <>
@@ -305,10 +274,16 @@ export function CartaoDestaque({
                 item.metaDireita
               )}
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
-        <h3 className="mt-2 shrink-0 text-base font-semibold leading-snug tracking-tight text-white sm:text-lg">
+        <h3
+          className={cn(
+            "shrink-0 text-base font-semibold leading-snug tracking-tight text-white sm:text-lg",
+            item.metaDireita ? "mt-2" : "mt-0"
+          )}
+        >
+          <ContextoBannerAcessivel item={item} />
           {item.titulo}
         </h3>
 
