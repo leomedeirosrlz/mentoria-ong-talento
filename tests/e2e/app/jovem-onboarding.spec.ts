@@ -147,7 +147,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
       page.getByRole("heading", { name: /Olá, Jovem/ })
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: /Conte quando você pode/ })
+      page.getByRole("link", { name: /Informe seus horários/ })
     ).toHaveCount(0);
     const cardCadastro = page.locator('[data-destaque-card="cadastro-dinamico"]');
     if ((await cardCadastro.count()) > 0) {
@@ -203,19 +203,19 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
       page.getByRole("heading", { name: /Olá, Jovem/ })
     ).toBeVisible();
     const pilula = page.getByRole("button", {
-      name: /Ir para destaque \d+ de \d+: (Complete seu cadastro|Conte quando você pode)/,
+      name: /Ir para destaque \d+ de \d+: (Complete seu cadastro|Informe seus horários)/,
     });
     if (await pilula.isVisible().catch(() => false)) {
       await pilula.click();
     }
     const card = page.locator('[data-destaque-card="cadastro-dinamico"]');
     await expect(card).toBeVisible();
-    await expect(card).toContainText(/Conte quando você pode|Disponibilidade/);
+    await expect(card).toContainText(/Informe seus horários|Disponibilidade/);
 
     // card dinâmico → modal → perfil completo → lápis do card "Sua
     // disponibilidade" → grade no dialog (mesma CampoDisponibilidade do wizard)
     const botaoCard = card.getByRole("button", {
-      name: /^(Complete seu cadastro|Conte quando você pode):/,
+      name: /^(Complete seu cadastro|Informe seus horários):/,
     });
     await expect(botaoCard).toBeVisible();
     await botaoCard.click();
@@ -244,7 +244,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     });
     await page.goto("/jovem");
     await expect(
-      page.getByRole("link", { name: /Conte quando você pode/ })
+      page.getByRole("link", { name: /Informe seus horários/ })
     ).toHaveCount(0);
     await expect(
       page.locator('[data-destaque-card="cadastro-dinamico"]')

@@ -8,29 +8,27 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import {
   COPY_KIT_EM_REVISAO,
-  COPY_PONTOS,
   textoEstadoConsolidacao,
   textoProgressoPontos,
 } from "@/lib/campanha";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { BarraProgressoCampanha } from "../shared/barra-progresso";
 import {
   ROTULO_ENTREGA,
-  ROTULO_TRILHA,
+  calcularFracao,
   formatarDataCivilCurta,
   formatarIntervaloJanela,
 } from "../shared/formatadores";
-import { PosterKit } from "../shared/poster-kit";
-import type { NivelKitCampanha, ResumoCampanhaAdultoVM } from "../shared/tipos";
+import {
+  TrilhaMarcosCampanha,
+  type MarcoCampanhaItem,
+  type TomConectorTrilha,
+} from "../shared/trilha-marcos-campanha";
+import type { ResumoCampanhaAdultoVM } from "../shared/tipos";
 
-function nivelPosterAdulto(resumo: ResumoCampanhaAdultoVM): Exclude<NivelKitCampanha, "nenhum"> {
-  if (resumo.kitCompleto.completo || resumo.kitCompletoTravadoEm) {
-    return "completo";
-  }
-  return "padrao";
-}
+const THUMB_KIT_PADRAO = "/campanha-031/kits/thumb-kit-padrao.webp";
+const THUMB_KIT_COMPLETO = "/campanha-031/kits/thumb-kit-completo.webp";
 
 function resumoEntregaTexto(resumo: ResumoCampanhaAdultoVM): string {
   const base = ROTULO_ENTREGA[resumo.entrega.status];
@@ -39,6 +37,195 @@ function resumoEntregaTexto(resumo: ResumoCampanhaAdultoVM): string {
     : "";
   const obs = resumo.entrega.observacao ? ` · ${resumo.entrega.observacao}` : "";
   return `${base}${data}${obs}`;
+}
+
+function CabecalhoPontosAdulto({ resumo }: { resumo: ResumoCampanhaAdultoVM }) {
+  const labelTotal = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
+  return (
+    <div className="flex flex-wrap items-baseline justify-end gap-1.5 text-right">
+      <span
+        title={labelTotal}
+        aria-label={labelTotal}
+        className="font-mono text-xs font-medium tabular-nums text-foreground"
+      >
+        {resumo.pontos.total} pts
+      </span>
+      {resumo.pontos.aConsolidar > 0 && (
+        <span
+          title="Pontos novos levam até 24h para confirmar"
+          className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]"
+        >
+          (+{resumo.pontos.aConsolidar} {textoEstadoConsolidacao("a_consolidar")})
+        </span>
+      )}
+    </div>
+  );
+}
+
+function montarMarcosAdulto(
+  resumo: ResumoCampanhaAdultoVM
+): {
+  marcos: readonly [MarcoCampanhaItem, MarcoCampanhaItem];
+  conectorFracao: number;
+  conectorTom: TomConectorTrilha;
+} {
+  const padraoDesbloqueado =
+    resumo.kitPadrao.completo || Boolean(resumo.kitPadraoTravadoEm);
+  const completoCumprido = resumo.kitCompleto.completo;
+  const completoTravado = Boolean(resumo.kitCompletoTravadoEm);
+  const encerrada = resumo.fase === "encerrada";
+
+  const marcoPadrao: MarcoCampanhaItem = padraoDesbloqueado
+    ? {
+        id: "kit-padrao",
+        titulo: "Kit padrão",
+        subtitulo: "Caderneta + canetas",
+        imagemSrc: THUMB_KIT_PADRAO,
+        imagemAlt: "Kit padrão: caderneta kraft e estojo com duas canetas",
+        estado: "desbloqueado",
+        rotuloEstado: "Desbloqueado",
+      }
+    : {
+        id: "kit-padrao",
+        titulo: "Kit padrão",
+        subtitulo: "Caderneta + canetas",
+        imagemSrc: THUMB_KIT_PADRAO,
+        imagemAlt: "Kit padrão: caderneta kraft e estojo com duas canetas",
+        estado: encerrada ? "bloqueado" : "ativo",
+        rotuloEstado: encerrada
+          ? "Não alcançado"
+          : `${resumo.kitPadrao.cumpridos} de ${resumo.kitPadrao.total} passos`,
+        progresso: encerrada
+          ? null
+          : {
+              atual: resumo.kitPadrao.cumpridos,
+              total: resumo.kitPadrao.total,
+            },
+      };
+
+  let marcoCompleto: MarcoCampanhaItem;
+  let conectorFracao = 0;
+  let conectorTom: TomConectorTrilha = "padrao";
+
+  if (resumo.revisaoPosTrava) {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "confirmando",
+      tomConfirmacao: "warn",
+      rotuloEstado: "Em análise",
+    };
+    conectorFracao = 1;
+    conectorTom = "warn";
+  } else if (
+    completoTravado ||
+    (completoCumprido &&
+      resumo.esperaKitCompleto.estado !== "em_espera" &&
+      resumo.esperaKitCompleto.estado !== "em_revisao")
+  ) {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "desbloqueado",
+      rotuloEstado: "Desbloqueado",
+    };
+    conectorFracao = 1;
+    conectorTom = "ok";
+  } else if (encerrada) {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "bloqueado",
+      rotuloEstado: "Não alcançado",
+    };
+    conectorFracao = padraoDesbloqueado ? 0.5 : 0;
+    conectorTom = "neutro";
+  } else if (completoCumprido && resumo.esperaKitCompleto.estado === "em_espera") {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "confirmando",
+      tomConfirmacao: "info",
+      rotuloEstado: "Confirmando",
+    };
+    conectorFracao = 1;
+    conectorTom = "info";
+  } else if (completoCumprido && resumo.esperaKitCompleto.estado === "em_revisao") {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "confirmando",
+      tomConfirmacao: "warn",
+      rotuloEstado: "Em análise",
+    };
+    conectorFracao = 1;
+    conectorTom = "warn";
+  } else if (!padraoDesbloqueado) {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "bloqueado",
+      rotuloEstado: "Após Kit padrão",
+    };
+    conectorFracao = calcularFracao(
+      resumo.kitPadrao.cumpridos,
+      resumo.kitPadrao.total
+    ) * 0.45;
+  } else if (resumo.trilha === "mentor_sem_dupla") {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "bloqueado",
+      rotuloEstado: "Via coordenação",
+    };
+    conectorFracao = 0.4;
+    conectorTom = "neutro";
+  } else {
+    marcoCompleto = {
+      id: "kit-completo",
+      titulo: "Kit completo",
+      subtitulo: "+ Copo de bambu",
+      imagemSrc: THUMB_KIT_COMPLETO,
+      imagemAlt: "Kit completo: caderneta, estojo com canetas e copo de fibra de bambu",
+      estado: "ativo",
+      rotuloEstado: `${resumo.kitCompleto.cumpridos} de ${resumo.kitCompleto.total} passos`,
+      progresso: {
+        atual: resumo.kitCompleto.cumpridos,
+        total: resumo.kitCompleto.total,
+      },
+    };
+    conectorFracao = Math.max(
+      0.35,
+      calcularFracao(resumo.kitCompleto.cumpridos, resumo.kitCompleto.total)
+    );
+  }
+
+  return {
+    marcos: [marcoPadrao, marcoCompleto],
+    conectorFracao,
+    conectorTom,
+  };
 }
 
 export function CardCampanhaAdulto({
@@ -51,7 +238,6 @@ export function CardCampanhaAdulto({
   if (resumo.fase === "desligada") return null;
 
   const intervalo = formatarIntervaloJanela(resumo.janela.inicio, resumo.janela.fim);
-  const posterNivel = nivelPosterAdulto(resumo);
 
   if (resumo.fase === "inelegivel") {
     return (
@@ -59,18 +245,18 @@ export function CardCampanhaAdulto({
         data-campanha-card="adulto"
         data-campanha-fase="inelegivel"
         className={cn(
-          "flex h-full min-h-[172px] w-full flex-col justify-between gap-3 rounded-2xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-border)] sm:min-h-[180px] sm:p-4",
+          "flex h-full w-full flex-col justify-between gap-3 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
           className
         )}
       >
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
                 {resumo.tituloCampanha}
               </h3>
               <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
-                Acompanhamento
+                Participação
               </Badge>
             </div>
             <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
@@ -79,7 +265,7 @@ export function CardCampanhaAdulto({
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
             {resumo.motivoInelegivel ??
-              "Sua participação nesta edição segue pelo acompanhamento operacional."}
+              "Você acompanha esta edição como apoio da equipe, sem trilha individual de kits."}
           </p>
         </div>
 
@@ -99,12 +285,14 @@ export function CardCampanhaAdulto({
     );
   }
 
+  const { marcos, conectorFracao, conectorTom } = montarMarcosAdulto(resumo);
+
   if (resumo.fase === "encerrada") {
     const conquista =
       resumo.kitCompleto.completo || Boolean(resumo.kitCompletoTravadoEm)
-        ? "Kit completo garantido"
+        ? "Kit completo desbloqueado"
         : resumo.kitPadrao.completo || Boolean(resumo.kitPadraoTravadoEm)
-          ? "Kit padrão garantido"
+          ? "Kit padrão desbloqueado"
           : "Campanha encerrada";
 
     return (
@@ -112,99 +300,69 @@ export function CardCampanhaAdulto({
         data-campanha-card="adulto"
         data-campanha-fase="encerrada"
         className={cn(
-          "flex h-full min-h-[172px] w-full gap-4 rounded-2xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-border)] sm:min-h-[180px] sm:p-4",
+          "flex h-full w-full flex-col justify-between gap-2.5 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
           className
         )}
       >
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                  {resumo.tituloCampanha}
-                </h3>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    resumo.revisaoPosTrava
-                      ? "border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)]"
-                      : resumo.kitPadrao.completo || resumo.kitCompleto.completo
-                        ? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]"
-                        : "border-border bg-muted text-muted-foreground"
-                  )}
-                >
-                  {resumo.revisaoPosTrava ? "Em revisão operacional" : conquista}
-                </Badge>
-              </div>
-              <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-                {intervalo}
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  {textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto)}
-                </span>
-                <span>{resumoEntregaTexto(resumo)}</span>
-              </div>
-              <BarraProgressoCampanha
-                valor={resumo.pontos.total}
-                maximo={resumo.pontos.teto}
-                valorConsolidado={resumo.pontos.consolidados}
-                tom="ok"
-                altura="sm"
-                ariaLabel={textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto)}
-              />
-            </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
+              {resumo.tituloCampanha}
+            </h3>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
+              {intervalo}
+            </span>
           </div>
+          <CabecalhoPontosAdulto resumo={resumo} />
+        </div>
 
-          <div className="flex items-center">
-            <Link
-              href={resumo.hrefDetalhes}
+        <TrilhaMarcosCampanha
+          marcos={marcos}
+          tom="lime"
+          conectorFracao={conectorFracao}
+          conectorTom={conectorTom}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <Badge
+              variant="outline"
               className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                resumo.revisaoPosTrava
+                  ? "border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)]"
+                  : resumo.kitPadrao.completo ||
+                      Boolean(resumo.kitPadraoTravadoEm) ||
+                      resumo.kitCompleto.completo ||
+                      Boolean(resumo.kitCompletoTravadoEm)
+                    ? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]"
+                    : "border-border bg-muted text-muted-foreground"
               )}
             >
-              Ver resultado
-              <ArrowRight size={14} aria-hidden />
-            </Link>
+              {resumo.revisaoPosTrava ? "Em análise" : conquista}
+            </Badge>
+            <span className="text-muted-foreground">{resumoEntregaTexto(resumo)}</span>
           </div>
         </div>
 
-        <div className="hidden self-center sm:flex">
-          <PosterKit nivel={posterNivel} compacto />
+        <div className="flex items-center">
+          <Link
+            href={resumo.hrefDetalhes}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+            )}
+          >
+            Ver conquistas
+            <ArrowRight size={14} aria-hidden />
+          </Link>
         </div>
       </article>
     );
   }
 
-  // Fase ativa: requisitos binários do kit e trilha de pontos ficam sempre separados.
   const kitCompletoCumprido = resumo.kitCompleto.completo;
   const espera = resumo.esperaKitCompleto;
   const mostrarEspera = kitCompletoCumprido && !resumo.revisaoPosTrava;
-
-  let seloTexto = ROTULO_TRILHA[resumo.trilha];
-  let seloClasse = "border-border bg-muted text-muted-foreground";
-  if (resumo.revisaoPosTrava) {
-    seloTexto = "Em revisão operacional";
-    seloClasse = "border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)]";
-  } else if (kitCompletoCumprido) {
-    if (espera.estado === "em_revisao") {
-      seloTexto = "Em revisão";
-      seloClasse = "border-border bg-muted text-muted-foreground";
-    } else if (espera.estado === "em_espera") {
-      seloTexto = "Em confirmação";
-      seloClasse = "border-[var(--info-border)] bg-[var(--info-bg)] text-[var(--info-text)]";
-    } else {
-      seloTexto = "Kit completo garantido";
-      seloClasse = "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]";
-    }
-  } else if (resumo.kitPadrao.completo) {
-    seloTexto = "Kit padrão garantido";
-    seloClasse = "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]";
-  }
 
   const acaoPrimaria = resumo.revisaoPosTrava
     ? null
@@ -222,142 +380,128 @@ export function CardCampanhaAdulto({
       data-campanha-card="adulto"
       data-campanha-fase="ativa"
       className={cn(
-        "flex h-full min-h-[172px] w-full gap-4 rounded-2xl border border-border/70 bg-card p-3.5 shadow-[var(--shadow-border)] sm:min-h-[180px] sm:p-4",
+        "flex h-full w-full flex-col justify-between gap-2.5 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
         className
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                {resumo.tituloCampanha}
-              </h3>
-              <Badge variant="outline" className={seloClasse}>
-                {seloTexto}
-              </Badge>
-            </div>
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
+              {resumo.tituloCampanha}
+            </h3>
             <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
               {intervalo}
             </span>
           </div>
+          <CabecalhoPontosAdulto resumo={resumo} />
+        </div>
 
-          {resumo.revisaoPosTrava ? (
-            <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
-              <WarningCircle
-                size={15}
-                aria-hidden
-                className="mt-0.5 shrink-0 text-[var(--warn-text)]"
-              />
-              <span>
-                Pontos e data da conquista preservados. {ROTULO_ENTREGA[resumo.entrega.status]} até ajuste pela coordenação.
-              </span>
-            </p>
-          ) : !kitCompletoCumprido ? (
-            // FR-033: antes de todos os requisitos do kit completo, exibe apenas o que falta.
-            <div className="space-y-0.5 text-xs">
-              <p className="font-medium text-foreground">
-                {!resumo.kitPadrao.completo
-                  ? `Kit padrão: ${resumo.kitPadrao.cumpridos} de ${resumo.kitPadrao.total} requisitos`
-                  : `Kit completo: ${resumo.kitCompleto.cumpridos} de ${resumo.kitCompleto.total} requisitos`}
-                {(!resumo.kitPadrao.completo
-                  ? resumo.kitPadrao.proximoPasso
-                  : resumo.kitCompleto.proximoPasso) && (
-                  <span className="font-normal text-muted-foreground">
-                    {" · "}Falta:{" "}
-                    {!resumo.kitPadrao.completo
-                      ? resumo.kitPadrao.proximoPasso
-                      : resumo.kitCompleto.proximoPasso}
+        <TrilhaMarcosCampanha
+          marcos={marcos}
+          tom="lime"
+          conectorFracao={conectorFracao}
+          conectorTom={conectorTom}
+        />
+
+        {resumo.revisaoPosTrava ? (
+          <p className="flex items-start gap-1.5 text-xs leading-snug text-muted-foreground">
+            <WarningCircle
+              size={14}
+              aria-hidden
+              className="mt-0.5 shrink-0 text-[var(--warn-text)]"
+            />
+            <span>
+              Sua conquista está salva. O envio aguarda revisão da coordenação.
+            </span>
+          </p>
+        ) : !kitCompletoCumprido ? (
+          // FR-033: antes de todos os requisitos do kit completo, exibe apenas o que falta.
+          <div className="space-y-0.5 text-xs leading-snug">
+            {!resumo.kitPadrao.completo ? (
+              <p className="text-foreground">
+                <span className="font-medium">
+                  Kit padrão: {resumo.kitPadrao.cumpridos} de {resumo.kitPadrao.total} passos
+                </span>
+                {resumo.kitPadrao.proximoPasso && (
+                  <span className="text-muted-foreground">
+                    {" · "}Falta: {resumo.kitPadrao.proximoPasso}
                   </span>
                 )}
               </p>
-              {resumo.passosAbsorvidos && resumo.passosAbsorvidos.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Inclui: {resumo.passosAbsorvidos.join(", ")}
-                </p>
-              )}
-            </div>
-          ) : mostrarEspera && espera.estado === "em_espera" ? (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--info-text)]">
-              <Clock size={14} aria-hidden className="shrink-0" />
-              <span>{espera.copy}</span>
-            </p>
-          ) : mostrarEspera && espera.estado === "em_revisao" ? (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Info size={14} aria-hidden className="shrink-0" />
-              <span>{espera.copy ?? COPY_KIT_EM_REVISAO}</span>
-            </p>
-          ) : (
-            <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ok-text)]">
-              <CheckCircle size={14} weight="fill" aria-hidden className="shrink-0" />
-              <span>{resumoEntregaTexto(resumo)}</span>
-            </p>
-          )}
-
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-              <span className="font-medium text-foreground">
-                {textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto)}
-              </span>
-              {resumo.pontos.aConsolidar > 0 ? (
-                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                  +{resumo.pontos.aConsolidar} {textoEstadoConsolidacao("a_consolidar")}
+            ) : resumo.trilha === "mentor_sem_dupla" ? (
+              <p className="text-muted-foreground">
+                Kit padrão desbloqueado. O kit completo depende de liberação pela coordenação.
+              </p>
+            ) : (
+              <p className="text-foreground">
+                <span className="font-medium">
+                  Kit completo: {resumo.kitCompleto.cumpridos} de {resumo.kitCompleto.total} passos
                 </span>
-              ) : (
-                <span className="text-[11px] text-muted-foreground">
-                  {COPY_PONTOS.comoCalculamos}
-                </span>
-              )}
-            </div>
-            <BarraProgressoCampanha
-              valor={resumo.pontos.total}
-              maximo={resumo.pontos.teto}
-              valorConsolidado={resumo.pontos.consolidados}
-              tom={kitCompletoCumprido ? "ok" : "lime"}
-              altura="sm"
-              ariaLabel={textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto)}
-            />
+                {resumo.kitCompleto.proximoPasso && (
+                  <span className="text-muted-foreground">
+                    {" · "}Falta: {resumo.kitCompleto.proximoPasso}
+                  </span>
+                )}
+              </p>
+            )}
+            {resumo.passosAbsorvidos && resumo.passosAbsorvidos.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Inclui: {resumo.passosAbsorvidos.join(", ")}
+              </p>
+            )}
           </div>
-        </div>
+        ) : mostrarEspera && espera.estado === "em_espera" ? (
+          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--info-text)]">
+            <Clock size={14} aria-hidden className="shrink-0" />
+            <span>{espera.copy}</span>
+          </p>
+        ) : mostrarEspera && espera.estado === "em_revisao" ? (
+          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--warn-text)]">
+            <Info size={14} aria-hidden className="shrink-0" />
+            <span>{espera.copy ?? COPY_KIT_EM_REVISAO}</span>
+          </p>
+        ) : (
+          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ok-text)]">
+            <CheckCircle size={14} weight="fill" aria-hidden className="shrink-0" />
+            <span>{resumoEntregaTexto(resumo)}</span>
+          </p>
+        )}
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          {acaoPrimaria && (
-            <Link
-              href={acaoPrimaria.href}
-              className={cn(
-                buttonVariants({ variant: "default", size: "sm" }),
-                "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-              )}
-            >
-              {acaoPrimaria.rotulo}
-              <ArrowRight size={14} aria-hidden />
-            </Link>
-          )}
-          {acaoSecundariaExtra && (
-            <Link
-              href={acaoSecundariaExtra.href}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-              )}
-            >
-              {acaoSecundariaExtra.rotulo}
-            </Link>
-          )}
+      <div className="flex flex-wrap items-center gap-2">
+        {acaoPrimaria && (
           <Link
-            href={resumo.hrefDetalhes}
+            href={acaoPrimaria.href}
             className={cn(
-              buttonVariants({ variant: acaoPrimaria ? "ghost" : "outline", size: "sm" }),
+              buttonVariants({ variant: "default", size: "sm" }),
               "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
             )}
           >
-            Ver detalhes
+            {acaoPrimaria.rotulo}
+            <ArrowRight size={14} aria-hidden />
           </Link>
-        </div>
-      </div>
-
-      <div className="hidden self-center sm:flex">
-        <PosterKit nivel={posterNivel} compacto />
+        )}
+        {acaoSecundariaExtra && (
+          <Link
+            href={acaoSecundariaExtra.href}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+            )}
+          >
+            {acaoSecundariaExtra.rotulo}
+          </Link>
+        )}
+        <Link
+          href={resumo.hrefDetalhes}
+          className={cn(
+            buttonVariants({ variant: acaoPrimaria ? "ghost" : "outline", size: "sm" }),
+            "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+          )}
+        >
+          Explorar kit em 3D
+        </Link>
       </div>
     </article>
   );

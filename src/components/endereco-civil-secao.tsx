@@ -1,19 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import { EnderecoCivilFields } from "@/components/endereco-civil-fields";
 import { BotaoLapis } from "@/app/(app)/perfil/perfil-form";
 import {
@@ -40,6 +31,7 @@ export function EnderecoCivilSecao({
   precisaConfirmar?: boolean;
   id?: string;
 }) {
+  const formId = useId();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -86,7 +78,7 @@ export function EnderecoCivilSecao({
   return (
     <section
       id={id}
-      className="scroll-mt-20 rounded-xl bg-card p-6 shadow-[var(--shadow-border)]"
+      className="scroll-mt-20 border-t border-border pt-6"
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -114,46 +106,51 @@ export function EnderecoCivilSecao({
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {modo === "jovem"
-              ? "Seu endereço pessoal, usado pela coordenação. Não aparece para colegas e não altera os dados do responsável."
+              ? "Seu endereço pessoal, usado pela coordenação. Não aparece para colegas."
               : "Seu endereço civil, usado pela coordenação e pelo programa. Não aparece no seu perfil público."}
           </p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger
-            render={
-              <BotaoLapis
-                label={
-                  modo === "jovem" ? "Editar seu endereço" : "Editar endereço"
-                }
-                className="-mr-1.5 -my-1.5"
-              />
-            }
-          />
-          <DialogContent size="xl">
-            <DialogHeader>
-              <DialogTitle>
-                {modo === "jovem" ? "Seu endereço" : "Endereço"}
-              </DialogTitle>
-              <DialogDescription>
-                Preencha o endereço brasileiro ou marque a opção de exterior.
-                Esses dados não aparecem no perfil público.
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={salvar} className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <EnderecoCivilFields defaults={endereco} />
-              </div>
-              <DialogFooter sticky>
-                <DialogClose render={<Button type="button" variant="outline" />}>
-                  Cancelar
-                </DialogClose>
-                <Button type="submit" disabled={salvando}>
-                  {salvando ? "Salvando…" : "Salvar endereço"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <FormSurface
+          open={open}
+          onOpenChange={setOpen}
+          size="xl"
+          trigger={
+            <BotaoLapis
+              label={
+                modo === "jovem" ? "Editar seu endereço" : "Editar endereço"
+              }
+              className="-mr-1.5 -my-1.5"
+            />
+          }
+          titulo={modo === "jovem" ? "Seu endereço" : "Endereço"}
+          descricao="Preencha o endereço brasileiro ou marque a opção de exterior. Esses dados não aparecem no perfil público."
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+                className="h-10 w-full text-muted-foreground hover:text-foreground sm:h-9 sm:w-auto"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                form={formId}
+                disabled={salvando}
+                className="h-11 w-full rounded-xl px-4 font-semibold sm:h-9 sm:w-auto sm:rounded-lg"
+              >
+                {salvando ? "Salvando…" : "Salvar endereço"}
+              </Button>
+            </>
+          }
+        >
+          <form id={formId} onSubmit={salvar} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <EnderecoCivilFields defaults={endereco} />
+            </div>
+          </form>
+        </FormSurface>
       </div>
 
       <dl className="mt-4 space-y-4">
@@ -170,7 +167,7 @@ export function EnderecoCivilSecao({
       </dl>
 
       {precisaConfirmar && (
-        <div className="mt-5 flex flex-col gap-3 rounded-lg border border-border bg-muted/30 px-3.5 py-3 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">Confirme seus dados</p>
             <p className="mt-0.5 text-xs text-muted-foreground">

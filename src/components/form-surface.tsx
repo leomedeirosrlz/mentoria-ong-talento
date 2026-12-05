@@ -94,8 +94,12 @@ export function FormSurface({
         // pb-0: o respiro do pé mora no próprio rodapé; sem isso o p-4
         // do sheet deixava uma faixa de 16px onde o conteúdo rolava à
         // mostra por baixo do "Aplicar".
-        className="h-auto max-h-[85dvh] p-4 pb-0"
+        className="h-auto max-h-[85dvh] bg-popover p-4 pb-0 text-popover-foreground"
       >
+        <div
+          aria-hidden
+          className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-border"
+        />
         <div className="pr-8">
           <SheetTitle>{titulo}</SheetTitle>
           {descricao ? (
@@ -111,7 +115,7 @@ export function FormSurface({
           // mesma gramática do combinar-plano: faixa colada no pé do
           // scrollport sangrando o p-4 do SheetContent, com respiro pro
           // indicador do iPhone
-          <div className="sticky bottom-0 -mx-4 mt-4 flex flex-col-reverse gap-2 border-t bg-sidebar p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">
+          <div className="sticky bottom-0 -mx-4 mt-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-popover px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end">
             {footer}
           </div>
         ) : null}

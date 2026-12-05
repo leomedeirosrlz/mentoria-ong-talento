@@ -160,6 +160,9 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
+const MODAL_SEL = '[data-slot="dialog-content"], [data-slot="sheet-content"]';
+const MODAL_ROOT_SEL = '[data-slot="dialog"], [data-slot="sheet"]';
+
 describe("CadastroDinamicoModal (Spec 035 F6)", () => {
   it("modo lacunas parciais renderiza apenas o grupo faltante, nunca RG/CPF/responsável, e salva endereço + confirma", async () => {
     const onOpenChange = vi.fn();
@@ -181,13 +184,21 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     expect(dialog).not.toBeNull();
     expect(dialog.textContent).toContain("Complete seu endereço");
     expect(dialog.textContent).toContain(
       "Dados já preenchidos pela coordenação (conferir)"
     );
     expect(dialog.textContent).not.toContain("—");
+
+    // Usa FormSurface: botão principal no footer se associa ao <form> via form={id}
+    const form = dialog.querySelector("form") as HTMLFormElement;
+    expect(form.id).toBeTruthy();
+    const submitBtn = dialog.querySelector(
+      `button[type="submit"][form="${form.id}"]`
+    ) as HTMLButtonElement | null;
+    expect(submitBtn).not.toBeNull();
 
     // Só endereço está aberto: WhatsApp e Bio não entram como inputs editáveis
     expect(dialog.querySelector('input[name="end_cep"]')).not.toBeNull();
@@ -215,8 +226,8 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
       digitar(dialog.querySelector('input[name="end_uf"]') as HTMLInputElement, "SP");
     });
 
-    const form = dialog.querySelector("form") as HTMLFormElement;
-    act(() => submeter(form));
+    const formEl = dialog.querySelector("form") as HTMLFormElement;
+    act(() => submeter(formEl));
     await assentar();
 
     expect(salvarMeuEnderecoCivilMock).toHaveBeenCalledTimes(1);
@@ -252,10 +263,10 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     expect(dialog.textContent).toContain("Confira seu cadastro");
-    expect(dialog.textContent).toContain("250 Bloor St W M8X 0B2 - Toronto, Canadá");
-    expect(dialog.textContent).toContain("Exterior (sem CEP BR)");
+    expect(dialog.textContent).toContain("Toronto, Canadá");
+    expect(dialog.textContent).toContain("Exterior");
     expect(dialog.textContent).toContain("Está tudo certo, confirmar");
     expect(dialog.querySelector('input[name="cdm_whatsapp"]')).toBeNull();
 
@@ -312,7 +323,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     const inputWa = dialog.querySelector('input[name="cdm_whatsapp"]') as HTMLInputElement;
     act(() => digitar(inputWa, "11988887777"));
 
@@ -357,7 +368,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     expect(dialog.querySelector('a[href="/jovem/perfil"]')).not.toBeNull();
     act(() => {
       digitar(
@@ -413,7 +424,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     act(() => submeter(dialog.querySelector("form") as HTMLFormElement));
     await assentar();
 
@@ -455,7 +466,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     // Preenche apenas WhatsApp e deixa Bio vazia
     act(() => {
       digitar(
@@ -501,7 +512,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     act(() => {
       digitar(
         dialog.querySelector('input[name="cdm_whatsapp"]') as HTMLInputElement,
@@ -549,7 +560,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     act(() => {
       digitar(
         dialog.querySelector('textarea[name="cdm_objetivos"]') as HTMLTextAreaElement,
@@ -599,7 +610,7 @@ describe("CadastroDinamicoModal (Spec 035 F6)", () => {
     );
     desmontarAtual = m.desmontar;
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]') as HTMLElement;
+    const dialog = document.body.querySelector(MODAL_SEL) as HTMLElement;
     act(() => submeter(dialog.querySelector("form") as HTMLFormElement));
     await assentar();
 
@@ -636,7 +647,7 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     desmontarAtual = m.desmontar;
 
     // Modal começa fechado
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(document.body.querySelector(MODAL_SEL)).toBeNull();
 
     const btnCard = m.alvo.querySelector(
       'button[aria-label="Complete seu endereço: Preencher agora"]'
@@ -644,7 +655,7 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     expect(btnCard).not.toBeNull();
     act(() => clicar(btnCard!));
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]');
+    const dialog = document.body.querySelector(MODAL_SEL);
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain("Complete seu endereço");
     expect(dialog?.querySelector('input[name="end_cep"]')).not.toBeNull();
@@ -674,8 +685,8 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     );
     desmontarAtual = m.desmontar;
 
-    expect(document.body.querySelector('[data-slot="dialog"]')).toBeNull();
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(document.body.querySelector(MODAL_ROOT_SEL)).toBeNull();
+    expect(document.body.querySelector(MODAL_SEL)).toBeNull();
     expect(m.alvo.textContent).toContain("Assine o termo de adesão");
   });
 
@@ -742,7 +753,7 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     expect(btnCard).not.toBeNull();
     act(() => clicar(btnCard!));
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]');
+    const dialog = document.body.querySelector(MODAL_SEL);
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain("Complete seu endereço");
     expect(dialog?.querySelector('input[name="end_cep"]')).not.toBeNull();
@@ -775,10 +786,10 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
 
     expect(m.alvo.textContent).toContain("Banner da campanha");
     expect(
-      m.alvo.querySelector('button[aria-label*="Conte quando você pode"]')
+      m.alvo.querySelector('button[aria-label*="Informe seus horários"]')
     ).toBeNull();
-    expect(document.body.querySelector('[data-slot="dialog"]')).toBeNull();
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(document.body.querySelector(MODAL_ROOT_SEL)).toBeNull();
+    expect(document.body.querySelector(MODAL_SEL)).toBeNull();
   });
 
   it("P2#1: HomeDestaques em coordenação preserva disponibilidade no modal mesmo com campanhaMeta ativa", () => {
@@ -811,7 +822,7 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     expect(btnCard).not.toBeNull();
     act(() => clicar(btnCard!));
 
-    const dialog = document.body.querySelector('[data-slot="dialog-content"]');
+    const dialog = document.body.querySelector(MODAL_SEL);
     expect(dialog).not.toBeNull();
     expect(dialog?.querySelector('input[name="end_cep"]')).not.toBeNull();
     expect(dialog?.querySelector('input[name="disponibilidade"]')).not.toBeNull();
@@ -845,7 +856,68 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     );
     desmontarAtual = m.desmontar;
 
-    expect(document.body.querySelector('[data-slot="dialog"]')).toBeNull();
-    expect(document.body.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(document.body.querySelector(MODAL_ROOT_SEL)).toBeNull();
+    expect(document.body.querySelector(MODAL_SEL)).toBeNull();
+  });
+
+  it("FormSurface no mobile abre Sheet com handle e botão Fechar oculto; no desktop abre Dialog", () => {
+    const resumo: ResumoCadastroDinamico = {
+      modo: "adulto",
+      lacunas: [],
+      precisaConfirmar: true,
+      gruposParaConferir: ["whatsapp"],
+    };
+
+    // Mobile (default matchMedia = false -> Sheet)
+    const mMob = montar(
+      <CadastroDinamicoModal
+        open
+        onOpenChange={vi.fn()}
+        resumo={resumo}
+        dadosIniciais={dadosAdulto()}
+        perfilHref="/perfil"
+      />
+    );
+    desmontarAtual = mMob.desmontar;
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]') as HTMLElement;
+    expect(sheet).not.toBeNull();
+    expect(sheet.querySelector(".w-9.rounded-full.bg-border")).not.toBeNull();
+    const btnFecharMob = [...sheet.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Fechar"
+    );
+    expect(btnFecharMob?.className).toContain("hidden");
+    expect(btnFecharMob?.className).toContain("sm:inline-flex");
+    mMob.desmontar();
+    desmontarAtual = null;
+
+    // Desktop (matchMedia = true -> Dialog)
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("min-width: 768px"),
+      media: q,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      const mDesk = montar(
+        <CadastroDinamicoModal
+          open
+          onOpenChange={vi.fn()}
+          resumo={resumo}
+          dadosIniciais={dadosAdulto()}
+          perfilHref="/perfil"
+        />
+      );
+      desmontarAtual = mDesk.desmontar;
+      expect(
+        document.body.querySelector('[data-slot="dialog-content"]')
+      ).not.toBeNull();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 });

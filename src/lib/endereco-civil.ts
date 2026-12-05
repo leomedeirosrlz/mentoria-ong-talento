@@ -22,8 +22,7 @@ export function enderecoCivilCompleto(e: Endereco | null | undefined): boolean {
   if (!e) return false;
   if (e.sem_cep_br === true) {
     return (
-      !!e.logradouro?.trim() &&
-      e.logradouro.trim().length <= 200 &&
+      dentro(e.logradouro?.trim() || null, 200) &&
       !!e.cidade?.trim() &&
       e.cidade.trim().length <= 120 &&
       !e.uf?.trim() &&
@@ -49,9 +48,9 @@ export function enderecoCivilCompleto(e: Endereco | null | undefined): boolean {
   );
 }
 
-/** Parser fechado do formulário de endereço. No exterior preserva a caixa
- *  original de rua/cidade/complemento: códigos postais e endereços como
- *  "250 Bloor St W" perdem sentido quando passam por nome próprio. */
+/** Parser fechado do formulário de endereço. No exterior o contrato novo
+ *  coleta apenas cidade/país: logradouro, número, complemento e bairro são
+ *  sempre descartados na escrita para não reter dado desnecessário. */
 export function parseEnderecoCivilForm(
   formData: FormData,
   opts: { prefix?: string } = {}
@@ -63,20 +62,17 @@ export function parseEnderecoCivilForm(
 
   if (semCepBr) {
     const endereco: Endereco = {
-      logradouro: ouNull(limpo(campo(formData, prefix, "logradouro"))),
-      numero: ouNull(limpo(campo(formData, prefix, "numero"))),
-      complemento: ouNull(limpo(campo(formData, prefix, "complemento"))),
-      bairro: ouNull(limpo(campo(formData, prefix, "bairro"))),
+      logradouro: null,
+      numero: null,
+      complemento: null,
+      bairro: null,
       cidade: ouNull(limpo(campo(formData, prefix, "cidade"))),
       uf: null,
       cep: null,
       sem_cep_br: true,
     };
-    if (!endereco.logradouro || !endereco.cidade) {
-      return { error: "Endereço no exterior incompleto: informe endereço e cidade/país." };
-    }
-    if (!enderecoCivilCompleto(endereco)) {
-      return { error: "Endereço no exterior incompleto: informe endereço e cidade/país." };
+    if (!endereco.cidade || !enderecoCivilCompleto(endereco)) {
+      return { error: "Endereço no exterior incompleto: informe cidade e país." };
     }
     return endereco;
   }
@@ -120,7 +116,7 @@ export function formatarEnderecoResumo(e: Endereco | null | undefined): string |
     .filter((v) => v?.trim())
     .join(" ");
   if (e.sem_cep_br === true) {
-    return [linha, e.bairro, e.cidade].filter(Boolean).join(" - ") || null;
+    return e.cidade?.trim() || null;
   }
   const cep = (e.cep ?? "").replace(/(\d{5})(\d{3})/, "$1-$2");
   return [linha, e.bairro, e.cidade, e.uf, cep ? `CEP ${cep}` : null]

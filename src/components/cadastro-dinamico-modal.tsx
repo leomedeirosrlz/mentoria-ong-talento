@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Camera, CaretDown, CheckCircle, PencilSimple } from "@phosphor-icons/react";
 import { Avatar, type PapelVisual } from "@/components/avatar";
 import {
@@ -16,18 +16,10 @@ import {
   SENTINEL_VAZIO,
 } from "@/components/campos-pessoais";
 import { EnderecoCivilFields } from "@/components/endereco-civil-fields";
+import { FormSurface } from "@/components/form-surface";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CheckboxLinha } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -215,6 +207,7 @@ export function CadastroDinamicoModal({
   dadosIniciais,
   perfilHref,
 }: CadastroDinamicoModalProps) {
+  const formId = useId();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -802,12 +795,12 @@ export function CadastroDinamicoModal({
 
   function renderListaConferencia(grupos: LacunaCadastroId[]) {
     return (
-      <dl className="divide-y divide-border/60">
+      <dl className="divide-y divide-border/60 border-y border-border/60">
         {grupos.map((id) => {
           const editando = gruposEditando.includes(id);
           const rotulo = rotuloGrupo(id, resumo.modo);
           return (
-            <div key={id} className="py-3 first:pt-0 last:pb-0">
+            <div key={id} className="py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-1">
                   <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
@@ -831,7 +824,7 @@ export function CadastroDinamicoModal({
                 </Button>
               </div>
               {editando && (
-                <div className="mt-3 rounded-lg border border-border/80 bg-card p-3.5">
+                <div className="mt-3 border-l-2 border-border py-1 pl-3.5">
                   {renderEditorGrupo(id)}
                 </div>
               )}
@@ -849,98 +842,98 @@ export function CadastroDinamicoModal({
     Boolean(fotoPath)
   );
 
+  const descricaoModal = modoConferencia
+    ? "A coordenação pré-preencheu seus dados. Confirme se está tudo certo ou ajuste o que precisar."
+    : resumo.modo === "jovem"
+      ? "Preencha apenas o que falta no seu cadastro. O que já está preenchido continua salvo."
+      : "Preencha apenas os itens pendentes. Seus dados já salvos não serão alterados.";
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>{tituloModal(resumo)}</DialogTitle>
-          <DialogDescription>
-            {modoConferencia
-              ? "A coordenação pré-preencheu seus dados. Confirme se está tudo certo ou ajuste o que precisar."
-              : resumo.modo === "jovem"
-                ? "Preencha apenas o que falta no seu cadastro. O que já está preenchido continua salvo."
-                : "Preencha apenas os itens pendentes. Seus dados já salvos não serão alterados."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={onSubmit} className="space-y-5">
-          {erro && (
-            <div
-              role="alert"
-              className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
-            >
-              {erro}
-            </div>
-          )}
-
-          {modoConferencia ? (
-            <div className="rounded-xl border border-border/80 bg-muted/20 p-4">
-              {renderListaConferencia(resumo.gruposParaConferir)}
-            </div>
-          ) : (
-            <>
-              <div className="space-y-5">
-                {resumo.lacunas.map((lacuna) => (
-                  <section
-                    key={lacuna.id}
-                    aria-label={rotuloGrupo(lacuna.id, resumo.modo)}
-                    className="space-y-3"
-                  >
-                    <SecaoFicha>
-                      {rotuloGrupo(lacuna.id, resumo.modo)}
-                    </SecaoFicha>
-                    {renderEditorGrupo(lacuna.id)}
-                  </section>
-                ))}
-              </div>
-
-              {resumo.precisaConfirmar && resumo.gruposParaConferir.length > 0 && (
-                <details className="group rounded-xl border border-border/80 bg-muted/20 p-3.5">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground">
-                    <span>
-                      Dados já preenchidos pela coordenação (conferir)
-                    </span>
-                    <CaretDown
-                      size={16}
-                      aria-hidden
-                      className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
-                    />
-                  </summary>
-                  <div className="mt-3 border-t border-border/60 pt-3">
-                    {renderListaConferencia(resumo.gruposParaConferir)}
-                  </div>
-                </details>
-              )}
-            </>
-          )}
-
-          <DialogFooter
-            sticky
-            className="sm:items-center sm:justify-between"
+    <FormSurface
+      open={open}
+      onOpenChange={onOpenChange}
+      size="xl"
+      titulo={tituloModal(resumo)}
+      descricao={descricaoModal}
+      footer={
+        <>
+          <Link
+            href={perfilHref}
+            className="mx-auto inline-flex min-h-10 items-center text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground sm:mx-0 sm:mr-auto sm:min-h-8"
           >
-            <Link
-              href={perfilHref}
-              className="inline-flex min-h-11 items-center text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground sm:min-h-8"
-            >
-              Abrir perfil completo
-            </Link>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <DialogClose render={<Button type="button" variant="outline" />}>
-                Fechar
-              </DialogClose>
-              <Button
-                type="submit"
-                disabled={salvando || uploadingFoto}
-              >
-                {modoConferencia && gruposEditando.length === 0 && (
-                  <CheckCircle size={16} aria-hidden />
-                )}
-                {salvando ? "Salvando…" : textoBotaoPrincipal}
-              </Button>
+            Abrir perfil completo
+          </Link>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onOpenChange(false)}
+            className="hidden sm:inline-flex"
+          >
+            Fechar
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={salvando || uploadingFoto}
+            className="h-11 w-full rounded-xl px-4 font-semibold sm:h-9 sm:w-auto sm:rounded-lg"
+          >
+            {modoConferencia && gruposEditando.length === 0 && (
+              <CheckCircle size={16} aria-hidden />
+            )}
+            {salvando ? "Salvando…" : textoBotaoPrincipal}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={onSubmit} className="space-y-5">
+        {erro && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
+          >
+            {erro}
+          </div>
+        )}
+
+        {modoConferencia ? (
+          renderListaConferencia(resumo.gruposParaConferir)
+        ) : (
+          <>
+            <div className="space-y-5">
+              {resumo.lacunas.map((lacuna) => (
+                <section
+                  key={lacuna.id}
+                  aria-label={rotuloGrupo(lacuna.id, resumo.modo)}
+                  className="space-y-3"
+                >
+                  <SecaoFicha>
+                    {rotuloGrupo(lacuna.id, resumo.modo)}
+                  </SecaoFicha>
+                  {renderEditorGrupo(lacuna.id)}
+                </section>
+              ))}
             </div>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+
+            {resumo.precisaConfirmar && resumo.gruposParaConferir.length > 0 && (
+              <details className="group border-t border-border/60 pt-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground">
+                  <span>
+                    Dados já preenchidos pela coordenação (conferir)
+                  </span>
+                  <CaretDown
+                    size={16}
+                    aria-hidden
+                    className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
+                  />
+                </summary>
+                <div className="mt-3">
+                  {renderListaConferencia(resumo.gruposParaConferir)}
+                </div>
+              </details>
+            )}
+          </>
+        )}
+      </form>
+    </FormSurface>
   );
 }

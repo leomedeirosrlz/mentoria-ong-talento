@@ -17,9 +17,17 @@
 1. Estoque físico fixo em **40 kits**, sem compra complementar automática.
 2. Regularização tem **efeito operacional imediato**; **kit completo obtido por regularização** só trava após **72h sem contestação** da coordenação.
 3. A meta de “duplas em dia” só conta dupla com **pelo menos 1 encontro registrado depois do D0**.
-4. Jovem participa como premiado; default é **mesmo kit físico** quando a logística permitir, com trilha de **70 pontos quando há encontro avaliável e 60 quando não há**.
+4. Jovem participa como premiado, com trilha de **70 pontos quando há encontro avaliável e 60 quando não há**; pela emenda D2 de 04/12/2026, o jovem converge para **kit padrão** e **kit completo**, sem nível físico paralelo.
 5. Pontos são **somente gamificação** na v1; não destravam kit, prioridade material, cor ou benefício adicional.
 6. Banners existentes viram cards adaptados; a campanha não é uma faixa nova empilhada.
+
+## Emenda de 04/12/2026 — D2, copy e endereço da plataforma
+
+1. **D2 — jovem com 2 kits:** não existe nível físico nem estoque `jovem`. O kit padrão do jovem exige onboarding concluído, disponibilidade preenchida e documento próprio assinado; autorização do responsável, quando aplicável e pendente, bloqueia a liberação física sem pontuar nem bloquear a trilha. O kit completo usa a regra 16/12 sobre conjuntos de números da dupla: `R` são encontros com fato real e `A` são regularizações vivas; o jovem completa quando `|R| + min(|A \ R|, 12) >= 16`. Assim, 12 regularizados + 4 reais completam; 13 regularizados + 3 reais ficam incompletos. Em rematch, `R` e `A` são uniões de números, nunca soma de cardinalidades.
+2. **FR-026:** o vocabulário aprovado da prévia diária é **“em confirmação”**; “a consolidar” fica aposentado na interface.
+3. **FR-033:** o kit em espera usa **“Passos concluídos · confirmação em [data]”** e contestação pendente usa **“Em análise pela coordenação”**.
+4. **Contadores de encontros:** os rótulos de interface são **“Realizados com registro”**, **“Por plano”** e **“Regularizados”**.
+5. **Endereço:** a campanha não coleta endereço em formulário próprio nem o copia para a entrega. Quando houver envio, a interface aponta para o endereço já cadastrado no perfil (`/perfil#endereco` ou `/jovem/perfil#endereco`) e nunca exibe o endereço na superfície da campanha.
 
 ## Fatos de domínio obrigatórios
 
@@ -33,7 +41,7 @@
 
 - Ranking, streak, comparação entre pessoas ou turmas, cadeados e punição visual.
 - Economia permanente de pontos, loja, resgate ou escolha de variante por pontuação.
-- Endereço, envio postal ou logística automatizada de entrega.
+- Coleta de endereço no fluxo da campanha, envio postal ou logística automatizada de entrega.
 - Compra automática de estoque ou promessa de quantidade ilimitada.
 - Alterar a régua operacional de encontros criando registros falsos.
 - Quitação de instrumentos por regularização.
@@ -93,7 +101,7 @@
 - **Por que P2:** a campanha funciona para participantes antes do painel, mas entrega física e justiça operacional dependem desta história antes do go-live.
 - **Teste independente:** conta de coordenação lista participantes, registra entrega, contesta regularização e concede exceção; papéis negados são testados.
 - **Cenários:**
-  1. **Dado** uma conquista travada **quando** a coordenação registra entrega **então** o status e a data ficam auditáveis sem coletar endereço.
+  1. **Dado** uma conquista travada **quando** a coordenação registra entrega **então** o status e a data ficam auditáveis sem copiar nem exibir endereço; o envio usa o endereço já cadastrado no perfil da pessoa.
   2. **Dado** uma regularização em janela de revisão **quando** a coordenação contesta com motivo **então** a trava do kit não ocorre, a revisão fica pendente e autor+motivo ficam auditados; procedente vira anulação auditada com desfecho `procedente`, improcedente vira desfecho `rejeitada` e a trava segue a âncora original.
   3. **Dado** um mentor sem dupla ativa **quando** a coordenação concede exceção **então** o kit completo é registrado como exceção com motivo curto e autor.
   4. **Dado** um participante comum **quando** tenta ler dados de outra pessoa ou registrar entrega **então** o banco nega a operação.
@@ -142,28 +150,28 @@
 - **FR-016:** a regularização DEVE ter efeito operacional imediato, mas kit completo obtido por ela só pode travar após 72h sem contestação.
 - **FR-017:** a meta “duplas em dia” DEVE contar apenas dupla com pelo menos 1 encontro registrado depois do D0.
 - **FR-018:** regularização NÃO DEVE quitar instrumentos; instrumentos devidos voltam como passos futuros próprios.
-- **FR-019:** a trilha do jovem DEVE usar apenas ações sob controle do próprio jovem e nunca depender de autorização do responsável.
+- **FR-019:** a trilha de pontos do jovem DEVE usar apenas ações sob controle do próprio jovem; autorização do responsável não pontua nem bloqueia progresso, mas, quando aplicável e pendente, bloqueia a liberação física dos kits.
 - **FR-020:** a avaliação do jovem DEVE pontuar envio, nunca nota/conteúdo; se não houver encontro avaliável, o item sai do denominador.
 - **FR-021:** `/campanha` e `/jovem/campanha` DEVEM ser as rotas canônicas da mecânica completa, checklist, pontos, entrega e visual dos kits.
 - **FR-022:** homes NÃO DEVEM carregar WebGL, GLB, three.js ou assets 3D da campanha.
 - **FR-023:** o viewer 3D DEVE ser isolado, lazy, render on demand, com dispose completo e fallback estático de paridade informacional.
 - **FR-024:** a campanha DEVE ter flags por superfície e kill switch que esconda card/rotas sem apagar conquistas.
 - **FR-025:** ao fim da campanha, o sistema DEVE parar de incentivar novos passos e mostrar apenas resultado/entrega.
-- **FR-026:** pontos exibidos antes da consolidação diária DEVEM ser tratados como prévia/“a consolidar”; só créditos presentes no ledger são garantidos como permanentes.
+- **FR-026:** pontos exibidos antes da consolidação diária DEVEM ser tratados como **“em confirmação”**; só créditos presentes no ledger são garantidos como permanentes.
 - **FR-027:** o autoplay finito DEVE usar 7,5s por slide, no máximo 2 ciclos, pausa por interação/foco/aba oculta/reduced motion; fallback aprovado é modo “só nudge” uma vez por sessão, sem reescrever cards.
 - **FR-028:** a contestação DEVE ser única por participante × campanha, pode ser aberta a partir do envio da regularização mesmo que os demais requisitos do kit completo ainda não estejam cumpridos, é registrada apenas enquanto `agora < âncora + 72h` e nunca é sobrescrita; enquanto estiver pendente o job NUNCA DEVE travar o kit.
 - **FR-029:** contestação procedente DEVE ser resolvida por `campanha_anistia_anular` com desfecho `procedente` atômico; contestação improcedente DEVE receber desfecho `rejeitada` por ação/RPC auditada. Rejeitada a contestação, a espera mantém a mesma âncora; o kit completo trava na primeira consolidação ocorrida em ou após `kit_completo_pendente_desde + 72h` em que os requisitos continuem cumpridos e não haja contestação pendente; a rejeição não reinicia, não encurta e não estende a espera.
 - **FR-030:** espera aberta dentro da janela DEVE vencer normalmente depois do fim da campanha; a consolidação de travas continua até a última espera vencer, avaliando os requisitos como estavam no fim da janela, permitindo contestação/anulação dentro das 72h da espera e não creditando pontos novos.
 - **FR-031:** anulação depois da trava NÃO DEVE apagar pontos nem reescrever `kit_completo_em` automaticamente; a conquista aparece como “em revisão/ajuste operacional” e a entrega física fica bloqueada/ajustável pela coordenação. Revogação digital da trava fica fora da v1 salvo decisão explícita do lead para abuso claro.
 - **FR-032:** depois de anulação, o fluxo comum NÃO DEVE permitir reenvio pelo participante; correção excepcional é administrativa/lead e fora do fluxo comum.
-- **FR-033:** antes de os requisitos estarem cumpridos, o participante vê apenas o que falta, sem copy de revisão/espera; no estado “kit em espera”, a copy DEVE ser “Requisitos cumpridos · confirmação em [data]”; se houver contestação, DEVE ser “Em revisão pela coordenação”, neutra e sem expor motivo.
+- **FR-033:** antes de os requisitos estarem cumpridos, o participante vê apenas o que falta, sem copy de revisão/espera; no estado “kit em espera”, a copy DEVE ser “Passos concluídos · confirmação em [data]”; se houver contestação, DEVE ser “Em análise pela coordenação”, neutra e sem expor motivo.
 - **FR-034:** o painel da coordenação DEVE listar regularizações vivas em janela de revisão desde o envio, mesmo que os demais requisitos do kit estejam pendentes, ordenadas ou sinalizadas pelo tempo restante/contagem regressiva até `âncora + 72h`; contestações pendentes DEVEM aparecer separadas das regularizações sem contestação.
 
 ## Requisitos não funcionais
 
 - **RLS:** leitura/escrita conforme `plan.md`; escrita sensível por RPC `security definer`; caso negado por papel é obrigatório.
 - **Auth:** sem rota pública nova; `/demo` continua público por natureza e precisa de paridade sem mutação.
-- **LGPD:** jovem pode ser menor; telemetria individual do jovem é mínima/agregada por default; texto livre da regularização tem aviso, limite e retenção; nenhum endereço é coletado.
+- **LGPD:** jovem pode ser menor; telemetria individual do jovem é mínima/agregada por default; texto livre da regularização tem aviso, limite e retenção; a campanha não coleta endereço nem copia esse dado para a entrega, apenas aponta para o endereço já cadastrado no perfil.
 - **Demo:** `/demo` cobre mentor com pendências, mentor em dia, pontos altos sem termo, especialista, mentor sem dupla, híbrido e jovem com/sem encontro avaliável, com mutação bloqueada por `DEMO_MSG`.
 - **A11y/perf:** carrossel APG, teclado, live region manual, reduced motion sem autoplay/parallax, alvos de 44px, CLS < 0,01, mobile 375px e desktop 1440px.
 - **CSP:** CSP global inalterada; qualquer exceção restrita às rotas da campanha precisa ser comprovada por teste/`curl -I` e não afetar homes.
@@ -177,7 +185,7 @@ Em linguagem de domínio, sem DDL:
 - **Participante da campanha:** pessoa, trilha aplicável, estoque congelado por dupla, marcos de kit, exceção auditada e estado de entrega.
 - **Crédito de pontos:** chave única, pontos, origem e carimbo; append-only/monotônico.
 - **Regularização de período:** campanha, dupla, números cobertos vindos do snapshot, quantidade declarada, resumo, combinado, autor, anulação auditada.
-- **Entrega:** status, data, quem registrou e observação curta; nunca endereço.
+- **Entrega:** status, data, quem registrou e observação curta; nunca copia nem expõe endereço.
 - **Conquista:** kit padrão/completo, quando travou, origem regra/exceção e se passou pela espera de 72h.
 
 ## Critérios de sucesso
@@ -185,7 +193,7 @@ Em linguagem de domínio, sem DDL:
 - **SC-001:** nenhum banner antigo aparece duplicado quando a superfície nova está ativa; homes preservam a hierarquia operacional.
 - **SC-002:** participante consegue dizer qual é o próximo passo e qual requisito falta sem ler regras externas.
 - **SC-003:** testes reproduzem a simulação de trilhas e os casos `S0=0`, marcos de regularização, caps de hábito e monotonicidade.
-- **SC-004:** relatórios separam realizado com registro, resolvido por plano e regularizado por resumo.
+- **SC-004:** relatórios e páginas separam os contadores “Realizados com registro”, “Por plano” e “Regularizados”.
 - **SC-005:** homes não baixam 3D; página dedicada funciona com fallback em ambiente sem WebGL.
 - **SC-006:** `/demo` e testes app cobrem permitido e negado por papel, com mutação bloqueada na demo.
 - **SC-007:** kit completo obtido por regularização só muda para travado após 72h sem contestação pendente, e contestação/anulação/rejeição são auditáveis.
@@ -196,5 +204,5 @@ Em linguagem de domínio, sem DDL:
 - `S0`, “resolvido” e “pendências zeradas” seguem a proposta do plano executável até revisão do lead.
 - A regularização é apresentada como “Regularizar o período” ou “Pôr o passado em dia”; “anistia” é termo interno/técnico.
 - O estoque fixo de 40 kits não limita registros de conquista no sistema; limita a operação física, que precisa de decisão humana se houver excesso de demanda.
-- O default da trilha do jovem usa 70/60 pontos e mesmo kit físico; a composição exata por faixa de kit ainda é decisão registrada em `clarify.md`.
+- A trilha do jovem usa 70/60 pontos; pela emenda D2, o jovem tem kit padrão e kit completo, este último pela regra 16/12.
 - Datas, cores finais, amostras, validação jurídica e telemetria individual do jovem seguem defaults e datas limite de `clarify.md`.

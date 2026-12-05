@@ -3,13 +3,14 @@ import type {
   CreditoExibicaoCampanha,
   EstadoKitCampanha,
   JanelaCampanha,
+  ProgressoKitCompletoJovem,
   TrilhaAdultaCampanha,
   TrilhaCampanha,
 } from "@/lib/campanha";
 
 export type FaseCampanhaUI = "ativa" | "encerrada" | "desligada" | "inelegivel";
 
-export type NivelKitCampanha = "nenhum" | "padrao" | "completo" | "jovem";
+export type NivelKitCampanha = "nenhum" | "padrao" | "completo";
 
 export type StatusEntregaKit =
   | "nao_aplicavel"
@@ -92,9 +93,16 @@ export type ResumoCampanhaJovemVM = {
   janela: JanelaCampanha;
   pontos: ResumoPontosVM;
   temEncontroAvaliavel: boolean;
-  kit: EstadoKitCampanha;
-  kitTravadoEm?: string | null;
-  /** Regra M-4: quando pendente, mantém o kit aguardando assinatura sem travar pontos. */
+  kitPadrao: EstadoKitCampanha;
+  kitCompleto: EstadoKitCampanha;
+  esperaKitCompleto: AvaliacaoEsperaKit;
+  /** Regra D2 em linguagem humana simples (ex.: "12 de 16 encontros"). */
+  progressoKitCompleto: ProgressoKitCompletoJovem;
+  kitPadraoTravadoEm?: string | null;
+  kitCompletoTravadoEm?: string | null;
+  /** FR-031: anulação após trava mantém pontos/kit_completo_em e marca revisão operacional. */
+  revisaoPosTrava?: boolean;
+  /** Regra M-4: quando pendente, mantém os kits aguardando assinatura sem travar pontos. */
   autorizacaoResponsavelPendente?: boolean;
   entrega: EntregaKitVM;
   proximoPasso?: AcaoProximoPassoVM | null;
@@ -125,9 +133,10 @@ export type PaginaCampanhaAdultoVM = {
 
 export type PaginaCampanhaJovemVM = {
   resumo: ResumoCampanhaJovemVM;
-  checklistKit: readonly ItemChecklistCampanhaVM[];
+  checklistKitPadrao: readonly ItemChecklistCampanhaVM[];
+  checklistKitCompleto: readonly ItemChecklistCampanhaVM[];
   checklistParticipacao: readonly ItemChecklistCampanhaVM[];
-  /** Atalho para documentos quando a autorização do responsável estiver pendente (aguarda assinatura para liberar o kit, sem travar pontos). */
+  /** Atalho para documentos quando a autorização do responsável estiver pendente (aguarda assinatura para liberar os kits, sem travar pontos). */
   hrefAutorizacaoResponsavel?: string | null;
   notaEstoque?: string;
 };

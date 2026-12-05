@@ -18,9 +18,9 @@ const BR: Endereco = {
 };
 
 const EXTERIOR: Endereco = {
-  logradouro: "250 Bloor St W",
+  logradouro: null,
   numero: null,
-  complemento: "Apt 402, M8X 0B2",
+  complemento: null,
   bairro: null,
   cidade: "Toronto, Canadá",
   uf: null,
@@ -46,12 +46,11 @@ describe("enderecoCivilCompleto", () => {
     expect(enderecoCivilCompleto({ ...BR, cep: "123" })).toBe(false);
   });
 
-  it("aceita exterior com endereço e cidade/país, sem CEP nem UF", () => {
+  it("aceita exterior com cidade/país, sem CEP nem UF", () => {
     expect(enderecoCivilCompleto(EXTERIOR)).toBe(true);
   });
 
   it("rejeita exterior incompleto ou misturado com CEP/UF brasileiros", () => {
-    expect(enderecoCivilCompleto({ ...EXTERIOR, logradouro: "" })).toBe(false);
     expect(enderecoCivilCompleto({ ...EXTERIOR, cidade: null })).toBe(false);
     expect(enderecoCivilCompleto({ ...EXTERIOR, cep: "01504001" })).toBe(false);
     expect(enderecoCivilCompleto({ ...EXTERIOR, uf: "SP" })).toBe(false);
@@ -92,7 +91,7 @@ describe("parseEnderecoCivilForm", () => {
     }))).toEqual({ error: "CEP inválido. Use 8 dígitos." });
   });
 
-  it("modo exterior preserva caixa original e descarta CEP/UF", () => {
+  it("modo exterior descarta rua/complemento e CEP/UF", () => {
     const out = parseEnderecoCivilForm(form({
       sem_cep_br: "1",
       logradouro: "250 Bloor St W",
@@ -104,9 +103,9 @@ describe("parseEnderecoCivilForm", () => {
     expect(out).toEqual(EXTERIOR);
   });
 
-  it("modo exterior exige endereço e cidade/país", () => {
-    expect(parseEnderecoCivilForm(form({ sem_cep_br: "on", cidade: "Madrid, Espanha" }))).toEqual({
-      error: "Endereço no exterior incompleto: informe endereço e cidade/país.",
+  it("modo exterior exige cidade/país", () => {
+    expect(parseEnderecoCivilForm(form({ sem_cep_br: "on" }))).toEqual({
+      error: "Endereço no exterior incompleto: informe cidade e país.",
     });
   });
 
@@ -116,7 +115,7 @@ describe("parseEnderecoCivilForm", () => {
       resp_logradouro: "Gran Vía 10",
       resp_cidade: "Madrid, Espanha",
     }), { prefix: "resp_" });
-    expect(out).toMatchObject({ logradouro: "Gran Vía 10", cidade: "Madrid, Espanha", sem_cep_br: true });
+    expect(out).toMatchObject({ logradouro: null, cidade: "Madrid, Espanha", sem_cep_br: true });
   });
 });
 
@@ -135,7 +134,7 @@ describe("compatibilidade com documentos", () => {
 
   it("enderecoLinha e resumo não inventam CEP no exterior", () => {
     expect(enderecoLinha(EXTERIOR)).not.toContain("CEP");
-    expect(formatarEnderecoResumo(EXTERIOR)).toBe("250 Bloor St W Apt 402, M8X 0B2 - Toronto, Canadá");
+    expect(formatarEnderecoResumo(EXTERIOR)).toBe("Toronto, Canadá");
   });
 
   it("resumo brasileiro mantém CEP formatado do formato legado", () => {

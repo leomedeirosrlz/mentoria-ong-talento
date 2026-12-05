@@ -28,6 +28,7 @@ const caixaAlta = (s: string) => s.toUpperCase();
 const cpfFmt = (cpf: string | null) => (cpf ? maskCpf(cpf) : "");
 
 export function enderecoLinha(e: Endereco): string {
+  if (e.sem_cep_br === true) return e.cidade ?? "";
   const comp = e.complemento ? ` ${e.complemento}` : "";
   const linha = `${e.logradouro ?? ""} ${e.numero ?? ""}${comp}`.trim();
   const cep = (e.cep ?? "").replace(/(\d{5})(\d{3})/, "$1-$2");
@@ -35,6 +36,9 @@ export function enderecoLinha(e: Endereco): string {
     .filter(Boolean)
     .join(" - ");
 }
+
+const preposicaoDomicilio = (e: Endereco) =>
+  e.sem_cep_br === true ? "em" : "na";
 
 // ---------- Termo de Adesão ao Trabalho Voluntário ----------
 
@@ -45,7 +49,7 @@ export const TERMO_TITULO = "TERMO DE ADESÃO AO TRABALHO VOLUNTÁRIO";
 export function preambuloTermo(d: DadosCivis): string[] {
   return [
     "Pelo presente instrumento particular e na melhor forma de direito, de um lado, o Instituto Realiza Você, estabelecido na Rua dos Pinheiros n. 706 Casa 6 andar 2, inscrita no CNPJ/ME sob o nº 53.034.217/0001-89, denominado simplesmente Realiza.vc.",
-    `E, de outro lado, ${caixaAlta(d.nome_civil ?? "")}, portador(a) da Cédula de Identidade RG nº ${d.rg ?? ""} e inscrito(a) no CPF/ME sob o nº ${cpfFmt(d.cpf)}, domiciliado(a) na ${enderecoLinha(d.endereco)}, doravante denominada simplesmente “VOLUNTÁRIO(A)”; RESOLVEM FIRMAR entre si o presente Termo de Adesão ao Trabalho Voluntário (“Termo”), que se regerá pelas cláusulas seguintes e pelas condições a seguir descritas.`,
+    `E, de outro lado, ${caixaAlta(d.nome_civil ?? "")}, portador(a) da Cédula de Identidade RG nº ${d.rg ?? ""} e inscrito(a) no CPF/ME sob o nº ${cpfFmt(d.cpf)}, domiciliado(a) ${preposicaoDomicilio(d.endereco)} ${enderecoLinha(d.endereco)}, doravante denominada simplesmente “VOLUNTÁRIO(A)”; RESOLVEM FIRMAR entre si o presente Termo de Adesão ao Trabalho Voluntário (“Termo”), que se regerá pelas cláusulas seguintes e pelas condições a seguir descritas.`,
   ];
 }
 
@@ -107,7 +111,7 @@ export const AUTORIZACAO_TITULO = "AUTORIZAÇÃO DO RESPONSÁVEL LEGAL";
 export function preambuloAutorizacao(d: DadosAutorizacao): string[] {
   const r = d.responsavel;
   return [
-    `Eu, ${caixaAlta(r.nome_civil ?? "")}, portador(a) da Cédula de Identidade RG nº ${r.rg ?? ""} e inscrito(a) no CPF/ME sob o nº ${cpfFmt(r.cpf)}, domiciliado(a) na ${enderecoLinha(r.endereco)}, na qualidade de ${r.parentesco ?? ""} do(a) jovem ${caixaAlta(d.mentorado_nome)}, doravante denominado(a) RESPONSÁVEL,`,
+    `Eu, ${caixaAlta(r.nome_civil ?? "")}, portador(a) da Cédula de Identidade RG nº ${r.rg ?? ""} e inscrito(a) no CPF/ME sob o nº ${cpfFmt(r.cpf)}, domiciliado(a) ${preposicaoDomicilio(r.endereco)} ${enderecoLinha(r.endereco)}, na qualidade de ${r.parentesco ?? ""} do(a) jovem ${caixaAlta(d.mentorado_nome)}, doravante denominado(a) RESPONSÁVEL,`,
     "AUTORIZO, por meio do presente instrumento, a participação do(a) jovem acima identificado(a) no programa de mentoria social do Instituto Realiza Você (Realiza.vc), nas condições seguintes:",
   ];
 }
@@ -215,20 +219,32 @@ export function civisPreview(c: Partial<DadosCivis> | null | undefined): DadosCi
   const e = c.endereco;
   const ou = (v: string | null | undefined, blank: string | null) =>
     v && v.trim() ? v : blank;
+  const endereco = e?.sem_cep_br === true
+    ? {
+        logradouro: null,
+        numero: null,
+        complemento: null,
+        bairro: null,
+        cidade: ou(e?.cidade, CIVIS_EM_BRANCO.endereco.cidade),
+        uf: null,
+        cep: null,
+        sem_cep_br: true as const,
+      }
+    : {
+        logradouro: ou(e?.logradouro, CIVIS_EM_BRANCO.endereco.logradouro),
+        numero: ou(e?.numero, CIVIS_EM_BRANCO.endereco.numero),
+        complemento: e?.complemento ?? null,
+        bairro: ou(e?.bairro, CIVIS_EM_BRANCO.endereco.bairro),
+        cidade: ou(e?.cidade, CIVIS_EM_BRANCO.endereco.cidade),
+        uf: ou(e?.uf, CIVIS_EM_BRANCO.endereco.uf),
+        cep: ou(e?.cep, CIVIS_EM_BRANCO.endereco.cep),
+      };
   return {
     nome_civil: ou(c.nome_civil, CIVIS_EM_BRANCO.nome_civil),
     rg: ou(c.rg, CIVIS_EM_BRANCO.rg),
     cpf: ou(c.cpf, CIVIS_EM_BRANCO.cpf),
     data_nascimento: c.data_nascimento ?? null,
-    endereco: {
-      logradouro: ou(e?.logradouro, CIVIS_EM_BRANCO.endereco.logradouro),
-      numero: ou(e?.numero, CIVIS_EM_BRANCO.endereco.numero),
-      complemento: e?.complemento ?? null,
-      bairro: ou(e?.bairro, CIVIS_EM_BRANCO.endereco.bairro),
-      cidade: ou(e?.cidade, CIVIS_EM_BRANCO.endereco.cidade),
-      uf: ou(e?.uf, CIVIS_EM_BRANCO.endereco.uf),
-      cep: ou(e?.cep, CIVIS_EM_BRANCO.endereco.cep),
-    },
+    endereco,
   };
 }
 

@@ -72,7 +72,7 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
     expect(dispUnica.itens).toHaveLength(1);
     expect(dispUnica.itens[0]).toMatchObject({
       kind: "disponibilidade",
-      titulo: "Conte quando você pode",
+      titulo: "Informe seus horários",
       permiteFaixaUnica: true,
       acaoPrincipal: { rotulo: "Informar horários", href: "/perfil" },
     });
@@ -238,8 +238,8 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
       pontosAtuais: 95,
       metaPontos: 170,
     });
-    expect(resumo.requisitosLabel).toBe("Requisitos do kit: 2 de 3");
-    expect(resumo.pontosLabel).toBe("Pontos na trilha: 95 de 170 pts");
+    expect(resumo.requisitosLabel).toBe("Passos do kit: 2 de 3");
+    expect(resumo.pontosLabel).toBe("Jornada: 95 de 170 pts");
   });
 
   it("filtra apenas doc:* e aviso:* promovidos na Home sem afetar outros tipos nem derivarPendencias da agenda", () => {
@@ -398,7 +398,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       kind: "pendencia_cadastro",
       tom: "warn",
       titulo: "Complete seu endereço",
-      corpo: "Informe seu endereço para manter seu cadastro em dia.",
+      corpo: "Informe seu endereço para receber os materiais da campanha.",
       acaoPrincipal: {
         rotulo: "Preencher agora",
         href: "/jovem/perfil#endereco",
@@ -434,7 +434,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
     expect(jovem.itens[0]).toMatchObject({
       kind: "pendencia_cadastro",
       tom: "neutro",
-      titulo: "Complete sua ficha do programa",
+      titulo: "Complete sua ficha",
       acaoPrincipal: {
         rotulo: "Preencher agora",
         href: "/jovem/perfil",
@@ -452,7 +452,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
     expect(adulto.itens[0]).toMatchObject({
       kind: "pendencia_cadastro",
       tom: "neutro",
-      titulo: "Complete seus dados pessoais",
+      titulo: "Complete seus dados",
       acaoPrincipal: {
         href: "/perfil",
         acaoId: "abrir_modal_cadastro",
@@ -519,9 +519,8 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       tom: "info",
       eyebrow: "Seu cadastro",
       metaDireita: "Conferir",
-      titulo: "Confira seu cadastro",
-      corpo:
-        "A coordenação pré-preencheu seus dados. Confirme se está tudo certo.",
+      titulo: "Confirme seus dados",
+      corpo: "Revise seus dados e confirme se está tudo certo.",
       acaoPrincipal: {
         rotulo: "Conferir dados",
         href: "/jovem/perfil#endereco",
@@ -568,7 +567,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       kind: "pendencia_cadastro",
       eyebrow: "Agenda",
       icone: "calendar",
-      titulo: "Conte quando você pode",
+      titulo: "Informe seus horários",
       acaoPrincipal: {
         rotulo: "Informar horários",
         href: "/jovem/perfil",
@@ -595,7 +594,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
     ]);
     expect(comOutraLacuna.itens[1]).toMatchObject({
       titulo: "Complete seu endereço",
-      corpo: "Informe seu endereço para manter seu cadastro em dia.",
+      corpo: "Informe seu endereço para receber os materiais da campanha.",
     });
 
     const soDisponibilidade = montarDestaques({
@@ -888,5 +887,78 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     act(() => clicar(btnFocar!));
     expect(onFocarCard).toHaveBeenCalledTimes(1);
     expect(onAcaoCard).not.toHaveBeenCalled();
+  });
+
+  it("CartaoDestaque full-bleed renderiza imagem de fundo, scrim, contraste semântico e data-destaque-corpo sem filete ou medalhão", () => {
+    const urgente: DestaqueCardItem = {
+      id: "aviso-u",
+      kind: "aviso_urgente",
+      tom: "danger",
+      eyebrow: "Urgente",
+      titulo: "Aviso urgente",
+      corpo: "Texto do aviso urgente.",
+      icone: null,
+      acaoPrincipal: { rotulo: "Ler aviso completo", href: "/#aviso-u" },
+      permiteFaixaUnica: true,
+    };
+    const mUrg = montar(
+      createElement(CartaoDestaque, {
+        item: urgente,
+        modo: "carrossel",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mUrg.desmontar;
+    const imgUrg = mUrg.alvo.querySelector("img");
+    expect(imgUrg?.getAttribute("src")).toBe("/banners/banner-aviso-urgente.webp");
+    expect(imgUrg?.getAttribute("alt")).toBe("");
+    expect(mUrg.alvo.innerHTML).toContain("bg-[var(--danger)]");
+    expect(mUrg.alvo.innerHTML).toContain("text-[var(--status-foreground)]");
+    expect(mUrg.alvo.innerHTML).not.toContain("ring-inset");
+    expect(mUrg.alvo.innerHTML).not.toContain("w-[3px]");
+    expect(
+      mUrg.alvo.querySelector("[data-destaque-corpo]")?.className
+    ).toContain("line-clamp-2");
+    mUrg.desmontar();
+    desmontarAtual = null;
+
+    const importante: DestaqueCardItem = {
+      ...urgente,
+      id: "aviso-i",
+      kind: "aviso_importante",
+      tom: "warn",
+      eyebrow: "Importante",
+    };
+    const mImp = montar(
+      createElement(CartaoDestaque, {
+        item: importante,
+        modo: "cheio",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mImp.desmontar;
+    expect(mImp.alvo.innerHTML).toContain("bg-[var(--warn)]");
+    expect(mImp.alvo.innerHTML).toContain("text-[var(--status-foreground)]");
+    expect(mImp.alvo.innerHTML).not.toContain("bg-[var(--destaque)]");
+    mImp.desmontar();
+    desmontarAtual = null;
+
+    const infoCard: DestaqueCardItem = {
+      ...cardCadastro,
+      tom: "info",
+      eyebrow: "Seu cadastro",
+    };
+    const mInfo = montar(
+      createElement(CartaoDestaque, {
+        item: infoCard,
+        modo: "faixa",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mInfo.desmontar;
+    expect(
+      mInfo.alvo.querySelector('[data-destaque-modo="faixa"]')
+    ).not.toBeNull();
+    expect(mInfo.alvo.innerHTML).toContain("bg-[hsl(195_65%_62%)]");
   });
 });

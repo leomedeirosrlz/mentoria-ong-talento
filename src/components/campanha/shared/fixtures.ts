@@ -1,9 +1,11 @@
 import {
   TETOS_CALCULADOS,
   avaliarEsperaKit,
+  calcularProgressoKitCompletoJovem,
   estadoKitCompletoAdulto,
-  estadoKitJovem,
+  estadoKitCompletoJovem,
   estadoKitPadraoAdulto,
+  estadoKitPadraoJovem,
   type JanelaCampanha,
 } from "@/lib/campanha";
 import type {
@@ -257,6 +259,35 @@ export const EXEMPLO_ADULTO_INELEGIVEL: ResumoCampanhaAdultoVM = {
   motivoInelegivel: "Seu papel atual acompanha a campanha pelo painel da coordenação.",
 };
 
+const FATOS_JOVEM_70_PENDENTE = {
+  onboardingConcluido: true,
+  disponibilidadePreenchida: true,
+  termoProprioAssinado: false,
+  autorizacaoResponsavelPendente: true,
+  existeEncontroAvaliavel: true,
+  avaliacaoEnviada: true,
+  feedbackEnviado: false,
+} as const;
+
+const ENCONTROS_JOVEM_70_PENDENTE = {
+  numerosRealizados: [1, 2, 3, 4],
+  numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12],
+} as const;
+
+const FATOS_JOVEM_60_CONQUISTA = {
+  onboardingConcluido: true,
+  disponibilidadePreenchida: true,
+  termoProprioAssinado: true,
+  existeEncontroAvaliavel: false,
+  avaliacaoEnviada: false,
+  feedbackEnviado: false,
+} as const;
+
+const ENCONTROS_JOVEM_60_CONQUISTA = {
+  numerosRealizados: [1, 2, 3, 4],
+  numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+} as const;
+
 export const EXEMPLO_JOVEM_70_PENDENTE: ResumoCampanhaJovemVM = {
   tituloCampanha: "Deixa em dia",
   fase: "ativa",
@@ -268,21 +299,25 @@ export const EXEMPLO_JOVEM_70_PENDENTE: ResumoCampanhaJovemVM = {
     teto: TETOS_CALCULADOS.jovem_com_avaliacao,
   },
   temEncontroAvaliavel: true,
-  kit: estadoKitJovem({
-    onboardingConcluido: true,
-    disponibilidadePreenchida: true,
-    termoProprioAssinado: false,
-    autorizacaoResponsavelPendente: true,
-    existeEncontroAvaliavel: true,
-    avaliacaoEnviada: true,
-    feedbackEnviado: false,
+  kitPadrao: estadoKitPadraoJovem(FATOS_JOVEM_70_PENDENTE),
+  kitCompleto: estadoKitCompletoJovem({
+    fatos: FATOS_JOVEM_70_PENDENTE,
+    encontros: ENCONTROS_JOVEM_70_PENDENTE,
   }),
+  esperaKitCompleto: avaliarEsperaKit({
+    agora: EXEMPLO_AGORA,
+    janela: EXEMPLO_JANELA,
+    requisitosCumpridos: false,
+    temRegularizacaoViva: true,
+    pendenteDesde: new Date("2026-12-07T15:00:00-03:00"),
+  }),
+  progressoKitCompleto: calcularProgressoKitCompletoJovem(ENCONTROS_JOVEM_70_PENDENTE),
   autorizacaoResponsavelPendente: true,
   entrega: { status: "nao_aplicavel" },
   proximoPasso: {
     rotulo: "Assinar meu termo",
     href: "/jovem#docs-titulo",
-    detalhe: "Último passo próprio; o kit também aguarda a autorização do responsável.",
+    detalhe: "Último passo próprio; o envio também aguarda a assinatura do responsável.",
   },
   hrefDetalhes: "/jovem/campanha",
 };
@@ -298,15 +333,22 @@ export const EXEMPLO_JOVEM_60_CONQUISTA: ResumoCampanhaJovemVM = {
     teto: TETOS_CALCULADOS.jovem_sem_avaliacao,
   },
   temEncontroAvaliavel: false,
-  kit: estadoKitJovem({
-    onboardingConcluido: true,
-    disponibilidadePreenchida: true,
-    termoProprioAssinado: true,
-    existeEncontroAvaliavel: false,
-    avaliacaoEnviada: false,
-    feedbackEnviado: false,
+  kitPadrao: estadoKitPadraoJovem(FATOS_JOVEM_60_CONQUISTA),
+  kitCompleto: estadoKitCompletoJovem({
+    fatos: FATOS_JOVEM_60_CONQUISTA,
+    encontros: ENCONTROS_JOVEM_60_CONQUISTA,
   }),
-  kitTravadoEm: "2026-12-06T06:00:00-03:00",
+  esperaKitCompleto: avaliarEsperaKit({
+    agora: EXEMPLO_AGORA,
+    janela: EXEMPLO_JANELA,
+    requisitosCumpridos: true,
+    kitCompletoEm: new Date("2026-12-06T06:00:00-03:00"),
+    temRegularizacaoViva: true,
+    pendenteDesde: new Date("2026-12-03T06:00:00-03:00"),
+  }),
+  progressoKitCompleto: calcularProgressoKitCompletoJovem(ENCONTROS_JOVEM_60_CONQUISTA),
+  kitPadraoTravadoEm: "2026-12-02T06:00:00-03:00",
+  kitCompletoTravadoEm: "2026-12-06T06:00:00-03:00",
   entrega: { status: "aguardando_combinado" },
   hrefDetalhes: "/jovem/campanha",
 };
@@ -434,7 +476,7 @@ export const EXEMPLO_PAGINA_ADULTO: PaginaCampanhaAdultoVM = {
 
 export const EXEMPLO_PAGINA_JOVEM_70: PaginaCampanhaJovemVM = {
   resumo: EXEMPLO_JOVEM_70_PENDENTE,
-  checklistKit: [
+  checklistKitPadrao: [
     {
       chave: "jovem:onboarding",
       titulo: "Concluir seu onboarding",
@@ -463,6 +505,15 @@ export const EXEMPLO_PAGINA_JOVEM_70: PaginaCampanhaJovemVM = {
       },
     },
   ],
+  checklistKitCompleto: [
+    {
+      chave: "jovem:encontros_16_12",
+      titulo: "Completar 16 encontros da dupla",
+      cumprido: false,
+      obrigatorioKit: true,
+      nota: "12 de 16 encontros. Até 12 regularizados contam.",
+    },
+  ],
   checklistParticipacao: [
     {
       chave: "jovem:avaliacao_encontro",
@@ -488,7 +539,7 @@ export const EXEMPLO_PAGINA_JOVEM_70: PaginaCampanhaJovemVM = {
 
 export const EXEMPLO_PAGINA_JOVEM_60: PaginaCampanhaJovemVM = {
   resumo: EXEMPLO_JOVEM_60_CONQUISTA,
-  checklistKit: [
+  checklistKitPadrao: [
     {
       chave: "jovem:onboarding",
       titulo: "Concluir seu onboarding",
@@ -512,6 +563,15 @@ export const EXEMPLO_PAGINA_JOVEM_60: PaginaCampanhaJovemVM = {
       obrigatorioKit: true,
       pontos: 20,
       estadoConsolidacao: "consolidado",
+    },
+  ],
+  checklistKitCompleto: [
+    {
+      chave: "jovem:encontros_16_12",
+      titulo: "Completar 16 encontros da dupla",
+      cumprido: true,
+      obrigatorioKit: true,
+      nota: "16 de 16 encontros. Até 12 regularizados contam.",
     },
   ],
   checklistParticipacao: [

@@ -42,10 +42,12 @@ import {
   EXEMPLO_PAINEL_COORDENACAO,
   EXEMPLO_PASSOS_REGULARIZACAO,
 } from "@/components/campanha/shared/fixtures";
+import { CartaoDestaque } from "@/components/destaques";
 import { Logo } from "@/components/logo";
 import { TemaToggle } from "@/components/tema-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import type { DestaqueCardItem } from "@/lib/destaques";
 import type { Tema } from "@/lib/tema";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +55,7 @@ type ModoWizardPreview = "interativo" | "demo_leitura" | "bloqueado_anulacao";
 type TrilhaJovemPreview = "teto_70" | "teto_60";
 
 const SECOES_NAV = [
+  { id: "banners-home", rotulo: "Banners Home (6)" },
   { id: "cards-adulto", rotulo: "Cards adulto (9)" },
   { id: "cards-jovem", rotulo: "Cards jovem (3)" },
   { id: "pagina-adulto", rotulo: "Página adulto" },
@@ -60,6 +63,101 @@ const SECOES_NAV = [
   { id: "wizard-regularizacao", rotulo: "Wizard 2 etapas" },
   { id: "painel-coordenacao", rotulo: "Painel coordenação" },
 ] as const;
+
+const BANNERS_HOME_PREVIEW: readonly DestaqueCardItem[] = [
+  {
+    id: "banner-preview-urgente",
+    kind: "aviso_urgente",
+    tom: "danger",
+    eyebrow: "Urgente",
+    metaDireita: "04/12",
+    titulo: "Prazo final para envio dos brindes",
+    corpo: "Confirme seu endereço no perfil até domingo para entrar no lote desta semana.",
+    icone: null,
+    acaoPrincipal: {
+      rotulo: "Ler aviso completo",
+      href: "#pagina-adulto",
+    },
+    permiteFaixaUnica: true,
+  },
+  {
+    id: "banner-preview-importante",
+    kind: "aviso_importante",
+    tom: "warn",
+    eyebrow: "Importante",
+    metaDireita: "03/12",
+    titulo: "Plantão de dúvidas da coordenação",
+    corpo: "Quinta-feira das 18h às 20h para ajudar duplas a fechar o calendário de dezembro.",
+    icone: null,
+    acaoPrincipal: {
+      rotulo: "Ler aviso completo",
+      href: "#painel-coordenacao",
+    },
+    permiteFaixaUnica: true,
+  },
+  {
+    id: "banner-preview-termo",
+    kind: "termo",
+    tom: "destaque",
+    eyebrow: "Termo",
+    titulo: "Assine o termo de adesão",
+    corpo: "Falta sua assinatura para concluir o cadastro na plataforma.",
+    icone: "signature",
+    acaoPrincipal: {
+      rotulo: "Assinar termo",
+      href: "#pagina-adulto",
+    },
+    permiteFaixaUnica: true,
+  },
+  {
+    id: "banner-preview-documentos",
+    kind: "documentos",
+    tom: "info",
+    eyebrow: "Para seu responsável",
+    metaDireita: "+1 pendente",
+    titulo: "Assinatura do responsável",
+    corpo: "Envie este link para seu responsável assinar.",
+    icone: "share",
+    acaoPrincipal: {
+      rotulo: "Encaminhar link",
+      href: "#pagina-jovem",
+    },
+    acaoSecundaria: {
+      rotulo: "Ver todos",
+      href: "#pagina-jovem",
+    },
+    permiteFaixaUnica: true,
+  },
+  {
+    id: "banner-preview-cadastro",
+    kind: "pendencia_cadastro",
+    tom: "warn",
+    eyebrow: "Seu cadastro",
+    metaDireita: "2 pendentes",
+    titulo: "Complete seu endereço",
+    corpo: "Informe seu endereço para receber os materiais da campanha.",
+    icone: "user",
+    acaoPrincipal: {
+      rotulo: "Completar agora",
+      href: "#pagina-adulto",
+    },
+    permiteFaixaUnica: true,
+  },
+  {
+    id: "banner-preview-disponibilidade",
+    kind: "disponibilidade",
+    tom: "destaque",
+    eyebrow: "Agenda",
+    titulo: "Informe seus horários",
+    corpo: "Marque seus dias livres para combinar os encontros.",
+    icone: "calendar",
+    acaoPrincipal: {
+      rotulo: "Marcar horários",
+      href: "#pagina-jovem",
+    },
+    permiteFaixaUnica: true,
+  },
+];
 
 function adaptarResumoAdultoPreview(
   resumo: ResumoCampanhaAdultoVM
@@ -128,10 +226,8 @@ function adaptarPaginaAdultoPreview(
 function adaptarPaginaJovemPreview(
   dados: PaginaCampanhaJovemVM
 ): PaginaCampanhaJovemVM {
-  return {
-    ...dados,
-    resumo: adaptarResumoJovemPreview(dados.resumo),
-    checklistKit: dados.checklistKit.map((item) =>
+  const mapearAcoes = (itens: PaginaCampanhaJovemVM["checklistKitPadrao"]) =>
+    itens.map((item) =>
       item.acao
         ? {
             ...item,
@@ -141,7 +237,14 @@ function adaptarPaginaJovemPreview(
             },
           }
         : item
-    ),
+    );
+
+  return {
+    ...dados,
+    resumo: adaptarResumoJovemPreview(dados.resumo),
+    checklistKitPadrao: mapearAcoes(dados.checklistKitPadrao),
+    checklistKitCompleto: mapearAcoes(dados.checklistKitCompleto),
+    checklistParticipacao: mapearAcoes(dados.checklistParticipacao),
     hrefAutorizacaoResponsavel: dados.hrefAutorizacaoResponsavel
       ? "#pagina-jovem"
       : null,
@@ -328,7 +431,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
       </div>
 
       <main className="mx-auto max-w-6xl space-y-12 px-4 py-6 sm:px-6 sm:py-8">
-        <div className="space-y-1.5 border-b border-border/60 pb-5">
+        <div className="space-y-1.5 pb-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Vitrine de preview local · Campanha 031
           </p>
@@ -342,11 +445,52 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
           </p>
         </div>
 
+        {/* 0. Banners Visuais da Home */}
+        <section
+          id="banners-home"
+          aria-labelledby="titulo-banners-home"
+          className="scroll-mt-20 space-y-4 border-t border-border/60 pt-8"
+        >
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Banners da Home · Fatia 4A
+            </p>
+            <h2
+              id="titulo-banners-home"
+              className="text-base font-semibold tracking-tight text-foreground sm:text-lg"
+            >
+              Banners visuais em carrossel e faixa única
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Todos os 6 tipos de destaque em modo carrossel e exemplo em modo faixa panorâmica.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              Modo faixa (item único operacional)
+            </p>
+            <CartaoDestaque
+              item={BANNERS_HOME_PREVIEW[4]!}
+              modo="faixa"
+              ativo
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            {BANNERS_HOME_PREVIEW.map((item) => (
+              <div key={item.id} className="min-w-0">
+                <CartaoDestaque item={item} modo="carrossel" ativo />
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* 1. CardCampanhaAdulto */}
         <section
           id="cards-adulto"
           aria-labelledby="titulo-cards-adulto"
-          className="scroll-mt-20 space-y-4"
+          className="scroll-mt-20 space-y-4 border-t border-border/60 pt-8"
         >
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -386,7 +530,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
         <section
           id="cards-jovem"
           aria-labelledby="titulo-cards-jovem"
-          className="scroll-mt-20 space-y-4"
+          className="scroll-mt-20 space-y-4 border-t border-border/60 pt-8"
         >
           <div className="space-y-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -426,7 +570,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
         <section
           id="pagina-adulto"
           aria-labelledby="titulo-pagina-adulto"
-          className="scroll-mt-20 space-y-4"
+          className="scroll-mt-20 space-y-6 border-t border-border/60 pt-8"
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
@@ -440,7 +584,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
                 Página dedicada do adulto
               </h2>
               <p className="text-sm text-muted-foreground">
-                Visão completa com progresso, kits, checklists binários, contadores separados e nota de estoque.
+                Hero 3D com palco neutro, checklists abertos, etapa 1 recolhível e bloco de envio conectado ao endereço do perfil.
               </p>
             </div>
             <code className="font-mono text-[11px] text-muted-foreground">
@@ -448,13 +592,13 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
             </code>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-muted/20 p-3 sm:p-6">
-            <div className="mx-auto max-w-4xl">
-              <PaginaCampanhaAdulto
-                dados={DADOS_PAGINA_ADULTO_PREVIEW}
-                hrefVoltar="#cards-adulto"
-              />
-            </div>
+          <div className="mx-auto max-w-4xl">
+            <PaginaCampanhaAdulto
+              dados={DADOS_PAGINA_ADULTO_PREVIEW}
+              hrefVoltar="#cards-adulto"
+              enderecoStatus="confirmado"
+              hrefEndereco="#pagina-adulto"
+            />
           </div>
         </section>
 
@@ -462,7 +606,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
         <section
           id="pagina-jovem"
           aria-labelledby="titulo-pagina-jovem"
-          className="scroll-mt-20 space-y-4"
+          className="scroll-mt-20 space-y-6 border-t border-border/60 pt-8"
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
@@ -476,7 +620,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
                 Página dedicada do jovem
               </h2>
               <p className="text-sm text-muted-foreground">
-                Alterne entre as trilhas dinâmicas de 70 pontos (com autorização M-4 pendente) e 60 pontos (kit garantido).
+                Alterne entre as trilhas dinâmicas de 70 pontos (com autorização M-4 pendente) e 60 pontos (conquista completa).
               </p>
             </div>
 
@@ -518,14 +662,14 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-muted/20 p-3 sm:p-6">
-            <div className="mx-auto max-w-4xl">
-              <PaginaCampanhaJovem
-                key={trilhaJovem}
-                dados={dadosPaginaJovem}
-                hrefVoltar="#cards-jovem"
-              />
-            </div>
+          <div className="mx-auto max-w-4xl">
+            <PaginaCampanhaJovem
+              key={trilhaJovem}
+              dados={dadosPaginaJovem}
+              hrefVoltar="#cards-jovem"
+              enderecoStatus={trilhaJovem === "teto_70" ? "pendente" : "confirmado"}
+              hrefEndereco="#pagina-jovem"
+            />
           </div>
         </section>
 
@@ -533,7 +677,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
         <section
           id="wizard-regularizacao"
           aria-labelledby="titulo-wizard-regularizacao"
-          className="scroll-mt-20 space-y-4"
+          className="scroll-mt-20 space-y-6 border-t border-border/60 pt-8"
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
@@ -602,30 +746,28 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-muted/20 p-3 sm:p-6">
-            <div className="mx-auto max-w-3xl">
-              <WizardRegularizacao
-                key={`${modoWizard}-${wizardResetKey}`}
-                duplaId="dupla-exemplo-1"
-                duplaRotulo="Ricardo e Matheus"
-                turmaNome="Turma 1"
-                passos={EXEMPLO_PASSOS_REGULARIZACAO}
-                dataInicioCampanha={EXEMPLO_JANELA.inicio}
-                onConfirmar={simularEnvioWizard}
-                onCancelarHref="#cards-adulto"
-                estadoEnvio={estadoEnvioWizard}
-                somenteLeituraDemo={modoWizard === "demo_leitura"}
-                bloqueadoPorAnulacao={
-                  modoWizard === "bloqueado_anulacao"
-                    ? {
-                        anuladaEm: "2026-12-06T14:00:00-03:00",
-                        observacao:
-                          "Dupla confirmou em acompanhamento que os passos serão refeitos em plano.",
-                      }
-                    : null
-                }
-              />
-            </div>
+          <div className="mx-auto max-w-3xl">
+            <WizardRegularizacao
+              key={`${modoWizard}-${wizardResetKey}`}
+              duplaId="dupla-exemplo-1"
+              duplaRotulo="Ricardo e Matheus"
+              turmaNome="Turma 1"
+              passos={EXEMPLO_PASSOS_REGULARIZACAO}
+              dataInicioCampanha={EXEMPLO_JANELA.inicio}
+              onConfirmar={simularEnvioWizard}
+              onCancelarHref="#cards-adulto"
+              estadoEnvio={estadoEnvioWizard}
+              somenteLeituraDemo={modoWizard === "demo_leitura"}
+              bloqueadoPorAnulacao={
+                modoWizard === "bloqueado_anulacao"
+                  ? {
+                      anuladaEm: "2026-12-06T14:00:00-03:00",
+                      observacao:
+                        "Dupla confirmou em acompanhamento que os passos serão refeitos em plano.",
+                    }
+                  : null
+              }
+            />
           </div>
         </section>
 
@@ -633,7 +775,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
         <section
           id="painel-coordenacao"
           aria-labelledby="titulo-painel-coordenacao"
-          className="scroll-mt-20 space-y-4"
+          className="scroll-mt-20 space-y-6 border-t border-border/60 pt-8"
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
@@ -655,26 +797,24 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
             </code>
           </div>
 
-          <div className="rounded-2xl border border-border/70 bg-muted/20 p-3 sm:p-6">
-            <PainelCoordenacao
-              dados={EXEMPLO_PAINEL_COORDENACAO}
-              onRegistrarEntrega={(id) =>
-                notificarAcaoPainel("Registrar entrega", id)
-              }
-              onConcederExcecao={(id) =>
-                notificarAcaoPainel("Conceder exceção", id)
-              }
-              onAbrirContestacao={(id) =>
-                notificarAcaoPainel("Abrir contestação", id)
-              }
-              onRejeitarContestacao={(id) =>
-                notificarAcaoPainel("Rejeitar contestação", id)
-              }
-              onAnularRegularizacao={(id) =>
-                notificarAcaoPainel("Anular regularização", id)
-              }
-            />
-          </div>
+          <PainelCoordenacao
+            dados={EXEMPLO_PAINEL_COORDENACAO}
+            onRegistrarEntrega={(id) =>
+              notificarAcaoPainel("Registrar entrega", id)
+            }
+            onConcederExcecao={(id) =>
+              notificarAcaoPainel("Conceder exceção", id)
+            }
+            onAbrirContestacao={(id) =>
+              notificarAcaoPainel("Abrir contestação", id)
+            }
+            onRejeitarContestacao={(id) =>
+              notificarAcaoPainel("Rejeitar contestação", id)
+            }
+            onAnularRegularizacao={(id) =>
+              notificarAcaoPainel("Anular regularização", id)
+            }
+          />
         </section>
       </main>
     </div>

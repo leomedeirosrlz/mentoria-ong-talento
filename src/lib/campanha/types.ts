@@ -98,11 +98,27 @@ export type FatosJovemCampanha = {
   disponibilidadePreenchida: boolean;
   termoProprioAssinado: boolean;
   /** Pendência legal/operacional calculada pelo adaptador. Nunca altera
-   *  pontos nem participação; quando true, bloqueia apenas o kit do jovem. */
+   *  pontos nem participação; quando true, bloqueia apenas a liberação física
+   *  dos kits do jovem. */
   autorizacaoResponsavelPendente?: boolean;
   existeEncontroAvaliavel: boolean;
   avaliacaoEnviada: boolean;
   feedbackEnviado: boolean;
+};
+
+/** Conjuntos de números da trilha da dupla do jovem. O adaptador envia a
+ *  união entre dupla original e sucessoras; o domínio deduplica e separa
+ *  regularizados já realizados para evitar contagem dupla em rematch. */
+export type ProgressoEncontrosJovemCampanha = {
+  /** R: números com fato real (encontro realizado ou coberto por fusão realizada). */
+  numerosRealizados: readonly number[];
+  /** A: números com regularização viva, ainda sem subtrair os realizados. */
+  numerosRegularizados: readonly number[];
+};
+
+export type EstadoKitCompletoJovemInput = {
+  fatos: FatosJovemCampanha;
+  encontros: ProgressoEncontrosJovemCampanha;
 };
 
 export type ContestacaoCampanha = {

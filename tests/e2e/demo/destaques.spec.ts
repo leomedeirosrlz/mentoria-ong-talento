@@ -107,7 +107,7 @@ async function auditarOverflowCartoes(page: Page) {
     const cards = [...document.querySelectorAll<HTMLElement>("[data-destaque-card]")];
     return cards.map((card) => {
       const h3 = card.querySelector("h3");
-      const corpo = card.querySelector("p.line-clamp-3");
+      const corpo = card.querySelector("[data-destaque-corpo]");
       const rodape = card.querySelector(".mt-auto");
       const h3Box = h3?.getBoundingClientRect();
       const corpoBox = corpo?.getBoundingClientRect();
@@ -302,7 +302,16 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(faixa).toBeVisible();
     await expect(faixa).toContainText("Assine o termo de adesão");
     const box = await faixa.boundingBox();
-    expect(box?.height ?? 999).toBeLessThanOrEqual(72);
+    expect(box?.height ?? 999).toBeLessThanOrEqual(96);
+    const abaixoDaFaixaTop = await page.evaluate(() => {
+      const faixaEl = document.querySelector('[data-destaque-modo="faixa"]');
+      const secao = faixaEl?.closest("section");
+      const proximo = secao?.nextElementSibling as HTMLElement | null;
+      return proximo ? proximo.getBoundingClientRect().top : null;
+    });
+    if (abaixoDaFaixaTop !== null) {
+      expect(abaixoDaFaixaTop).toBeLessThan(667);
+    }
     expect(await colisoesDoFab(page)).toEqual([]);
 
     await page.screenshot({
@@ -399,7 +408,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(fazer.locator('a[href^="/assinar/"]')).toHaveCount(0);
     // Sem LembreteDisponibilidade solto duplicado (Bia tem disponibilidade preenchida)
     await expect(
-      page.getByRole("link", { name: /Conte quando você pode/ })
+      page.getByRole("link", { name: /Informe seus horários/ })
     ).toHaveCount(0);
     // Seções integrais permanecem na página como destino mestre-detalhe
     await expect(

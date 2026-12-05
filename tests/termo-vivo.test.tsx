@@ -85,6 +85,22 @@ describe("civisPreview — merge parcial com os blanks", () => {
         .endereco.complemento
     ).toBe("cj 42");
   });
+
+  it("exterior mantém apenas cidade/país e não injeta blanks de rua, UF ou CEP", () => {
+    const p = civisPreview({
+      endereco: { ...ENDERECO_VAZIO, cidade: "Toronto, Canadá", sem_cep_br: true },
+    });
+    expect(p.endereco).toEqual({
+      logradouro: null,
+      numero: null,
+      complemento: null,
+      bairro: null,
+      cidade: "Toronto, Canadá",
+      uf: null,
+      cep: null,
+      sem_cep_br: true,
+    });
+  });
 });
 
 describe("preambulo — o nome civil sai em caixa alta", () => {

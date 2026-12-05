@@ -3,7 +3,15 @@
 import { act } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COPY_KIT_EM_REVISAO, COPY_PONTOS } from "@/lib/campanha";
+import {
+  COPY_KIT_EM_REVISAO,
+  COPY_PONTOS,
+  TETOS_CALCULADOS,
+  avaliarEsperaKit,
+  calcularProgressoKitCompletoJovem,
+  estadoKitCompletoJovem,
+  estadoKitPadraoJovem,
+} from "@/lib/campanha";
 import { PainelCoordenacao } from "@/components/campanha/painel";
 import {
   PaginaCampanhaAdulto,
@@ -16,6 +24,8 @@ import {
   EXEMPLO_ADULTO_INELEGIVEL,
   EXEMPLO_ADULTO_PENDENCIAS,
   EXEMPLO_ADULTO_REVISAO_POS_TRAVA,
+  EXEMPLO_AGORA,
+  EXEMPLO_JANELA,
   EXEMPLO_JOVEM_ENCERRADA,
   EXEMPLO_PAGINA_ADULTO,
   EXEMPLO_PAGINA_JOVEM_60,
@@ -239,7 +249,7 @@ describe("PainelCoordenacao (T037, T039, T041)", () => {
 });
 
 describe("PaginaCampanhaAdulto (T042)", () => {
-  it("cobre ativa com prévia a consolidar, 3 contadores separados, slot 3D e popover Como calculamos", async () => {
+  it("cobre ativa com prévia em confirmação, 3 contadores SC-004, alternância 3D, etapa 1 recolhível, endereço e popover Como funciona", async () => {
     const { alvo } = montarNoDom(
       <PaginaCampanhaAdulto
         dados={EXEMPLO_PAGINA_ADULTO}
@@ -250,23 +260,44 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     );
 
     const text = alvo.textContent ?? "";
-    expect(text).toContain("Seus pontos: 105 de 170");
-    expect(text).toContain("95 consolidados");
-    expect(text).toContain("+10 a consolidar");
+    expect(text).toContain("Seus pontos: 105 de 170 pts");
+    expect(text).toContain("95 confirmados");
+    expect(text).toContain("+10 em confirmação");
+    // Observação menor 2: só o Kit padrão está desbloqueado, então inicia em "padrao"
     expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).not.toBeNull();
+    expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).toBeNull();
+
+    // Alterna seletor do Hero para Kit completo e confirma troca para slot completo
+    const btnCompleto = [...alvo.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Kit completo"
+    )!;
+    act(() => clicar(btnCompleto));
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
 
-    // 3 contadores factuais separados
+    // Etapa 1 recolhível ("Ver itens")
+    const btnVerItens = [...alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Ver itens")
+    )!;
+    expect(btnVerItens.getAttribute("aria-expanded")).toBe("false");
+    act(() => clicar(btnVerItens));
+    expect(alvo.textContent).toContain("Concluir acesso e onboarding");
+
+    // 3 contadores factuais separados (SC-004)
     const secEncontros = alvo.querySelector(
       'section[aria-labelledby="adulto-resumo-encontros"]'
     )!;
     expect(secEncontros.textContent).toContain("Realizados com registro4");
-    expect(secEncontros.textContent).toContain("Resolvidos por plano1");
-    expect(secEncontros.textContent).toContain("Regularizados por resumo1");
+    expect(secEncontros.textContent).toContain("Por plano1");
+    expect(secEncontros.textContent).toContain("Regularizados1");
 
-    // Popover "Como calculamos"
+    // Bloco Envio e Endereço (Spec 035)
+    expect(text).toContain("Editar endereço no perfil");
+    expect(alvo.querySelector('a[href="/perfil#endereco"]')).not.toBeNull();
+    expect(text).not.toContain("Nenhum endereço é coletado");
+
+    // Popover "Como funciona"
     const triggerPopover = [...alvo.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Como calculamos")
+      b.textContent?.includes("Como funciona")
     )!;
     act(() => clicar(triggerPopover));
     await esperar(30);
@@ -276,6 +307,7 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     // Zero anistia / travessão visíveis
     expect(text.toLowerCase()).not.toContain("anistia");
     expect(text).not.toContain("—");
+    expect(text).not.toContain("–");
   });
 
   it("respeita FR-033 (pendente sem espera, espera_72h, em_revisao neutro), FR-031 pós-trava, encerrada FR-025, desligada e inelegível", () => {
@@ -285,16 +317,20 @@ describe("PaginaCampanhaAdulto (T042)", () => {
         dados={{ ...EXEMPLO_PAGINA_ADULTO, resumo: EXEMPLO_ADULTO_PENDENCIAS }}
       />
     );
-    expect(htmlPendente).not.toContain("Requisitos cumpridos");
+    expect(htmlPendente).not.toContain("Passos concluídos");
     expect(htmlPendente).not.toContain(COPY_KIT_EM_REVISAO);
 
-    // 2. Espera 72h exata
+    // 2. Espera 72h exata + abre diretamente no Kit completo (Observação menor 2)
     const htmlEspera = renderToStaticMarkup(
       <PaginaCampanhaAdulto
         dados={{ ...EXEMPLO_PAGINA_ADULTO, resumo: EXEMPLO_ADULTO_ESPERA_72H }}
+        visual3dPadrao={<div data-testid="slot-3d-padrao">Viewer padrão</div>}
+        visual3dCompleto={<div data-testid="slot-3d-completo">Viewer completo</div>}
       />
     );
-    expect(htmlEspera).toContain("Requisitos cumpridos · confirmação em 10/12");
+    expect(htmlEspera).toContain("Passos concluídos · confirmação em 10/12");
+    expect(htmlEspera).toContain("slot-3d-completo");
+    expect(htmlEspera).not.toContain("slot-3d-padrao");
 
     // 3. Em revisão neutro (sem motivo)
     const htmlRevisao = renderToStaticMarkup(
@@ -325,6 +361,7 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     expect(htmlEncerrada).not.toContain("Enviar feedback");
     expect(htmlEncerrada.toLowerCase()).not.toContain("anistia");
     expect(htmlEncerrada).not.toContain("—");
+    expect(htmlEncerrada).not.toContain("–");
 
     // 6. Desligada & inelegível
     const htmlDesligada = renderToStaticMarkup(
@@ -350,7 +387,7 @@ describe("PaginaCampanhaAdulto (T042)", () => {
 });
 
 describe("PaginaCampanhaJovem (T043)", () => {
-  it("exibe trilha dinâmica de 70 pontos com aviso de autorização necessária para o kit sem travar pontos (M-4) e sem texto de regularização", () => {
+  it("exibe trilha dinâmica de 70 pontos, 2 kits com progresso 16/12, M-4, endereço do perfil e zero texto de regularização", () => {
     const html = renderToStaticMarkup(
       <PaginaCampanhaJovem
         dados={EXEMPLO_PAGINA_JOVEM_70}
@@ -359,10 +396,13 @@ describe("PaginaCampanhaJovem (T043)", () => {
       />
     );
 
-    expect(html).toContain("Seus pontos: 45 de 70");
-    expect(html).toContain("+10 a consolidar");
+    expect(html).toContain("Seus pontos: 45 de 70 pts");
+    expect(html).toContain("35 confirmados");
+    expect(html).toContain("+10 em confirmação");
     expect(html).toContain("Autorização do responsável pendente");
-    expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kit.completo).toBe(false);
+    expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitPadrao.completo).toBe(false);
+    expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitCompleto.completo).toBe(false);
+    expect(html).toContain("12 de 16 encontros");
     expect(html).toContain(
       "Para menores de 18 anos, a liberação e o envio do kit dependem da autorização do responsável assinada."
     );
@@ -374,19 +414,38 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(html).not.toContain("apenas informativo");
     expect(html).toContain("slot-3d-jovem");
     expect(html).toContain("Conta pelo envio, nunca pela nota.");
+    expect(html).toContain("Editar endereço no perfil");
+    expect(html).toContain('href="/jovem/perfil#endereco"');
+    expect(html).not.toContain("Nenhum endereço é pedido aqui");
     expect(html.toLowerCase()).not.toContain("anistia");
     expect(html.toLowerCase()).not.toContain("regulariz");
     expect(html).not.toContain("—");
+    expect(html).not.toContain("–");
   });
 
-  it("adapta trilha dinâmica de 60 pontos quando não há encontro avaliável e cobre encerrada/desligada", () => {
-    const html60 = renderToStaticMarkup(
-      <PaginaCampanhaJovem dados={EXEMPLO_PAGINA_JOVEM_60} />
+  it("adapta trilha dinâmica de 60 pontos, recolhe etapa 1, abre no completo quando conquistado e cobre encerrada/desligada", () => {
+    const { alvo } = montarNoDom(
+      <PaginaCampanhaJovem
+        dados={EXEMPLO_PAGINA_JOVEM_60}
+        visual3dPadrao={<div data-testid="slot-3d-padrao">Viewer padrão</div>}
+        visual3dCompleto={<div data-testid="slot-3d-completo">Viewer completo</div>}
+      />
     );
-    expect(html60).toContain("Seus pontos: 55 de 60");
-    expect(html60).toContain("Fora do total");
-    expect(html60).toContain("saiu do seu total de 60 pontos");
-    expect(html60).toContain("Kit garantido em 06/12");
+    const text60 = alvo.textContent ?? "";
+    expect(text60).toContain("Seus pontos: 55 de 60 pts");
+    expect(text60).toContain("Fora do total");
+    expect(text60).toContain("saiu do seu total de 60 pontos");
+    expect(text60).toContain("Desbloqueado em 06/12");
+    expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
+    expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).toBeNull();
+    expect(text60.toLowerCase()).not.toContain("regulariz");
+
+    const btnVerItens = [...alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Ver itens")
+    )!;
+    expect(btnVerItens.getAttribute("aria-expanded")).toBe("false");
+    act(() => clicar(btnVerItens));
+    expect(alvo.textContent).toContain("Concluir seu onboarding");
 
     const htmlEncerrada = renderToStaticMarkup(
       <PaginaCampanhaJovem
@@ -411,6 +470,88 @@ describe("PaginaCampanhaJovem (T043)", () => {
       />
     );
     expect(htmlDesligada).toContain("Campanha pausada no momento");
-    expect(htmlDesligada).toContain("Kit garantido");
+    expect(htmlDesligada).toContain("Kit completo desbloqueado");
+  });
+
+  it("B1 + Observação menor 2: jovem com 3/3 passos próprios e autorização pendente conclui Etapa 1, abre em padrao e bloqueia apenas envio", () => {
+    const fatos3de3 = {
+      onboardingConcluido: true,
+      disponibilidadePreenchida: true,
+      termoProprioAssinado: true,
+      autorizacaoResponsavelPendente: true,
+      existeEncontroAvaliavel: true,
+      avaliacaoEnviada: true,
+      feedbackEnviado: false,
+    } as const;
+    const encontros12de16 = {
+      numerosRealizados: [1, 2, 3, 4],
+      numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12],
+    } as const;
+    const resumoDerivado = {
+      tituloCampanha: "Deixa em dia",
+      fase: "ativa" as const,
+      janela: EXEMPLO_JANELA,
+      pontos: {
+        total: 65,
+        consolidados: 65,
+        aConsolidar: 0,
+        teto: TETOS_CALCULADOS.jovem_com_avaliacao,
+      },
+      temEncontroAvaliavel: true,
+      kitPadrao: estadoKitPadraoJovem(fatos3de3),
+      kitCompleto: estadoKitCompletoJovem({
+        fatos: fatos3de3,
+        encontros: encontros12de16,
+      }),
+      esperaKitCompleto: avaliarEsperaKit({
+        agora: EXEMPLO_AGORA,
+        janela: EXEMPLO_JANELA,
+        requisitosCumpridos: false,
+        temRegularizacaoViva: true,
+        pendenteDesde: new Date("2026-12-07T15:00:00-03:00"),
+      }),
+      progressoKitCompleto: calcularProgressoKitCompletoJovem(encontros12de16),
+      autorizacaoResponsavelPendente: true,
+      entrega: { status: "nao_aplicavel" as const },
+      hrefDetalhes: "/jovem/campanha",
+    };
+
+    const { alvo } = montarNoDom(
+      <PaginaCampanhaJovem
+        dados={{
+          ...EXEMPLO_PAGINA_JOVEM_70,
+          resumo: resumoDerivado,
+          checklistKitPadrao: EXEMPLO_PAGINA_JOVEM_70.checklistKitPadrao.map((item) => ({
+            ...item,
+            cumprido: true,
+          })),
+        }}
+        visual3dPadrao={<div data-testid="slot-3d-padrao">Viewer padrão</div>}
+        visual3dCompleto={<div data-testid="slot-3d-completo">Viewer completo</div>}
+      />
+    );
+
+    const texto = alvo.textContent ?? "";
+    expect(resumoDerivado.kitPadrao.total).toBe(3);
+    expect(resumoDerivado.kitPadrao.completo).toBe(true);
+    // Observação menor 2: apenas Kit padrão concluído -> abre no padrão
+    expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).not.toBeNull();
+    expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).toBeNull();
+    // B1: Etapa 1 concluída recolhível + selo no Hero + aviso no Envio do kit
+    expect(texto).toContain("Aguarda assinatura");
+    expect(texto).toContain(
+      "Etapa 1 · Kit padrão · Passos concluídos · Aguarda assinatura"
+    );
+    const btnVerItens = [...alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Ver itens")
+    )!;
+    expect(btnVerItens.getAttribute("aria-expanded")).toBe("false");
+    expect(texto).toContain(
+      "Aguarda assinatura do responsável para liberar o envio físico do kit."
+    );
+    expect(texto.toLowerCase()).not.toContain("anistia");
+    expect(texto.toLowerCase()).not.toContain("regulariz");
+    expect(texto).not.toContain("—");
+    expect(texto).not.toContain("–");
   });
 });

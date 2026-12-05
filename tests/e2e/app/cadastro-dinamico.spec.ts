@@ -44,9 +44,9 @@ const END_BR = {
   cep: "01001000",
 };
 const END_EXTERIOR = {
-  logradouro: "250 Bloor St W",
+  logradouro: null,
   numero: null,
-  complemento: "Apt 402, M8X 0B2",
+  complemento: null,
   bairro: null,
   cidade: "Toronto, Canadá",
   uf: null,
@@ -238,15 +238,15 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
 
     await page.getByRole("button", { name: "Editar endereço" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByText("Moro fora do Brasil (sem CEP brasileiro)").click();
+    await dialog.getByText("Moro fora do Brasil").click();
     await expect(dialog.locator("#cep")).toHaveCount(0);
     await expect(dialog.locator("#uf")).toHaveCount(0);
-    await dialog.locator("#logradouro").fill(END_EXTERIOR.logradouro);
-    await dialog.locator("#complemento").fill(String(END_EXTERIOR.complemento));
-    await dialog.locator("#cidade").fill(END_EXTERIOR.cidade);
+    await expect(dialog.locator("#logradouro")).toHaveCount(0);
+    await expect(dialog.locator("#complemento")).toHaveCount(0);
+    await dialog.locator("#cidade").fill(END_EXTERIOR.cidade ?? "");
     await dialog.getByRole("button", { name: "Salvar endereço" }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
-    await expect(page.locator("#endereco")).toContainText("Exterior (sem CEP BR)", { timeout: 15_000 });
+    await expect(page.locator("#endereco")).toContainText("Exterior", { timeout: 15_000 });
 
     const row = await adultoRow();
     const civis = row.dados_civis as Record<string, unknown>;
@@ -337,9 +337,9 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
         await page.locator("#cpf").fill("529.982.247-25");
         await page.locator("#data_nascimento").fill("2008-05-10");
         if (exterior) {
-          await page.getByText("Moro fora do Brasil (sem CEP brasileiro)").click();
-          await page.locator("#logradouro").fill(END_EXTERIOR.logradouro);
-          await page.locator("#cidade").fill(END_EXTERIOR.cidade);
+          await page.getByText("Moro fora do Brasil").click();
+          await expect(page.locator("#logradouro")).toHaveCount(0);
+          await page.locator("#cidade").fill(END_EXTERIOR.cidade ?? "");
         } else {
           await page.locator("#cep").fill("01001-000");
           await page.locator("#logradouro").fill("Praça da Sé");

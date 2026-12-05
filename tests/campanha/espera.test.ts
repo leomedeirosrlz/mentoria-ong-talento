@@ -23,7 +23,7 @@ describe("máquina pura de espera e contestação de 72h", () => {
   it("antes de 72h não trava e mostra confirmação na data do prazo", () => {
     const estado = avaliarEsperaKit(input());
     expect(estado.estado).toBe("em_espera");
-    expect(estado.copy).toBe("Requisitos cumpridos · confirmação em 04/12/2026");
+    expect(estado.copy).toBe("Passos concluídos · confirmação em 04/12/2026");
     expect(planejarTravaKit(input()).motivo).toBe("aguardando_72h");
   });
 
@@ -48,7 +48,7 @@ describe("máquina pura de espera e contestação de 72h", () => {
       deveTravar: false,
       motivo: "contestacao_pendente",
     });
-    expect(avaliarEsperaKit(pendente).copy).toBe("Em revisão pela coordenação");
+    expect(avaliarEsperaKit(pendente).copy).toBe("Em análise pela coordenação");
   });
 
   it("contestação é única e fecha exatamente em âncora + 72h", () => {

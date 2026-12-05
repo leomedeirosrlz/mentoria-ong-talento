@@ -118,20 +118,19 @@ describe("EnderecoCivilFields no exterior", () => {
     expect(alvo.querySelector('[name="uf"]')).toBeNull();
     expect(alvo.querySelector('[name="numero"]')).toBeNull();
     expect(alvo.querySelector('[name="bairro"]')).toBeNull();
-    expect(alvo.textContent).toContain("Endereço (rua e número)");
-    expect(alvo.textContent).toContain("Complemento ou código postal (opcional)");
     expect(alvo.textContent).toContain("Cidade e país");
+    expect(alvo.textContent).toContain("Usado apenas para estatísticas do programa.");
+    expect(alvo.querySelector('[name="logradouro"]')).toBeNull();
+    expect(alvo.querySelector('[name="complemento"]')).toBeNull();
 
-    act(() => digitar(campo(alvo, "logradouro"), "250 Bloor St W"));
-    act(() => digitar(campo(alvo, "complemento"), "Apt 402, M8X 0B2"));
     act(() => digitar(campo(alvo, "cidade"), "Toronto, Canadá"));
 
     const fd = new FormData(form);
     expect(fd.get("sem_cep_br")).toBe("1");
     expect(fd.get("cep")).toBeNull();
     expect(fd.get("uf")).toBeNull();
-    expect(fd.get("logradouro")).toBe("250 Bloor St W");
-    expect(fd.get("complemento")).toBe("Apt 402, M8X 0B2");
+    expect(fd.get("logradouro")).toBeNull();
+    expect(fd.get("complemento")).toBeNull();
     expect(fd.get("cidade")).toBe("Toronto, Canadá");
     expect(buscarCepMock).not.toHaveBeenCalled();
     desmontar();
@@ -142,8 +141,6 @@ describe("EnderecoCivilFields no exterior", () => {
 
     act(() => alternarExterior(alvo));
     await assentar();
-    act(() => digitar(campo(alvo, "logradouro"), "Gran Vía 10"));
-    act(() => digitar(campo(alvo, "complemento"), "28013"));
     act(() => digitar(campo(alvo, "cidade"), "Madrid, Espanha"));
 
     act(() => alternarExterior(alvo));
@@ -151,8 +148,8 @@ describe("EnderecoCivilFields no exterior", () => {
 
     expect(campo(alvo, "cep").value).toBe("");
     expect(campo(alvo, "uf").value).toBe("");
-    expect(campo(alvo, "logradouro").value).toBe("Gran Vía 10");
-    expect(campo(alvo, "complemento").value).toBe("28013");
+    expect(campo(alvo, "logradouro").value).toBe("");
+    expect(campo(alvo, "complemento").value).toBe("");
     expect(campo(alvo, "cidade").value).toBe("Madrid, Espanha");
     expect(buscarCepMock).not.toHaveBeenCalled();
     desmontar();

@@ -301,15 +301,15 @@ function parseCivis(
   );
   const endereco: Endereco = isExterior
     ? {
-        // exterior é texto livre: não aplica nomeProprio nem normalização BR,
-        // porque caixa e siglas estrangeiras (Bloor St W, M8X 0B2) fazem parte
-        // do endereço. cidade própria do bloco tem prioridade; a plana da ficha
-        // é o fallback de formulários antigos/compactos.
+        // Exterior coleta apenas cidade/país: qualquer rua/complemento vindo
+        // de formulário antigo é descartado na escrita (minimização LGPD).
+        // cidade própria do bloco tem prioridade; a plana da ficha é o
+        // fallback de formulários antigos/compactos.
         sem_cep_br: true,
-        logradouro: vazio(c("logradouro")),
-        numero: vazio(c("numero")),
-        complemento: c("complemento") || null,
-        bairro: vazio(c("bairro")),
+        logradouro: null,
+        numero: null,
+        complemento: null,
+        bairro: null,
         cidade: vazio(
           c("cidade") ||
             (deFicha ? String(formData.get("cidade") ?? "").trim() : "")

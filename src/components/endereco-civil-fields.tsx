@@ -114,7 +114,7 @@ export function EnderecoCivilFields({
             checked={exterior}
             onCheckedChange={(marcado) => setSemCepBr(marcado)}
           >
-            <span className="text-sm">Moro fora do Brasil (sem CEP brasileiro)</span>
+            <span className="text-sm">Moro fora do Brasil</span>
           </CheckboxLinha>
         </div>
       )}
@@ -156,56 +156,27 @@ export function EnderecoCivilFields({
         </div>
       )}
 
-      {/* a 320px o grid fixo [1fr_100px] espremia o Logradouro em ~124px —
-          número vira linha própria abaixo de 420px */}
-      <div
-        className={
-          exterior
-            ? "sm:col-span-2 grid grid-cols-1 gap-4"
-            : "sm:col-span-2 grid grid-cols-1 min-[420px]:grid-cols-[1fr_100px] gap-4"
-        }
-      >
-        <div className="space-y-2">
-          <Label htmlFor={n("logradouro")}>
-            {exterior ? "Endereço (rua e número)" : "Logradouro"}
-          </Label>
-          <Input
-            id={n("logradouro")}
-            name={n("logradouro")}
-            required={req}
-            placeholder={exterior ? "250 Bloor St W" : "Rua, avenida…"}
-            autoComplete="street-address"
-            autoCapitalize="words"
-            value={end.logradouro}
-            onChange={(ev) => setEnd({ ...end, logradouro: ev.target.value })}
-          />
-        </div>
-        {!exterior && (
-          <div className="space-y-2">
-            <Label htmlFor={n("numero")}>Número</Label>
-            <Input
-              id={n("numero")}
-              name={n("numero")}
-              required={req}
-              value={end.numero}
-              onChange={(ev) => setEnd({ ...end, numero: ev.target.value })}
-            />
+      {!exterior && (
+        <>
+          {/* a 320px o grid fixo [1fr_100px] espremia o Logradouro em ~124px —
+              número vira linha própria abaixo de 420px */}
+          <div className="sm:col-span-2 grid grid-cols-1 min-[420px]:grid-cols-[1fr_100px] gap-4">
+            <div className="space-y-2">
+              <Label htmlFor={n("logradouro")}>Logradouro</Label>
+              <Input id={n("logradouro")} name={n("logradouro")} required={req} placeholder="Rua, avenida…" autoComplete="street-address" autoCapitalize="words" value={end.logradouro} onChange={(ev) => setEnd({ ...end, logradouro: ev.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={n("numero")}>Número</Label>
+              <Input id={n("numero")} name={n("numero")} required={req} value={end.numero} onChange={(ev) => setEnd({ ...end, numero: ev.target.value })} />
+            </div>
           </div>
-        )}
-      </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={n("complemento")}>
-          {exterior ? "Complemento ou código postal (opcional)" : "Complemento"}
-        </Label>
-        <Input
-          id={n("complemento")}
-          name={n("complemento")}
-          placeholder={exterior ? "Apt 402, M8X 0B2" : "Opcional"}
-          value={end.complemento}
-          onChange={(ev) => setEnd({ ...end, complemento: ev.target.value })}
-        />
-      </div>
+          <div className="space-y-2">
+            <Label htmlFor={n("complemento")}>Complemento</Label>
+            <Input id={n("complemento")} name={n("complemento")} placeholder="Opcional" value={end.complemento} onChange={(ev) => setEnd({ ...end, complemento: ev.target.value })} />
+          </div>
+        </>
+      )}
 
       {!exterior && (
         <div className="space-y-2">
@@ -235,6 +206,11 @@ export function EnderecoCivilFields({
             value={end.cidade}
             onChange={(ev) => setEnd({ ...end, cidade: ev.target.value })}
           />
+          {exterior && (
+            <p className="text-xs text-muted-foreground">
+              Usado apenas para estatísticas do programa.
+            </p>
+          )}
         </div>
       )}
 

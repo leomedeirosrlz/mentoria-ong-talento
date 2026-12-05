@@ -4,9 +4,11 @@ import {
   acoesDaTrilha,
   derivarCreditosAdulto,
   derivarCreditosJovem,
+  calcularProgressoKitCompletoJovem,
   estadoKitCompletoAdulto,
-  estadoKitJovem,
+  estadoKitCompletoJovem,
   estadoKitPadraoAdulto,
+  estadoKitPadraoJovem,
   tetoDaTrilha,
   textoEstadoConsolidacao,
   textoProgressoPontos,
@@ -39,11 +41,11 @@ describe("catálogo e tetos calculados", () => {
   });
 
   it("mostra progresso como X de Y e explica que pontos não destravam kit", () => {
-    expect(textoProgressoPontos(95, 170)).toBe("Seus pontos: 95 de 170");
+    expect(textoProgressoPontos(95, 170)).toBe("95 de 170 pts");
     expect(COPY_PONTOS.comoCalculamos).toBe(
-      "Os pontos medem seu esforço. Os brindes dependem dos requisitos."
+      "Os kits são desbloqueados pelos passos abaixo. Os pontos mostram sua jornada."
     );
-    expect(COPY_PONTOS.semBeneficioMaterial).toContain("não destravam kit");
+    expect(COPY_PONTOS.semBeneficioMaterial).toBe("Os pontos não mudam seu kit nem dão vantagens extras.");
   });
 });
 
@@ -70,7 +72,7 @@ describe("kits binários", () => {
     });
     expect(padrao.completo).toBe(false);
     expect(completo.completo).toBe(false);
-    expect(completo.textoAcessivel).toBe("Falta 1 requisito: assinar o termo");
+    expect(completo.textoAcessivel).toBe("Falta 1 passo: assinar o termo");
   });
 
   it("mentor sem dupla só completa por exceção auditada", () => {
@@ -120,7 +122,7 @@ describe("união derivado ∪ ledger", () => {
     expect(uniao.total).toBe(45);
     expect(uniao.totalAConsolidar).toBe(15);
     expect(uniao.creditos.find((c) => c.chave === "base:termo")?.fonte).toBe("ledger");
-    expect(textoEstadoConsolidacao("a_consolidar")).toBe("a consolidar");
+    expect(textoEstadoConsolidacao("a_consolidar")).toBe("em confirmação");
   });
 });
 
@@ -133,6 +135,10 @@ describe("trilha do jovem", () => {
     avaliacaoEnviada: true,
     feedbackEnviado: true,
   };
+  const encontros = (realizados: number[], regularizados: number[]) => ({
+    numerosRealizados: realizados,
+    numerosRegularizados: regularizados,
+  });
 
   it("avaliação pontua envio quando existe encontro avaliável", () => {
     expect(totalPontos(derivarCreditosJovem(fatos))).toBe(70);
@@ -144,24 +150,84 @@ describe("trilha do jovem", () => {
     ).toBe(60);
   });
 
-  it("autorização pendente bloqueia só o kit, sem alterar pontos nem participação", () => {
+  it("kit padrão usa nível padrao e autorização pendente bloqueia só a liberação física", () => {
     const sem = derivarCreditosJovem({ ...fatos, autorizacaoResponsavelPendente: true });
     const com = derivarCreditosJovem({ ...fatos, autorizacaoResponsavelPendente: false });
     expect(sem).toEqual(com);
-    const kitSem = estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: true });
-    const kitCom = estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: false });
-    expect(kitSem.completo).toBe(false);
-    expect(kitSem.requisitos.find((r) => r.chave === "jovem:autorizacao_responsavel")).toMatchObject({
-      cumprido: false,
-      titulo: "quitar a autorização do responsável",
-    });
-    expect(kitCom.completo).toBe(true);
-    expect(kitCom.requisitos.map((r) => r.chave)).not.toContain("jovem:autorizacao_responsavel");
+
+    const kitSem = estadoKitPadraoJovem({ ...fatos, autorizacaoResponsavelPendente: true });
+    const kitCom = estadoKitPadraoJovem({ ...fatos, autorizacaoResponsavelPendente: false });
+    expect(kitSem.nivel).toBe("padrao");
+    expect(kitSem.completo).toBe(true);
+    expect(kitSem.cumpridos).toBe(3);
+    expect(kitSem.total).toBe(3);
+    expect(kitSem.requisitos.map((r) => r.chave)).not.toContain("jovem:autorizacao_responsavel");
+    expect(kitCom).toEqual(kitSem);
   });
 
-  it("jovem sem pendência aplicável — maior ou autorização quitada — recebe o kit", () => {
-    expect(estadoKitJovem({ ...fatos, autorizacaoResponsavelPendente: false }).completo).toBe(true);
-    expect(estadoKitJovem(fatos).completo).toBe(true);
+  it("12 regularizados + 4 reais fecha o kit completo pela regra 16/12", () => {
+    const progresso = calcularProgressoKitCompletoJovem(
+      encontros([1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+    );
+    expect(progresso).toMatchObject({
+      realizados: 4,
+      regularizadosElegiveis: 12,
+      regularizadosConsiderados: 12,
+      totalQuitados: 16,
+      completo: true,
+      texto: "16 de 16 encontros",
+    });
+    const kit = estadoKitCompletoJovem({ fatos, encontros: encontros([1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) });
+    expect(kit.nivel).toBe("completo");
+    expect(kit.completo).toBe(true);
+  });
+
+  it("13 regularizados + 3 reais fica incompleto porque só 12 regularizados contam", () => {
+    const encontros1313 = encontros(
+      [1, 2, 3],
+      [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    );
+    const progresso = calcularProgressoKitCompletoJovem(encontros1313);
+    expect(progresso).toMatchObject({
+      realizados: 3,
+      regularizadosElegiveis: 13,
+      regularizadosConsiderados: 12,
+      totalQuitados: 15,
+      completo: false,
+      texto: "15 de 16 encontros",
+    });
+    const kit = estadoKitCompletoJovem({ fatos, encontros: encontros1313 });
+    expect(kit.completo).toBe(false);
+    expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_16_12")).toMatchObject({
+      cumprido: false,
+      detalhe: "15 de 16 encontros",
+    });
+  });
+
+  it("número regularizado depois realizado conta uma única vez como real", () => {
+    const progresso = calcularProgressoKitCompletoJovem(
+      encontros([1, 2, 3, 4], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    );
+    expect(progresso).toMatchObject({
+      realizados: 4,
+      regularizadosElegiveis: 8,
+      regularizadosConsiderados: 8,
+      totalQuitados: 12,
+      completo: false,
+      texto: "12 de 16 encontros",
+    });
+  });
+
+  it("autorização pendente não altera kit completo quando 3 passos e 16/12 estão cumpridos", () => {
+    const kit = estadoKitCompletoJovem({
+      fatos: { ...fatos, autorizacaoResponsavelPendente: true },
+      encontros: encontros([1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
+    });
+    expect(kit.completo).toBe(true);
+    expect(kit.cumpridos).toBe(4);
+    expect(kit.total).toBe(4);
+    expect(kit.requisitos.map((r) => r.chave)).not.toContain("jovem:autorizacao_responsavel");
+    expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_16_12")?.cumprido).toBe(true);
   });
 });
 
@@ -173,7 +239,7 @@ describe("correções da revisão independente", () => {
       excecaoConcedida: true,
     });
     expect(kit.completo).toBe(false);
-    expect(kit.textoAcessivel).toBe("Falta 1 requisito: assinar o termo");
+    expect(kit.textoAcessivel).toBe("Falta 1 passo: assinar o termo");
   });
 
   it("exceção de justiça cumpre o requisito operacional, mas nunca a base", () => {
@@ -192,7 +258,7 @@ describe("correções da revisão independente", () => {
       base: { acessoOnboarding: true, termoAssinado: false, perfilCompleto: true },
     });
     expect(semTermo.completo).toBe(false);
-    expect(semTermo.textoAcessivel).toBe("Falta 1 requisito: assinar o termo");
+    expect(semTermo.textoAcessivel).toBe("Falta 1 passo: assinar o termo");
 
     const comDividaAtual = estadoKitCompletoAdulto({
       ...entrada,

@@ -147,8 +147,8 @@ export function formatarResumoCampanha({
   metaPontos: number;
 }): { requisitosLabel: string; pontosLabel: string } {
   return {
-    requisitosLabel: `Requisitos do kit: ${requisitosConcluidos} de ${requisitosTotal}`,
-    pontosLabel: `Pontos na trilha: ${pontosAtuais} de ${metaPontos} pts`,
+    requisitosLabel: `Passos do kit: ${requisitosConcluidos} de ${requisitosTotal}`,
+    pontosLabel: `Jornada: ${pontosAtuais} de ${metaPontos} pts`,
   };
 }
 
@@ -207,8 +207,8 @@ function consolidarDocumentos(
       tom: "neutro",
       eyebrow: "Documentos",
       metaDireita,
-      titulo: "Link de documento expirado",
-      corpo: "Peça um novo link de assinatura para a coordenação.",
+      titulo: "Link expirado",
+      corpo: "Peça um novo link para a coordenação.",
       icone: "hourglass",
       acaoSecundaria: {
         rotulo: "Ver documentos",
@@ -226,9 +226,8 @@ function consolidarDocumentos(
       tom: "info",
       eyebrow: "Para seu responsável",
       metaDireita,
-      titulo: "Autorização do responsável pendente",
-      corpo:
-        "Esse documento depende da assinatura do seu responsável. Você pode encaminhar o link.",
+      titulo: "Assinatura do responsável",
+      corpo: "Envie este link para seu responsável assinar.",
       icone: "share",
       acaoPrincipal: {
         rotulo: "Encaminhar link",
@@ -257,8 +256,8 @@ function consolidarDocumentos(
         : principal.titulo.trim(),
     corpo:
       extras > 0
-        ? "Conclua seu documento pendente e acompanhe o restante da lista."
-        : "Conclua a assinatura deste documento na plataforma.",
+        ? "Assine para liberar sua participação."
+        : "Assine este documento na plataforma.",
     icone: "signature",
     acaoPrincipal: {
       rotulo: "Assinar termo",
@@ -327,9 +326,8 @@ function montarCardCadastroDinamico(
       tom: "info",
       eyebrow: "Seu cadastro",
       metaDireita: "Conferir",
-      titulo: "Confira seu cadastro",
-      corpo:
-        "A coordenação pré-preencheu seus dados. Confirme se está tudo certo.",
+      titulo: "Confirme seus dados",
+      corpo: "Revise seus dados e confirme se está tudo certo.",
       icone: "user",
       acaoPrincipal: {
         rotulo: "Conferir dados",
@@ -351,9 +349,8 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "warn",
         eyebrow: "Agenda",
-        titulo: "Conte quando você pode",
-        corpo:
-          "Seus dias e horários livres ajudam a encontrar horário em comum.",
+        titulo: "Informe seus horários",
+        corpo: "Marque seus dias livres para combinar os encontros.",
         icone: "calendar",
         acaoPrincipal: {
           rotulo: "Informar horários",
@@ -371,7 +368,7 @@ function montarCardCadastroDinamico(
         tom: "warn",
         eyebrow: "Seu cadastro",
         titulo: "Complete seu endereço",
-        corpo: "Informe seu endereço para manter seu cadastro em dia.",
+        corpo: "Informe seu endereço para receber os materiais da campanha.",
         icone: "user",
         acaoPrincipal: {
           rotulo: "Preencher agora",
@@ -388,8 +385,8 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "warn",
         eyebrow: "Seu cadastro",
-        titulo: "Informe seu WhatsApp",
-        corpo: "Adicione seu número para manter contato com o programa.",
+        titulo: "Adicione seu WhatsApp",
+        corpo: "Informe seu número para receber avisos do programa.",
         icone: "user",
         acaoPrincipal: {
           rotulo: "Preencher agora",
@@ -406,9 +403,8 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "warn",
         eyebrow: "Seu cadastro",
-        titulo: "Conte quando você pode",
-        corpo:
-          "Informe seus horários livres e confira os dados do seu cadastro.",
+        titulo: "Informe seus horários",
+        corpo: "Marque seus dias livres para combinar os encontros.",
         icone: "calendar",
         acaoPrincipal: {
           rotulo: "Preencher agora",
@@ -425,11 +421,11 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "neutro",
         eyebrow: "Seu perfil",
-        titulo: "Adicione sua foto",
+        titulo: "Adicione uma foto",
         corpo:
           resumo.modo === "jovem"
-            ? "Uma foto ajuda seu mentor e a coordenação a reconhecer você."
-            : "Uma foto ajuda sua dupla e a equipe a reconhecer você.",
+            ? "Ajuda seu mentor a reconhecer você."
+            : "Ajuda sua dupla a reconhecer você.",
         icone: "user",
         acaoPrincipal: {
           rotulo: "Preencher agora",
@@ -446,9 +442,8 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "neutro",
         eyebrow: "Seu perfil",
-        titulo: "Conte um pouco sobre você",
-        corpo:
-          "Escreva uma breve apresentação para deixar seu perfil completo.",
+        titulo: "Escreva sobre você",
+        corpo: "Adicione uma apresentação curta no seu perfil.",
         icone: "user",
         acaoPrincipal: {
           rotulo: "Preencher agora",
@@ -465,13 +460,8 @@ function montarCardCadastroDinamico(
       tom: "neutro",
       eyebrow: "Seu cadastro",
       titulo:
-        resumo.modo === "jovem"
-          ? "Complete sua ficha do programa"
-          : "Complete seus dados pessoais",
-      corpo:
-        resumo.modo === "jovem"
-          ? "Faltam alguns dados da sua ficha para deixar tudo em dia."
-          : "Faltam alguns dados pessoais para deixar seu cadastro em dia.",
+        resumo.modo === "jovem" ? "Complete sua ficha" : "Complete seus dados",
+      corpo: "Faltam alguns dados no seu perfil.",
       icone: "user",
       acaoPrincipal: {
         rotulo: "Preencher agora",
@@ -596,7 +586,7 @@ export function montarDestaques(
       tom: "warn",
       eyebrow: "Cadastro",
       titulo: "Assine o termo de adesão",
-      corpo: "Pendente para completar o cadastro na plataforma.",
+      corpo: "Falta sua assinatura para concluir o cadastro.",
       icone: "signature",
       acaoPrincipal: {
         rotulo: "Assinar termo",
@@ -624,9 +614,8 @@ export function montarDestaques(
       kind: "disponibilidade",
       tom: "warn",
       eyebrow: "Agenda",
-      titulo: "Conte quando você pode",
-      corpo:
-        "Seus dias e horários livres ajudam a encontrar horário em comum.",
+      titulo: "Informe seus horários",
+      corpo: "Marque seus dias livres para combinar os encontros.",
       icone: "calendar",
       acaoPrincipal: {
         rotulo: "Informar horários",
@@ -649,7 +638,7 @@ export function montarDestaques(
       tom: "neutro",
       eyebrow: "Seu perfil",
       titulo: "Complete seu perfil",
-      corpo: "Atualize seus dados para manter a dupla alinhada.",
+      corpo: "Preencha seus dados para concluir o cadastro.",
       icone: "user",
       acaoPrincipal: {
         rotulo: "Completar perfil",

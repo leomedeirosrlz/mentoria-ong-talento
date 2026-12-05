@@ -23,16 +23,22 @@ export const ROTULO_NIVEL_KIT: Record<NivelKitCampanha, string> = {
   nenhum: "Em andamento",
   padrao: "Kit padrão",
   completo: "Kit completo",
-  jovem: "Kit do jovem",
 };
 
 export const ROTULO_ENTREGA: Record<StatusEntregaKit, string> = {
-  nao_aplicavel: "Aguardando conquista",
-  aguardando_combinado: "Entrega a combinar",
-  combinada: "Entrega combinada",
+  nao_aplicavel: "A desbloquear",
+  aguardando_combinado: "Preparando envio",
+  combinada: "Envio combinado",
   entregue: "Entregue",
-  bloqueada_revisao: "Bloqueada em revisão",
+  bloqueada_revisao: "Envio pausado",
 };
+
+/** Rótulos curtos dos três fatos operacionais de SC-004. */
+export const ROTULO_CONTADORES_ENCONTROS = {
+  realizadosComRegistro: "Realizados com registro",
+  resolvidosPorPlano: "Por plano",
+  regularizadosPorResumo: "Regularizados",
+} as const;
 
 export const ROTULO_SITUACAO_PASSO: Record<SituacaoPassoS0, string> = {
   sem_registro: "Realizado sem registro",
@@ -63,14 +69,10 @@ export const ITENS_FISICOS_KIT: Record<
     { id: "canetas", nome: "Estojo com 2 canetas", material: "Envelope kraft com clipe verde" },
     { id: "copo", nome: "Copo com tampa e alça", material: "Fibra de bambu bege" },
   ],
-  jovem: [
-    { id: "caderneta", nome: "Caderneta capa dura", material: "Papel kraft com logo Realiza.vc" },
-    { id: "canetas", nome: "Estojo com 2 canetas", material: "Envelope kraft com clipe verde" },
-  ],
 };
 
 export const NOTA_ESTOQUE_PADRAO =
-  "Brindes sujeitos à disponibilidade do lote desta edição. A coordenação combina a entrega sem coletar endereço pela plataforma.";
+  "Brindes sujeitos ao estoque desta edição. O envio usa o endereço do seu perfil.";
 
 export const AVISO_PRIVACIDADE_REGULARIZACAO =
   "Escreva um resumo objetivo da conversa. Não inclua dados sensíveis, endereços, documentos pessoais ou relatos confidenciais de terceiros.";

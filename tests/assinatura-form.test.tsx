@@ -176,8 +176,8 @@ describe("endereço no exterior (spec 035/F2)", () => {
     const aposToggle = onMudanca.mock.calls.at(-1)?.[0] as CivisDigitados;
     expect(aposToggle.endereco.sem_cep_br).toBe(true);
 
-    act(() => digitar(alvo.querySelector<HTMLInputElement>('[name="logradouro"]')!, "250 Bloor St W"));
-    act(() => digitar(alvo.querySelector<HTMLInputElement>('[name="complemento"]')!, "Apt 402, M8X 0B2"));
+    expect(alvo.querySelector('[name="logradouro"]')).toBeNull();
+    expect(alvo.querySelector('[name="complemento"]')).toBeNull();
     act(() => digitar(alvo.querySelector<HTMLInputElement>('[name="cidade"]')!, "Toronto, Canadá"));
 
     expect(alvo.querySelector('[name="cep"]')).toBeNull();
@@ -190,8 +190,8 @@ describe("endereço no exterior (spec 035/F2)", () => {
     expect(fd.get("sem_cep_br")).toBe("1");
     expect(fd.get("cep")).toBeNull();
     expect(fd.get("uf")).toBeNull();
-    expect(fd.get("logradouro")).toBe("250 Bloor St W");
-    expect(fd.get("complemento")).toBe("Apt 402, M8X 0B2");
+    expect(fd.get("logradouro")).toBeNull();
+    expect(fd.get("complemento")).toBeNull();
     expect(fd.get("cidade")).toBe("Toronto, Canadá");
 
     const ultimo = onMudanca.mock.calls.at(-1)?.[0] as CivisDigitados;

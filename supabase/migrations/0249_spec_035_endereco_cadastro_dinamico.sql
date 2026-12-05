@@ -90,12 +90,6 @@ begin
     v_sem_cep := (e ->> 'sem_cep_br')::boolean;
   end if;
 
-  if jsonb_typeof(e -> 'logradouro') is distinct from 'string'
-     or char_length(e ->> 'logradouro') > 200
-     or char_length(btrim(e ->> 'logradouro')) < 1 then
-    return false;
-  end if;
-
   if jsonb_typeof(e -> 'cidade') is distinct from 'string'
      or char_length(e ->> 'cidade') > 120
      or char_length(btrim(e ->> 'cidade')) < 1 then
@@ -110,6 +104,12 @@ begin
   end if;
 
   if v_sem_cep then
+    if e ? 'logradouro'
+       and jsonb_typeof(e -> 'logradouro') is distinct from 'null'
+       and (jsonb_typeof(e -> 'logradouro') is distinct from 'string'
+            or char_length(e ->> 'logradouro') > 200) then
+      return false;
+    end if;
     if e ? 'numero'
        and jsonb_typeof(e -> 'numero') is distinct from 'null'
        and (jsonb_typeof(e -> 'numero') is distinct from 'string'
@@ -131,6 +131,11 @@ begin
     return true;
   end if;
 
+  if jsonb_typeof(e -> 'logradouro') is distinct from 'string'
+     or char_length(e ->> 'logradouro') > 200
+     or char_length(btrim(e ->> 'logradouro')) < 1 then
+    return false;
+  end if;
   if jsonb_typeof(e -> 'numero') is distinct from 'string'
      or char_length(e ->> 'numero') > 20
      or char_length(btrim(e ->> 'numero')) < 1 then
@@ -323,10 +328,10 @@ begin
   if v_sem_cep then
     v_out := jsonb_build_object(
       'sem_cep_br', true,
-      'logradouro', v_logradouro,
-      'numero', v_numero,
-      'complemento', v_complemento,
-      'bairro', v_bairro,
+      'logradouro', null,
+      'numero', null,
+      'complemento', null,
+      'bairro', null,
       'cidade', v_cidade,
       'uf', null,
       'cep', null
@@ -354,7 +359,7 @@ begin
 
   if not public.endereco_civil_ok(v_out) then
     if v_sem_cep then
-      raise exception 'Endereço no exterior incompleto: informe endereço e cidade/país';
+      raise exception 'Endereço no exterior incompleto: informe cidade e país';
     else
       raise exception 'Endereço incompleto ou inválido: revise CEP, logradouro, número, bairro, cidade e UF';
     end if;
@@ -546,7 +551,7 @@ declare
     'data_nascimento', '1988-02-20',
     'endereco', jsonb_build_object(
       'sem_cep_br', true,
-      'logradouro', '250 Bloor St W', 'numero', null, 'complemento', 'M8X 0B2',
+      'logradouro', null, 'numero', null, 'complemento', null,
       'bairro', null, 'cidade', 'Toronto, Canadá', 'uf', null, 'cep', null
     )
   );
@@ -572,12 +577,18 @@ begin
   if public.endereco_civil_ok('{"sem_cep_br":"true","logradouro":"A","cidade":"B"}'::jsonb)
      or public.endereco_civil_ok('{"sem_cep_br":true,"logradouro":"A","cidade":"B","cep":"01310100"}'::jsonb)
      or public.endereco_civil_ok('{"sem_cep_br":true,"logradouro":"A","cidade":"B","uf":"SP"}'::jsonb)
-     or public.endereco_civil_ok('{"sem_cep_br":true,"logradouro":"   ","cidade":"Toronto"}'::jsonb)
+     or public.endereco_civil_ok('{"sem_cep_br":true,"cidade":"   "}'::jsonb)
      or public.endereco_civil_ok(jsonb_build_object('sem_cep_br', true, 'logradouro', repeat('a', 201), 'cidade', 'Toronto'))
      or public.endereco_civil_ok('{"logradouro":"Rua A","numero":"10","bairro":"Centro","cidade":"SP","uf":"SP","cep":"01310100","extra":1}'::jsonb)
      or public.endereco_civil_ok('{"logradouro":"Rua A","numero":"10","bairro":"Centro","cidade":"SP","uf":"sp","cep":"01310100"}'::jsonb)
      or public.endereco_civil_ok('{"logradouro":"Rua A","numero":"10","bairro":"Centro","cidade":"SP","uf":"SP","cep":"01310-100"}'::jsonb) then
     raise exception '035 self-test: endereco_civil_ok aceitou payload inválido';
+  end if;
+
+  if public.normalizar_endereco_civil(
+       '{"sem_cep_br":true,"logradouro":"250 Bloor St W","complemento":"Apt 402","cidade":"Toronto, Canadá"}'::jsonb
+     ) <> '{"sem_cep_br":true,"logradouro":null,"numero":null,"complemento":null,"bairro":null,"cidade":"Toronto, Canadá","uf":null,"cep":null}'::jsonb then
+    raise exception '035 self-test: normalizar_endereco_civil exterior não zerou campos descartados';
   end if;
 
   if (public.normalizar_endereco_civil(

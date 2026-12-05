@@ -83,14 +83,14 @@ describe("EnderecoCivilSecao", () => {
     );
 
     expect(alvo.textContent).toContain("Seu endereço");
-    expect(alvo.textContent).toContain("não altera os dados do responsável");
-    expect(alvo.textContent).toContain("Exterior (sem CEP BR)");
+    expect(alvo.textContent).not.toContain("não altera os dados do responsável");
+    expect(alvo.textContent).toContain("Exterior");
     expect(alvo.textContent).toContain("Toronto, Canadá");
     expect(alvo.textContent).not.toContain("CEP 01504");
     desmontar();
   });
 
-  it("lápis abre o Dialog e submit chama salvarMeuEnderecoCivil", async () => {
+  it("lápis abre FormSurface e submit via form={formId} chama salvarMeuEnderecoCivil", async () => {
     const { alvo, desmontar } = montar(
       <EnderecoCivilSecao endereco={null} modo="adulto" />
     );
@@ -98,6 +98,10 @@ describe("EnderecoCivilSecao", () => {
     expect(alvo.textContent).toContain("pendente");
     act(() => clicar(alvo.querySelector('[aria-label="Editar endereço"]')!));
     await esperar();
+    const surface = document.body.querySelector(
+      '[data-slot="sheet-content"], [data-slot="dialog-content"]'
+    );
+    expect(surface).not.toBeNull();
     expect(document.body.textContent).toContain("Preencha o endereço brasileiro");
     expect(document.body.querySelector('[name="rg"]')).toBeNull();
     expect(document.body.querySelector('[name="cpf"]')).toBeNull();
@@ -123,6 +127,56 @@ describe("EnderecoCivilSecao", () => {
     expect(fd.get("cpf")).toBeNull();
     expect(refreshMock).toHaveBeenCalledTimes(1);
     desmontar();
+  });
+
+  it("Cancelar fecha FormSurface e funciona em mobile (Sheet) e desktop (Dialog)", async () => {
+    const { alvo, desmontar } = montar(
+      <EnderecoCivilSecao endereco={BR} modo="adulto" />
+    );
+
+    act(() => clicar(alvo.querySelector('[aria-label="Editar endereço"]')!));
+    await esperar();
+    expect(
+      document.body.querySelector('[data-slot="sheet-content"]')
+    ).not.toBeNull();
+
+    act(() => clicar(botao(document.body, "Cancelar")));
+    await assentar();
+    expect(
+      document.body.querySelector('[data-slot="sheet-content"]')
+    ).toBeNull();
+    desmontar();
+
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("min-width: 768px"),
+      media: q,
+      onchange: null,
+      addListener() {},
+      removeListener() {},
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      const mDesk = montar(
+        <EnderecoCivilSecao endereco={BR} modo="adulto" />
+      );
+      act(() =>
+        clicar(mDesk.alvo.querySelector('[aria-label="Editar endereço"]')!)
+      );
+      await esperar();
+      expect(
+        document.body.querySelector('[data-slot="dialog-content"]')
+      ).not.toBeNull();
+
+      act(() => clicar(botao(document.body, "Salvar endereço")));
+      await assentar();
+      expect(salvarMock).toHaveBeenCalledTimes(1);
+      mDesk.desmontar();
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
   });
 
   it("faixa de confirmação chama confirmarMeuCadastro", async () => {

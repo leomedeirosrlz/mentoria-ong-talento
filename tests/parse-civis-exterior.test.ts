@@ -106,8 +106,8 @@ describe("parseCivis via actions admin — exterior", () => {
     const civis = patch?.dados_civis as { endereco: Record<string, unknown> };
     expect(civis.endereco).toMatchObject({
       sem_cep_br: true,
-      logradouro: "250 Bloor St W",
-      complemento: "Apt 402, M8X 0B2",
+      logradouro: null,
+      complemento: null,
       cidade: "Toronto, Canadá",
       uf: null,
       cep: null,
@@ -123,7 +123,7 @@ describe("parseCivis via actions admin — exterior", () => {
     const civis = patch?.dados_civis as { endereco: Record<string, unknown> };
     expect(civis.endereco).toMatchObject({
       sem_cep_br: true,
-      logradouro: "250 Bloor St W",
+      logradouro: null,
       cidade: "Toronto, Canadá",
       uf: null,
       cep: null,

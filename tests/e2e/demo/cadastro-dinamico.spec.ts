@@ -53,11 +53,11 @@ test.describe("demo — cadastro dinâmico (Spec 035)", () => {
     await page.getByRole("button", { name: "Editar endereço" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await dialog.getByText("Moro fora do Brasil (sem CEP brasileiro)").click();
+    await dialog.getByText("Moro fora do Brasil").click();
     await expect(dialog.getByLabel("CEP", { exact: true })).toHaveCount(0);
     await expect(dialog.getByLabel("UF")).toHaveCount(0);
-    await expect(dialog.getByLabel("Endereço (rua e número)")).toBeVisible();
     await expect(dialog.getByLabel("Cidade e país")).toBeVisible();
+    await expect(dialog.getByLabel("Logradouro")).toHaveCount(0);
   });
 
   test("seção fixa #endereco de /jovem/perfil protege o responsável", async ({
@@ -68,7 +68,7 @@ test.describe("demo — cadastro dinâmico (Spec 035)", () => {
 
     const secao = page.locator("#endereco");
     await expect(secao.getByRole("heading", { name: "Seu endereço" })).toBeVisible();
-    await expect(secao).toContainText("não altera os dados do responsável");
+    await expect(secao).not.toContainText("não altera os dados do responsável");
     await expect(secao).not.toContainText(/RG|CPF/);
     await expect(
       secao.getByRole("button", { name: "Editar seu endereço" })
@@ -85,10 +85,10 @@ test.describe("demo — cadastro dinâmico (Spec 035)", () => {
     await expect(page.locator("#logradouro")).toHaveValue("Rua Augusta");
     await expect(page.locator("#uf")).toHaveValue("SP");
 
-    await page.getByText("Moro fora do Brasil (sem CEP brasileiro)").click();
+    await page.getByText("Moro fora do Brasil").click();
     await expect(page.locator("#cep")).toHaveCount(0);
     await expect(page.locator("#uf")).toHaveCount(0);
-    await expect(page.getByLabel("Endereço (rua e número)")).toBeVisible();
     await expect(page.getByLabel("Cidade e país")).toBeVisible();
+    await expect(page.getByLabel("Logradouro")).toHaveCount(0);
   });
 });

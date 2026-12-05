@@ -215,11 +215,11 @@ export function WizardRegularizacao({
           </p>
 
           {foraSelecao.length > 0 && (
-            <ul className="divide-y divide-border/60 rounded-xl border border-border/70 bg-muted/30">
+            <ul className="divide-y divide-border/60 border-y border-border/60">
               {foraSelecao.map((p) => (
                 <li
                   key={p.numero}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
                 >
                   <span className="font-medium text-foreground">
                     {p.numero}º · {p.tituloGuia}
@@ -367,7 +367,10 @@ export function WizardRegularizacao({
         </div>
 
         <div className="space-y-2">
-          <ol className="flex items-center gap-2" aria-label="Etapas">
+          <ol
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap sm:gap-2"
+            aria-label="Etapas"
+          >
             {TITULOS_ETAPAS.map((rotulo, i) => {
               const Icone = i === 0 ? ListChecks : ClipboardText;
               const atual = i === etapa;
@@ -375,20 +378,20 @@ export function WizardRegularizacao({
               return (
                 <li
                   key={rotulo}
-                  className={cn("flex items-center gap-2", i > 0 && "flex-1")}
+                  className={cn("flex min-w-0 items-center gap-2", i > 0 && "sm:flex-1")}
                 >
                   {i > 0 && (
                     <span
                       aria-hidden
                       className={cn(
-                        "h-0.5 min-w-4 flex-1 rounded-full",
+                        "hidden h-0.5 min-w-4 flex-1 rounded-full sm:block",
                         etapa >= i ? "bg-primary/60" : "bg-muted"
                       )}
                     />
                   )}
                   <Button
                     type="button"
-                    variant={atual ? "outline" : "ghost"}
+                    variant="ghost"
                     size="sm"
                     onClick={() => {
                       if (i < etapa) irPara(i);
@@ -396,8 +399,12 @@ export function WizardRegularizacao({
                     }}
                     aria-current={atual ? "step" : undefined}
                     className={cn(
-                      "min-h-11 gap-1.5 sm:min-h-8",
-                      concluida && "text-foreground"
+                      "min-h-11 gap-1.5 px-1 text-xs hover:bg-transparent sm:min-h-8 sm:px-1.5",
+                      atual
+                        ? "font-semibold text-foreground"
+                        : concluida
+                          ? "text-foreground"
+                          : "text-muted-foreground"
                     )}
                   >
                     <Icone size={15} weight={atual ? "fill" : "regular"} aria-hidden />
@@ -452,9 +459,9 @@ export function WizardRegularizacao({
                 </div>
               </div>
 
-              <ul className="divide-y divide-border/60 rounded-xl border border-border/70 bg-muted/25">
+              <ul className="divide-y divide-border/60 border-y border-border/60">
                 {elegiveis.map((p) => (
-                  <li key={p.numero} className="px-3 py-1">
+                  <li key={p.numero} className="py-1">
                     <CheckboxLinha
                       checked={selecionadosSet.has(p.numero)}
                       onCheckedChange={(checked) =>
@@ -492,11 +499,11 @@ export function WizardRegularizacao({
                   <p className="text-xs font-medium text-muted-foreground">
                     Passos já concluídos ou regularizados (fora da seleção)
                   </p>
-                  <ul className="divide-y divide-border/60 rounded-xl border border-border/60 bg-muted/20">
+                  <ul className="divide-y divide-border/60 border-y border-border/60">
                     {foraSelecao.map((p) => (
                       <li
                         key={p.numero}
-                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
                       >
                         <span className="text-foreground">
                           {p.numero}º · {p.tituloGuia}
@@ -632,23 +639,23 @@ export function WizardRegularizacao({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+            <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
               {onCancelarHref ? (
                 <Link
                   href={onCancelarHref}
                   className={cn(
                     buttonVariants({ variant: "ghost", size: "sm" }),
-                    "min-h-11 sm:min-h-9"
+                    "h-10 w-full text-muted-foreground hover:text-foreground sm:h-9 sm:w-auto"
                   )}
                 >
                   Cancelar
                 </Link>
               ) : (
-                <span />
+                <span className="hidden sm:inline" />
               )}
               <Button
                 type="button"
-                className="min-h-11"
+                className="h-11 w-full rounded-xl px-4 sm:h-9 sm:w-auto sm:rounded-lg"
                 onClick={avancarEtapa}
               >
                 Revisar e confirmar
@@ -660,7 +667,7 @@ export function WizardRegularizacao({
 
         <Etapa ativa={etapa === 1} direcao={direcao}>
           <div className="space-y-4">
-            <dl className="divide-y divide-border/60 rounded-xl border border-border/70 bg-muted/25 px-4 text-sm">
+            <dl className="divide-y divide-border/60 border-y border-border/60 text-sm">
               <div className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
                 <dt className="text-xs font-medium text-muted-foreground">Dupla e turma</dt>
                 <dd className="font-medium text-foreground">
@@ -721,7 +728,7 @@ export function WizardRegularizacao({
 
             <div
               role="note"
-              className="space-y-1.5 rounded-xl border border-border bg-muted/50 p-3.5 text-xs leading-relaxed text-foreground"
+              className="space-y-1.5 border-b border-border/60 pb-3 text-xs leading-relaxed text-foreground"
             >
               <p className="font-semibold">Antes de confirmar</p>
               <p>
@@ -764,11 +771,11 @@ export function WizardRegularizacao({
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+            <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
               <Button
                 type="button"
                 variant="ghost"
-                className="min-h-11"
+                className="h-10 w-full text-muted-foreground hover:text-foreground sm:h-9 sm:w-auto"
                 disabled={enviando}
                 onClick={() => irPara(0)}
               >
@@ -777,7 +784,7 @@ export function WizardRegularizacao({
               </Button>
               <Button
                 type="button"
-                className="min-h-11"
+                className="h-11 w-full rounded-xl px-4 sm:h-9 sm:w-auto sm:rounded-lg"
                 disabled={somenteLeituraDemo || enviando || concluido}
                 onClick={confirmarEnvio}
               >
