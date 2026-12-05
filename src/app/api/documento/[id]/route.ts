@@ -17,6 +17,14 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  // id cru ia direto ao PostgREST e um não-UUID virava 500; o documento
+  // só existe por uuid, então qualquer outra coisa é 404
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      id
+    )
+  )
+    return apiErro("Documento não encontrado.", { status: 404 });
   const tipo = new URL(request.url).searchParams.get("tipo");
   if (tipo !== "pessoa" && tipo !== "mentorado" && tipo !== "doc" && tipo !== "curriculo") {
     return apiErro("Documento não encontrado.", { status: 404 });

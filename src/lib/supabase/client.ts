@@ -36,8 +36,15 @@ function supabaseUrl(): string {
   return process.env.NEXT_PUBLIC_SUPABASE_URL!;
 }
 
+// clientes browser são singletons por storageKey: cada createBrowserClient
+// solto criava outro GoTrueClient sobre o mesmo cookie e disparava o warning
+// "Multiple GoTrueClient instances" (o cliente é feito pra ser compartilhado)
+let browserClient: SupabaseClient | null = null;
+let authClient: SupabaseClient | null = null;
+let otpClient: SupabaseClient | null = null;
+
 function realClient() {
-  return createBrowserClient(
+  browserClient ??= createBrowserClient(
     supabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     // mesmo Secure/nome dos cookies server-side — o client grava a sessão via
@@ -49,7 +56,8 @@ function realClient() {
         sameSite: "lax",
       },
     }
-  );
+  ) as SupabaseClient;
+  return browserClient;
 }
 
 export function createClient() {
@@ -70,7 +78,7 @@ export function createClient() {
  *  antes do useEffect da página, queimando o refresh de uso único antes do
  *  handoff publicar os tokens. */
 export function createAuthClient() {
-  return createBrowserClient(
+  authClient ??= createBrowserClient(
     supabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -81,7 +89,8 @@ export function createAuthClient() {
       },
       auth: { detectSessionInUrl: false },
     }
-  );
+  ) as SupabaseClient;
+  return authClient;
 }
 
 /** Client dedicado ao pedido de magic link. O client ssr força flowType
@@ -94,7 +103,7 @@ export function createAuthClient() {
 export function createOtpClient(): SupabaseClient {
   // auth é sempre real — com demo_role ativo o stub retornava falha e o
   // magic link nunca era enviado
-  return createSupabaseClient(
+  otpClient ??= createSupabaseClient(
     supabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -109,5 +118,6 @@ export function createOtpClient(): SupabaseClient {
         storageKey: "realiza-otp",
       },
     }
-  );
+  ) as SupabaseClient;
+  return otpClient;
 }

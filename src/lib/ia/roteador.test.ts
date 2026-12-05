@@ -21,6 +21,12 @@ describe("tarefaDaPergunta", () => {
     expect(tarefaDaPergunta("tudo bem?")).toBe("leitura");
   });
 
+  it("recesso, plano e combinar curtos são domínio, não saudação", () => {
+    expect(tarefaDaPergunta("quero pausar no recesso")).toBe("leitura");
+    expect(temDominioOperacional("quero pausar no recesso")).toBe(true);
+    expect(tarefaDaPergunta("combinar o plano")).toBe("leitura");
+  });
+
   it("padrão complexo ou mensagem longa viram analise", () => {
     expect(tarefaDaPergunta("analise as duplas em risco")).toBe("analise");
     expect(tarefaDaPergunta("cruza os atrasos com as notas")).toBe("analise");

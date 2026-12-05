@@ -137,6 +137,14 @@ describe("guardrails", () => {
     expect(prompt).toContain("não está nos guias");
   });
 
+  it("retroativo nunca pede motivo nem justificativa", () => {
+    const p = systemPromptIa(["mentorado"]);
+    expect(p).toContain("Retroativo (normal ou atrasado)");
+    expect(p).toContain("nunca peça nem sugira motivo ou justificativa");
+    expect(p).toContain("registrar direto");
+    expect(p).toContain("atraso não pede justificativa");
+  });
+
   it("fixa o tom: pt-BR, sem emoji, markdown de chat moderno contido", () => {
     expect(prompt).toContain("pt-BR");
     expect(prompt).toContain("sem emoji");

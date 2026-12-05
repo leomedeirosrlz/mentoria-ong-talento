@@ -168,6 +168,37 @@ describe("demais tools", () => {
     expect("pagina" in b.fontes[0]).toBe(false);
   });
 
+  it("pessoas_agregado → agregado com título, recorte e cauda honesta", () => {
+    const b = uiDaTool("pessoas_agregado", {
+      dimensao: "estado",
+      titulo: "Pessoas por estado (UF)",
+      recorte: "Mentorado · SP",
+      total_pessoas: 20,
+      universo: "pessoas ativas",
+      participacao_multipla: false,
+      grupos: [
+        { chave: "SP", rotulo: "SP", pessoas: 12, percentual: 60 },
+        { chave: "__nao_informado", rotulo: "Não informado", pessoas: 3, percentual: 15 },
+      ],
+      outros: { grupos: 2, pessoas: 5 },
+      linhas: [{ nome: "Ana", papel: "Mentorado" }],
+    });
+    if (b?.kind !== "agregado") throw new Error("sem card");
+    expect(b.titulo).toBe("Pessoas por estado (UF)");
+    expect(b.recorte).toBe("Mentorado · SP");
+    expect(b.total).toBe(20);
+    expect(b.itens).toHaveLength(2);
+    // a chave de máquina viaja pro card desenhar o hatch do buraco
+    expect(b.itens[1].chave).toBe("__nao_informado");
+    expect(b.outros).toEqual({ pessoas: 5, grupos: 2 });
+  });
+
+  it("pessoas_agregado sem grupos não vira card (recorte vazio é texto)", () => {
+    expect(
+      uiDaTool("pessoas_agregado", { grupos: [], total_pessoas: 0 })
+    ).toBeNull();
+  });
+
   it("lookup intermediário e tool sem card não viram card", () => {
     expect(uiDaTool("duplas_do_usuario", { duplas: [{ dupla_id: "x" }] })).toBeNull();
     expect(uiDaTool("tool_que_nao_existe", { a: 1 })).toBeNull();
@@ -433,6 +464,114 @@ describe("uiDaTool — plano_em_dia (026/FR-004)", () => {
     expect(p.vence_no_caminho).toBe(true);
   });
 
+  it("melhor caminho e alternativas do motor de cenários (1126)", () => {
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      melhor: {
+        id: "recesso_segue_fusao",
+        rotulo: "recesso: seguir · fusão em pares",
+        viavel: true,
+        data: "2026-12-28",
+        sessoes: 6,
+        decisaoRecesso: "segue",
+        fusao: [[6, 7]],
+        cabem: { cabem: 12, faltam: 12 },
+      },
+      cenarios: [
+        { id: "recesso_segue_fusao", rotulo: "recesso: seguir · fusão em pares", viavel: true, data: "2026-12-28" },
+        { id: "fusao_pares", rotulo: "fusão em pares", viavel: true, data: "2027-01-05" },
+        { id: "recesso_pausa", rotulo: "recesso: pausar", viavel: false, data: "2027-01-29" },
+      ],
+    }) as UiPlano;
+    expect(b.melhor?.data).toBe("2026-12-28");
+    expect(b.melhor?.decisao_recesso).toBe("segue");
+    expect(b.melhor?.fusao).toEqual([[6, 7]]);
+    expect(b.alternativas).toEqual([
+      { rotulo: "fusão em pares", data: "2027-01-05" },
+    ]);
+  });
+
+  it("caminho de menor fricção substitui a simulação base conversa (1126)", () => {
+    const passo = (numero: number, dia: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: dia,
+      data_oficial: "2026-12-01",
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      estado: "conversa",
+      data_recuperacao: null,
+      caminho: {
+        rotulo: "fusão em 2 pares",
+        data: "2026-12-20",
+        sessoes: 8,
+        ritmo: 1,
+        fusao: [
+          [6, 7],
+          [8, 9],
+        ],
+        decisaoRecesso: null,
+        exigencias: ["fundir 2 pares (6+7, 8+9)"],
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+      },
+    }) as UiPlano;
+    expect(b.estado).toBe("recuperacao");
+    expect(b.data_recuperacao).toBe("2026-12-20");
+    expect(b.ritmo).toBe(1);
+    expect(b.passos.map((p) => p.numero)).toEqual([6, 7]);
+    expect(b.caminho?.exigencias).toEqual(["fundir 2 pares (6+7, 8+9)"]);
+    expect(b.nivel).toBeNull();
+  });
+
+  it("caminho substitui a base em qualquer estado, não só conversa", () => {
+    const passo = (numero: number, dia: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: dia,
+      data_oficial: "2026-12-01",
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      estado: "recuperacao",
+      nivel: "semana_dupla",
+      ritmo: 2,
+      data_recuperacao: "2027-02-10",
+      passos: [passo(5, "2027-02-01")],
+      caminho: {
+        rotulo: "fusão em pares",
+        data: "2026-12-20",
+        sessoes: 4,
+        ritmo: 1,
+        fusao: [[6, 7]],
+        decisaoRecesso: null,
+        exigencias: [],
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+      },
+    }) as UiPlano;
+    expect(b.estado).toBe("recuperacao");
+    expect(b.data_recuperacao).toBe("2026-12-20");
+    expect(b.ritmo).toBe(1);
+    expect(b.passos.map((p) => p.numero)).toEqual([6, 7]);
+    expect(b.nivel).toBeNull();
+  });
+
+  it("sem matriz no payload, melhor fica null (retrocompatível)", () => {
+    const b = uiDaTool("plano_em_dia", payload) as UiPlano;
+    expect(b.melhor).toBeNull();
+    expect(b.alternativas).toEqual([]);
+  });
+
   it("ritmo deriva do nível quando a tool não serializa", () => {
     const b = uiDaTool("plano_em_dia", payload) as UiPlano;
     expect(b.ritmo).toBe(7); // conversa_coord → melhor simulação (1/dia)
@@ -453,6 +592,64 @@ describe("uiDaTool — plano_em_dia (026/FR-004)", () => {
     expect(b).not.toBeNull();
     expect(b.estado).toBe("em_dia");
     expect(b.passos).toHaveLength(0);
+  });
+
+  it("em dia com caminho no payload descarta o caminho e mantém o veredito", () => {
+    const passo = (numero: number, dia: string) => ({
+      numero,
+      titulo: `Encontro ${numero}`,
+      acao: "agendar",
+      encontro_id: null,
+      data_sugerida: dia,
+      data_oficial: "2026-12-01",
+      vence_no_caminho: false,
+      precondicao: null,
+      aviso: null,
+    });
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      em_dia: true,
+      estado: "em_dia",
+      passos: [],
+      pendencias_registro: [],
+      caminho: {
+        rotulo: "fusão em pares",
+        data: "2026-12-20",
+        sessoes: 4,
+        ritmo: 1,
+        fusao: [[6, 7]],
+        decisaoRecesso: null,
+        exigencias: ["juntar 6+7"],
+        passos: [passo(6, "2026-12-20"), passo(7, "2026-12-20")],
+      },
+    }) as UiPlano;
+    expect(b.em_dia).toBe(true);
+    expect(b.estado).toBe("em_dia");
+    expect(b.caminho).toBeNull();
+    expect(b.passos).toHaveLength(0);
+  });
+
+  it("caminho sem passos não substitui a base nem vira recuperação", () => {
+    const b = uiDaTool("plano_em_dia", {
+      ...payload,
+      estado: "em_dia",
+      em_dia: true,
+      passos: [],
+      pendencias_registro: [],
+      caminho: {
+        rotulo: "vazio",
+        data: null,
+        sessoes: 0,
+        ritmo: 1,
+        fusao: [],
+        decisaoRecesso: null,
+        exigencias: [],
+        passos: [],
+      },
+    }) as UiPlano;
+    expect(b.caminho).toBeNull();
+    expect(b.estado).toBe("em_dia");
+    expect(b.data_recuperacao).toBeNull();
   });
 
   it("campos do combinado (527): grade, recessos pendentes, doc e falta", () => {

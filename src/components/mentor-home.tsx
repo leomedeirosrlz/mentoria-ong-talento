@@ -51,6 +51,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
+import { ocupadosAgendados } from "@/lib/sugestoes-encontro";
 import { CombinadoCheck } from "@/components/combinado-check";
 import { DuplaNomes } from "@/components/dupla-nomes";
 import { RegistrarRetroativoDialog } from "@/components/registrar-retroativo-dialog";
@@ -284,6 +285,10 @@ export async function MentorHome({
         // em cada frase, o substantivo sai do helper
         const comArtigo = (e: Encontro) =>
           `${ehEsp ? "A" : "O"} ${rotuloDe(e).charAt(0).toLowerCase()}${rotuloDe(e).slice(1)}`;
+        const ocupadosDupla = ocupadosAgendados(dupla.encontros, (e) => ({
+          rotulo: rotuloDe(e),
+          rotuloArtigo: comArtigo(e),
+        }));
 
         // máquina de estados do painel "O que fazer agora" — um primário por
         // dupla: pendência de registro vem antes de qualquer agendamento (a
@@ -598,7 +603,7 @@ export async function MentorHome({
                           "n de N" da Jornada e do "Abrir dupla" no header.
                           No limbo a pergunta "rolou?" tem duas saídas —
                           registrar (se sim) ou remarcar (se não) */}
-                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
                         <Link
                           href={`/duplas/${dupla.id}/registrar/${semRegistro.id}`}
                           className={buttonVariants({ size: "sm" })}
@@ -651,6 +656,7 @@ export async function MentorHome({
                             mostrar o dialog era um CTA com erro garantido */}
                         {seguinteNumero != null && !ehEsp && (
                           <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
                             duplaId={dupla.id}
                             numero={seguinteNumero}
                             atual={encontroSeguinte}
@@ -695,7 +701,7 @@ export async function MentorHome({
                             ? "Remarque quando puder, ou registre como foi na ficha se rolou."
                             : "Se rolou, registre na ficha da dupla; se não, remarque."}
                       </p>
-                      <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
                         {/* nao_aconteceu tem o Desfazer na ficha (undo da
                             marcação); pro cancelado e pro passado o caminho
                             é o registro — o salvarRegistro corrige o status */}
@@ -709,6 +715,7 @@ export async function MentorHome({
                             </Link>
                           )}
                         <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
                           duplaId={dupla.id}
                           numero={proximoNumero}
                           atual={encontroAlvo}
@@ -744,6 +751,7 @@ export async function MentorHome({
                       </p>
                       <div className="mt-3 flex justify-end">
                         <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
                           duplaId={dupla.id}
                           numero={proximoNumero}
                           atual={encontroAlvo}
@@ -903,7 +911,7 @@ export async function MentorHome({
                 </div>
                 <p className="mt-3 rounded-lg border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-3 py-2 text-sm">
                   {dupla.status === "concluida"
-                    ? "Jornada concluída. Agradecemos pelo ciclo!"
+                    ? "Jornada concluída. Foi um ciclo inteiro."
                     : "Dupla encerrada. Agradecemos pela jornada!"}
                 </p>
               </div>

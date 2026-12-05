@@ -8,9 +8,9 @@ import {
   Warning,
 } from "@phosphor-icons/react/dist/ssr";
 import { formatDate, formatDateTime } from "@/lib/ciclo";
-import { META_PASSOS_PLANO } from "@/lib/plano-em-dia.data";
 import {
   rotuloRitmo,
+  type PassoPlano,
   type PlanoEmDia,
 } from "@/lib/plano-em-dia";
 import { rotuloSessao, sessoesDoEscopo } from "@/lib/plano-combinado";
@@ -73,7 +73,9 @@ const REGRAS: { termo: string; texto: string }[] = [
   },
 ];
 
-const TOTAL_TRILHA = Object.keys(META_PASSOS_PLANO).length;
+// a trilha DPP tem 16 encontros; META_PASSOS_PLANO só anota os 13
+// primeiros passos, então o denominador não pode sair do tamanho do mapa
+const TOTAL_TRILHA = 16;
 
 export function PlanoEmDiaCard({
   plano,
@@ -82,6 +84,7 @@ export function PlanoEmDiaCard({
   souStaff = false,
   planoVivo = false,
   recessos = [],
+  melhor = null,
 }: {
   plano: Extract<PlanoEmDia, { aplicavel: true }>;
   dupla: Dupla;
@@ -94,14 +97,33 @@ export function PlanoEmDiaCard({
   planoVivo?: boolean;
   /** Recessos vigentes/futuros do cronograma — estado tri-estado. */
   recessos?: RecessoDaFicha[];
+  /** Motor de cenários (1126): caminho viável mais cedo quando a
+   *  simulação base não fecha — o card abre por ele em vez de dizer que
+   *  só a coordenação resolve. */
+  melhor?: {
+    rotulo: string;
+    data: string | null;
+    sessoes: number;
+    decisaoRecesso: "pausa" | "segue" | null;
+    fusao: number[][];
+    /** Passos completos do caminho de menor fricção — a lista e os
+     *  quadrados mostram exatamente o que a proposta envia. */
+    passos?: PassoPlano[];
+  } | null;
 }) {
   const conversa = plano.estado === "conversa";
+  // 1126: "conversa" é o veredito da simulação base, não do calendário —
+  // com caminho viável o card promete a data do caminho
+  const viavel = conversa && melhor?.data ? melhor : null;
   // 518: o card é leitura pra todo mundo — "mentor vs staff" só sobra na
   // copy ("vocês" vs "a dupla") e no registro de pendências, que segue
   // do lado do mentor
   const lado: LadoPlano = souMentor ? "mentor" : "staff";
   const podeChamar = (souMentor || souStaff) && dupla.status === "ativa";
-  const agendaveis = plano.passos.filter((p) => p.acao !== "travado");
+  // o caminho de menor fricção é a proposta que a superfície envia — a
+  // lista e a régua não podem mostrar a simulação base quando ela diverge
+  const passosPlano = melhor?.passos?.length ? melhor.passos : plano.passos;
+  const agendaveis = passosPlano.filter((p) => p.acao !== "travado");
 
   // a régua inteira da trilha: feito, com data, no plano, fora do limite
   // ou quieto na data oficial — o progresso que o combinado promete
@@ -117,11 +139,11 @@ export function PlanoEmDiaCard({
       )
       .map((e) => e.numero)
   );
-  const passoPorNumero = new Map(plano.passos.map((p) => [p.numero, p]));
+  const passoPorNumero = new Map(passosPlano.map((p) => [p.numero, p]));
   // 018: a marca de sessão combinada vira o rótulo da linha — a projeção
   // mostra a decisão do mesmo jeito que o combinado lê depois
   const sessaoTxt = new Map<number, string>();
-  for (const nums of sessoesDoEscopo(plano.passos).values())
+  for (const nums of sessoesDoEscopo(passosPlano).values())
     for (const n of nums) sessaoTxt.set(n, rotuloSessao(n, nums));
   const quadrados = Array.from({ length: TOTAL_TRILHA }, (_, i) => {
     const numero = i + 1;
@@ -159,7 +181,19 @@ export function PlanoEmDiaCard({
               Para ficar em dia
             </h2>
             {conversa ? (
-              <PillPlano tom="risco">Não fecha até o encerramento</PillPlano>
+              viavel ? (
+                <PillPlano tom="atencao">
+                  {viavel.decisaoRecesso === "segue"
+                    ? plano.recessosPendentes.length > 0
+                      ? "Se seguirem no recesso"
+                      : "Encontros no recesso"
+                    : viavel.fusao.length > 0
+                      ? "Com encontros juntos"
+                      : "Com ajuste"}
+                </PillPlano>
+              ) : (
+                <PillPlano tom="risco">Não fecha até o encerramento</PillPlano>
+              )
             ) : (
               <PillPlano tom="atencao">{rotuloRitmo(plano.ritmo)}</PillPlano>
             )}
@@ -174,7 +208,30 @@ export function PlanoEmDiaCard({
         <ComoCalcula />
       </div>
 
-      {conversa ? (
+      {conversa && viavel ? (
+        <div className="mt-4">
+          <p className="text-2xl font-semibold tracking-tight">
+            Em dia em{" "}
+            <span className="tabular-nums">{formatDate(viavel.data!)}</span>
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {viavel.rotulo.charAt(0).toUpperCase() + viavel.rotulo.slice(1)}
+            {plano.encerramento
+              ? `, antes do encerramento (${formatDate(plano.encerramento)})`
+              : ""}
+            .
+          </p>
+          {plano.dataProjetada && (
+            <p className="mt-1 text-sm tabular-nums text-muted-foreground">
+              Sem mudança, só em {formatDate(plano.dataProjetada)}
+              {plano.cabemAteEncerramento
+                ? `; cabem ${plano.cabemAteEncerramento.cabem} dos ${plano.cabemAteEncerramento.faltam} encontros`
+                : ""}
+              .
+            </p>
+          )}
+        </div>
+      ) : conversa ? (
         <div className="mt-4">
           <p className="text-2xl font-semibold tracking-tight">
             Nem com 1 encontro por dia fecha
@@ -243,11 +300,20 @@ export function PlanoEmDiaCard({
         </div>
       )}
 
+      {/* pra dupla a decisão continua prévia ao combinado; staff lê o
+          mesmo quadro como acompanhamento — a proposta sai com a
+          suposição de pausa e a dupla confirma ou troca no aceite */}
       {plano.recessosPendentes.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground">
-          {plano.recessosPendentes.length === 1
-            ? "Falta 1 decisão da dupla pra fechar a proposta."
-            : `Faltam ${plano.recessosPendentes.length} decisões da dupla pra fechar a proposta.`}
+          {souMentor
+            ? plano.recessosPendentes.length === 1
+              ? "Falta a decisão do recesso pra fechar a proposta."
+              : `Faltam ${plano.recessosPendentes.length} decisões de recesso pra fechar a proposta.`
+            : `${plano.recessosPendentes.length === 1 ? "Falta a dupla decidir o recesso." : `Falta a dupla decidir ${plano.recessosPendentes.length} recessos.`} Este plano foi montado prevendo pausa ${
+                plano.recessosPendentes.length === 1
+                  ? "no recesso"
+                  : "nos recessos"
+              }. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.`}
         </p>
       )}
 
@@ -261,12 +327,12 @@ export function PlanoEmDiaCard({
             href={`/duplas/${dupla.id}#acordos`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            Ver o combinado
+            Ver o plano
           </Link>
         ) : (
           <CombinarPlano duplaId={dupla.id} lado={lado} />
         )}
-        {conversa && podeChamar && (
+        {conversa && !viavel && podeChamar && (
           <NovoChamadoDialog
             papel={souMentor ? "mentor_dpp" : "coordenacao"}
             duplaId={dupla.id}
@@ -311,7 +377,7 @@ export function PlanoEmDiaCard({
                 <span className="text-muted-foreground">
                   {p.numero}º encontro{" "}
                   {p.estado === "limbo"
-                    ? `marcado pra ${formatDateTime(p.dataHora)}, ainda sem confirmação`
+                    ? `marcado pra ${formatDateTime(p.dataHora)}, ainda sem registro do desfecho`
                     : "realizado, ainda sem registro"}
                   .
                 </span>
@@ -320,7 +386,7 @@ export function PlanoEmDiaCard({
                     href={`?aba=encontros#registrar-${p.encontroId}`}
                     className={buttonVariants({ variant: "outline", size: "sm" })}
                   >
-                    {p.estado === "limbo" ? "Confirmar" : "Registrar"}
+                    {p.estado === "limbo" ? "Registrar como foi" : "Registrar"}
                   </Link>
                 )}
               </li>
@@ -331,7 +397,7 @@ export function PlanoEmDiaCard({
 
       {!planoVivo && (
         <ol className="mt-4 space-y-3">
-          {plano.passos.map((p) => (
+          {passosPlano.map((p) => (
             <li key={p.numero} className="flex items-center gap-3">
               <span
                 aria-hidden
