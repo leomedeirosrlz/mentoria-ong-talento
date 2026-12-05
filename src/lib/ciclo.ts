@@ -1919,11 +1919,12 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
   const numerosRealizados = new Set(
     encontros.filter((e) => e.status === "realizado").map((e) => e.numero)
   );
-  let regularizadosNaEspera = 0;
-  for (const n of numerosRegularizadosDaDupla(
+  const regularizados = numerosRegularizadosDaDupla(
     dupla,
     ehEspecialista ? [] : numerosDoCalendario
-  )) {
+  );
+  let regularizadosNaEspera = 0;
+  for (const n of regularizados) {
     if (numerosRealizados.has(n) || !numerosEsperados.has(n)) continue;
     numerosEsperados.delete(n);
     regularizadosNaEspera++;
@@ -1937,16 +1938,17 @@ export function saudadeDaDupla(dupla: Dupla, eventos: CicloEvento[], hoje = new 
       regularizadosNaEspera;
   // a régua única do "próximo" (QA 25/11): por data, com os passos
   // oficiais como pendência — um agendado de número maior marcado
-  // antes de um menor sai com `adiantado` (especialista não tem
-  // calendário: pendência só vem das rows)
+  // antes de um menor sai com `adiantado`. O overlay entra na mesma fila:
+  // regularizado não segura pendência, mas nenhuma row real é apagada.
   const proximo =
-    encontrosPrevistos(dupla.encontros, hoje, {
+    encontrosPrevistos(encontros, hoje, {
       numerosOficiais: () =>
         ehEspecialista
           ? []
           : eventos
               .filter((e) => e.tipo === "encontro" && e.numero != null)
-              .map((e) => e.numero!),
+              .map((e) => e.numero!)
+              .filter((n) => !regularizados.has(n)),
     })[0] ?? null;
 
 

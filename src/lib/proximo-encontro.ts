@@ -13,6 +13,9 @@ export type EncontroPrevisto = {
   numero: number | null;
   status: EncontroStatus;
   data_hora: string | null;
+  /** Overlay da regularização (031): presente só quando o caller já passou
+   *  pelas rows enriquecidas da dupla. */
+  regularizado?: boolean;
 };
 
 export type Previsto<T> = T & {
@@ -66,6 +69,9 @@ export function encontrosPrevistos<T extends EncontroPrevisto>(
     for (const e of encontros) {
       if (e.numero == null || filaDe(e) !== fila || feitos.has(e.numero))
         continue;
+      // regularização viva resolve a pendência operacional sem virar feito;
+      // a row continua valendo como fato/agenda, só não segura a fila.
+      if (e.regularizado) continue;
       const inst = ABERTOS.has(e.status) ? instanteDe(e) : Number.NaN;
       const fut = Number.isFinite(inst) && inst >= agoraMs ? inst : null;
       const cur = m.get(e.numero);

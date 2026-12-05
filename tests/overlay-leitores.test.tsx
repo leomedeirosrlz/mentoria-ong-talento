@@ -236,6 +236,26 @@ describe("overlay de regularização — leitores operacionais", () => {
     });
   });
 
+  it("dupla-resumo não marca adiantado por passo regularizado sem row", () => {
+    const { resumo } = montarResumoDupla(
+      mkDupla({
+        iniciada_em: "2025-10-01",
+        regularizacao: reg([2]),
+        encontros: [
+          encRealizado(1, "2025-10-07"),
+          encAgendado(3, "2025-10-24"),
+        ],
+      }),
+      CICLO_16,
+      HOJE
+    );
+
+    expect(resumo.encontros.proximos[0]).toMatchObject({
+      numero: 3,
+      adiantado: false,
+    });
+  });
+
   it("dupla-resumo não transforma regularizado em realizado e preserva fato realizado pendente", () => {
     const limbo = montarResumoDupla(
       mkDupla({

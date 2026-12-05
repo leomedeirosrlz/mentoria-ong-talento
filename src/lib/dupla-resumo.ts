@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import {
   cobertosDaDupla,
   encontroTemConteudo,
+  encontrosOperacionaisComRegularizacao,
+  numerosRegularizadosDaDupla,
   saudadeDaDupla,
   passosDaTrilha,
   eventosDoCronograma,
@@ -76,6 +78,15 @@ export function montarResumoDupla(
   const saude = saudadeDaDupla(dupla, eventos, ref);
   const cronograma = eventosDoCronograma(eventos, dupla.cronograma_id);
   const passos = passosDaTrilha(dupla.trilha, cronograma);
+  const numerosPassos = passos.map((p) => p.numero);
+  const regularizados = numerosRegularizadosDaDupla(
+    dupla,
+    dupla.trilha === "especialista" ? [] : numerosPassos
+  );
+  const encontrosOperacionais = encontrosOperacionaisComRegularizacao(
+    dupla,
+    numerosPassos
+  );
   const tituloPorNumero = new Map(passos.map((p) => [p.numero, p.titulo]));
   const plano = planoVivo(dupla);
   // sessão combinada (018): coberto já tem conteúdo via âncora — não entra
@@ -85,9 +96,11 @@ export function montarResumoDupla(
   // a régua única do "próximo" (QA 25/11): por data — o resumo não pode
   // discordar da home/agenda, e o adiantado sai marcado em vez de ler
   // como lista fora de ordem
-  const proximos = encontrosPrevistos(dupla.encontros, ref, {
+  const proximos = encontrosPrevistos(encontrosOperacionais, ref, {
     numerosOficiais: () =>
-      dupla.trilha === "especialista" ? [] : passos.map((p) => p.numero),
+      dupla.trilha === "especialista"
+        ? []
+        : numerosPassos.filter((n) => !regularizados.has(n)),
   })
     .slice(0, 4)
     .map((e) => ({

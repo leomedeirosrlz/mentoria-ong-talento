@@ -67,6 +67,36 @@ describe("overlay de regularização — jornada e semáforo", () => {
     expect(devidosDaDupla(dupla, CICLO_16, HOJE)).toEqual([]);
   });
 
+  it("passo regularizado sem row não marca agendado maior como adiantado", () => {
+    const dupla = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: reg([2]),
+      encontros: [
+        encRealizado(1, "2025-10-07"),
+        encAgendado(3, "2025-10-21"),
+      ],
+    });
+
+    const saude = saudadeDaDupla(dupla, CICLO_16, HOJE);
+    expect(saude.proximo?.numero).toBe(3);
+    expect(saude.proximo?.adiantado).toBe(false);
+
+    const comFatoReal = mkDupla({
+      iniciada_em: "2025-10-01",
+      regularizacao: reg([2]),
+      encontros: [
+        encRealizado(1, "2025-10-07"),
+        encRealizado(2, "2025-10-13", null),
+        encAgendado(3, "2025-10-21"),
+      ],
+    });
+    const saudeComFato = saudadeDaDupla(comFatoReal, CICLO_16, HOJE);
+    expect(saudeComFato.proximo?.numero).toBe(3);
+    expect(saudeComFato.proximo?.adiantado).toBe(false);
+    expect(saudeComFato.feitos).toBe(2);
+    expect(saudeComFato.registroPendente).toBe(true);
+  });
+
   it("regularização viva tira agendado vencido do limbo sem apagar pendência de registro real", () => {
     const dupla = mkDupla({
       iniciada_em: "2025-10-01",

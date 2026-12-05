@@ -100,6 +100,19 @@ describe("adiantado com pendente sem data", () => {
     );
     expect(lista[0]?.adiantado).toBe(true);
   });
+
+  it("row regularizada não segura a fila, mesmo fechada sem nova data", () => {
+    const lista = encontrosPrevistos(
+      [
+        enc(5, "2026-11-20T19:00:00-03:00", "nao_aconteceu", {
+          regularizado: true,
+        }),
+        enc(6, "2026-12-01T19:00:00-03:00"),
+      ],
+      AGORA
+    );
+    expect(lista[0]?.adiantado).toBe(false);
+  });
 });
 
 describe("filas separadas (o jovem junta trilhas)", () => {
