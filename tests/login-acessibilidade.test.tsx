@@ -33,7 +33,7 @@ function Passthrough({ children }: { children?: ReactNode }) {
   return <>{children}</>;
 }
 function tag(Tag: "div" | "span" | "img") {
-  return ({
+  return function MotionTag({
     children,
     initial: _i,
     animate: _a,
@@ -41,9 +41,9 @@ function tag(Tag: "div" | "span" | "img") {
     transition: _t,
     layoutId: _l,
     ...rest
-  }: Record<string, unknown> & { children?: ReactNode }) => (
-    <Tag {...rest}>{children}</Tag>
-  );
+  }: Record<string, unknown> & { children?: ReactNode }) {
+    return <Tag {...rest}>{children}</Tag>;
+  };
 }
 vi.mock("motion/react", () => ({
   AnimatePresence: Passthrough,
