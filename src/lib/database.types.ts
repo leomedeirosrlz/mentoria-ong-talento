@@ -9476,6 +9476,164 @@ export type Database = {
           },
         ]
       }
+      campanha_rematch_coberturas_coordenacao: {
+        Row: {
+          aprovado_em: string | null
+          aprovado_por: string | null
+          campanha_id: string | null
+          dupla_id: string | null
+          dupla_origem_id: string | null
+          id: string | null
+          motivo: string | null
+          numero: number | null
+          origem_anistia_id: string | null
+          revogado_em: string | null
+          revogado_motivo: string | null
+          revogado_por: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campanha_anistias_campanha_id_fkey"
+            columns: ["campanha_id"]
+            isOneToOne: false
+            referencedRelation: "campanhas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_origem_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_anistias_dupla_id_fkey"
+            columns: ["dupla_origem_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_aprovado_por_fkey"
+            columns: ["aprovado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_dupla_id_fkey"
+            columns: ["dupla_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_duplas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_origem_anistia_id_fkey"
+            columns: ["origem_anistia_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_anistias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_origem_anistia_id_fkey"
+            columns: ["origem_anistia_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_anistias_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_origem_anistia_id_fkey"
+            columns: ["origem_anistia_id"]
+            isOneToOne: false
+            referencedRelation: "campanha_anistias_participante"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campanha_rematch_coberturas_revogado_por_fkey"
+            columns: ["revogado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chamados_contexto: {
         Row: {
           atribuido_nome: string | null
