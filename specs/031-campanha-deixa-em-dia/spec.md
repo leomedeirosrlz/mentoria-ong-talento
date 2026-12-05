@@ -41,6 +41,7 @@
 7. **Lock matrix obrigatória:** RPCs que alteram pré-condição de liberação seguram a linha da campanha `FOR SHARE`; liberação e consolidação seguram `FOR UPDATE`. A ordem canônica é campanhas → estoque → anistias → coberturas de rematch → participantes ordenados → entregas ordenadas → inserts append-only. Nenhuma RPC inverte essa ordem.
 8. **C05 enforced no banco:** o cliente pode omitir telemetria do jovem, mas isso é só defesa em profundidade. `registrar_produto_eventos` descarta no SQL qualquer ação `campanha_*` enviada por mentorado; eventos server-side de campanha validam whitelist, papel real e payload mínimo, sem texto livre.
 9. **Vocabulário do ledger:** `campanha_pontos.origem` usa somente `origem in ('derivado','excecao')`. Regularização não é uma origem de crédito distinta: créditos derivados de fatos permanecem `derivado`; exceções auditadas usam `excecao`.
+10. **Migrations efetivas:** `supabase/migrations/0250_campanha_deixa_em_dia.sql` e `supabase/migrations/0251_campanha_overlay_anistia.sql` existem e estão aplicadas nos ambientes autorizados; em divergência residual entre especificação e SQL efetivo, a correção é registrada explicitamente em vez de tratada como nova proposta aberta.
 
 ## Fatos de domínio obrigatórios
 

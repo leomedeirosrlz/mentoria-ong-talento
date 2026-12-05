@@ -1,8 +1,8 @@
 # Data model — Campanha “Deixa em dia”
 
-**Spec:** `specs/031-campanha-deixa-em-dia/spec.md` · **Status:** proposta ao lead, não aplicar
+**Spec:** `specs/031-campanha-deixa-em-dia/spec.md` · **Status:** implementado pelas migrations `0250_campanha_deixa_em_dia.sql` e `0251_campanha_overlay_anistia.sql`, aplicadas nos ambientes autorizados
 
-> Este arquivo deriva da §6 do plano executável. **Não é migration.** Nenhum DDL aqui está autorizado. O lead deve conferir o schema real (`information_schema`, `pg_policies`, `pg_enum`, `pg_get_functiondef`), escolher número livre, escrever o arquivo final e aplicar no ambiente autorizado.
+> Este arquivo deriva da §6 do plano executável e documenta o modelo efetivo. **Não é migration.** Nenhum DDL aqui autoriza alteração nova; divergências contra o schema real (`information_schema`, `pg_policies`, `pg_enum`, `pg_get_functiondef`) voltam ao lead.
 
 ## 1. Princípios de dados
 
@@ -98,6 +98,7 @@ Uma linha por campanha × pessoa.
 Invariantes:
 
 - unique `(campanha_id, profile_id)` pela PK composta;
+- não há caminho automático nem RPC pública de inclusão retroativa depois do D0; exceção tardia é correção transacional lead-only com evidência no runbook;
 - **âncora:** `kit_completo_pendente_desde` é o maior `criado_em` entre as regularizações do participante na campanha, vivas ou anuladas; é monotônica e anulação nunca a faz recuar;
 - **espera:** kit completo obtido com regularização viva só trava quando `agora ≥ âncora + 72h`;
 - **contestação:** única por participante × campanha, aberta só enquanto `agora < âncora + 72h`, nunca sobrescrita; regularização posterior de outra dupla move a âncora, mas não reabre contestação — a coordenação usa anulação;
@@ -151,7 +152,8 @@ Estado operacional e consumo da entrega física única. As travas de conquista c
 
 Invariantes:
 
-- unique `(campanha_id, profile_id)` pela PK composta; a linha nasce semeada no D0 na mesma transação de `campanha_d0_congelar`, ou por upsert transacional documentado pelo lead antes de qualquer evento/bloqueio/entrega;
+- unique `(campanha_id, profile_id)` pela PK composta;
+- a linha nasce semeada no D0 na mesma transação de `campanha_d0_congelar`, ou por upsert transacional documentado pelo lead antes de qualquer evento/bloqueio/entrega;
 - `campanha_entrega_registrar` só executa `pendente -> entregue`, depois de `campanhas.entrega_liberada_em`; cliente não envia nível nem status;
 - o servidor escolhe o maior nível elegível no instante da entrega: `completo` somente se houver `kit_completo_em`, não houver contestação pendente nem bloqueio pós-anulação e `rebaixado_para_padrao_em` for nulo; senão `padrao` se houver `kit_padrao_em`;
 - `kit_consumido_em`, `entregue_em` e `kit_entregue` são imutáveis depois de preenchidos; progressão posterior do completo não altera o consumo nem gera segunda entrega;
@@ -540,11 +542,9 @@ A whitelist de `produto_eventos` precisa admitir ou reutilizar ações para:
 
 Payload sem texto livre nem PII. Eventos do jovem agregados/mínimos por default.
 
-## 9. Ordem de aplicação proposta
+## 9. Estado de aplicação
 
-1. Lead revisa esta proposta e matriz.
-2. Lead confere schema real e escreve migration nova incorporando bootstrap/ativação, R7, C05, prova de consolidação, lock matrix, guards/owners e vocabulário `derivado`/`excecao`.
-3. Migration aplicada apenas no Supabase efêmero/local para validação.
-4. Tipos regenerados pelo processo oficial.
-5. Gates, e2e e revisão independente.
-6. Staging com autorização; produção somente na janela de release.
+1. `0250_campanha_deixa_em_dia.sql` e `0251_campanha_overlay_anistia.sql` existem e estão aplicadas nos ambientes autorizados.
+2. Tipos regenerados pelo processo oficial.
+3. Gates, e2e e revisão independente acompanham as fatias restantes de produto.
+4. Qualquer correção futura exige migration nova do lead; este documento nunca autoriza edição de migration aplicada.

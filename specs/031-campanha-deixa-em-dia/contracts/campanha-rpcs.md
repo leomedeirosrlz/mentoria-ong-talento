@@ -1,6 +1,6 @@
 # Contracts — RPCs da campanha “Deixa em dia”
 
-**Spec:** `specs/031-campanha-deixa-em-dia/spec.md` · **Status:** proposta, não implementar antes da migration do lead
+**Spec:** `specs/031-campanha-deixa-em-dia/spec.md` · **Status:** implementado pelas migrations `0250_campanha_deixa_em_dia.sql` e `0251_campanha_overlay_anistia.sql`, aplicadas nos ambientes autorizados; divergência residual precisa ser corrigida explicitamente
 
 Todas as RPCs de escrita devem ser `security definer`, com `search_path` fixo, validação server-side e erro mapeado pela action em pt-BR. Nenhuma RPC pode confiar em números de passo, papel ou identidade enviados pelo cliente quando esses dados já existem no servidor.
 
@@ -118,7 +118,7 @@ campanha_anistia_registrar(
 - conflito no índice parcial `campanha_anistias_viva_uk` por envio duplo simultâneo também devolve a regularização existente;
 - efeito operacional imediato pelo overlay;
 - não cria encontro/registro;
-- Toda regularização atualiza a âncora conforme a invariante 1; a trava do kit completo via regularização exige 72h desde a âncora, independentemente da ordem em que os demais requisitos foram cumpridos.
+- Toda regularização atualiza a âncora conforme a invariante de âncora de `data-model.md` §2.2; a trava do kit completo via regularização exige 72h desde a âncora, independentemente da ordem em que os demais requisitos foram cumpridos.
 - telemetria opcional sem texto livre.
 
 **Erros visíveis:** campanha encerrada/inativa, dupla sem estoque elegível, sem permissão, conteúdo fora do limite.
@@ -256,7 +256,8 @@ campanha_feedback_enviar(p_respostas jsonb) returns void
 ## 9. `anistia_cobertura`
 
 ```text
-anistia_cobertura(p_dupla uuid) returns table(numeros int[], d0_em timestamptz)
+anistia_cobertura(p_dupla uuid) returns table(numeros smallint[], d0_em timestamptz)
+anistia_cobertura(p_duplas uuid[]) returns table(dupla_id uuid, numeros smallint[], d0_em timestamptz)
 ```
 
 **Quem lê:** qualquer papel que já tenha acesso à dupla, incluindo jovem da própria dupla. Supervisão só lê quando `public.supervisiona_dupla(p_dupla)` for verdadeiro; esse é o máximo da C11 mínima.

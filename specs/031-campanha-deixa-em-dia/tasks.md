@@ -15,7 +15,7 @@
 
 ## Fase 1 — Contrato de dados, alçada do lead
 
-- [ ] T006 Migration inicial da campanha — `supabase/migrations/NNNN_<slug>.sql` — **somente lead**; revisão humana de schema real, RLS, grants, funções, índices, guards, owners, bootstrap/ativação por RPCs, lock matrix, enforcement SQL da C05 e ordem.
+- [ ] T006 Migrations efetivas da campanha — `supabase/migrations/0250_campanha_deixa_em_dia.sql` + `supabase/migrations/0251_campanha_overlay_anistia.sql` — existem e estão aplicadas nos ambientes autorizados; resta revisão humana de schema real, RLS, grants, funções, índices, guards, owners, bootstrap/ativação por RPCs, lock matrix, enforcement SQL da C05 e ordem.
 - [ ] T007 Regenerar tipos — `src/lib/database.types.ts` — processo oficial + `pnpm schema:check` no ambiente autorizado.
 - [ ] T008 Inventário LGPD e retenção — `docs/lgpd/inventario-dados.md`, `docs/lgpd/politica-retencao.md` — revisão humana cobrindo participantes, ledger, regularização, feedback, entrega, telemetria e prazos de purga.
 - [ ] T009 Whitelist de telemetria — migration do lead + `src/lib/produto-eventos*` — testes de ações aceitas/rejeitadas, sem PII/texto livre.
@@ -106,13 +106,13 @@
 
 ## Fase 11 — Delta de fechamento v2 antes de C3/C5
 
-- [ ] T067 Incorporar R7/rematch pós-D0 ao SQL e ao domínio — `0250`/lead + `src/lib/campanha/*` — cobertura pré-D0 afeta snapshot; pós-D0 só overlay operacional e regra 16/12 de jovem participante; nunca altera `S0`, estoque, participação, entrega ou kit adulto.
+- [ ] T067 Conferir R7/rematch pós-D0 no domínio — `src/lib/campanha/*`, com SQL já existente em `0250` — cobertura pré-D0 afeta snapshot; pós-D0 só overlay operacional e regra 16/12 de jovem participante; nunca altera `S0`, estoque, participação, entrega ou kit adulto.
 - [ ] T068 Implementar bootstrap/ativação auditados — RPCs `campanha_configurar`, `campanha_kits_estoque_definir`, `campanha_ativar`, `campanha_desativar`, `campanha_superficies_definir` + `campanha_config_eventos` — teste SQL cobre sequência completa sem INSERT/UPDATE direto, ativação antes do D0 negada e kill switch sem apagar fatos.
 - [ ] T069 Implementar prova transacional de consolidação/liberação — `campanha_consolidacao_registrar`, travas com cutoff e `campanha_entrega_liberar` — teste SQL cobre cutoff único, token posterior falhando, rodada incompleta sem consolidação, espera aberta, contestação pendente, desfecho/mutação posterior e entrega bloqueada.
 - [ ] T070 Aplicar lock matrix canônica — todas as RPCs mutadoras/liberação — mutações que alteram pré-condição seguram `campanhas FOR SHARE`, consolidação/liberação `FOR UPDATE`, ordem global sem inversão; teste permanente com sessões concorrentes reais: liberação × trava, entrega × estoque, anulação × trava, revogação × trava e duas entregas no pool de 40.
 - [ ] T071 Enforcement SQL da C05 — `registrar_produto_eventos` + `campanha_produto_evento_server` — mentorado autenticado gravando `campanha_*` resulta em zero linha mesmo forçando beacon; papel real e whitelist validados no servidor.
 - [ ] T072 Implementar helpers de rematch/cobertura — `campanha_rematch_numeros_kit`, `campanha_participante_tem_regularizacao_viva`, aprovação/revogação comum — teste SQL cobre linhagem, ciclo, fato real posterior, revogação automática/manual pelo mesmo caminho e bloqueio transacional de entrega pendente.
-- [ ] T073 Corrigir `rematch_dupla` — migration 0251 do lead — mapa transacional de `sessao_id`, cópia de coberturas reais, sem copiar anistia/texto/estoque de campanha e com overlay operacional usando `anistia_numeros_cobertos`.
+- [ ] T073 Validar `rematch_dupla` já corrigido na migration existente `0251` — mapa transacional de `sessao_id`, cópia de coberturas reais, sem copiar anistia/texto/estoque de campanha e com overlay operacional usando `anistia_numeros_cobertos`.
 - [ ] T074 Conferir vocabulário do ledger, owners/guards e C11 — migration + teste SQL permanente — `origem in ('derivado','excecao')`, UPDATE/DELETE direto negado, escrita fora de RPC definer negada, owners de funções/views iguais aos do ambiente e supervisão limitada a números/estado neutro de dupla supervisionada, sem painel/texto/motivo/autor/escrita.
 
 ## Dependências

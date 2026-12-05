@@ -39,6 +39,7 @@ Estado: decisões de produto principais já fechadas pelo usuário. Abaixo ficam
 5. **Consolidação e locks:** cutoff único por rodada, fail-fast, `campanha_consolidacao_registrar` somente após rodada completa, mutações com `FOR SHARE` e liberação/consolidação com `FOR UPDATE` conforme lock matrix.
 6. **C05:** descarte de evento `campanha_*` de mentorado acontece no SQL, não apenas no cliente.
 7. **Ledger:** `campanha_pontos.origem in ('derivado','excecao')`.
+8. **Migrations efetivas:** `0250_campanha_deixa_em_dia.sql` e `0251_campanha_overlay_anistia.sql` existem e estão aplicadas nos ambientes autorizados; o desenho deixa de ser proposta pendente de migration.
 
 ## Contradições ou ambiguidades encontradas
 
