@@ -604,18 +604,19 @@ test.describe("plano ficar em dia persistido (459)", () => {
     expect(sino.corpo).toMatch(/A proposta considera pausa/i);
     expect(sino.corpo).toMatch(/confirme ou troque antes de aceitar/i);
 
-    // a dupla lê a mesma frase no card do combinado — com as duas
-    // respostas à mão pra confirmar ou repensar antes do aceite
+    // a dupla lê no card o que a proposta considera — copy vigente do
+    // bloco de suposição (plano-acordos), com as duas respostas à mão
+    // pra confirmar ou repensar antes do aceite
     await loginComSenha(page, MENTOR_EMAIL, SENHA);
     await page.goto(`/duplas/${DUPLA}`);
     const card = page.getByRole("region", {
       name: "Plano pra ficar em dia",
     });
     await expect(
-      card.getByText(/A proposta considera pausa/i)
+      card.getByText(/montado prevendo pausa/i)
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      card.getByText(/confirme ou troque antes de aceitar/i)
+      card.getByText(/confirmem a pausa ou escolham seguir/i)
     ).toBeVisible();
     await expect(
       card.getByRole("button", { name: "Vamos seguir nos encontrando" })

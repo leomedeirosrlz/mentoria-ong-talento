@@ -328,9 +328,11 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
 
     const card = page.getByRole("region", { name: "Para ficar em dia" });
     await expect(card).toBeVisible();
-    // o card da equipe já anuncia a suposição antes de abrir o wizard
+    // o card da equipe já anuncia a suposição antes de abrir o wizard —
+    // copy vigente do bloco staff (plano-em-dia-card): "Falta a dupla
+    // decidir o recesso. Este plano foi montado prevendo pausa..."
     await expect(
-      card.getByText(/dá para enviar assim/i)
+      card.getByText(/montado prevendo pausa/i)
     ).toBeVisible({ timeout: 15_000 });
 
     const dialog = page.getByRole("dialog", { name: "Combinar o plano" });
@@ -352,25 +354,14 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
       .getByLabel("Outro número de encontros por semana")
       .fill("7");
 
-    // o passo do recesso pra equipe é leitura + aviso: as pills da
-    // decisão nem montam pro staff — o wizard avança sem resposta dela
+    // pra equipe não existe etapa de recesso no wizard (a decisão é
+    // autoral da dupla): a suposição aparece como nota na revisão final
+    // e as pills de decisão nem montam — o gesto segue sem resposta dela
     const combinar = dialog.getByRole("button", {
       name: "Combinar",
       exact: true,
     });
-    let viuSuposicao = false;
     for (let i = 0; i < 5 && !(await combinar.isVisible()); i++) {
-      if (await dialog.getByText(/recesso no caminho/i).isVisible()) {
-        viuSuposicao = true;
-        // a etapa inativa fica `hidden` — fora da árvore de acessibilidade.
-        // O texto visível é o que a pessoa lê na pergunta atual
-        // a nota da suposição é coberta pelo teste de componente
-        // (plano-em-dia-card: "a suposição avisa em vez de travar"); aqui
-        // o que importa é o gesto seguir sem as pills de decisão
-        await expect(
-          dialog.getByRole("radio", { name: /Vamos seguir|Vamos pausar/ })
-        ).toHaveCount(0);
-      }
       const semGrade = dialog.locator("label", {
         hasText: "Combinar sem a grade",
       });
@@ -380,7 +371,14 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
       await avancar.click();
     }
     await expect(combinar).toBeEnabled({ timeout: 15_000 });
-    expect(viuSuposicao).toBe(true);
+    // a nota da suposição na revisão: a copy vigente do wizard diz o que
+    // a proposta considera, sem virar pergunta pro staff
+    await expect(
+      dialog.getByText(/montado prevendo pausa/i)
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      dialog.getByRole("radio", { name: /Vamos seguir|Vamos pausar/ })
+    ).toHaveCount(0);
     await combinar.click();
 
     // a proposta sai assumida: nasce "proposto" esperando o aceite da

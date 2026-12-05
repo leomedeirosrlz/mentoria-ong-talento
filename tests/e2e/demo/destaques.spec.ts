@@ -145,11 +145,15 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     const titulos = await regiao
       .locator("ul > li h3")
       .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    // o eyebrow virou prefixo sr-only dentro do h3 (05f83198) — o
+    // textContent completo carrega "Urgente: "/"Cadastro: "
     expect(titulos).toEqual([
-      "Registro do encontro fecha na sexta",
-      "Assine o termo de adesão",
+      "Urgente: Registro do encontro fecha na sexta",
+      "Cadastro: Assine o termo de adesão",
     ]);
-    await expect(page.getByText("Assine o termo de adesão", { exact: true })).toHaveCount(1);
+    // dedupe sem exact: o h3 agora inclui o prefixo sr-only, e o match
+    // por substring continua pegando qualquer TermoBanner solto duplicado
+    await expect(page.getByText("Assine o termo de adesão")).toHaveCount(1);
 
     // Live region vazia no load inicial (e após janela do nudge)
     const live = regiao.locator('[aria-live="polite"]');
@@ -255,9 +259,10 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     const titulos = await regiao
       .locator("ul > li h3")
       .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    // mesmo prefixo sr-only do eyebrow no textContent do h3 (05f83198)
     expect(titulos).toEqual([
-      "Registro do encontro fecha na sexta",
-      "Reunião de supervisão na quinta",
+      "Urgente: Registro do encontro fecha na sexta",
+      "Importante: Reunião de supervisão na quinta",
     ]);
     await expect(regiao.getByText(/Campanha Deixa em dia/i)).toHaveCount(0);
 
@@ -369,8 +374,16 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
 
     const proximo = page.locator('section[aria-labelledby="proximo-titulo"]');
     const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
+    // a massa demo da Bia traz pedidos vivos: a linha de ajuda vira o
+    // andamento do pedido (link pra conversa em #apoio) e o gesto de
+    // abrir um novo encolhe pro botão "Pedir ajuda" ao lado — o texto
+    // inteiro "Precisa de ajuda? Fale com a equipe" só existe sem pedido
     const ajuda = page.getByRole("button", {
-      name: "Precisa de ajuda? Fale com a equipe",
+      name: "Pedir ajuda",
+      exact: true,
+    });
+    const pedidoVivo = page.getByRole("link", {
+      name: /respondeu seu pedido|está cuidando do seu pedido|Pedido em aberto/,
     });
     // Na demo (Bia), termo-mentorando é 1 item operacional -> faixa ou região
     const destaque = page.locator(
@@ -380,6 +393,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(proximo).toBeVisible();
     await expect(destaque).toBeVisible();
     await expect(fazer).toBeVisible();
+    await expect(pedidoVivo).toBeVisible();
     await expect(ajuda).toBeVisible();
 
     // Ordem canônica: ProximoEncontro -> destaques -> JovemParaFazer -> PedirAjudaLinha
@@ -389,8 +403,10 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
         'section[aria-label="Destaque"], section[aria-label="Destaques e avisos"]'
       );
       const f = document.querySelector('section[aria-labelledby="fazer-titulo"]');
-      const a = [...document.querySelectorAll("button")].find((b) =>
-        b.textContent?.includes("Precisa de ajuda?")
+      // com pedido vivo a linha é link + botão "Pedir ajuda" na mesma
+      // faixa vertical — o botão ancora a posição em qualquer estado
+      const a = [...document.querySelectorAll("button")].find(
+        (b) => b.textContent?.trim() === "Pedir ajuda"
       );
       if (!p || !d || !f || !a) return false;
       const pos = (el: Element) => el.getBoundingClientRect().top;
