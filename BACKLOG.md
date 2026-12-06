@@ -477,7 +477,7 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 - [ ] **"Não serve pra mim" da ficha** — ação real ou remover.
 - [ ] **Números com um denominador** — progresso em 3 réguas, "0 de 3 metas" com submetas ✓.
 - [ ] **Formatos de data** — um curto e um longo por contexto.
-- [ ] **Densidade: tabs cortadas, filtro "Mat…", CTA sob a nav.**
+- [x] **Densidade: tabs cortadas, filtro "Mat…", CTA sob a nav.**
 
 ## Backlog — UI campanha (dez/2026)
 
