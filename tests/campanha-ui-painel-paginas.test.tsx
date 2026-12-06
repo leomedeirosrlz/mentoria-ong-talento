@@ -248,7 +248,7 @@ describe("PainelCoordenacao (T037, T039, T041)", () => {
 });
 
 describe("PaginaCampanhaAdulto (T042)", () => {
-  it("cobre ativa com prévia em confirmação, 3 contadores SC-004, alternância 3D por marco, etapa 1 recolhível e endereço", async () => {
+  it("cobre ativa com pontos consolidados, 3 contadores SC-004, alternância 3D por marco, etapa 1 recolhível e endereço", async () => {
     const { alvo } = montarNoDom(
       <PaginaCampanhaAdulto
         dados={EXEMPLO_PAGINA_ADULTO}
@@ -259,9 +259,10 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     );
 
     const text = alvo.textContent ?? "";
-    expect(text).toContain("Seus pontos: 105 de 170 pts");
-    expect(text).toContain("95 confirmados");
-    expect(text).toContain("+10 em confirmação");
+    expect(text).toContain("Seus pontos: 95 de 170 pts");
+    expect(text).not.toContain("confirmados");
+    expect(text).not.toContain("+10 em confirmação");
+    expect(text).not.toContain("em confirmação");
     // Observação menor 2: só o Kit padrão está desbloqueado, então inicia em "padrao"
     expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).not.toBeNull();
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).toBeNull();
@@ -388,9 +389,10 @@ describe("PaginaCampanhaJovem (T043)", () => {
       />
     );
 
-    expect(html).toContain("Seus pontos: 45 de 70 pts");
-    expect(html).toContain("35 confirmados");
-    expect(html).toContain("+10 em confirmação");
+    expect(html).toContain("Seus pontos: 35 de 70 pts");
+    expect(html).not.toContain("confirmados");
+    expect(html).not.toContain("+10 em confirmação");
+    expect(html).not.toContain("em confirmação");
     expect(html).toContain("Autorização do responsável pendente");
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitPadrao.completo).toBe(false);
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitCompleto.completo).toBe(false);

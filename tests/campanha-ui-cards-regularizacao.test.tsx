@@ -337,7 +337,9 @@ describe("montarMarcos* — matriz crítica de estados", () => {
       { resumo: EXEMPLO_ADULTO_SEM_DUPLA, esperado: "bloqueado", rotulo: "Via coordenação" },
       { resumo: EXEMPLO_ADULTO_ENCERRADA, esperado: "desbloqueado", rotulo: "Desbloqueado" },
     ] as const;
-    for (const { resumo, esperado, rotulo } of casos) {
+    for (const caso of casos) {
+      const { resumo, esperado } = caso;
+      const rotulo = "rotulo" in caso ? caso.rotulo : undefined;
       const m = montarMarcosAdulto(resumo);
       expect(m.marcos[1].estado, `fase ${resumo.fase}`).toBe(esperado);
       if (rotulo) expect(m.marcos[1].rotuloEstado).toBe(rotulo);

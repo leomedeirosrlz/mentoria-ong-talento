@@ -17,7 +17,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   COPY_KIT_EM_REVISAO,
-  textoEstadoConsolidacao,
   textoProgressoPontos,
 } from "@/lib/campanha";
 import { cn } from "@/lib/utils";
@@ -140,11 +139,6 @@ function ItensChecklistAdulto({
                     +{item.pontos} pts
                   </span>
                 )}
-                {item.estadoConsolidacao === "a_consolidar" && (
-                  <Badge variant="outline" className="text-muted-foreground">
-                    {textoEstadoConsolidacao("a_consolidar")}
-                  </Badge>
-                )}
               </div>
               {item.nota && (
                 <p className="max-w-[68ch] text-xs leading-relaxed text-muted-foreground">
@@ -188,7 +182,7 @@ export function PaginaCampanhaAdulto({
   const campanhaAtiva = resumo.fase === "ativa";
   const campanhaEncerrada = resumo.fase === "encerrada";
   const estadoCompleto = resolverEstadoKitCompleto(resumo);
-  const textoPontos = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
+  const textoPontos = textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto);
 
   const etapa1Concluida =
     resumo.kitPadrao.completo || dados.checklistBase.every((i) => i.cumprido);
@@ -451,15 +445,6 @@ export function PaginaCampanhaAdulto({
                   <span className="font-mono font-semibold tabular-nums text-foreground">
                     Seus pontos: {textoPontos}
                   </span>
-                  <span className="font-mono tabular-nums text-muted-foreground">
-                    {resumo.pontos.consolidados} confirmados
-                  </span>
-                  {resumo.pontos.aConsolidar > 0 && (
-                    <Badge variant="outline" className="tabular-nums">
-                      +{resumo.pontos.aConsolidar}{" "}
-                      {textoEstadoConsolidacao("a_consolidar")}
-                    </Badge>
-                  )}
                 </div>
               </div>
 

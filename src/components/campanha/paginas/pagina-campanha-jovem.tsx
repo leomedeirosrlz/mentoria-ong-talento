@@ -17,7 +17,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   COPY_KIT_EM_REVISAO,
-  textoEstadoConsolidacao,
   textoProgressoPontos,
 } from "@/lib/campanha";
 import { cn } from "@/lib/utils";
@@ -127,11 +126,6 @@ function ItensChecklistJovem({
                           +{item.pontos} pts
                         </span>
                       )}
-                      {item.estadoConsolidacao === "a_consolidar" && (
-                        <Badge variant="outline" className="text-muted-foreground">
-                          {textoEstadoConsolidacao("a_consolidar")}
-                        </Badge>
-                      )}
                     </>
                   )}
                 </div>
@@ -208,7 +202,7 @@ export function PaginaCampanhaJovem({
     iniciarNoCompleto ? "completo" : "padrao"
   );
 
-  const textoPontos = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
+  const textoPontos = textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto);
   const kitAtualDesbloqueado =
     kitSelecionado === "padrao" ? kitPadraoLiberado : kitCompletoLiberado;
 
@@ -510,15 +504,6 @@ export function PaginaCampanhaJovem({
                     <span className="font-mono font-semibold tabular-nums text-foreground">
                       Seus pontos: {textoPontos}
                     </span>
-                    <span className="font-mono tabular-nums text-muted-foreground">
-                      {resumo.pontos.consolidados} confirmados
-                    </span>
-                    {resumo.pontos.aConsolidar > 0 && (
-                      <Badge variant="outline" className="tabular-nums">
-                        +{resumo.pontos.aConsolidar}{" "}
-                        {textoEstadoConsolidacao("a_consolidar")}
-                      </Badge>
-                    )}
                   </div>
                 </div>
 
