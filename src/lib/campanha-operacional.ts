@@ -1,6 +1,20 @@
 // View-model puro do painel operacional da 031. O acesso e as transições
 // reais continuam nas views/RPCs; aqui só organizamos o que a tela mostra.
 
+
+/** Entrada da ficha para o wizard de regularização em massa. A autorização
+ *  efetiva continua na RPC/banco; aqui só espelhamos o recorte de superfície
+ *  para não anunciar um caminho que o papel não pode abrir. */
+export function hrefAnistiaNaFicha(input: {
+  duplaId: string;
+  papel: "mentor_da_dupla" | "coordenacao" | "outro";
+  quantidadeElegiveis: number | null | undefined;
+}): string | null {
+  if (input.papel === "outro") return null;
+  if ((input.quantidadeElegiveis ?? 0) <= 0) return null;
+  return `/campanha/anistia/${input.duplaId}`;
+}
+
 export type CampanhaResumoOperacional = {
   id: string;
   inicio: string;

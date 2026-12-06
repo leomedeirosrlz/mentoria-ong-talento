@@ -297,6 +297,17 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     expect(alvo.querySelector('a[href="/perfil#endereco"]')).not.toBeNull();
     expect(text).not.toContain("Nenhum endereço é coletado");
 
+    const htmlPendenteComRegularizacao = renderToStaticMarkup(
+      <PaginaCampanhaAdulto
+        dados={{ ...EXEMPLO_PAGINA_ADULTO, resumo: EXEMPLO_ADULTO_PENDENCIAS }}
+      />
+    );
+    expect(htmlPendenteComRegularizacao).toContain("Assinar termo");
+    expect(htmlPendenteComRegularizacao).toContain("Regularizar pendências");
+    expect(htmlPendenteComRegularizacao).toContain(
+      'href="/campanha/anistia/dupla-exemplo-1"'
+    );
+
     // Zero anistia / travessão visíveis
     expect(text.toLowerCase()).not.toContain("anistia");
     expect(text).not.toContain("—");
@@ -396,7 +407,7 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(html).toContain("Autorização do responsável pendente");
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitPadrao.completo).toBe(false);
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitCompleto.completo).toBe(false);
-    expect(html).toContain("12 de 16 encontros");
+    expect(html).toContain("12 de 16 passos");
     expect(html).toContain(
       "O envio do kit depende da assinatura do responsável."
     );
@@ -411,8 +422,8 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(html).toContain("Seu caminho até os 16 passos");
     expect(html).toContain("12 de 16 passos · faltam 4");
     expect(html).toContain("4 com registro · 8 regularizados (até 12)");
-    expect(html).toContain("Ver meu próximo passo");
-    expect(html).toContain('href="/jovem/agenda"');
+    expect(html).toContain("Combinar o plano");
+    expect(html).toContain('href="/jovem/agenda#plano"');
     expect(html).toContain("Como conta?");
     expect(html).not.toContain("Regularizar");
     expect(html.toLowerCase()).not.toContain("anistia");
@@ -430,7 +441,7 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(textoFechado).toContain("12 de 16 passos · faltam 4");
     expect(textoFechado).toContain("4 com registro · 8 regularizados (até 12)");
     expect(textoFechado).toContain(
-      "Até 12 passos regularizados contam; o plano organiza a retomada e não vira encontro."
+      "Até 12 passos regularizados contam; o plano organiza a retomada e não vira passo."
     );
     expect(textoFechado).not.toContain("pelo menos 4 passos do total");
 
@@ -439,8 +450,8 @@ describe("PaginaCampanhaJovem (T043)", () => {
       "12 de 16 passos: 4 com registro, 8 regularizados e 4 restantes"
     );
 
-    const cta = alvo.querySelector('a[href="/jovem/agenda"]');
-    expect(cta?.textContent).toContain("Ver meu próximo passo");
+    const cta = alvo.querySelector('a[href="/jovem/agenda#plano"]');
+    expect(cta?.textContent).toContain("Combinar o plano");
     expect([...alvo.querySelectorAll("a,button")].some((el) =>
       el.textContent?.trim() === "Regularizar"
     )).toBe(false);
@@ -476,6 +487,21 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(htmlMinimo).toContain(
       "2 de 16 passos: 1 com registro, 1 regularizado e 14 restantes"
     );
+
+    const htmlSemAcao = renderToStaticMarkup(
+      <PaginaCampanhaJovem
+        dados={{
+          ...EXEMPLO_PAGINA_JOVEM_70,
+          checklistKitCompleto: EXEMPLO_PAGINA_JOVEM_70.checklistKitCompleto.map(
+            (item) => ({ ...item, acao: null })
+          ),
+        }}
+      />
+    );
+    expect(htmlSemAcao).toContain("Seu caminho até os 16 passos");
+    expect(htmlSemAcao).not.toContain('href="/jovem/agenda"');
+    expect(htmlSemAcao).not.toContain('href="/jovem/agenda#plano"');
+    expect(htmlSemAcao).not.toContain("/campanha/anistia/");
   });
 
   it("adapta trilha dinâmica de 60 pontos, recolhe etapa 1, abre no completo quando conquistado e cobre encerrada/desligada", () => {
@@ -492,7 +518,7 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(text60).toContain("Desbloqueado em 06/12");
     expect(text60).toContain("16 de 16 · desbloqueado");
     expect(text60).not.toContain("Como conta?");
-    expect(text60).not.toContain("Ver meu próximo passo");
+    expect(text60).not.toContain("Combinar o plano");
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
     expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).toBeNull();
     expect(text60.toLowerCase()).not.toContain("regulariz");

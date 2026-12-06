@@ -17,7 +17,7 @@ describe("contrato compartilhado do jovem com dois kits", () => {
     expect(EXEMPLO_JOVEM_70_PENDENTE.kitPadrao.nivel).toBe("padrao");
     expect(EXEMPLO_JOVEM_70_PENDENTE.kitCompleto.nivel).toBe("completo");
     expect(EXEMPLO_JOVEM_70_PENDENTE.esperaKitCompleto.estado).toBe("pendente_requisitos");
-    expect(EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.texto).toBe("12 de 16 encontros");
+    expect(EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.texto).toBe("12 de 16 passos");
     expect(EXEMPLO_JOVEM_70_PENDENTE.autorizacaoResponsavelPendente).toBe(true);
     expect(EXEMPLO_JOVEM_70_PENDENTE.kitPadrao.total).toBe(3);
     expect(EXEMPLO_JOVEM_70_PENDENTE.kitPadrao.requisitos.map((r) => r.chave)).not.toContain(

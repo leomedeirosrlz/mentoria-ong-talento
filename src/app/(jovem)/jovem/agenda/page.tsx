@@ -66,18 +66,13 @@ import { getJovemAvaliacoes } from "@/lib/queries-avaliacao";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { combinadoDoJovem } from "@/lib/plano-combinado";
 import { encontrosPrevistos } from "@/lib/proximo-encontro";
-import { montarPlanoEmDia } from "@/lib/plano-em-dia";
+import { mostrarCombinarPlanoJovem } from "@/lib/plano-gate-jovem";
 import { carregarRoteirosDaDupla } from "@/lib/plano-roteiros-servico";
 import { PlanoAcordosCard } from "@/components/plano-acordos";
 import { CombinarPlano } from "@/components/combinar-plano";
 import { RoteirosPlano } from "@/components/roteiros-plano";
 import { RecessoDecisao } from "@/components/recesso-dupla-card";
-import type {
-  CicloEvento,
-  Disponibilidade,
-  Dupla,
-  DuplaRegularizacao,
-} from "@/lib/types";
+import type { Disponibilidade, DuplaRegularizacao } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -440,89 +435,14 @@ export default async function JovemAgenda() {
   // id da dupla DPP estreito — o recorte do jovem pode vir sem ele
   const duplaDppId = duplaDpp?.id ?? null;
 
-  // portão do "Combinar o plano" (519): a MESMA régua da ficha — o
-  // montarPlanoEmDia decide se a dupla deve, não o numerosRetro (que só
-  // conta passo sem row: limbo e nao_aconteceu ficavam invisíveis pro
-  // CTA). O jovem não lê ciclo_eventos nem registros, então o recorte
-  // dele é projetado na forma do planner: passos oficiais chegam do
-  // cronograma definer da jornada, recessos da jovem_recessos (id e
-  // janela reais) e todo realizado conta como coberto — o registro é
-  // do mentor; pro jovem, encontro rolado vale.
-  const planoGateJovem = (() => {
-    if (!duplaDpp?.cronograma_id || jornada?.dupla_id !== duplaDpp.id)
-      return null;
-    const eventos: CicloEvento[] = [
-      ...jornada.cronograma
-        .filter((e) => e.tipo !== "recesso")
-        .map((e, i) => ({
-          id: `jornada-${i}`,
-          cronograma_id: duplaDpp.cronograma_id!,
-          tipo: e.tipo,
-          numero: e.numero,
-          data: e.data,
-          data_fim: null,
-          status: "pendente" as const,
-          observacao: null,
-          ordem: i,
-          titulo: e.numero != null ? `${e.numero}º encontro` : "",
-          fase: e.fase,
-          instrumentos: e.instrumentos,
-        })),
-      ...recessosJovem.map((r, i) => ({
-        id: r.ciclo_evento_id,
-        cronograma_id: duplaDpp.cronograma_id!,
-        tipo: "recesso" as const,
-        numero: null,
-        data: r.data,
-        data_fim: r.data_fim,
-        status: "pendente" as const,
-        observacao: null,
-        ordem: 10_000 + i,
-        titulo: "Recesso do programa",
-        fase: null,
-        instrumentos: [] as string[],
-      })),
-    ];
-    const duplaPlano = {
-      trilha: "dpp",
-      status: duplaDpp.status,
-      cronograma_id: duplaDpp.cronograma_id,
-      iniciada_em: duplaDpp.iniciada_em,
-      regularizacao: regularizacaoDpp,
-      encontros: encontros
-        .filter((e) => e.dupla_id === duplaDpp.id)
-        .map((e) => ({
-          id: e.id,
-          numero: e.numero,
-          status: e.status,
-          data_hora: e.data_hora,
-          realizado_em: e.realizado_em,
-          sessao_id: e.sessao_id ?? null,
-          registro: e.status === "realizado" ? { tema: "sessão" } : null,
-        })),
-      recessos: recessosJovem
-        .filter((r) => r.usa != null)
-        .map((r) => ({
-          id: r.ciclo_evento_id,
-          dupla_id: duplaDpp.id!,
-          ciclo_evento_id: r.ciclo_evento_id,
-          usa: r.usa!,
-          declarado_por: null,
-          declarado_em: r.declarado_em ?? "",
-        })),
-    } as unknown as Dupla;
-    return montarPlanoEmDia({
-      dupla: duplaPlano,
-      eventos,
-      hoje: new Date(agora),
-    });
-  })();
-  // mesmo portão da ficha: planner aplicável, algo devendo e pelo menos
-  // dois passos agendáveis na recuperação
-  const mostrarCombinarPlano =
-    planoGateJovem?.aplicavel === true &&
-    !planoGateJovem.emDia &&
-    planoGateJovem.passos.filter((p) => p.acao !== "travado").length >= 2;
+  const mostrarCombinarPlano = mostrarCombinarPlanoJovem({
+    dupla: duplaDpp,
+    jornada,
+    encontros,
+    recessos: recessosJovem,
+    regularizacao: regularizacaoDpp,
+    hoje: new Date(agora),
+  });
 
   const pendencias = derivarPendencias({
     hoje: toDateStr(new Date()),

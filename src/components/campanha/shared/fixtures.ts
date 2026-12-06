@@ -511,7 +511,7 @@ export const EXEMPLO_PAGINA_JOVEM_70: PaginaCampanhaJovemVM = {
       titulo: "Seu caminho até os 16 passos",
       cumprido: false,
       obrigatorioKit: true,
-      acao: { rotulo: "Ver meu próximo passo", href: "/jovem/agenda" },
+      acao: { rotulo: "Combinar o plano", href: "/jovem/agenda#plano" },
       nota: "12 de 16 passos · faltam 4.",
     },
   ],

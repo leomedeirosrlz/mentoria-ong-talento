@@ -95,11 +95,6 @@ function ItemPassos16Jovem({
   const faltam = Math.max(meta - total, 0);
   const restantes = Math.max(meta - realizados - regularizados, 0);
   const textoRegularizados = pluralPassos(regularizados, "regularizado", "regularizados");
-  const acao = item.acao ?? {
-    rotulo: "Ver meu próximo passo",
-    href: "/jovem/agenda",
-  };
-
   return (
     <li className="py-3">
       <div className="rounded-xl border border-border/70 bg-card/70 p-4">
@@ -120,15 +115,15 @@ function ItemPassos16Jovem({
               </p>
             </div>
           </div>
-          {mostrarAcoes && (
+          {mostrarAcoes && item.acao && (
             <Link
-              href={acao.href}
+              href={item.acao.href}
               className={cn(
                 buttonVariants({ variant: "default", size: "sm" }),
                 "min-h-11 w-full shrink-0 sm:w-auto"
               )}
             >
-              <span>{acao.rotulo}</span>
+              <span>{item.acao.rotulo}</span>
               <ArrowRight size={13} aria-hidden />
             </Link>
           )}
@@ -154,7 +149,7 @@ function ItemPassos16Jovem({
             ariaLabel={`${total} de ${meta} passos: ${realizados} com registro, ${textoRegularizados} e ${restantes} restantes`}
           />
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-            Até {progresso.limiteRegularizados} passos regularizados contam; o plano organiza a retomada e não vira encontro.
+            Até {progresso.limiteRegularizados} passos regularizados contam; o plano organiza a retomada e não vira passo.
           </p>
           <Button
             type="button"
@@ -177,10 +172,10 @@ function ItemPassos16Jovem({
               <ul className="list-disc space-y-1 pl-4">
                 <li>Encontros que aconteceram e foram registrados contam.</li>
                 <li>
-                  Até {progresso.limiteRegularizados} passos regularizados também contam, então pelo menos 4 passos do total vêm de encontros registrados.
+                  Até {progresso.limiteRegularizados} passos regularizados também contam, então pelo menos {progresso.meta - progresso.limiteRegularizados} passos do total vêm de encontros registrados.
                 </li>
                 <li>
-                  A regularização é feita com seu mentor ou com a equipe. O plano para ficar em dia organiza a retomada, mas não conta como encontro.
+                  A regularização é feita com seu mentor ou com a equipe. O plano para ficar em dia organiza a retomada, mas não conta como passo.
                 </li>
               </ul>
             </div>

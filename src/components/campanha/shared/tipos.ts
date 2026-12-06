@@ -96,7 +96,7 @@ export type ResumoCampanhaJovemVM = {
   kitPadrao: EstadoKitCampanha;
   kitCompleto: EstadoKitCampanha;
   esperaKitCompleto: AvaliacaoEsperaKit;
-  /** Regra D2 em linguagem humana simples (ex.: "12 de 16 encontros"). */
+  /** Regra D2 em linguagem humana simples (ex.: "12 de 16 passos"). */
   progressoKitCompleto: ProgressoKitCompletoJovem;
   kitPadraoTravadoEm?: string | null;
   kitCompletoTravadoEm?: string | null;

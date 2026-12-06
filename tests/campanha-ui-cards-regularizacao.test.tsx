@@ -169,7 +169,7 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(html).toContain("2 de 3 passos");
     expect(html).toContain("35 de 70 pts");
     expect(html).toContain("Falta: assinar o documento próprio");
-    expect(html).toContain("12 de 16 encontros");
+    expect(html).toContain("12 de 16 passos");
     expect(html).toContain("Ver mais");
     expect(html).not.toContain("em confirmação");
     expect(html).not.toContain("Explorar kit em 3D");
@@ -236,7 +236,7 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(htmlPadraoPendenteAssinatura).toContain(
       'data-marco-id="kit-completo" data-marco-estado="ativo"'
     );
-    expect(htmlPadraoPendenteAssinatura).toContain("12 de 16 encontros");
+    expect(htmlPadraoPendenteAssinatura).toContain("12 de 16 passos");
     expect(htmlPadraoPendenteAssinatura).toContain(
       "Passos concluídos. O envio aguarda a assinatura do responsável."
     );

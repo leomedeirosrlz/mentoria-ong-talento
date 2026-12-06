@@ -45,6 +45,8 @@ import {
 } from "@/lib/queries-especialista";
 import { getEncerramentoDaDupla, getAvaliacao360DaDupla } from "@/lib/queries-encerramento";
 import { getDesfechoDaDupla } from "@/lib/queries-desfecho";
+import { getCampanhaAnistiaPrevia } from "@/lib/queries-campanha";
+import { hrefAnistiaNaFicha } from "@/lib/campanha-operacional";
 import {
   getAvaliacaoLinks,
   getAvaliacaoMediaDpp,
@@ -352,6 +354,7 @@ export default async function DuplaPage({
     espAvaliacoes,
     devolutivasFeed,
     pdmResumo,
+    previaAnistia,
   ] = await Promise.all([
     dupla.remanejada_de ? getDuplaVinculo(dupla.remanejada_de) : null,
     dupla.status === "encerrada" ? getDuplaSucessora(dupla.id) : null,
@@ -368,6 +371,11 @@ export default async function DuplaPage({
     souMentor && ehEsp ? getEspecialistaAvaliacoes(id) : [],
     ehEsp && (souMentor || souCoord) ? getDevolutivasDupla(id) : [],
     !ehEsp ? getPdmResumo(id) : null,
+    // A RPC é a mesma fonte autorizada do wizard: supervisor nem chama,
+    // porque o wizard hoje abre só para mentor da dupla e coordenação.
+    (souMentor || souCoord) && !ehEsp
+      ? getCampanhaAnistiaPrevia(id).catch(() => null)
+      : null,
   ]);
   const solicitacao = solicitacoes[0] ?? null;
 
@@ -1118,6 +1126,12 @@ export default async function DuplaPage({
           acaoSolicitar ? "solicitar" : null,
         ]
   ).filter((a): a is AcaoSecundariaDupla => a != null).slice(0, 2);
+  const hrefAnistia = hrefAnistiaNaFicha({
+    duplaId: dupla.id,
+    papel: souMentor ? "mentor_da_dupla" : souCoord ? "coordenacao" : "outro",
+    quantidadeElegiveis: previaAnistia?.quantidade,
+  });
+
   const temPrimaria = souMentor ? primarioMentor != null : acaoWA != null;
 
   const renderEncontro = (passo: PassoGuia) => {
@@ -2093,6 +2107,14 @@ export default async function DuplaPage({
           {!souMentor && acaoWA && <DuplaWaAcao {...acaoWA} />}
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {hrefAnistia && (
+              <Link
+                href={hrefAnistia}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Regularizar o período
+              </Link>
+            )}
             <DuplaMaisMenu
               duplaId={dupla.id}
               agendar={acaoAgendar}

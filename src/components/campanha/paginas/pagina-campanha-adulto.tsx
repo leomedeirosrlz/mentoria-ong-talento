@@ -213,9 +213,16 @@ export function PaginaCampanhaAdulto({
           : `${resumo.kitPadrao.cumpridos} de ${resumo.kitPadrao.total} passos`
       : estadoCompleto.rotulo;
 
-  const acaoHero =
+  const acaoRegularizacao =
     campanhaAtiva && !resumo.revisaoPosTrava
-      ? resumo.proximoPasso ?? resumo.acaoRegularizacao ?? null
+      ? resumo.acaoRegularizacao ?? null
+      : null;
+  const acaoHero = campanhaAtiva && !resumo.revisaoPosTrava
+    ? resumo.proximoPasso ?? acaoRegularizacao
+    : null;
+  const acaoRegularizacaoPersistente =
+    acaoRegularizacao && acaoRegularizacao.href !== acaoHero?.href
+      ? acaoRegularizacao
       : null;
   const marcosHero = montarMarcosAdulto(resumo);
   const marcoSelecionadoId =
@@ -396,22 +403,38 @@ export function PaginaCampanhaAdulto({
                   ))}
                 </ul>
 
-                {acaoHero && (
-                  <div>
-                    <Link
-                      href={acaoHero.href}
-                      className={cn(
-                        buttonVariants({ variant: "default", size: "default" }),
-                        "min-h-11 w-full sm:min-h-9 sm:w-auto"
-                      )}
-                    >
-                      <span>{acaoHero.rotulo}</span>
-                      <ArrowRight size={15} aria-hidden />
-                    </Link>
-                    {acaoHero.detalhe && (
-                      <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                        {acaoHero.detalhe}
-                      </p>
+                {(acaoHero || acaoRegularizacaoPersistente) && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                    {acaoHero && (
+                      <div>
+                        <Link
+                          href={acaoHero.href}
+                          className={cn(
+                            buttonVariants({ variant: "default", size: "default" }),
+                            "min-h-11 w-full sm:min-h-9 sm:w-auto"
+                          )}
+                        >
+                          <span>{acaoHero.rotulo}</span>
+                          <ArrowRight size={15} aria-hidden />
+                        </Link>
+                        {acaoHero.detalhe && (
+                          <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                            {acaoHero.detalhe}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {acaoRegularizacaoPersistente && (
+                      <Link
+                        href={acaoRegularizacaoPersistente.href}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "default" }),
+                          "min-h-11 w-full sm:min-h-9 sm:w-auto"
+                        )}
+                      >
+                        <span>{acaoRegularizacaoPersistente.rotulo}</span>
+                        <ArrowRight size={15} aria-hidden />
+                      </Link>
                     )}
                   </div>
                 )}
