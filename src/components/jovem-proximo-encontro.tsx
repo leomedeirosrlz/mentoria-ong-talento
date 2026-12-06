@@ -111,6 +111,7 @@ export function ProximoEncontro({
             >
               <VideoCamera size={18} aria-hidden />
               Entrar na chamada
+              <ArrowSquareOut size={16} aria-hidden />
               <span className="sr-only"> (abre em nova aba)</span>
             </a>
           ) : link ? (
