@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import {
   COPY_KIT_EM_REVISAO,
   textoProgressoPontos,
@@ -10,6 +9,7 @@ import {
   calcularFracao,
   formatarDataCivilCurta,
 } from "../shared/formatadores";
+import { PillCampanha } from "../shared/pill-campanha";
 import {
   TrilhaMarcosMiniCampanha,
   type MarcoCampanhaItem,
@@ -246,6 +246,11 @@ function linhaEstadoJovem(
 ): string {
   const autorizacaoPendente = resumo.autorizacaoResponsavelPendente === true;
 
+  // Revisão pós-trava é o estado mais específico (mesma ordem dos marcos).
+  if (resumo.revisaoPosTrava) {
+    return "Sua conquista está salva. O envio aguarda revisão da coordenação.";
+  }
+
   if (resumo.fase === "encerrada") {
     const conquista = m.kitCompletoLiberado
       ? "Kit completo desbloqueado"
@@ -261,10 +266,6 @@ function linhaEstadoJovem(
         ? "Envio aguarda assinatura do responsável"
         : resumoEntregaJovem(resumo);
     return `${conquista} · ${entrega}`;
-  }
-
-  if (resumo.revisaoPosTrava) {
-    return "Sua conquista está salva. O envio aguarda revisão da coordenação.";
   }
 
   const espera = resumo.esperaKitCompleto;
@@ -294,19 +295,6 @@ function linhaEstadoJovem(
     ? ` · Falta: ${resumo.kitPadrao.proximoPasso}`
     : "";
   return `Kit padrão: ${resumo.kitPadrao.cumpridos} de ${resumo.kitPadrao.total} passos${falta}`;
-}
-
-function PillCampanha({ rotulo }: { rotulo: string }) {
-  return (
-    <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-xs font-semibold text-[#323232] shadow-xs transition-colors group-hover/card:bg-white/90">
-      {rotulo}
-      <ArrowRight
-        size={13}
-        aria-hidden
-        className="transition-transform duration-150 group-hover/card:translate-x-0.5"
-      />
-    </span>
-  );
 }
 
 const SHELL_CARD =

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import {
   COPY_KIT_EM_REVISAO,
   textoProgressoPontos,
@@ -11,6 +10,7 @@ import {
   calcularFracao,
   formatarDataCivilCurta,
 } from "../shared/formatadores";
+import { PillCampanha } from "../shared/pill-campanha";
 import {
   TrilhaMarcosMiniCampanha,
   type MarcoCampanhaItem,
@@ -30,6 +30,18 @@ function resumoEntregaTexto(resumo: ResumoCampanhaAdultoVM): string {
   return `${base}${data}${obs}`;
 }
 
+/** Regra única de desbloqueio do kit completo (adulto) — a mesma usada pelo
+ *  rótulo do seletor na página e pelos marcos, para nunca divergirem. */
+export function kitCompletoDesbloqueadoAdulto(
+  resumo: ResumoCampanhaAdultoVM
+): boolean {
+  if (resumo.revisaoPosTrava) return false;
+  return (
+    resumo.esperaKitCompleto.estado === "travado" ||
+    (resumo.kitCompleto.completo && resumo.kitCompletoTravadoEm != null)
+  );
+}
+
 export type MarcosAdultoResultado = {
   marcos: readonly [MarcoCampanhaItem, MarcoCampanhaItem];
   conectorFracao: number;
@@ -44,14 +56,8 @@ export function montarMarcosAdulto(
   const padraoDesbloqueado =
     resumo.kitPadrao.completo || Boolean(resumo.kitPadraoTravadoEm);
   const completoCumprido = resumo.kitCompleto.completo;
-  const completoTravado = Boolean(resumo.kitCompletoTravadoEm);
   const encerrada = resumo.fase === "encerrada";
-  const completoDesbloqueado =
-    completoTravado ||
-    (completoCumprido &&
-      resumo.esperaKitCompleto.estado !== "em_espera" &&
-      resumo.esperaKitCompleto.estado !== "em_revisao" &&
-      !resumo.revisaoPosTrava);
+  const completoDesbloqueado = kitCompletoDesbloqueadoAdulto(resumo);
 
   const marcoPadrao: MarcoCampanhaItem = padraoDesbloqueado
     ? {
@@ -208,6 +214,11 @@ function linhaEstadoAdulto(
   resumo: ResumoCampanhaAdultoVM,
   m: MarcosAdultoResultado
 ): string {
+  // Revisão pós-trava é o estado mais específico (mesma ordem dos marcos).
+  if (resumo.revisaoPosTrava) {
+    return "Sua conquista está salva. O envio aguarda revisão da coordenação.";
+  }
+
   if (resumo.fase === "encerrada") {
     const conquista = m.kitCompletoDesbloqueado
       ? "Kit completo desbloqueado"
@@ -215,10 +226,6 @@ function linhaEstadoAdulto(
         ? "Kit padrão desbloqueado"
         : "Campanha encerrada";
     return `${conquista} · ${resumoEntregaTexto(resumo)}`;
-  }
-
-  if (resumo.revisaoPosTrava) {
-    return "Sua conquista está salva. O envio aguarda revisão da coordenação.";
   }
 
   const espera = resumo.esperaKitCompleto;
@@ -248,19 +255,6 @@ function linhaEstadoAdulto(
     ? ` · Falta: ${resumo.kitCompleto.proximoPasso}`
     : "";
   return `Kit completo: ${resumo.kitCompleto.cumpridos} de ${resumo.kitCompleto.total} passos${falta}`;
-}
-
-function PillCampanha({ rotulo }: { rotulo: string }) {
-  return (
-    <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-white px-3 text-xs font-semibold text-[#323232] shadow-xs transition-colors group-hover/card:bg-white/90">
-      {rotulo}
-      <ArrowRight
-        size={13}
-        aria-hidden
-        className="transition-transform duration-150 group-hover/card:translate-x-0.5"
-      />
-    </span>
-  );
 }
 
 const SHELL_CARD =

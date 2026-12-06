@@ -21,7 +21,10 @@ import {
   textoProgressoPontos,
 } from "@/lib/campanha";
 import { cn } from "@/lib/utils";
-import { montarMarcosAdulto } from "../cards/card-campanha-adulto";
+import {
+  kitCompletoDesbloqueadoAdulto,
+  montarMarcosAdulto,
+} from "../cards/card-campanha-adulto";
 import {
   ITENS_FISICOS_KIT,
   NOTA_ESTOQUE_PADRAO,
@@ -59,10 +62,7 @@ function resolverEstadoKitCompleto(resumo: ResumoCampanhaAdultoVM): {
   if (resumo.revisaoPosTrava) {
     return { desbloqueado: false, rotulo: "Em análise" };
   }
-  if (
-    resumo.esperaKitCompleto.estado === "travado" ||
-    (resumo.kitCompleto.completo && resumo.kitCompletoTravadoEm != null)
-  ) {
+  if (kitCompletoDesbloqueadoAdulto(resumo)) {
     return {
       desbloqueado: true,
       rotulo: resumo.kitCompletoTravadoEm

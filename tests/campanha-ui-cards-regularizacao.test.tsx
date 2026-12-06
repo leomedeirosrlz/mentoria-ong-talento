@@ -11,6 +11,11 @@ import {
   estadoKitPadraoJovem,
 } from "@/lib/campanha";
 import { CardCampanhaAdulto, CardCampanhaJovem } from "@/components/campanha/cards";
+import {
+  kitCompletoDesbloqueadoAdulto,
+  montarMarcosAdulto,
+} from "@/components/campanha/cards/card-campanha-adulto";
+import { montarMarcosJovem } from "@/components/campanha/cards/card-campanha-jovem";
 import { WizardRegularizacao } from "@/components/campanha/anistia";
 import {
   EXEMPLO_ADULTO_EM_REVISAO,
@@ -317,6 +322,51 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(encerrada).toContain("Entregue");
     expect(encerrada).toContain("Ver conquistas");
     assertSemTermosProibidos(encerrada);
+  });
+});
+
+describe("montarMarcos* — matriz crítica de estados", () => {
+  it("adulto: marco do kit completo nunca contradiz a regra única de desbloqueio", () => {
+    const casos = [
+      { resumo: EXEMPLO_ADULTO_PENDENCIAS, esperado: "bloqueado", rotulo: "Após Kit padrão" },
+      { resumo: EXEMPLO_ADULTO_PADRAO_GARANTIDO, esperado: "ativo" },
+      { resumo: EXEMPLO_ADULTO_ESPERA_72H, esperado: "confirmando", rotulo: "Confirmando" },
+      { resumo: EXEMPLO_ADULTO_EM_REVISAO, esperado: "confirmando", rotulo: "Em análise" },
+      { resumo: EXEMPLO_ADULTO_TRAVADO, esperado: "desbloqueado", rotulo: "Desbloqueado" },
+      { resumo: EXEMPLO_ADULTO_REVISAO_POS_TRAVA, esperado: "confirmando", rotulo: "Em análise" },
+      { resumo: EXEMPLO_ADULTO_SEM_DUPLA, esperado: "bloqueado", rotulo: "Via coordenação" },
+      { resumo: EXEMPLO_ADULTO_ENCERRADA, esperado: "desbloqueado", rotulo: "Desbloqueado" },
+    ] as const;
+    for (const { resumo, esperado, rotulo } of casos) {
+      const m = montarMarcosAdulto(resumo);
+      expect(m.marcos[1].estado, `fase ${resumo.fase}`).toBe(esperado);
+      if (rotulo) expect(m.marcos[1].rotuloEstado).toBe(rotulo);
+      // Unificação: marco desbloqueado <=> regra única (mesma do resolver da página)
+      expect(m.kitCompletoDesbloqueado).toBe(kitCompletoDesbloqueadoAdulto(resumo));
+      expect(m.marcos[1].estado === "desbloqueado").toBe(m.kitCompletoDesbloqueado);
+    }
+  });
+
+  it("jovem: matriz de estados dos 2 marcos com autorização como trava de liberação", () => {
+    const pendente = montarMarcosJovem(EXEMPLO_JOVEM_70_PENDENTE);
+    expect(pendente.marcos.map((m) => m.estado)).toEqual(["ativo", "bloqueado"]);
+    const conquista = montarMarcosJovem(EXEMPLO_JOVEM_60_CONQUISTA);
+    expect(conquista.marcos.map((m) => m.estado)).toEqual([
+      "desbloqueado",
+      "desbloqueado",
+    ]);
+    const encerrada = montarMarcosJovem(EXEMPLO_JOVEM_ENCERRADA);
+    expect(encerrada.marcos[1].estado).toBe("desbloqueado");
+    // Autorização pendente: passos concluídos viram confirmando, nunca desbloqueado
+    const comAutorizacao = montarMarcosJovem({
+      ...EXEMPLO_JOVEM_60_CONQUISTA,
+      autorizacaoResponsavelPendente: true,
+    });
+    expect(comAutorizacao.marcos.map((m) => m.estado)).toEqual([
+      "confirmando",
+      "confirmando",
+    ]);
+    expect(comAutorizacao.marcos[1].rotuloEstado).toBe("Aguarda assinatura");
   });
 });
 

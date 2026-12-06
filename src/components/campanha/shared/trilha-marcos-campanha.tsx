@@ -351,7 +351,7 @@ export function TrilhaMarcosMiniCampanha({
                 marco.estado === "desbloqueado"
                   ? "font-medium text-[var(--ok)]"
                   : bloqueado
-                    ? "text-white/50"
+                    ? "text-white/70"
                     : "font-medium text-white/85"
               )}
             >
