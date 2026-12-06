@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,9 +88,19 @@ const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [
 // Kong (`*` + `Allow-Credentials: true`) sem expor a porta 54321 ao celular.
 const supabaseProxyTarget = process.env.SUPABASE_PROXY_TARGET;
 
+// Version skew no self-host: cliente de build antigo precisa cair em hard
+// navigation em vez de chamar asset/action inexistente. O fallback aleatório
+// protege builds sem versão explícita; builds distintos não dividem o mesmo id.
+const deploymentId =
+  process.env.DEPLOYMENT_VERSION ||
+  process.env.GIT_SHA ||
+  process.env.NEXT_DEPLOYMENT_ID ||
+  randomUUID();
+
 const nextConfig: NextConfig = {
   // sem "X-Powered-By: Next.js" — banner de stack não ajuda ninguém
   poweredByHeader: false,
+  deploymentId,
   images: { remotePatterns },
   // Explorador de adoção (REALIZA-417 fase B): os binários do
   // @duckdb/duckdb-wasm (wasm + worker pré-empacotado, bundles mvp/eh sem

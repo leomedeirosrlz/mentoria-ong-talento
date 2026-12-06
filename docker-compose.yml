@@ -13,6 +13,11 @@ services:
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
         NEXT_PUBLIC_APP_ENV: ${APP_ENV:-production}
+        DEPLOYMENT_VERSION: ${DEPLOYMENT_VERSION:-}
+        # Opcional no build, mas obrigatória em rolling/multi-instância:
+        # base64 de chave AES de 16, 24 ou 32 bytes, igual em build e runtime.
+        # O valor real mora no env do ambiente e nunca no repo.
+        NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY:-}
     # GHCR no deploy (IMAGE=ghcr.io/...:tag) ou build local sem IMAGE
     image: ${IMAGE:-realiza-app}
     env_file: .env
