@@ -77,7 +77,7 @@ describe("CardCampanhaAdulto (T028)", () => {
     expect(html).toContain("/campanha-031/kits/thumb-kit-completo.webp");
     expect(html).toContain("Kit padrão: 2 de 3 passos");
     expect(html).toContain("Falta: assinar o termo");
-    expect(html).toContain("85 de 170 pts");
+    expect(html).toContain("65 de 170 pts");
     expect(html).toContain("Ver mais");
     expect(html).not.toContain("em confirmação");
     expect(html).not.toContain("Inclui:");
@@ -167,7 +167,7 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(html).toContain("/campanha-031/kits/thumb-kit-padrao.webp");
     expect(html).toContain("/campanha-031/kits/thumb-kit-completo.webp");
     expect(html).toContain("2 de 3 passos");
-    expect(html).toContain("45 de 70 pts");
+    expect(html).toContain("35 de 70 pts");
     expect(html).toContain("Falta: assinar o documento próprio");
     expect(html).toContain("12 de 16 encontros");
     expect(html).toContain("Ver mais");

@@ -324,7 +324,7 @@ export function CardCampanhaAdulto({
             {resumo.tituloCampanha}
           </h3>
           <span className="font-mono text-[11px] tabular-nums text-white/70">
-            {textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto)}
+            {textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto)}
           </span>
         </div>
 
