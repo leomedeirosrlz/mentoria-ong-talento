@@ -379,7 +379,7 @@ Pedido do Thiago (perdido numa sessão anterior, resgatado em 24/out):
   Editado no dashboard Supabase Auth, não em código.
 - [ ] **Mudar o favicon** — trocar o atual pela marca (alinhar com a
   família icon/apple-icon/maskable que o PWA já tem).
-- [ ] **Centralizar o logo na tela de login** — lockup de marca
+- [x] **Centralizar o logo na tela de login** — lockup de marca
   centralizado; revisar junto o débito já documentado do h1 `text-lg`
   fora da escala (tela de marca é exceção aceita, mas o alinhamento não).
 
@@ -455,7 +455,7 @@ Recon + opinião: `docs/planos/issues/_recon/plano-518-522-2026-11-23.md` e `pla
 
 ## Backlog — avaliação do jovem (nov/2026)
 
-- [ ] **REALIZA-524** — Modal de avaliação: mostrar data e dia da semana além do número/nome do encontro; fallback para data nula; cobrir também o fluxo por token.
+- [x] **REALIZA-524** — Modal de avaliação: mostrar data e dia da semana além do número/nome do encontro; fallback para data nula; cobrir também o fluxo por token.
 
 ## Backlog — acervo (nov/2026)
 
@@ -472,8 +472,8 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 - [ ] **Roteiro do jovem ≠ guia do mentor** — `/jovem/roteiro/[n]` entrega "Preparação do(a) mentor(a)" com checkboxes mortos.
 - [ ] **Liza sem vazamento de implementação** e lendo as mesmas queries das telas.
 - [ ] **Sessão de especialista com "Editar link"** — paridade com as sessões de mentor.
-- [ ] **Nome nunca truncado por badge** — Sofia Nog… em Pessoas; bio sem saída.
-- [ ] **WhatsApp da ficha** — URL pública e mensagem em 1ª pessoa.
+- [x] **Nome nunca truncado por badge** — Sofia Nog… em Pessoas; bio sem saída.
+- [x] **WhatsApp da ficha** — URL pública e mensagem em 1ª pessoa.
 - [ ] **"Não serve pra mim" da ficha** — ação real ou remover.
 - [ ] **Números com um denominador** — progresso em 3 réguas, "0 de 3 metas" com submetas ✓.
 - [ ] **Formatos de data** — um curto e um longo por contexto.
