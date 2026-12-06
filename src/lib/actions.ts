@@ -3092,7 +3092,7 @@ const AVALIACOES = ["excelente", "boa", "regular", "baixa"] as const;
 const DIFICULDADES = ["nenhuma", "aprendizagem", "participacao", "comportamental", "organizacao", "outro"] as const;
 const PROXIMOS_PASSOS = ["continuar", "reforcar", "novo_feedback", "acompanhar_de_perto", "conversa_individual", "outro"] as const;
 // mesmas opções do select do registro-form — duracao_min mora em `encontros`
-const DURACOES_MIN = [30, 45, 60, 90, 120] as const;
+const DURACOES_MIN = [30, 45, 60, 90, 120, 150, 180, 240] as const;
 
 export async function salvarRegistro(formData: FormData) {
   if (await demoAtivo()) return { error: DEMO_MSG };
@@ -3161,16 +3161,32 @@ export async function salvarRegistro(formData: FormData) {
   const atividadeOutro = String(formData.get("atividade_outro") ?? "").trim();
   if (atividadeOutro) atividades.push(atividadeOutro);
 
-  const tema = String(formData.get("tema") ?? "").trim() || null;
-  const ferramenta = String(formData.get("ferramenta") ?? "").trim() || null;
+  const temaInformado = String(formData.get("tema") ?? "").trim() || null;
+  const temaRoteiro = String(formData.get("tema_roteiro") ?? "").trim() || null;
+  const tema = temaInformado ?? temaRoteiro;
+  const ferramentaInformada =
+    String(formData.get("ferramenta") ?? "").trim() || null;
+  const ferramentaRoteiro =
+    String(formData.get("ferramenta_roteiro") ?? "").trim() || null;
+  const ferramenta = ferramentaInformada ?? ferramentaRoteiro;
   const reflexoes = String(formData.get("reflexoes") ?? "").trim() || null;
   const observacoes = String(formData.get("observacoes") ?? "").trim() || null;
   // registro só de defaults não é entrega: sem conteúdo o encontro segue
-  // pendente (mesma régua do ciclo), então recusa antes de qualquer escrita
-  if (!registroTemConteudo({ tema, reflexoes, observacoes, atividades })) {
+  // pendente (mesma régua do ciclo), então recusa antes de qualquer escrita.
+  // O tema herdado do roteiro é contexto gravado, não relato do mentor — na
+  // criação ele não fecha essa régua sozinho. Na edição um tema igual ao
+  // roteiro já podia ser o conteúdo legado que manteve o registro válido.
+  const edicaoMarcada = formData.get("combinados_completos") === "1";
+  const temaConteudo =
+    temaInformado &&
+    (edicaoMarcada || !temaRoteiro || temaInformado !== temaRoteiro)
+      ? temaInformado
+      : null;
+  if (!registroTemConteudo({ tema: temaConteudo, reflexoes, observacoes, atividades })) {
     return {
-      error:
-        "Preencha ao menos um campo do registro: tema, reflexões, observações ou atividade.",
+      error: temaRoteiro
+        ? "Marque ao menos uma atividade ou escreva uma reflexão ou observação."
+        : "Preencha ao menos um campo do registro: tema, reflexões, observações ou atividade.",
     };
   }
 

@@ -77,15 +77,15 @@ async function avancarParaEtapa2(
   );
 }
 
-/** Etapa 1 → 2 → 3 do wizard, sem pressupor pré-hidratação. O tema ficou
- *  no passo 2 junto das atividades (review 21/11, #9) — o preenchimento
- *  da 472 acontece entre os gates. */
+/** Etapa 1 → 2 → 3 do wizard, sem pressupor pré-hidratação. Uma atividade
+ *  no passo 2 fecha o conteúdo mínimo da 472 — tema e instrumento seguem o
+ *  roteiro desde a 036. */
 async function avancarAteCombinados(
   page: import("@playwright/test").Page,
   form: import("@playwright/test").Locator
 ) {
   await avancarParaEtapa2(form);
-  await form.locator("#tema").fill("E2E: tema do registro");
+  await form.getByText("Conversa de acompanhamento", { exact: true }).click();
   await agirComConfirma(
     () => form.getByRole("button", { name: "Avançar" }).click(),
     () => form.getByRole("heading", { name: /Passo 3 de 3/ }).isVisible()
@@ -312,7 +312,7 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     await avancarParaEtapa2(form);
     await expect(form.getByText("7º encontro")).toBeVisible();
     await form.getByText("7º encontro").click();
-    await form.locator("#tema").fill("E2E: tema do registro");
+    await form.getByText("Conversa de acompanhamento", { exact: true }).click();
     await agirComConfirma(
       () => form.getByRole("button", { name: "Avançar" }).click(),
       () => form.getByRole("heading", { name: /Passo 3 de 3/ }).isVisible()

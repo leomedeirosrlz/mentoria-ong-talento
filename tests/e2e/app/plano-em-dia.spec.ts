@@ -187,8 +187,8 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
       () => form3.getByText(/Passo 2 de 3/).isVisible()
     );
     // 472: registro só de defaults não é entrega — o servidor recusa sem
-    // conteúdo; o tema é o campo livre da etapa 2 desde o review #9
-    await form3.locator("#tema").fill("E2E: tema do registro");
+    // conteúdo; uma atividade fecha o conteúdo mínimo; tema e instrumento seguem o roteiro
+    await form3.getByText("Conversa de acompanhamento", { exact: true }).click();
     await agirComConfirma(
       () => form3.getByRole("button", { name: "Avançar" }).click(),
       () => form3.getByText(/Passo 3 de 3/).isVisible()
@@ -244,8 +244,8 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
     // cobertura; a row do 7º só linka o mesmo sessao_id — clone nunca
     await expect(form6.getByText("7º encontro")).toBeVisible();
     await form6.getByText("7º encontro").click();
-    // 472: sem conteúdo o servidor recusa e a oferta do 7º não aparece
-    await form6.locator("#tema").fill("E2E: tema do registro");
+    // 472: sem conteúdo o servidor recusa; uma atividade fecha o mínimo
+    await form6.getByText("Conversa de acompanhamento", { exact: true }).click();
     await form6.getByRole("button", { name: "Avançar" }).click();
     await form6.getByRole("button", { name: "Salvar registro" }).click();
 

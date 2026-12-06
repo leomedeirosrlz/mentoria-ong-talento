@@ -216,11 +216,13 @@ describe("mapDuracao", () => {
     expect(mapDuracao("45 min")).toBe(45);
     expect(mapDuracao("1h")).toBe(60);
     expect(mapDuracao("1h30")).toBe(90);
+    expect(mapDuracao("2h30")).toBe(150);
+    expect(mapDuracao("4h")).toBe(240);
     expect(mapDuracao("2 horas")).toBe(120);
   });
   it("fora da faixa → null", () => {
     expect(mapDuracao("15")).toBeNull();
-    expect(mapDuracao("3h")).toBeNull();
+    expect(mapDuracao("3h")).toBe(180);
   });
 });
 
