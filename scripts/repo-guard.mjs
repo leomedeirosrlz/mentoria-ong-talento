@@ -243,6 +243,43 @@ regra("R11 checkbox só no kit", () => {
   return { detalhe: `${arquivos.length} tsx varridos` };
 });
 
+// ── R12 · .dockerignore não pode enterrar corpus usado em runtime ──
+regra("R12 dockerignore preserva corpus", () => {
+  // /api/ia/evals lê tests/evals/casos.json e as rotas de documento leem
+  // docs/rag em runtime (outputFileTracingIncludes no next.config.ts).
+  // Como o Dockerfile faz COPY . ., excluir o diretório pai no .dockerignore
+  // sem re-incluir o corpus quebra produção (classe do incidente: tests
+  // excluído inteiro apaga o corpus de evals do contexto e do standalone).
+  if (!existsSync(".dockerignore")) falha(".dockerignore ausente");
+  const linhas = readFileSync(".dockerignore", "utf8")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"));
+  const problemas = [];
+  const checar = (base, reinclusoesObrigatorias) => {
+    const excluiTudo = linhas.findIndex((l) => l === base);
+    if (excluiTudo !== -1) {
+      problemas.push(
+        `${base} excluído inteiro impede re-inclusão — use ${base}/* + re-inclusões`
+      );
+    }
+    const excluiFilhos = linhas.findIndex((l) => l === `${base}/*`);
+    if (excluiFilhos === -1) return; // massa não excluída, nada a cobrar
+    for (const re of reinclusoesObrigatorias) {
+      const idx = linhas.findIndex((l) => l === re);
+      if (idx === -1) {
+        problemas.push(`${base}/* excluído sem re-incluir ${re}`);
+      } else if (idx < excluiFilhos) {
+        problemas.push(`${re} aparece antes de ${base}/* — re-inclusão não pega`);
+      }
+    }
+  };
+  checar("tests", ["!tests/evals", "!tests/evals/**"]);
+  checar("docs", ["!docs/rag", "!docs/rag/**"]);
+  if (problemas.length) falha(`.dockerignore enterra corpus de runtime:\n${problemas.join("\n")}`);
+  return { detalhe: `${linhas.length} padrões varridos` };
+});
+
 // ── relatório ──
 const largura = Math.max(...resultados.map((r) => r.nome.length));
 for (const r of resultados) {
