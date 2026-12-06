@@ -646,10 +646,12 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     .filter((requisito) => requisito.chave === "jovem:encontros_16_12")
     .map((requisito) => ({
       chave: requisito.chave,
-      titulo: "Completar 16 encontros da dupla",
+      titulo: "Seu caminho até os 16 passos",
       cumprido: requisito.cumprido,
       obrigatorioKit: true,
-      acao: null,
+      acao: requisito.cumprido
+        ? null
+        : { rotulo: "Ver meu próximo passo", href: "/jovem/agenda" },
       nota: requisito.detalhe ?? null,
     }) satisfies ItemChecklistCampanhaVM);
 

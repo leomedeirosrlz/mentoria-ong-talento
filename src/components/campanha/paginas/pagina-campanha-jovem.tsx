@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -18,8 +18,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   COPY_KIT_EM_REVISAO,
   textoProgressoPontos,
+  type ProgressoKitCompletoJovem,
 } from "@/lib/campanha";
 import { cn } from "@/lib/utils";
+import { BarraSegmentada } from "@/components/viz/barra-segmentada";
 import { montarMarcosJovem } from "../cards/card-campanha-jovem";
 import {
   ITENS_FISICOS_KIT,
@@ -50,25 +52,154 @@ export type PaginaCampanhaJovemProps = {
 
 type KitSelecionado = "padrao" | "completo";
 
+function textoProgressoPassos(progresso: ProgressoKitCompletoJovem): string {
+  return `${Math.min(progresso.totalQuitados, progresso.meta)} de ${progresso.meta} passos`;
+}
+
 function notaSeguraJovem(
   item: ItemChecklistCampanhaVM,
-  progressoTexto: string
+  progresso: ProgressoKitCompletoJovem
 ): string | null {
   if (item.chave === "jovem:encontros_16_12") {
-    return progressoTexto;
+    if (item.cumprido) return `${Math.min(progresso.totalQuitados, progresso.meta)} de ${progresso.meta} · desbloqueado`;
+    return textoProgressoPassos(progresso);
   }
   return item.nota ?? null;
+}
+
+function pluralPassos(quantidade: number, singular: string, plural: string) {
+  return `${quantidade} ${quantidade === 1 ? singular : plural}`;
+}
+
+/** Cartão discreto do requisito 16/12. Só aparece enquanto falta passo:
+ *  completo ele volta à linha comum do checklist para não competir com a
+ *  celebração do kit desbloqueado. */
+function ItemPassos16Jovem({
+  item,
+  progresso,
+  mostrarAcoes,
+}: {
+  item: ItemChecklistCampanhaVM;
+  progresso: ProgressoKitCompletoJovem;
+  mostrarAcoes: boolean;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const explicacaoId = useId();
+  const meta = progresso.meta;
+  const realizados = Math.min(progresso.realizados, meta);
+  const regularizados = Math.min(
+    progresso.regularizadosConsiderados,
+    Math.max(meta - realizados, 0)
+  );
+  const total = Math.min(progresso.totalQuitados, meta);
+  const faltam = Math.max(meta - total, 0);
+  const restantes = Math.max(meta - realizados - regularizados, 0);
+  const textoRegularizados = pluralPassos(regularizados, "regularizado", "regularizados");
+  const acao = item.acao ?? {
+    rotulo: "Ver meu próximo passo",
+    href: "/jovem/agenda",
+  };
+
+  return (
+    <li className="py-3">
+      <div className="rounded-xl border border-border/70 bg-card/70 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <Circle
+              size={18}
+              aria-hidden
+              className="mt-0.5 shrink-0 text-muted-foreground"
+            />
+            <div className="min-w-0">
+              <h4 className="text-sm font-medium text-foreground">{item.titulo}</h4>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
+                {total} de {meta} passos · {faltam === 1 ? "falta 1" : `faltam ${faltam}`}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {realizados} com registro · {textoRegularizados} (até {progresso.limiteRegularizados})
+              </p>
+            </div>
+          </div>
+          {mostrarAcoes && (
+            <Link
+              href={acao.href}
+              className={cn(
+                buttonVariants({ variant: "default", size: "sm" }),
+                "min-h-11 w-full shrink-0 sm:w-auto"
+              )}
+            >
+              <span>{acao.rotulo}</span>
+              <ArrowRight size={13} aria-hidden />
+            </Link>
+          )}
+        </div>
+
+        <div className="mt-3 sm:pl-[30px]">
+          <BarraSegmentada
+            denominador={meta}
+            altura="sm"
+            segmentos={[
+              {
+                valor: realizados,
+                rotulo: pluralPassos(realizados, "com registro", "com registro"),
+                cls: "bg-[var(--ok)]",
+              },
+              {
+                valor: regularizados,
+                rotulo: textoRegularizados,
+                cls: "bg-[var(--ok)]/45",
+              },
+              { valor: restantes, rotulo: "restantes" },
+            ]}
+            ariaLabel={`${total} de ${meta} passos: ${realizados} com registro, ${textoRegularizados} e ${restantes} restantes`}
+          />
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            Até {progresso.limiteRegularizados} passos regularizados contam; o plano organiza a retomada e não vira encontro.
+          </p>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            aria-expanded={aberto}
+            aria-controls={explicacaoId}
+            onClick={() => setAberto((valor) => !valor)}
+            className="mt-1 min-h-11 gap-1 px-0 text-xs"
+          >
+            <span>Como conta?</span>
+            <CaretDown
+              size={14}
+              aria-hidden
+              className={cn("transition-transform duration-200", aberto && "rotate-180")}
+            />
+          </Button>
+          {aberto && (
+            <div id={explicacaoId} className="pb-1 text-xs leading-relaxed text-muted-foreground">
+              <ul className="list-disc space-y-1 pl-4">
+                <li>Encontros que aconteceram e foram registrados contam.</li>
+                <li>
+                  Até {progresso.limiteRegularizados} passos regularizados também contam, então pelo menos 4 passos do total vêm de encontros registrados.
+                </li>
+                <li>
+                  A regularização é feita com seu mentor ou com a equipe. O plano para ficar em dia organiza a retomada, mas não conta como encontro.
+                </li>
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </li>
+  );
 }
 
 function ItensChecklistJovem({
   itens,
   mostrarAcoes,
-  progressoTexto,
+  progresso,
   bordaTopo = true,
 }: {
   itens: readonly ItemChecklistCampanhaVM[];
   mostrarAcoes: boolean;
-  progressoTexto: string;
+  progresso: ProgressoKitCompletoJovem;
   bordaTopo?: boolean;
 }) {
   return (
@@ -79,7 +210,17 @@ function ItensChecklistJovem({
       )}
     >
       {itens.map((item) => {
-        const nota = notaSeguraJovem(item, progressoTexto);
+        if (item.chave === "jovem:encontros_16_12" && !item.cumprido) {
+          return (
+            <ItemPassos16Jovem
+              key={item.chave}
+              item={item}
+              progresso={progresso}
+              mostrarAcoes={mostrarAcoes}
+            />
+          );
+        }
+        const nota = notaSeguraJovem(item, progresso);
         return (
           <li
             key={item.chave}
@@ -236,7 +377,7 @@ export function PaginaCampanhaJovem({
   ) {
     rotuloKitAtual = COPY_KIT_EM_REVISAO;
   } else {
-    rotuloKitAtual = resumo.progressoKitCompleto.texto;
+    rotuloKitAtual = textoProgressoPassos(resumo.progressoKitCompleto);
   }
 
   const slotVisual =
@@ -552,7 +693,7 @@ export function PaginaCampanhaJovem({
                       <ItensChecklistJovem
                         itens={dados.checklistKitPadrao}
                         mostrarAcoes
-                        progressoTexto={resumo.progressoKitCompleto.texto}
+                        progresso={resumo.progressoKitCompleto}
                         bordaTopo={false}
                       />
                     )}
@@ -565,7 +706,7 @@ export function PaginaCampanhaJovem({
                     <ItensChecklistJovem
                       itens={dados.checklistKitPadrao}
                       mostrarAcoes
-                      progressoTexto={resumo.progressoKitCompleto.texto}
+                      progresso={resumo.progressoKitCompleto}
                     />
                   </div>
                 )}
@@ -578,13 +719,13 @@ export function PaginaCampanhaJovem({
                       Para desbloquear o Kit completo
                     </h3>
                     <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {resumo.progressoKitCompleto.texto}
+                      {textoProgressoPassos(resumo.progressoKitCompleto)}
                     </span>
                   </div>
                   <ItensChecklistJovem
                     itens={dados.checklistKitCompleto}
                     mostrarAcoes
-                    progressoTexto={resumo.progressoKitCompleto.texto}
+                    progresso={resumo.progressoKitCompleto}
                   />
                 </div>
               )}
@@ -597,7 +738,7 @@ export function PaginaCampanhaJovem({
                   <ItensChecklistJovem
                     itens={dados.checklistParticipacao}
                     mostrarAcoes
-                    progressoTexto={resumo.progressoKitCompleto.texto}
+                    progresso={resumo.progressoKitCompleto}
                   />
                 </div>
               )}

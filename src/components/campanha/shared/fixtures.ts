@@ -508,10 +508,11 @@ export const EXEMPLO_PAGINA_JOVEM_70: PaginaCampanhaJovemVM = {
   checklistKitCompleto: [
     {
       chave: "jovem:encontros_16_12",
-      titulo: "Completar 16 encontros da dupla",
+      titulo: "Seu caminho até os 16 passos",
       cumprido: false,
       obrigatorioKit: true,
-      nota: "12 de 16 encontros. Até 12 regularizados contam.",
+      acao: { rotulo: "Ver meu próximo passo", href: "/jovem/agenda" },
+      nota: "12 de 16 passos · faltam 4.",
     },
   ],
   checklistParticipacao: [
@@ -568,10 +569,10 @@ export const EXEMPLO_PAGINA_JOVEM_60: PaginaCampanhaJovemVM = {
   checklistKitCompleto: [
     {
       chave: "jovem:encontros_16_12",
-      titulo: "Completar 16 encontros da dupla",
+      titulo: "Seu caminho até os 16 passos",
       cumprido: true,
       obrigatorioKit: true,
-      nota: "16 de 16 encontros. Até 12 regularizados contam.",
+      nota: "16 de 16 · desbloqueado.",
     },
   ],
   checklistParticipacao: [

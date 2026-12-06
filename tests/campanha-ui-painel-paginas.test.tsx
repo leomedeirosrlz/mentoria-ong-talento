@@ -380,7 +380,7 @@ describe("PaginaCampanhaAdulto (T042)", () => {
 });
 
 describe("PaginaCampanhaJovem (T043)", () => {
-  it("exibe trilha dinâmica de 70 pontos, 2 kits com progresso 16/12, M-4, endereço do perfil e zero texto de regularização", () => {
+  it("exibe trilha dinâmica de 70 pontos, 2 kits com progresso 16/12, M-4, endereço do perfil e regra curta de regularizados", () => {
     const html = renderToStaticMarkup(
       <PaginaCampanhaJovem
         dados={EXEMPLO_PAGINA_JOVEM_70}
@@ -408,10 +408,74 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(html).toContain("Editar endereço no perfil");
     expect(html).toContain('href="/jovem/perfil#endereco"');
     expect(html).not.toContain("Nenhum endereço é pedido aqui");
+    expect(html).toContain("Seu caminho até os 16 passos");
+    expect(html).toContain("12 de 16 passos · faltam 4");
+    expect(html).toContain("4 com registro · 8 regularizados (até 12)");
+    expect(html).toContain("Ver meu próximo passo");
+    expect(html).toContain('href="/jovem/agenda"');
+    expect(html).toContain("Como conta?");
+    expect(html).not.toContain("Regularizar");
     expect(html.toLowerCase()).not.toContain("anistia");
-    expect(html.toLowerCase()).not.toContain("regulariz");
     expect(html).not.toContain("—");
     expect(html).not.toContain("–");
+  });
+
+  it("decompõe os 16 passos, expande a explicação e não oferece regularização ao jovem", () => {
+    const { alvo } = montarNoDom(
+      <PaginaCampanhaJovem dados={EXEMPLO_PAGINA_JOVEM_70} />
+    );
+
+    const textoFechado = alvo.textContent ?? "";
+    expect(textoFechado).toContain("Seu caminho até os 16 passos");
+    expect(textoFechado).toContain("12 de 16 passos · faltam 4");
+    expect(textoFechado).toContain("4 com registro · 8 regularizados (até 12)");
+    expect(textoFechado).toContain(
+      "Até 12 passos regularizados contam; o plano organiza a retomada e não vira encontro."
+    );
+    expect(textoFechado).not.toContain("pelo menos 4 passos do total");
+
+    const barra = alvo.querySelector('[aria-label*="12 de 16 passos:"]');
+    expect(barra?.getAttribute("aria-label")).toBe(
+      "12 de 16 passos: 4 com registro, 8 regularizados e 4 restantes"
+    );
+
+    const cta = alvo.querySelector('a[href="/jovem/agenda"]');
+    expect(cta?.textContent).toContain("Ver meu próximo passo");
+    expect([...alvo.querySelectorAll("a,button")].some((el) =>
+      el.textContent?.trim() === "Regularizar"
+    )).toBe(false);
+
+    const botao = [...alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Como conta?")
+    )!;
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+    act(() => clicar(botao));
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    const textoAberto = alvo.textContent ?? "";
+    expect(textoAberto).toContain("Encontros que aconteceram e foram registrados contam.");
+    expect(textoAberto).toContain("pelo menos 4 passos do total vêm de encontros registrados");
+    expect(textoAberto).toContain("A regularização é feita com seu mentor ou com a equipe.");
+
+    const progressoMinimo = calcularProgressoKitCompletoJovem({
+      numerosRealizados: [1],
+      numerosRegularizados: [2],
+    });
+    const htmlMinimo = renderToStaticMarkup(
+      <PaginaCampanhaJovem
+        dados={{
+          ...EXEMPLO_PAGINA_JOVEM_70,
+          resumo: {
+            ...EXEMPLO_PAGINA_JOVEM_70.resumo,
+            progressoKitCompleto: progressoMinimo,
+          },
+        }}
+      />
+    );
+    expect(htmlMinimo).toContain("2 de 16 passos · faltam 14");
+    expect(htmlMinimo).toContain("1 com registro · 1 regularizado (até 12)");
+    expect(htmlMinimo).toContain(
+      "2 de 16 passos: 1 com registro, 1 regularizado e 14 restantes"
+    );
   });
 
   it("adapta trilha dinâmica de 60 pontos, recolhe etapa 1, abre no completo quando conquistado e cobre encerrada/desligada", () => {
@@ -426,6 +490,9 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(text60).toContain("Seus pontos: 55 de 60 pts");
     expect(text60).toContain("Fora do total");
     expect(text60).toContain("Desbloqueado em 06/12");
+    expect(text60).toContain("16 de 16 · desbloqueado");
+    expect(text60).not.toContain("Como conta?");
+    expect(text60).not.toContain("Ver meu próximo passo");
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
     expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).toBeNull();
     expect(text60.toLowerCase()).not.toContain("regulariz");
@@ -539,8 +606,9 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(texto).toContain(
       "Aguarda assinatura do responsável para liberar o envio físico do kit."
     );
+    expect(texto).toContain("12 de 16 passos · faltam 4");
+    expect(texto).not.toContain("Regularizar");
     expect(texto.toLowerCase()).not.toContain("anistia");
-    expect(texto.toLowerCase()).not.toContain("regulariz");
     expect(texto).not.toContain("—");
     expect(texto).not.toContain("–");
   });
