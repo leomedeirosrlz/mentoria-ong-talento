@@ -175,7 +175,7 @@ describe("trilha do jovem", () => {
       regularizadosConsiderados: 12,
       totalQuitados: 16,
       completo: true,
-      texto: "16 de 16 encontros",
+      texto: "16 de 16 passos",
     });
     const kit = estadoKitCompletoJovem({ fatos, encontros: encontros([1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) });
     expect(kit.nivel).toBe("completo");
@@ -194,13 +194,13 @@ describe("trilha do jovem", () => {
       regularizadosConsiderados: 12,
       totalQuitados: 15,
       completo: false,
-      texto: "15 de 16 encontros",
+      texto: "15 de 16 passos",
     });
     const kit = estadoKitCompletoJovem({ fatos, encontros: encontros1313 });
     expect(kit.completo).toBe(false);
     expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_16_12")).toMatchObject({
       cumprido: false,
-      detalhe: "15 de 16 encontros",
+      detalhe: "15 de 16 passos",
     });
   });
 
@@ -214,7 +214,7 @@ describe("trilha do jovem", () => {
       regularizadosConsiderados: 8,
       totalQuitados: 12,
       completo: false,
-      texto: "12 de 16 encontros",
+      texto: "12 de 16 passos",
     });
   });
 

@@ -9,6 +9,9 @@ import {
   getJovemDuplas,
   getJovemEncontros,
   getJovemAssinaturas,
+  getJovemJornada,
+  getJovemRecessos,
+  getJovemPlano,
 } from "./queries-jovem";
 import { getJovemAvaliacoes } from "./queries-avaliacao";
 import {
@@ -36,6 +39,7 @@ import {
 } from "./campanha";
 import { contagensResolucaoDaDupla } from "./relatorios/dados";
 import { devidosDaDupla, disponibilidadeVazia } from "./ciclo";
+import { mostrarCombinarPlanoJovem } from "./plano-gate-jovem";
 import { temPapel, type Dupla, type Encontro } from "./types";
 import type {
   EntregaKitVM,
@@ -515,6 +519,28 @@ export type DadosPaginaJovem = {
   estudio3d: boolean;
 };
 
+/** Tabela de ação do requisito 16/12 do jovem: ele nunca recebe o wizard de
+ *  regularização. Só há CTA quando a âncora real da agenda oferece um gesto
+ *  dele; pendência de registro/regularização do adulto fica sem CTA. */
+export function acaoPassos16Jovem(input: {
+  planoStatus: string | null;
+  podeCombinarPlano: boolean;
+}): { rotulo: string; href: string } | null {
+  if (input.planoStatus === "contestado") {
+    return { rotulo: "Combinar novo plano", href: "/jovem/agenda#plano" };
+  }
+  if (
+    input.planoStatus != null &&
+    ["proposto", "aceito", "ativo"].includes(input.planoStatus)
+  ) {
+    return { rotulo: "Ver plano combinado", href: "/jovem/agenda#plano" };
+  }
+  if (input.podeCombinarPlano) {
+    return { rotulo: "Combinar o plano", href: "/jovem/agenda#plano" };
+  }
+  return null;
+}
+
 /** Monta o VM real da superfície do jovem. Nenhuma leitura usa service
  *  role: as views jovem_* e a RLS recortam o próprio mentorado. */
 export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | null> {
@@ -527,17 +553,31 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
 
   const agora = new Date();
   const janela = { inicio: campanha.inicio, fim: campanha.fim };
-  const [participantes, perfil, duplas, encontros, assinaturas, avaliacoes, ledger, feedbackEnviado] =
-    await Promise.all([
-      getCampanhaParticipanteProprio(),
-      getJovemPerfil(),
-      getJovemDuplas(),
-      getJovemEncontros(),
-      getJovemAssinaturas(),
-      getJovemAvaliacoes(),
-      getLedgerProprio(campanha.id),
-      getFeedbackEnviado(me.id),
-    ]);
+  const [
+    participantes,
+    perfil,
+    duplas,
+    encontros,
+    assinaturas,
+    avaliacoes,
+    ledger,
+    feedbackEnviado,
+    jornada,
+    recessosJovem,
+    planoJovem,
+  ] = await Promise.all([
+    getCampanhaParticipanteProprio(),
+    getJovemPerfil(),
+    getJovemDuplas(),
+    getJovemEncontros(),
+    getJovemAssinaturas(),
+    getJovemAvaliacoes(),
+    getLedgerProprio(campanha.id),
+    getFeedbackEnviado(me.id),
+    getJovemJornada().catch(() => null),
+    getJovemRecessos(),
+    getJovemPlano().catch(() => null),
+  ]);
   const part = (participantes.find((p) => p.campanha_id === campanha.id) ??
     null) as LinhaParticipante | null;
 
@@ -588,6 +628,26 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     numerosRealizados,
     numerosRegularizadosOperacionais: overlayOperacional,
     numerosRematchComEfeitoKit: rematchKit,
+  });
+
+  const duplaDpp =
+    duplas.find((dupla) => dupla.status === "ativa" && dupla.trilha !== "especialista") ??
+    null;
+  const regularizacaoDpp =
+    (duplaDpp as (typeof duplaDpp & {
+      regularizacao?: { numeros: number[]; anulada_em?: string | null } | null;
+    }) | null)?.regularizacao ?? null;
+  const podeCombinarPlano = mostrarCombinarPlanoJovem({
+    dupla: duplaDpp,
+    jornada,
+    encontros,
+    recessos: recessosJovem,
+    regularizacao: regularizacaoDpp,
+    hoje: agora,
+  });
+  const acaoPassos16 = acaoPassos16Jovem({
+    planoStatus: planoJovem?.status ?? null,
+    podeCombinarPlano,
   });
 
   const fatos = {
@@ -646,10 +706,10 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     .filter((requisito) => requisito.chave === "jovem:encontros_16_12")
     .map((requisito) => ({
       chave: requisito.chave,
-      titulo: "Completar 16 encontros da dupla",
+      titulo: "Seu caminho até os 16 passos",
       cumprido: requisito.cumprido,
       obrigatorioKit: true,
-      acao: null,
+      acao: requisito.cumprido ? null : acaoPassos16,
       nota: requisito.detalhe ?? null,
     }) satisfies ItemChecklistCampanhaVM);
 

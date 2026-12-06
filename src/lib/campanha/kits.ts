@@ -14,7 +14,7 @@ export type RequisitoKitCampanha = {
   chave: string;
   titulo: string;
   cumprido: boolean;
-  /** Contexto curto e factual, ex.: "12 de 16 encontros". */
+  /** Contexto curto e factual, ex.: "12 de 16 passos". */
   detalhe?: string;
 };
 
@@ -187,7 +187,7 @@ export function calcularProgressoKitCompletoJovem(
     meta: META_ENCONTROS_KIT_COMPLETO_JOVEM,
     limiteRegularizados: LIMITE_REGULARIZADOS_KIT_COMPLETO_JOVEM,
     completo,
-    texto: `${exibidos} de ${META_ENCONTROS_KIT_COMPLETO_JOVEM} encontros`,
+    texto: `${exibidos} de ${META_ENCONTROS_KIT_COMPLETO_JOVEM} passos`,
   };
 }
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { marcoInferidoDoLedger, superficiesDe } from "@/lib/dados-campanha";
+import {
+  acaoPassos16Jovem,
+  marcoInferidoDoLedger,
+  superficiesDe,
+} from "@/lib/dados-campanha";
+import { hrefAnistiaNaFicha } from "@/lib/campanha-operacional";
 
 /** Partes puras do adaptador de dados reais da campanha: flags de superfície
  *  e a marca alta monotônica inferida do ledger. */
@@ -57,5 +62,72 @@ describe("marcoInferidoDoLedger", () => {
 
   it("ledger sem marcos de regularização não infere nada", () => {
     expect(marcoInferidoDoLedger(new Set(["base:termo", "habito:x"]), 8)).toBe(0);
+  });
+});
+
+
+describe("hrefAnistiaNaFicha", () => {
+  it("mentor da dupla e coordenação recebem entrada quando há elegíveis", () => {
+    expect(
+      hrefAnistiaNaFicha({
+        duplaId: "dupla-1",
+        papel: "mentor_da_dupla",
+        quantidadeElegiveis: 2,
+      })
+    ).toBe("/campanha/anistia/dupla-1");
+    expect(
+      hrefAnistiaNaFicha({
+        duplaId: "dupla-1",
+        papel: "coordenacao",
+        quantidadeElegiveis: 1,
+      })
+    ).toBe("/campanha/anistia/dupla-1");
+  });
+
+  it("supervisor/outro papel e estados sem elegíveis não inventam entrada", () => {
+    for (const quantidadeElegiveis of [null, undefined, 0]) {
+      expect(
+        hrefAnistiaNaFicha({
+          duplaId: "dupla-1",
+          papel: "mentor_da_dupla",
+          quantidadeElegiveis,
+        })
+      ).toBeNull();
+    }
+    expect(
+      hrefAnistiaNaFicha({
+        duplaId: "dupla-1",
+        papel: "outro",
+        quantidadeElegiveis: 3,
+      })
+    ).toBeNull();
+  });
+});
+
+
+describe("acaoPassos16Jovem", () => {
+  it("plano aberto aponta para a âncora real do combinado", () => {
+    expect(acaoPassos16Jovem({ planoStatus: "proposto", podeCombinarPlano: false })).toEqual({
+      rotulo: "Ver plano combinado",
+      href: "/jovem/agenda#plano",
+    });
+  });
+
+  it("sem plano, o portão de recuperação da agenda vira CTA de combinar", () => {
+    expect(acaoPassos16Jovem({ planoStatus: null, podeCombinarPlano: true })).toEqual({
+      rotulo: "Combinar o plano",
+      href: "/jovem/agenda#plano",
+    });
+  });
+
+  it("plano contestado usa rótulo de ação para recombinar", () => {
+    expect(acaoPassos16Jovem({ planoStatus: "contestado", podeCombinarPlano: false })).toEqual({
+      rotulo: "Combinar novo plano",
+      href: "/jovem/agenda#plano",
+    });
+  });
+
+  it("pendência do mentor/equipe não inventa CTA nem link de regularização", () => {
+    expect(acaoPassos16Jovem({ planoStatus: null, podeCombinarPlano: false })).toBeNull();
   });
 });
