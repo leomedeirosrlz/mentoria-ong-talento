@@ -9,21 +9,21 @@ import {
   CheckCircle,
   Circle,
   Clock,
-  Info,
   MapPin,
   Package,
   WarningCircle,
 } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   COPY_KIT_EM_REVISAO,
-  COPY_PONTOS,
-  textoEstadoConsolidacao,
   textoProgressoPontos,
 } from "@/lib/campanha";
 import { cn } from "@/lib/utils";
+import {
+  kitCompletoDesbloqueadoAdulto,
+  montarMarcosAdulto,
+} from "../cards/card-campanha-adulto";
 import {
   ITENS_FISICOS_KIT,
   NOTA_ESTOQUE_PADRAO,
@@ -33,6 +33,7 @@ import {
   formatarDataCivilCurta,
   formatarIntervaloJanela,
 } from "../shared/formatadores";
+import { TrilhaMarcosCampanha } from "../shared/trilha-marcos-campanha";
 import { VitrineKit3D } from "../shared/vitrine-kit-3d";
 import type {
   ItemChecklistCampanhaVM,
@@ -60,10 +61,7 @@ function resolverEstadoKitCompleto(resumo: ResumoCampanhaAdultoVM): {
   if (resumo.revisaoPosTrava) {
     return { desbloqueado: false, rotulo: "Em análise" };
   }
-  if (
-    resumo.esperaKitCompleto.estado === "travado" ||
-    (resumo.kitCompleto.completo && resumo.kitCompletoTravadoEm != null)
-  ) {
+  if (kitCompletoDesbloqueadoAdulto(resumo)) {
     return {
       desbloqueado: true,
       rotulo: resumo.kitCompletoTravadoEm
@@ -104,7 +102,7 @@ function ItensChecklistAdulto({
       {itens.map((item) => (
         <li
           key={item.chave}
-          className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex min-w-0 items-start gap-3">
             {item.cumprido ? (
@@ -123,23 +121,23 @@ function ItensChecklistAdulto({
             )}
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                <span className="text-sm font-medium text-foreground">
+                <span
+                  className={cn(
+                    "text-sm font-medium",
+                    item.cumprido
+                      ? "text-muted-foreground line-through"
+                      : "text-foreground"
+                  )}
+                >
+                  {item.cumprido && (
+                    <span className="sr-only">Concluído: </span>
+                  )}
                   {item.titulo}
                 </span>
                 {item.pontos != null && item.pontos > 0 && (
                   <span className="font-mono text-xs tabular-nums text-muted-foreground">
                     +{item.pontos} pts
                   </span>
-                )}
-                {item.estadoConsolidacao === "consolidado" && (
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {textoEstadoConsolidacao("consolidado")}
-                  </span>
-                )}
-                {item.estadoConsolidacao === "a_consolidar" && (
-                  <Badge variant="outline" className="text-muted-foreground">
-                    {textoEstadoConsolidacao("a_consolidar")}
-                  </Badge>
                 )}
               </div>
               {item.nota && (
@@ -184,7 +182,7 @@ export function PaginaCampanhaAdulto({
   const campanhaAtiva = resumo.fase === "ativa";
   const campanhaEncerrada = resumo.fase === "encerrada";
   const estadoCompleto = resolverEstadoKitCompleto(resumo);
-  const textoPontos = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
+  const textoPontos = textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto);
 
   const etapa1Concluida =
     resumo.kitPadrao.completo || dados.checklistBase.every((i) => i.cumprido);
@@ -219,6 +217,9 @@ export function PaginaCampanhaAdulto({
     campanhaAtiva && !resumo.revisaoPosTrava
       ? resumo.proximoPasso ?? resumo.acaoRegularizacao ?? null
       : null;
+  const marcosHero = montarMarcosAdulto(resumo);
+  const marcoSelecionadoId =
+    kitSelecionado === "padrao" ? "kit-padrao" : "kit-completo";
 
   return (
     <div className={cn("space-y-8", className)}>
@@ -233,77 +234,24 @@ export function PaginaCampanhaAdulto({
           </Link>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-                {resumo.tituloCampanha}
-              </h1>
-              <Badge variant="outline">{ROTULO_TRILHA[resumo.trilha]}</Badge>
-              {campanhaEncerrada && (
-                <Badge
-                  variant="outline"
-                  className="border-border bg-muted text-foreground"
-                >
-                  Campanha encerrada
-                </Badge>
-              )}
-              {resumo.fase === "desligada" && (
-                <Badge variant="outline" className="text-muted-foreground">
-                  Campanha inativa
-                </Badge>
-              )}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              De {formatarIntervaloJanela(resumo.janela.inicio, resumo.janela.fim)}
-            </p>
-          </div>
-
-          <Popover>
-            <PopoverTrigger className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-8">
-              <Info size={14} aria-hidden />
-              Como funciona
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[min(23rem,calc(100vw-2rem))] p-4">
-              <p className="text-sm font-semibold text-foreground">
-                Como funciona
-              </p>
-              <dl className="mt-3 grid gap-3 text-sm">
-                <div>
-                  <dt className="font-semibold text-foreground">
-                    Como desbloquear os kits
-                  </dt>
-                  <dd className="mt-0.5 text-muted-foreground">
-                    {COPY_PONTOS.comoCalculamos}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-foreground">
-                    Para que servem os pontos
-                  </dt>
-                  <dd className="mt-0.5 text-muted-foreground">
-                    {COPY_PONTOS.semBeneficioMaterial}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-foreground">
-                    Pontos em confirmação
-                  </dt>
-                  <dd className="mt-0.5 text-muted-foreground">
-                    Pontos novos levam até 24h para confirmar.
-                  </dd>
-                </div>
-                <div>
-                  <dt className="font-semibold text-foreground">
-                    Resumo dos encontros
-                  </dt>
-                  <dd className="mt-0.5 text-muted-foreground">
-                    Realizados com registro, resolvidos por plano e regularizados por resumo são contabilizados separadamente.
-                  </dd>
-                </div>
-              </dl>
-            </PopoverContent>
-          </Popover>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            {resumo.tituloCampanha}
+          </h1>
+          <Badge variant="outline">{ROTULO_TRILHA[resumo.trilha]}</Badge>
+          {campanhaEncerrada && (
+            <Badge
+              variant="outline"
+              className="border-border bg-muted text-foreground"
+            >
+              Campanha encerrada
+            </Badge>
+          )}
+          {resumo.fase === "desligada" && (
+            <Badge variant="outline" className="text-muted-foreground">
+              Campanha inativa
+            </Badge>
+          )}
         </div>
       </header>
 
@@ -375,12 +323,43 @@ export function PaginaCampanhaAdulto({
             </p>
           )}
 
-          {/* Hero 3D único */}
+          {/* Hero visual: marcos da trilha -> vitrine 3D -> o que fazer agora */}
           <section
             aria-labelledby="adulto-kits-titulo"
-            className="rounded-2xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-6"
+            className="rounded-2xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5"
           >
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2
+                id="adulto-kits-titulo"
+                className="text-base font-semibold text-foreground"
+              >
+                Kits para desbloquear
+              </h2>
+              <span
+                className={cn(
+                  "text-xs font-medium",
+                  kitAtualDesbloqueado
+                    ? "text-[var(--ok-text)]"
+                    : "text-muted-foreground"
+                )}
+              >
+                {rotuloKitAtual}
+              </span>
+            </div>
+
+            <TrilhaMarcosCampanha
+              marcos={marcosHero.marcos}
+              tom="lime"
+              conectorFracao={marcosHero.conectorFracao}
+              conectorTom={marcosHero.conectorTom}
+              selecionadoId={marcoSelecionadoId}
+              onSelecionar={(id) =>
+                setKitSelecionado(id === "kit-completo" ? "completo" : "padrao")
+              }
+              className="mt-3"
+            />
+
+            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
               <div className="min-w-0 lg:col-span-7">
                 {kitSelecionado === "padrao" && visual3dPadrao ? (
                   visual3dPadrao
@@ -400,68 +379,19 @@ export function PaginaCampanhaAdulto({
                 )}
               </div>
 
-              <div className="min-w-0 space-y-4 lg:col-span-5">
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2
-                      id="adulto-kits-titulo"
-                      className="text-base font-semibold text-foreground"
-                    >
-                      Kits para desbloquear
-                    </h2>
-                    <span
-                      className={cn(
-                        "text-xs font-medium",
-                        kitAtualDesbloqueado
-                          ? "text-[var(--ok-text)]"
-                          : "text-muted-foreground"
-                      )}
-                    >
-                      {rotuloKitAtual}
-                    </span>
-                  </div>
-
-                  <div
-                    role="group"
-                    aria-label="Escolher kit para visualizar"
-                    className="inline-flex w-full rounded-full bg-muted p-1"
-                  >
-                    {(
-                      [
-                        { id: "padrao", label: "Kit padrão" },
-                        { id: "completo", label: "Kit completo" },
-                      ] as const
-                    ).map((opcao) => {
-                      const ativo = kitSelecionado === opcao.id;
-                      return (
-                        <Button
-                          key={opcao.id}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-pressed={ativo}
-                          onClick={() => setKitSelecionado(opcao.id)}
-                          className={cn(
-                            "min-h-11 flex-1 rounded-full px-3 text-xs font-medium sm:min-h-8",
-                            ativo
-                              ? "bg-card text-foreground shadow-[var(--shadow-border)] hover:bg-card"
-                              : "text-muted-foreground hover:bg-transparent hover:text-foreground"
-                          )}
-                        >
-                          {opcao.label}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <ul className="divide-y divide-border/60 border-y border-border/60">
+              <div className="min-w-0 space-y-3 lg:col-span-5">
+                <ul className="space-y-1">
                   {ITENS_FISICOS_KIT[kitSelecionado].map((item) => (
-                    <li key={item.id} className="py-2.5 text-sm">
-                      <p className="font-medium text-foreground">{item.nome}</p>
-                      <p className="text-xs text-muted-foreground">
+                    <li
+                      key={item.id}
+                      className="flex items-baseline justify-between gap-3"
+                    >
+                      <span className="text-sm font-medium text-foreground">
+                        {item.nome}
+                      </span>
+                      <span className="text-right text-xs text-muted-foreground">
                         {item.material}
-                      </p>
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -478,6 +408,11 @@ export function PaginaCampanhaAdulto({
                       <span>{acaoHero.rotulo}</span>
                       <ArrowRight size={15} aria-hidden />
                     </Link>
+                    {acaoHero.detalhe && (
+                      <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                        {acaoHero.detalhe}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -510,15 +445,6 @@ export function PaginaCampanhaAdulto({
                   <span className="font-mono font-semibold tabular-nums text-foreground">
                     Seus pontos: {textoPontos}
                   </span>
-                  <span className="font-mono tabular-nums text-muted-foreground">
-                    {resumo.pontos.consolidados} confirmados
-                  </span>
-                  {resumo.pontos.aConsolidar > 0 && (
-                    <Badge variant="outline" className="tabular-nums">
-                      +{resumo.pontos.aConsolidar}{" "}
-                      {textoEstadoConsolidacao("a_consolidar")}
-                    </Badge>
-                  )}
                 </div>
               </div>
 
@@ -787,6 +713,10 @@ export function PaginaCampanhaAdulto({
 
               <p className="max-w-[68ch] text-xs leading-relaxed text-muted-foreground">
                 {notaEstoque ?? NOTA_ESTOQUE_PADRAO}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Edição de{" "}
+                {formatarIntervaloJanela(resumo.janela.inicio, resumo.janela.fim)}.
               </p>
             </div>
           </section>

@@ -1,27 +1,17 @@
 import Link from "next/link";
 import {
-  ArrowRight,
-  CheckCircle,
-  Clock,
-  Info,
-  WarningCircle,
-} from "@phosphor-icons/react/dist/ssr";
-import {
   COPY_KIT_EM_REVISAO,
-  textoEstadoConsolidacao,
   textoProgressoPontos,
 } from "@/lib/campanha";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   ROTULO_ENTREGA,
   calcularFracao,
   formatarDataCivilCurta,
-  formatarIntervaloJanela,
 } from "../shared/formatadores";
+import { PillCampanha } from "../shared/pill-campanha";
 import {
-  TrilhaMarcosCampanha,
+  TrilhaMarcosMiniCampanha,
   type MarcoCampanhaItem,
   type TomConectorTrilha,
 } from "../shared/trilha-marcos-campanha";
@@ -39,28 +29,7 @@ function resumoEntregaJovem(resumo: ResumoCampanhaJovemVM): string {
   return `${base}${data}${obs}`;
 }
 
-function CabecalhoPontosJovem({ resumo }: { resumo: ResumoCampanhaJovemVM }) {
-  const textoPontos = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
-  return (
-    <div className="flex flex-wrap items-baseline justify-end gap-1.5 text-right">
-      <span className="font-mono text-xs font-medium tabular-nums text-foreground">
-        {textoPontos}
-      </span>
-      {resumo.pontos.aConsolidar > 0 && (
-        <span
-          title="Pontos novos levam até 24h para confirmar"
-          className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]"
-        >
-          (+{resumo.pontos.aConsolidar} {textoEstadoConsolidacao("a_consolidar")})
-        </span>
-      )}
-    </div>
-  );
-}
-
-function montarMarcosJovem(
-  resumo: ResumoCampanhaJovemVM
-): {
+export type MarcosJovemResultado = {
   marcos: readonly [MarcoCampanhaItem, MarcoCampanhaItem];
   conectorFracao: number;
   conectorTom: TomConectorTrilha;
@@ -68,7 +37,11 @@ function montarMarcosJovem(
   kitPadraoLiberado: boolean;
   kitCompletoConcluidoTrilha: boolean;
   kitCompletoLiberado: boolean;
-} {
+};
+
+export function montarMarcosJovem(
+  resumo: ResumoCampanhaJovemVM
+): MarcosJovemResultado {
   const autorizacaoPendente = resumo.autorizacaoResponsavelPendente === true;
   const kitPadraoConcluidoTrilha =
     Boolean(resumo.kitPadraoTravadoEm) || resumo.kitPadrao.completo;
@@ -266,6 +239,71 @@ function montarMarcosJovem(
   };
 }
 
+/** Linha única de estado do card: responde "onde estou" sem ensinar a UI. */
+function linhaEstadoJovem(
+  resumo: ResumoCampanhaJovemVM,
+  m: MarcosJovemResultado
+): string {
+  const autorizacaoPendente = resumo.autorizacaoResponsavelPendente === true;
+
+  // Revisão pós-trava é o estado mais específico (mesma ordem dos marcos).
+  if (resumo.revisaoPosTrava) {
+    return "Sua conquista está salva. O envio aguarda revisão da coordenação.";
+  }
+
+  if (resumo.fase === "encerrada") {
+    const conquista = m.kitCompletoLiberado
+      ? "Kit completo desbloqueado"
+      : (m.kitCompletoConcluidoTrilha || m.kitPadraoConcluidoTrilha) &&
+          autorizacaoPendente
+        ? "Aguarda assinatura"
+        : m.kitPadraoLiberado
+          ? "Kit padrão desbloqueado"
+          : "Campanha encerrada";
+    const entrega =
+      (m.kitPadraoConcluidoTrilha || m.kitCompletoConcluidoTrilha) &&
+      autorizacaoPendente
+        ? "Envio aguarda assinatura do responsável"
+        : resumoEntregaJovem(resumo);
+    return `${conquista} · ${entrega}`;
+  }
+
+  const espera = resumo.esperaKitCompleto;
+  if (
+    resumo.kitCompleto.completo &&
+    (espera.estado === "em_espera" || espera.estado === "em_revisao")
+  ) {
+    return espera.copy ?? COPY_KIT_EM_REVISAO;
+  }
+
+  if (m.kitCompletoLiberado) {
+    return `Kit completo desbloqueado · ${resumoEntregaJovem(resumo)}`;
+  }
+
+  if (
+    (m.kitPadraoConcluidoTrilha || m.kitCompletoConcluidoTrilha) &&
+    autorizacaoPendente
+  ) {
+    return "Passos concluídos. O envio aguarda a assinatura do responsável.";
+  }
+
+  if (m.kitPadraoConcluidoTrilha) {
+    return `Kit completo: ${resumo.progressoKitCompleto.texto}`;
+  }
+
+  const falta = resumo.kitPadrao.proximoPasso
+    ? ` · Falta: ${resumo.kitPadrao.proximoPasso}`
+    : "";
+  return `Kit padrão: ${resumo.kitPadrao.cumpridos} de ${resumo.kitPadrao.total} passos${falta}`;
+}
+
+const SHELL_CARD =
+  "group/card relative flex h-full w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-[#282925] p-3.5 text-white shadow-[var(--shadow-border)] sm:p-4";
+const LINK_COVER =
+  "absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+
+/** Card âncora da campanha na home do jovem (T029). Banner editorial mínimo:
+ *  nome, pontos, trilha de marcos e uma linha de estado; abre /jovem/campanha. */
 export function CardCampanhaJovem({
   resumo,
   className,
@@ -275,255 +313,65 @@ export function CardCampanhaJovem({
 }) {
   if (resumo.fase === "desligada") return null;
 
-  const intervalo = formatarIntervaloJanela(resumo.janela.inicio, resumo.janela.fim);
+  const encerrada = resumo.fase === "encerrada";
+  const rotuloCta = encerrada ? "Ver conquistas" : "Ver mais";
+  const ariaCard = `${resumo.tituloCampanha}: abrir a página da campanha`;
 
   if (resumo.fase === "inelegivel") {
     return (
       <article
         data-campanha-card="jovem"
         data-campanha-fase="inelegivel"
-        className={cn(
-          "flex h-full w-full flex-col justify-between gap-3 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
-          className
-        )}
+        className={cn(SHELL_CARD, "min-h-[120px]", className)}
       >
+        <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-              {resumo.tituloCampanha}
-            </h3>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-              {intervalo}
-            </span>
-          </div>
-          <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-            {resumo.motivoInelegivel ?? "Esta edição não está disponível para sua conta."}
+          <h3 className="text-sm font-semibold tracking-tight sm:text-base">
+            {resumo.tituloCampanha}
+          </h3>
+          <p className="line-clamp-2 text-xs leading-snug text-white/80 sm:text-sm">
+            {resumo.motivoInelegivel ??
+              "Esta edição não está disponível para sua conta."}
           </p>
         </div>
-
-        <div className="flex items-center">
-          <Link
-            href={resumo.hrefDetalhes}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            Ver detalhes
-            <ArrowRight size={14} aria-hidden />
-          </Link>
-        </div>
+        <PillCampanha rotulo={rotuloCta} />
       </article>
     );
   }
 
-  const {
-    marcos,
-    conectorFracao,
-    conectorTom,
-    kitPadraoConcluidoTrilha,
-    kitPadraoLiberado,
-    kitCompletoConcluidoTrilha,
-    kitCompletoLiberado,
-  } = montarMarcosJovem(resumo);
-
-  if (resumo.fase === "encerrada") {
-    const autorizacaoPendente = resumo.autorizacaoResponsavelPendente === true;
-    const conquista = kitCompletoLiberado
-      ? "Kit completo desbloqueado"
-      : kitCompletoConcluidoTrilha && autorizacaoPendente
-        ? "Aguarda assinatura"
-        : kitPadraoLiberado
-          ? "Kit padrão desbloqueado"
-          : kitPadraoConcluidoTrilha && autorizacaoPendente
-            ? "Aguarda assinatura"
-            : "Campanha encerrada";
-
-    return (
-      <article
-        data-campanha-card="jovem"
-        data-campanha-fase="encerrada"
-        className={cn(
-          "flex h-full w-full flex-col justify-between gap-2.5 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
-          className
-        )}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-              {resumo.tituloCampanha}
-            </h3>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-              {intervalo}
-            </span>
-          </div>
-          <CabecalhoPontosJovem resumo={resumo} />
-        </div>
-
-        <TrilhaMarcosCampanha
-          marcos={marcos}
-          tom="destaque"
-          conectorFracao={conectorFracao}
-          conectorTom={conectorTom}
-        />
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Badge
-            variant="outline"
-            className={cn(
-              kitPadraoLiberado || kitCompletoLiberado
-                ? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]"
-                : (kitPadraoConcluidoTrilha || kitCompletoConcluidoTrilha) &&
-                    autorizacaoPendente
-                  ? "border-[var(--info-border)] bg-[var(--info-bg)] text-[var(--info-text)]"
-                  : "border-border bg-muted text-muted-foreground"
-            )}
-          >
-            {conquista}
-          </Badge>
-          <span className="text-muted-foreground">
-            {(kitPadraoConcluidoTrilha || kitCompletoConcluidoTrilha) &&
-            autorizacaoPendente
-              ? "Envio aguarda assinatura do responsável."
-              : resumoEntregaJovem(resumo)}
-          </span>
-        </div>
-
-        <div className="flex items-center">
-          <Link
-            href={resumo.hrefDetalhes}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            Ver conquistas
-            <ArrowRight size={14} aria-hidden />
-          </Link>
-        </div>
-      </article>
-    );
-  }
-
-  const espera = resumo.esperaKitCompleto;
-  const mostrarEspera =
-    resumo.kitCompleto.completo && !resumo.revisaoPosTrava;
-  const temAcaoPrimaria = Boolean(resumo.proximoPasso) && !resumo.revisaoPosTrava;
+  const m = montarMarcosJovem(resumo);
 
   return (
     <article
       data-campanha-card="jovem"
-      data-campanha-fase="ativa"
-      className={cn(
-        "flex h-full w-full flex-col justify-between gap-2.5 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
-        className
-      )}
+      data-campanha-fase={resumo.fase}
+      className={cn(SHELL_CARD, "min-h-[172px] sm:min-h-[180px]", className)}
     >
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-              {resumo.tituloCampanha}
-            </h3>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-              {intervalo}
-            </span>
-          </div>
-          <CabecalhoPontosJovem resumo={resumo} />
+      <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
+
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-semibold tracking-tight sm:text-base">
+            {resumo.tituloCampanha}
+          </h3>
+          <span className="font-mono text-[11px] tabular-nums text-white/70">
+            {textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto)}
+          </span>
         </div>
 
-        <TrilhaMarcosCampanha
-          marcos={marcos}
+        <TrilhaMarcosMiniCampanha
+          marcos={m.marcos}
           tom="destaque"
-          conectorFracao={conectorFracao}
-          conectorTom={conectorTom}
+          conectorFracao={m.conectorFracao}
+          conectorTom={m.conectorTom}
         />
-
-        {resumo.revisaoPosTrava ? (
-          <p className="flex items-start gap-1.5 text-xs leading-snug text-muted-foreground">
-            <WarningCircle
-              size={14}
-              aria-hidden
-              className="mt-0.5 shrink-0 text-[var(--warn-text)]"
-            />
-            <span>
-              Sua conquista está salva. O envio aguarda revisão da coordenação.
-            </span>
-          </p>
-        ) : kitCompletoLiberado ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ok-text)]">
-            <CheckCircle size={14} weight="fill" aria-hidden className="shrink-0" />
-            <span>Kit completo desbloqueado! {resumoEntregaJovem(resumo)}</span>
-          </p>
-        ) : kitCompletoConcluidoTrilha && resumo.autorizacaoResponsavelPendente ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--info-text)]">
-            <CheckCircle size={14} weight="fill" aria-hidden className="shrink-0" />
-            <span>Passos do kit completo concluídos na trilha.</span>
-          </p>
-        ) : mostrarEspera && espera.estado === "em_espera" ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--info-text)]">
-            <Clock size={14} aria-hidden className="shrink-0" />
-            <span>{espera.copy}</span>
-          </p>
-        ) : mostrarEspera && espera.estado === "em_revisao" ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--warn-text)]">
-            <Info size={14} aria-hidden className="shrink-0" />
-            <span>{espera.copy ?? COPY_KIT_EM_REVISAO}</span>
-          </p>
-        ) : kitPadraoConcluidoTrilha ? (
-          <p className="text-xs leading-snug text-foreground">
-            <span className="font-medium">
-              Kit completo: {resumo.progressoKitCompleto.texto}
-            </span>
-          </p>
-        ) : (
-          <p className="text-xs leading-snug text-foreground">
-            <span className="font-medium">
-              Seu kit: {resumo.kitPadrao.cumpridos} de {resumo.kitPadrao.total} passos
-            </span>
-            {resumo.kitPadrao.proximoPasso && (
-              <span className="text-muted-foreground">
-                {" · "}Falta: {resumo.kitPadrao.proximoPasso}
-              </span>
-            )}
-          </p>
-        )}
-
-        {resumo.autorizacaoResponsavelPendente && (
-          <p className="flex items-start gap-1.5 text-xs leading-snug text-[var(--info-text)]">
-            <Info size={14} aria-hidden className="mt-0.5 shrink-0" />
-            <span>
-              Falta a assinatura do seu responsável para liberar o envio do kit.
-            </span>
-          </p>
-        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {temAcaoPrimaria && resumo.proximoPasso && (
-          <Link
-            href={resumo.proximoPasso.href}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/90 hover:text-secondary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            {resumo.proximoPasso.rotulo}
-            <ArrowRight size={14} aria-hidden />
-          </Link>
-        )}
-        <Link
-          href={resumo.hrefDetalhes}
-          className={cn(
-            buttonVariants({
-              variant: temAcaoPrimaria ? "ghost" : "outline",
-              size: "sm",
-            }),
-            "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-          )}
-        >
-          Explorar kit em 3D
-        </Link>
+      <div className="flex items-end justify-between gap-2.5">
+        <p className="min-w-0 text-xs leading-snug text-white/85">
+          {linhaEstadoJovem(resumo, m)}
+        </p>
+        <PillCampanha rotulo={rotuloCta} />
       </div>
     </article>
   );

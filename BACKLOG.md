@@ -477,3 +477,7 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 - [ ] **Números com um denominador** — progresso em 3 réguas, "0 de 3 metas" com submetas ✓.
 - [ ] **Formatos de data** — um curto e um longo por contexto.
 - [ ] **Densidade: tabs cortadas, filtro "Mat…", CTA sob a nav.**
+
+## Backlog — UI campanha (dez/2026)
+
+- [ ] **Trilha de marcos: radius harmônico, padding dinâmico e curvas G2** — os thumbs dos marcos usam `rounded-lg`/`rounded-xl` utilitário e padding fixo; evoluir para radius harmônico (squircle) alinhado ao banner editorial da home, padding interno proporcional ao tamanho do thumb e easing G2-contínuo no conector de progresso. Depende de tokens de radius do DS e de avaliação visual em 375/1440.

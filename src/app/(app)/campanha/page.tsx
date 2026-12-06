@@ -35,12 +35,7 @@ export default async function CampanhaPage() {
     if (papelDemo !== "mentor_dpp") notFound();
     return (
       <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
-        <PaginaCampanhaAdulto
-          dados={EXEMPLO_PAGINA_ADULTO}
-          hrefVoltar="/"
-          visual3dPadrao={visualEstatico("padrao")}
-          visual3dCompleto={visualEstatico("completo")}
-        />
+        <PaginaCampanhaAdulto dados={EXEMPLO_PAGINA_ADULTO} hrefVoltar="/" />
       </main>
     );
   }
