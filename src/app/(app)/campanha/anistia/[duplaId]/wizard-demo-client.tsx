@@ -10,7 +10,7 @@ import type {
 } from "@/components/campanha/shared/tipos";
 
 /** Casca cliente do wizard na demo interativa: percorre o fluxo inteiro e
- *  simula o envio sem tocar em server action — nada é gravado, como no
+ *  simula o envio sem tocar em server action: nada é gravado, como no
  *  restante da demo. */
 export function WizardRegularizacaoDemo(props: {
   duplaId: string;
@@ -25,7 +25,7 @@ export function WizardRegularizacaoDemo(props: {
     const passosTxt = payload.numerosSelecionados.join(", ");
     setEstadoEnvio({
       status: "sucesso",
-      mensagem: `Envio simulado para os passos ${passosTxt}. Modo demonstração — nada foi gravado.`,
+      mensagem: `Envio simulado para os passos ${passosTxt}. Modo demonstração: nada foi gravado.`,
     });
     toast.success("Envio simulado. Nada foi gravado de verdade.");
   }
