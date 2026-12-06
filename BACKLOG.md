@@ -471,7 +471,7 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 - [x] **Link da chamada como ação primária** — está cinza e sem ícone de externo na home.
 - [ ] **Roteiro do jovem ≠ guia do mentor** — `/jovem/roteiro/[n]` entrega "Preparação do(a) mentor(a)" com checkboxes mortos.
 - [ ] **Liza sem vazamento de implementação** e lendo as mesmas queries das telas.
-- [ ] **Sessão de especialista com "Editar link"** — paridade com as sessões de mentor.
+- [x] **Sessão de especialista com "Editar link"** — paridade com as sessões de mentor.
 - [x] **Nome nunca truncado por badge** — Sofia Nog… em Pessoas; bio sem saída.
 - [x] **WhatsApp da ficha** — URL pública e mensagem em 1ª pessoa.
 - [ ] **"Não serve pra mim" da ficha** — ação real ou remover.
