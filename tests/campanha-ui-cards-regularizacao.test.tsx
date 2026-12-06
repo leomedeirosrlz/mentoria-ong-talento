@@ -58,12 +58,12 @@ describe("CardCampanhaAdulto (T028)", () => {
     );
     expect(html).toContain(EXEMPLO_ADULTO_INELEGIVEL.motivoInelegivel!);
     expect(html).toContain("Participação");
-    expect(html).toContain("Ver detalhes");
+    expect(html).toContain("Ver mais");
     expect(html).not.toContain("data-trilha-marcos");
     assertSemTermosProibidos(html);
   });
 
-  it("fase ativa com pendências usa TrilhaMarcosCampanha, mostra em confirmação e absorvidos sem copy de espera", () => {
+  it("fase ativa com pendências usa trilha de marcos e uma linha de estado, sem copy de espera", () => {
     const html = renderToStaticMarkup(
       <CardCampanhaAdulto resumo={EXEMPLO_ADULTO_PENDENCIAS} />
     );
@@ -72,14 +72,12 @@ describe("CardCampanhaAdulto (T028)", () => {
     expect(html).toContain("/campanha-031/kits/thumb-kit-completo.webp");
     expect(html).toContain("Kit padrão: 2 de 3 passos");
     expect(html).toContain("Falta: assinar o termo");
-    expect(html).toContain("85 pts");
-    expect(html).toContain("+20 em confirmação");
-    expect(html).toContain("Inclui: Termo de adesão");
-    expect(html).toContain("Explorar kit em 3D");
-    expect(html).not.toContain("hidden sm:flex");
-    expect(html).not.toContain("border border-border/70");
+    expect(html).toContain("85 de 170 pts");
+    expect(html).toContain("Ver mais");
+    expect(html).not.toContain("em confirmação");
+    expect(html).not.toContain("Inclui:");
+    expect(html).not.toContain("Explorar kit em 3D");
     expect(html).not.toContain("a consolidar");
-    expect(html).not.toContain("Passos concluídos · confirmação");
     expect(html).not.toContain("Em análise pela coordenação");
     assertSemTermosProibidos(html);
   });
@@ -119,7 +117,7 @@ describe("CardCampanhaAdulto (T028)", () => {
     );
     expect(travadoHtml).toContain('data-marco-id="kit-completo" data-marco-estado="desbloqueado"');
     expect(travadoHtml).toContain("Envio combinado");
-    expect(travadoHtml).toContain("175 pts");
+    expect(travadoHtml).toContain("175 de 190 pts");
     expect(travadoHtml).not.toContain("em confirmação");
 
     const semDuplaHtml = renderToStaticMarkup(
@@ -165,14 +163,11 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(html).toContain("/campanha-031/kits/thumb-kit-completo.webp");
     expect(html).toContain("2 de 3 passos");
     expect(html).toContain("45 de 70 pts");
-    expect(html).toContain("+10 em confirmação");
+    expect(html).toContain("Falta: assinar o documento próprio");
     expect(html).toContain("12 de 16 encontros");
-    expect(html).toContain(
-      "Falta a assinatura do seu responsável para liberar o envio do kit."
-    );
-    expect(html).toContain("Explorar kit em 3D");
-    expect(html).toContain("bg-secondary text-secondary-foreground");
-    expect(html).not.toContain("border-[var(--destaque-borda)]/70");
+    expect(html).toContain("Ver mais");
+    expect(html).not.toContain("em confirmação");
+    expect(html).not.toContain("Explorar kit em 3D");
     expect(html).not.toContain("Desbloqueado");
     expect(html).not.toContain("a consolidar");
     expect(html.toLowerCase()).not.toContain("regulariza");
@@ -238,7 +233,7 @@ describe("CardCampanhaJovem (T029)", () => {
     );
     expect(htmlPadraoPendenteAssinatura).toContain("12 de 16 encontros");
     expect(htmlPadraoPendenteAssinatura).toContain(
-      "Falta a assinatura do seu responsável para liberar o envio do kit."
+      "Passos concluídos. O envio aguarda a assinatura do responsável."
     );
     expect(htmlPadraoPendenteAssinatura).not.toContain("Desbloqueado");
     expect(htmlPadraoPendenteAssinatura.toLowerCase()).not.toContain("regulariza");
@@ -281,10 +276,7 @@ describe("CardCampanhaJovem (T029)", () => {
     );
     expect(htmlCompletoAguardandoAssinatura).toContain("Aguarda assinatura");
     expect(htmlCompletoAguardandoAssinatura).toContain(
-      "Passos do kit completo concluídos na trilha."
-    );
-    expect(htmlCompletoAguardandoAssinatura).toContain(
-      "Falta a assinatura do seu responsável para liberar o envio do kit."
+      "Passos concluídos. O envio aguarda a assinatura do responsável."
     );
     expect(htmlCompletoAguardandoAssinatura.toLowerCase()).not.toContain("regulariza");
     expect(htmlCompletoAguardandoAssinatura.toLowerCase()).not.toContain("mentor");
@@ -298,7 +290,7 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(html).toContain("55 de 60 pts");
     expect(html).toContain('data-marco-id="kit-padrao" data-marco-estado="desbloqueado"');
     expect(html).toContain('data-marco-id="kit-completo" data-marco-estado="desbloqueado"');
-    expect(html).toContain("Kit completo desbloqueado!");
+    expect(html).toContain("Kit completo desbloqueado");
     expect(html).not.toContain("em confirmação");
     expect(html.toLowerCase()).not.toContain("regulariza");
     expect(html.toLowerCase()).not.toContain("mentor");
@@ -315,7 +307,7 @@ describe("CardCampanhaJovem (T029)", () => {
       <CardCampanhaJovem resumo={{ ...EXEMPLO_JOVEM_60_CONQUISTA, fase: "inelegivel" }} />
     );
     expect(inelegivel).toContain("Esta edição não está disponível para sua conta.");
-    expect(inelegivel).toContain("Ver detalhes");
+    expect(inelegivel).toContain("Ver mais");
     assertSemTermosProibidos(inelegivel);
 
     const encerrada = renderToStaticMarkup(

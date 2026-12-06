@@ -34,8 +34,6 @@ export default async function JovemCampanhaPage() {
           dados={EXEMPLO_PAGINA_JOVEM_70}
           hrefVoltar="/jovem"
           hrefEndereco="/jovem/perfil#endereco"
-          visual3dPadrao={visualEstatico("padrao")}
-          visual3dCompleto={visualEstatico("completo")}
         />
       </main>
     );
