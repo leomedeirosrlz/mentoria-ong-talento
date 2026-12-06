@@ -1,27 +1,18 @@
 import Link from "next/link";
 import {
-  ArrowRight,
-  CheckCircle,
-  Clock,
-  Info,
-  WarningCircle,
-} from "@phosphor-icons/react/dist/ssr";
-import {
   COPY_KIT_EM_REVISAO,
-  textoEstadoConsolidacao,
   textoProgressoPontos,
 } from "@/lib/campanha";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   ROTULO_ENTREGA,
   calcularFracao,
   formatarDataCivilCurta,
-  formatarIntervaloJanela,
 } from "../shared/formatadores";
+import { PillCampanha } from "../shared/pill-campanha";
 import {
-  TrilhaMarcosCampanha,
+  TrilhaMarcosMiniCampanha,
   type MarcoCampanhaItem,
   type TomConectorTrilha,
 } from "../shared/trilha-marcos-campanha";
@@ -39,41 +30,34 @@ function resumoEntregaTexto(resumo: ResumoCampanhaAdultoVM): string {
   return `${base}${data}${obs}`;
 }
 
-function CabecalhoPontosAdulto({ resumo }: { resumo: ResumoCampanhaAdultoVM }) {
-  const labelTotal = textoProgressoPontos(resumo.pontos.total, resumo.pontos.teto);
+/** Regra única de desbloqueio do kit completo (adulto) — a mesma usada pelo
+ *  rótulo do seletor na página e pelos marcos, para nunca divergirem. */
+export function kitCompletoDesbloqueadoAdulto(
+  resumo: ResumoCampanhaAdultoVM
+): boolean {
+  if (resumo.revisaoPosTrava) return false;
   return (
-    <div className="flex flex-wrap items-baseline justify-end gap-1.5 text-right">
-      <span
-        title={labelTotal}
-        aria-label={labelTotal}
-        className="font-mono text-xs font-medium tabular-nums text-foreground"
-      >
-        {resumo.pontos.total} pts
-      </span>
-      {resumo.pontos.aConsolidar > 0 && (
-        <span
-          title="Pontos novos levam até 24h para confirmar"
-          className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]"
-        >
-          (+{resumo.pontos.aConsolidar} {textoEstadoConsolidacao("a_consolidar")})
-        </span>
-      )}
-    </div>
+    resumo.esperaKitCompleto.estado === "travado" ||
+    (resumo.kitCompleto.completo && resumo.kitCompletoTravadoEm != null)
   );
 }
 
-function montarMarcosAdulto(
-  resumo: ResumoCampanhaAdultoVM
-): {
+export type MarcosAdultoResultado = {
   marcos: readonly [MarcoCampanhaItem, MarcoCampanhaItem];
   conectorFracao: number;
   conectorTom: TomConectorTrilha;
-} {
+  kitPadraoDesbloqueado: boolean;
+  kitCompletoDesbloqueado: boolean;
+};
+
+export function montarMarcosAdulto(
+  resumo: ResumoCampanhaAdultoVM
+): MarcosAdultoResultado {
   const padraoDesbloqueado =
     resumo.kitPadrao.completo || Boolean(resumo.kitPadraoTravadoEm);
   const completoCumprido = resumo.kitCompleto.completo;
-  const completoTravado = Boolean(resumo.kitCompletoTravadoEm);
   const encerrada = resumo.fase === "encerrada";
+  const completoDesbloqueado = kitCompletoDesbloqueadoAdulto(resumo);
 
   const marcoPadrao: MarcoCampanhaItem = padraoDesbloqueado
     ? {
@@ -120,12 +104,7 @@ function montarMarcosAdulto(
     };
     conectorFracao = 1;
     conectorTom = "warn";
-  } else if (
-    completoTravado ||
-    (completoCumprido &&
-      resumo.esperaKitCompleto.estado !== "em_espera" &&
-      resumo.esperaKitCompleto.estado !== "em_revisao")
-  ) {
+  } else if (completoDesbloqueado) {
     marcoCompleto = {
       id: "kit-completo",
       titulo: "Kit completo",
@@ -225,9 +204,67 @@ function montarMarcosAdulto(
     marcos: [marcoPadrao, marcoCompleto],
     conectorFracao,
     conectorTom,
+    kitPadraoDesbloqueado: padraoDesbloqueado,
+    kitCompletoDesbloqueado: completoDesbloqueado,
   };
 }
 
+/** Linha única de estado do card: responde "onde estou" sem ensinar a UI. */
+function linhaEstadoAdulto(
+  resumo: ResumoCampanhaAdultoVM,
+  m: MarcosAdultoResultado
+): string {
+  // Revisão pós-trava é o estado mais específico (mesma ordem dos marcos).
+  if (resumo.revisaoPosTrava) {
+    return "Sua conquista está salva. O envio aguarda revisão da coordenação.";
+  }
+
+  if (resumo.fase === "encerrada") {
+    const conquista = m.kitCompletoDesbloqueado
+      ? "Kit completo desbloqueado"
+      : m.kitPadraoDesbloqueado
+        ? "Kit padrão desbloqueado"
+        : "Campanha encerrada";
+    return `${conquista} · ${resumoEntregaTexto(resumo)}`;
+  }
+
+  const espera = resumo.esperaKitCompleto;
+  if (
+    resumo.kitCompleto.completo &&
+    (espera.estado === "em_espera" || espera.estado === "em_revisao")
+  ) {
+    return espera.copy ?? COPY_KIT_EM_REVISAO;
+  }
+
+  if (m.kitCompletoDesbloqueado) {
+    return resumoEntregaTexto(resumo);
+  }
+
+  if (!m.kitPadraoDesbloqueado) {
+    const falta = resumo.kitPadrao.proximoPasso
+      ? ` · Falta: ${resumo.kitPadrao.proximoPasso}`
+      : "";
+    return `Kit padrão: ${resumo.kitPadrao.cumpridos} de ${resumo.kitPadrao.total} passos${falta}`;
+  }
+
+  if (resumo.trilha === "mentor_sem_dupla") {
+    return "Kit padrão desbloqueado. O kit completo depende de liberação pela coordenação.";
+  }
+
+  const falta = resumo.kitCompleto.proximoPasso
+    ? ` · Falta: ${resumo.kitCompleto.proximoPasso}`
+    : "";
+  return `Kit completo: ${resumo.kitCompleto.cumpridos} de ${resumo.kitCompleto.total} passos${falta}`;
+}
+
+const SHELL_CARD =
+  "group/card relative flex h-full w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-[#282925] p-3.5 text-white shadow-[var(--shadow-border)] sm:p-4";
+const LINK_COVER =
+  "absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+
+/** Card âncora da campanha na home do mentor/especialista (T028). Banner
+ *  editorial mínimo: nome, pontos, trilha de marcos e uma linha de estado;
+ *  abre /campanha. */
 export function CardCampanhaAdulto({
   resumo,
   className,
@@ -237,271 +274,73 @@ export function CardCampanhaAdulto({
 }) {
   if (resumo.fase === "desligada") return null;
 
-  const intervalo = formatarIntervaloJanela(resumo.janela.inicio, resumo.janela.fim);
+  const encerrada = resumo.fase === "encerrada";
+  const rotuloCta = encerrada ? "Ver conquistas" : "Ver mais";
+  const ariaCard = `${resumo.tituloCampanha}: abrir a página da campanha`;
 
   if (resumo.fase === "inelegivel") {
     return (
       <article
         data-campanha-card="adulto"
         data-campanha-fase="inelegivel"
-        className={cn(
-          "flex h-full w-full flex-col justify-between gap-3 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
-          className
-        )}
+        className={cn(SHELL_CARD, "min-h-[120px]", className)}
       >
+        <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-                {resumo.tituloCampanha}
-              </h3>
-              <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
-                Participação
-              </Badge>
-            </div>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-              {intervalo}
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold tracking-tight sm:text-base">
+              {resumo.tituloCampanha}
+            </h3>
+            <Badge
+              variant="outline"
+              className="border-white/25 bg-white/10 text-white/85"
+            >
+              Participação
+            </Badge>
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          <p className="line-clamp-2 text-xs leading-snug text-white/80 sm:text-sm">
             {resumo.motivoInelegivel ??
               "Você acompanha esta edição como apoio da equipe, sem trilha individual de kits."}
           </p>
         </div>
-
-        <div className="flex items-center">
-          <Link
-            href={resumo.hrefDetalhes}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            Ver detalhes
-            <ArrowRight size={14} aria-hidden />
-          </Link>
-        </div>
+        <PillCampanha rotulo={rotuloCta} />
       </article>
     );
   }
 
-  const { marcos, conectorFracao, conectorTom } = montarMarcosAdulto(resumo);
-
-  if (resumo.fase === "encerrada") {
-    const conquista =
-      resumo.kitCompleto.completo || Boolean(resumo.kitCompletoTravadoEm)
-        ? "Kit completo desbloqueado"
-        : resumo.kitPadrao.completo || Boolean(resumo.kitPadraoTravadoEm)
-          ? "Kit padrão desbloqueado"
-          : "Campanha encerrada";
-
-    return (
-      <article
-        data-campanha-card="adulto"
-        data-campanha-fase="encerrada"
-        className={cn(
-          "flex h-full w-full flex-col justify-between gap-2.5 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
-          className
-        )}
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-              {resumo.tituloCampanha}
-            </h3>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-              {intervalo}
-            </span>
-          </div>
-          <CabecalhoPontosAdulto resumo={resumo} />
-        </div>
-
-        <TrilhaMarcosCampanha
-          marcos={marcos}
-          tom="lime"
-          conectorFracao={conectorFracao}
-          conectorTom={conectorTom}
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <Badge
-              variant="outline"
-              className={cn(
-                resumo.revisaoPosTrava
-                  ? "border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)]"
-                  : resumo.kitPadrao.completo ||
-                      Boolean(resumo.kitPadraoTravadoEm) ||
-                      resumo.kitCompleto.completo ||
-                      Boolean(resumo.kitCompletoTravadoEm)
-                    ? "border-[var(--ok-border)] bg-[var(--ok-bg)] text-[var(--ok-text)]"
-                    : "border-border bg-muted text-muted-foreground"
-              )}
-            >
-              {resumo.revisaoPosTrava ? "Em análise" : conquista}
-            </Badge>
-            <span className="text-muted-foreground">{resumoEntregaTexto(resumo)}</span>
-          </div>
-        </div>
-
-        <div className="flex items-center">
-          <Link
-            href={resumo.hrefDetalhes}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            Ver conquistas
-            <ArrowRight size={14} aria-hidden />
-          </Link>
-        </div>
-      </article>
-    );
-  }
-
-  const kitCompletoCumprido = resumo.kitCompleto.completo;
-  const espera = resumo.esperaKitCompleto;
-  const mostrarEspera = kitCompletoCumprido && !resumo.revisaoPosTrava;
-
-  const acaoPrimaria = resumo.revisaoPosTrava
-    ? null
-    : resumo.proximoPasso ?? resumo.acaoRegularizacao ?? null;
-  const acaoSecundariaExtra =
-    !resumo.revisaoPosTrava &&
-    resumo.proximoPasso &&
-    resumo.acaoRegularizacao &&
-    resumo.acaoRegularizacao.href !== resumo.proximoPasso.href
-      ? resumo.acaoRegularizacao
-      : null;
+  const m = montarMarcosAdulto(resumo);
 
   return (
     <article
       data-campanha-card="adulto"
-      data-campanha-fase="ativa"
-      className={cn(
-        "flex h-full w-full flex-col justify-between gap-2.5 rounded-2xl bg-card p-3.5 shadow-[var(--shadow-border)] sm:p-4",
-        className
-      )}
+      data-campanha-fase={resumo.fase}
+      className={cn(SHELL_CARD, "min-h-[172px] sm:min-h-[180px]", className)}
     >
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
-              {resumo.tituloCampanha}
-            </h3>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-              {intervalo}
-            </span>
-          </div>
-          <CabecalhoPontosAdulto resumo={resumo} />
+      <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
+
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-semibold tracking-tight sm:text-base">
+            {resumo.tituloCampanha}
+          </h3>
+          <span className="font-mono text-[11px] tabular-nums text-white/70">
+            {textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto)}
+          </span>
         </div>
 
-        <TrilhaMarcosCampanha
-          marcos={marcos}
+        <TrilhaMarcosMiniCampanha
+          marcos={m.marcos}
           tom="lime"
-          conectorFracao={conectorFracao}
-          conectorTom={conectorTom}
+          conectorFracao={m.conectorFracao}
+          conectorTom={m.conectorTom}
         />
-
-        {resumo.revisaoPosTrava ? (
-          <p className="flex items-start gap-1.5 text-xs leading-snug text-muted-foreground">
-            <WarningCircle
-              size={14}
-              aria-hidden
-              className="mt-0.5 shrink-0 text-[var(--warn-text)]"
-            />
-            <span>
-              Sua conquista está salva. O envio aguarda revisão da coordenação.
-            </span>
-          </p>
-        ) : !kitCompletoCumprido ? (
-          // FR-033: antes de todos os requisitos do kit completo, exibe apenas o que falta.
-          <div className="space-y-0.5 text-xs leading-snug">
-            {!resumo.kitPadrao.completo ? (
-              <p className="text-foreground">
-                <span className="font-medium">
-                  Kit padrão: {resumo.kitPadrao.cumpridos} de {resumo.kitPadrao.total} passos
-                </span>
-                {resumo.kitPadrao.proximoPasso && (
-                  <span className="text-muted-foreground">
-                    {" · "}Falta: {resumo.kitPadrao.proximoPasso}
-                  </span>
-                )}
-              </p>
-            ) : resumo.trilha === "mentor_sem_dupla" ? (
-              <p className="text-muted-foreground">
-                Kit padrão desbloqueado. O kit completo depende de liberação pela coordenação.
-              </p>
-            ) : (
-              <p className="text-foreground">
-                <span className="font-medium">
-                  Kit completo: {resumo.kitCompleto.cumpridos} de {resumo.kitCompleto.total} passos
-                </span>
-                {resumo.kitCompleto.proximoPasso && (
-                  <span className="text-muted-foreground">
-                    {" · "}Falta: {resumo.kitCompleto.proximoPasso}
-                  </span>
-                )}
-              </p>
-            )}
-            {resumo.passosAbsorvidos && resumo.passosAbsorvidos.length > 0 && (
-              <p className="text-xs text-muted-foreground">
-                Inclui: {resumo.passosAbsorvidos.join(", ")}
-              </p>
-            )}
-          </div>
-        ) : mostrarEspera && espera.estado === "em_espera" ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--info-text)]">
-            <Clock size={14} aria-hidden className="shrink-0" />
-            <span>{espera.copy}</span>
-          </p>
-        ) : mostrarEspera && espera.estado === "em_revisao" ? (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--warn-text)]">
-            <Info size={14} aria-hidden className="shrink-0" />
-            <span>{espera.copy ?? COPY_KIT_EM_REVISAO}</span>
-          </p>
-        ) : (
-          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--ok-text)]">
-            <CheckCircle size={14} weight="fill" aria-hidden className="shrink-0" />
-            <span>{resumoEntregaTexto(resumo)}</span>
-          </p>
-        )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {acaoPrimaria && (
-          <Link
-            href={acaoPrimaria.href}
-            className={cn(
-              buttonVariants({ variant: "default", size: "sm" }),
-              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            {acaoPrimaria.rotulo}
-            <ArrowRight size={14} aria-hidden />
-          </Link>
-        )}
-        {acaoSecundariaExtra && (
-          <Link
-            href={acaoSecundariaExtra.href}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-            )}
-          >
-            {acaoSecundariaExtra.rotulo}
-          </Link>
-        )}
-        <Link
-          href={resumo.hrefDetalhes}
-          className={cn(
-            buttonVariants({ variant: acaoPrimaria ? "ghost" : "outline", size: "sm" }),
-            "min-h-11 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
-          )}
-        >
-          Explorar kit em 3D
-        </Link>
+      <div className="flex items-end justify-between gap-2.5">
+        <p className="min-w-0 text-xs leading-snug text-white/85">
+          {linhaEstadoAdulto(resumo, m)}
+        </p>
+        <PillCampanha rotulo={rotuloCta} />
       </div>
     </article>
   );

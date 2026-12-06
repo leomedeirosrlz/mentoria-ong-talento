@@ -10,5 +10,16 @@ pw-*.cjs
 e2e
 scripts
 supabase
-docs
+# tests fora da imagem, MENOS o corpus de evals: /api/ia/evals lê
+# tests/evals/casos.json em runtime (outputFileTracingIncludes no
+# next.config.ts). A re-inclusão exige excluir os filhos (tests/*) e não o
+# diretório — dentro de dir excluído o Docker não re-inclui nada.
+tests/*
+!tests/evals
+!tests/evals/**
+# idem docs: o corpus RAG (docs/rag) alimenta as rotas de documento em
+# runtime; o restante de docs é material de processo e fica fora.
+docs/*
+!docs/rag
+!docs/rag/**
 *.md

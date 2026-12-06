@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COPY_KIT_EM_REVISAO,
-  COPY_PONTOS,
   TETOS_CALCULADOS,
   avaliarEsperaKit,
   calcularProgressoKitCompletoJovem,
@@ -32,7 +31,7 @@ import {
   EXEMPLO_PAGINA_JOVEM_70,
   EXEMPLO_PAINEL_COORDENACAO,
 } from "@/components/campanha/shared/fixtures";
-import { clicar, digitar, esperar, montar } from "./dom";
+import { clicar, digitar, montar } from "./dom";
 
 let desmontarAtual: (() => void) | null = null;
 
@@ -249,7 +248,7 @@ describe("PainelCoordenacao (T037, T039, T041)", () => {
 });
 
 describe("PaginaCampanhaAdulto (T042)", () => {
-  it("cobre ativa com prévia em confirmação, 3 contadores SC-004, alternância 3D, etapa 1 recolhível, endereço e popover Como funciona", async () => {
+  it("cobre ativa com pontos consolidados, 3 contadores SC-004, alternância 3D por marco, etapa 1 recolhível e endereço", async () => {
     const { alvo } = montarNoDom(
       <PaginaCampanhaAdulto
         dados={EXEMPLO_PAGINA_ADULTO}
@@ -260,19 +259,22 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     );
 
     const text = alvo.textContent ?? "";
-    expect(text).toContain("Seus pontos: 105 de 170 pts");
-    expect(text).toContain("95 confirmados");
-    expect(text).toContain("+10 em confirmação");
+    expect(text).toContain("Seus pontos: 95 de 170 pts");
+    expect(text).not.toContain("confirmados");
+    expect(text).not.toContain("+10 em confirmação");
+    expect(text).not.toContain("em confirmação");
     // Observação menor 2: só o Kit padrão está desbloqueado, então inicia em "padrao"
     expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).not.toBeNull();
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).toBeNull();
 
     // Alterna seletor do Hero para Kit completo e confirma troca para slot completo
-    const btnCompleto = [...alvo.querySelectorAll("button")].find(
-      (b) => b.textContent?.trim() === "Kit completo"
+    const marcoCompleto = alvo.querySelector(
+      'button[data-marco-id="kit-completo"]'
     )!;
-    act(() => clicar(btnCompleto));
+    expect(marcoCompleto.getAttribute("aria-pressed")).toBe("false");
+    act(() => clicar(marcoCompleto));
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
+    expect(marcoCompleto.getAttribute("aria-pressed")).toBe("true");
 
     // Etapa 1 recolhível ("Ver itens")
     const btnVerItens = [...alvo.querySelectorAll("button")].find((b) =>
@@ -294,15 +296,6 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     expect(text).toContain("Editar endereço no perfil");
     expect(alvo.querySelector('a[href="/perfil#endereco"]')).not.toBeNull();
     expect(text).not.toContain("Nenhum endereço é coletado");
-
-    // Popover "Como funciona"
-    const triggerPopover = [...alvo.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Como funciona")
-    )!;
-    act(() => clicar(triggerPopover));
-    await esperar(30);
-    expect(document.body.textContent).toContain(COPY_PONTOS.comoCalculamos);
-    expect(document.body.textContent).toContain(COPY_PONTOS.semBeneficioMaterial);
 
     // Zero anistia / travessão visíveis
     expect(text.toLowerCase()).not.toContain("anistia");
@@ -396,18 +389,16 @@ describe("PaginaCampanhaJovem (T043)", () => {
       />
     );
 
-    expect(html).toContain("Seus pontos: 45 de 70 pts");
-    expect(html).toContain("35 confirmados");
-    expect(html).toContain("+10 em confirmação");
+    expect(html).toContain("Seus pontos: 35 de 70 pts");
+    expect(html).not.toContain("confirmados");
+    expect(html).not.toContain("+10 em confirmação");
+    expect(html).not.toContain("em confirmação");
     expect(html).toContain("Autorização do responsável pendente");
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitPadrao.completo).toBe(false);
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitCompleto.completo).toBe(false);
     expect(html).toContain("12 de 16 encontros");
     expect(html).toContain(
-      "Para menores de 18 anos, a liberação e o envio do kit dependem da autorização do responsável assinada."
-    );
-    expect(html).toContain(
-      "Seus pontos e os demais passos continuam contando normalmente."
+      "O envio do kit depende da assinatura do responsável."
     );
     expect(html).not.toContain("não trava seu kit");
     expect(html).not.toContain("não atrasa nem bloqueia seu kit");
@@ -434,7 +425,6 @@ describe("PaginaCampanhaJovem (T043)", () => {
     const text60 = alvo.textContent ?? "";
     expect(text60).toContain("Seus pontos: 55 de 60 pts");
     expect(text60).toContain("Fora do total");
-    expect(text60).toContain("saiu do seu total de 60 pontos");
     expect(text60).toContain("Desbloqueado em 06/12");
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
     expect(alvo.querySelector('[data-testid="slot-3d-padrao"]')).toBeNull();

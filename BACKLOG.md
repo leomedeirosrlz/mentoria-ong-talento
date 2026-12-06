@@ -451,6 +451,7 @@ Recon + opinião: `docs/planos/issues/_recon/plano-518-522-2026-11-23.md` e `pla
 ## Backlog — relatórios (nov/2026)
 
 - [ ] **REALIZA-523** — Relatórios: filtros por papel/tipo de mentor e mais granularidade. Manter a tabela default como está e acrescentar pills extras; default não mostra staff nem especialistas. Pills: mentor DPP, mentor especialista, coordenação, auxiliar, todos; combinar com trilha/turma/status/período; URL + limpar + exportação/contagens coerentes.
+- [ ] **Digest semanal configurável por email** — relatório recorrente de produção/produto para a coordenação: uso/analytics (`produto_eventos` ou fonte equivalente), instrumentos respondidos/pendentes, sinais operacionais (duplas paradas, registros em atraso, chamados abertos) e possíveis preenchimentos errados. Configurável: destinatários, frequência/janela, seções incluídas e limites/severidade. Para preenchimentos suspeitos (registros, respostas de instrumentos, feedbacks), priorizar detecção **determinística com pontuação explicável**, não jogar tudo para LLM: texto curto demais, ausência de palavras válidas em pt-BR, caracteres aleatórios/keyboard mashing, repetição, proporção de vogais/consoantes, tokens desconhecidos, respostas uniformes/inconsistentes e velocidade de preenchimento. LLM, se usado, entra só depois como revisão contextual dos casos já triados. Privacy-first: não vazar conteúdo sensível no email; usar ids/metadados/trechos mínimos conforme a política do produto.
 
 ## Backlog — avaliação do jovem (nov/2026)
 
@@ -477,3 +478,7 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 - [ ] **Números com um denominador** — progresso em 3 réguas, "0 de 3 metas" com submetas ✓.
 - [ ] **Formatos de data** — um curto e um longo por contexto.
 - [ ] **Densidade: tabs cortadas, filtro "Mat…", CTA sob a nav.**
+
+## Backlog — UI campanha (dez/2026)
+
+- [ ] **Trilha de marcos: radius harmônico, padding dinâmico e curvas G2** — os thumbs dos marcos usam `rounded-lg`/`rounded-xl` utilitário e padding fixo; evoluir para radius harmônico (squircle) alinhado ao banner editorial da home, padding interno proporcional ao tamanho do thumb e easing G2-contínuo no conector de progresso. Depende de tokens de radius do DS e de avaliação visual em 375/1440.

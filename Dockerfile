@@ -21,10 +21,14 @@ ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_APP_ENV
+ARG DEPLOYMENT_VERSION
+ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     NEXT_PUBLIC_APP_ENV=$NEXT_PUBLIC_APP_ENV \
+    DEPLOYMENT_VERSION=$DEPLOYMENT_VERSION \
+    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
     NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 
@@ -34,12 +38,20 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000
-# next/image self-hosted precisa do sharp explícito — o trace do
-# standalone não carrega optional deps nativas
-RUN npm install --no-save --omit=dev sharp && npm cache clean --force
 COPY --from=build /app/public ./public
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+# next/image self-hosted precisa do sharp com binários nativos — o trace do
+# standalone não carrega optional deps. A instalação isolada fica depois do
+# COPY: instalar antes em /app faz o COPY falhar ao substituir o sharp já
+# existente, e resolver na raiz do app esbarra na árvore de devDeps.
+RUN mkdir -p /opt/sharp-deps && cd /opt/sharp-deps && \
+    printf '{"name":"sharp-deps","private":true,"dependencies":{"sharp":"0.35.4"}}' > package.json && \
+    npm install --omit=dev --no-audit --no-fund --loglevel=error && \
+    rm -rf /app/node_modules/sharp /app/node_modules/@img && \
+    cp -a node_modules/. /app/node_modules/ && \
+    cd / && rm -rf /opt/sharp-deps && \
+    npm cache clean --force
 # next/image grava otimizações em .next/cache em runtime. Só esse diretório
 # fica gravável pelo usuário node — o restante do artefato segue root-owned.
 RUN mkdir -p /app/.next/cache && chown -R node:node /app/.next/cache
