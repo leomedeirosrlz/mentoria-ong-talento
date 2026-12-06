@@ -31,6 +31,9 @@ import {
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { PedirAjudaLinha } from "@/components/jovem-pedir-ajuda";
 import { BannerCarousel, HomeDestaquesCadastro } from "@/components/destaques";
+import { CardCampanhaJovem } from "@/components/campanha";
+import { EXEMPLO_JOVEM_70_PENDENTE } from "@/components/campanha/shared/fixtures";
+import { demoRole } from "@/lib/demo/mode";
 import { filtrarResumoCadastroPorCampanha } from "@/components/destaques/home-destaques";
 import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
 import { calcularResumoCadastroJovem } from "@/lib/cadastro-lacunas";
@@ -713,7 +716,16 @@ export default async function JovemHome({
   });
   // Mantém o mesmo contrato de absorção de disponibilidade quando a Campanha
   // 031 for ligada na home jovem sem acoplar a `src/components/campanha/**`.
-  const campanhaDestaques = null as CampanhaDestaqueInput | null;
+  // Campanha 031 só na demo interativa: o jovem vê o card pendente no
+  // carrossel sem ligar a campanha real; sem cookie de demo, segue null.
+  const papelDemo = await demoRole();
+  const campanhaDemo =
+    papelDemo === "mentorado" ? (
+      <CardCampanhaJovem resumo={EXEMPLO_JOVEM_70_PENDENTE} />
+    ) : null;
+  const campanhaDestaques: CampanhaDestaqueInput | null = campanhaDemo
+    ? { ativa: true }
+    : null;
   const campanhaAbsorveDisponibilidade = Boolean(
     campanhaDestaques?.ativa && campanhaDestaques.absorveDisponibilidade
   );
@@ -953,11 +965,13 @@ export default async function JovemHome({
             dadosCadastroDinamico={dadosCadastroJovem}
             campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
             perfilHref="/jovem/perfil"
+            campanha={campanhaDemo}
           />
         ) : (
           <BannerCarousel
             itens={resultadoDestaques.itens}
             superficie="jovem"
+            campanha={campanhaDemo ?? undefined}
           />
         ))}
 
