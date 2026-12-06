@@ -523,10 +523,16 @@ export type DadosPaginaJovem = {
  *  regularização. Só há CTA quando a âncora real da agenda oferece um gesto
  *  dele; pendência de registro/regularização do adulto fica sem CTA. */
 export function acaoPassos16Jovem(input: {
-  planoAberto: boolean;
+  planoStatus: string | null;
   podeCombinarPlano: boolean;
 }): { rotulo: string; href: string } | null {
-  if (input.planoAberto) {
+  if (input.planoStatus === "contestado") {
+    return { rotulo: "Combinar novo plano", href: "/jovem/agenda#plano" };
+  }
+  if (
+    input.planoStatus != null &&
+    ["proposto", "aceito", "ativo"].includes(input.planoStatus)
+  ) {
     return { rotulo: "Ver plano combinado", href: "/jovem/agenda#plano" };
   }
   if (input.podeCombinarPlano) {
@@ -631,9 +637,6 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     (duplaDpp as (typeof duplaDpp & {
       regularizacao?: { numeros: number[]; anulada_em?: string | null } | null;
     }) | null)?.regularizacao ?? null;
-  const planoRecuperacaoAberto =
-    planoJovem != null &&
-    ["proposto", "aceito", "ativo", "contestado"].includes(planoJovem.status);
   const podeCombinarPlano = mostrarCombinarPlanoJovem({
     dupla: duplaDpp,
     jornada,
@@ -643,7 +646,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     hoje: agora,
   });
   const acaoPassos16 = acaoPassos16Jovem({
-    planoAberto: planoRecuperacaoAberto,
+    planoStatus: planoJovem?.status ?? null,
     podeCombinarPlano,
   });
 

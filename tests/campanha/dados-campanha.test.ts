@@ -107,20 +107,27 @@ describe("hrefAnistiaNaFicha", () => {
 
 describe("acaoPassos16Jovem", () => {
   it("plano aberto aponta para a âncora real do combinado", () => {
-    expect(acaoPassos16Jovem({ planoAberto: true, podeCombinarPlano: false })).toEqual({
+    expect(acaoPassos16Jovem({ planoStatus: "proposto", podeCombinarPlano: false })).toEqual({
       rotulo: "Ver plano combinado",
       href: "/jovem/agenda#plano",
     });
   });
 
   it("sem plano, o portão de recuperação da agenda vira CTA de combinar", () => {
-    expect(acaoPassos16Jovem({ planoAberto: false, podeCombinarPlano: true })).toEqual({
+    expect(acaoPassos16Jovem({ planoStatus: null, podeCombinarPlano: true })).toEqual({
       rotulo: "Combinar o plano",
       href: "/jovem/agenda#plano",
     });
   });
 
+  it("plano contestado usa rótulo de ação para recombinar", () => {
+    expect(acaoPassos16Jovem({ planoStatus: "contestado", podeCombinarPlano: false })).toEqual({
+      rotulo: "Combinar novo plano",
+      href: "/jovem/agenda#plano",
+    });
+  });
+
   it("pendência do mentor/equipe não inventa CTA nem link de regularização", () => {
-    expect(acaoPassos16Jovem({ planoAberto: false, podeCombinarPlano: false })).toBeNull();
+    expect(acaoPassos16Jovem({ planoStatus: null, podeCombinarPlano: false })).toBeNull();
   });
 });
