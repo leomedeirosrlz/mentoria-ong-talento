@@ -28,7 +28,11 @@ function visualEstatico(kit: "padrao" | "completo") {
 export default async function CampanhaPage() {
   // Demo interativa: a campanha real não está ativa, então a página renderiza
   // os fixtures da vitrine — o clique do banner da home nunca cai em 404.
-  if (await demoRole()) {
+  // O recorte é o da persona com dupla: especialista/supervisor/coordenação
+  // não têm trilha de mentor com dupla e caem em 404, como na campanha real.
+  const papelDemo = await demoRole();
+  if (papelDemo) {
+    if (papelDemo !== "mentor_dpp") notFound();
     return (
       <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
         <PaginaCampanhaAdulto

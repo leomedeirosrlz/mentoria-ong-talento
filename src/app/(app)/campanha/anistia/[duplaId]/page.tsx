@@ -22,7 +22,11 @@ export default async function AnistiaDuplaPage({
   // Demo interativa: o card e a página da campanha linkam o passo de
   // regularização com a dupla de exemplo — renderiza o wizard com fixtures
   // e envio simulado em vez de 404.
-  if (await demoRole()) {
+  const papelDemoAnistia = await demoRole();
+  if (papelDemoAnistia) {
+    if (papelDemoAnistia !== "mentor_dpp" || duplaId !== "dupla-exemplo-1") {
+      notFound();
+    }
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
         <WizardRegularizacaoDemo

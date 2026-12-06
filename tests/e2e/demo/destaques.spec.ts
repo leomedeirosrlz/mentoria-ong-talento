@@ -147,7 +147,9 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(regiao).toBeVisible();
     await expect(regiao).toHaveAttribute("aria-roledescription", "carrossel");
 
-    // Ordem estável: urgente -> termo -> importante (sem TermoBanner solto duplicado)
+    // Ordem estável: urgente -> campanha -> termo (sem TermoBanner solto
+    // duplicado). O slot da campanha entra na demo da home do mentor DPP
+    // desde a fatia demo-banners — o card contribui um h3 "Deixa em dia".
     const titulos = await regiao
       .locator("ul > li h3")
       .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
@@ -155,6 +157,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     // textContent completo carrega "Urgente: "/"Cadastro: "
     expect(titulos).toEqual([
       "Urgente: Registro do encontro fecha na sexta",
+      "Deixa em dia",
       "Cadastro: Assine o termo de adesão",
     ]);
     // dedupe sem exact: o h3 agora inclui o prefixo sr-only, e o match
@@ -229,11 +232,11 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     );
     await scrollport.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(live).toContainText("Mostrando destaque 2 de 2", {
+    await expect(live).toContainText("Mostrando destaque 2 de 3", {
       timeout: 2000,
     });
     await page.keyboard.press("Home");
-    await expect(live).toContainText("Mostrando destaque 1 de 2", {
+    await expect(live).toContainText("Mostrando destaque 1 de 3", {
       timeout: 2000,
     });
 

@@ -49,7 +49,7 @@ import { MeusChamadosCard } from "@/components/meus-chamados-card";
 import { MentorHome } from "@/components/mentor-home";
 import { HomeDestaques } from "@/components/destaques";
 import { CardCampanhaAdulto } from "@/components/campanha";
-import { EXEMPLO_ADULTO_PENDENCIAS } from "@/components/campanha/shared/fixtures";
+import { EXEMPLO_ADULTO_PADRAO_GARANTIDO } from "@/components/campanha/shared/fixtures";
 import { demoRole } from "@/lib/demo/mode";
 import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
 import { AvisosSection } from "@/components/avisos-section";
@@ -401,8 +401,8 @@ export default async function HomePage({
   // carrossel sem ligar a campanha real; sem cookie de demo, nada muda.
   const papelDemo = await demoRole();
   const campanhaDemo =
-    papelDemo === "mentor_dpp" || papelDemo === "mentor_especialista" ? (
-      <CardCampanhaAdulto resumo={EXEMPLO_ADULTO_PENDENCIAS} />
+    papelDemo === "mentor_dpp" ? (
+      <CardCampanhaAdulto resumo={EXEMPLO_ADULTO_PADRAO_GARANTIDO} />
     ) : undefined;
   return (
     <div className="space-y-8">
