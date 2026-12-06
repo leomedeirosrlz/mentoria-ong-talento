@@ -468,7 +468,7 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 - [ ] **Próximo encontro: uma fonte só** — card, lista, home e ficha divergem; ordenar por data e marcar quando um encontro é adiantado.
 - [ ] **Confirmar data checa conflito** — hoje aceita o mesmo slot oferecido ao passo seguinte, sem aviso, e não revalida a tela.
 - [ ] **Contestar/recesso com feedback e trava** — POST sem toast/estado, botão reenvia.
-- [ ] **Link da chamada como ação primária** — está cinza e sem ícone de externo na home.
+- [x] **Link da chamada como ação primária** — está cinza e sem ícone de externo na home.
 - [ ] **Roteiro do jovem ≠ guia do mentor** — `/jovem/roteiro/[n]` entrega "Preparação do(a) mentor(a)" com checkboxes mortos.
 - [ ] **Liza sem vazamento de implementação** e lendo as mesmas queries das telas.
 - [ ] **Sessão de especialista com "Editar link"** — paridade com as sessões de mentor.
