@@ -374,6 +374,34 @@ describe("montarMarcos* — matriz crítica de estados", () => {
 });
 
 describe("WizardRegularizacao (T031)", () => {
+  it("mostra badge e data do agendamento real em vez de 'Sem agendamento'", () => {
+    const m = montar(
+      <WizardRegularizacao
+        duplaId="d-1"
+        duplaRotulo="Ana e Lucas"
+        turmaNome="Turma 1"
+        passos={[
+          {
+            numero: 7,
+            tituloGuia: "Encontro 7",
+            semanaSugerida: "2026-12-08",
+            situacao: "agendado",
+            agendadoPara: "2026-12-15T22:00:00.000Z",
+          },
+        ]}
+        dataInicioCampanha="2026-12-01"
+        onConfirmar={() => {}}
+      />
+    );
+
+    const texto = m.alvo.textContent ?? "";
+    expect(texto).toContain("Agendado");
+    expect(texto).toContain("Agendado para 15/12");
+    expect(texto).toContain("19:00");
+    expect(texto).not.toContain("Sem agendamento");
+    m.desmontar();
+  });
+
   it("FR-032: bloqueado por anulação impede reenvio", () => {
     const m = montar(
       <WizardRegularizacao

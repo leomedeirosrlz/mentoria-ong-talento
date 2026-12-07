@@ -907,8 +907,23 @@ export async function getDadosWizardRegularizacao(
       evento.numero != null
   );
   const dataPorNumero = new Map(passosOficiais.map((evento) => [evento.numero, evento.data]));
-  const devidos = devidosDaDupla(dupla, cicloEventos, new Date());
+  const agora = new Date();
+  const devidos = devidosDaDupla(dupla, cicloEventos, agora);
   const tipoPorNumero = new Map(devidos.map((devido) => [devido.numero, devido.tipo]));
+  const encontroPorNumero = new Map(
+    (dupla.encontros ?? []).map((encontro) => [Number(encontro.numero), encontro])
+  );
+  const agendamentoVivoDe = (numero: number) => {
+    const encontro = encontroPorNumero.get(numero);
+    if (
+      !encontro ||
+      (encontro.status !== "agendado" && encontro.status !== "remarcado") ||
+      !encontro.data_hora ||
+      new Date(encontro.data_hora).getTime() < agora.getTime()
+    )
+      return null;
+    return encontro;
+  };
   const realizados = new Set(
     (dupla.encontros ?? [])
       .filter((encontro) => encontro.status === "realizado")
@@ -920,6 +935,10 @@ export async function getDadosWizardRegularizacao(
     const tipo = tipoPorNumero.get(numero);
     if (tipo === "pendencia_registro") return "sem_registro";
     if (tipo === "limbo") return "agendado_vencido";
+    // O tipo "atraso" mede a dívida do calendário, não a agenda real da
+    // dupla: um agendamento solto futuro não quita a dívida congelada, mas
+    // também não pode ser rotulado como inexistente.
+    if (agendamentoVivoDe(numero)) return "agendado";
     return "sem_agendamento";
   };
 
@@ -930,6 +949,7 @@ export async function getDadosWizardRegularizacao(
       tituloGuia: `Encontro ${numero}`,
       semanaSugerida: dataPorNumero.get(numero) ?? "",
       situacao: situacaoDe(numero),
+      agendadoPara: agendamentoVivoDe(numero)?.data_hora ?? null,
       realizadoFactual: realizados.has(numero),
       jaRegularizado: jaRegularizados.has(numero),
     }));

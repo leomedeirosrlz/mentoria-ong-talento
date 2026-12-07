@@ -44,6 +44,7 @@ export const ROTULO_SITUACAO_PASSO: Record<SituacaoPassoS0, string> = {
   sem_registro: "Realizado sem registro",
   agendado_vencido: "Agendado vencido",
   nao_aconteceu: "Não aconteceu",
+  agendado: "Agendado",
   sem_agendamento: "Sem agendamento",
 };
 
