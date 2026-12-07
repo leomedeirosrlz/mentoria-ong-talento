@@ -197,6 +197,78 @@ describe("getDadosWizardRegularizacao — agendamento real do passo", () => {
       agendadoPara,
     });
   });
+
+  it.each([
+    {
+      nome: "data passada",
+      status: "agendado",
+      dataHora: new Date(Date.now() - 24 * 3_600_000).toISOString(),
+      situacao: "agendado_vencido",
+      expoeData: false,
+    },
+    {
+      nome: "data nula",
+      status: "agendado",
+      dataHora: null,
+      situacao: "sem_agendamento",
+      expoeData: false,
+    },
+    {
+      nome: "remarcado futuro",
+      status: "remarcado",
+      dataHora: new Date(Date.now() + 5 * 24 * 3_600_000).toISOString(),
+      situacao: "agendado",
+      expoeData: true,
+    },
+    {
+      nome: "status já fechado",
+      status: "cancelado",
+      dataHora: new Date(Date.now() + 5 * 24 * 3_600_000).toISOString(),
+      situacao: "sem_agendamento",
+      expoeData: false,
+    },
+  ])("matriz negativa do agendamento vivo: $nome", async (caso) => {
+    const dataOficialPassada = new Date(Date.now() - 6 * 24 * 3_600_000)
+      .toISOString()
+      .slice(0, 10);
+    servidor.cicloEventos = [
+      {
+        cronograma_id: "cron-1",
+        tipo: "encontro",
+        numero: 7,
+        data: dataOficialPassada,
+      },
+    ];
+    servidor.duplas = [
+      {
+        ...duplaDoMentor(),
+        encontros: [
+          {
+            id: "enc-7",
+            dupla_id: "dupla-1",
+            numero: 7,
+            data_hora: caso.dataHora,
+            realizado_em: null,
+            duracao_min: 60,
+            status: caso.status,
+            origem: "plataforma",
+            link: null,
+            motivo_reagendamento: null,
+          },
+        ],
+      },
+    ];
+    servidor.previa.mockResolvedValue({ numeros: [7], quantidade: 1, s0: 1 });
+
+    const dados = await getDadosWizardRegularizacao("dupla-1");
+
+    expect(dados?.passos).toHaveLength(1);
+    expect(dados?.passos[0]).toMatchObject({
+      numero: 7,
+      situacao: caso.situacao,
+      agendadoPara: caso.expoeData ? caso.dataHora : null,
+    });
+  });
 });
 
 describe("getDadosWizardRegularizacao — bloqueio por anulação", () => {
