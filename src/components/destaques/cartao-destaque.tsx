@@ -119,7 +119,7 @@ export function CartaoDestaque({
               variant="ghost"
               onClick={() => onAcaoCard?.(acaoId, item)}
               aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-              className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             />
           ) : (
             <Link
@@ -251,7 +251,7 @@ export function CartaoDestaque({
             variant="ghost"
             onClick={() => onAcaoCard?.(acaoId, item)}
             aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-            className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           />
         ) : (
           <Link
@@ -351,7 +351,7 @@ export function CartaoDestaque({
           variant="ghost"
           onClick={onFocarCard}
           aria-label={`Ver destaque: ${item.titulo}`}
-          className="absolute inset-0 z-20 h-full w-full rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="absolute inset-0 z-20 h-full w-full rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
       )}
     </article>
