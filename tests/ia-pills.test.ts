@@ -114,6 +114,13 @@ describe("catálogo × allowlist (FR-011)", () => {
     }
   });
 
+  it("'O que falta registrar?' usa a ficha viva, não a lista de registros já gravados", () => {
+    const pill = catalogo(["mentor_dpp"], FICHA).find(
+      (p) => p.texto === "O que falta registrar?"
+    );
+    expect(pill?.tool).toBe("ficha_dupla");
+  });
+
   it("papel sem grant nenhum no contexto recebe só o que ele responde", () => {
     // mentor_especialista na ficha: plano_em_dia não entra (é DPP/staff),
     // mas o resto do contexto segue cheio

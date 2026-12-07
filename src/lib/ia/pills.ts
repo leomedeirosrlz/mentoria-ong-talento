@@ -168,7 +168,7 @@ const JOVEM_MATERIAIS: Pill[] = [
 // (mentorado + papel de equipe) lê as pills de equipe
 const FICHA_DUPLA: Pill[] = [
   { texto: "Resuma esta dupla", tool: "resumo_dupla" },
-  { texto: "O que falta registrar?", tool: "registros_da_dupla" },
+  { texto: "O que falta registrar?", tool: "ficha_dupla" },
   { texto: "Escreva um lembrete pra dupla", tool: "mensagem_template" },
   { texto: "Como esta dupla fica em dia?", tool: "plano_em_dia" },
   { texto: "Quais instrumentos ela já respondeu?", tool: "instrumentos_da_dupla" },

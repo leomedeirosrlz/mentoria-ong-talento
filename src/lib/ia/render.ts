@@ -327,13 +327,20 @@ type Escaneado = {
 /** Scanner único das tags de fence. `aceitas` limita quais tags contam
  *  (as outras passam como fence comum, conteúdo intacto) — é o que deixa
  *  extrairStats/extrairGraficos seguirem com o comportamento de antes. */
+// Alguns modelos desobedecem o contrato do fence e emitem uma linha
+// operacional vazia em prosa. Ela não é conteúdo pra pessoa: some sempre,
+// inclusive quando chega depois do texto principal já renderizado.
+const SUGESTOES_VAZIA_CRU = /^\s*\[sugest(?:o|õ)es\]\s*:\s*<none>\s*\r?$/i;
+
 function escanear(
   texto: string,
   aceitas: ReadonlySet<BlocoKind>,
   streaming: boolean,
   marca: (i: number) => string
 ): Escaneado {
-  const linhas = texto.split("\n");
+  const linhas = texto
+    .split("\n")
+    .filter((linha) => !SUGESTOES_VAZIA_CRU.test(linha));
   const saida: string[] = [];
   const stats: Stat[] = [];
   const blocos: BlocoMd[] = [];

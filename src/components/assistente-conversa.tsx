@@ -133,24 +133,49 @@ type Conversa = { id: string; titulo: string; em: number; msgs: Msg[] };
 // nova. O histórico persistido segue acessível para retomar de propósito.
 let ativaRam: { id: string | null; msgs: Msg[] } | null = null;
 
+function tituloValido(titulo: unknown): titulo is string {
+  return typeof titulo === "string" && titulo.trim().length > 0;
+}
+
+/** Normaliza o formato persistido sem descartar conversas antigas: entradas
+ *  gravadas antes do título ficar obrigatório (ou com título vazio por uma
+ *  escrita interrompida) recuperam o rótulo da primeira pergunta ainda
+ *  presente na conversa. */
+export function normalizarConversasBrutas(
+  parsed: unknown,
+  agoraMs = Date.now()
+): Conversa[] {
+  // TTL 30d (sdd D3): conversa com nomes/notas de menores não vive pra
+  // sempre no aparelho — minimização LGPD alinhada à decisão do storage
+  const piso = agoraMs - 30 * 24 * 60 * 60 * 1000;
+  if (!Array.isArray(parsed)) return [];
+  return parsed.flatMap((c) => {
+    if (
+      !c ||
+      typeof c !== "object" ||
+      !("id" in c) ||
+      !Array.isArray((c as Conversa).msgs) ||
+      typeof (c as Conversa).em !== "number" ||
+      (c as Conversa).em <= piso
+    )
+      return [];
+    const conversa = c as Conversa;
+    return [
+      {
+        ...conversa,
+        titulo: tituloValido(conversa.titulo)
+          ? conversa.titulo
+          : tituloDa(conversa.msgs),
+      },
+    ];
+  });
+}
+
 function lerConversas(): Conversa[] {
   try {
     const raw = localStorage.getItem(STORAGE_CONVERSAS);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    // TTL 30d (sdd D3): conversa com nomes/notas de menores não vive pra
-    // sempre no aparelho — minimização LGPD alinhada à decisão do storage
-    const piso = Date.now() - 30 * 24 * 60 * 60 * 1000;
-    return Array.isArray(parsed)
-      ? (parsed.filter(
-          (c): c is Conversa =>
-            !!c &&
-            typeof c === "object" &&
-            "id" in c &&
-            Array.isArray((c as Conversa).msgs) &&
-            typeof (c as Conversa).em === "number" &&
-            (c as Conversa).em > piso
-        ) as Conversa[])
-      : [];
+    return normalizarConversasBrutas(parsed);
   } catch {
     return [];
   }
@@ -167,7 +192,7 @@ function gravarConversas(lista: Conversa[]) {
 
 // título = primeira pergunta do usuário, uma linha, truncada — mesmo
 // padrão do ChatGPT; msgs sem pergunta (só resposta demo?) ficam genéricas
-const tituloDa = (ms: Msg[]) => {
+export const tituloDa = (ms: Msg[]) => {
   const primeira = ms.find((m) => m.role === "user")?.content ?? "Conversa";
   const linha = primeira.replace(/\s+/g, " ").trim();
   return linha.length > 52 ? `${linha.slice(0, 52).trimEnd()}…` : linha;
@@ -498,8 +523,9 @@ export function AssistenteConversa({
         [
           {
             id,
-            titulo:
-              lista.find((c) => c.id === id)?.titulo ?? tituloDa(finais),
+            titulo: tituloValido(lista.find((c) => c.id === id)?.titulo)
+              ? (lista.find((c) => c.id === id)?.titulo as string)
+              : tituloDa(finais),
             em: finais[finais.length - 1].em ?? agora(),
             msgs: finais,
           },
@@ -562,8 +588,9 @@ export function AssistenteConversa({
       [
         {
           id,
-          titulo:
-            lista.find((c) => c.id === id)?.titulo ?? tituloDa(limpas),
+          titulo: tituloValido(lista.find((c) => c.id === id)?.titulo)
+            ? (lista.find((c) => c.id === id)?.titulo as string)
+            : tituloDa(limpas),
           em: limpas[limpas.length - 1].em ?? agora(),
           msgs: limpas,
         },
