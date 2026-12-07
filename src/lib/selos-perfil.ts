@@ -55,6 +55,10 @@ const CHAVE_RE = /^[a-z]+:[a-z0-9-]+$/;
  *  (`conta:combinados-2`) e o degrau sobe com o tempo: guardar só a
  *  família faz o selo do perfil acompanhar a evolução da peça. */
 export function chaveDoSelo(c: Conquista): string {
+  // Estas famílias convivem com uma conta de mesmo nome. As demais
+  // mantêm a chave já gravada nas escolhas do perfil.
+  if (c.familia === "avaliacoes" || c.familia === "combinados")
+    return `familia:${c.familia}`;
   return c.familia ? c.chave.replace(/-\d+$/, "") : c.chave;
 }
 

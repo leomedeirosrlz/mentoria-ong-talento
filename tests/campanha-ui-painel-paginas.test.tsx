@@ -268,10 +268,19 @@ describe("PaginaCampanhaAdulto (T042)", () => {
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).toBeNull();
 
     // Alterna seletor do Hero para Kit completo e confirma troca para slot completo
+    const marcoPadrao = alvo.querySelector(
+      'button[data-marco-id="kit-padrao"]'
+    )!;
     const marcoCompleto = alvo.querySelector(
       'button[data-marco-id="kit-completo"]'
     )!;
     expect(marcoCompleto.getAttribute("aria-pressed")).toBe("false");
+    // Regressão visual: botões nativos simétricos e conector fora dos botões
+    // impedem que md:h-8 esmague o marco completo sobre a vitrine.
+    expect(marcoCompleto.tagName).toBe("BUTTON");
+    expect(marcoCompleto.className).not.toMatch(/\bmd:h-8\b/);
+    expect(marcoPadrao.querySelector("[data-trilha-conector]")).toBeNull();
+    expect(alvo.querySelector("[data-trilha-conector]")).not.toBeNull();
     act(() => clicar(marcoCompleto));
     expect(alvo.querySelector('[data-testid="slot-3d-completo"]')).not.toBeNull();
     expect(marcoCompleto.getAttribute("aria-pressed")).toBe("true");
@@ -308,10 +317,31 @@ describe("PaginaCampanhaAdulto (T042)", () => {
       'href="/campanha/anistia/dupla-exemplo-1"'
     );
 
-    // Zero anistia / travessão visíveis
+    // Zero anistia / travessão / badge técnica / copy duplicada visíveis
+    expect(text).not.toContain("Mentor com dupla");
+    expect(text).toContain("Até 20/12");
     expect(text.toLowerCase()).not.toContain("anistia");
     expect(text).not.toContain("—");
     expect(text).not.toContain("–");
+
+    const htmlDetalheRedundante = renderToStaticMarkup(
+      <PaginaCampanhaAdulto
+        dados={{
+          ...EXEMPLO_PAGINA_ADULTO,
+          resumo: {
+            ...EXEMPLO_ADULTO_PENDENCIAS,
+            proximoPasso: {
+              rotulo: "Completar o perfil",
+              href: "/perfil",
+              detalhe: "completar o perfil",
+            },
+          },
+        }}
+      />
+    );
+    expect(htmlDetalheRedundante).toContain("Completar o perfil");
+    expect(htmlDetalheRedundante).not.toContain(">completar o perfil<");
+    expect(htmlDetalheRedundante).toContain("<figcaption");
   });
 
   it("respeita FR-033 (pendente sem espera, espera_72h, em_revisao neutro), FR-031 pós-trava, encerrada FR-025, desligada e inelegível", () => {

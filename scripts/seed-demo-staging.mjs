@@ -61,6 +61,7 @@
 import { createHash } from "node:crypto";
 import { visivelMentor } from "./seed-visibilidade.mjs";
 import { assertSafeSeedTarget } from "./lib/supabase-target-guard.mjs";
+import { snapshotAutorizacaoDemo, snapshotTermoDemo } from "./lib/demo-assinatura-snapshots.mjs";
 
 const URL_ = process.env.E2E_SUPABASE_URL;
 const KEY = process.env.E2E_SUPABASE_SERVICE_ROLE_KEY;
@@ -1109,11 +1110,22 @@ const TPL_MENT = tplId["termo-mentorando"];
 if (!TPL_VOL || !TPL_RESP || !TPL_MENT) throw new Error("documento_templates do seed.sql ausentes");
 const assinaturas = [];
 let ai = 0;
+const mentoradoPorId = (id) => mentorados.find((mentorado) => mentorado.id === id) ?? null;
+const snapshotAssinaturaDemo = (tpl, mentoradoId, quem) => {
+  const mentorado = mentoradoPorId(mentoradoId);
+  if (tpl === TPL_RESP)
+    return snapshotAutorizacaoDemo(
+      mentorado?.nome ?? "Mentorado Demo",
+      quem,
+      mentorado?.responsavel?.parentesco ?? "Responsável legal"
+    );
+  return snapshotTermoDemo(quem, mentorado?.data_nascimento ?? null);
+};
 const assinado = (tpl, profileId, mentoradoId, quem, quando) => ({
   id: uid(0xe00 + ai), template_id: tpl, profile_id: profileId ?? null,
   mentorado_id: mentoradoId ?? null, status: "assinado",
   token: uid(0xe50 + ai++), token_expira_em: quando,
-  dados_snapshot: { nome: quem, documento: "123.456.789-00" },
+  dados_snapshot: snapshotAssinaturaDemo(tpl, mentoradoId, quem),
   assinatura_texto: quem, assinado_em: quando, ip: "177.32.100.42",
   user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15",
   hash_documento: createHash("sha256").update(`${quem}|${quando}`).digest("hex"),

@@ -141,23 +141,25 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     ).toHaveCount(0);
   });
 
-  test("supervisão na d-pend: staff lê o card inteiro com o mesmo CTA", async ({
+  test("supervisão na d-pend: lê a proposta que aguarda aceite da dupla", async ({
     page,
   }) => {
     await entrarNaDemo(page, "supervisor");
     await page.goto(`/duplas/${D_PEND}?aba=agora`);
 
-    // 518: auxiliar de turma é staff da dupla (supervisiona_dupla) — lê a
-    // projeção inteira. A d-pend já tem combinado aberto (proposto pelo
-    // Paulo): o CTA cede lugar ao "Ver o combinado" da central
-    const card = page.getByRole("region", { name: "Para ficar em dia" });
-    await expect(card).toBeVisible();
-    await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
+    // A proposta do Paulo existe mesmo quando a semana não exige recuperação.
+    const card = page.getByRole("region", { name: "Plano pra ficar em dia", exact: true });
+    await expect(card.getByText("Proposto, falta um aceite da dupla", { exact: true })).toBeVisible();
+    const respostas = card.getByRole("list", { name: "Respostas da dupla" });
+    await expect(respostas.getByRole("listitem")).toHaveText([
+      "Carlos ainda não respondeu",
+      "Caio ainda não respondeu",
+    ]);
+    const ler = card.getByRole("link", { name: "Ler o plano" });
+    await expect(ler).toBeVisible();
+    await expect(ler).toHaveAttribute("href", `/duplas/${D_PEND}/combinado`);
     await expect(
-      card.getByRole("link", { name: "Ver o plano" })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: /Vamos (pausar|seguir)/ })
+      page.getByRole("button", { name: /Vamos (pausar|seguir)/ })
     ).toHaveCount(0);
   });
 

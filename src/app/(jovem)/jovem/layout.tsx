@@ -15,6 +15,7 @@ import { providerConfigurado } from "@/lib/ia/provider";
 import { pedirAcessoHref } from "@/lib/login-erros";
 import type { AppRole } from "@/lib/types";
 import { OnboardingJovemLazy } from "./onboarding-jovem-lazy";
+import { JovemAvaliacaoEncadeada } from "@/components/jovem-avaliacao-encadeada";
 import { ProdutoTelemetry } from "@/components/produto-telemetry";
 
 /** Gate do lado do jovem (REALIZA-108): os mesmos três becos do shell de
@@ -187,6 +188,7 @@ export default async function JovemLayout({
       }
     >
       {children}
+      <JovemAvaliacaoEncadeada />
       {demoFloat}
       <ProdutoTelemetry />
     </JovemShell>

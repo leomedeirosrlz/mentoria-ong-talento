@@ -34,6 +34,8 @@ import { BannerCarousel, HomeDestaquesCadastro } from "@/components/destaques";
 import { CardCampanhaJovem } from "@/components/campanha";
 import { EXEMPLO_JOVEM_70_PENDENTE } from "@/components/campanha/shared/fixtures";
 import { demoRole } from "@/lib/demo/mode";
+import { getDadosPaginaCampanhaJovem } from "@/lib/dados-campanha";
+import { metaDestaquesCampanhaJovem } from "@/lib/campanha/destaques";
 import { filtrarResumoCadastroPorCampanha } from "@/components/destaques/home-destaques";
 import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
 import { calcularResumoCadastroJovem } from "@/lib/cadastro-lacunas";
@@ -714,18 +716,27 @@ export default async function JovemHome({
       : null,
     enderecoCivil,
   });
-  // Mantém o mesmo contrato de absorção de disponibilidade quando a Campanha
-  // 031 for ligada na home jovem sem acoplar a `src/components/campanha/**`.
-  // Campanha 031 só na demo interativa: o jovem vê o card pendente no
-  // carrossel sem ligar a campanha real; sem cookie de demo, segue null.
+  // Demo preserva os fixtures locais. Sem cookie de demo, a home usa o VM
+  // real da campanha; as queries de domínio já carregadas pela home são
+  // deduplicadas por React.cache e o cálculo de kit/pontos não é repetido.
   const papelDemo = await demoRole();
-  const campanhaDemo =
+  const dadosCampanhaReal = papelDemo
+    ? null
+    : await getDadosPaginaCampanhaJovem();
+  const resumoCampanhaReal = dadosCampanhaReal?.vm.resumo ?? null;
+  const campanhaDestaques: CampanhaDestaqueInput | null =
+    papelDemo === "mentorado"
+      ? { ativa: true }
+      : metaDestaquesCampanhaJovem(
+          resumoCampanhaReal,
+          documentosParaDestaques
+        );
+  const campanhaHome =
     papelDemo === "mentorado" ? (
       <CardCampanhaJovem resumo={EXEMPLO_JOVEM_70_PENDENTE} />
+    ) : campanhaDestaques && resumoCampanhaReal ? (
+      <CardCampanhaJovem resumo={resumoCampanhaReal} />
     ) : null;
-  const campanhaDestaques: CampanhaDestaqueInput | null = campanhaDemo
-    ? { ativa: true }
-    : null;
   const campanhaAbsorveDisponibilidade = Boolean(
     campanhaDestaques?.ativa && campanhaDestaques.absorveDisponibilidade
   );
@@ -965,13 +976,13 @@ export default async function JovemHome({
             dadosCadastroDinamico={dadosCadastroJovem}
             campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
             perfilHref="/jovem/perfil"
-            campanha={campanhaDemo}
+            campanha={campanhaHome}
           />
         ) : (
           <BannerCarousel
             itens={resultadoDestaques.itens}
             superficie="jovem"
-            campanha={campanhaDemo ?? undefined}
+            campanha={campanhaHome ?? undefined}
           />
         ))}
 
@@ -1195,6 +1206,8 @@ export default async function JovemHome({
                   <JovemRetroativoDialog
                     duplaId={duplaDppId}
                     numeros={numerosRetro}
+                    primeiroNome={primeiroNome}
+                    temMedia={mediaPorDupla.get(duplaDppId) ?? false}
                     trigger={
                       <Button variant="ghost" size="sm" className="-ml-2.5">
                         <ClockCounterClockwise size={15} aria-hidden />

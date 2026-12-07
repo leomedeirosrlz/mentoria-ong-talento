@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { ehRedirectDeServerAction } from "@/lib/redirect-acao";
 import { createClient } from "@/lib/supabase/client";
 import { remanejarDupla } from "@/lib/actions";
 import {
@@ -318,14 +319,7 @@ export function RemanejarDuplaDialog({
         if (res?.error) setErro(res.error);
       } catch (err) {
         // o redirect da action chega como NEXT_REDIRECT: deixa o Next navegar
-        if (
-          typeof err === "object" &&
-          err !== null &&
-          "digest" in err &&
-          String((err as { digest?: unknown }).digest).startsWith("NEXT_REDIRECT")
-        ) {
-          return;
-        }
+        if (ehRedirectDeServerAction(err)) return;
         toast.error("Sem conexão. Tente de novo.");
       }
     });

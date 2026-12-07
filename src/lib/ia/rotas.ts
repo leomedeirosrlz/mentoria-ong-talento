@@ -171,3 +171,25 @@ export function rotaRelatoriosOperacionais(
 
 /** /chamados — `c` é o UUID do chamado pra abrir direto no painel. */
 export const rotaChamados = (c?: string): string => `/chamados${qs({ c })}`;
+
+// ---------- campanha (Deixa em dia) ----------
+
+/** /campanha — página da campanha do adulto (kits, checklist, estoque). */
+export const rotaCampanha = (): string => "/campanha";
+
+/** Segmento aceito no deep-link do wizard: uuid da dupla real ou id da
+ *  dupla de exemplo da demo. Fora disso o builder recusa (null) e o card
+ *  não renderiza link — nunca concatena valor arbitrário na URL. */
+const SEGMENTO_DUPLA =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|dupla-exemplo-\d{1,3})$/i;
+
+export const segmentoDuplaValido = (duplaId: string): boolean =>
+  SEGMENTO_DUPLA.test(duplaId);
+
+/** /campanha/anistia/<dupla> — wizard "Regularizar o período". O segmento
+ *  "anistia" é bastidor de rota: nunca vira texto visível (prompts.ts). */
+export function rotaRegularizacao(duplaId: string): string | null {
+  return segmentoDuplaValido(duplaId)
+    ? `/campanha/anistia/${encodeURIComponent(duplaId)}`
+    : null;
+}

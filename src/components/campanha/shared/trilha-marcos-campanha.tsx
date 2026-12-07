@@ -4,7 +4,6 @@ import {
   Info,
   LockSimple,
 } from "@phosphor-icons/react/dist/ssr";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { calcularFracao } from "./formatadores";
 
@@ -149,6 +148,12 @@ function corAnelSelecao(tom: TomTrilhaMarcos): string {
     : "ring-2 ring-[var(--brand-lime)]";
 }
 
+function corCardSelecionado(tom: TomTrilhaMarcos): string {
+  return tom === "destaque"
+    ? "border-[var(--destaque)] bg-[var(--destaque)]/[0.06]"
+    : "border-primary bg-primary/[0.06]";
+}
+
 export function TrilhaMarcosCampanha({
   marcos,
   tom = "lime",
@@ -177,100 +182,112 @@ export function TrilhaMarcosCampanha({
       : COR_FILL_CONECTOR[conectorTom];
   const interativo = typeof onSelecionar === "function";
 
+  const renderMarco = (marco: MarcoCampanhaItem) => {
+    const bloqueado = marco.estado === "bloqueado";
+    const selecionado = interativo && marco.id === selecionadoId;
+    const conteudo = (
+      <>
+        <div
+          className={cn(
+            "relative aspect-[4/3] h-20 max-h-20 max-w-full shrink-0 self-start overflow-hidden rounded-xl bg-muted/40 sm:h-[88px] sm:max-h-24",
+            selecionado && corAnelSelecao(tom)
+          )}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={marco.imagemSrc}
+            alt={marco.imagemAlt}
+            width={400}
+            height={300}
+            className={cn(
+              "h-full w-full object-cover transition-opacity duration-200",
+              bloqueado && "opacity-55 grayscale-[35%]"
+            )}
+          />
+          <SeloCantoMarco marco={marco} />
+        </div>
+
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-xs font-semibold leading-tight text-foreground sm:text-sm">
+            {marco.titulo}
+          </p>
+          <p className="text-xs leading-tight text-muted-foreground sm:text-[11px]">
+            {marco.subtitulo}
+          </p>
+          {marco.estado === "ativo" && marco.progresso && (
+            <IndicadorProgressoMarco progresso={marco.progresso} tom={tom} />
+          )}
+          <p className={cn("break-words text-xs leading-tight", corTextoStatus(marco))}>
+            {marco.rotuloEstado}
+          </p>
+        </div>
+      </>
+    );
+
+    if (interativo) {
+      return (
+        // eslint-disable-next-line realiza/no-restricted-syntax -- card-tile simétrico com imagem: evita md:h-8 e whitespace-nowrap do Button
+        <button
+          key={marco.id}
+          type="button"
+          data-marco-id={marco.id}
+          data-marco-estado={marco.estado}
+          aria-pressed={selecionado}
+          onClick={() => onSelecionar(marco.id)}
+          className={cn(
+            "flex h-full w-full min-w-0 cursor-pointer flex-col items-stretch justify-start gap-2 rounded-xl border p-2 text-left transition-[border-color,background-color] duration-150 ease-snappy outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-3",
+            selecionado
+              ? corCardSelecionado(tom)
+              : "border-border/70 bg-card hover:border-foreground/25 hover:bg-muted/30"
+          )}
+        >
+          {conteudo}
+        </button>
+      );
+    }
+
+    return (
+      <div
+        key={marco.id}
+        data-marco-id={marco.id}
+        data-marco-estado={marco.estado}
+        className="flex min-w-0 flex-col gap-1.5"
+      >
+        {conteudo}
+      </div>
+    );
+  };
+
   return (
     <div
       data-trilha-marcos={tom}
       role={interativo ? "group" : undefined}
       aria-label={interativo ? "Escolher kit para visualizar" : undefined}
-      className={cn("grid grid-cols-2 gap-3 sm:gap-4", className)}
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-stretch gap-1.5 sm:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)] sm:gap-3",
+        className
+      )}
     >
-      {marcos.map((marco, idx) => {
-        const bloqueado = marco.estado === "bloqueado";
-        const selecionado = interativo && marco.id === selecionadoId;
-        const celula = (
-          <>
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div
-                className={cn(
-                  "relative aspect-[4/3] h-20 max-h-20 shrink-0 overflow-hidden rounded-xl bg-muted/40 sm:h-[88px] sm:max-h-24",
-                  selecionado && corAnelSelecao(tom)
-                )}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={marco.imagemSrc}
-                  alt={marco.imagemAlt}
-                  width={400}
-                  height={300}
-                  className={cn(
-                    "h-full w-full object-cover transition-opacity duration-200",
-                    bloqueado && "opacity-55 grayscale-[35%]"
-                  )}
-                />
-                <SeloCantoMarco marco={marco} />
-              </div>
+      {renderMarco(marcos[0])}
 
-              {idx === 0 && (
-                <div
-                  aria-hidden
-                  className="relative h-0.5 flex-1 overflow-hidden rounded-full bg-border"
-                >
-                  <span
-                    className={cn(
-                      "absolute inset-0 origin-left rounded-full transition-transform duration-300",
-                      corConector
-                    )}
-                    style={{ transform: `scaleX(${fracao})` }}
-                  />
-                </div>
-              )}
-            </div>
+      <div
+        aria-hidden
+        data-trilha-conector=""
+        className={cn(
+          "relative h-0.5 w-full self-start overflow-hidden rounded-full bg-border",
+          interativo ? "mt-12 sm:mt-14" : "mt-10 sm:mt-11"
+        )}
+      >
+        <span
+          className={cn(
+            "absolute inset-0 origin-left rounded-full transition-transform duration-150 ease-snappy",
+            corConector
+          )}
+          style={{ transform: `scaleX(${fracao})` }}
+        />
+      </div>
 
-            <div className="min-w-0 space-y-0.5">
-              <p className="text-xs font-semibold leading-tight text-foreground sm:text-sm">
-                {marco.titulo}
-              </p>
-              <p className="text-xs leading-tight text-muted-foreground sm:text-[11px]">
-                {marco.subtitulo}
-              </p>
-              {marco.estado === "ativo" && marco.progresso && (
-                <IndicadorProgressoMarco progresso={marco.progresso} tom={tom} />
-              )}
-              <p className={cn("text-xs leading-tight", corTextoStatus(marco))}>
-                {marco.rotuloEstado}
-              </p>
-            </div>
-          </>
-        );
-
-        if (interativo) {
-          return (
-            <Button
-              key={marco.id}
-              type="button"
-              variant="ghost"
-              data-marco-id={marco.id}
-              data-marco-estado={marco.estado}
-              aria-pressed={selecionado}
-              onClick={() => onSelecionar(marco.id)}
-              className="-m-1.5 h-auto min-h-0 w-[calc(100%+0.75rem)] min-w-0 flex-col items-stretch justify-start gap-1.5 rounded-xl p-1.5 text-left font-normal whitespace-normal"
-            >
-              {celula}
-            </Button>
-          );
-        }
-
-        return (
-          <div
-            key={marco.id}
-            data-marco-id={marco.id}
-            data-marco-estado={marco.estado}
-            className="flex min-w-0 flex-col gap-1.5"
-          >
-            {celula}
-          </div>
-        );
-      })}
+      {renderMarco(marcos[1])}
     </div>
   );
 }

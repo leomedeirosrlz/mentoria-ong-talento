@@ -58,6 +58,8 @@ const CONTEXTOS: [AppRole[], string][] = [
   [["mentor_especialista"], "/"],
   [["mentor_dpp", "mentor_especialista"], "/"],
   [["mentorado", "coordenacao"], "/duplas"],
+  [["mentor_dpp"], "/campanha"],
+  [["mentor_especialista"], "/campanha"],
 ];
 
 describe("catálogo × allowlist (FR-011)", () => {
@@ -112,6 +114,13 @@ describe("catálogo × allowlist (FR-011)", () => {
         [...IA_TOOLS[tool as keyof typeof IA_TOOLS].roles].sort()
       );
     }
+  });
+
+  it("'O que falta registrar?' usa a ficha viva, não a lista de registros já gravados", () => {
+    const pill = catalogo(["mentor_dpp"], FICHA).find(
+      (p) => p.texto === "O que falta registrar?"
+    );
+    expect(pill?.tool).toBe("ficha_dupla");
   });
 
   it("papel sem grant nenhum no contexto recebe só o que ele responde", () => {

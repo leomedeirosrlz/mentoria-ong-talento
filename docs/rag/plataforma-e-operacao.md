@@ -32,8 +32,8 @@ Os instrumentos vigentes do programa são todos nativos e respondidos na platafo
 - **Na ficha da dupla:** Construindo a sua Visão, Definindo Minhas Metas, PDM (Plano de Desenvolvimento do Mentorado) e Roda da Vida, na aba Instrumentos.
 - **Intakes:** intake do mentor e intake do mentorado, respondidos na entrada do programa. O intake do mentorado é o canal que levanta o perfil do(a) jovem.
 - **Avaliação por terceiros:** link público por pessoa indicada, gerado na ficha da dupla.
-- **Registro pós-encontro do(a) mentor(a):** na ficha da dupla, após cada encontro.
-- **Avaliação rápida do(a) jovem:** respondida pelo link ou pela página do(a) jovem após cada encontro.
+- **Registro pós-encontro do(a) mentor(a):** na ficha da dupla, na agenda ou na rota dedicada do encontro, após cada encontro.
+- **Avaliação rápida do(a) jovem:** respondida pelo link ou pela página do(a) jovem após cada encontro; quando o(a) jovem registra um retroativo, ela abre encadeada logo depois da confirmação.
 - **Avaliação Geral - 360º:** par de formulários (um para o(a) mentor(a), um para o(a) jovem, com perguntas distintas por lado) no 16º encontro. Existe só na trilha DPP.
 
 ## Registro do(a) mentor(a) após cada encontro
@@ -44,11 +44,22 @@ O(a) mentor(a) registra cada encontro na ficha da dupla, em três etapas: **Como
 - **Sinais de atenção:** dificuldade que precisa de atenção (não; sim, de aprendizagem; de participação; comportamental; de organização/rotina; ou outro, com detalhe) e a marcação "Preciso de apoio", que sinaliza a coordenação quando a situação extrapola o papel do(a) mentor(a).
 - **Combinados:** próximo passo do acompanhamento (continuar normalmente, reforçar o conteúdo/atividade, realizar novo feedback, fazer um acompanhamento mais próximo, conversar individualmente com o(a) mentorado(a) ou outro); novos combinados, cada um com descrição, responsável (mentor ou mentorado) e prazo; observações do(a) mentor(a); e evidências opcionais (foto do encontro, print ou atividade feita, em PDF ou imagem de até 10 MB).
 
+### Encontro que já aconteceu sem agendamento
+
+Encontro combinado por fora pode ser registrado retroativamente, com o número do encontro do guia e a data e hora reais em que aconteceu. Atraso não pede motivo nem justificativa.
+
+- **Fluxo do(a) mentor(a):** o primeiro passo cria o encontro já realizado; o segundo abre a rota dedicada de registro para contar como foi. Na agenda, o mesmo cadastro pode abrir o registro no contexto do dia em que o encontro caiu.
+- **Fluxo do(a) jovem:** na trilha DPP, o(a) jovem também pode declarar um passo oficial já vencido que aconteceu sem agendamento. O encontro nasce realizado, a avaliação rápida abre encadeada na hora e o(a) mentor(a) continua devendo o próprio registro. O encontro de encerramento e a trilha de especialista não entram nesse fluxo do(a) jovem.
+
+### Uma sessão que cobriu mais de um encontro
+
+Na trilha DPP, quando a mesma sessão física cobriu mais de um passo elegível do guia, o formulário pergunta **"A sessão cobriu outro encontro do guia?"**. Os passos marcados viram realizados na mesma data da sessão e o conteúdo fica uma vez só no registro da âncora, que vale pelo grupo. Passo futuro, último encontro do ciclo, passo marcado como não realizado e trilha de especialista ficam fora dessa cobertura.
+
 O registro não é lido pelo(a) jovem: só o(a) mentor(a) e a equipe do programa têm acesso. Na trilha de especialista, o Mentor DPP do(a) jovem também lê o registro integral.
 
 ## Avaliação rápida do(a) jovem
 
-Após cada encontro realizado, o(a) jovem responde a própria avaliação rápida, pelo link que recebe (sem login) ou pela página dele(a) na plataforma.
+Após cada encontro realizado, o(a) jovem responde a própria avaliação rápida, pelo link que recebe (sem login) ou pela página dele(a) na plataforma. Quando o retroativo é registrado pelo(a) jovem, essa avaliação é o segundo passo do mesmo fluxo e abre logo depois da confirmação da data.
 
 - **Nota:** de 1 a 5 estrelas.
 - **Sentimento:** "Como você se sentiu no encontro?" (Muito bem, Bem, Mais ou menos, Desconfortável ou Mal).

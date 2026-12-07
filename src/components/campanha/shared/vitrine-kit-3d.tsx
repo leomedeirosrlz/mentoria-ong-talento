@@ -49,6 +49,7 @@ import { trackCampanha } from "./telemetria";
 export type VitrineKit3DProps = {
   kit: "padrao" | "completo";
   titulo?: string;
+  ocultarTitulo?: boolean;
   emProgresso?: boolean;
   className?: string;
 };
@@ -104,6 +105,7 @@ function useHidratado(): boolean {
 export function VitrineKit3D({
   kit,
   titulo,
+  ocultarTitulo = false,
   emProgresso = false,
   className,
 }: VitrineKit3DProps): ReactElement {
@@ -180,12 +182,27 @@ export function VitrineKit3D({
     trackCampanha("campanha_3d_fallback", { kit, motivo });
   }, [hidratado, nivelEfetivo, decisao, kit, focoEfetivo, webgl2Disponivel]);
 
+  const alvoModo = alvo3D.modo;
+  const alvoModelo = alvo3D.modo === "unico" ? alvo3D.modelo : null;
+  const alvoUrl = alvo3D.modo === "unico" ? alvo3D.url : null;
+  const alvoKit = alvo3D.modo === "conjunto" ? alvo3D.kit : null;
+
   const cenaKey =
-    alvo3D.modo === "imagem"
+    alvoModo === "imagem"
       ? "imagem"
-      : alvo3D.modo === "unico"
-        ? `unico:${alvo3D.modelo}:${alvo3D.url}`
-        : `conjunto:${alvo3D.kit}`;
+      : alvoModo === "unico"
+        ? `unico:${alvoModelo}:${alvoUrl}`
+        : `conjunto:${alvoKit}`;
+
+  const cenaMount: ModoCenaKit3D | null = useMemo(() => {
+    if (alvoModo === "unico" && alvoModelo && alvoUrl) {
+      return { tipo: "unico", modelo: alvoModelo, url: alvoUrl };
+    }
+    if (alvoModo === "conjunto" && alvoKit) {
+      return { tipo: "conjunto", kit: alvoKit };
+    }
+    return null;
+  }, [alvoModo, alvoModelo, alvoUrl, alvoKit]);
 
   const focoInicialRef = useRef<FocoKit3DId>(focoEfetivo);
   useEffect(() => {
@@ -194,12 +211,7 @@ export function VitrineKit3D({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (
-      !hidratado ||
-      alvo3D.modo === "imagem" ||
-      nivelEfetivo === "T0" ||
-      !canvas
-    ) {
+    if (!hidratado || !cenaMount || nivelEfetivo === "T0" || !canvas) {
       setCarregando3D(false);
       setProntoPrimeiroQuadro(false);
       return;
@@ -210,10 +222,6 @@ export function VitrineKit3D({
     setProntoPrimeiroQuadro(false);
 
     const nivelMontagem = nivelEfetivo;
-    const cenaMount: ModoCenaKit3D =
-      alvo3D.modo === "unico"
-        ? { tipo: "unico", modelo: alvo3D.modelo, url: alvo3D.url }
-        : { tipo: "conjunto", kit: alvo3D.kit };
     const reducedMotion =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -247,30 +255,26 @@ export function VitrineKit3D({
           onWebpUnsupported() {
             if (cancelado) return;
             trackCampanha("campanha_3d_fallback", { kit, motivo: "webp_nao_suportado" });
-            setFallbackMensagem("Exibindo fotos de estúdio neste navegador.");
+            setFallbackMensagem("Exibindo fotos do kit.");
             setCarregando3D(false);
             setProntoPrimeiroQuadro(false);
-            setAnuncioVivo(
-              "Navegador sem suporte ao 3D. Exibindo fotos de estúdio."
-            );
+            setAnuncioVivo("Exibindo fotos do kit.");
           },
           onContextLost() {
             if (cancelado) return;
             trackCampanha("campanha_3d_fallback", { kit, motivo: "contexto_perdido" });
-            setFallbackMensagem("Exibindo fotos de estúdio do kit.");
+            setFallbackMensagem("Exibindo fotos do kit.");
             setCarregando3D(false);
             setProntoPrimeiroQuadro(false);
-            setAnuncioVivo(
-              "Contexto gráfico liberado. Exibindo fotos de estúdio."
-            );
+            setAnuncioVivo("Exibindo fotos do kit.");
           },
           onError() {
             if (cancelado) return;
             trackCampanha("campanha_3d_fallback", { kit, motivo: "erro_viewer" });
-            setFallbackMensagem("Não foi possível abrir o 3D. Exibindo fotos.");
+            setFallbackMensagem("Exibindo fotos do kit.");
             setCarregando3D(false);
             setProntoPrimeiroQuadro(false);
-            setAnuncioVivo("Exibindo fotos de estúdio do kit.");
+            setAnuncioVivo("Exibindo fotos do kit.");
           },
         });
       })
@@ -286,9 +290,10 @@ export function VitrineKit3D({
       .catch(() => {
         if (cancelado) return;
         trackCampanha("campanha_3d_fallback", { kit, motivo: "erro_import" });
-        setFallbackMensagem("Não foi possível abrir o 3D. Exibindo fotos.");
+        setFallbackMensagem("Exibindo fotos do kit.");
         setCarregando3D(false);
         setProntoPrimeiroQuadro(false);
+        setAnuncioVivo("Exibindo fotos do kit.");
       });
 
     return () => {
@@ -303,15 +308,13 @@ export function VitrineKit3D({
       setProntoPrimeiroQuadro(false);
       setCarregando3D(false);
     };
-    // `kit` e `alvo3D` ficam representados por `cenaKey` e `nivelEfetivo` para evitar remount em troca de foco no T2.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hidratado, cenaKey, nivelEfetivo]);
+  }, [hidratado, kit, cenaKey, cenaMount, nivelEfetivo]);
 
   useEffect(() => {
-    if (alvo3D.modo === "conjunto" && prontoPrimeiroQuadro) {
+    if (alvoModo === "conjunto" && prontoPrimeiroQuadro) {
       viewerRef.current?.irParaFoco(focoEfetivo);
     }
-  }, [alvo3D.modo, focoEfetivo, prontoPrimeiroQuadro]);
+  }, [alvoModo, focoEfetivo, prontoPrimeiroQuadro]);
 
   const selecionarFoco = useCallback(
     (id: FocoKit3DId) => {
@@ -358,11 +361,13 @@ export function VitrineKit3D({
     titulo ?? (kit === "completo" ? "Kit completo" : "Kit padrão");
   const emModo3DAtivo = alvo3D.modo !== "imagem" && prontoPrimeiroQuadro;
   const mostrarToggle3D = !hidratado || webgl2Disponivel;
+  const mostrarCabecalho = !ocultarTitulo || emProgresso || mostrarToggle3D;
   const rotuloLegendaStage = carregando3D
-    ? "Carregando modelo 3D..."
+    ? "Carregando vista em 3D..."
     : emModo3DAtivo
       ? "Arraste para girar · Scroll para zoom"
-      : fallbackMensagem ?? decisao.mensagemPessoa;
+      : fallbackMensagem ??
+        (overrideUsuario === "imagem" ? "Foto do kit" : decisao.mensagemPessoa);
 
   return (
     <figure
@@ -372,48 +377,62 @@ export function VitrineKit3D({
         className
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold tracking-tight text-foreground">
-            {tituloExibido}
-          </span>
-          {emProgresso && (
-            <Badge variant="outline" className="text-muted-foreground">
-              Em andamento
-            </Badge>
+      {mostrarCabecalho && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-2",
+            !ocultarTitulo || emProgresso ? "justify-between" : "justify-end"
+          )}
+        >
+          {(!ocultarTitulo || emProgresso) && (
+            <div className="flex min-w-0 items-center gap-2">
+              {!ocultarTitulo && (
+                <span className="truncate text-sm font-semibold tracking-tight text-foreground">
+                  {tituloExibido}
+                </span>
+              )}
+              {emProgresso && (
+                <Badge variant="outline" className="text-muted-foreground">
+                  Em andamento
+                </Badge>
+              )}
+            </div>
+          )}
+
+          {mostrarToggle3D && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={alternarFotoOu3D}
+              aria-pressed={nivelEfetivo !== "T0"}
+              className="min-h-11 sm:min-h-8"
+            >
+              {nivelEfetivo === "T0" ? (
+                <>
+                  <Cube size={15} aria-hidden />
+                  Ver em 3D
+                </>
+              ) : (
+                <>
+                  <ImageIcon size={15} aria-hidden />
+                  Ver foto
+                </>
+              )}
+            </Button>
           )}
         </div>
-
-        {mostrarToggle3D && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={alternarFotoOu3D}
-            aria-pressed={nivelEfetivo !== "T0"}
-            className="min-h-11 sm:min-h-8"
-          >
-            {nivelEfetivo === "T0" ? (
-              <>
-                <Cube size={15} aria-hidden />
-                Ver em 3D
-              </>
-            ) : (
-              <>
-                <ImageIcon size={15} aria-hidden />
-                Ver foto
-              </>
-            )}
-          </Button>
-        )}
-      </div>
+      )}
 
       <div
         role="region"
         tabIndex={0}
         aria-label={`Vitrine do ${tituloExibido}: ${presetAtual.descricaoAcessivel}`}
         onKeyDown={onStageKeyDown}
-        className="relative mt-3 aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted/40 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:bg-card"
+        className={cn(
+          "relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted/40 ring-1 ring-inset ring-black/5 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:bg-card dark:ring-white/10",
+          mostrarCabecalho && "mt-3"
+        )}
       >
         <div
           aria-hidden
@@ -433,6 +452,7 @@ export function VitrineKit3D({
 
         {alvo3D.modo !== "imagem" && (
           <canvas
+            key={`${kit}-${nivelEfetivo}-${cenaKey}`}
             ref={canvasRef}
             role="img"
             aria-label={`Modelo 3D interativo do ${tituloExibido}. Use as setas esquerda e direita para girar, mais e menos para aproximar e zero para voltar à vista do conjunto.`}
@@ -444,13 +464,11 @@ export function VitrineKit3D({
             )}
           />
         )}
-
-        <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-          <span className="rounded-full bg-background/85 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-xs backdrop-blur-xs">
-            {rotuloLegendaStage}
-          </span>
-        </div>
       </div>
+
+      <figcaption className="mt-2 text-xs text-muted-foreground">
+        {rotuloLegendaStage}
+      </figcaption>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div
@@ -544,9 +562,11 @@ export function VitrineKit3D({
         )}
       </div>
 
-      <figcaption className="sr-only" aria-live="polite">
-        {anuncioVivo || presetAtual.descricaoAcessivel}
-      </figcaption>
+      {anuncioVivo && (
+        <p className="sr-only" aria-live="polite">
+          {anuncioVivo}
+        </p>
+      )}
     </figure>
   );
 }

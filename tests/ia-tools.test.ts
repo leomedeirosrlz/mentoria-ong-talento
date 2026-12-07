@@ -257,6 +257,7 @@ describe("registry", () => {
         "recusar_solicitacao",
         "registrar_interacao",
         "registros_da_dupla",
+        "regularizacao_periodo",
         "resolver_chamado",
         "resumo_dupla",
         "resumo_semana",

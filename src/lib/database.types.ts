@@ -10650,6 +10650,7 @@ export type Database = {
         Args: { p_campanha: string; p_dupla: string }
         Returns: number[]
       }
+      campanha_anistia_existe: { Args: { p_dupla: string }; Returns: boolean }
       campanha_anistia_previa: {
         Args: { p_dupla: string }
         Returns: {
@@ -10668,6 +10669,7 @@ export type Database = {
         }
         Returns: string
       }
+      campanha_anistia_status: { Args: { p_dupla: string }; Returns: Json }
       campanha_assert_coordenacao: { Args: never; Returns: undefined }
       campanha_assert_operacional: { Args: never; Returns: string }
       campanha_assert_service: { Args: never; Returns: undefined }
