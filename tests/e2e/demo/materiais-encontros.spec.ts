@@ -1,4 +1,4 @@
-import { entrarNaDemo, expect, test } from "../helpers";
+import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
 // REALIZA-386 + REALIZA-394 no modo demo — a ponte doc↔instrumento nos dois
 // sentidos e o material de apoio completo por encontro.
@@ -97,12 +97,11 @@ test.describe("demo — ponte instrumento ↔ documento (REALIZA-386)", () => {
     const pdm = sec.locator("li", {
       hasText: "Plano de Desenvolvimento do Mentorado",
     });
-    await pdm
-      .getByRole("button", {
-        name: "Ações de Plano de Desenvolvimento do Mentorado",
-      })
-      .click();
+    const acoes = pdm.getByRole("button", {
+      name: "Ações de Plano de Desenvolvimento do Mentorado",
+    });
     const guia = page.getByRole("menuitem", { name: "Ler o guia" });
+    await agirComConfirma(() => acoes.click(), () => guia.isVisible());
     await expect(guia).toHaveAttribute(
       "href",
       `/materiais/documento/instrumento-pdm?dupla=${DUPLA_OK}`
