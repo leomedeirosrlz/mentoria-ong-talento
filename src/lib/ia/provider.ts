@@ -156,12 +156,13 @@ const RETRY_BACKOFF_MS = 750;
 const statusRetentavel = (status: number) =>
   status === 429 || status === 402 || status >= 500;
 
-/** Falha que avança a cadeia de fallback: além do transitório, 404 e
- *  400 com cara de indisponibilidade do modelo — slugs mudam rápido
- *  no Zen ("Model is unavailable" chega como 400) e a cadeia existe
- *  exatamente pra isso. 400 genérico (payload nosso) para a rodada. */
+/** Falha que avança a cadeia de fallback: além do transitório, 404, 410
+ *  e 400 com cara de indisponibilidade do modelo — slugs mudam rápido
+ *  no Zen ("Model is unavailable" chega como 400; ModelDeprecated é
+ *  410 com o slug substituto no corpo) e a cadeia existe exatamente
+ *  pra isso. 400 genérico (payload nosso) para a rodada. */
 function avancaCadeia(status: number, corpo: string): boolean {
-  if (statusRetentavel(status) || status === 404) return true;
+  if (statusRetentavel(status) || status === 404 || status === 410) return true;
   if (status !== 400) return false;
   return /unavailable|model|quota|limit/i.test(corpo);
 }

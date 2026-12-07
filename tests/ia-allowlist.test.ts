@@ -61,6 +61,7 @@ const ARGS_MINIMOS: Record<string, Record<string, unknown>> = {
   ajuda_faq: { topico: "encontro" },
   mural_especialista: {},
   encontros_retroativo: {},
+  regularizacao_periodo: {},
   // escrita (MCP + confirmação) — args mínimos válidos por schema
   abrir_chamado: {
     categoria: "agenda",

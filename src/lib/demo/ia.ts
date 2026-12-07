@@ -36,6 +36,7 @@ import { resumoAderencia } from "@/lib/relatorios/operacional";
 import { PERGUNTAS } from "@/lib/ajuda/conteudo";
 import { normaliza } from "@/lib/utils";
 import { demoRole } from "./mode";
+import { EXEMPLO_PASSOS_REGULARIZACAO } from "@/components/campanha/shared/fixtures";
 import { demoJovemJornada } from "./forms-data";
 import {
   demoCicloEventos,
@@ -52,6 +53,34 @@ import {
 } from "./queries";
 
 type RespostaDemo = { content: string; ui: UiBloco[] };
+
+// ---------- regularização (Deixa em dia) ----------
+
+const REGULARIZAR_RE =
+  /regulariz|n[aã]o consegui registrar|esqueci de registrar|deixa em dia|colocar em dia|p[oô]r em dia/;
+
+/** A dupla de exemplo que a página demo do wizard aceita
+ *  (/campanha/anistia/dupla-exemplo-1, só pro mentor DPP). */
+const DEMO_REGULARIZACAO = {
+  dupla_id: "dupla-exemplo-1",
+  mentorado: "Matheus",
+  turma: "T1",
+} as const;
+
+/** Payload no formato da tool regularizacao_periodo: os passos são os
+ *  selecionáveis das fixtures do wizard demo (mesma régua do wizard:
+ *  nem realizado nem já regularizado), então card e wizard batem. */
+function regularizacaoDemo() {
+  const passos = EXEMPLO_PASSOS_REGULARIZACAO.filter(
+    (x) => !x.realizadoFactual && !x.jaRegularizado
+  ).map((x) => x.numero);
+  return {
+    disponivel: passos.length > 0,
+    total_duplas: passos.length > 0 ? 1 : 0,
+    total_passos: passos.length,
+    duplas: passos.length > 0 ? [{ ...DEMO_REGULARIZACAO, passos }] : [],
+  };
+}
 
 const STAFF = ["coordenacao", "supervisor"];
 
@@ -333,6 +362,22 @@ export async function responderDemoIa(
       content: `Na demonstração o link sairia pelo card de confirmação: depois do "sim" ele já mostra o link pronto com Copiar e o botão de WhatsApp pra enviar direto pra pessoa (ou pro mentor repassar quando ela não tem número cadastrado).${sugestoes(["Como está minha dupla?", "Próximos encontros"])}`,
       ui: [],
     };
+  }
+
+  // regularização (Deixa em dia, Wave B): mesmo projetor da rota real
+  // (uiDaTool → card "regularizacao"). Só o mentor DPP da demo: a página
+  // demo do wizard só abre a dupla de exemplo dele; pra outra persona o
+  // card prometeria um wizard que dá 404. Roda antes do "ficar em dia",
+  // que casaria com "colocar em dia".
+  if (role === "mentor_dpp" && REGULARIZAR_RE.test(p)) {
+    const ui = uiDaTool("regularizacao_periodo", regularizacaoDemo());
+    if (ui) {
+      const n = ui.kind === "regularizacao" ? ui.total_passos : 0;
+      return {
+        content: `Na demonstração, a dupla do ${DEMO_REGULARIZACAO.mentorado} tem **${n} passos** que dá pra regularizar. Use o botão do card pra abrir o passo a passo.${sugestoes(["Como minha dupla fica em dia?", "O que falta registrar?"])}`,
+        ui: [ui],
+      };
+    }
   }
 
   // catch-up (REALIZA-397): o plano sai do mesmo planner da ficha — roda

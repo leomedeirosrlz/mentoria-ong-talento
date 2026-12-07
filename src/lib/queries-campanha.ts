@@ -123,6 +123,60 @@ export async function getCampanhaAnistiaPrevia(duplaId: string) {
   return data?.[0] ?? null;
 }
 
+export type AnulacaoRegularizacaoCampanha = {
+  anuladaEm?: string | null;
+  observacao?: string | null;
+};
+
+export type StatusAnistiaCampanha = {
+  status: "nenhuma" | "viva" | "anulada";
+  anuladaEm: string | null;
+};
+
+const STATUS_ANISTIA_VALIDOS = new Set(["nenhuma", "viva", "anulada"]);
+
+/** Consulta o estado mínimo de regularização da dupla na campanha de envio
+ *  via RPC `campanha_anistia_status(p_dupla)` (0253).
+ *  - Resolve autorização server-side pelo mentor atual da dupla DPP ou
+ *    coordenação (cobre troca de mentor).
+ *  - Nunca lê nem expõe resumo, combinado, autor ou motivo (`observacao`
+ *    fica sempre ausente).
+ *  - Falha fechado em erro da RPC ou payload malformado. */
+export async function getCampanhaAnistiaStatus(
+  duplaId: string
+): Promise<StatusAnistiaCampanha> {
+  const supabase = await createClient();
+  const { data, error } = await (
+    supabase.rpc as unknown as (
+      fn: string,
+      args: { p_dupla: string }
+    ) => Promise<{ data: unknown; error: { message: string } | null }>
+  )("campanha_anistia_status", { p_dupla: duplaId });
+
+  if (error) throw error;
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    throw new Error("campanha_anistia_status retornou payload inválido.");
+  }
+
+  const bruto = data as { status?: unknown; anulada_em?: unknown };
+  if (typeof bruto.status !== "string" || !STATUS_ANISTIA_VALIDOS.has(bruto.status)) {
+    throw new Error("campanha_anistia_status retornou status inválido.");
+  }
+  const status = bruto.status as StatusAnistiaCampanha["status"];
+
+  if (status === "anulada") {
+    if (bruto.anulada_em != null && typeof bruto.anulada_em !== "string") {
+      throw new Error("campanha_anistia_status retornou anulada_em inválido.");
+    }
+    return {
+      status,
+      anuladaEm: typeof bruto.anulada_em === "string" ? bruto.anulada_em : null,
+    };
+  }
+
+  return { status, anuladaEm: null };
+}
+
 /** Cobertura com efeito de kit. Esta fronteira é separada do overlay
  *  operacional de propósito: somente a regra 16/12 de jovem participante pode
  *  chamar este adaptador; VM de mentor/adulto não recebe estes números. */

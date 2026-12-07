@@ -135,6 +135,7 @@ import { CacheTtl } from "./cache";
 import { buscarNosGuias, catalogoGuias } from "./guias";
 import { emitirProdutoEvento } from "../produto-eventos-server";
 import { agregarPessoasBi, getPessoasBiIa } from "./pessoas-bi";
+import { regularizacoesDisponiveis } from "./regularizacao";
 
 /** Canais registrados em ia_eventos — o CHECK do banco fecha o vocabulário
  *  ('importacao' entrou na 0193: match semântico/revisão NL do import CSV;
@@ -184,6 +185,17 @@ const semArgs = z.object({}).strict();
 
 const duplaIdArgs = z
   .object({ dupla_id: z.uuid().describe("id da dupla (uuid)") })
+  .strict();
+
+const regularizacaoArgs = z
+  .object({
+    dupla_id: z
+      .uuid()
+      .optional()
+      .describe(
+        "id da dupla (uuid): opcional pro mentor (sem ele, todas as DPP dele); obrigatório pra coordenação"
+      ),
+  })
   .strict();
 
 const registrosArgs = z
@@ -2599,6 +2611,18 @@ export const IA_TOOLS = {
     roles: ["mentorado"],
     run: async (_args: z.infer<typeof semArgs>, ctx) =>
       getJovemRetroativoIa(ctx.supabase),
+  },
+
+  regularizacao_periodo: {
+    nome: "regularizacao_periodo",
+    descricao:
+      "Verifica se dá pra regularizar agora, na campanha Deixa em dia, passos do guia que ficaram pendentes: devolve as duplas com passos regularizáveis (nome do jovem, turma e números dos passos) e a interface mostra o card com o botão que abre a regularização. Use quando o mentor pedir pra regularizar, colocar em dia ou cobrir encontros que não conseguiu registrar ('posso regularizar meus encontros?', 'não consegui registrar, e agora?'). Sem dupla_id o mentor recebe as duplas DPP dele; a coordenação precisa informar a dupla. disponivel=false significa que não há o que regularizar agora (motivo: campanha_inativa, sem_elegiveis, ja_enviada ou informe_dupla; ja_enviada = a regularização dessa dupla já foi enviada nesta edição e não pode ser enviada de novo): nesse caso não prometa regularização e ofereça o registro do encontro ou o plano pra ficar em dia. Regularizado nunca vira encontro realizado.",
+    schema: regularizacaoArgs,
+    // o wizard é do mentor da dupla e da coordenação (getDadosWizardRegularizacao);
+    // supervisor, especialista e jovem não regularizam: a tool nem existe pra eles
+    roles: ["coordenacao", "mentor_dpp"],
+    run: async (args: z.infer<typeof regularizacaoArgs>, ctx) =>
+      regularizacoesDisponiveis(ctx.supabase, { duplaId: args.dupla_id }),
   },
 
   // ---------- escrita (2 passos com confirmação) ----------

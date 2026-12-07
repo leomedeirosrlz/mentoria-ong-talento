@@ -88,6 +88,7 @@ export const PILLS_TOOL_ROLES = {
   minha_dupla: ["mentorado"],
   pessoas_agregado: ["coordenacao", "supervisor"],
   plano_em_dia: ["coordenacao", "supervisor", "mentor_dpp"],
+  regularizacao_periodo: ["coordenacao", "mentor_dpp"],
   registros_da_dupla: [
     "coordenacao",
     "supervisor",
@@ -263,6 +264,22 @@ const MENTOR_PADRAO: Pill[] = [
   { texto: "Como dar um feedback construtivo?", tool: "guia_consulta" },
 ];
 
+// página da campanha Deixa em dia, lida pelo mentor: o chip de
+// regularização abre o lote (o card só sai quando a tool prova que há
+// passo regularizável; sem isso a Liza responde sem prometer). Fica só
+// aqui, nunca na home: regularizar é gesto da campanha, não atalho
+// permanente. Especialista perde as duas pills DPP e segue com 6.
+const CAMPANHA_MENTOR: Pill[] = [
+  { texto: "Posso regularizar meus encontros?", tool: "regularizacao_periodo" },
+  { texto: "Como minha dupla fica em dia?", tool: "plano_em_dia" },
+  { texto: "O que falta registrar?", tool: "ficha_dupla" },
+  { texto: "Como está minha dupla?", tool: "resumo_dupla" },
+  { texto: "Próximos encontros", tool: "agenda_do_periodo" },
+  { texto: "Tem combinado vencido?", tool: "combinados_das_duplas" },
+  { texto: "Escreva um lembrete pra dupla", tool: "mensagem_template" },
+  { texto: "O que diz o guia sobre registro?", tool: "guia_consulta" },
+];
+
 /** As 6–8 sugestões do contexto, já filtradas pela allowlist efetiva:
  *  a página decide a lista (a mesma precedência do sugestoes() antigo —
  *  jovem primeiro, ficha antes das listas, papel no fim) e a tool da
@@ -284,6 +301,7 @@ export function catalogo(papeis: AppRole[], pagina: string): Pill[] {
     lista = AGENDA_STAFF;
   else if (pagina.startsWith("/duplas") && staff) lista = DUPLAS_STAFF;
   else if (pagina.startsWith("/materiais")) lista = MATERIAIS;
+  else if (pagina.startsWith("/campanha") && !staff) lista = CAMPANHA_MENTOR;
   else if (papeis.includes("coordenacao")) lista = COORD_GENERICO;
   else if (papeis.includes("supervisor")) lista = SUPERVISOR_GENERICO;
   else lista = MENTOR_PADRAO;

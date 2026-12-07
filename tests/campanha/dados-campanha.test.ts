@@ -1,10 +1,186 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   acaoPassos16Jovem,
+  hrefDocumentoProprioJovem,
+  getDadosPaginaCampanhaAdulto,
+  getDadosWizardRegularizacao,
   marcoInferidoDoLedger,
   superficiesDe,
 } from "@/lib/dados-campanha";
 import { hrefAnistiaNaFicha } from "@/lib/campanha-operacional";
+
+const servidor = vi.hoisted(() => ({
+  campanha: {
+    id: "camp-1",
+    ativa: true,
+    inicio: "2026-01-01",
+    fim: "2099-12-31",
+    superficies: { equipe: true, jovem: true, estudio3d: false },
+  },
+  me: {
+    id: "p-mentor",
+    role: "mentor_dpp",
+    papeis: ["mentor_dpp"],
+    onboarded_em: "2026-01-01T12:00:00Z",
+    cadastro_confirmado_em: "2026-01-01T12:00:00Z",
+  },
+  participantes: [] as unknown[],
+  duplas: [] as unknown[],
+  previa: vi.fn(),
+  statusAnistia: vi.fn(),
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    from: () => {
+      const b: Record<string, unknown> = {};
+      b.select = () => b;
+      b.eq = () => b;
+      b.limit = () => b;
+      b.then = (
+        res: (v: unknown) => unknown,
+        rej?: (e: unknown) => unknown
+      ) => Promise.resolve({ data: [], error: null }).then(res, rej);
+      return b;
+    },
+  }),
+}));
+
+vi.mock("@/lib/queries", () => ({
+  getMe: async () => servidor.me,
+  getMinhasDuplas: async () => servidor.duplas,
+  getDupla: async (id: string) =>
+    (servidor.duplas as Array<{ id: string }>).find((d) => d.id === id) ?? null,
+  getCicloEventos: async () => [],
+  getMeuMentorProfile: async () => ({ disponibilidade: null }),
+}));
+
+vi.mock("@/lib/queries-assinaturas", () => ({
+  getMinhaAssinaturaTermo: async () => null,
+}));
+
+vi.mock("@/lib/queries-especialista", () => ({
+  getMinhaGrade: async () => [],
+}));
+
+vi.mock("@/lib/queries-jovem", () => ({
+  getJovemPerfil: async () => null,
+  getJovemDuplas: async () => [],
+  getJovemEncontros: async () => [],
+  getJovemAssinaturas: async () => [],
+  getJovemJornada: async () => null,
+  getJovemRecessos: async () => [],
+  getJovemPlano: async () => null,
+}));
+
+vi.mock("@/lib/queries-avaliacao", () => ({
+  getJovemAvaliacoes: async () => [],
+}));
+
+vi.mock("@/lib/queries-campanha", () => ({
+  getCampanhas: async () => [servidor.campanha],
+  getCampanhaParticipanteProprio: async () => servidor.participantes,
+  getCampanhaAnistiaPrevia: servidor.previa,
+  getCampanhaAnistiaStatus: servidor.statusAnistia,
+  getNumerosRematchKitJovem: async () => [],
+  progressoKitCompletoJovemDeCoberturas: () => null,
+}));
+
+const duplaDoMentor = () => ({
+  id: "dupla-1",
+  turma: "T1",
+  cronograma_id: "cron-1",
+  status: "ativa",
+  iniciada_em: null,
+  trilha: "dpp",
+  demanda: null,
+  solicitacao_id: null,
+  mentor: { id: servidor.me.id },
+  mentorado: { id: "m-1" },
+  supervisor: null,
+  encontros: [],
+  planos: [],
+  recessos: [],
+  encaminhamentos: [],
+  notas: [],
+  regularizacao: null,
+});
+
+beforeEach(() => {
+  servidor.me = {
+    id: "p-mentor",
+    role: "mentor_dpp",
+    papeis: ["mentor_dpp"],
+    onboarded_em: "2026-01-01T12:00:00Z",
+    cadastro_confirmado_em: "2026-01-01T12:00:00Z",
+  };
+  servidor.participantes = [];
+  servidor.duplas = [duplaDoMentor()];
+  servidor.previa.mockReset();
+  servidor.previa.mockResolvedValue({ numeros: [], quantidade: 0, s0: 0 });
+  servidor.statusAnistia.mockReset();
+  servidor.statusAnistia.mockResolvedValue({ status: "nenhuma", anuladaEm: null });
+});
+
+describe("getDadosPaginaCampanhaAdulto — prévias de regularização", () => {
+  it("mentor com dupla mas sem participação não paga prévia de anistia", async () => {
+    const dados = await getDadosPaginaCampanhaAdulto();
+
+    expect(dados?.vm.resumo.fase).toBe("inelegivel");
+    expect(servidor.previa).not.toHaveBeenCalled();
+  });
+
+  it("participante com dupla busca a prévia autorizada da dupla", async () => {
+    servidor.participantes = [
+      {
+        campanha_id: servidor.campanha.id,
+        trilha: "mentor_com_dupla",
+        s0: 0,
+        kit_padrao_em: null,
+        kit_completo_em: null,
+        kit_completo_pendente_desde: null,
+        em_revisao: false,
+        entrega_status: null,
+        entregue_em: null,
+      },
+    ];
+
+    const dados = await getDadosPaginaCampanhaAdulto();
+
+    expect(dados?.vm.resumo.fase).toBe("ativa");
+    expect(servidor.previa).toHaveBeenCalledWith("dupla-1");
+  });
+});
+
+describe("getDadosWizardRegularizacao — bloqueio por anulação", () => {
+  it("propaga bloqueio sem observação quando status é anulada, libera em viva/nenhuma e falha fechado em erro", async () => {
+    servidor.previa.mockResolvedValue({ numeros: [2, 3], quantidade: 2, s0: 2 });
+    servidor.statusAnistia.mockResolvedValue({
+      status: "anulada",
+      anuladaEm: "2026-12-06T14:00:00-03:00",
+    });
+
+    const bloqueado = await getDadosWizardRegularizacao("dupla-1");
+    expect(servidor.statusAnistia).toHaveBeenCalledWith("dupla-1");
+    expect(bloqueado?.bloqueadoPorAnulacao).toEqual({
+      anuladaEm: "2026-12-06T14:00:00-03:00",
+      observacao: null,
+    });
+
+    servidor.statusAnistia.mockResolvedValue({ status: "viva", anuladaEm: null });
+    const viva = await getDadosWizardRegularizacao("dupla-1");
+    expect(viva?.bloqueadoPorAnulacao).toBeNull();
+    expect(viva?.passos.map((p) => p.numero)).toEqual([2, 3]);
+
+    servidor.statusAnistia.mockResolvedValue({ status: "nenhuma", anuladaEm: null });
+    const nenhuma = await getDadosWizardRegularizacao("dupla-1");
+    expect(nenhuma?.bloqueadoPorAnulacao).toBeNull();
+
+    servidor.statusAnistia.mockRejectedValue(new Error("RPC indisponível"));
+    const erro = await getDadosWizardRegularizacao("dupla-1");
+    expect(erro).toBeNull();
+  });
+});
 
 /** Partes puras do adaptador de dados reais da campanha: flags de superfície
  *  e a marca alta monotônica inferida do ledger. */
@@ -62,6 +238,34 @@ describe("marcoInferidoDoLedger", () => {
 
   it("ledger sem marcos de regularização não infere nada", () => {
     expect(marcoInferidoDoLedger(new Set(["base:termo", "habito:x"]), 8)).toBe(0);
+  });
+});
+
+describe("hrefDocumentoProprioJovem", () => {
+  it("termo do jovem pendente com token abre a assinatura direto", () => {
+    expect(
+      hrefDocumentoProprioJovem([
+        { slug: "termo-mentorando", status: "pendente", token: "tok-termo" },
+      ])
+    ).toBe("/assinar/tok-termo");
+  });
+
+  it("autorização do responsável ou falta de token cai na âncora honesta da home", () => {
+    expect(
+      hrefDocumentoProprioJovem([
+        { slug: "autorizacao-responsavel", status: "pendente", token: "tok-resp" },
+      ])
+    ).toBe("/jovem#docs-titulo");
+    expect(
+      hrefDocumentoProprioJovem([
+        { slug: "termo-mentorando", status: "pendente", token: null },
+      ])
+    ).toBe("/jovem#docs-titulo");
+    expect(
+      hrefDocumentoProprioJovem([
+        { slug: "termo-mentorando", status: "assinado", token: "tok-termo" },
+      ])
+    ).toBe("/jovem#docs-titulo");
   });
 });
 

@@ -1,4 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// A fixture é evergreen no app, mas este contrato precisa de data fixa:
+// `data.ts` calcula HOJE no carregamento do módulo, então a data precisa estar
+// congelada antes dos imports de `./ia`/`./queries` abaixo.
+vi.hoisted(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
+});
 
 // demoRole lê o cookie da persona — no vitest (node, fora de request) o
 // next/headers é simulado. O default é o mentor Ricardo, que tem duplas
@@ -15,6 +23,10 @@ import type { UiBloco, UiPlano, UiPlanoJovem } from "@/lib/ia/ui";
 
 beforeEach(() => {
   demo.role = "mentor_dpp";
+});
+
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 const blocoJson = (content: string, tag: string) =>

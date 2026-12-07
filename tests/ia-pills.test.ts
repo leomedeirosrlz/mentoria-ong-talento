@@ -58,6 +58,8 @@ const CONTEXTOS: [AppRole[], string][] = [
   [["mentor_especialista"], "/"],
   [["mentor_dpp", "mentor_especialista"], "/"],
   [["mentorado", "coordenacao"], "/duplas"],
+  [["mentor_dpp"], "/campanha"],
+  [["mentor_especialista"], "/campanha"],
 ];
 
 describe("catálogo × allowlist (FR-011)", () => {

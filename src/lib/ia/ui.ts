@@ -29,6 +29,7 @@ import type {
   Trilha,
 } from "@/lib/types";
 import { limparTrecho } from "./fontes";
+import { segmentoDuplaValido } from "./rotas";
 
 // ---------- shapes dos blocos ----------
 
@@ -412,6 +413,27 @@ export type UiPedidos = {
   }[];
 };
 
+/** Card de ação "Regularizar pendências" (campanha Deixa em dia, Wave B):
+ *  leva ao wizard /campanha/anistia/<dupla> só quando a tool provou, no
+ *  mesmo gate da página, que há passo selecionável. Semântico de
+ *  propósito: o card monta o href pelo builder tipado (rotaRegularizacao),
+ *  nunca recebe URL pronta. Só números e nomes estruturados; texto livre
+ *  de regularização anterior nunca entra. */
+export type UiRegularizacao = {
+  kind: "regularizacao";
+  /** até 4 duplas, mais passos primeiro */
+  duplas: {
+    dupla_id: string;
+    mentorado: string | null;
+    turma: string | null;
+    /** números do guia selecionáveis no wizard, crescentes */
+    passos: number[];
+  }[];
+  /** escopo inteiro (o card mostra até 4 linhas) */
+  total_duplas: number;
+  total_passos: number;
+};
+
 /** Prévia de escrita aguardando o "sim" humano (REALIZA-126): a rota
  *  emite quando a tool devolve `pendente_confirmacao`. O `confirmacao_id`
  *  mora AQUI — vai pro card do usuário, nunca pro histórico do modelo
@@ -448,6 +470,7 @@ export type UiBloco =
   | UiPedidos
   | UiPlano
   | UiPlanoJovem
+  | UiRegularizacao
   | UiConfirmacao;
 
 export type UiKind = UiBloco["kind"];
@@ -491,6 +514,7 @@ export const STATUS_TOOL: Record<string, string> = {
   meus_pedidos: "Vendo seus pedidos…",
   ajuda_faq: "Buscando na ajuda…",
   encontros_retroativo: "Vendo o que dá pra registrar…",
+  regularizacao_periodo: "Vendo o que dá pra regularizar…",
   jovem_registrar_retroativo: "Preparando o registro do encontro…",
   jovem_desfazer_retroativo: "Preparando pra desfazer o registro…",
   // escritas do domínio (126) — a 1ª chamada só prepara a prévia, então
@@ -1132,6 +1156,8 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
         })),
       };
     }
+    case "regularizacao_periodo":
+      return projetarRegularizacao(d);
     case "ajuda_faq": {
       const rs = arr(d.respostas);
       if (!rs.length) return null;
@@ -1147,6 +1173,39 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
     default:
       return null;
   }
+}
+
+/** regularizacao_periodo → card de ação. Zero card sem prova explícita
+ *  (`disponivel: true`), sem passo selecionável ou com bloqueio por
+ *  anulação: o card nunca promete wizard que daria 404 ou abriria vazio.
+ *  Recorta só id (validado pro segmento da rota), nome, turma e números —
+ *  qualquer outro campo do payload morre aqui. */
+export function projetarRegularizacao(dados: unknown): UiRegularizacao | null {
+  const d = obj(dados);
+  if (!d || d.disponivel !== true || d.bloqueado_por_anulacao === true) return null;
+  const validas = arr(d.duplas)
+    .filter((x) => x.bloqueado_por_anulacao !== true)
+    .map((x) => ({
+      dupla_id: str(x.dupla_id) ?? "",
+      mentorado: corta(str(x.mentorado), 80),
+      turma: corta(str(x.turma), 40),
+      passos: [
+        ...new Set(
+          (Array.isArray(x.passos) ? x.passos : []).filter(
+            (n): n is number => Number.isInteger(n) && n > 0 && n <= 99
+          )
+        ),
+      ].sort((a, b) => a - b),
+    }))
+    .filter((x) => segmentoDuplaValido(x.dupla_id) && x.passos.length > 0);
+  if (!validas.length) return null;
+  const totalPassosVisiveis = validas.reduce((s, x) => s + x.passos.length, 0);
+  return {
+    kind: "regularizacao",
+    duplas: validas.slice(0, 4),
+    total_duplas: Math.max(num(d.total_duplas), validas.length),
+    total_passos: Math.max(num(d.total_passos), totalPassosVisiveis),
+  };
 }
 
 /** instrumentos_da_dupla devolve um ARRAY (a RPC passa direto) — o

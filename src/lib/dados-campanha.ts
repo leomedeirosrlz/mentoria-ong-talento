@@ -15,11 +15,13 @@ import {
 } from "./queries-jovem";
 import { getJovemAvaliacoes } from "./queries-avaliacao";
 import {
+  getCampanhaAnistiaStatus,
   getCampanhas,
   getCampanhaParticipanteProprio,
   getCampanhaAnistiaPrevia,
   getNumerosRematchKitJovem,
   progressoKitCompletoJovemDeCoberturas,
+  type AnulacaoRegularizacaoCampanha,
 } from "./queries-campanha";
 import {
   acoesDaTrilha,
@@ -40,7 +42,8 @@ import {
 import { contagensResolucaoDaDupla } from "./relatorios/dados";
 import { devidosDaDupla, disponibilidadeVazia } from "./ciclo";
 import { mostrarCombinarPlanoJovem } from "./plano-gate-jovem";
-import { temPapel, type Dupla, type Encontro } from "./types";
+import { turmaLonga } from "./turma";
+import { temPapel, type Dupla, type Encontro, type JovemAssinatura } from "./types";
 import type {
   EntregaKitVM,
   ItemChecklistCampanhaVM,
@@ -207,6 +210,21 @@ function itemDeRequisito(
   };
 }
 
+function detalheProximoPasso(
+  rotulo: string,
+  tituloRequisito: string | undefined,
+  pontos: number | undefined,
+  nomeKit: "Kit padrão" | "Kit completo"
+): string | null {
+  if (pontos != null && pontos > 0) {
+    return `+${pontos} pts para o ${nomeKit}`;
+  }
+  const limpo = tituloRequisito?.trim();
+  if (!limpo) return null;
+  if (limpo.toLowerCase() === rotulo.trim().toLowerCase()) return null;
+  return limpo;
+}
+
 function faseDaCampanha(
   campanha: { ativa: boolean; fim: string },
   participante: boolean,
@@ -322,23 +340,28 @@ export async function getDadosPaginaCampanhaAdulto(): Promise<DadosPaginaAdulto 
   let resolvidosAtual = 0;
   let previaDisponivel = false;
   const previasPorDupla = new Map<string, { numeros: number[]; quantidade: number; s0: number }>();
-  if (comDupla) {
+  if (part && comDupla) {
     let somaS0 = 0;
-    for (const dupla of duplasDpp) {
-      try {
-        const previa = await getCampanhaAnistiaPrevia(dupla.id);
-        if (previa) {
-          previaDisponivel = true;
-          somaS0 += previa.s0 ?? 0;
-          resolvidosAtual += Math.max(0, (previa.s0 ?? 0) - (previa.quantidade ?? 0));
-          previasPorDupla.set(dupla.id, {
-            numeros: (previa.numeros ?? []).map(Number),
-            quantidade: previa.quantidade ?? 0,
-            s0: previa.s0 ?? 0,
-          });
+    const previas = await Promise.all(
+      duplasDpp.map(async (dupla) => {
+        try {
+          return { duplaId: dupla.id, previa: await getCampanhaAnistiaPrevia(dupla.id) };
+        } catch {
+          // fora da janela ou sem elegibilidade: o ledger segura a exibição
+          return { duplaId: dupla.id, previa: null };
         }
-      } catch {
-        // fora da janela ou sem elegibilidade: o ledger segura a exibição
+      })
+    );
+    for (const { duplaId, previa } of previas) {
+      if (previa) {
+        previaDisponivel = true;
+        somaS0 += previa.s0 ?? 0;
+        resolvidosAtual += Math.max(0, (previa.s0 ?? 0) - (previa.quantidade ?? 0));
+        previasPorDupla.set(duplaId, {
+          numeros: (previa.numeros ?? []).map(Number),
+          quantidade: previa.quantidade ?? 0,
+          s0: previa.s0 ?? 0,
+        });
       }
     }
     if (previaDisponivel && somaS0 > 0) s0Total = somaS0;
@@ -452,10 +475,14 @@ export async function getDadosPaginaCampanhaAdulto(): Promise<DadosPaginaAdulto 
     { realizadosComRegistro: 0, resolvidosPorPlano: 0, regularizadosPorResumo: 0 }
   );
 
+  const primeiroFaltantePadrao = kitPadrao.requisitos.find((r) => !r.cumprido);
   const primeiroPassoFaltante =
-    kitPadrao.requisitos.find((r) => !r.cumprido) ??
-    kitCompleto.requisitos.find((r) => !r.cumprido);
+    primeiroFaltantePadrao ?? kitCompleto.requisitos.find((r) => !r.cumprido);
   const acaoProxima = primeiroPassoFaltante ? acoes.get(primeiroPassoFaltante.chave) : undefined;
+  const pontosProximoPasso = primeiroPassoFaltante
+    ? catalogo.get(primeiroPassoFaltante.chave)?.pontos
+    : undefined;
+  const kitAlvoProximoPasso = primeiroFaltantePadrao ? "Kit padrão" : "Kit completo";
 
   const fase = faseDaCampanha(campanha, part != null, agora);
   const encerrada = fase === "encerrada";
@@ -477,7 +504,15 @@ export async function getDadosPaginaCampanhaAdulto(): Promise<DadosPaginaAdulto 
       entrega: mapEntrega(part?.entrega_status ?? null, part?.entregue_em ?? null),
       proximoPasso:
         fase === "ativa" && acaoProxima
-          ? { ...acaoProxima, detalhe: primeiroPassoFaltante?.titulo ?? null }
+          ? {
+              ...acaoProxima,
+              detalhe: detalheProximoPasso(
+                acaoProxima.rotulo,
+                primeiroPassoFaltante?.titulo,
+                pontosProximoPasso,
+                kitAlvoProximoPasso
+              ),
+            }
           : null,
       acaoRegularizacao:
         fase === "ativa" && duplaComElegiveis
@@ -539,6 +574,22 @@ export function acaoPassos16Jovem(input: {
     return { rotulo: "Combinar o plano", href: "/jovem/agenda#plano" };
   }
   return null;
+}
+
+/** Link do termo pendente do próprio jovem: quando a view expõe o token,
+ *  o CTA abre a assinatura direto; sem token (ou quando a pendência é do
+ *  responsável) a home continua sendo o destino honesto. */
+export function hrefDocumentoProprioJovem(
+  assinaturas: Pick<JovemAssinatura, "slug" | "status" | "token">[]
+): string {
+  const pendente = assinaturas.find(
+    (doc) =>
+      doc.slug === "termo-mentorando" &&
+      doc.status === "pendente" &&
+      typeof doc.token === "string" &&
+      doc.token.length > 0
+  );
+  return pendente?.token ? `/assinar/${pendente.token}` : "/jovem#docs-titulo";
 }
 
 /** Monta o VM real da superfície do jovem. Nenhuma leitura usa service
@@ -610,19 +661,21 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
   ];
   const rematchKit: number[] = [];
   if (part) {
-    for (const dupla of duplas) {
-      try {
-        rematchKit.push(
-          ...(await getNumerosRematchKitJovem({
+    const coberturas = await Promise.all(
+      duplas.map(async (dupla) => {
+        try {
+          return await getNumerosRematchKitJovem({
             campanhaId: campanha.id,
             profileId: me.id,
             duplaId: dupla.id as string,
-          }))
-        );
-      } catch {
-        // sem cobertura aprovada: o helper devolve vazio, falha não bloqueia a página
-      }
-    }
+          });
+        } catch {
+          // sem cobertura aprovada: o helper devolve vazio, falha não bloqueia a página
+          return [];
+        }
+      })
+    );
+    rematchKit.push(...coberturas.flat());
   }
   const progresso = progressoKitCompletoJovemDeCoberturas({
     numerosRealizados,
@@ -682,7 +735,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
 
   const acoesJovem = new Map<string, { rotulo: string; href: string }>([
     ["jovem:disponibilidade", { rotulo: "Preencher disponibilidade", href: "/jovem/perfil" }],
-    ["jovem:documento_proprio", { rotulo: "Assinar o documento", href: "/jovem/materiais" }],
+    ["jovem:documento_proprio", { rotulo: "Assinar o documento", href: hrefDocumentoProprioJovem(assinaturas) }],
     ["jovem:avaliacao_encontro", { rotulo: "Avaliar o encontro", href: "/jovem" }],
   ]);
 
@@ -738,6 +791,14 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
   const primeiroPasso =
     kitPadrao.requisitos.find((r) => !r.cumprido) ?? null;
   const acaoProxima = primeiroPasso ? acoesJovem.get(primeiroPasso.chave) : undefined;
+  const catalogoJovem = new Map(
+    acoesDaTrilha("jovem", { temEncontroAvaliavel: fatos.existeEncontroAvaliavel }).map(
+      (acao) => [acao.chave, acao]
+    )
+  );
+  const pontosProximoPasso = primeiroPasso
+    ? catalogoJovem.get(primeiroPasso.chave)?.pontos
+    : undefined;
 
   const fase = faseDaCampanha(campanha, part != null, agora);
 
@@ -763,7 +824,15 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
       entrega: mapEntrega(part?.entrega_status ?? null, part?.entregue_em ?? null),
       proximoPasso:
         fase === "ativa" && acaoProxima
-          ? { ...acaoProxima, detalhe: primeiroPasso?.titulo ?? null }
+          ? {
+              ...acaoProxima,
+              detalhe: detalheProximoPasso(
+                acaoProxima.rotulo,
+                primeiroPasso?.titulo,
+                pontosProximoPasso,
+                "Kit padrão"
+              ),
+            }
           : null,
       hrefDetalhes: "/jovem/campanha",
       motivoInelegivel:
@@ -774,12 +843,14 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     checklistKitPadrao,
     checklistKitCompleto,
     checklistParticipacao,
-    hrefAutorizacaoResponsavel: autorizacaoPendente ? "/jovem/materiais" : null,
+    hrefAutorizacaoResponsavel: autorizacaoPendente ? "/jovem#docs-titulo" : null,
     notaEstoque: NOTA_ESTOQUE_PADRAO,
   };
 
   return { vm, estudio3d: superficies.estudio3d };
 }
+
+export type BloqueioAnulacaoWizard = AnulacaoRegularizacaoCampanha;
 
 export type DadosWizardRegularizacao = {
   duplaId: string;
@@ -787,7 +858,7 @@ export type DadosWizardRegularizacao = {
   turmaNome: string;
   passos: PassoElegivelRegularizacao[];
   dataInicioCampanha: string;
-  bloqueadoPorAnulacao: boolean;
+  bloqueadoPorAnulacao: BloqueioAnulacaoWizard | null;
 };
 
 /** Dados reais do wizard de regularização: os números elegíveis vêm da
@@ -802,11 +873,16 @@ export async function getDadosWizardRegularizacao(
   const dupla = await getDupla(duplaId).catch(() => null);
   if (!dupla) return null;
   const souMentor = dupla.mentor?.id === me.id;
-  if (!souMentor && me.role !== "coordenacao") return null;
+  const coordenacao = me.role === "coordenacao";
+  if (!souMentor && !coordenacao) return null;
 
   let previa: { numeros: number[]; quantidade: number; s0: number } | null = null;
+  let bloqueadoPorAnulacao: BloqueioAnulacaoWizard | null = null;
   try {
-    const bruta = await getCampanhaAnistiaPrevia(duplaId);
+    const [bruta, statusAnistia] = await Promise.all([
+      getCampanhaAnistiaPrevia(duplaId),
+      getCampanhaAnistiaStatus(duplaId),
+    ]);
     if (bruta) {
       previa = {
         numeros: (bruta.numeros ?? []).map(Number),
@@ -814,6 +890,10 @@ export async function getDadosWizardRegularizacao(
         s0: bruta.s0 ?? 0,
       };
     }
+    bloqueadoPorAnulacao =
+      statusAnistia.status === "anulada"
+        ? { anuladaEm: statusAnistia.anuladaEm, observacao: null }
+        : null;
   } catch {
     return null;
   }
@@ -854,12 +934,19 @@ export async function getDadosWizardRegularizacao(
       jaRegularizado: jaRegularizados.has(numero),
     }));
 
+  const turmaBruta = dupla.turma?.trim() ?? "";
+  const turmaNome = turmaBruta
+    ? /^\d+$/.test(turmaBruta)
+      ? `Turma ${turmaBruta}`
+      : turmaLonga(turmaBruta)
+    : "";
+
   return {
     duplaId,
     duplaRotulo: dupla.mentorado?.nome ?? "Sua dupla",
-    turmaNome: dupla.turma ? `Turma ${dupla.turma}` : "",
+    turmaNome,
     passos,
     dataInicioCampanha: campanha.inicio,
-    bloqueadoPorAnulacao: false,
+    bloqueadoPorAnulacao,
   };
 }
