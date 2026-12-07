@@ -952,13 +952,19 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await preencherDiaHora(dialog, emDias(-3));
     // 0248: atraso não pede motivo; o registro nasce marcado como tardio
     await dialog
-      .getByRole("button", { name: "Registrar encontro" })
+      .getByRole("button", { name: "Registrar e continuar" })
       .click();
 
     await expect(
-      page.getByText("6º encontro registrado. Já dá pra avaliar.")
+      page.getByText("6º encontro registrado.")
     ).toBeVisible({ timeout: 15_000 });
-    await expect(dialog).not.toBeVisible({ timeout: 15_000 });
+    // o passo 2 abre sozinho: a avaliação correspondente aparece sem o
+    // jovem procurar a pendência. Este spec sai sem avaliar pra seguir
+    // conferindo o histórico e o link mintado
+    await expect(
+      page.getByRole("heading", { name: /6º encontro: como foi\?/ })
+    ).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Agora não" }).click();
 
     // born-realizado no histórico: o realizado não carimba badge (o
     // CheckCircle já diz) e a linha ganha os gestos do criador (Corrigir à

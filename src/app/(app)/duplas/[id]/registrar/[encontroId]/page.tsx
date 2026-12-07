@@ -162,10 +162,10 @@ export default async function RegistrarEncontroPage({
   searchParams,
 }: {
   params: Promise<{ id: string; encontroId: string }>;
-  searchParams: Promise<{ salvo?: string }>;
+  searchParams: Promise<{ salvo?: string; fluxo?: string }>;
 }) {
   const { id, encontroId } = await params;
-  const { salvo } = await searchParams;
+  const { salvo, fluxo } = await searchParams;
   // link podre não faz round-trip: 404 antes da query (privacidade + custo)
   if (!UUID_RE.test(id) || !UUID_RE.test(encontroId)) notFound();
 
@@ -328,10 +328,16 @@ export default async function RegistrarEncontroPage({
           </span>
         }
       >
-        {limbo && (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-2.5 py-1 text-xs font-medium text-[var(--warn-text)]">
-            Aconteceu em {formatDate(encontro.data_hora)} · falta o registro
+        {fluxo === "retroativo" ? (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--ok)]/40 bg-[var(--ok)]/8 px-2.5 py-1 text-xs font-medium text-[var(--ok-text)]">
+            Passo 2 de 2 · {dupla.trilha === "especialista" ? "sessão registrada" : "encontro registrado"}. Agora conte como foi.
           </p>
+        ) : (
+          limbo && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-2.5 py-1 text-xs font-medium text-[var(--warn-text)]">
+              Aconteceu em {formatDate(encontro.data_hora)} · falta o registro
+            </p>
+          )
         )}
       </PageHeader>
 

@@ -7,7 +7,6 @@ import { registrarRetroativoJovem } from "@/lib/actions-jovem";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { elementoReal } from "@/lib/elemento-lazy";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SeletorDiaHora } from "@/components/seletor-dia-hora";
+import { abrirAvaliacaoEncadeada } from "@/components/jovem-avaliacao-encadeada";
 
 /** ISO → par civil local pro seletor (data "YYYY-MM-DD" + "HH:mm"). */
 function splitLocal(iso: string): { data: string; hora: string } {
@@ -42,6 +42,9 @@ export function JovemRetroativoDialog({
   numeros,
   atual,
   trigger,
+  numeroInicial,
+  primeiroNome,
+  temMedia = false,
   open: openProp,
   onOpenChange,
 }: {
@@ -52,6 +55,12 @@ export function JovemRetroativoDialog({
   atual?: JovemEncontro | null;
   /** Elemento do trigger — `null` suprime (o menu abre controlado). */
   trigger?: React.ReactElement | null;
+  /** Nº já conhecido pelo ponto de entrada — a pendência abre no passo dela. */
+  numeroInicial?: number;
+  /** Nome pro acolhimento da avaliação encadeada. */
+  primeiroNome?: string | null;
+  /** Lote da média já existe — a copy de privacidade não promete o que não tem. */
+  temMedia?: boolean;
   /** Modo controlado (opcional) — o ⋯ da linha abre o dialog direto. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -144,13 +153,31 @@ export function JovemRetroativoDialog({
           setAviso(res.error);
           return;
         }
-        toast.success(
-          atual
-            ? "Data corrigida."
-            : `${n}º encontro registrado. Já dá pra avaliar.`
-        );
-        mudaOpen(false);
-        router.refresh();
+        if (atual) {
+          toast.success("Data corrigida.");
+          mudaOpen(false);
+          router.refresh();
+        } else {
+          toast.success(`${n}º encontro registrado.`);
+          if (res.encontroId) {
+            abrirAvaliacaoEncadeada({
+              pendente: {
+                encontroId: res.encontroId,
+                numero: n,
+                realizado_em: `${local}:00-03:00`,
+                trilha: "dpp",
+                duplaId,
+                rotulo: `${n}º encontro`,
+              },
+              primeiroNome,
+              temMedia,
+            });
+          }
+          mudaOpen(false);
+          // sem passo 2 a lista já pode refletir o registro; com passo 2 o
+          // host estável do shell faz o refresh quando o jovem sair/enviar
+          if (!res.encontroId) router.refresh();
+        }
       } catch {
         toast.error("Sem conexão. Tente de novo.");
       }
@@ -163,7 +190,7 @@ export function JovemRetroativoDialog({
       <SeletorDiaHora
         aberto={open}
         onAberto={mudaOpen}
-        numero={numeroFixo ?? numeros?.[0] ?? 0}
+        numero={numeroFixo ?? numeroInicial ?? numeros?.[0] ?? 0}
         numeros={atual ? [] : (numeros ?? [])}
         encontroPrimario={!atual && (numeros?.length ?? 0) > 0}
         idEncontro="retro-numero-select"
@@ -181,7 +208,7 @@ export function JovemRetroativoDialog({
             : "Se vocês se encontraram sem agendar por aqui (combinaram por WhatsApp, por exemplo), conte quando foi. O encontro já entra como realizado e você pode avaliar na hora. Seu mentor é avisado pra contar como foi no registro dele."
         }
         inicial={dataAtual ? splitLocal(dataAtual) : null}
-        rotuloConfirmar={atual ? "Salvar correção" : "Registrar encontro"}
+        rotuloConfirmar={atual ? "Salvar correção" : "Registrar e continuar"}
         pending={pending}
         aviso={aviso}
         onAviso={setAviso}

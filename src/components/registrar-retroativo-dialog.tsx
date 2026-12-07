@@ -3,8 +3,6 @@
 import {
   cloneElement,
   useCallback,
-  useEffect,
-  useRef,
   useState,
   useTransition,
 } from "react";
@@ -12,9 +10,9 @@ import { useRouter } from "next/navigation";
 import { ClockCounterClockwise } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { registrarEncontroRetroativo } from "@/lib/actions";
+import { ehRedirectDeServerAction } from "@/lib/redirect-acao";
 import { formatDate, toDateStr, type EncontroFaltante } from "@/lib/ciclo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { elementoReal } from "@/lib/elemento-lazy";
 import { SeletorDiaHora } from "@/components/seletor-dia-hora";
 
@@ -62,9 +60,6 @@ export function RegistrarRetroativoDialog({
   const [openInterno, setOpenInterno] = useState(false);
   const open = openProp ?? openInterno;
   const [aviso, setAviso] = useState<string | null>(null);
-  // id do card recém-criado — o efeito abaixo rola até ele quando o refresh
-  // termina (router.push com hash não rola: o card não existia no DOM velho)
-  const scrollTarget = useRef<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   // vocabulário da trilha — especialista fala em sessão/passo (0074)
@@ -100,19 +95,6 @@ export function RegistrarRetroativoDialog({
     ? parDe(quandoPadrao)
     : parDoNumero(numeroInicial ?? null);
 
-  useEffect(() => {
-    if (pending) return;
-    const alvo = scrollTarget.current;
-    if (!alvo) return;
-    scrollTarget.current = null;
-    // o guard global de prefers-reduced-motion cobre CSS, não o behavior
-    // do scrollIntoView — checa aqui (mesmo padrão do trilha-jornada)
-    const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document
-      .getElementById(alvo)
-      ?.scrollIntoView({ behavior: reduz ? "auto" : "smooth", block: "start" });
-  }, [pending]);
-
   // estado fresco por abertura — o seletor reseta os campos na borda de
   // subida; aqui cai o aviso de uma visita anterior
   const [abertoAntes, setAbertoAntes] = useState(open);
@@ -131,33 +113,34 @@ export function RegistrarRetroativoDialog({
     const local = `${data}T${hora}`;
     start(async () => {
       try {
-        const res = await registrarEncontroRetroativo(duplaId, n, local);
+        const res = await registrarEncontroRetroativo(duplaId, n, local, {
+          proximoPasso: onCreated ? "inline" : "rota",
+        });
         if (res?.error) {
           setAviso(res.error);
+        } else if (!onCreated) {
+          // no fluxo da rota dedicada o sucesso não retorna aqui: a action
+          // responde com redirect. Se um mock/erro de contrato retornar, o
+          // aviso evita recriar o encontro por achar que nada aconteceu.
+          setAviso(
+            `${esp ? "A sessão" : "O encontro"} foi registrad${esp ? "a" : "o"}, mas a abertura automática do registro falhou. Atualize a página.`
+          );
         } else {
           toast.success(
-            `${esp ? "Sessão" : "Encontro"} registrad${esp ? "a" : "o"}. Agora complete o registro.`
+            `${esp ? "Sessão" : "Encontro"} registrad${esp ? "a" : "o"}. Abrindo o registro.`
           );
           mudaOpen(false);
           if (res.encontroId) {
-            if (onCreated) {
-              // a agenda navega pro dia do encontro e abre o form nela — "local"
-              // é o datetime naïve (horário de SP), o dia de calendário é o slice
-              onCreated(res.encontroId, local.slice(0, 10));
-            } else {
-              scrollTarget.current = `registrar-${res.encontroId}`;
-              // cobre a navegação entre páginas (ex.: registrar a partir da home)
-              // ?aba= explícito: na própria ficha o AbaPorHash não roda de
-              // novo (só no mount) e o form mora na aba Encontros
-              router.push(`/duplas/${duplaId}?aba=encontros#registrar-${res.encontroId}`);
-              // pushState não dispara hashchange — avisa os cards pra abrir o
-              // form do encontro recém-criado (mesma página) ou ignorar (outra)
-              window.dispatchEvent(new Event("realiza:hash"));
-            }
+            // a agenda navega pro dia do encontro e abre o form nela — "local"
+            // é o datetime naïve (horário de SP), o dia de calendário é o slice
+            onCreated(res.encontroId, local.slice(0, 10));
           }
           router.refresh();
         }
-      } catch {
+      } catch (err) {
+        // sucesso com navegação server-side rejeita a promise com
+        // NEXT_REDIRECT; a navegação já foi aplicada pelo roteador do Next
+        if (ehRedirectDeServerAction(err)) return;
         toast.error("Sem conexão. Tente de novo.");
       }
     });

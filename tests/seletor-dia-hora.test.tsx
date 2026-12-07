@@ -14,18 +14,30 @@ import { resolve } from "node:path";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+const pushMock = vi.hoisted(() => vi.fn());
+const refreshMock = vi.hoisted(() => vi.fn());
+const registrarRetroMock = vi.hoisted(() =>
+  vi.fn(async () => ({ ok: true, encontroId: "e1" }))
+);
+const toastErrorMock = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ refresh: refreshMock, push: pushMock }),
 }));
 vi.mock("@/lib/toast", () => ({
-  toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() },
+  toast: { success: vi.fn(), error: toastErrorMock, warning: vi.fn(), info: vi.fn() },
 }));
 vi.mock("@/lib/actions", () => ({
   agendarEncontroJovem: vi.fn(async () => ({ ok: true })),
   conflitoEncontro: vi.fn(async () => ({ conflitos: [] })),
+  registrarEncontroRetroativo: registrarRetroMock,
+  disponibilidadesDaDupla: vi.fn(async () => ({ mentor: [], jovem: [], jovemNome: null })),
 }));
 vi.mock("@/lib/actions-jovem", () => ({
-  registrarRetroativoJovem: vi.fn(async () => ({ ok: true })),
+  registrarRetroativoJovem: vi.fn(async () => ({ ok: true, encontroId: "e1" })),
+}));
+vi.mock("@/lib/actions-avaliacao", () => ({
+  submeterAvaliacao: vi.fn(async () => ({ ok: true })),
+  definirVisibilidadeAvaliacao: vi.fn(async () => ({ ok: true })),
 }));
 
 import {
@@ -36,6 +48,9 @@ import {
 } from "@/components/seletor-dia-hora";
 import { JovemAgendarDialog } from "@/components/jovem-agendar-dialog";
 import { JovemRetroativoDialog } from "@/components/jovem-retroativo-dialog";
+import { RegistrarRetroativoDialog } from "@/components/registrar-retroativo-dialog";
+import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
+import { JovemAvaliacaoEncadeada } from "@/components/jovem-avaliacao-encadeada";
 import { perfilDeEncontros } from "@/lib/sugestoes-encontro";
 import { assentar, botao, clicar, clicarItem, digitar, esperar, montar } from "./dom";
 
@@ -71,6 +86,12 @@ const campoDia = () =>
   document.querySelector<HTMLInputElement>('input[type="date"]')!;
 const campoHora = () =>
   document.querySelector<HTMLInputElement>('input[type="time"]')!;
+const dialogoAtual = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)!;
+const campoDiaDo = (dlg: HTMLElement) =>
+  dlg.querySelector<HTMLInputElement>('input[type="date"]')!;
+const campoHoraDo = (dlg: HTMLElement) =>
+  dlg.querySelector<HTMLInputElement>('input[type="time"]')!;
 
 /** Abre o select do Base UI e commita o item pelo texto — o gesto de
  *  mouse completo mora no `clicarItem` do harness. */
@@ -428,7 +449,216 @@ describe("dialogs que embrulham o seletor", () => {
     desmontar();
   });
 
+  it("JovemRetroativoDialog abre no encontro alvo da pendência", async () => {
+    const { alvo, desmontar } = montar(
+      <JovemRetroativoDialog
+        duplaId="d1"
+        numeros={[4, 5]}
+        numeroInicial={5}
+      />
+    );
+    act(() => clicar(botao(alvo, "Registrar encontro")));
+    await assentar();
+    expect(document.querySelector("#retro-numero-select")?.textContent).toContain(
+      "5º encontro"
+    );
+    desmontar();
+  });
+
+  it("JovemRetroativoDialog encadeia a avaliação do encontro recém-registrado", async () => {
+    const { alvo, desmontar } = montar(
+      <>
+        <JovemRetroativoDialog
+          duplaId="d1"
+          numeros={[4]}
+          primeiroNome="Maria"
+        />
+        <JovemAvaliacaoEncadeada />
+      </>
+    );
+    act(() => clicar(botao(alvo, "Registrar encontro")));
+    await assentar();
+    act(() => {
+      digitar(campoDia(), "2026-11-20");
+      digitar(campoHora(), "19:00");
+    });
+    await assentar();
+    act(() => clicar(botao(document, "Registrar e continuar")));
+    await assentar();
+    const titulo = document.querySelector('[data-slot="dialog-title"]');
+    expect(titulo?.textContent).toContain("4º encontro");
+    expect(document.body.textContent).toContain("Agora não");
+    expect(document.body.textContent).toContain("só a nota é obrigatória");
+    act(() => clicar(botao(document, "Agora não")));
+    await assentar();
+    desmontar();
+  });
+
+  it("RegistrarRetroativoDialog pede navegação server-side na rota dedicada", async () => {
+    pushMock.mockClear();
+    refreshMock.mockClear();
+    registrarRetroMock.mockClear();
+    const { alvo, desmontar } = montar(
+      <RegistrarRetroativoDialog
+        duplaId="d1"
+        faltantes={[{ numero: 4, dataSugerida: "2026-11-20" }]}
+      />
+    );
+    act(() => clicar(botao(alvo, "Registrar encontro")));
+    await assentar();
+    const dlg = dialogoAtual();
+    act(() => {
+      digitar(campoDiaDo(dlg), "2026-11-20");
+      digitar(campoHoraDo(dlg), "19:00");
+    });
+    await assentar();
+    act(() => clicar(botao(dlg, "Registrar encontro")));
+    await assentar();
+    expect(registrarRetroMock).toHaveBeenCalledWith(
+      "d1",
+      4,
+      "2026-11-20T19:00",
+      { proximoPasso: "rota" }
+    );
+    // a navegação real vem do redirect() da action — um push aqui recriaria
+    // a corrida com o RSC payload revalidado da rota de origem
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(refreshMock).not.toHaveBeenCalled();
+    desmontar();
+    document.querySelectorAll('[role="dialog"]').forEach((el) => el.remove());
+  });
+
+  it("RegistrarRetroativoDialog não trata NEXT_REDIRECT como falta de conexão", async () => {
+    toastErrorMock.mockClear();
+    registrarRetroMock.mockClear();
+    const redirectErro = Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT;push;/duplas/d1/registrar/e1?fluxo=retroativo;307;",
+    });
+    registrarRetroMock.mockRejectedValueOnce(redirectErro);
+    const { alvo, desmontar } = montar(
+      <RegistrarRetroativoDialog
+        duplaId="d1"
+        faltantes={[{ numero: 4, dataSugerida: "2026-11-20" }]}
+      />
+    );
+    act(() => clicar(botao(alvo, "Registrar encontro")));
+    await assentar();
+    const dlg = dialogoAtual();
+    act(() => {
+      digitar(campoDiaDo(dlg), "2026-11-20");
+      digitar(campoHoraDo(dlg), "19:00");
+    });
+    await assentar();
+    act(() => clicar(botao(dlg, "Registrar encontro")));
+    await assentar();
+    expect(registrarRetroMock).toHaveBeenCalled();
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Sem conexão. Tente de novo.");
+    desmontar();
+    document.querySelectorAll('[role="dialog"]').forEach((el) => el.remove());
+  });
+
+  it("RegistrarRetroativoDialog com onCreated preserva o encadeamento inline", async () => {
+    refreshMock.mockClear();
+    registrarRetroMock.mockClear();
+    const onCreated = vi.fn();
+    const { alvo, desmontar } = montar(
+      <RegistrarRetroativoDialog
+        duplaId="d1"
+        faltantes={[{ numero: 4, dataSugerida: "2026-11-20" }]}
+        onCreated={onCreated}
+      />
+    );
+    act(() => clicar(botao(alvo, "Registrar encontro")));
+    await assentar();
+    const dlg = dialogoAtual();
+    act(() => {
+      digitar(campoDiaDo(dlg), "2026-11-20");
+      digitar(campoHoraDo(dlg), "19:00");
+    });
+    await assentar();
+    act(() => clicar(botao(dlg, "Registrar encontro")));
+    await assentar();
+    expect(registrarRetroMock).toHaveBeenCalledWith(
+      "d1",
+      4,
+      "2026-11-20T19:00",
+      { proximoPasso: "inline" }
+    );
+    expect(onCreated).toHaveBeenCalledWith("e1", "2026-11-20");
+    expect(refreshMock).toHaveBeenCalled();
+    desmontar();
+    document.querySelectorAll('[role="dialog"]').forEach((el) => el.remove());
+  });
+
+  it("AgendarEncontroDialog no ramo retroativo também delega a navegação ao servidor", async () => {
+    pushMock.mockClear();
+    refreshMock.mockClear();
+    registrarRetroMock.mockClear();
+    const { alvo, desmontar } = montar(
+      <AgendarEncontroDialog
+        duplaId="d1"
+        numero={4}
+        atual={null}
+        sugerido="2026-11-20T19:00"
+      />
+    );
+    act(() => clicar(botao(alvo, "Agendar encontro")));
+    await assentar();
+    const dlg = dialogoAtual();
+    act(() => {
+      digitar(campoDiaDo(dlg), "2026-11-20");
+      digitar(campoHoraDo(dlg), "19:00");
+    });
+    await assentar();
+    act(() => clicar(botao(dlg, "Registrar encontro")));
+    await assentar();
+    expect(registrarRetroMock).toHaveBeenCalledWith(
+      "d1",
+      4,
+      "2026-11-20T19:00",
+      { proximoPasso: "rota" }
+    );
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(refreshMock).not.toHaveBeenCalled();
+    desmontar();
+    document.querySelectorAll('[role="dialog"]').forEach((el) => el.remove());
+  });
+
+  it("AgendarEncontroDialog também não trata NEXT_REDIRECT como falta de conexão", async () => {
+    toastErrorMock.mockClear();
+    registrarRetroMock.mockClear();
+    const redirectErro = Object.assign(new Error("NEXT_REDIRECT"), {
+      digest: "NEXT_REDIRECT;push;/duplas/d1/registrar/e1?fluxo=retroativo;307;",
+    });
+    registrarRetroMock.mockRejectedValueOnce(redirectErro);
+    const { alvo, desmontar } = montar(
+      <AgendarEncontroDialog
+        duplaId="d1"
+        numero={4}
+        atual={null}
+        sugerido="2026-11-20T19:00"
+      />
+    );
+    act(() => clicar(botao(alvo, "Agendar encontro")));
+    await assentar();
+    const dlg = dialogoAtual();
+    act(() => {
+      digitar(campoDiaDo(dlg), "2026-11-20");
+      digitar(campoHoraDo(dlg), "19:00");
+    });
+    await assentar();
+    act(() => clicar(botao(dlg, "Registrar encontro")));
+    await assentar();
+    expect(registrarRetroMock).toHaveBeenCalled();
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Sem conexão. Tente de novo.");
+    desmontar();
+    document.querySelectorAll('[role="dialog"]').forEach((el) => el.remove());
+  });
+
   it("JovemRetroativoDialog sem elegível: dialog pequeno com a fronteira explicada", async () => {
+    document.querySelectorAll('[role="dialog"]').forEach((el) => el.remove());
     const { alvo, desmontar } = montar(
       <JovemRetroativoDialog duplaId="d1" numeros={[]} />
     );

@@ -1195,6 +1195,8 @@ export default async function JovemHome({
                   <JovemRetroativoDialog
                     duplaId={duplaDppId}
                     numeros={numerosRetro}
+                    primeiroNome={primeiroNome}
+                    temMedia={mediaPorDupla.get(duplaDppId) ?? false}
                     trigger={
                       <Button variant="ghost" size="sm" className="-ml-2.5">
                         <ClockCounterClockwise size={15} aria-hidden />
