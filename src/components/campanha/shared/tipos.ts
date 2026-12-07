@@ -143,13 +143,15 @@ export type PaginaCampanhaJovemVM = {
 
 // ---------- Wizard 2 etapas de regularização (T031) ----------
 
-export type SituacaoPassoS0 = "sem_registro" | "agendado_vencido" | "nao_aconteceu" | "sem_agendamento";
+export type SituacaoPassoS0 = "sem_registro" | "agendado_vencido" | "nao_aconteceu" | "agendado" | "sem_agendamento";
 
 export type PassoElegivelRegularizacao = {
   numero: number;
   tituloGuia: string;
   semanaSugerida: string;
   situacao: SituacaoPassoS0;
+  /** Data/hora real do compromisso quando o passo segue agendado. */
+  agendadoPara?: string | null;
   /** Se o passo já teve encontro realizado com registro factual, não pode ser regularizado (FR-014). */
   realizadoFactual?: boolean;
   /** Se o passo já está coberto por regularização viva. */

@@ -26,6 +26,7 @@ const servidor = vi.hoisted(() => ({
   },
   participantes: [] as unknown[],
   duplas: [] as unknown[],
+  cicloEventos: [] as unknown[],
   previa: vi.fn(),
   statusAnistia: vi.fn(),
 }));
@@ -51,7 +52,7 @@ vi.mock("@/lib/queries", () => ({
   getMinhasDuplas: async () => servidor.duplas,
   getDupla: async (id: string) =>
     (servidor.duplas as Array<{ id: string }>).find((d) => d.id === id) ?? null,
-  getCicloEventos: async () => [],
+  getCicloEventos: async () => servidor.cicloEventos,
   getMeuMentorProfile: async () => ({ disponibilidade: null }),
 }));
 
@@ -116,6 +117,7 @@ beforeEach(() => {
   };
   servidor.participantes = [];
   servidor.duplas = [duplaDoMentor()];
+  servidor.cicloEventos = [];
   servidor.previa.mockReset();
   servidor.previa.mockResolvedValue({ numeros: [], quantidade: 0, s0: 0 });
   servidor.statusAnistia.mockReset();
@@ -149,6 +151,51 @@ describe("getDadosPaginaCampanhaAdulto — prévias de regularização", () => {
 
     expect(dados?.vm.resumo.fase).toBe("ativa");
     expect(servidor.previa).toHaveBeenCalledWith("dupla-1");
+  });
+});
+
+describe("getDadosWizardRegularizacao — agendamento real do passo", () => {
+  it("classifica agendado futuro como agendado e expõe a data real, não 'sem agendamento'", async () => {
+    const agendadoPara = new Date(Date.now() + 8 * 24 * 3_600_000).toISOString();
+    const dataOficialPassada = new Date(Date.now() - 6 * 24 * 3_600_000)
+      .toISOString()
+      .slice(0, 10);
+    servidor.cicloEventos = [
+      {
+        cronograma_id: "cron-1",
+        tipo: "encontro",
+        numero: 7,
+        data: dataOficialPassada,
+      },
+    ];
+    const dupla = {
+      ...duplaDoMentor(),
+      encontros: [
+        {
+          id: "enc-7",
+          dupla_id: "dupla-1",
+          numero: 7,
+          data_hora: agendadoPara,
+          realizado_em: null,
+          duracao_min: 60,
+          status: "agendado",
+          origem: "plataforma",
+          link: null,
+          motivo_reagendamento: null,
+        },
+      ],
+    };
+    servidor.duplas = [dupla];
+    servidor.previa.mockResolvedValue({ numeros: [7], quantidade: 1, s0: 1 });
+
+    const dados = await getDadosWizardRegularizacao("dupla-1");
+
+    expect(dados?.passos).toHaveLength(1);
+    expect(dados?.passos[0]).toMatchObject({
+      numero: 7,
+      situacao: "agendado",
+      agendadoPara,
+    });
   });
 });
 

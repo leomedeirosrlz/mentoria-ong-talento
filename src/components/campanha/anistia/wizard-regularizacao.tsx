@@ -572,6 +572,11 @@ export function WizardRegularizacao({
                                 {semanaTexto}
                               </span>
                             )}
+                            {p.agendadoPara && (
+                              <span className="block text-xs text-muted-foreground">
+                                Agendado para {formatarDataHoraCurta(p.agendadoPara)}
+                              </span>
+                            )}
                             {p.instrumentosRelacionados?.length ? (
                               <span className="block text-xs text-muted-foreground">
                                 Instrumento: {p.instrumentosRelacionados.join(", ")}
