@@ -51,6 +51,8 @@ import { HomeDestaques } from "@/components/destaques";
 import { CardCampanhaAdulto } from "@/components/campanha";
 import { EXEMPLO_ADULTO_PADRAO_GARANTIDO } from "@/components/campanha/shared/fixtures";
 import { demoRole } from "@/lib/demo/mode";
+import { getDadosPaginaCampanhaAdulto } from "@/lib/dados-campanha";
+import { metaDestaquesCampanhaAdulto } from "@/lib/campanha/destaques";
 import type { DadosIniciaisModalCadastro } from "@/components/cadastro-dinamico-modal";
 import { AvisosSection } from "@/components/avisos-section";
 
@@ -397,12 +399,24 @@ export default async function HomePage({
       : Promise.resolve([]),
   ]);
   const duplasOpcoes = duplasOpcoesChamado(duplas, me!.id);
-  // Campanha 031 só na demo interativa: mentor vê o card de pendências no
-  // carrossel sem ligar a campanha real; sem cookie de demo, nada muda.
+  // Demo preserva os fixtures locais. Sem cookie de demo, a home usa o VM
+  // real da campanha; as leituras de domínio compartilhadas com a home são
+  // deduplicadas por React.cache e as regras de kit/pontos ficam no adaptador
+  // único de dados-campanha.
   const papelDemo = await demoRole();
-  const campanhaDemo =
+  const dadosCampanhaReal = papelDemo
+    ? null
+    : await getDadosPaginaCampanhaAdulto();
+  const resumoCampanhaReal = dadosCampanhaReal?.vm.resumo ?? null;
+  const campanhaMeta =
+    papelDemo === "mentor_dpp"
+      ? { ativa: true }
+      : metaDestaquesCampanhaAdulto(resumoCampanhaReal);
+  const campanhaHome =
     papelDemo === "mentor_dpp" ? (
       <CardCampanhaAdulto resumo={EXEMPLO_ADULTO_PADRAO_GARANTIDO} />
+    ) : campanhaMeta && resumoCampanhaReal ? (
+      <CardCampanhaAdulto resumo={resumoCampanhaReal} />
     ) : undefined;
   return (
     <div className="space-y-8">
@@ -426,8 +440,8 @@ export default async function HomePage({
             cadastroDinamico={resumoCadastro}
             dadosCadastroDinamico={dadosCadastroDinamico}
             avisos={avisos}
-            campanha={campanhaDemo}
-            campanhaMeta={campanhaDemo ? { ativa: true } : undefined}
+            campanha={campanhaHome}
+            campanhaMeta={campanhaMeta}
           />
         }
       />
