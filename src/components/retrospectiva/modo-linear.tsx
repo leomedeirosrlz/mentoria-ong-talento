@@ -2,32 +2,26 @@
 
 import Link from "next/link";
 import { ArrowLeft, Check, X } from "@phosphor-icons/react";
-import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
+import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 
 interface ModoLinearProps {
-  dados: RetroDemoDados;
-  lembrancaEscolhida: EncontroRetroDemo | null;
+  dados: DadosStories;
+  lembrancaEscolhida: EncontroStory | null;
+  sairPara: string;
+  onVerCartazes: () => void;
   onVoltarStories: () => void;
 }
 
 export function ModoLinear({
   dados,
   lembrancaEscolhida,
+  sairPara,
+  onVerCartazes,
   onVoltarStories,
 }: ModoLinearProps) {
-  const compartilhar = async () => {
-    const url = typeof window !== "undefined" ? window.location.href : "";
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link da demonstração copiado.");
-    } catch {
-      toast.info("Copie o endereço do navegador para compartilhar.");
-    }
-  };
-
+  const tempo = medidaDeTempo(dados.minutosEmDupla);
   const primeiro = dados.encontros[0];
   const feitos = dados.combinados.filter((c) => c.status === "feito");
   const emAberto = dados.combinados.filter((c) => c.status === "em_aberto");
@@ -62,7 +56,7 @@ export function ModoLinear({
             <span>Stories</span>
           </Button>
           <Link
-            href="/demo"
+            href={sairPara}
             aria-label="Fechar"
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon-sm" }),
@@ -98,12 +92,12 @@ export function ModoLinear({
               </p>
               <p className="mt-1 text-sm text-white/80">encontros</p>
             </div>
-            <div>
+            {tempo && <div>
               <p className="font-mono text-4xl font-bold tabular-nums text-[#9FC743]">
-                {dados.horasEmDupla}
+                {tempo.valor}
               </p>
-              <p className="mt-1 text-sm text-white/80">horas em dupla</p>
-            </div>
+              <p className="mt-1 text-sm text-white/80">{tempo.legenda}</p>
+            </div>}
           </section>
         )}
 
@@ -164,6 +158,11 @@ export function ModoLinear({
           </section>
         )}
 
+        {(dados.atividade.liza || dados.atividade.destaque) && <section className="space-y-2 border-b border-white/10 pb-6">
+          <h2 className="text-xl">Um recado da Liza</h2>
+          {dados.atividade.destaque && <p>{dados.atividade.destaque.destaque} {dados.atividade.destaque.contexto}</p>}
+          {dados.atividade.liza && <p>{dados.atividade.liza.chamada} {dados.atividade.liza.fala}</p>}
+        </section>}
         <section className="space-y-3 pb-2">
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#FFD633]">
             {lembrancaEscolhida
@@ -185,10 +184,10 @@ export function ModoLinear({
 
           <Button
             type="button"
-            onClick={compartilhar}
+            onClick={onVerCartazes}
             className="mt-2 h-11 w-full rounded-full bg-[#9FC743] text-sm font-semibold text-[#141916] hover:bg-[#9FC743]/90"
           >
-            Compartilhar link
+            Escolher meu cartaz
           </Button>
         </section>
       </div>

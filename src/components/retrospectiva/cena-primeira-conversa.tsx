@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { LegendaMovel, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
 import { CirculoCaneta } from "./circulo-caneta";
-import type { RetroDemoDados } from "./fixtures-demo";
+import type { DadosStories } from "@/lib/retrospectiva-stories";
 import { useBatida } from "./use-batida";
 
 const DIA = 86_400_000;
@@ -69,7 +69,7 @@ export function CenaPrimeiraConversa({
   onRipple,
   parado,
 }: {
-  dados: RetroDemoDados;
+  dados: DadosStories;
   onAvancar: () => void;
   onRipple: (x: number, y: number, forca?: number) => void;
   parado: boolean;
@@ -82,6 +82,7 @@ export function CenaPrimeiraConversa({
   const fim = useMemo(() => diaCivil(primeiro?.dataIso), [primeiro?.dataIso]);
   const calendario = Boolean(inicio && fim && inicio < fim);
   const [batida, revelar] = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
+  if (!primeiro) return null;
   const saiu = !calendario || batida > 0;
   const chegou = !calendario || batida > 1;
   const tema = batida === (calendario ? PAUSAS.length : SEM_TURMA.length);
@@ -142,7 +143,7 @@ export function CenaPrimeiraConversa({
               <span aria-hidden className="block leading-[1.07]">
                 {data
                   ? String(data.getUTCDate()).padStart(2, "0")
-                  : primeiro?.dataCurta?.split(" de ")[0] || primeiro?.numero}
+                  : primeiro.dataCurta.split(" de ")[0] || `nº ${primeiro.numero}`}
               </span>
             )}
             <CirculoCaneta
@@ -159,7 +160,7 @@ export function CenaPrimeiraConversa({
               palavra={
                 (data
                   ? mes.format(data)
-                  : primeiro?.dataCurta?.split(" de ")[1]) ?? ""
+                  : primeiro?.dataCurta?.split(" de ")[1]) ?? "encontro"
               }
               parado={parado}
             />
@@ -168,7 +169,7 @@ export function CenaPrimeiraConversa({
         <p className="sr-only" aria-live="polite">
           {!saiu && inicio
             ? `Início da turma, ${inicio.getUTCDate()} de ${mes.format(inicio)}`
-            : primeiro?.dataCurta}
+            : primeiro?.dataCurta || `Encontro número ${primeiro.numero}`}
         </p>
         <div className="mt-[clamp(1.6rem,5dvh,3.2rem)] min-h-[4.7rem] max-w-sm">
           {primeiro?.tema && (

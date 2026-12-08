@@ -24,9 +24,14 @@ export function useBatida(pausas: readonly number[], parado: boolean) {
     });
   }, [tempo, pausas, parado]);
   const marcar = (etapa: number) => {
-    const fim = inicio.current + pausas.slice(0, etapa).reduce((a, b) => a + b, 0);
+    const fim =
+      inicio.current + pausas.slice(0, etapa).reduce((a, b) => a + b, 0);
     if (tempo && tempo.get() < fim) tempo.set(fim);
     setIndice(etapa);
   };
-  return [parado ? pausas.length : indice, () => marcar(pausas.length), () => marcar(Math.min(indice + 1, pausas.length))] as const;
+  return [
+    parado ? pausas.length : indice,
+    () => marcar(pausas.length),
+    () => marcar(Math.min(indice + 1, pausas.length)),
+  ] as const;
 }

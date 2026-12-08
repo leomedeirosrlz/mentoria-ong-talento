@@ -1,55 +1,11 @@
-import { conversasDaDupla, type ConversasRetro } from "@/lib/retrospectiva-conversas";
+import { conversasDaDupla } from "@/lib/retrospectiva-conversas";
+
+import { bilheteDaLiza, escolherFato, fatosDaAtividade } from "@/lib/retrospectiva-atividade";
+import type { DadosStories, EncontroStory, AreaRodaStory, CombinadoStory } from "@/lib/retrospectiva-stories";
 
 export type EstadoDemoRetro = "completo" | "comecando" | "poster";
 
-export interface EncontroRetroDemo {
-  numero: number;
-  dataIso?: string;
-  dataCurta: string; // ex: "12 de fevereiro"
-  mesAno: string; // ex: "fev. 2026"
-  tema: string;
-  notaCurta?: string;
-}
-
-export interface CombinadoRetroDemo {
-  id: string;
-  titulo: string;
-  status: "feito" | "em_aberto";
-  registradoEm: string;
-}
-
-export interface AreaRodaDemo {
-  id: string;
-  rotulo: string;
-  inicial: number; // 1..10 (fev. 2026)
-  formal: number; // 1..10 (nov. 2026)
-}
-
-export interface RetroDemoDados {
-  estado: EstadoDemoRetro;
-  comecando: boolean;
-  seed: string;
-  nome: string;
-  turma: string;
-  periodo: string;
-  inicioTurma: string | null;
-  conversas: ConversasRetro;
-  encontrosTotal: number;
-  encontrosRealizados: number;
-  horasEmDupla: number;
-  /** Lista dos encontros realizados com data e tema reais do registro */
-  encontros: EncontroRetroDemo[];
-  /** Combinados registrados (feitos e em aberto, sem julgar) */
-  combinados: CombinadoRetroDemo[];
-  /** Roda da Vida inicial x formal (null quando ainda não há duas entregas) */
-  roda: {
-    dataInicial: string;
-    dataFormal: string;
-    areas: AreaRodaDemo[];
-  } | null;
-}
-
-const ENCONTROS_BIA_2026: EncontroRetroDemo[] = [
+const ENCONTROS_BIA_2026: EncontroStory[] = [
   {
     numero: 1,
     dataIso: "2026-02-12",
@@ -148,7 +104,7 @@ const AVALIACOES_BIA = [
   { numero: 12, temas: ["carreira"] }, { numero: 13, temas: ["pdm"] },
 ];
 
-const COMBINADOS_BIA: CombinadoRetroDemo[] = [
+const COMBINADOS_BIA: CombinadoStory[] = [
   {
     id: "comb-curriculo",
     titulo: "Montar meu currículo",
@@ -176,7 +132,7 @@ const COMBINADOS_BIA: CombinadoRetroDemo[] = [
 ];
 
 // Respeita áreas que cresceram, ficaram iguais ou oscilaram de forma honesta
-const RODA_BIA: AreaRodaDemo[] = [
+const RODA_BIA: AreaRodaStory[] = [
   { id: "carreira", rotulo: "Carreira", inicial: 4, formal: 8 },
   { id: "estudos", rotulo: "Estudos", inicial: 6, formal: 8 },
   { id: "comunicacao", rotulo: "Comunicação", inicial: 5, formal: 8 },
@@ -196,7 +152,8 @@ export function normalizarEstadoDemo(valor?: string | string[]): EstadoDemoRetro
 export function obterDadosRetroDemo(
   estado: EstadoDemoRetro,
   seedParam?: string | string[],
-): RetroDemoDados {
+  liza?: string | string[],
+): DadosStories {
   const seedBruta = Array.isArray(seedParam) ? seedParam[0] : seedParam;
   const seed =
     seedBruta && seedBruta.trim().length > 0
@@ -206,7 +163,6 @@ export function obterDadosRetroDemo(
 
   const encontros = comecando ? ENCONTROS_BIA_2026.slice(0, 1) : ENCONTROS_BIA_2026;
   return {
-    estado,
     comecando,
     seed,
     nome: "Bia",
@@ -216,7 +172,12 @@ export function obterDadosRetroDemo(
     conversas: conversasDaDupla(encontros, AVALIACOES_BIA),
     encontrosTotal: 16,
     encontrosRealizados: comecando ? 1 : 14,
-    horasEmDupla: comecando ? 1 : 38,
+    minutosEmDupla: (comecando ? 1 : 38) * 60,
+    atividade: {
+      destaque: comecando ? null : escolherFato(fatosDaAtividade(
+        ["2026-10-06","2026-10-14","2026-10-20","2026-10-29","2026-11-06"].map(d => d + "T17:00:00Z"), 4, { areas: RODA_BIA })),
+      liza: bilheteDaLiza(liza === "sem-dados" ? null : liza === "pouco" ? 2 : comecando || liza === "sem-conversa" ? 0 : 18, true),
+    },
     encontros,
     combinados: comecando ? [] : COMBINADOS_BIA,
     roda: comecando

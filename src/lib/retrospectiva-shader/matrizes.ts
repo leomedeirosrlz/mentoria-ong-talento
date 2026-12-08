@@ -59,13 +59,19 @@ export const MATRIZES = {
     luz: "M-12 8H18V10H-10V32H-12Z M75 93H107V64H109V95H75Z",
     pivo: [0.50, 0.50], movimento: [0.008, 0.008, 0.0, 0.05],
   },
+  selo_postal: {
+    // Bordas serrilhadas do selo e três linhas de carimbo na margem da carta.
+    banho: "M63 -14H116V19L110 16L106 21L102 17L98 22L94 18L90 23L86 19L82 24L78 20L74 25L70 21L66 26Z M-12 79Q6 69 23 79T56 80L56 85Q40 91 22 83T-12 84Z",
+    luz: "M-12 87Q5 78 23 86T56 87L56 90Q39 96 22 89T-12 90Z M-12 94Q5 85 23 93T56 94L56 96Q39 103 22 96T-12 97Z M73 -7L110 -12L114 10L78 16Z",
+    pivo: [0.85, 0.12], movimento: [0.034, 0.014, 0.035, 0.015],
+  },
 } as const;
 
 export type MatrizVidro = keyof typeof MATRIZES;
 export const ORDEM_MATRIZES = Object.keys(MATRIZES) as MatrizVidro[];
 
 // A margem permite deslocar a chapa sem esticar o último texel no campo visível.
-export const GRADE_ATLAS = [5, 2] as const;
+export const GRADE_ATLAS = [6, 2] as const;
 export const MARGEM_ATLAS = 0.22;
 export const LADO_CHAPA = 320;
 

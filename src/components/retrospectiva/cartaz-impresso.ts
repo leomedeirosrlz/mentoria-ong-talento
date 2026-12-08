@@ -2,7 +2,7 @@ import { MATRIZES, type MatrizVidro } from "@/lib/retrospectiva-shader/matrizes"
 import { MARCA } from "./arte-edicao";
 import { desenharCirculoCanetaCanvas } from "./circulo-caneta";
 import { tracoDoPerfil } from "./emblemas";
-import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
+import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 
 const { lima, amarelo, tinta, papel } = MARCA;
 const PALETAS = {
@@ -20,6 +20,7 @@ const MODELOS = {
   lembranca: { nome: "Uma lembrança", paleta: "folha", matriz: "fotograma" },
   assuntos: { nome: "Deu assunto", paleta: "petroleo", matriz: "afinidade" },
   perfil: { nome: "Nosso perfil", paleta: "mata", matriz: "perfil" },
+  combinados: { nome: "Do papel", paleta: "mata", matriz: "dobras" },
   data: { nome: "A primeira data", paleta: "sol", matriz: "panorama" },
 } as const satisfies Record<string, { nome: string; paleta: Paleta; matriz: MatrizVidro }>;
 export type ModeloCartaz = keyof typeof MODELOS;
@@ -43,15 +44,17 @@ export function trocarTinta(modelo: ModeloCartaz, cores: PreferenciasCartaz["cor
   return { ...cores, [modelo]: ORDEM[(ORDEM.indexOf(atual) + 1) % ORDEM.length] };
 }
 
-export function modelosDaEdicao(dados: RetroDemoDados) {
+export function modelosDaEdicao(dados: DadosStories) {
   const ids: ModeloCartaz[] = dados.comecando
-    ? ["data", "lembranca"]
-    : ["resumo", "tempo"];
+    ? [...(dados.encontros[0]?.dataCurta ? ["data" as const] : []), "lembranca"]
+    : ["resumo"];
   if (!dados.comecando) {
+    if (dados.minutosEmDupla) ids.push("tempo");
     if (dados.encontros.length) ids.push("lembranca");
     if (dados.conversas.assuntos.length) ids.push("assuntos");
     if (dados.conversas.persona) ids.push("perfil");
   }
+  if (dados.combinados.some(c => c.status === "feito")) ids.push("combinados");
   return ids.map((id) => ({ id, nome: MODELOS[id].nome }));
 }
 
@@ -128,13 +131,15 @@ function linhas(ctx: CanvasRenderingContext2D, frase: string, max: number) {
 /** O canvas selecionado é tanto a prova na tela quanto a fonte do PNG. */
 export function imprimirCartaz(
   canvas: HTMLCanvasElement,
-  dados: RetroDemoDados,
-  escolhido: EncontroRetroDemo | null,
+  dados: DadosStories,
+  escolhido: EncontroStory | null,
   escolha: PreferenciasCartaz,
   escala = 2,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return false;
+  const tempo = medidaDeTempo(dados.minutosEmDupla);
+  const unidadeTempo = tempo && tempo.curto !== String(tempo.valor) ? "em dupla" : tempo?.legenda;
   const id = escolha.modelo;
   const cores = tintaDoCartaz(id, escolha.cores);
   const quadrado = escolha.formato === "1:1";
@@ -230,7 +235,7 @@ export function imprimirCartaz(
     );
     for (const [i, [valor, unidade]] of [
       [dados.encontrosRealizados, "encontros"],
-      [dados.horasEmDupla, "horas em dupla"],
+      ...(tempo ? [[tempo.curto, unidadeTempo]] : []),
     ].entries()) {
       const coluna = x + i * 235;
       texto(
@@ -281,13 +286,13 @@ export function imprimirCartaz(
       h * 0.285,
     );
     texto(
-      id === "tempo" ? String(dados.horasEmDupla) : dia,
+      id === "tempo" ? (tempo?.curto ?? "") : dia,
       meio,
       h * 0.565,
       `600 ${quadrado ? 152 : 216}px ${sans}`,
     );
     texto(
-      id === "tempo" ? "horas em dupla" : mes ? "de " + mes : "",
+      id === "tempo" ? (unidadeTempo ?? "") : mes ? "de " + mes : "",
       meio,
       h * 0.675,
       `italic ${quadrado ? 47 : 62}px ${serif}`,
@@ -331,6 +336,21 @@ export function imprimirCartaz(
       h * 0.826,
     );
     ctx.textAlign = "left";
+  } else if (id === "combinados") {
+    const n = dados.combinados.filter(c => c.status === "feito").length;
+    pequena("DA CONVERSA PARA A PRÁTICA", x, h * .235);
+    texto(String(n), x, h * .61, `600 ${quadrado ? 162 : 226}px ${sans}`, cores.tinta, 278);
+    ctx.strokeStyle = acento;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = quadrado ? 12 : 15;
+    ctx.beginPath();
+    ctx.moveTo(318, h * .52);
+    ctx.quadraticCurveTo(337, h * .54, 352, h * .565);
+    ctx.quadraticCurveTo(393, h * .48, 461, h * .383);
+    ctx.stroke();
+    texto(n === 1 ? "combinado" : "combinados", x, h * .737, `italic ${quadrado ? 53 : 71}px ${serif}`, acento);
+    texto(n === 1 ? "que saiu do papel." : "que saíram do papel.", x, h * .826, `500 ${quadrado ? 31 : 42}px ${sans}`);
   } else if (id === "assuntos") {
     texto(
       "Deu assunto.",

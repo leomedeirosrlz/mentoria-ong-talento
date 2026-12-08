@@ -21,7 +21,7 @@
   62% { opacity: 1; }
   to { opacity: 1; filter: blur(0); }
 }
-.lugarMarca { display: grid; height: 17px; margin-bottom: clamp(18px, 3.8dvh, 35px); place-items: center; }
+.lugarMarca { display: flex; align-items: center; justify-content: center; gap: 12px; height: 33px; margin-bottom: clamp(18px, 3.8dvh, 35px); place-items: center; }
 .assinatura { width: clamp(81px, 10vw, 112px); }
 .pergunta {
   font-size: clamp(3rem, min(13vw, 11.5dvh), 6.8rem);

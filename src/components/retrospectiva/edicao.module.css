@@ -114,3 +114,5 @@
 @media (max-height: 630px) {
   .cabecalho { top: max(4px, env(safe-area-inset-top)); }
 }
+
+.palco[data-pausado="true"] * { animation-play-state: paused !important; }

@@ -27,13 +27,14 @@ import {
   type ModeloCartaz,
   type PreferenciasCartaz,
 } from "./cartaz-impresso";
-import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
+import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 import styles from "./cartaz.module.css";
 
 interface Props {
-  dados: RetroDemoDados;
-  lembrancaEscolhida: EncontroRetroDemo | null;
-  onMudarLembranca: (encontro: EncontroRetroDemo | null) => void;
+  parado: boolean;
+  dados: DadosStories;
+  lembrancaEscolhida: EncontroStory | null;
+  onMudarLembranca: (encontro: EncontroStory | null) => void;
   preferencias: PreferenciasCartaz;
   onAjustar: (valores: Partial<PreferenciasCartaz>) => void;
 }
@@ -58,9 +59,11 @@ function Prova({
   ativo,
   selecionar,
   mudarCor,
+  parado,
 }: {
-  dados: RetroDemoDados;
-  lembranca: EncontroRetroDemo | null;
+  parado: boolean;
+  dados: DadosStories;
+  lembranca: EncontroStory | null;
   preferencias: PreferenciasCartaz;
   modelo: ModeloCartaz;
   nome: string;
@@ -69,15 +72,22 @@ function Prova({
   mudarCor: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const anterior = useRef<HTMLCanvasElement>(null);
+  const ultimaTinta = useRef<string | null>(null);
   const { formato, nome: comNome, lembranca: comLembranca } = preferencias;
   const paleta = preferencias.cores?.[modelo];
   const tinta = tintaDoCartaz(modelo, preferencias.cores);
+  const tempo = medidaDeTempo(dados.minutosEmDupla);
   const descrever = () => {
     switch (modelo) {
+      case "combinados": {
+        const n = dados.combinados.filter(c => c.status === "feito").length;
+        return n === 1 ? "Um combinado cumprido" : `${n} combinados cumpridos`;
+      }
       case "perfil":
         return dados.conversas.persona?.nome;
       case "tempo":
-        return `${dados.horasEmDupla} horas em dupla`;
+        return tempo ? `${tempo.valor} ${tempo.legenda}` : "";
       case "data":
         return dados.encontros[0]?.dataCurta;
       case "assuntos":
@@ -90,11 +100,23 @@ function Prova({
           ? (lembranca ?? dados.encontros[0])?.tema
           : "Data do encontro";
       case "resumo":
-        return `${dados.encontrosRealizados} encontros e ${dados.horasEmDupla} horas`;
+        return `${dados.encontrosRealizados} encontros${tempo ? ` e ${tempo.valor} ${tempo.legenda}` : ""}`;
     }
   };
   useLayoutEffect(() => {
     let presente = true;
+    let transicao: Animation | undefined;
+    const folha = anterior.current;
+    const prova = ref.current;
+    // A tinta anterior fica só pelo tempo da passagem. O arquivo sempre sai da prova nova.
+    if (ativo && !parado && ultimaTinta.current && ultimaTinta.current !== tinta.nome && folha && prova) {
+      folha.width = Math.max(1, Math.round(prova.clientWidth * 1.5));
+      folha.height = Math.max(1, Math.round(prova.clientHeight * 1.5));
+      folha.getContext("2d")?.drawImage(prova, 0, 0, folha.width, folha.height);
+      transicao = folha.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: "ease-out" });
+      transicao.onfinish = () => { folha.width = folha.height = 1; };
+    }
+    ultimaTinta.current = tinta.nome;
     const desenhar = () => {
       if (!presente || !ref.current) return;
       const ok = imprimirCartaz(
@@ -111,8 +133,10 @@ function Prova({
       void document.fonts.ready.then(desenhar);
     return () => {
       presente = false;
+      transicao?.cancel();
+      if (folha) folha.width = folha.height = 1;
     };
-  }, [dados, lembranca, formato, comNome, comLembranca, modelo, ativo, paleta]);
+  }, [dados, lembranca, formato, comNome, comLembranca, modelo, ativo, paleta, tinta.nome, parado]);
   return (
     <Button
       variant={null}
@@ -129,6 +153,7 @@ function Prova({
       <span className={styles.semCanvas}>
         {nome}. {descrever()}
       </span>
+      <canvas ref={anterior} className={styles.tintaAnterior} width={1} height={1} aria-hidden="true" />
     </Button>
   );
 }
@@ -136,6 +161,7 @@ function Prova({
 const tituloDoModelo = (item: { nome: string }) => item.nome;
 
 export function CenaCardFinal({
+  parado,
   dados,
   lembrancaEscolhida,
   onMudarLembranca,
@@ -236,6 +262,7 @@ export function CenaCardFinal({
               nome={m.nome}
               ativo={ativo}
               selecionar={ir}
+              parado={parado}
               mudarCor={() => {
                 onAjustar({ cores: trocarTinta(m.id, preferencias.cores) });
                 setSalvo(null);

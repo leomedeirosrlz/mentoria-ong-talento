@@ -11,7 +11,7 @@ import {
 } from "./texto-em-cena";
 import { MARCA } from "./arte-edicao";
 import { ContadorFlip } from "./contador-flip";
-import type { RetroDemoDados } from "./fixtures-demo";
+import { medidaDeTempo, type DadosStories } from "@/lib/retrospectiva-stories";
 import { useBatida } from "./use-batida";
 import styles from "./narrativa.module.css";
 
@@ -32,12 +32,14 @@ export function CenaEncontrosHoras({
   onRipple,
   parado,
 }: {
-  dados: RetroDemoDados;
+  dados: DadosStories;
   onRipple: (x: number, y: number, forca?: number) => void;
   parado: boolean;
 }) {
-  const total = dados.horasEmDupla;
-  const marcos = useMemo(() => marcosDoTempo(total), [total]);
+  const tempo = medidaDeTempo(dados.minutosEmDupla);
+  const total = tempo?.valor ?? 0;
+  const horas = tempo?.horas ?? 0;
+  const marcos = useMemo(() => marcosDoTempo(horas), [horas]);
   const [fase, revelar] = useBatida(ASSENTAR, parado);
   const [atingido, setAtingido] = useState(0);
   const final = parado || atingido === total;
@@ -52,6 +54,7 @@ export function CenaEncontrosHoras({
       {dados.encontrosRealizados}
     </motion.strong>
   );
+  if (!tempo) return <section aria-label="Encontros realizados" className={styles.centro}><h2 className={styles.respiro}>{numeroEncontros(true)}<em>encontros em dupla.</em></h2></section>;
   return (
     <section
       aria-label="Encontros e horas em dupla"
@@ -83,7 +86,7 @@ export function CenaEncontrosHoras({
             <ContadorFlip
               valor={total}
               casas={Math.max(2, String(total).length)}
-              unidade={total === 1 ? "hora em dupla" : "horas em dupla"}
+              unidade={tempo.legenda}
               ativo
               marcos={marcos}
               duracaoMs={1350}
@@ -106,7 +109,7 @@ export function CenaEncontrosHoras({
                 texto={
                   final
                     ? "Esse tempo foi de vocês."
-                    : (marco?.texto ?? "Hora por hora…")
+                    : (marco?.texto ?? (horas ? "Hora por hora…" : "Minuto por minuto…"))
                 }
                 parado={parado}
               />

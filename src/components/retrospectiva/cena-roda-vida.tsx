@@ -5,11 +5,11 @@ import { useMovimentoReduzido } from "./use-movimento-reduzido";
 import { Button } from "@/components/ui/button";
 import { useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import type { AreaRodaDemo, RetroDemoDados } from "./fixtures-demo";
+import type { AreaRodaStory, DadosStories } from "@/lib/retrospectiva-stories";
 import { cn } from "@/lib/utils";
 
 interface CenaRodaVidaProps {
-  dados: RetroDemoDados;
+  dados: DadosStories;
   onRipple: (x: number, y: number, forca?: number) => void;
 }
 
@@ -27,7 +27,7 @@ function pontoPolar(indice: number, total: number, nota: number) {
 }
 
 function pathPoligono(
-  areas: AreaRodaDemo[],
+  areas: AreaRodaStory[],
   campo: "inicial" | "formal",
 ): string {
   return (

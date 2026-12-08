@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { motion } from "motion/react";
 import { ArrowUp } from "@phosphor-icons/react";
+import { LizaBlob } from "@/components/liza/liza-blob";
 import { Button } from "@/components/ui/button";
 import { CURVA_LEITURA, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
 import { useBatida } from "./use-batida";
@@ -61,7 +62,7 @@ export function IntroAbertura({
       <div className={styles.composicao}>
         {!visivel && <div className={styles.placa}>{marca(false)}</div>}
         <div aria-hidden={!visivel} inert={!visivel}>
-          <div className={styles.lugarMarca}>{visivel && marca(true)}</div>
+          <div className={styles.lugarMarca}>{visivel && <><span aria-hidden="true"><LizaBlob estado="aberto" tamanho={33} seguirCursor={!parado} estatico={parado} /></span>{marca(true)}</>}</div>
           <h1 className={styles.pergunta}>
             <span className="sr-only">Sua retrospectiva. </span>
             <LinhaRevelada visivel={visivel} atraso={0.12} parado={parado}>

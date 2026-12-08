@@ -13,6 +13,7 @@ export const TINTAS = {
   perfil:            { papel: amarelo, sombra: "#929b2d", luz: "#54682a", tinta: "#354323", texto: "#292b23", angulo: 0.10, foco: 0.46, material: "perfil" },
   combinados:        { papel: "#252c20", sombra: lima, luz: "#e1eab7", tinta: lima, texto: papel, angulo: 0.06, foco: 0.54, material: "dobras" },
   roda:              { papel: "#173236", sombra: "#599a86", luz: lima, tinta: "#c5df8d", texto: papel, angulo: -0.08, foco: 0.43, material: "arcos" },
+  liza:              { papel: "#e9eecf", sombra: "#a0c644", luz: "#ffd531", tinta: "#486027", texto: "#2c3325", angulo: 0.06, foco: 0.55, material: "selo_postal" },
   escolha:           { papel: "#30312b", sombra: "#79834b", luz: amarelo, tinta: amarelo, texto: papel, angulo: -0.05, foco: 0.44, material: "fotograma" },
   card:              { papel: "#222420", sombra: lima, luz: amarelo, tinta: lima, texto: papel, angulo: 0.0, foco: 0.50, material: "moldura" },
 } as const satisfies Record<string, {

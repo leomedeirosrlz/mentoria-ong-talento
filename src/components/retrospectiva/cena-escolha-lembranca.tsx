@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { motion, useIsPresent } from "motion/react";
 import { CirculoCaneta } from "./circulo-caneta";
-import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
+import type { EncontroStory, DadosStories } from "@/lib/retrospectiva-stories";
 
 interface Props {
-  dados: RetroDemoDados;
-  lembrancaEscolhida: EncontroRetroDemo | null;
-  onEscolher: (encontro: EncontroRetroDemo) => void;
+  dados: DadosStories;
+  lembrancaEscolhida: EncontroStory | null;
+  onEscolher: (encontro: EncontroStory) => void;
   onAvancarParaCard: () => void;
   onRipple: (x: number, y: number, forca?: number) => void;
 }

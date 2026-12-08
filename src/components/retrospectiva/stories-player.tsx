@@ -37,12 +37,13 @@ import {
   CenaPerfil,
   Preludio,
 } from "./cenas-conversas";
+import { CenaLiza } from "./cena-liza";
 import { CenaCombinados } from "./cena-combinados";
 import { CenaEncontrosHoras, marcosDoTempo } from "./cena-encontros-horas";
 import { CenaEscolhaLembranca } from "./cena-escolha-lembranca";
 import { CenaPrimeiraConversa } from "./cena-primeira-conversa";
 import { CenaRodaVida } from "./cena-roda-vida";
-import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
+import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 import { IntroAbertura, type FaseAbertura } from "./intro-abertura";
 import { ModoLinear } from "./modo-linear";
 import { RetroShaderCanvas } from "./shader-canvas";
@@ -61,6 +62,7 @@ const NOMES: Record<EtapaRetroId, string> = {
   perfil: "O perfil da dupla",
   encontros_horas: "Encontros e horas",
   combinados: "Os combinados",
+  liza: "Um recado da Liza",
   roda: "Roda da Vida",
   escolha: "A lembrança que fica",
   card: "Seu cartaz",
@@ -117,9 +119,13 @@ interface Gesto {
 export function StoriesPlayer({
   dados,
   forcarBackend = "auto",
+  sairPara = "/demo",
+  cenaInicial,
 }: {
-  dados: RetroDemoDados;
+  dados: DadosStories;
   forcarBackend?: RetroBackend | "auto";
+  sairPara?: string;
+  cenaInicial?: string;
 }) {
   const router = useRouter();
   const palco = useRef<HTMLElement>(null);
@@ -129,37 +135,42 @@ export function StoriesPlayer({
   const suprimirClique = useRef(false);
   const rolagem = useRef({ ultima: -Infinity, total: 0, consumida: false });
   const ultimaTroca = useRef(-Infinity);
-  const [indice, setIndice] = useState(0);
-  const [jaAbriu, setJaAbriu] = useState(false);
   const [fase, setFase] = useState<FaseAbertura>("formando");
   const [leitura, setLeitura] = useState(false);
-  const [lembranca, setLembranca] = useState<EncontroRetroDemo | null>(null);
+  const [lembranca, setLembranca] = useState<EncontroStory | null>(null);
   const [preferencias, setPreferencias] =
     useState<PreferenciasCartaz>(CARTAZ_INICIAL);
   const parado = useMovimentoReduzido() || forcarBackend === "poster";
   const arraste = useMotionValue(0);
   const [segurando, setSegurando] = useState(false);
+  const [explorando, setExplorando] = useState(false);
   const [pausaManual, setPausaManual] = useState(false);
 
   const etapas = useMemo<EtapaRetroId[]>(() => {
-    if (dados.comecando) return ["abertura", "primeira_conversa", "card"];
-    const roteiro: EtapaRetroId[] = [
-      "abertura",
-      "primeira_conversa",
-      "intervalo",
-      "encontros_horas",
-    ];
-    if (dados.conversas.assuntos.length) roteiro.push("assuntos");
-    if (dados.conversas.persona) roteiro.push("perfil");
+    const temLiza = Boolean(dados.atividade.liza || dados.atividade.destaque);
+    const roteiro: EtapaRetroId[] = ["abertura", "primeira_conversa"];
+    if (!dados.comecando) {
+      roteiro.push("intervalo", "encontros_horas");
+      if (dados.conversas.assuntos.length) roteiro.push("assuntos");
+      if (dados.conversas.persona) roteiro.push("perfil");
+    }
     if (dados.combinados.length) roteiro.push("combinados");
     if (dados.roda?.areas.length) roteiro.push("roda");
+    if (temLiza) roteiro.push("liza");
     if (dados.encontros.length > 1) roteiro.push("escolha");
     return [...roteiro, "card"];
   }, [dados]);
+  const [indice, setIndice] = useState(() => Math.max(0, etapas.findIndex(e => e === cenaInicial)));
+  const [jaAbriu, setJaAbriu] = useState(indice > 0);
   const etapa = etapas[indice];
   const relogio = useMemo(() => ({ etapa, tempo: motionValue(0) }), [etapa]);
-  const { duracao, aguardaGesto } = ritmoDaCena(etapa, marcosDoTempo(dados.horasEmDupla).length,
-    dados.combinados.some(c => c.status === "feito") && dados.combinados.some(c => c.status === "em_aberto"));
+  const { duracao, aguardaGesto } = ritmoDaCena(
+    etapa,
+    marcosDoTempo(medidaDeTempo(dados.minutosEmDupla)?.horas ?? 0).length,
+    dados.combinados.some(c => c.status === "feito") &&
+      dados.combinados.some(c => c.status === "em_aberto"),
+    Boolean(dados.atividade.liza && dados.atividade.destaque),
+  );
   const fracao = useTransform(relogio.tempo, [0, duracao], [0, 1]);
   const paleta = TINTAS[etapa];
   const cena = useMemo(
@@ -207,6 +218,7 @@ export function StoriesPlayer({
       ultimaTroca.current = agora;
       if (etapas[indice] === "abertura") setJaAbriu(true);
       if (etapas[proximo] === "abertura") setFase("convite");
+      setExplorando(false);
       setIndice(proximo);
       palco.current?.focus({ preventScroll: true });
     },
@@ -214,7 +226,7 @@ export function StoriesPlayer({
   );
 
   const avancar = useCallback(() => ir(1), [ir]);
-  const concluirCena = useCallback(() => { if (!aguardaGesto) ir(1); }, [ir, aguardaGesto]);
+  const concluirCena = useCallback(() => { if (!aguardaGesto && !explorando) ir(1); }, [ir, aguardaGesto, explorando]);
   useReproduzirCena(relogio.tempo, duracao, parado || leitura || segurando || pausaManual, concluirCena);
 
   useEffect(() => {
@@ -264,7 +276,7 @@ export function StoriesPlayer({
         return;
       if (e.key === "Escape") {
         if (leitura) trocarLeitura(false);
-        else router.push("/demo");
+        else router.push(sairPara);
         return;
       }
       if (leitura || emRegistro) return;
@@ -290,7 +302,7 @@ export function StoriesPlayer({
     }
     window.addEventListener("keydown", teclar);
     return () => window.removeEventListener("keydown", teclar);
-  }, [ir, leitura, emRegistro, router, temDialogo]);
+  }, [ir, leitura, emRegistro, router, sairPara, temDialogo]);
 
   const rolar = (e: WheelEvent<HTMLElement>) => {
     if (
@@ -402,6 +414,7 @@ export function StoriesPlayer({
       ref={palco}
       tabIndex={-1}
       aria-label="Minha retrospectiva"
+      data-pausado={segurando || pausaManual || leitura || undefined}
       initial={false}
       animate={{ backgroundColor: paleta.papel }}
       transition={{ duration: parado ? 0 : 0.46, ease: CURVA }}
@@ -451,7 +464,7 @@ export function StoriesPlayer({
         <RetroShaderCanvas
           cena={cena}
           forcarBackend={forcarBackend}
-          ativo={!leitura}
+          ativo={!leitura && !segurando && !pausaManual}
           onInstancia={ligarMotor}
           className="h-1/2 w-1/2 origin-top-left scale-200"
         />
@@ -494,7 +507,7 @@ export function StoriesPlayer({
                 <BookOpen size={18} />
               </Button>
               <Link
-                href="/demo"
+                href={sairPara}
                 className={styles.utilitario}
                 aria-label="Fechar"
               >
@@ -589,7 +602,7 @@ export function StoriesPlayer({
                   />
                 )}
                 {etapa === "combinados" && (
-                  <CenaCombinados itens={dados.combinados} parado={parado} />
+                  <CenaCombinados itens={dados.combinados} parado={parado} onExplorar={() => setExplorando(true)} />
                 )}
                 {etapa === "roda" && (
                   <Preludio
@@ -599,6 +612,7 @@ export function StoriesPlayer({
                     <CenaRodaVida dados={dados} onRipple={toque} />
                   </Preludio>
                 )}
+                {etapa === "liza" && <CenaLiza atividade={dados.atividade} parado={parado} />}
                 {etapa === "escolha" && (
                   <Preludio
                     inicio="Uma dessas conversas" fecho="vai com você."
@@ -616,6 +630,7 @@ export function StoriesPlayer({
                 {etapa === "card" && (
                   <Preludio inicio="Essa história" fecho="agora é sua." parado={parado}>
                     <CenaCardFinal
+                      parado={parado}
                       dados={dados}
                       preferencias={preferencias}
                       onAjustar={(parcial) =>
@@ -636,6 +651,8 @@ export function StoriesPlayer({
           <ModoLinear
             dados={dados}
             lembrancaEscolhida={lembranca}
+            sairPara={sairPara}
+            onVerCartazes={() => { setIndice(etapas.length - 1); setJaAbriu(true); trocarLeitura(false); }}
             onVoltarStories={() => trocarLeitura(false)}
           />
         </div>
