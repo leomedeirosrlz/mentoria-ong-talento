@@ -25,6 +25,7 @@ interface BotaoShaderProps {
   ariaLabel?: string;
   captureDrag?: boolean;
   disabled?: boolean;
+  estatico?: boolean;
 }
 
 const VS = `#version 300 es
@@ -91,7 +92,7 @@ void main() {
   // Distância assinada em pixels (0 exatamente na borda externa)
   float d = sdRoundedBox(pxPos, halfSize - vec2(1.0), max(1.0, radius - 1.0));
   float strokePx = max(2.2, min(uRes.y * 0.055, 3.6));
-  float maskBorda = smoothstep(strokePx + 0.8, strokePx * 0.35, abs(d + strokePx * 0.45));
+  float maskBorda = 1.0 - smoothstep(strokePx * 0.35, strokePx + 0.8, abs(d + strokePx * 0.45));
 
   // Posição do dedo/ponteiro em pixels para acender reflexo curto ao longo do perímetro
   vec2 ptrPx = (uPtr - 0.5) * uRes;
@@ -104,7 +105,7 @@ void main() {
 
   vec3 multi = faixasMulticolor(uv, uTime);
   vec3 multiBorda = faixasMulticolor(uv + vec2(0.22, -0.1), uTime * 1.45);
-  float grao = (hash21(floor(uv * uRes)) - 0.5) * 0.032;
+  float grao = (hash21(floor(uv * uRes)) - 0.5) * 0.081;
 
   vec3 col;
   float alpha = 1.0;
@@ -177,8 +178,10 @@ export function BotaoShader({
   ariaLabel,
   captureDrag = false,
   disabled = false,
+  estatico = false,
 }: BotaoShaderProps) {
-  const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false);
+  const reduzirMovimento = useSyncExternalStore(subscribeReduced, getReduced, () => false);
+  const reduced = estatico || reduzirMovimento;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [fallbackCss, setFallbackCss] = useState(false);
 
@@ -201,7 +204,7 @@ export function BotaoShader({
 
     const gl = canvas.getContext("webgl2", {
       alpha: true,
-      antialias: true,
+      antialias: false,
       premultipliedAlpha: true,
       depth: false,
       stencil: false,
@@ -261,7 +264,7 @@ export function BotaoShader({
 
     const ajustar = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       wPx = Math.max(48, Math.round((rect.width || 220) * dpr));
       hPx = Math.max(36, Math.round((rect.height || 52) * dpr));
       if (canvas.width !== wPx || canvas.height !== hPx) {
@@ -279,8 +282,14 @@ export function BotaoShader({
     let hy = 0.5;
     let hov = 0;
 
+    let desenhou = -Infinity;
     const frame = (agora: number) => {
       if (disposed || !program || !vao) return;
+      if (agora - desenhou < 1000 / 24 - 1 || document.hidden || canvas.clientWidth === 0) {
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
+      desenhou = agora;
       hx += (ptrRef.current.x - hx) * 0.2;
       hy += (ptrRef.current.y - hy) * 0.2;
       hov += (ptrRef.current.hover - hov) * 0.16;
@@ -354,8 +363,8 @@ export function BotaoShader({
       }}
       onPointerMove={atualizarPtr}
       onPointerDown={aoPressionar}
-      whileHover={disabled ? undefined : { scale: 1.015 }}
-      whileTap={disabled ? undefined : { scale: 0.975 }}
+      whileHover={disabled || reduced ? undefined : { scale: 1.015 }}
+      whileTap={disabled || reduced ? undefined : { scale: 0.975 }}
       transition={MOLA_BOTAO}
       className={cn(
         "relative isolate inline-flex items-center justify-center overflow-hidden rounded-full font-sans font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD633] focus-visible:ring-offset-2 focus-visible:ring-offset-[#102528] disabled:opacity-50",

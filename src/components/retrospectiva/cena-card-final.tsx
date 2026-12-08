@@ -29,6 +29,7 @@ import {
 } from "./cartaz-impresso";
 import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 import styles from "./cartaz.module.css";
+import { BotaoShader } from "./botao-shader";
 
 interface Props {
   parado: boolean;
@@ -353,15 +354,16 @@ export function CenaCardFinal({
           </div>
         )}
         <div className={styles.acoes}>
-          <Button
-            variant={null}
-            size={null}
-            aria-label={`Salvar PNG ${preferencias.formato}`}
-            onClick={() => void salvar(false)}
-          >
-            {salvo === modelo.id ? <Check size={18} /> : <ArrowDown size={18} />}
-            <span role="status">{salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}</span>
-          </Button>
+          <span className={styles.anelSalvar}>
+            <BotaoShader
+              variante="cetim" borda="continua" estatico={parado}
+              ariaLabel={`Salvar PNG ${preferencias.formato}`} className={styles.salvar}
+              onClick={() => void salvar(false)}
+            >
+              {salvo === modelo.id ? <Check size={18} /> : <ArrowDown size={18} />}
+              <span role="status">{salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}</span>
+            </BotaoShader>
+          </span>
           <Button
             variant={null}
             size={null}

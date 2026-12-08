@@ -145,9 +145,24 @@
   min-width: 42px;
   padding: 0 4px;
 }
-.acoes button:first-child {
-  margin-right: auto;
-  color: #d9f1af;
+.acoes { padding-block: 8px 4px; }
+.anelSalvar {
+  position: relative; isolation: isolate; display: inline-flex; border-radius: 999px;
+  margin: 3px auto 3px 3px; padding: 3px;
+}
+.anelSalvar::before {
+  content: ""; position: absolute; inset: -1px; padding: 1.5px; border-radius: inherit;
+  background: conic-gradient(from 30deg, #ffd531, #e9efb1 20%, #7eab50 42%, #bad696 59%, #ffd531 85%, #d9efae);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude; pointer-events: none;
+}
+.acoes .salvar {
+  min-height: 44px; padding-inline: 19px; font-weight: 500; color: #20271c;
+  background: linear-gradient(118deg, #a0c644 4%, #d8e6a7 40%, #ffda52 86%);
+}
+.salvar::after {
+  content: ""; position: absolute; inset: 0; background: url("/demo/retrospectiva-grao.png");
+  opacity: .13; border-radius: inherit; pointer-events: none;
 }
 .ajustes {
   padding: 4px 0;
