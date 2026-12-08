@@ -62,7 +62,7 @@ describe("gestos da retrospectiva", () => {
     );
   });
 
-  it("distingue o papel horizontal do gesto vertical, inclusive no movimento reduzido", () => {
+  it("folheia nos dois eixos e entrega o deslize vertical ao story ao fim da pilha", () => {
     const alvo = abrir("combinados", true);
     const palco = alvo.querySelector("main")!;
     const pilha = alvo.querySelector('[aria-label="Pilha de combinados"]')!;
@@ -84,11 +84,19 @@ describe("gestos da retrospectiva", () => {
     arrastar(163, 400);
     arrastar(70, 403, "pointercancel");
     expect(nota()).toContain("Combinado 1 de 4");
-    arrastar(75, 398);
+    gesto(pilha, "pointerdown", 180, 400);
+    gesto(pilha, "pointermove", 120, 435);
+    // Telas touch emitem isto no filho quando o controle assume a captura implícita.
+    gesto(pilha.querySelector("p")!, "lostpointercapture", 120, 435);
+    gesto(pilha, "pointerup", 120, 435);
     expect(nota()).toContain("Combinado 2 de 4");
     arrastar(300, 395);
     expect(nota()).toContain("Combinado 1 de 4");
     expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("combinados");
+    for (let i = 2; i <= 4; i++) {
+      arrastar(182, 255);
+      expect(nota()).toContain(`Combinado ${i} de 4`);
+    }
     arrastar(182, 255);
     expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("roda");
   });

@@ -33,6 +33,7 @@
   cursor: grab;
   -webkit-tap-highlight-color: transparent;
 }
+.pilha > * { pointer-events: none; }
 .pilha:active {
   cursor: grabbing;
 }

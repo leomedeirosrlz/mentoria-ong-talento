@@ -28,6 +28,7 @@ import type {
   DestaqueItem,
   SuperficieDestaques,
 } from "@/lib/destaques";
+import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { useFadeX } from "@/lib/use-fade-x";
 import { cn } from "@/lib/utils";
 
@@ -148,7 +149,6 @@ export function CarrosselDeSlides<T extends { id: string }>({
   const { ref: fadeRef, maskStyle } = useFadeX<HTMLDivElement>();
 
   const escolhido = useRef(indiceInicial);
-  const rodaHorizontal = useRef(false);
   const [activeIndex, setActiveIndex] = useState(indiceInicial);
   const onAtivoRef = useRef(onAtivo);
   useEffect(() => {
@@ -324,7 +324,6 @@ export function CarrosselDeSlides<T extends { id: string }>({
       const scrollEl = scrollRef.current;
       const slideEl = slideRefs.current[idx];
       escolhido.current = idx;
-      rodaHorizontal.current = false;
       if (cartazes && scrollEl && slideEl && slideRefs.current[0]) {
         scrollEl.scrollTo?.({
           left: slideEl.offsetLeft - slideRefs.current[0].offsetLeft,
@@ -366,9 +365,15 @@ export function CarrosselDeSlides<T extends { id: string }>({
     ]
   );
 
+  const folhear = useCallback((d: 1 | -1) => {
+    irParaCard(escolhido.current + d, true);
+  }, [irParaCard]);
+  useFolhear(scrollRef, cartazes, folhear);
+
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     marcarInteracao();
-    if ((!cartazes && e.pointerType !== "mouse") || e.button !== 0) return;
+    if ((!cartazes && e.pointerType !== "mouse") || e.button !== 0 || e.isPrimary === false) return;
+    suppressClickRef.current = false;
     const scrollEl = scrollRef.current;
     if (!scrollEl) return;
     dragStateRef.current = {
@@ -389,13 +394,10 @@ export function CarrosselDeSlides<T extends { id: string }>({
     if (!scrollEl) return;
 
     const deltaX = e.clientX - d.startX;
-    if (
-      cartazes &&
-      !d.capturado &&
-      Math.abs(e.clientY - d.startY) > Math.max(8, Math.abs(deltaX))
-    ) {
-      d.ativo = false;
-      return;
+    if (cartazes && !d.capturado) {
+      const eixo = eixoDaFolha(deltaX, e.clientY - d.startY);
+      if (eixo === "y") { d.ativo = false; return; }
+      if (!eixo) return;
     }
     d.maxDelta = Math.max(d.maxDelta, Math.abs(deltaX));
 
@@ -410,11 +412,12 @@ export function CarrosselDeSlides<T extends { id: string }>({
     }
 
     if (d.capturado) {
-      scrollEl.scrollLeft = d.startScrollLeft - deltaX;
+      if (cartazes) e.stopPropagation();
+      scrollEl.scrollLeft = d.startScrollLeft - deltaX * (cartazes ? 1.3 : 1);
     }
   };
 
-  const encerrarDrag = (e: PointerEvent<HTMLDivElement>) => {
+  const encerrarDrag = (e: PointerEvent<HTMLDivElement>, cancelado = false) => {
     const d = dragStateRef.current;
     if (!d.ativo || e.pointerId !== d.pointerId) return;
     const scrollEl = scrollRef.current;
@@ -431,12 +434,11 @@ export function CarrosselDeSlides<T extends { id: string }>({
       suppressClickRef.current = true;
     }
     if (cartazes && d.capturado && scrollEl && slideRefs.current.length > 1) {
-      const [primeiro, segundo] = slideRefs.current;
-      if (primeiro && segundo) {
-        const passo = segundo.offsetLeft - primeiro.offsetLeft;
-        if (passo > 0)
-          irParaCard(Math.round(scrollEl.scrollLeft / passo), true);
-      }
+      const dx = d.startX - e.clientX;
+      const passo = slideRefs.current[1]!.offsetLeft - slideRefs.current[0]!.offsetLeft;
+      const limiar = Math.min(32, Math.max(18, passo * .12));
+      const trocar = !cancelado && Math.abs(dx) >= limiar;
+      irParaCard(escolhido.current + (trocar ? Math.sign(dx) : 0), trocar);
     }
     d.ativo = false;
     d.capturado = false;
@@ -508,29 +510,9 @@ export function CarrosselDeSlides<T extends { id: string }>({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={encerrarDrag}
-        onPointerCancel={encerrarDrag}
+        onPointerCancel={e => encerrarDrag(e, true)}
         onClickCapture={onClickCapture}
         onKeyDown={cartazes ? undefined : onKeyDown}
-        onWheel={(e) => {
-          if (
-            cartazes &&
-            (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)
-          )
-            rodaHorizontal.current = true;
-        }}
-        onScrollEnd={(e) => {
-          if (!cartazes || !rodaHorizontal.current) return;
-          const [primeiro, segundo] = slideRefs.current;
-          if (primeiro && segundo && segundo.offsetLeft > primeiro.offsetLeft) {
-            irParaCard(
-              Math.round(
-                e.currentTarget.scrollLeft /
-                  (segundo.offsetLeft - primeiro.offsetLeft)
-              ),
-              true
-            );
-          }
-        }}
         onScroll={marcarInteracao}
         className={cn(
           "overflow-x-auto overscroll-x-contain scroll-px-6 px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [touch-action:pan-x_pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",

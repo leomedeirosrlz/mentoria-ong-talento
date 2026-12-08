@@ -123,6 +123,26 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
     expect(live?.textContent).toContain("Mostrando destaque 2 de 4");
   });
 
+  it("vira um cartaz com um gesto curto de trackpad, inclusive com inércia", () => {
+    const ativos = vi.fn();
+    const galeria = montar(<CarrosselDeSlides cartazes slides={[{ id: "ano" }, { id: "tempo" }, { id: "perfil" }]}
+      tituloDoItem={m => m.id} onAtivo={ativos} renderSlide={m => <span>{m.id}</span>} />);
+    desmontarAtual = galeria.desmontar;
+    const el = galeria.alvo.querySelector<HTMLElement>('[aria-label^="Cartazes."]')!;
+    el.scrollTo = vi.fn();
+    const roda = (deltaX: number, deltaY: number, shiftKey = false) => act(() => {
+      el.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, shiftKey, bubbles: true, cancelable: true }));
+    });
+    roda(8, 2);
+    roda(9, 3);
+    expect(ativos).toHaveBeenLastCalledWith(1);
+    roda(23, 6);
+    roda(18, 4);
+    expect(ativos).toHaveBeenLastCalledWith(1);
+    roda(0, -18, true);
+    expect(ativos).toHaveBeenLastCalledWith(0);
+  });
+
   it("mantém o cartaz escolhido ao redimensionar a galeria no meio de uma troca", () => {
     const observadores: Observador[] = [];
     class Observador {

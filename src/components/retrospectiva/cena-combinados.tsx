@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useCallback,
   useId,
   useLayoutEffect,
   useMemo,
@@ -14,6 +15,7 @@ import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { ArrowLeft, ArrowUp, Check, Circle, X } from "@phosphor-icons/react";
 import type { CombinadoStory } from "@/lib/retrospectiva-stories";
 import { Button } from "@/components/ui/button";
+import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { LinhaRevelada } from "./texto-em-cena";
 import { useBatida } from "./use-batida";
 import styles from "./pessoais.module.css";
@@ -27,6 +29,7 @@ type Arrasto = {
   largura: number;
   inicio: number;
   sentido: Sentido | null;
+  eixo: "x" | "y" | null;
 };
 
 // A beirada começa no canto inferior direito. A mesma curva recorta a frente
@@ -99,6 +102,7 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
   );
   const quantidadeFeita = useMemo(() => notas.filter((n) => n.status === "feito").length, [notas]);
   const [indice, setIndice] = useState(0);
+  const pilhaRef = useRef<HTMLDivElement>(null);
   const textoPapel = useRef<HTMLParagraphElement>(null);
   const [cortou, setCortou] = useState(false);
   const [sentido, setSentido] = useState<Sentido>(1);
@@ -142,25 +146,39 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
     return () => observer.disconnect();
   }, [atual, sentido]);
 
-  function acomodar(direcao: Sentido, trocar: boolean) {
-    const origem = direcao === 1 ? 0 : 1;
-    const destino = trocar ? 1 - origem : origem;
-    function terminar() {
-      animacao.current = null;
-      if (trocar) setIndice((i) => i + direcao);
-      setSentido(1);
-      if (!trocar) progresso.set(0);
-    }
-    if (parado) {
-      terminar();
-      return;
-    }
-    animacao.current = animate(progresso, destino, {
-      duration: 0.15 + 0.26 * Math.abs(destino - progresso.get()),
-      ease: [0.2, 0.7, 0.2, 1],
-      onComplete: terminar,
-    });
-  }
+  const acomodar = useCallback(
+    (direcao: Sentido, trocar: boolean) => {
+      const origem = direcao === 1 ? 0 : 1;
+      const destino = trocar ? 1 - origem : origem;
+      function terminar() {
+        animacao.current = null;
+        if (trocar) setIndice((i) => i + direcao);
+        setSentido(1);
+        if (!trocar) progresso.set(0);
+      }
+      if (parado) {
+        terminar();
+        return;
+      }
+      animacao.current = animate(progresso, destino, {
+        duration: 0.15 + 0.26 * Math.abs(destino - progresso.get()),
+        ease: [0.2, 0.7, 0.2, 1],
+        onComplete: terminar,
+      });
+    },
+    [parado, progresso],
+  );
+
+  const virar = useCallback(
+    (d: Sentido) => {
+      if (animacao.current || arrasto.current || !notas[indice + d]) return;
+      progresso.set(d === 1 ? 0 : 1);
+      setSentido(d);
+      acomodar(d, true);
+    },
+    [acomodar, indice, notas, progresso],
+  );
+  useFolhear(pilhaRef, notas.length > 1, virar, (d) => Boolean(notas[indice + d]));
 
   function pressionar(e: PointerEvent<HTMLDivElement>) {
     if (!e.isPrimary || e.button !== 0 || animacao.current || notas.length < 2) return;
@@ -171,6 +189,7 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
       inicio: performance.now(),
       largura: e.currentTarget.clientWidth,
       sentido: null,
+      eixo: null,
     };
   }
   function mover(e: PointerEvent<HTMLDivElement>) {
@@ -179,12 +198,10 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
     const dx = e.clientX - a.x,
       dy = e.clientY - a.y;
     if (!a.sentido) {
-      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.22) {
-        arrasto.current = null;
-        return;
-      }
-      if (Math.abs(dx) < 9 || Math.abs(dx) <= Math.abs(dy) * 1.22) return;
-      const direcao = dx < 0 ? 1 : -1;
+      const eixo = eixoDaFolha(dx, dy);
+      if (!eixo) return;
+      a.eixo = eixo;
+      const direcao = (eixo === "x" ? dx : dy) < 0 ? 1 : -1;
       if (!notas[indice + direcao]) {
         arrasto.current = null;
         return;
@@ -193,8 +210,9 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
       if (!parado) setSentido(direcao);
       if (e.nativeEvent.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
     }
-    const distancia = Math.max(0, -dx * a.sentido);
-    const t = Math.min(1, distancia / (a.largura * 0.83));
+    e.stopPropagation();
+    const distancia = Math.max(0, -(a.eixo === "x" ? dx : dy) * a.sentido);
+    const t = Math.min(1, distancia / (a.largura * 0.69));
     if (!parado) progresso.set(a.sentido === 1 ? t : 1 - t);
   }
   function soltar(e: PointerEvent<HTMLDivElement>, cancelado: boolean) {
@@ -202,11 +220,12 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
     if (!a || a.id !== e.pointerId) return;
     arrasto.current = null;
     if (!a.sentido) return;
-    const deslocamento = (a.x - e.clientX) * a.sentido;
+    const deslocamento = (a.eixo === "x" ? a.x - e.clientX : a.y - e.clientY) * a.sentido;
     const velocidade = deslocamento / Math.max(1, performance.now() - a.inicio);
     acomodar(
       a.sentido,
-      !cancelado && (deslocamento > a.largura * 0.23 || (deslocamento > 27 && velocidade > 0.45)),
+      !cancelado &&
+        (deslocamento > Math.min(42, a.largura * 0.16) || (deslocamento > 18 && velocidade > 0.28)),
     );
     if (e.currentTarget.hasPointerCapture(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -221,6 +240,7 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
           </LinhaRevelada>
         </h2>
         <div
+          ref={pilhaRef}
           role="group"
           tabIndex={0}
           aria-label="Pilha de combinados"
@@ -231,17 +251,14 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
           onPointerMove={mover}
           onPointerUp={(e) => soltar(e, false)}
           onPointerCancel={(e) => soltar(e, true)}
-          onLostPointerCapture={(e) => soltar(e, true)}
+          onLostPointerCapture={(e) => {
+            if (e.target === e.currentTarget) soltar(e, true);
+          }}
           onKeyDown={(e) => {
             if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
             e.preventDefault();
             e.stopPropagation();
-            if (animacao.current || arrasto.current) return;
-            const d = e.key === "ArrowRight" ? 1 : -1;
-            if (!notas[indice + d]) return;
-            progresso.set(d === 1 ? 0 : 1);
-            setSentido(d);
-            acomodar(d, true);
+            virar(e.key === "ArrowRight" ? 1 : -1);
           }}
         >
           {notas[topo + 2] && (
@@ -312,7 +329,7 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
           )}
           <small data-visivel={fase > 0}>
             {ultimo ? <ArrowUp aria-hidden /> : <ArrowLeft aria-hidden />}
-            {ultimo ? "Deslize para cima para continuar" : "Deslize o papel para o lado"}
+            {ultimo ? "Deslize para cima para continuar" : "Deslize para descolar o papel"}
           </small>
         </div>
       </div>
