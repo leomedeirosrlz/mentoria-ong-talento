@@ -140,3 +140,31 @@
     animation: none;
   }
 }
+
+.folhinha {
+  --altura-folha: clamp(9.4rem, min(44vw, 30dvh), 18rem);
+  height: var(--altura-folha);
+  overflow: hidden;
+  width: 100%;
+}
+.folhaData {
+  height: var(--altura-folha);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+}
+.dia {
+  position: relative;
+  padding: 0 .1em;
+  font-size: calc(var(--altura-folha) * .64);
+  font-weight: 500;
+  line-height: .99;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.mes, .dataAusente {
+  font: 400 clamp(1.6rem, 5vw, 2.9rem)/1.15 var(--font-sans), sans-serif;
+  letter-spacing: -.035em;
+}

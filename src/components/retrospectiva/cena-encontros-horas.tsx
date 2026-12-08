@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type CSSProperties } from "react";
 import { motion } from "motion/react";
-import { Button } from "@/components/ui/button";
 import {
   CURVA_LEITURA,
   LegendaMovel,
@@ -29,18 +28,16 @@ export function marcosDoTempo(total: number) {
 
 export function CenaEncontrosHoras({
   dados,
-  onRipple,
   parado,
 }: {
   dados: DadosStories;
-  onRipple: (x: number, y: number, forca?: number) => void;
   parado: boolean;
 }) {
   const tempo = medidaDeTempo(dados.minutosEmDupla);
   const total = tempo?.valor ?? 0;
   const horas = tempo?.horas ?? 0;
   const marcos = useMemo(() => marcosDoTempo(horas), [horas]);
-  const [fase, revelar] = useBatida(ASSENTAR, parado);
+  const [fase] = useBatida(ASSENTAR, parado);
   const [atingido, setAtingido] = useState(0);
   const final = parado || atingido === total;
   const marco = MARCOS.find((m) => m.horas === atingido);
@@ -63,13 +60,7 @@ export function CenaEncontrosHoras({
     >
       <TrocaDeBatida passo={fase} parado={parado}>
         {fase === 0 ? (
-          <Button
-            variant={null}
-            size={null}
-            type="button"
-            onClick={revelar}
-            data-no-story-tap="true"
-            className={styles.respiro}
+          <h2 className={styles.respiro}
           >
             {numeroEncontros(true)}
             <em>
@@ -77,7 +68,7 @@ export function CenaEncontrosHoras({
                 encontros.
               </LinhaRevelada>
             </em>
-          </Button>
+          </h2>
         ) : (
           <div className={styles.coluna}>
             <p className={styles.legenda}>
@@ -91,14 +82,8 @@ export function CenaEncontrosHoras({
               marcos={marcos}
               duracaoMs={1350}
               parado={parado}
-              onMarco={(n) => {
-                setAtingido(n);
-                onRipple(0.54, 0.7, 0.4);
-              }}
-              onConcluir={() => {
-                setAtingido(total);
-                onRipple(0.54, 0.7, 0.55);
-              }}
+              onMarco={setAtingido}
+              onConcluir={() => setAtingido(total)}
             />
             <p
               aria-live="polite"

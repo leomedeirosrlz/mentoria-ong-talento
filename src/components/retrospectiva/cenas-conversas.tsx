@@ -2,7 +2,6 @@
 
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import type {
   ConversasRetro,
   PersonaRetro,
@@ -33,17 +32,12 @@ export function Preludio({
   parado: boolean;
   children: ReactNode;
 }) {
-  const [fase, revelar] = useBatida(RESPIRO, parado);
+  const [fase] = useBatida(RESPIRO, parado);
   return (
     <TrocaDeBatida passo={fase} parado={parado}>
       {fase === 0 ? (
         <div className={styles.centro}>
-          <Button
-            variant={null}
-            size={null}
-            data-no-story-tap="true"
-            onClick={revelar}
-            className={`${styles.respiro} whitespace-normal`}
+          <h2 className={`${styles.respiro} whitespace-normal`}
           >
             <LinhaRevelada atraso={0.1} parado={parado}>
               {inicio}
@@ -53,7 +47,7 @@ export function Preludio({
                 {fecho}
               </LinhaRevelada>
             </em>
-          </Button>
+          </h2>
         </div>
       ) : (
         <div className={styles.entradaDados}>{children}</div>
@@ -94,7 +88,7 @@ export function CenaAssuntos({
   conversas: ConversasRetro;
   parado: boolean;
 }) {
-  const [fase, revelar] = useBatida(ASSUNTOS, parado);
+  const [fase] = useBatida(ASSUNTOS, parado);
   const n = conversas.assuntos.length;
   const quantidade = (grande: boolean) => (
     <motion.span
@@ -109,12 +103,7 @@ export function CenaAssuntos({
     <section aria-label="Os assuntos da dupla" className={styles.centro}>
       <TrocaDeBatida passo={fase} parado={parado}>
         {fase < 2 ? (
-          <Button
-            variant={null}
-            size={null}
-            data-no-story-tap="true"
-            onClick={revelar}
-            className={`${styles.respiro} whitespace-normal`}
+          <h2 className={`${styles.respiro} whitespace-normal`}
           >
             {fase === 0 ? (
               <>
@@ -137,7 +126,7 @@ export function CenaAssuntos({
                 </em>
               </>
             )}
-          </Button>
+          </h2>
         ) : (
           <div className={styles.coluna}>
             <h2 className={styles.legenda}>
@@ -179,17 +168,12 @@ export function CenaPerfil({
   persona: PersonaRetro;
   parado: boolean;
 }) {
-  const [fase, revelar] = useBatida(PERFIL, parado);
+  const [fase] = useBatida(PERFIL, parado);
   return (
     <section aria-label="O perfil da dupla" className={styles.centro}>
       <TrocaDeBatida passo={Math.min(fase, 1)} parado={parado}>
         {fase === 0 ? (
-          <Button
-            variant={null}
-            size={null}
-            data-no-story-tap="true"
-            onClick={revelar}
-            className={`${styles.respiro} whitespace-normal`}
+          <h2 className={`${styles.respiro} whitespace-normal`}
           >
             <LinhaRevelada atraso={0.12} parado={parado}>
               Se essa dupla tivesse
@@ -199,7 +183,7 @@ export function CenaPerfil({
                 um apelido…
               </LinhaRevelada>
             </em>
-          </Button>
+          </h2>
         ) : (
           <div className={styles.coluna}>
             <svg

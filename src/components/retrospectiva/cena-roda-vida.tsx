@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 
 interface CenaRodaVidaProps {
   dados: DadosStories;
-  onRipple: (x: number, y: number, forca?: number) => void;
 }
 
 const CX = 150;
@@ -45,7 +44,7 @@ function pathPoligono(
  * Os eixos permanecem parados enquanto o contorno volta suavemente para a entrega inicial.
  * Suporta segurar no desenho (press & hold) ou clicar diretamente nas datas para acessibilidade.
  */
-export function CenaRodaVida({ dados, onRipple }: CenaRodaVidaProps) {
+export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
   const roda = dados.roda;
   const reduzido = useMovimentoReduzido();
   const ponteiro = useRef<number | null>(null);
@@ -96,7 +95,6 @@ export function CenaRodaVida({ dados, onRipple }: CenaRodaVidaProps) {
               aria-pressed={ativa}
               onClick={() => {
                 setFixadoInicial(i === 0);
-                onRipple(i ? 0.56 : 0.44, 0.46, 0.55);
               }}
               className={cn(
                 "relative min-h-11 px-1 transition-opacity",
@@ -127,7 +125,6 @@ export function CenaRodaVida({ dados, onRipple }: CenaRodaVidaProps) {
           ponteiro.current = e.pointerId;
           e.currentTarget.setPointerCapture(e.pointerId);
           setSegurandoInicial(true);
-          onRipple(e.clientX, e.clientY, 0.55);
         }}
         onLostPointerCapture={(e) => {
           if (ponteiro.current === e.pointerId) {
@@ -261,7 +258,6 @@ export function CenaRodaVida({ dados, onRipple }: CenaRodaVidaProps) {
               onClick={(e) => {
                 e.stopPropagation();
                 setAreaAtivaId(a.id);
-                onRipple(e.clientX, e.clientY, 0.45);
               }}
               whileTap={{ scale: 0.94 }}
               style={{

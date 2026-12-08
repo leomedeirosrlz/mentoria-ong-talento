@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { motion } from "motion/react";
 import { ArrowUp } from "@phosphor-icons/react";
 import { LizaBlob } from "@/components/liza/liza-blob";
-import { Button } from "@/components/ui/button";
 import { CURVA_LEITURA, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
 import { useBatida } from "./use-batida";
 import styles from "./intro-abertura.module.css";
@@ -20,8 +19,6 @@ export function IntroAbertura({
   revisita,
   parado,
   onFaseChange,
-  onComecar,
-  onRipple,
 }: {
   nome: string;
   comecando: boolean;
@@ -29,10 +26,8 @@ export function IntroAbertura({
   revisita: boolean;
   parado: boolean;
   onFaseChange: (fase: FaseAbertura) => void;
-  onComecar: () => void;
-  onRipple: (x: number, y: number, forca?: number) => void;
 }) {
-  const [batida, revelar] = useBatida(SEGURAR_MARCA, parado || revisita);
+  const [batida] = useBatida(SEGURAR_MARCA, parado || revisita);
   const visivel = batida > 0;
   useEffect(() => {
     onFaseChange(visivel ? "convite" : "formando");
@@ -52,12 +47,6 @@ export function IntroAbertura({
       aria-label="Abertura da retrospectiva"
       className={styles.raiz}
       data-fase={visivel ? "convite" : "formando"}
-      onClick={(e) => {
-        if (!visivel) {
-          e.stopPropagation();
-          revelar();
-        }
-      }}
     >
       <div className={styles.composicao}>
         {!visivel && <div className={styles.placa}>{marca(false)}</div>}
@@ -88,21 +77,9 @@ export function IntroAbertura({
               </LinhaRevelada>
             </em>
           </h1>
-          <Button
-            variant={null}
-            size={null}
-            type="button"
-            data-no-story-tap="true"
-            aria-label="Começar a retrospectiva"
-            className={styles.acao}
-            onClick={(e) => {
-              e.stopPropagation();
-              onRipple(0.5, 0.68, 0.6);
-              onComecar();
-            }}
-          >
-            <ArrowUp size={17} aria-hidden /> Toque ou deslize para começar
-          </Button>
+          <p className={styles.acao}>
+            <ArrowUp size={17} aria-hidden /> Deslize para cima para começar
+          </p>
         </div>
       </div>
     </section>

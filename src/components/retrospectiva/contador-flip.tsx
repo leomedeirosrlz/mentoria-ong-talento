@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { TempoDaCena } from "./use-batida";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,6 @@ interface ContadorFlipProps {
   /** Inicia a contagem ao montar ou quando ativo=true */
   ativo?: boolean;
   onConcluir?: () => void;
-  onClickPular?: () => void;
   className?: string;
 }
 
@@ -200,7 +199,6 @@ export function ContadorFlip({
   duracaoMs = 2200,
   ativo = true,
   onConcluir,
-  onClickPular,
   className,
 }: ContadorFlipProps) {
   const sequencia = useMemo(
@@ -232,23 +230,6 @@ export function ContadorFlip({
     onConcluirRef.current = onConcluir;
     onMarcoRef.current = onMarco;
   }, [onConcluir, onMarco]);
-
-  const concluirAgora = useCallback(() => {
-    const fim = inicio.current + (sequencia.at(-1)?.instante ?? 0);
-    if (tempo && tempo.get() < fim) tempo.set(fim);
-    if (!concluidoRef.current) {
-      concluidoRef.current = true;
-      setEstado({
-        atual: valor,
-        anterior: valor,
-        tick: 0,
-        concluido: true,
-        duracaoStepMs: 220,
-      });
-      onConcluirRef.current?.();
-    }
-    onClickPular?.();
-  }, [tempo, sequencia, valor, onClickPular]);
 
   useEffect(() => {
     if (!ativo) return;
@@ -305,20 +286,11 @@ export function ContadorFlip({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      data-no-story-tap="true"
+      role="img"
       data-valor={estado.atual}
-      aria-label={`${valor} ${unidade ?? ""}. Toque para mostrar imediatamente.`}
-      onClick={concluirAgora}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          concluirAgora();
-        }
-      }}
+      aria-label={`${valor} ${unidade ?? ""}`.trim()}
       className={cn(
-        "flex cursor-pointer flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd531] rounded-md",
+        "flex flex-col items-center",
         className,
       )}
     >

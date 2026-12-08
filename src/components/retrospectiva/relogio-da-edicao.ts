@@ -25,15 +25,13 @@ export function ritmoDaCena(
     escolha: 5200,
     card: 4600,
   };
-  const aguardaGesto = ["abertura", "roda", "escolha", "card"].includes(etapa);
-  return { duracao: duracoes[etapa], aguardaGesto };
+  return duracoes[etapa];
 }
 
 export function useReproduzirCena(
   tempo: MotionValue<number>,
   duracao: number,
   pausado: boolean,
-  noFim: () => void,
 ) {
   useEffect(() => {
     if (pausado || tempo.get() >= duracao) return;
@@ -42,8 +40,7 @@ export function useReproduzirCena(
     const desenhar = (agora: number) => {
       tempo.set(Math.min(duracao, tempo.get() + Math.max(0, agora - anterior)));
       anterior = agora;
-      if (tempo.get() >= duracao) noFim();
-      else frame = requestAnimationFrame(desenhar);
+      if (tempo.get() < duracao) frame = requestAnimationFrame(desenhar);
     };
     const visibilidade = () => {
       cancelAnimationFrame(frame);
@@ -58,5 +55,5 @@ export function useReproduzirCena(
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", visibilidade);
     };
-  }, [tempo, duracao, pausado, noFim]);
+  }, [tempo, duracao, pausado]);
 }

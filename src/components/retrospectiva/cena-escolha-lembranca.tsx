@@ -3,8 +3,8 @@
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
-import { motion, useIsPresent } from "motion/react";
+import { useState } from "react";
+import { motion } from "motion/react";
 import { CirculoCaneta } from "./circulo-caneta";
 import type { EncontroStory, DadosStories } from "@/lib/retrospectiva-stories";
 
@@ -12,16 +12,12 @@ interface Props {
   dados: DadosStories;
   lembrancaEscolhida: EncontroStory | null;
   onEscolher: (encontro: EncontroStory) => void;
-  onAvancarParaCard: () => void;
-  onRipple: (x: number, y: number, forca?: number) => void;
 }
 
 export function CenaEscolhaLembranca({
   dados,
   lembrancaEscolhida,
   onEscolher,
-  onAvancarParaCard,
-  onRipple,
 }: Props) {
   const encontros = dados.encontros;
   const [indice, setIndice] = useState(() => {
@@ -30,16 +26,10 @@ export function CenaEscolhaLembranca({
     );
     return escolhido >= 0 ? escolhido : Math.floor((encontros.length - 1) / 2);
   });
-  const [confirmando, setConfirmando] = useState(false);
   const reduzido = useMovimentoReduzido();
-  const presente = useIsPresent();
-  useEffect(() => {
-    if (!confirmando || !presente) return;
-    const id = window.setTimeout(onAvancarParaCard, reduzido ? 0 : 520);
-    return () => window.clearTimeout(id);
-  }, [confirmando, presente, reduzido, onAvancarParaCard]);
   const encontro = encontros[indice];
   if (!encontro) return null;
+  const guardado = lembrancaEscolhida?.numero === encontro.numero;
 
   return (
     <section
@@ -61,15 +51,9 @@ export function CenaEscolhaLembranca({
           type="button"
           aria-label={`Guardar encontro ${encontro.numero}, ${encontro.tema || encontro.dataCurta}`}
           aria-pressed={
-            confirmando || lembrancaEscolhida?.numero === encontro.numero
+            guardado
           }
-          onClick={() => {
-            if (!confirmando) {
-              onEscolher(encontro);
-              setConfirmando(true);
-              onRipple(0.56, 0.49, 0.8);
-            }
-          }}
+          onClick={() => onEscolher(encontro)}
           className="relative flex min-h-[clamp(9.5rem,24dvh,14rem)] w-full flex-col items-start justify-between overflow-hidden rounded-none border-0 whitespace-normal px-6 py-6 text-left"
         >
           <span className="w-full border-b border-current/30 pb-2.5 font-mono text-[.66rem] tracking-[.09em] uppercase">
@@ -86,7 +70,7 @@ export function CenaEscolhaLembranca({
             {encontro.tema || encontro.dataCurta}
             <CirculoCaneta
               visivel={
-                confirmando || lembrancaEscolhida?.numero === encontro.numero
+                guardado
               }
               cor="#526c28"
               duracao={0.47}
@@ -95,7 +79,7 @@ export function CenaEscolhaLembranca({
             />
           </motion.span>
           <span className="text-xs">
-            {confirmando ? "Guardado." : "Toque na lembrança para guardar."}
+            {guardado ? "Guardado. Deslize para continuar." : "Toque na lembrança para guardar."}
           </span>
         </Button>
       </motion.div>
@@ -123,7 +107,6 @@ export function CenaEscolhaLembranca({
             max={encontros.length}
             step={1}
             value={indice + 1}
-            disabled={confirmando}
             aria-label="Percorrer encontros realizados"
             aria-valuetext={`Encontro ${encontro.numero}, ${encontro.dataCurta}, ${encontro.tema}`}
             onChange={(e) => setIndice(Number(e.currentTarget.value) - 1)}

@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { useMemo } from "react";
-import { Button } from "@/components/ui/button";
+import styles from "./narrativa.module.css";
 import { LegendaMovel, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
 import { CirculoCaneta } from "./circulo-caneta";
 import type { DadosStories } from "@/lib/retrospectiva-stories";
@@ -28,52 +28,52 @@ function diaCivil(iso?: string | null) {
 }
 
 function Folhinha({
-  atual,
-  fim,
-  virar,
+  inicio, fim, virar, chegou, parado, encontro,
 }: {
-  atual: Date;
-  fim: Date;
+  inicio: Date | null;
+  fim: Date | null;
   virar: boolean;
+  chegou: boolean;
+  parado: boolean;
+  encontro: DadosStories["encontros"][number];
 }) {
   const dias = useMemo(() => {
-    const total = Math.round((fim.getTime() - atual.getTime()) / DIA);
-    const passos = Math.min(8, Math.max(0, total));
+    if (!fim) return [];
+    if (!inicio || inicio >= fim || parado) return [fim];
+    const total = Math.round((fim.getTime() - inicio.getTime()) / DIA);
+    const passos = Math.min(8, total);
     return Array.from({ length: passos + 1 }, (_, i) =>
-      new Date(
-        atual.getTime() + Math.round((i * total) / (passos || 1)) * DIA,
-      ).getUTCDate(),
-    );
-  }, [atual, fim]);
+      new Date(inicio.getTime() + Math.round((i * total) / passos) * DIA));
+  }, [inicio, fim, parado]);
+  const formatoMes = inicio && fim && inicio.getUTCFullYear() !== fim.getUTCFullYear() ? formatoAno : formato;
+  const rotulo = (dia: Date) => `${dia.getUTCDate()} de ${formatoMes.format(dia)}`;
+  const atual = virar ? fim : (dias[0] ?? fim);
+  if (!dias.length) return <p className={styles.dataAusente}>{encontro.dataCurta || `Encontro nº ${encontro.numero}`}</p>;
   return (
-    <span aria-hidden className="block h-[1.07em] overflow-hidden">
-      <motion.span
-        className="flex flex-col"
+    <div className={styles.folhinha}>
+      <time className="sr-only" dateTime={atual?.toISOString().slice(0, 10)}>{atual && rotulo(atual)}</time>
+      <motion.div
+        aria-hidden="true"
         initial={false}
-        animate={{ y: virar ? `-${(dias.length - 1) * 1.07}em` : 0 }}
-        transition={{ duration: 1.45, ease: [0.48, 0, 0.18, 1] }}
+        animate={{ y: virar ? `-${100 * (dias.length - 1) / dias.length}%` : "0%" }}
+        transition={{ duration: parado ? 0 : 1.45, ease: [0.48, 0, 0.18, 1] }}
       >
-        {dias.map((n, i) => (
-          <span key={i} className="block h-[1.07em] leading-[1.07]">
-            {String(n).padStart(2, "0")}
-          </span>
+        {dias.map(dia => (
+          <div className={styles.folhaData} key={dia.getTime()}>
+            <span className={styles.dia}>{dia.getUTCDate()}
+              {chegou && dia === dias.at(-1) && <CirculoCaneta visivel cor="var(--retro-tinta)"
+                duracao={parado ? 0 : 0.85} espessura={2}
+                className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />}
+            </span>
+            <span className={styles.mes}>de {formatoMes.format(dia)}</span>
+          </div>
         ))}
-      </motion.span>
-    </span>
+      </motion.div>
+    </div>
   );
 }
 
-export function CenaPrimeiraConversa({
-  dados,
-  onAvancar,
-  onRipple,
-  parado,
-}: {
-  dados: DadosStories;
-  onAvancar: () => void;
-  onRipple: (x: number, y: number, forca?: number) => void;
-  parado: boolean;
-}) {
+export function CenaPrimeiraConversa({ dados, parado }: { dados: DadosStories; parado: boolean }) {
   const primeiro = dados.encontros[0];
   const inicio = useMemo(
     () => diaCivil(dados.inicioTurma),
@@ -81,16 +81,11 @@ export function CenaPrimeiraConversa({
   );
   const fim = useMemo(() => diaCivil(primeiro?.dataIso), [primeiro?.dataIso]);
   const calendario = Boolean(inicio && fim && inicio < fim);
-  const [batida, revelar] = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
+  const [batida] = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
   if (!primeiro) return null;
   const saiu = !calendario || batida > 0;
   const chegou = !calendario || batida > 1;
   const tema = batida === (calendario ? PAUSAS.length : SEM_TURMA.length);
-  const data = saiu ? fim : inicio;
-  const mes =
-    inicio && fim && inicio.getUTCFullYear() !== fim.getUTCFullYear()
-      ? formatoAno
-      : formato;
   const titulo = !saiu
     ? "Foi aqui que a turma começou."
     : chegou
@@ -119,58 +114,7 @@ export function CenaPrimeiraConversa({
             )}
           </LegendaMovel>
         </p>
-        <Button
-          variant={null}
-          size={null}
-          type="button"
-          data-no-story-tap="true"
-          aria-label={
-            tema ? "Continuar a retrospectiva" : "Revelar a primeira conversa"
-          }
-          onClick={() => {
-            if (tema) onAvancar();
-            else {
-              revelar();
-              onRipple(0.5, 0.52);
-            }
-          }}
-          className="relative flex flex-col items-center text-current"
-        >
-          <span className="relative inline-block px-6 text-[clamp(6rem,min(29vw,19dvh),12rem)] leading-none font-semibold tracking-[-.075em] tabular-nums">
-            {inicio && fim && calendario && !parado && batida < 2 ? (
-              <Folhinha atual={inicio} fim={fim} virar={saiu} />
-            ) : (
-              <span aria-hidden className="block leading-[1.07]">
-                {data
-                  ? String(data.getUTCDate()).padStart(2, "0")
-                  : primeiro.dataCurta.split(" de ")[0] || `nº ${primeiro.numero}`}
-              </span>
-            )}
-            <CirculoCaneta
-              visivel={chegou}
-              cor="var(--retro-tinta)"
-              duracao={parado ? 0 : 0.95}
-              espessura={2}
-              className="pointer-events-none absolute -inset-x-[9%] -inset-y-[5%] h-[116%] w-[118%] -rotate-6"
-            />
-          </span>
-          <span className="mt-3 block text-[clamp(2.3rem,8vw,4.7rem)] leading-none tracking-[-.06em] italic [font-family:Georgia,serif]">
-            <PalavraEmComum
-              grupo="mês"
-              palavra={
-                (data
-                  ? mes.format(data)
-                  : primeiro?.dataCurta?.split(" de ")[1]) ?? "encontro"
-              }
-              parado={parado}
-            />
-          </span>
-        </Button>
-        <p className="sr-only" aria-live="polite">
-          {!saiu && inicio
-            ? `Início da turma, ${inicio.getUTCDate()} de ${mes.format(inicio)}`
-            : primeiro?.dataCurta || `Encontro número ${primeiro.numero}`}
-        </p>
+        <Folhinha inicio={inicio} fim={fim} virar={saiu} chegou={chegou} parado={parado} encontro={primeiro} />
         <div className="mt-[clamp(1.6rem,5dvh,3.2rem)] min-h-[4.7rem] max-w-sm">
           {primeiro?.tema && (
             <h2

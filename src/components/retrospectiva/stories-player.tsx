@@ -27,7 +27,6 @@ import {
 } from "motion/react";
 import { BookOpen, X } from "@phosphor-icons/react";
 import type { RetroBackend } from "@/lib/retrospectiva-shader/cena";
-import type { InstanciaRetroShader } from "@/lib/retrospectiva-shader/engine";
 import { vidroDaEtapa, TINTAS, type EtapaRetroId } from "./arte-edicao";
 import { CARTAZ_INICIAL, type PreferenciasCartaz } from "./cartaz-impresso";
 import { CenaCardFinal } from "./cena-card-final";
@@ -129,8 +128,7 @@ export function StoriesPlayer({
 }) {
   const router = useRouter();
   const palco = useRef<HTMLElement>(null);
-  const camadaTinta = useRef<HTMLDivElement>(null);
-  const motor = useRef<InstanciaRetroShader | null>(null);
+  const esperaPressao = useRef<number | undefined>(undefined);
   const gesto = useRef<Gesto | null>(null);
   const suprimirClique = useRef(false);
   const rolagem = useRef({ ultima: -Infinity, total: 0, consumida: false });
@@ -143,7 +141,6 @@ export function StoriesPlayer({
   const parado = useMovimentoReduzido() || forcarBackend === "poster";
   const arraste = useMotionValue(0);
   const [segurando, setSegurando] = useState(false);
-  const [explorando, setExplorando] = useState(false);
   const [pausaManual, setPausaManual] = useState(false);
 
   const etapas = useMemo<EtapaRetroId[]>(() => {
@@ -164,7 +161,7 @@ export function StoriesPlayer({
   const [jaAbriu, setJaAbriu] = useState(indice > 0);
   const etapa = etapas[indice];
   const relogio = useMemo(() => ({ etapa, tempo: motionValue(0) }), [etapa]);
-  const { duracao, aguardaGesto } = ritmoDaCena(
+  const duracao = ritmoDaCena(
     etapa,
     marcosDoTempo(medidaDeTempo(dados.minutosEmDupla)?.horas ?? 0).length,
     dados.combinados.some(c => c.status === "feito") &&
@@ -178,34 +175,6 @@ export function StoriesPlayer({
     [etapa, dados.seed, dados.comecando],
   );
   const emRegistro = etapa === "abertura" && fase !== "convite";
-  const ligarMotor = useCallback((instancia: InstanciaRetroShader | null) => {
-    motor.current = instancia;
-  }, []);
-
-  const apontar = useCallback((x: number, y: number) => {
-    const nx = Math.max(0, Math.min(1, x));
-    const ny = Math.max(0, Math.min(1, y));
-    motor.current?.atualizarPonteiro(nx, ny);
-    const camada = camadaTinta.current;
-    if (camada?.firstElementChild?.hasAttribute("data-retro-papel-movel")) {
-      camada.style.setProperty("--retro-tinta-x", `${(nx - 0.5) * 5}%`);
-      camada.style.setProperty("--retro-tinta-y", `${(ny - 0.5) * 5}%`);
-    }
-  }, []);
-
-  const toque = useCallback(
-    (x: number, y: number, forca = 0.65) => {
-      if (parado || !palco.current) return;
-      const r = palco.current.getBoundingClientRect();
-      const emPixels = x > 1 || y > 1;
-      const nx = emPixels ? (x - r.left) / r.width : x;
-      const ny = emPixels ? (y - r.top) / r.height : y;
-      apontar(nx, ny);
-      motor.current?.dispararRipple(nx, ny, forca);
-    },
-    [apontar, parado],
-  );
-
   const ir = useCallback(
     (delta: number) => {
       const proximo = Math.max(0, Math.min(etapas.length - 1, indice + delta));
@@ -218,7 +187,6 @@ export function StoriesPlayer({
       ultimaTroca.current = agora;
       if (etapas[indice] === "abertura") setJaAbriu(true);
       if (etapas[proximo] === "abertura") setFase("convite");
-      setExplorando(false);
       setIndice(proximo);
       palco.current?.focus({ preventScroll: true });
     },
@@ -226,15 +194,17 @@ export function StoriesPlayer({
   );
 
   const avancar = useCallback(() => ir(1), [ir]);
-  const concluirCena = useCallback(() => { if (!aguardaGesto && !explorando) ir(1); }, [ir, aguardaGesto, explorando]);
-  useReproduzirCena(relogio.tempo, duracao, parado || leitura || segurando || pausaManual, concluirCena);
-
+  useReproduzirCena(relogio.tempo, duracao, parado || leitura || segurando || pausaManual);
   useEffect(() => {
-    const soltarPausa = () => setSegurando(false);
+    const soltarPausa = () => {
+      window.clearTimeout(esperaPressao.current);
+      setSegurando(false);
+    };
     window.addEventListener("pointerup", soltarPausa);
     window.addEventListener("pointercancel", soltarPausa);
     window.addEventListener("blur", soltarPausa);
     return () => {
+      window.clearTimeout(esperaPressao.current);
       window.removeEventListener("pointerup", soltarPausa);
       window.removeEventListener("pointercancel", soltarPausa);
       window.removeEventListener("blur", soltarPausa);
@@ -336,7 +306,6 @@ export function StoriesPlayer({
   const pressionar = (e: PointerEvent<HTMLElement>) => {
     if (leitura || !e.isPrimary || e.button !== 0) return;
     suprimirClique.current = false;
-    setSegurando(true);
     if (
       temDialogo() ||
       (e.target instanceof Element &&
@@ -345,7 +314,10 @@ export function StoriesPlayer({
         ))
     )
       return;
-    if (!alvoProprio(e.target)) toque(e.clientX, e.clientY);
+    if (!alvoProprio(e.target)) {
+      window.clearTimeout(esperaPressao.current);
+      esperaPressao.current = window.setTimeout(() => setSegurando(true), 220);
+    }
     if (!emRegistro)
       gesto.current = {
         id: e.pointerId,
@@ -356,10 +328,6 @@ export function StoriesPlayer({
       };
   };
   const mover = (e: PointerEvent<HTMLElement>) => {
-    if (!leitura && !parado && e.isPrimary) {
-      const r = e.currentTarget.getBoundingClientRect();
-      apontar((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-    }
     const g = gesto.current;
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x,
@@ -369,6 +337,7 @@ export function StoriesPlayer({
         g.eixo = "x";
       } else if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.22) {
         g.eixo = "y";
+        window.clearTimeout(esperaPressao.current);
         e.currentTarget.setPointerCapture(g.id);
       }
     }
@@ -380,7 +349,6 @@ export function StoriesPlayer({
           (1 - Math.exp(-Math.abs(dy) / 155)) *
           (limite ? 20 : 68),
       );
-      motor.current?.atualizarDeslocamento(arraste.get() / 100);
     }
   };
   const soltar = (e: PointerEvent<HTMLElement>, cancelar = false) => {
@@ -406,7 +374,6 @@ export function StoriesPlayer({
     if (e.currentTarget.hasPointerCapture(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
     animate(arraste, 0, { type: "spring", stiffness: 290, damping: 32 });
-    motor.current?.atualizarDeslocamento(0);
   };
 
   return (
@@ -429,9 +396,6 @@ export function StoriesPlayer({
       onWheel={rolar}
       onPointerDown={pressionar}
       onPointerMove={mover}
-      onPointerLeave={() => {
-        if (!gesto.current) apontar(0.5, 0.5);
-      }}
       onPointerUp={(e) => soltar(e)}
       onPointerCancel={(e) => soltar(e, true)}
       onClickCapture={(e) => {
@@ -441,22 +405,8 @@ export function StoriesPlayer({
           e.preventDefault();
         }
       }}
-      onClick={(e) => {
-        if (
-          leitura ||
-          emRegistro ||
-          alvoProprio(e.target) ||
-          temDialogo() ||
-          e.defaultPrevented
-        )
-          return;
-        const r = e.currentTarget.getBoundingClientRect();
-        if (etapa === "card" && e.clientX - r.left >= r.width * 0.25) return;
-        ir(indice > 0 && e.clientX - r.left < r.width * 0.25 ? -1 : 1);
-      }}
     >
       <div
-        ref={camadaTinta}
         aria-hidden="true"
         data-edicao={etapa}
         className={styles.fundoTinta}
@@ -465,7 +415,6 @@ export function StoriesPlayer({
           cena={cena}
           forcarBackend={forcarBackend}
           ativo={!leitura && !segurando && !pausaManual}
-          onInstancia={ligarMotor}
           className="h-1/2 w-1/2 origin-top-left scale-200"
         />
       </div>
@@ -572,16 +521,12 @@ export function StoriesPlayer({
                       )?.[1]
                     }
                     onFaseChange={setFase}
-                    onComecar={avancar}
-                    onRipple={toque}
                   />
                 )}
                 {etapa === "primeira_conversa" && (
                   <CenaPrimeiraConversa
                     parado={parado}
                     dados={dados}
-                    onAvancar={avancar}
-                    onRipple={toque}
                   />
                 )}
                 {etapa === "intervalo" && <CenaIntervalo parado={parado} />}
@@ -598,18 +543,17 @@ export function StoriesPlayer({
                   <CenaEncontrosHoras
                     parado={parado}
                     dados={dados}
-                    onRipple={toque}
                   />
                 )}
                 {etapa === "combinados" && (
-                  <CenaCombinados itens={dados.combinados} parado={parado} onExplorar={() => setExplorando(true)} />
+                  <CenaCombinados itens={dados.combinados} parado={parado} />
                 )}
                 {etapa === "roda" && (
                   <Preludio
                     inicio="Entre uma roda e outra," fecho="o tempo passou."
                     parado={parado}
                   >
-                    <CenaRodaVida dados={dados} onRipple={toque} />
+                    <CenaRodaVida dados={dados} />
                   </Preludio>
                 )}
                 {etapa === "liza" && <CenaLiza atividade={dados.atividade} parado={parado} />}
@@ -622,8 +566,6 @@ export function StoriesPlayer({
                       dados={dados}
                       lembrancaEscolhida={lembranca}
                       onEscolher={setLembranca}
-                      onAvancarParaCard={avancar}
-                      onRipple={toque}
                     />
                   </Preludio>
                 )}

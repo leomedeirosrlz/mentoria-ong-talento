@@ -25,11 +25,9 @@ function titulo(quantos: number, feito: boolean) {
 export function CenaCombinados({
   itens,
   parado,
-  onExplorar,
 }: {
   itens: CombinadoStory[];
   parado: boolean;
-  onExplorar: () => void;
 }) {
   const feitos = itens.filter((item) => item.status === "feito");
   const abertos = itens.filter((item) => item.status === "em_aberto");
@@ -87,7 +85,7 @@ export function CenaCombinados({
                     aria-pressed={(id === "feito") === feito}
                     onClick={() => {
                       setEscolhido(id);
-                      onExplorar();
+
                     }}
                   >
                     {rotulo} <span>{quantidade}</span>
@@ -131,7 +129,7 @@ export function CenaCombinados({
                   className={styles.verTodos}
                   onClick={() => {
                     setEscolhido(feito ? "feito" : "em_aberto");
-                    onExplorar();
+
                     lista.current?.showModal();
                   }}
                 >
