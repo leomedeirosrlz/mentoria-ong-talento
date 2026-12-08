@@ -303,7 +303,7 @@ export function RetroShaderCanvas({
   const backend = chavePoster ? "poster" : (statusAtual?.backend ?? decisao.backend);
   const motivo = statusAtual?.motivo ?? decisao.motivo;
   const mostrarCanvas = backend !== "poster" && Boolean(statusAtual?.primeiroQuadro);
-  const papelMovel = ativo && forcarBackend === "auto" && tempoFixo === null &&
+  const papelMovel = forcarBackend === "auto" && tempoFixo === null &&
     !reducedMotion && backend === "poster" &&
     ["sem_gpu", "erro_gpu", "contexto_perdido", "sonda_lenta", "rede_lenta"].includes(motivo);
 
@@ -320,16 +320,16 @@ export function RetroShaderCanvas({
         chavePoster ? "T0" : (statusAtual?.nivel ?? decisao.nivel)
       }
     >
-      <AnimatePresence initial={false}>
+      {!mostrarCanvas && <AnimatePresence initial={false}>
         <PosterVidro key={cena.id} cena={cena} animar={papelMovel} />
-      </AnimatePresence>
+      </AnimatePresence>}
       {backend !== "poster" && (
         <canvas
           key={chaveBoot}
           ref={canvasRef}
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-300",
+            "pointer-events-none absolute inset-0 h-full w-full",
             mostrarCanvas ? "opacity-100" : "opacity-0"
           )}
         />

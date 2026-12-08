@@ -38,7 +38,7 @@ export function CenaEscolhaLembranca({
     >
       <h2 className="mb-[clamp(1.4rem,4.5dvh,3rem)] max-w-[22rem] text-center text-[clamp(1.5rem,5.2vw,2.4rem)] leading-[1.06] tracking-[-.045em] text-balance">
         Qual encontro{" "}
-        <em className="[font-family:Georgia,serif]">você guardaria?</em>
+        <em className="not-italic font-medium">você guardaria?</em>
       </h2>
       <motion.div
         layoutId="moldura-lembranca"

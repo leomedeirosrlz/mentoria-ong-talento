@@ -8,10 +8,10 @@ export const MATRIZES = {
     pivo: [0.83, 1.0], movimento: [0.016, 0.022, 0.075, 0.055],
   },
   panorama: {
-    // Três folhas do calendário em leque, vistas pelos cantos.
-    banho: "M24 -15L121 -15L117 34Z M51 -12L124 2L112 25Z M-17 68L53 114H-17Z",
-    luz: "M22 -8L119 23L118 31Z M45 -11L123 12L122 16Z M-10 78L44 112L-12 86Z",
-    pivo: [0.95, 0.05], movimento: [0.068, 0.021, 0.065, 0.0],
+    // Duas folhas do calendário vistas pela borda, com a luz entrando entre elas.
+    banho: "M-18 -20H78Q49 -14 30 2Q13 20 -17 23Z M124 58Q97 64 78 88Q66 103 39 119H124Z",
+    luz: "M-16 10Q10 12 25 0Q13 18 -16 19Z M50 117Q70 105 85 85Q98 70 118 67Q98 75 89 90Q76 109 62 117Z",
+    pivo: [0.87, 0.2], movimento: [0.019, 0.012, 0.022, 0.008],
   },
   afinidade: {
     // Balões de lados opostos, com o bico no vão entre as duas falas.
@@ -20,10 +20,10 @@ export const MATRIZES = {
     pivo: [0.42, 0.50], movimento: [0.048, 0.008, 0.0, 0.035],
   },
   arte_final: {
-    // Régua de tempo: colunas de comprimentos diferentes brotam da margem.
-    banho: "M-6 73H2V115H-6Z M5 80H13V115H5Z M16 85H24V115H16Z M27 88H35V115H27Z M38 91H46V115H38Z M49 89H57V115H49Z M60 84H68V115H60Z M71 76H79V115H71Z M82 66H90V115H82Z M93 54H101V115H93Z M104 45H112V115H104Z",
-    luz: "M-6 72H2V77H-6Z M5 79H13V84H5Z M16 84H24V89H16Z M27 87H35V92H27Z M38 90H46V95H38Z M49 88H57V93H49Z M60 83H68V88H60Z M71 75H79V80H71Z M82 65H90V70H82Z M93 53H101V58H93Z M104 44H112V49H104Z",
-    pivo: [0.55, 1.0], movimento: [0.0, 0.018, 0.0, 0.12],
+    // As paredes de vidro de uma ampulheta. A cintura deixa o contador respirar.
+    banho: "M-22 -16H32C29 4 22 18 9 28C-6 41 -6 51 6 64C18 76 25 91 26 116H-22Z M122 -16H79C78 8 90 24 101 36C111 47 109 57 96 70C82 85 75 100 74 119H124Z",
+    luz: "M21 -9H33C30 7 22 18 9 29C0 37 -2 42 -2 46C-4 38 0 30 9 21Q20 7 21 -9Z M111 52C111 61 100 72 93 82C83 96 82 107 83 117H72C72 94 85 77 97 66Q108 56 111 52Z",
+    pivo: [0.5, 0.51], movimento: [0.015, 0.008, 0.018, 0.018],
   },
   intervalo: {
     // Um vinco quase horizontal num papel muito claro; a história toma fôlego.
@@ -74,39 +74,6 @@ export const ORDEM_MATRIZES = Object.keys(MATRIZES) as MatrizVidro[];
 export const GRADE_ATLAS = [6, 2] as const;
 export const MARGEM_ATLAS = 0.22;
 export const LADO_CHAPA = 320;
-
-let atlas: HTMLCanvasElement | null = null;
-export function atlasDoVidro() {
-  if (atlas) return atlas;
-  const folha = document.createElement("canvas");
-  folha.width = LADO_CHAPA * GRADE_ATLAS[0];
-  folha.height = LADO_CHAPA * GRADE_ATLAS[1];
-  const ctx = folha.getContext("2d", { alpha: false });
-  if (!ctx) throw new Error("Canvas 2D indisponível para as chapas de vidro.");
-  const escala = LADO_CHAPA / (100 * (1 + 2 * MARGEM_ATLAS));
-  ORDEM_MATRIZES.forEach((id, index) => {
-    ctx.save();
-    ctx.translate((index % GRADE_ATLAS[0]) * LADO_CHAPA, Math.floor(index / GRADE_ATLAS[0]) * LADO_CHAPA);
-    ctx.beginPath();
-    ctx.rect(0, 0, LADO_CHAPA, LADO_CHAPA);
-    ctx.clip();
-    ctx.scale(escala, escala);
-    ctx.translate(MARGEM_ATLAS * 100, MARGEM_ATLAS * 100);
-    ctx.globalCompositeOperation = "lighter";
-    for (const [campo, cor] of [["banho", "#f00"], ["luz", "#0f0"]] as const) {
-      const caminho = new Path2D(MATRIZES[id][campo]);
-      ctx.fillStyle = cor;
-      for (const [raio, peso] of [[12, 0.34], [4, 0.48], [0, 0.18]]) {
-        ctx.filter = raio ? `blur(${raio}px)` : "none";
-        ctx.globalAlpha = peso;
-        ctx.fill(caminho, "evenodd");
-      }
-    }
-    ctx.restore();
-  });
-  atlas = folha;
-  return folha;
-}
 
 // Literais compartilhados entre GLSL e WGSL, na mesma ordem das células.
 export function vetoresDaMatriz(campo: "pivo" | "movimento", tipo: string) {

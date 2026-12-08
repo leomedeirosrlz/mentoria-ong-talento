@@ -108,8 +108,7 @@
   position: absolute;
   inset: 0;
   background-image: url("/demo/retrospectiva-grao.png");
-  opacity: .20;
-  mix-blend-mode: soft-light;
+  opacity: .14;
 }
 @media (max-height: 630px) {
   .cabecalho { top: max(4px, env(safe-area-inset-top)); }

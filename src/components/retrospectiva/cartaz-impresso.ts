@@ -150,11 +150,9 @@ export function imprimirCartaz(
   canvas.height = Math.round(h * escala);
   ctx.scale(canvas.width / w, canvas.height / h);
   fundo(ctx, h, id, cores);
-  const sans =
-    getComputedStyle(document.documentElement).fontFamily ||
-    "system-ui, sans-serif";
-  const serif = "Georgia, serif";
-  const mono = "ui-monospace, monospace";
+  const fontes = getComputedStyle(document.documentElement);
+  const sans = fontes.fontFamily || "system-ui, sans-serif";
+  const mono = fontes.getPropertyValue("--font-jbmono").trim() || "ui-monospace, monospace";
   const acento = cores.acento;
   const memoria = escolhido ?? dados.encontros[0];
   const temAssunto = escolha.lembranca && memoria?.tema;
@@ -184,13 +182,13 @@ export function imprimirCartaz(
     centroY: number,
     tam: number,
     max: number,
-    italico = false,
+    leve = false,
   ) {
     if (!ctx) return;
     let partes: string[] = [];
     let tamanho = tam;
     for (; tamanho >= 14; tamanho -= 2) {
-      ctx.font = `${italico ? "italic" : "500"} ${tamanho}px ${italico ? serif : sans}`;
+      ctx.font = `${leve ? "400" : "500"} ${tamanho}px ${sans}`;
       partes = linhas(ctx, s, max);
       if (partes.length * tamanho * 1.05 <= h * 0.205) break;
     }
@@ -230,7 +228,7 @@ export function imprimirCartaz(
       "em dupla.",
       x,
       h * 0.35,
-      `italic ${quadrado ? 77 : 108}px ${serif}`,
+      `400 ${quadrado ? 77 : 108}px ${sans}`,
       acento,
     );
     for (const [i, [valor, unidade]] of [
@@ -255,7 +253,7 @@ export function imprimirCartaz(
         perfil?.nome ?? top.tema,
         x,
         h * 0.741,
-        `italic ${quadrado ? 34 : 49}px ${serif}`,
+        `400 ${quadrado ? 34 : 49}px ${sans}`,
         acento,
       );
     }
@@ -295,7 +293,7 @@ export function imprimirCartaz(
       id === "tempo" ? (unidadeTempo ?? "") : mes ? "de " + mes : "",
       meio,
       h * 0.675,
-      `italic ${quadrado ? 47 : 62}px ${serif}`,
+      `400 ${quadrado ? 47 : 62}px ${sans}`,
       acento,
     );
     pequena(
@@ -349,14 +347,14 @@ export function imprimirCartaz(
     ctx.quadraticCurveTo(337, h * .54, 352, h * .565);
     ctx.quadraticCurveTo(393, h * .48, 461, h * .383);
     ctx.stroke();
-    texto(n === 1 ? "combinado" : "combinados", x, h * .737, `italic ${quadrado ? 53 : 71}px ${serif}`, acento);
+    texto(n === 1 ? "combinado" : "combinados", x, h * .737, `400 ${quadrado ? 53 : 71}px ${sans}`, acento);
     texto(n === 1 ? "que saiu do papel." : "que saíram do papel.", x, h * .826, `500 ${quadrado ? 31 : 42}px ${sans}`);
   } else if (id === "assuntos") {
     texto(
       "Deu assunto.",
       x,
       h * 0.29,
-      `italic ${quadrado ? 68 : 83}px ${serif}`,
+      `400 ${quadrado ? 68 : 83}px ${sans}`,
       acento,
     );
     pequena(
@@ -396,7 +394,7 @@ export function imprimirCartaz(
       perfil.nome,
       meio,
       h * 0.595,
-      `italic ${quadrado ? 67 : 86}px ${serif}`,
+      `400 ${quadrado ? 67 : 86}px ${sans}`,
       acento,
     );
     paragrafo(perfil.frase, h * 0.75, quadrado ? 21 : 27, 410);

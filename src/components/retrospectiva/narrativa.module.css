@@ -23,9 +23,9 @@
 .titulo,
 .respiro {
   font-size: clamp(2.65rem, min(11.5vw, 9dvh), 5.6rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.02;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.045em;
   text-wrap: balance;
 }
 .respiro em,
@@ -33,16 +33,14 @@
 .assinatura {
   display: block;
   color: var(--retro-tinta);
-  font:
-    italic 1.06em/1.04 Georgia,
-    serif;
-  letter-spacing: -0.055em;
+  font: 400 1em/1.08 var(--font-sans), sans-serif;
+  letter-spacing: -0.04em;
 }
 .numero {
   display: block;
   font-size: clamp(5.6rem, min(28vw, 20dvh), 12rem);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1;
 }
 .legenda {
@@ -52,9 +50,7 @@
 .marco {
   min-height: 2.5em;
   margin: clamp(18px, 4.5dvh, 40px) 0 0;
-  font:
-    italic clamp(1.5rem, 5vw, 2.45rem)/1.12 Georgia,
-    serif;
+  font: 400 clamp(1.22rem, 4vw, 2rem)/1.25 var(--font-sans), sans-serif;
 }
 .recorte {
   display: block;
@@ -118,8 +114,7 @@
 .linha small {
   white-space: nowrap;
   font:
-    400 0.85rem/1.2 system-ui,
-    sans-serif;
+    400 0.85rem/1.2 var(--font-sans), sans-serif;
 }
 .emblema {
   width: clamp(58px, 13dvh, 112px);
@@ -131,8 +126,7 @@
   max-width: 29em;
   margin-top: clamp(1rem, 3dvh, 2rem);
   font:
-    400 clamp(0.95rem, 2.8vw, 1.18rem)/1.5 system-ui,
-    sans-serif;
+    400 clamp(0.95rem, 2.8vw, 1.18rem)/1.5 var(--font-sans), sans-serif;
   text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {

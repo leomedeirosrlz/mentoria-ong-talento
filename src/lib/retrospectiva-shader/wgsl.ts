@@ -79,6 +79,7 @@ fn relevo(uv: vec2f, indice: f32, t: f32, mao: vec2f) -> vec2f {
 }
 
 fn toque(uv: vec2f, r: vec4f) -> f32 {
+  if (r.w == 0.0 || r.z > 2.0) { return 0.0; }
   let d = (uv - r.xy) * vec2f(1.4, 1.0);
   return r.w * exp(-max(r.z, 0.0) * 4.0 - 9.0 * dot(d, d));
 }

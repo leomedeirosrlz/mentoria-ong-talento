@@ -11,7 +11,8 @@ import {
   type DecisaoTierRetro,
   type MotivoTierRetro,
 } from "./tiering";
-import { atlasDoVidro, ORDEM_MATRIZES } from "./matrizes";
+import chapas from "./chapas.webp";
+import { ORDEM_MATRIZES } from "./matrizes";
 import { RETRO_WGSL_SHADER } from "./wgsl";
 
 // Tipos locais mínimos de WebGPU para não depender de @webgpu/types no tsconfig do projeto
@@ -51,7 +52,7 @@ interface GpuCommandEncoderLike {
 interface GpuQueueLike {
   writeBuffer: (buffer: GpuBufferLike, bufferOffset: number, data: BufferSource) => void;
   submit: (commandBuffers: unknown[]) => void;
-  copyExternalImageToTexture: (origem: { source: HTMLCanvasElement }, destino: { texture: GpuTextureLike }, tamanho: [number, number]) => void;
+  copyExternalImageToTexture: (origem: { source: HTMLImageElement }, destino: { texture: GpuTextureLike }, tamanho: [number, number]) => void;
 }
 
 interface GpuShaderModuleLike {
@@ -152,6 +153,21 @@ function derivarSeedVec(seedNumerica: number): [number, number] {
   return [sx, sy];
 }
 
+// As duas APIs compartilham a imagem decodificada. As máscaras e o desfoque
+// são preparados por scripts/gerar-atlas-retrospectiva.mjs fora do navegador.
+let atlasCarregado: Promise<HTMLImageElement> | undefined;
+function carregarAtlas() {
+  if (!atlasCarregado) {
+    const imagem = new Image();
+    imagem.src = chapas.src;
+    atlasCarregado = imagem.decode().then(() => imagem).catch(erro => {
+      atlasCarregado = undefined;
+      throw erro;
+    });
+  }
+  return atlasCarregado;
+}
+
 let cacheBackends: { webgpu: boolean; webgl2: boolean } | null = null;
 // Garante que uma montagem abortada (React Strict Mode) nunca desconfigure o canvas de uma montagem mais nova
 const donoDoCanvas = new WeakMap<HTMLCanvasElement, symbol>();
@@ -193,6 +209,7 @@ async function criarDriverWebGPU(
   canvas: HTMLCanvasElement,
   onPerdaContexto: () => void,
   tokenDono: symbol,
+  atlas: HTMLImageElement,
   signal?: AbortSignal
 ): Promise<DriverBackend> {
   const nav = navigator as NavigatorComGpu;
@@ -283,7 +300,6 @@ async function criarDriverWebGPU(
     usage: usageUniform | usageCopyDst,
   });
 
-  const atlas = atlasDoVidro();
   const tamanho: [number, number] = [atlas.width, atlas.height];
   // COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT para uma fonte Canvas.
   const texturaChapas = device.createTexture({ size: tamanho, format: "rgba8unorm", usage: 0x16 });
@@ -453,6 +469,7 @@ function compilarShaderWebGL(
 
 function criarDriverWebGL2(
   canvas: HTMLCanvasElement,
+  atlas: HTMLImageElement,
   onPerdaContexto: () => void
 ): DriverBackend {
   const gl = canvas.getContext("webgl2", {
@@ -460,7 +477,7 @@ function criarDriverWebGL2(
     antialias: false,
     depth: false,
     stencil: false,
-    preserveDrawingBuffer: true,
+    preserveDrawingBuffer: false,
     powerPreference: "high-performance",
   });
   if (!gl) {
@@ -494,7 +511,6 @@ function criarDriverWebGL2(
   }
   gl.uniformBlockBinding(program, uboIndex, 0);
 
-  const atlas = atlasDoVidro();
   const texturaChapas = gl.createTexture();
   const ubo = gl.createBuffer();
   const vao = gl.createVertexArray();
@@ -613,7 +629,10 @@ export async function montarMotorRetro(
   let primeiroQuadroEmitido = false;
   let tentativasReconstrucao = 0;
   let rafId: number | null = null;
-  let tempoBaseMs: number | null = null;
+  const limitarFundo = !opcoes.forcarBackend || opcoes.forcarBackend === "auto";
+  let tempoAnimadoMs = 0;
+  let ultimoDesenhoMs: number | null = null;
+  let proximoDesenhoMs = 0;
   let ultimoFrameMs: number | null = null;
   let fpsEstimado = 60;
   let p95Ms: number | null = null;
@@ -628,6 +647,7 @@ export async function montarMotorRetro(
   const canaisDoVidro = [4, 5, 20, 21, 22];
   const destino = new Float32Array(24);
   const prepararVidro = (cena: RetroCenaConfig) => {
+    destino.set(derivarSeedVec(cena.seedNumerica), 6);
     destino.set(cena.ancora, 4);
     destino.set(cena.corLima.map(srgbParaLinear), 8);
     destino.set(cena.corAmarelo.map(srgbParaLinear), 12);
@@ -649,13 +669,13 @@ export async function montarMotorRetro(
     const mistura = tempoFixo !== null ? 1 : 1 - Math.exp(-5.2 * dt);
     ultimoVidro = tempoSegundos;
     for (const i of canaisDoVidro) uniforms[i] += (destino[i] - uniforms[i]) * mistura;
-    const [seedX, seedY] = derivarSeedVec(cenaAtual.seedNumerica);
+
     uniforms[0] = larguraPx;
     uniforms[1] = alturaPx;
     uniforms[2] = ptrAtualX;
     uniforms[3] = ptrAtualY;
-    uniforms[6] = seedX;
-    uniforms[7] = seedY;
+    uniforms[6] = destino[6];
+    uniforms[7] = destino[7];
     uniforms[11] = tempoSegundos;
     if (!passagemManual) passagem = tempoFixo !== null ? 1 : Math.min(1, passagem + dt / 0.74);
     uniforms[15] = origem;
@@ -682,7 +702,8 @@ export async function montarMotorRetro(
     const cssH = Math.max(1, canvas.clientHeight);
     const escala = Math.min(
       Math.min(window.devicePixelRatio || 1, dprMax) * escalaResolucao,
-      MAX_DIMENSAO_PX / Math.max(cssW, cssH)
+      MAX_DIMENSAO_PX / Math.max(cssW, cssH),
+      limitarFundo ? Math.sqrt((nivelAtual === "T2" ? 120000 : 74000) / (cssW * cssH)) : Infinity
     );
     const nextW = Math.max(1, Math.round(cssW * escala));
     const nextH = Math.max(1, Math.round(cssH * escala));
@@ -701,7 +722,8 @@ export async function montarMotorRetro(
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    ultimoFrameMs = null;
+    ultimoFrameMs = ultimoDesenhoMs = null;
+    proximoDesenhoMs = 0;
   };
 
   const cairParaPoster = (motivo: MotivoTierRetro) => {
@@ -737,9 +759,11 @@ export async function montarMotorRetro(
       void tentarBoot(proximoAlvo, true);
     };
 
+    const atlas = await carregarAtlas();
+    if (disposed || opcoes.signal?.aborted) throw new DOMException("Montagem encerrada", "AbortError");
     if (backendDesejado === "webgpu") {
       try {
-        return await criarDriverWebGPU(canvas, onPerda, tokenDono, opcoes.signal);
+        return await criarDriverWebGPU(canvas, onPerda, tokenDono, atlas, opcoes.signal);
       } catch (err) {
         if (opcoes.signal?.aborted || disposed) {
           throw err;
@@ -747,10 +771,10 @@ export async function montarMotorRetro(
         if (opcoes.forcarBackend === "webgpu") {
           throw err;
         }
-        return criarDriverWebGL2(canvas, onPerda);
+        return criarDriverWebGL2(canvas, atlas, onPerda);
       }
     }
-    return criarDriverWebGL2(canvas, onPerda);
+    return criarDriverWebGL2(canvas, atlas, onPerda);
   };
 
   const tentarBoot = async (
@@ -784,13 +808,41 @@ export async function montarMotorRetro(
   const executarQuadro = (agoraMs: number) => {
     if (disposed || !driver) return;
 
-    if (tempoBaseMs === null) {
-      tempoBaseMs = agoraMs;
+    if (ultimoDesenhoMs !== null) tempoAnimadoMs += Math.min(100, Math.max(0, agoraMs - ultimoDesenhoMs));
+    ultimoDesenhoMs = agoraMs;
+
+    // Suavização fluida (spring-like damping) sem alocação
+    ptrAtualX += (ptrAlvoX - ptrAtualX) * 0.16;
+    ptrAtualY += (ptrAlvoY - ptrAtualY) * 0.16;
+    deslocamentoAtual += (deslocamentoAlvo - deslocamentoAtual) * 0.22;
+
+    const tempoSegundos =
+      tempoFixo !== null ? tempoFixo : tempoAnimadoMs * 0.001;
+    ultimoTempoSeg = tempoSegundos;
+    preencherUniforms(tempoSegundos);
+    try {
+      driver.renderizar(uniforms);
+    } catch {
+      cairParaPoster("erro_gpu");
+      return;
     }
 
+    if (!primeiroQuadroEmitido) {
+      primeiroQuadroEmitido = true;
+      opcoes.onFirstFrame?.();
+    }
+  };
+
+  const tick = (agoraMs: number) => {
+    if (disposed || !driver) return;
+    if (!ativo || !noViewport || !abaVisivel) {
+      rafId = null;
+      ultimoFrameMs = null;
+      return;
+    }
     if (ultimoFrameMs !== null) {
       const dt = agoraMs - ultimoFrameMs;
-      if (dt > 0 && dt < 500) {
+      if (dt > 0 && dt < 1500) {
         fpsEstimado = Math.round(1000 / dt);
         if (!sondaAvaliada && sondaCount < AMOSTRAS_SONDA) {
           sondaAmostras[sondaCount] = dt;
@@ -821,36 +873,12 @@ export async function montarMotorRetro(
     }
     ultimoFrameMs = agoraMs;
 
-    // Suavização fluida (spring-like damping) sem alocação
-    ptrAtualX += (ptrAlvoX - ptrAtualX) * 0.16;
-    ptrAtualY += (ptrAlvoY - ptrAtualY) * 0.16;
-    deslocamentoAtual += (deslocamentoAlvo - deslocamentoAtual) * 0.22;
-
-    const tempoSegundos =
-      tempoFixo !== null ? tempoFixo : (agoraMs - tempoBaseMs) * 0.001;
-    ultimoTempoSeg = tempoSegundos;
-    preencherUniforms(tempoSegundos);
-    try {
-      driver.renderizar(uniforms);
-    } catch {
-      cairParaPoster("erro_gpu");
-      return;
+    // O texto e o gesto seguem o refresh da tela. A luz ambiente precisa de
+    // menos quadros, exceto na transição entre duas composições.
+    if (!limitarFundo || passagem < 1 || agoraMs + 1 >= proximoDesenhoMs) {
+      executarQuadro(agoraMs);
+      proximoDesenhoMs = agoraMs + 1000 / 30;
     }
-
-    if (!primeiroQuadroEmitido) {
-      primeiroQuadroEmitido = true;
-      opcoes.onFirstFrame?.();
-    }
-  };
-
-  const tick = (agoraMs: number) => {
-    if (disposed || !driver) return;
-    if (!ativo || !noViewport || !abaVisivel) {
-      rafId = null;
-      ultimoFrameMs = null;
-      return;
-    }
-    executarQuadro(agoraMs);
     if (animar && tempoFixo === null && ativo && noViewport && abaVisivel && !disposed) {
       rafId = requestAnimationFrame(tick);
     } else {
@@ -989,9 +1017,7 @@ export async function montarMotorRetro(
       const tempoSegundos =
         tempoFixo !== null
           ? tempoFixo
-          : tempoBaseMs !== null
-            ? (performance.now() - tempoBaseMs) * 0.001
-            : 0;
+          : tempoAnimadoMs * 0.001;
       preencherUniforms(tempoSegundos);
       return driver.capturar(uniforms, larguraPx, alturaPx);
     },

@@ -77,6 +77,7 @@ vec2 relevo(vec2 uv, float indice, float t, vec2 mao) {
 }
 
 float toque(vec2 uv, vec4 r) {
+  if (r.w == 0.0 || r.z > 2.0) return 0.0;
   vec2 d = (uv - r.xy) * vec2(1.4, 1.0);
   return r.w * exp(-max(r.z, 0.0) * 4.0 - 9.0 * dot(d, d));
 }

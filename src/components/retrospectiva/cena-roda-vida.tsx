@@ -76,7 +76,7 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
     >
       <h2 className="max-w-[20rem] text-[clamp(1.4rem,5vw,2.35rem)] leading-[1.08] tracking-[-.035em] text-balance">
         Como você se via{" "}
-        <em className="[font-family:Georgia,serif]">no começo?</em>
+        <em className="not-italic font-medium">no começo?</em>
       </h2>
       <div
         data-no-story-tap="true"

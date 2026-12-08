@@ -8,7 +8,7 @@ export const TINTAS = {
   abertura:          { papel: "#22251e", sombra: lima, luz: amarelo, tinta: amarelo, texto: papel, angulo: -0.10, foco: 0.45, material: "capa" },
   primeira_conversa: { papel: "#292a25", sombra: amarelo, luz: "#ffed9d", tinta: amarelo, texto: papel, angulo: 0.13, foco: 0.55, material: "panorama" },
   intervalo:         { papel, sombra: "#dce4c3", luz: lima, tinta: "#466020", texto: tinta, angulo: 0.04, foco: 0.5, material: "intervalo" },
-  encontros_horas:   { papel: "#22251d", sombra: lima, luz: amarelo, tinta: amarelo, texto: papel, angulo: 0.0, foco: 0.5, material: "arte_final" },
+  encontros_horas:   { papel: "#1c2c25", sombra: lima, luz: amarelo, tinta: amarelo, texto: papel, angulo: 0.0, foco: 0.5, material: "arte_final" },
   assuntos:          { papel: "#153235", sombra: "#57988b", luz: lima, tinta: "#cadf91", texto: papel, angulo: 0.06, foco: 0.48, material: "afinidade" },
   perfil:            { papel: amarelo, sombra: "#929b2d", luz: "#54682a", tinta: "#354323", texto: "#292b23", angulo: 0.10, foco: 0.46, material: "perfil" },
   combinados:        { papel: "#252c20", sombra: lima, luz: "#e1eab7", tinta: lima, texto: papel, angulo: 0.06, foco: 0.54, material: "dobras" },
