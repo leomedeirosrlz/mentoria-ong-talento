@@ -32,6 +32,7 @@ export function vidroDaEtapa(etapa: EtapaRetroId, seed: string, comecando: boole
   const cena = criarCenaRetro({ id: t.material, seed, comecando });
   return {
     ...cena,
+    ordemNarrativa: Object.keys(TINTAS).indexOf(etapa),
     rotacao: t.angulo,
     ancora: [t.foco, cena.ancora[1]] as [number, number],
     corProfundidade: rgb(t.papel),

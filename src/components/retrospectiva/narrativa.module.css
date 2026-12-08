@@ -56,19 +56,35 @@
     italic clamp(1.5rem, 5vw, 2.45rem)/1.12 Georgia,
     serif;
 }
-.entrar,
-.marco {
-  animation: revelar 0.72s cubic-bezier(0.2, 0.72, 0.18, 1) both;
+.recorte {
+  display: block;
+  overflow: clip;
+  margin: -.12em -.10em -.15em;
+  padding: .12em .10em .15em;
 }
-@keyframes revelar {
-  from {
-    opacity: 0;
-    transform: translateY(11px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.impressao { display: block; }
+.recorte[data-visivel="false"] { visibility: hidden; }
+.recorte[data-visivel="true"]:not([data-parado]) > .impressao {
+  animation: comporLinha .84s cubic-bezier(.16,.78,.16,1) both;
+}
+@keyframes comporLinha {
+  from { opacity: 0; transform: translateY(.8em) rotate(2deg); }
+  24% { opacity: .8; }
+  to { opacity: 1; transform: none; }
+}
+.legendaMovel { display: inline-grid; overflow: clip; padding: .12em .06em; vertical-align: middle; }
+.folhaLegenda { grid-area: 1 / 1; display: block; }
+.pilha, .batida { display: grid; width: 100%; height: 100%; place-items: center; }
+.pilha { position: relative; isolation: isolate; }
+.batida { position: absolute; inset: 0; }
+.batida[aria-hidden="true"] { pointer-events: none; }
+.intervalo { width: min(85%, 640px); text-align: left; }
+.intervalo .titulo { font-size: clamp(3.25rem, min(14vw, 12dvh), 7.6rem); }
+.intervalo em { margin-top: .08em; }
+.intervalo .recorte { padding-right: .12em; }
+.entradaDados { width: 100%; height: 100%; }
+.entradaDados :where(section > h2, h1) {
+  animation: comporLinha .68s .19s cubic-bezier(.18,.79,.22,1) both;
 }
 .lista {
   display: grid;
@@ -83,8 +99,18 @@
   gap: 14px;
   border-bottom: 1px solid #ffffff40;
   padding: 8px 0;
-  animation: revelar 0.7s both;
+  animation: abrirLinha .72s cubic-bezier(.2,.76,.15,1) both;
 }
+@keyframes abrirLinha {
+  from { opacity: 0; transform: translateX(-1.25em); }
+  to { opacity: 1; transform: none; }
+}
+.selo path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: gravarSelo .96s .14s cubic-bezier(.24,.65,.16,1) backwards;
+}
+@keyframes gravarSelo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .linha strong {
   font-size: clamp(1.25rem, 5vw, 2.2rem);
   letter-spacing: -0.04em;
@@ -110,9 +136,7 @@
   text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {
-  .entrar,
-  .marco,
-  .linha {
+  .recorte[data-visivel="true"] > .impressao, .linha, .selo path, .entradaDados :where(section > h2, h1) {
     animation: none;
   }
 }

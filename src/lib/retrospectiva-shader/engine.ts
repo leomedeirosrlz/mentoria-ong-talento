@@ -136,7 +136,7 @@ export interface InstanciaRetroShader {
   dispose: () => void;
 }
 
-const BYTES_UNIFORMS = 44 * 4;
+const BYTES_UNIFORMS = 56 * 4;
 const MAX_DIMENSAO_PX = 4096;
 const AMOSTRAS_SONDA = 48;
 
@@ -598,6 +598,7 @@ export async function montarMotorRetro(
   let destinoChapa = origem;
   let passagem = 1;
   let passagemManual = false;
+  let sentidoPassagem = 1;
 
   // Ring buffer de 4 ripples simultâneos (x, y, inicioSeg, forca) — zero alocação no loop
   const ripplesX = new Float32Array(4);
@@ -624,7 +625,7 @@ export async function montarMotorRetro(
 
   let driver: DriverBackend | null = null;
 
-  const canaisDoVidro = [4, 5, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22];
+  const canaisDoVidro = [4, 5, 20, 21, 22];
   const destino = new Float32Array(24);
   const prepararVidro = (cena: RetroCenaConfig) => {
     destino.set(cena.ancora, 4);
@@ -632,9 +633,16 @@ export async function montarMotorRetro(
     destino.set(cena.corAmarelo.map(srgbParaLinear), 12);
     destino.set(cena.corProfundidade.map(srgbParaLinear), 16);
     destino.set([cena.rotacao, cena.graoPapel, cena.intensidadeLuz], 20);
+    for (const offset of [8, 12, 16]) uniforms.set(destino.subarray(offset, offset + 3), offset);
+  };
+  const guardarTintasDeSaida = () => {
+    uniforms.set(destino.subarray(8, 11), 44);
+    uniforms.set(destino.subarray(12, 15), 48);
+    uniforms.set(destino.subarray(16, 19), 52);
   };
   prepararVidro(cenaAtual);
   uniforms.set(destino);
+  guardarTintasDeSaida();
   let ultimoVidro = 0;
   const preencherUniforms = (tempoSegundos: number) => {
     const dt = Math.max(0, tempoSegundos - ultimoVidro);
@@ -653,6 +661,7 @@ export async function montarMotorRetro(
     uniforms[15] = origem;
     uniforms[40] = destinoChapa;
     uniforms[41] = passagem;
+    uniforms[42] = sentidoPassagem;
     uniforms[19] = cenaAtual.comecando ? 1 : 0;
     uniforms[23] = deslocamentoAtual;
 
@@ -910,11 +919,11 @@ export async function montarMotorRetro(
 
   return {
     atualizarCena(novaCena) {
-      cenaAtual = novaCena;
-      prepararVidro(novaCena);
       passagemManual = false;
       if (novaCena.cenaIndex !== destinoChapa) {
         const anterior = destinoChapa;
+        sentidoPassagem = (novaCena.ordemNarrativa ?? novaCena.cenaIndex) > (cenaAtual.ordemNarrativa ?? anterior) ? 1 : -1;
+        if (novaCena.cenaIndex === origem || passagem >= 0.5) guardarTintasDeSaida();
         if (novaCena.cenaIndex === origem) {
           passagem = 1 - passagem;
           origem = anterior;
@@ -924,10 +933,13 @@ export async function montarMotorRetro(
         }
         destinoChapa = novaCena.cenaIndex;
       }
+      cenaAtual = novaCena;
+      prepararVidro(novaCena);
       renderizarUnicoOuLoop();
     },
     atualizarProgressoCena(progresso) {
       const valor = Math.max(0, Math.min(ORDEM_MATRIZES.length - 1, progresso));
+      guardarTintasDeSaida();
       origem = Math.floor(valor);
       destinoChapa = Math.ceil(valor);
       passagem = valor - origem;

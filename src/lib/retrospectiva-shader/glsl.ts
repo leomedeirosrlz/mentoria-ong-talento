@@ -28,7 +28,10 @@ layout(std140) uniform Uniforms {
   vec4 ripple1;        // x, y, idadeSeg, forca
   vec4 ripple2;        // x, y, idadeSeg, forca
   vec4 ripple3;        // x, y, idadeSeg, forca
-  vec4 passagem;       // índice de destino, fração da passagem
+  vec4 passagem;       // destino, fração, sentido
+  vec4 banhoAntes;
+  vec4 luzAntes;
+  vec4 papelAntes;
 };
 
 uniform sampler2D chapas;
@@ -85,8 +88,12 @@ void main() {
   vec2 mao = (params0.zw - vec2(0.5)) * vec2(0.065, 0.048);
   mao.y += motion.w * 0.045 + impulso * 0.026;
   vec2 campos = relevo(uv, passagem.x, t, mao);
+  float mistura = 1.0;
   if (passagem.y < 1.0) {
-    float mistura = smoothstep(0.0, 1.0, passagem.y + (uv.y - 0.5) * 0.38 * sin(3.14159 * passagem.y));
+    float eixo = 0.88 * uv.y + 0.12 * uv.x + 0.025 * sin(uv.x * 3.14159);
+    float posicao = passagem.z > 0.0 ? 1.0 - eixo : eixo;
+    float frente = mix(-0.22, 1.22, smoothstep(0.0, 1.0, passagem.y));
+    mistura = 1.0 - smoothstep(frente - 0.16, frente + 0.16, posicao);
     campos = mix(relevo(uv, amarelo_cena.w, t, mao), campos, mistura);
   }
   float leitura = mix(0.28, 1.0, smoothstep(0.14, 0.48, length((uv - vec2(0.5)) * vec2(1.15, 1.0))));
@@ -94,7 +101,10 @@ void main() {
   float lampada = 0.5 + 0.5 * sin(uv.x * 5.7 - uv.y * 3.9 + t * 0.68);
   float banho = clamp(campos.x * (0.45 + 0.52 * lampada) * leitura * motion.z, 0.0, 1.0);
   float luz = clamp((campos.y * (0.73 + 0.26 * lampada) + veio * 0.31) * leitura * motion.z, 0.0, 1.0);
-  vec3 linear = mix(mix(prof_comecando.rgb, lima_time.rgb, banho), amarelo_cena.rgb, luz);
+  vec3 papel = mix(papelAntes.rgb, prof_comecando.rgb, mistura);
+  vec3 difusa = mix(banhoAntes.rgb, lima_time.rgb, mistura);
+  vec3 reflexo = mix(luzAntes.rgb, amarelo_cena.rgb, mistura);
+  vec3 linear = mix(mix(papel, difusa, banho), reflexo, luz);
   vec3 srgb = max(1.055 * pow(max(linear, vec3(0.0001)), vec3(1.0 / 2.4)) - vec3(0.055), vec3(0.0));
   float grao = hash21(floor(uv * params0.xy) + params1.zw * 19.0) - 0.5;
   fragColor = vec4(clamp(srgb + grao * (0.045 + veio * 0.04) * motion.y, 0.0, 1.0), 1.0);

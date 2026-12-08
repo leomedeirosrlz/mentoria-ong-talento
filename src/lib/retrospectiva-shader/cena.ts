@@ -11,6 +11,7 @@ export interface RetroCenaConfig {
   seedTexto: string;
   seedNumerica: number;
   cenaIndex: number;
+  ordemNarrativa?: number;
   corLima: [number, number, number];
   corAmarelo: [number, number, number];
   corProfundidade: [number, number, number];

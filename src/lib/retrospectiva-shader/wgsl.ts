@@ -13,7 +13,10 @@ struct Uniforms {
   ripple1: vec4f,        // x, y, idadeSeg, forca
   ripple2: vec4f,        // x, y, idadeSeg, forca
   ripple3: vec4f,        // x, y, idadeSeg, forca
-  passagem: vec4f,       // índice de destino, fração da passagem
+  passagem: vec4f,       // destino, fração, sentido
+  banhoAntes: vec4f,
+  luzAntes: vec4f,
+  papelAntes: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -88,8 +91,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
   var mao = (u.params0.zw - vec2f(0.5)) * vec2f(0.065, 0.048);
   mao.y += u.motion.w * 0.045 + impulso * 0.026;
   var campos = relevo(uv, u.passagem.x, t, mao);
+  var mistura = 1.0;
   if (u.passagem.y < 1.0) {
-    let mistura = smoothstep(0.0, 1.0, u.passagem.y + (uv.y - 0.5) * 0.38 * sin(3.14159 * u.passagem.y));
+    let eixo = 0.88 * uv.y + 0.12 * uv.x + 0.025 * sin(uv.x * 3.14159);
+    let posicao = select(eixo, 1.0 - eixo, u.passagem.z > 0.0);
+    let frente = mix(-0.22, 1.22, smoothstep(0.0, 1.0, u.passagem.y));
+    mistura = 1.0 - smoothstep(frente - 0.16, frente + 0.16, posicao);
     campos = mix(relevo(uv, u.amarelo_cena.w, t, mao), campos, mistura);
   }
   let leitura = mix(0.28, 1.0, smoothstep(0.14, 0.48, length((uv - vec2f(0.5)) * vec2f(1.15, 1.0))));
@@ -97,7 +104,10 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
   let lampada = 0.5 + 0.5 * sin(uv.x * 5.7 - uv.y * 3.9 + t * 0.68);
   let banho = clamp(campos.x * (0.45 + 0.52 * lampada) * leitura * u.motion.z, 0.0, 1.0);
   let luz = clamp((campos.y * (0.73 + 0.26 * lampada) + veio * 0.31) * leitura * u.motion.z, 0.0, 1.0);
-  let linear = mix(mix(u.prof_comecando.rgb, u.lima_time.rgb, banho), u.amarelo_cena.rgb, luz);
+  let papel = mix(u.papelAntes.rgb, u.prof_comecando.rgb, mistura);
+  let difusa = mix(u.banhoAntes.rgb, u.lima_time.rgb, mistura);
+  let reflexo = mix(u.luzAntes.rgb, u.amarelo_cena.rgb, mistura);
+  let linear = mix(mix(papel, difusa, banho), reflexo, luz);
   let srgb = max(1.055 * pow(max(linear, vec3f(0.0001)), vec3f(1.0 / 2.4)) - vec3f(0.055), vec3f(0.0));
   let grao = hash21(floor(uv * u.params0.xy) + u.params1.zw * 19.0) - 0.5;
   return vec4f(clamp(srgb + vec3f(grao * (0.045 + veio * 0.04) * u.motion.y), vec3f(0.0), vec3f(1.0)), 1.0);

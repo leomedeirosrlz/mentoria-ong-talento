@@ -1,18 +1,26 @@
 "use client";
 
 import { useMemo, useState, type CSSProperties } from "react";
+import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
+import {
+  CURVA_LEITURA,
+  LegendaMovel,
+  LinhaRevelada,
+  TrocaDeBatida,
+} from "./texto-em-cena";
+import { MARCA } from "./arte-edicao";
 import { ContadorFlip } from "./contador-flip";
 import type { RetroDemoDados } from "./fixtures-demo";
 import { useBatida } from "./use-batida";
 import styles from "./narrativa.module.css";
 
-const ASSENTAR = [2450] as const;
+const ASSENTAR = [2850] as const;
 const MARCOS = [
-  { horas: 4, texto: "Já cabe uma tarde inteira.", cor: "#ffd5b8" },
-  { horas: 12, texto: "Meio dia de conversa.", cor: "#ffc19e" },
-  { horas: 24, texto: "Um dia inteirinho, em dupla.", cor: "#f7dd83" },
-  { horas: 48, texto: "Dois dias só de conversa.", cor: "#eadf95" },
+  { horas: 4, texto: "Já cabe uma tarde inteira.", cor: "#e6edcf" },
+  { horas: 12, texto: "Meio dia de conversa.", cor: "#b9dc79" },
+  { horas: 24, texto: "Um dia inteirinho, em dupla.", cor: "#ffe598" },
+  { horas: 48, texto: "Dois dias só de conversa.", cor: "#d4eb88" },
 ];
 
 export function CenaEncontrosHoras({
@@ -36,59 +44,78 @@ export function CenaEncontrosHoras({
   const [atingido, setAtingido] = useState(0);
   const final = parado || atingido === total;
   const marco = MARCOS.find((m) => m.horas === atingido);
-  const cor = final ? "#e4f5ac" : (marco?.cor ?? "#ffddcb");
+  const cor = final ? MARCA.amarelo : (marco?.cor ?? MARCA.papel);
+  const numeroEncontros = (grande: boolean) => (
+    <motion.strong
+      layoutId={parado ? undefined : "total-de-encontros"}
+      className={grande ? styles.numero : "inline-block"}
+      transition={{ layout: { duration: 0.74, ease: CURVA_LEITURA } }}
+    >
+      {dados.encontrosRealizados}
+    </motion.strong>
+  );
   return (
     <section
       aria-label="Encontros e horas em dupla"
       className={styles.centro}
       style={{ "--cor-placa": cor } as CSSProperties}
     >
-      {fase === 0 ? (
-        <Button
-          variant={null}
-          size={null}
-          type="button"
-          onClick={revelar}
-          data-no-story-tap="true"
-          className={styles.respiro}
-        >
-          <strong className={styles.numero}>{dados.encontrosRealizados}</strong>
-          <em>encontros.</em>
-        </Button>
-      ) : (
-        <div className={styles.coluna}>
-          <p className={styles.legenda}>
-            {dados.encontrosRealizados} encontros somaram
-          </p>
-          <ContadorFlip
-            valor={total}
-            casas={Math.max(2, String(total).length)}
-            unidade={total === 1 ? "hora em dupla" : "horas em dupla"}
-            ativo
-            marcos={marcos}
-            duracaoMs={1350}
-            parado={parado}
-            onMarco={(n) => {
-              setAtingido(n);
-              onRipple(0.54, 0.7, 0.4);
-            }}
-            onConcluir={() => {
-              setAtingido(total);
-              onRipple(0.54, 0.7, 0.55);
-            }}
-          />
-          <p
-            key={atingido}
-            aria-live="polite"
-            className={styles.marco}
-            style={{ color: cor }}
+      <TrocaDeBatida passo={fase} parado={parado}>
+        {fase === 0 ? (
+          <Button
+            variant={null}
+            size={null}
+            type="button"
+            onClick={revelar}
+            data-no-story-tap="true"
+            className={styles.respiro}
           >
-            {final
-              ? "Esse tempo foi de vocês."
-              : (marco?.texto ?? "Hora por hora…")}
-          </p>
-        </div>
-      )}
+            {numeroEncontros(true)}
+            <em>
+              <LinhaRevelada atraso={0.35} parado={parado}>
+                encontros.
+              </LinhaRevelada>
+            </em>
+          </Button>
+        ) : (
+          <div className={styles.coluna}>
+            <p className={styles.legenda}>
+              {numeroEncontros(false)} encontros somaram
+            </p>
+            <ContadorFlip
+              valor={total}
+              casas={Math.max(2, String(total).length)}
+              unidade={total === 1 ? "hora em dupla" : "horas em dupla"}
+              ativo
+              marcos={marcos}
+              duracaoMs={1350}
+              parado={parado}
+              onMarco={(n) => {
+                setAtingido(n);
+                onRipple(0.54, 0.7, 0.4);
+              }}
+              onConcluir={() => {
+                setAtingido(total);
+                onRipple(0.54, 0.7, 0.55);
+              }}
+            />
+            <p
+              aria-live="polite"
+              className={styles.marco}
+              style={{ color: cor }}
+            >
+              <LegendaMovel
+                texto={
+                  final
+                    ? "Esse tempo foi de vocês."
+                    : (marco?.texto ?? "Hora por hora…")
+                }
+                parado={parado}
+              />
+            </p>
+          </div>
+        )}
+      </TrocaDeBatida>
     </section>
   );
 }

@@ -68,12 +68,10 @@ function alvoProprio(alvo: EventTarget | null) {
 function Pagina({
   children,
   etapa,
-  direcao,
   parado,
 }: {
   children: ReactNode;
   etapa: EtapaRetroId;
-  direcao: number;
   parado: boolean;
 }) {
   const presente = useIsPresent();
@@ -83,34 +81,17 @@ function Pagina({
       data-story={etapa}
       inert={!presente}
       aria-hidden={!presente}
-      custom={direcao}
       className="absolute inset-0"
       style={{
+        "--retro-tinta": TINTAS[etapa].tinta,
+        "--retro-texto": TINTAS[etapa].texto,
         color: TINTAS[etapa].texto,
         pointerEvents: presente ? "auto" : "none",
-      }}
+      } as CSSProperties}
       variants={{
-        entrada: (sentido: number) => ({
-          opacity: 0,
-          y: parado ? 0 : sentido * 24,
-        }),
-        leitura: {
-          opacity: 1,
-          y: 0,
-          transition: {
-            duration: parado ? 0 : 0.4,
-            delay: parado ? 0 : 0.16,
-            ease: CURVA,
-          },
-        },
-        saida: (sentido: number) => ({
-          opacity: 0,
-          y: parado ? 0 : sentido * -18,
-          transition: {
-            duration: parado ? 0 : 0.16,
-            ease: [0.5, 0, 0.85, 0.6],
-          },
-        }),
+        entrada: { opacity: parado ? 1 : 0 },
+        leitura: { opacity: 1, transition: { duration: parado ? 0 : 0.34, delay: parado ? 0 : 0.24 } },
+        saida: { opacity: 0, transition: { duration: parado ? 0 : 0.20 } },
       }}
       initial="entrada"
       animate="leitura"
@@ -145,7 +126,7 @@ export function StoriesPlayer({
   const rolagem = useRef({ ultima: -Infinity, total: 0, consumida: false });
   const ultimaTroca = useRef(-Infinity);
   const [indice, setIndice] = useState(0);
-  const [direcao, setDirecao] = useState(1);
+  const [jaAbriu, setJaAbriu] = useState(false);
   const [fase, setFase] = useState<FaseAbertura>("formando");
   const [leitura, setLeitura] = useState(false);
   const [lembranca, setLembranca] = useState<EncontroRetroDemo | null>(null);
@@ -215,8 +196,8 @@ export function StoriesPlayer({
       )
         return;
       ultimaTroca.current = agora;
-      setDirecao(Math.sign(delta));
-      if (etapas[proximo] === "abertura") setFase("formando");
+      if (etapas[indice] === "abertura") setJaAbriu(true);
+      if (etapas[proximo] === "abertura") setFase("convite");
       setIndice(proximo);
       palco.current?.focus({ preventScroll: true });
     },
@@ -527,15 +508,15 @@ export function StoriesPlayer({
             style={{ y: arraste }}
             className="relative z-10 h-full w-full"
           >
-            <AnimatePresence custom={direcao} initial={false}>
+            <AnimatePresence initial={false}>
               <Pagina
                 key={etapa}
                 etapa={etapa}
-                direcao={direcao}
                 parado={parado}
               >
                 {etapa === "abertura" && (
                   <IntroAbertura
+                    revisita={jaAbriu}
                     parado={parado}
                     nome={dados.nome}
                     comecando={dados.comecando}
@@ -576,7 +557,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "combinados" && (
                   <Preludio
-                    frase="A conversa acabou. O combinado ficou."
+                    inicio="A conversa acabou." fecho="O combinado ficou."
                     parado={parado}
                   >
                     <CenaCombinados
@@ -595,7 +576,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "roda" && (
                   <Preludio
-                    frase="Entre uma roda e outra, o tempo passou."
+                    inicio="Entre uma roda e outra," fecho="o tempo passou."
                     parado={parado}
                   >
                     <CenaRodaVida dados={dados} onRipple={toque} />
@@ -603,7 +584,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "escolha" && (
                   <Preludio
-                    frase="Uma dessas conversas vai com você."
+                    inicio="Uma dessas conversas" fecho="vai com você."
                     parado={parado}
                   >
                     <CenaEscolhaLembranca
@@ -616,7 +597,7 @@ export function StoriesPlayer({
                   </Preludio>
                 )}
                 {etapa === "card" && (
-                  <Preludio frase="Essa história agora é sua." parado={parado}>
+                  <Preludio inicio="Essa história" fecho="agora é sua." parado={parado}>
                     <CenaCardFinal
                       dados={dados}
                       preferencias={preferencias}

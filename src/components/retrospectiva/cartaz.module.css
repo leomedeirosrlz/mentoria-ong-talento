@@ -83,7 +83,17 @@
   box-shadow: none;
 }
 .rodape {
+  position: relative;
+  isolation: isolate;
   width: min(84vw, 410px);
+}
+.rodape::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12px -24px -14px;
+  background: radial-gradient(ellipse at center, #222420ed 40%, #222420ba 69%, transparent 91%);
+  pointer-events: none;
 }
 .legenda,
 .acoes {

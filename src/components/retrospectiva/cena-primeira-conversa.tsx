@@ -1,8 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
+import { LegendaMovel, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
 import { CirculoCaneta } from "./circulo-caneta";
 import type { RetroDemoDados } from "./fixtures-demo";
 import { useBatida } from "./use-batida";
@@ -100,11 +101,22 @@ export function CenaPrimeiraConversa({
       aria-label="A primeira conversa"
     >
       <div className="flex w-full max-w-xl flex-col items-center">
-        <p
-          key={titulo}
-          className="mb-[clamp(1.3rem,4dvh,3rem)] animate-enter text-[clamp(1rem,3.8vw,1.6rem)]"
-        >
-          {titulo}
+        <p className="mb-[clamp(1.3rem,4dvh,3rem)] text-[clamp(1rem,3.8vw,1.6rem)]">
+          <LegendaMovel texto={titulo} parado={parado}>
+            {chegou ? (
+              <>
+                A primeira{" "}
+                <PalavraEmComum
+                  grupo="encontro"
+                  palavra="conversa"
+                  parado={parado}
+                />{" "}
+                de vocês.
+              </>
+            ) : (
+              titulo
+            )}
+          </LegendaMovel>
         </p>
         <Button
           variant={null}
@@ -142,7 +154,15 @@ export function CenaPrimeiraConversa({
             />
           </span>
           <span className="mt-3 block text-[clamp(2.3rem,8vw,4.7rem)] leading-none tracking-[-.06em] italic [font-family:Georgia,serif]">
-            {data ? mes.format(data) : primeiro?.dataCurta?.split(" de ")[1]}
+            <PalavraEmComum
+              grupo="mês"
+              palavra={
+                (data
+                  ? mes.format(data)
+                  : primeiro?.dataCurta?.split(" de ")[1]) ?? ""
+              }
+              parado={parado}
+            />
           </span>
         </Button>
         <p className="sr-only" aria-live="polite">
@@ -151,18 +171,16 @@ export function CenaPrimeiraConversa({
             : primeiro?.dataCurta}
         </p>
         <div className="mt-[clamp(1.6rem,5dvh,3.2rem)] min-h-[4.7rem] max-w-sm">
-          <AnimatePresence>
-            {tema && primeiro?.tema && (
-              <motion.h2
-                initial={{ opacity: 0, y: parado ? 0 : 9 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: parado ? 0 : 0.65 }}
-                className="text-[clamp(1.1rem,4vw,1.7rem)] leading-tight font-medium text-balance"
-              >
+          {primeiro?.tema && (
+            <h2
+              aria-hidden={!tema}
+              className="text-[clamp(1.1rem,4vw,1.7rem)] leading-tight font-medium text-balance"
+            >
+              <LinhaRevelada visivel={tema} parado={parado}>
                 {primeiro.tema}
-              </motion.h2>
-            )}
-          </AnimatePresence>
+              </LinhaRevelada>
+            </h2>
+          )}
         </div>
       </div>
     </section>
