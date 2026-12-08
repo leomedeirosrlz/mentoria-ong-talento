@@ -1,0 +1,316 @@
+.palco {
+  --margem: clamp(20px, 5vw, 70px);
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+}
+.leitura {
+  touch-action: pan-y pinch-zoom;
+  user-select: text;
+}
+.fundoTinta {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: luminosity;
+  opacity: 0.25;
+  transition: opacity 0.45s ease;
+}
+.fundoTinta[data-edicao="card"] {
+  opacity: 0.14;
+}
+.leitura .fundoTinta {
+  visibility: hidden;
+}
+.fundoTinta [data-retro-papel-movel] > svg {
+  translate: var(--retro-tinta-x, 0%) var(--retro-tinta-y, 0%);
+  transition: translate 0.35s ease-out;
+  animation: deslizarTinta 9s ease-in-out infinite alternate;
+}
+@keyframes deslizarTinta {
+  from {
+    transform: scale(1.18) translate(-2%, 2%) rotate(-1.2deg);
+  }
+  to {
+    transform: scale(1.18) translate(2%, -2%) rotate(1.2deg);
+  }
+}
+.cabecalho {
+  position: absolute;
+  z-index: 35;
+  top: max(env(safe-area-inset-top), 16px);
+  left: var(--margem);
+  right: var(--margem);
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 4vw, 38px);
+  color: var(--retro-texto);
+}
+.barras {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+.barra {
+  height: 2px;
+  flex: 1;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+.barra::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.36s cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+.barra[data-lida="true"]::after {
+  transform: scaleX(1);
+}
+.utilitario {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  color: inherit;
+  opacity: 0.78;
+}
+.utilitario:hover,
+.utilitario:focus-visible {
+  opacity: 1;
+}
+.palco :where(button, a, [tabindex="0"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.gravura {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.matriz,
+.contraprova {
+  position: absolute;
+  display: block;
+  overflow: visible;
+  transition:
+    opacity 0.65s,
+    transform 0.72s cubic-bezier(0.38, 0, 0.18, 1);
+}
+.matriz {
+  width: min(100vw, 57vh);
+  width: min(100vw, 57dvh);
+  bottom: -3%;
+  right: -8%;
+}
+.contraprova {
+  width: min(62vw, 35dvh);
+  top: -7%;
+  left: -13%;
+  transform: rotate(178deg);
+}
+.impressao {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: registro 12s ease-in-out infinite alternate;
+}
+.gravura[data-registro="true"] .matriz,
+.gravura[data-registro="true"] .contraprova {
+  opacity: 0;
+}
+.gravura[data-edicao="primeira_conversa"] .impressao {
+  animation: pagina 19s ease-in-out infinite alternate;
+}
+.gravura[data-edicao="encontros_horas"] .impressao {
+  animation: relogio 9s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+.gravura[data-edicao="combinados"] .impressao {
+  animation: papel 14s ease-in-out infinite alternate;
+}
+.gravura[data-edicao="roda"] .impressao {
+  transform-origin: 90% 94%;
+  animation: leque 17s ease-in-out infinite alternate;
+}
+.gravura[data-edicao="escolha"] .impressao {
+  animation: rebobinar 13s ease-in-out infinite alternate;
+}
+.gravura[data-edicao="card"] .impressao {
+  animation: secar 18s ease-in-out infinite alternate;
+}
+.gravura[data-edicao="card"] .matriz,
+.gravura[data-edicao="card"] .contraprova {
+  opacity: 0.32;
+}
+.gravura[data-edicao="card"] .matriz {
+  bottom: 9%;
+}
+.gravura[data-parado="true"] .impressao {
+  animation: none;
+}
+@keyframes registro {
+  to {
+    transform: translate(-7px, 5px) skewX(-4deg);
+  }
+}
+@keyframes pagina {
+  to {
+    transform: translate(5px, -3px) rotate(-2deg);
+  }
+}
+@keyframes relogio {
+  0%,
+  34%,
+  100% {
+    transform: skewX(0);
+  }
+  48%,
+  73% {
+    transform: skewX(6deg);
+  }
+}
+@keyframes papel {
+  to {
+    transform: scaleY(0.94) skewX(-3deg);
+  }
+}
+@keyframes leque {
+  to {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes rebobinar {
+  to {
+    transform: translate(-10px, 3px) skewY(-3deg);
+  }
+}
+@keyframes secar {
+  to {
+    transform: translate(2px, 2px);
+  }
+}
+@media (min-aspect-ratio: 1/1) {
+  .matriz {
+    width: min(53vw, 91dvh);
+    bottom: -9%;
+    right: -6%;
+  }
+  .contraprova {
+    width: min(43vw, 75dvh);
+    top: -12%;
+    left: -9%;
+  }
+}
+@media (max-height: 630px) {
+  .cabecalho {
+    top: max(4px, env(safe-area-inset-top));
+  }
+  .matriz {
+    right: -15%;
+  }
+  .contraprova {
+    left: -17%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palco *,
+  .palco *::before,
+  .palco *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+:global(html):has(.palco) {
+  scrollbar-gutter: auto;
+}
+.gravura {
+  mask-image: linear-gradient(to bottom, #0009 0, #0007 40px, black 84px);
+}
+.gravura[data-edicao="combinados"] .matriz {
+  right: -13%;
+  bottom: -6%;
+}
+.gravura[data-edicao="roda"] .matriz {
+  right: -15%;
+  bottom: -10%;
+}
+.gravura[data-edicao="escolha"] .matriz {
+  width: min(110vw, 67dvh);
+  bottom: -6%;
+  right: -11%;
+}
+.gravura[data-edicao="card"] .contraprova {
+  transform: rotate(178deg) scale(0.78);
+}
+.silhueta {
+  pointer-events: none;
+}
+.ponteiroRelogio {
+  transform-box: view-box;
+  transform-origin: 365px 286px;
+  animation: compasso 11s cubic-bezier(0.45, 0, 0.26, 1) infinite;
+}
+.furos {
+  animation: passarFilme 10s linear infinite;
+}
+.folha {
+  transform-origin: bottom right;
+  animation: levantarFolha 14s ease-in-out infinite alternate;
+}
+@keyframes compasso {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  26%,
+  40% {
+    transform: rotate(-2deg);
+  }
+  66%,
+  81% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes passarFilme {
+  to {
+    stroke-dashoffset: -54;
+  }
+}
+@keyframes levantarFolha {
+  to {
+    transform: skewX(-2deg) scaleY(0.96);
+  }
+}
+.gravura[data-parado="true"] :is(.ponteiroRelogio, .furos, .folha) {
+  animation: none;
+}
+.palco:has([data-rebobinando="true"]) .gravura[data-edicao="roda"] .matriz {
+  transform: rotate(4deg) scale(0.95);
+}
+@media (min-aspect-ratio: 1/1) {
+  .gravura[data-edicao="escolha"] .matriz {
+    width: min(55vw, 91dvh);
+    right: -6%;
+  }
+  .gravura[data-edicao="roda"] .matriz {
+    right: -6%;
+  }
+}
+
+.cabecalho {
+  transition: opacity 0.3s;
+}
+.cabecalho[data-formando="true"]:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
+}

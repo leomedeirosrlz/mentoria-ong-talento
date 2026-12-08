@@ -64,7 +64,10 @@ export type RetroAplicacao = {
   respondidoEm: string | null;
 };
 
+export type FaseRetrospectiva = "zerada" | "inicial" | "parcial" | "completa";
+
 export type DadosRetrospectiva = {
+  fase: FaseRetrospectiva;
   desbloqueada: boolean;
   resumo: ResumoJornada;
   /** every realized encounter, ascending — the full timeline, not the
@@ -136,6 +139,60 @@ function retroAplicacao(e: EntregaRetro | null): RetroAplicacao | null {
   };
 }
 
+/** The unlock rule alone — the 16th realized encounter, a closed dupla
+ *  (concluída/encerrada or a legacy `encerrada_em` stamp) or the 3-month
+ *  mark of the specialist track. Extracted so the home banners (REALIZA-379)
+ *  can test a dupla without paying for the whole derivation. */
+export function retrospectivaDesbloqueada(
+  dupla: {
+    trilha: DuplaParaResumo["trilha"];
+    status: DuplaParaResumo["status"];
+    iniciada_em: string | null;
+    encerrada_em?: string | null;
+    encontros: { numero: number; status: string }[];
+  },
+  hoje: Date = new Date()
+): boolean {
+  const enc16 = dupla.encontros.some(
+    (e) => e.numero === 16 && e.status === "realizado"
+  );
+  const fechada =
+    dupla.status === "concluida" ||
+    dupla.status === "encerrada" ||
+    !!dupla.encerrada_em;
+  // trilha especialista (spec item 4): sem encontro 16, o fechamento ou o
+  // marco de 3 meses da trilha abrem a retrospectiva — ela é história
+  const prazoPassou =
+    dupla.trilha === "especialista" &&
+    prazoTrilhaEspecialista(dupla.iniciada_em, hoje)?.estado === "passou";
+  return enc16 || fechada || prazoPassou;
+}
+
+/** Classifica o estágio da retrospectiva de uma dupla:
+ *  - "completa": regra de desbloqueio atingida (16º encontro, fechamento ou
+ *    marco de 3 meses da especialista);
+ *  - "zerada": 0 encontros/sessões realizados (e não fechada);
+ *  - "inicial": 1 encontro/sessão realizado (abaixo do corte de significância);
+ *  - "parcial": >= 2 encontros/sessões realizados, ainda em andamento. */
+export function faseRetrospectiva(
+  dupla: {
+    trilha: DuplaParaResumo["trilha"];
+    status: DuplaParaResumo["status"];
+    iniciada_em: string | null;
+    encerrada_em?: string | null;
+    encontros: { numero: number; status: string }[];
+  },
+  hoje: Date = new Date()
+): FaseRetrospectiva {
+  if (retrospectivaDesbloqueada(dupla, hoje)) return "completa";
+  const realizados = dupla.encontros.filter(
+    (e) => e.status === "realizado"
+  ).length;
+  if (realizados === 0) return "zerada";
+  if (realizados === 1) return "inicial";
+  return "parcial";
+}
+
 /** Derives the whole retrospective. `desbloqueada` mirrors the unlock
  *  rule: the 16th realized encounter opens it for everyone; a closed
  *  dupla (concluída/encerrada, or a legacy `encerrada_em` stamp from the
@@ -170,19 +227,6 @@ export function dadosRetrospectiva(input: {
 }): DadosRetrospectiva {
   const { dupla } = input;
   const hoje = input.hoje ?? new Date();
-
-  const enc16 = dupla.encontros.some(
-    (e) => e.numero === 16 && e.status === "realizado"
-  );
-  const fechada =
-    dupla.status === "concluida" ||
-    dupla.status === "encerrada" ||
-    !!dupla.encerrada_em;
-  // trilha especialista (spec item 4): sem encontro 16, o fechamento ou o
-  // marco de 3 meses da trilha abrem a retrospectiva — ela é história
-  const prazoPassou =
-    dupla.trilha === "especialista" &&
-    prazoTrilhaEspecialista(dupla.iniciada_em, hoje)?.estado === "passou";
 
   const encontros: RetroEncontro[] = dupla.encontros
     .filter((e) => e.status === "realizado")
@@ -295,8 +339,11 @@ export function dadosRetrospectiva(input: {
       )
     : null;
 
+  const fase = faseRetrospectiva(dupla, hoje);
+
   return {
-    desbloqueada: enc16 || fechada || prazoPassou,
+    fase,
+    desbloqueada: fase === "completa",
     resumo,
     encontros,
     combinados,
@@ -461,6 +508,15 @@ export function dadosRetrospectivaJovem(
 
   // a régua destrava no banco (a RPC conta com o estado real); a derivação
   // local só cobre o que a jovem carrega — sem a trava da RPC o recorte
-  // poderia abrir cedo com dados parciais
-  return { ...dados, desbloqueada: input.desbloqueada };
+  // poderia abrir cedo com dados parciais. `desbloqueada` segue sendo
+  // evidência de `fase === "completa"`.
+  const realizados = dados.encontros.length;
+  const fase: FaseRetrospectiva = input.desbloqueada
+    ? "completa"
+    : realizados === 0
+      ? "zerada"
+      : realizados === 1
+        ? "inicial"
+        : "parcial";
+  return { ...dados, fase, desbloqueada: input.desbloqueada };
 }

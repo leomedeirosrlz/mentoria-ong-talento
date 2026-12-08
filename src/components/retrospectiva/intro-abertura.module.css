@@ -1,0 +1,212 @@
+.raiz {
+  position: relative;
+  display: grid;
+  height: 100%;
+  width: 100%;
+  place-items: center;
+  padding: 52px clamp(28px, 8vw, 80px);
+}
+.marca {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(74vw, 47dvh, 380px);
+  aspect-ratio: 6085 / 778;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.faixa {
+  position: absolute;
+  inset: 0;
+}
+.tintaLogo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  animation: imprimir 0.68s cubic-bezier(0.19, 0.67, 0.16, 1) var(--atraso) both;
+}
+@keyframes imprimir {
+  0% {
+    transform: translateX(var(--desvio));
+    filter: blur(4px) drop-shadow(5px 0 #a6c778);
+    opacity: 0.12;
+  }
+  72% {
+    filter: blur(0.5px) drop-shadow(0.9px 0 #a6c778);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0);
+    filter: none;
+    opacity: 1;
+  }
+}
+.raiz[data-fase="ponto"] .faixa {
+  mask-image: linear-gradient(
+    to right,
+    black 72.6%,
+    transparent 72.8%,
+    transparent 76.3%,
+    black 76.5%
+  );
+}
+.raiz[data-fase="ponto"] .tintaLogo {
+  animation: recolher 0.31s cubic-bezier(0.5, 0, 0.78, 0.45) both;
+}
+@keyframes recolher {
+  to {
+    transform: translateX(var(--desvio));
+    opacity: 0;
+  }
+}
+.raiz[data-fase="convite"] .marca {
+  visibility: hidden;
+}
+.pingo {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: #ffd633;
+  pointer-events: none;
+  visibility: hidden;
+}
+.raiz[data-fase="ponto"] .pingo {
+  visibility: visible;
+}
+.convite {
+  width: min(100%, 27rem);
+  color: #f6f3df;
+}
+.voz {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: clamp(1rem, 3dvh, 2rem);
+  color: #e4f79b;
+  font-size: clamp(1.1rem, 3vw, 1.45rem);
+}
+.pergunta {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.057em;
+  font-size: clamp(2.25rem, min(10.5vw, 8.4dvh), 4.6rem);
+}
+.frase,
+.lembranca {
+  display: block;
+}
+.mes {
+  position: relative;
+  display: inline-block;
+  margin-top: 0.09em;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.055em;
+}
+.interrogacao {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  color: #ffd633;
+  margin-left: 0.34em;
+}
+.circulo {
+  position: absolute;
+  pointer-events: none;
+  left: calc(-3% - 0.3em);
+  top: -18%;
+  width: calc(109% + 0.72em);
+  height: 145%;
+  overflow: visible;
+  color: #ffd633;
+  transform: rotate(-3deg);
+}
+.circulo path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.acao {
+  margin-top: clamp(1.65rem, 6dvh, 4rem);
+}
+.seta {
+  font-family: system-ui, sans-serif;
+  font-size: 1.45rem;
+  line-height: 1;
+}
+.raiz:is([data-fase="formando"], [data-fase="repouso"]) .convite {
+  visibility: hidden;
+}
+.raiz[data-fase="ponto"] .voz,
+.raiz[data-fase="ponto"] .frase {
+  animation: abrir 0.5s 0.1s both;
+}
+.raiz[data-fase="ponto"] .mes {
+  animation: abrir 0.43s 0.2s both;
+}
+.raiz[data-fase="ponto"] .interrogacao {
+  animation: pousar 0.22s 0.39s both;
+}
+.raiz[data-fase="ponto"] .acao {
+  visibility: hidden;
+}
+.raiz[data-fase="convite"] .circulo path {
+  animation: circular 0.78s cubic-bezier(0.32, 0.08, 0.24, 1) both;
+}
+.raiz[data-fase="convite"] .acao {
+  animation: abrir 0.38s 0.12s both;
+}
+@keyframes abrir {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes pousar {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes circular {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 400px) {
+  .raiz {
+    padding-inline: 30px;
+  }
+}
+@media (max-height: 440px) {
+  .voz {
+    margin-bottom: 0.6rem;
+  }
+  .acao {
+    margin-top: 0.9rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marca,
+  .pingo {
+    display: none;
+  }
+  .raiz .convite {
+    visibility: visible;
+  }
+  .circulo path {
+    stroke-dashoffset: 0;
+  }
+}
