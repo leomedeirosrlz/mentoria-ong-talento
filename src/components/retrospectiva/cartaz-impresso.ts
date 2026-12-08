@@ -5,27 +5,43 @@ import { tracoDoPerfil } from "./emblemas";
 import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
 
 const { lima, amarelo, tinta, papel } = MARCA;
+const PALETAS = {
+  lima: { nome: "Lima", papel: lima, banho: "#c8dd70", luz: amarelo, tinta, acento: "#28331c" },
+  sol: { nome: "Amarelo", papel: amarelo, banho: "#d8ae25", luz: "#fff1a8", tinta, acento: "#344420" },
+  folha: { nome: "Papel", papel, banho: "#d4dfad", luz: lima, tinta, acento: "#486225" },
+  petroleo: { nome: "Petróleo", papel: "#183639", banho: "#37756f", luz: lima, tinta: papel, acento: "#d5e8a6" },
+  mata: { nome: "Mata", papel: "#283121", banho: "#778e3f", luz: amarelo, tinta: papel, acento: amarelo },
+} as const;
+type Paleta = keyof typeof PALETAS;
+const ORDEM: Paleta[] = ["lima", "sol", "folha", "petroleo", "mata"];
 const MODELOS = {
-  resumo:   { nome: "Meu ano em dupla",   papel: lima,      banho: "#c8dd70", luz: amarelo,    tinta,            acento: "#28331c", matriz: "capa" },
-  tempo:    { nome: "Nosso tempo",        papel: amarelo,   banho: "#d8ae25", luz: "#fff1a8", tinta,            acento: "#344420", matriz: "arte_final" },
-  lembranca:{ nome: "Uma lembrança",      papel,            banho: "#d4dfad", luz: lima,      tinta,            acento: "#486225", matriz: "fotograma" },
-  assuntos: { nome: "Deu assunto",        papel: "#183639", banho: "#37756f", luz: lima,      tinta: papel,     acento: "#d5e8a6", matriz: "afinidade" },
-  perfil:   { nome: "Nosso perfil",       papel: "#283121", banho: "#778e3f", luz: amarelo,   tinta: papel,     acento: amarelo,   matriz: "perfil" },
-  data:     { nome: "A primeira data",    papel: amarelo,   banho: "#e7b02a", luz: "#fff1a8", tinta,            acento: "#394621", matriz: "panorama" },
-} as const satisfies Record<string, { nome: string; papel: string; banho: string; luz: string; tinta: string; acento: string; matriz: MatrizVidro }>;
+  resumo: { nome: "Meu ano em dupla", paleta: "lima", matriz: "capa" },
+  tempo: { nome: "Nosso tempo", paleta: "sol", matriz: "arte_final" },
+  lembranca: { nome: "Uma lembrança", paleta: "folha", matriz: "fotograma" },
+  assuntos: { nome: "Deu assunto", paleta: "petroleo", matriz: "afinidade" },
+  perfil: { nome: "Nosso perfil", paleta: "mata", matriz: "perfil" },
+  data: { nome: "A primeira data", paleta: "sol", matriz: "panorama" },
+} as const satisfies Record<string, { nome: string; paleta: Paleta; matriz: MatrizVidro }>;
 export type ModeloCartaz = keyof typeof MODELOS;
 export type PreferenciasCartaz = {
   modelo: ModeloCartaz;
   formato: "9:16" | "1:1";
   nome: boolean;
   lembranca: boolean;
+  cores?: Partial<Record<ModeloCartaz, Paleta>>;
 };
 export const CARTAZ_INICIAL: PreferenciasCartaz = {
-  modelo: "resumo",
-  formato: "9:16",
-  nome: true,
-  lembranca: true,
+  modelo: "resumo", formato: "9:16", nome: true, lembranca: true,
 };
+
+export function tintaDoCartaz(modelo: ModeloCartaz, cores?: PreferenciasCartaz["cores"]) {
+  return PALETAS[cores?.[modelo] ?? MODELOS[modelo].paleta];
+}
+
+export function trocarTinta(modelo: ModeloCartaz, cores: PreferenciasCartaz["cores"]) {
+  const atual = cores?.[modelo] ?? MODELOS[modelo].paleta;
+  return { ...cores, [modelo]: ORDEM[(ORDEM.indexOf(atual) + 1) % ORDEM.length] };
+}
 
 export function modelosDaEdicao(dados: RetroDemoDados) {
   const ids: ModeloCartaz[] = dados.comecando
@@ -67,8 +83,9 @@ function textura(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz) {
-  const { papel, banho, luz, matriz } = MODELOS[modelo];
+function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz, cores: ReturnType<typeof tintaDoCartaz>) {
+  const { papel, banho, luz } = cores;
+  const { matriz } = MODELOS[modelo];
   ctx.fillStyle = papel;
   ctx.fillRect(0, 0, 540, h);
   ctx.save();
@@ -119,7 +136,7 @@ export function imprimirCartaz(
   const ctx = canvas.getContext("2d");
   if (!ctx) return false;
   const id = escolha.modelo;
-  const cores = MODELOS[id];
+  const cores = tintaDoCartaz(id, escolha.cores);
   const quadrado = escolha.formato === "1:1";
   const w = 540,
     h = quadrado ? 540 : 960,
@@ -127,7 +144,7 @@ export function imprimirCartaz(
   canvas.width = Math.round(w * escala);
   canvas.height = Math.round(h * escala);
   ctx.scale(canvas.width / w, canvas.height / h);
-  fundo(ctx, h, id);
+  fundo(ctx, h, id, cores);
   const sans =
     getComputedStyle(document.documentElement).fontFamily ||
     "system-ui, sans-serif";

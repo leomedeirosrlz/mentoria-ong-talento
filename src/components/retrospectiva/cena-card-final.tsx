@@ -22,6 +22,8 @@ import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
 import {
   imprimirCartaz,
   modelosDaEdicao,
+  tintaDoCartaz,
+  trocarTinta,
   type ModeloCartaz,
   type PreferenciasCartaz,
 } from "./cartaz-impresso";
@@ -55,6 +57,7 @@ function Prova({
   nome,
   ativo,
   selecionar,
+  mudarCor,
 }: {
   dados: RetroDemoDados;
   lembranca: EncontroRetroDemo | null;
@@ -63,9 +66,12 @@ function Prova({
   nome: string;
   ativo: boolean;
   selecionar: () => void;
+  mudarCor: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { formato, nome: comNome, lembranca: comLembranca } = preferencias;
+  const paleta = preferencias.cores?.[modelo];
+  const tinta = tintaDoCartaz(modelo, preferencias.cores);
   const descrever = () => {
     switch (modelo) {
       case "perfil":
@@ -95,7 +101,7 @@ function Prova({
         ref.current,
         dados,
         lembranca,
-        { formato, modelo, nome: comNome, lembranca: comLembranca },
+        { formato, modelo, nome: comNome, lembranca: comLembranca, cores: { [modelo]: paleta } },
         ativo ? 2 : 0.8,
       );
       ref.current.dataset.pronto = String(ok);
@@ -106,7 +112,7 @@ function Prova({
     return () => {
       presente = false;
     };
-  }, [dados, lembranca, formato, comNome, comLembranca, modelo, ativo]);
+  }, [dados, lembranca, formato, comNome, comLembranca, modelo, ativo, paleta]);
   return (
     <Button
       variant={null}
@@ -114,12 +120,12 @@ function Prova({
       type="button"
       aria-pressed={ativo}
       tabIndex={ativo ? 0 : -1}
-      aria-label={`${nome}. ${descrever() ?? ""}`}
+      aria-label={`${nome}. ${descrever() ?? ""}. ${ativo ? `Cor ${tinta.nome}. Trocar cor` : "Selecionar cartaz"}`}
       className={styles.moldura}
       data-selecionado={ativo}
-      onClick={selecionar}
+      onClick={ativo ? mudarCor : selecionar}
     >
-      <canvas ref={ref} data-arte={modelo} aria-hidden="true" />
+      <canvas ref={ref} data-arte={modelo} data-paleta={tinta.nome} aria-hidden="true" />
       <span className={styles.semCanvas}>
         {nome}. {descrever()}
       </span>
@@ -230,13 +236,18 @@ export function CenaCardFinal({
               nome={m.nome}
               ativo={ativo}
               selecionar={ir}
+              mudarCor={() => {
+                onAjustar({ cores: trocarTinta(m.id, preferencias.cores) });
+                setSalvo(null);
+              }}
             />
           )}
         />
       </div>
+      <p className={styles.dica}>Toque no cartaz para mudar a cor.</p>
       <footer className={styles.rodape} data-no-story-tap="true">
         <p className={styles.legenda} aria-live="polite">
-          {modelo.nome}
+          {modelo.nome} · {tintaDoCartaz(modelo.id, preferencias.cores).nome}
           <span>
             {indice + 1} / {modelos.length}
           </span>
