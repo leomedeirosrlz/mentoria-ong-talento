@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { motion } from "motion/react";
 import { ArrowUp } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { CURVA_LEITURA, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
+import { useBatida } from "./use-batida";
 import styles from "./intro-abertura.module.css";
+
+const SEGURAR_MARCA = [1950] as const;
 
 export type FaseAbertura = "formando" | "convite";
 
@@ -28,13 +31,10 @@ export function IntroAbertura({
   onComecar: () => void;
   onRipple: (x: number, y: number, forca?: number) => void;
 }) {
-  const [convite, setConvite] = useState(revisita);
-  const visivel = parado || convite;
+  const [batida, revelar] = useBatida(SEGURAR_MARCA, parado || revisita);
+  const visivel = batida > 0;
   useEffect(() => {
     onFaseChange(visivel ? "convite" : "formando");
-    if (visivel) return;
-    const timer = window.setTimeout(() => setConvite(true), 1950);
-    return () => window.clearTimeout(timer);
   }, [visivel, onFaseChange]);
 
   const marca = (pequena: boolean) => (
@@ -54,7 +54,7 @@ export function IntroAbertura({
       onClick={(e) => {
         if (!visivel) {
           e.stopPropagation();
-          setConvite(true);
+          revelar();
         }
       }}
     >

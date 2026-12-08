@@ -22,6 +22,8 @@ import {
   motion,
   useIsPresent,
   useMotionValue,
+  motionValue,
+  useTransform,
 } from "motion/react";
 import { BookOpen, X } from "@phosphor-icons/react";
 import type { RetroBackend } from "@/lib/retrospectiva-shader/cena";
@@ -36,7 +38,7 @@ import {
   Preludio,
 } from "./cenas-conversas";
 import { CenaCombinados } from "./cena-combinados";
-import { CenaEncontrosHoras } from "./cena-encontros-horas";
+import { CenaEncontrosHoras, marcosDoTempo } from "./cena-encontros-horas";
 import { CenaEscolhaLembranca } from "./cena-escolha-lembranca";
 import { CenaPrimeiraConversa } from "./cena-primeira-conversa";
 import { CenaRodaVida } from "./cena-roda-vida";
@@ -44,6 +46,8 @@ import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
 import { IntroAbertura, type FaseAbertura } from "./intro-abertura";
 import { ModoLinear } from "./modo-linear";
 import { RetroShaderCanvas } from "./shader-canvas";
+import { TempoDaCena } from "./use-batida";
+import { ritmoDaCena, useReproduzirCena } from "./relogio-da-edicao";
 import styles from "./edicao.module.css";
 
 const CURVA = [0.24, 0.78, 0.18, 1] as const;
@@ -132,9 +136,10 @@ export function StoriesPlayer({
   const [lembranca, setLembranca] = useState<EncontroRetroDemo | null>(null);
   const [preferencias, setPreferencias] =
     useState<PreferenciasCartaz>(CARTAZ_INICIAL);
-  const [guardados, setGuardados] = useState<string[]>([]);
   const parado = useMovimentoReduzido() || forcarBackend === "poster";
   const arraste = useMotionValue(0);
+  const [segurando, setSegurando] = useState(false);
+  const [pausaManual, setPausaManual] = useState(false);
 
   const etapas = useMemo<EtapaRetroId[]>(() => {
     if (dados.comecando) return ["abertura", "primeira_conversa", "card"];
@@ -152,6 +157,10 @@ export function StoriesPlayer({
     return [...roteiro, "card"];
   }, [dados]);
   const etapa = etapas[indice];
+  const relogio = useMemo(() => ({ etapa, tempo: motionValue(0) }), [etapa]);
+  const { duracao, aguardaGesto } = ritmoDaCena(etapa, marcosDoTempo(dados.horasEmDupla).length,
+    dados.combinados.some(c => c.status === "feito") && dados.combinados.some(c => c.status === "em_aberto"));
+  const fracao = useTransform(relogio.tempo, [0, duracao], [0, 1]);
   const paleta = TINTAS[etapa];
   const cena = useMemo(
     () => vidroDaEtapa(etapa, dados.seed, dados.comecando),
@@ -204,7 +213,21 @@ export function StoriesPlayer({
     [etapas, indice, parado],
   );
 
-  const avancar = () => ir(1);
+  const avancar = useCallback(() => ir(1), [ir]);
+  const concluirCena = useCallback(() => { if (!aguardaGesto) ir(1); }, [ir, aguardaGesto]);
+  useReproduzirCena(relogio.tempo, duracao, parado || leitura || segurando || pausaManual, concluirCena);
+
+  useEffect(() => {
+    const soltarPausa = () => setSegurando(false);
+    window.addEventListener("pointerup", soltarPausa);
+    window.addEventListener("pointercancel", soltarPausa);
+    window.addEventListener("blur", soltarPausa);
+    return () => {
+      window.removeEventListener("pointerup", soltarPausa);
+      window.removeEventListener("pointercancel", soltarPausa);
+      window.removeEventListener("blur", soltarPausa);
+    };
+  }, []);
   const temDialogo = useCallback(
     () =>
       Boolean(
@@ -301,6 +324,7 @@ export function StoriesPlayer({
   const pressionar = (e: PointerEvent<HTMLElement>) => {
     if (leitura || !e.isPrimary || e.button !== 0) return;
     suprimirClique.current = false;
+    setSegurando(true);
     if (
       temDialogo() ||
       (e.target instanceof Element &&
@@ -432,8 +456,7 @@ export function StoriesPlayer({
           className="h-1/2 w-1/2 origin-top-left scale-200"
         />
       </div>
-      {!leitura && (
-        <>
+      <div className="h-full" hidden={leitura} inert={leitura}>
           <header
             className={styles.cabecalho}
             data-formando={emRegistro}
@@ -452,8 +475,11 @@ export function StoriesPlayer({
                 <span
                   key={id}
                   className={styles.barra}
-                  data-lida={i <= indice}
-                />
+                  data-lida={i < indice}
+                  data-atual={i === indice || undefined}
+                >
+                  {i === indice && <motion.i key={id} style={{ scaleX: parado ? 1 : fracao }} />}
+                </span>
               ))}
             </div>
             <div className="flex items-center">
@@ -483,6 +509,12 @@ export function StoriesPlayer({
             aria-label="Navegação por cenas"
             className="absolute left-4 top-16 z-40 text-[var(--retro-texto)]"
           >
+            {!parado && (
+              <Button variant={null} size={null} className="sr-only focus-visible:not-sr-only focus-visible:bg-[var(--retro-papel)]"
+                aria-pressed={pausaManual} onClick={() => setPausaManual(p => !p)}>
+                {pausaManual ? "Retomar reprodução" : "Pausar reprodução"}
+              </Button>
+            )}
             {indice > 0 && (
               <Button
                 variant={null}
@@ -514,6 +546,7 @@ export function StoriesPlayer({
                 etapa={etapa}
                 parado={parado}
               >
+                <TempoDaCena.Provider value={relogio.tempo}>
                 {etapa === "abertura" && (
                   <IntroAbertura
                     revisita={jaAbriu}
@@ -556,23 +589,7 @@ export function StoriesPlayer({
                   />
                 )}
                 {etapa === "combinados" && (
-                  <Preludio
-                    inicio="A conversa acabou." fecho="O combinado ficou."
-                    parado={parado}
-                  >
-                    <CenaCombinados
-                      dados={dados}
-                      guardadosPrivados={guardados}
-                      onRipple={toque}
-                      onToggleGuardarPrivado={(id) =>
-                        setGuardados((prev) =>
-                          prev.includes(id)
-                            ? prev.filter((item) => item !== id)
-                            : [...prev, id],
-                        )
-                      }
-                    />
-                  </Preludio>
+                  <CenaCombinados itens={dados.combinados} parado={parado} />
                 )}
                 {etapa === "roda" && (
                   <Preludio
@@ -609,11 +626,11 @@ export function StoriesPlayer({
                     />
                   </Preludio>
                 )}
+                </TempoDaCena.Provider>
               </Pagina>
             </AnimatePresence>
           </motion.div>
-        </>
-      )}
+      </div>
       {leitura && (
         <div className="mx-auto h-full max-w-2xl">
           <ModoLinear

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
+import { TempoDaCena } from "./use-batida";
 import { cn } from "@/lib/utils";
 
 interface ContadorFlipProps {
@@ -221,7 +222,8 @@ export function ContadorFlip({
     duracaoStepMs: 120,
   });
 
-  const timersRef = useRef<number[]>([]);
+  const tempo = useContext(TempoDaCena);
+  const inicio = useRef(0);
   const concluidoRef = useRef(false);
   const onConcluirRef = useRef(onConcluir);
   const onMarcoRef = useRef(onMarco);
@@ -231,15 +233,9 @@ export function ContadorFlip({
     onMarcoRef.current = onMarco;
   }, [onConcluir, onMarco]);
 
-  const limparTimers = useCallback(() => {
-    for (const id of timersRef.current) {
-      window.clearTimeout(id);
-    }
-    timersRef.current = [];
-  }, []);
-
   const concluirAgora = useCallback(() => {
-    limparTimers();
+    const fim = inicio.current + (sequencia.at(-1)?.instante ?? 0);
+    if (tempo && tempo.get() < fim) tempo.set(fim);
     if (!concluidoRef.current) {
       concluidoRef.current = true;
       setEstado({
@@ -252,7 +248,7 @@ export function ContadorFlip({
       onConcluirRef.current?.();
     }
     onClickPular?.();
-  }, [limparTimers, valor, onClickPular]);
+  }, [tempo, sequencia, valor, onClickPular]);
 
   useEffect(() => {
     if (!ativo) return;
@@ -277,33 +273,28 @@ export function ContadorFlip({
       return;
     }
 
+    if (!tempo) return;
     concluidoRef.current = false;
-    limparTimers();
-
-    let instanteAnterior = 0;
-    sequencia.forEach((passo, idx) => {
-      const ehUltimo = idx === sequencia.length - 1;
-      const intervalo = passo.instante - instanteAnterior;
-      instanteAnterior = passo.instante;
-      const id = window.setTimeout(() => {
+    inicio.current = tempo.get();
+    let proximo = 0;
+    return tempo.on("change", (agora) => {
+      if (concluidoRef.current) return;
+      while (proximo < sequencia.length && agora - inicio.current >= sequencia[proximo].instante) {
+        const passo = sequencia[proximo];
+        const intervalo = passo.instante - (sequencia[proximo - 1]?.instante ?? 0);
+        const ultimo = ++proximo === sequencia.length;
         setEstado((prev) => ({
-          atual: passo.valor,
-          anterior: prev.atual,
-          tick: prev.tick + 1,
-          concluido: ehUltimo,
+          atual: passo.valor, anterior: prev.atual, tick: prev.tick + 1, concluido: ultimo,
           duracaoStepMs: Math.min(360, Math.max(95, intervalo * 0.92)),
         }));
         if (marcos?.includes(passo.valor)) onMarcoRef.current?.(passo.valor);
-        if (ehUltimo && !concluidoRef.current) {
+        if (ultimo) {
           concluidoRef.current = true;
           onConcluirRef.current?.();
         }
-      }, passo.instante);
-      timersRef.current.push(id);
+      }
     });
-
-    return () => limparTimers();
-  }, [ativo, sequencia, valor, limparTimers, marcos, parado]);
+  }, [ativo, sequencia, valor, tempo, marcos, parado]);
 
   const strAtual = String(estado.atual).padStart(casas, "0");
   const strAnterior = String(estado.anterior).padStart(casas, "0");

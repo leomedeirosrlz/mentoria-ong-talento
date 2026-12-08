@@ -23,6 +23,10 @@ const MARCOS = [
   { horas: 48, texto: "Dois dias só de conversa.", cor: "#d4eb88" },
 ];
 
+export function marcosDoTempo(total: number) {
+  return MARCOS.filter((m) => m.horas < total).slice(-3).map((m) => m.horas);
+}
+
 export function CenaEncontrosHoras({
   dados,
   onRipple,
@@ -33,13 +37,7 @@ export function CenaEncontrosHoras({
   parado: boolean;
 }) {
   const total = dados.horasEmDupla;
-  const marcos = useMemo(
-    () =>
-      MARCOS.filter((m) => m.horas < total)
-        .slice(-3)
-        .map((m) => m.horas),
-    [total],
-  );
+  const marcos = useMemo(() => marcosDoTempo(total), [total]);
   const [fase, revelar] = useBatida(ASSENTAR, parado);
   const [atingido, setAtingido] = useState(0);
   const final = parado || atingido === total;

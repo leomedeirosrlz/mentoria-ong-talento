@@ -1,40 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { MotionValue } from "motion/react";
 
-/** Cada tempo é a duração de uma leitura, antes da próxima revelação.
- * Ao trocar de aba, guarda exatamente o tempo que ainda faltava. */
+export const TempoDaCena = createContext<MotionValue<number> | null>(null);
+
+/** Os marcos, contadores e indicador leem o mesmo tempo de tela. */
 export function useBatida(pausas: readonly number[], parado: boolean) {
+  const tempo = useContext(TempoDaCena);
+  const inicio = useRef(0);
   const [indice, setIndice] = useState(0);
   useEffect(() => {
-    if (parado || indice >= pausas.length) return;
-    let restante = pausas[indice];
-    let inicio = 0;
-    let timer: number | undefined;
-    const pausar = () => {
-      if (timer === undefined) return;
-      window.clearTimeout(timer);
-      restante = Math.max(0, restante - (performance.now() - inicio));
-      timer = undefined;
-    };
-    const retomar = () => {
-      if (document.hidden) {
-        pausar();
-        return;
+    if (!tempo || parado) return;
+    inicio.current = tempo.get();
+    let proxima = 0;
+    let marco = pausas[0];
+    return tempo.on("change", (agora) => {
+      while (proxima < pausas.length && agora - inicio.current >= marco) {
+        proxima++;
+        marco += pausas[proxima] ?? 0;
+        setIndice(proxima);
       }
-      if (timer !== undefined) return;
-      inicio = performance.now();
-      timer = window.setTimeout(() => setIndice(indice + 1), restante);
-    };
-    retomar();
-    document.addEventListener("visibilitychange", retomar);
-    return () => {
-      pausar();
-      document.removeEventListener("visibilitychange", retomar);
-    };
-  }, [indice, pausas, parado]);
-  return [
-    parado ? pausas.length : indice,
-    () => setIndice(pausas.length),
-  ] as const;
+    });
+  }, [tempo, pausas, parado]);
+  const marcar = (etapa: number) => {
+    const fim = inicio.current + pausas.slice(0, etapa).reduce((a, b) => a + b, 0);
+    if (tempo && tempo.get() < fim) tempo.set(fim);
+    setIndice(etapa);
+  };
+  return [parado ? pausas.length : indice, () => marcar(pausas.length), () => marcar(Math.min(indice + 1, pausas.length))] as const;
 }

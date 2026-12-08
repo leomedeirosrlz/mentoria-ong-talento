@@ -56,7 +56,9 @@
   gap: 4px;
 }
 .barra {
-  height: 2px;
+  position: relative;
+  height: 3px;
+  border-radius: 3px;
   flex: 1;
   overflow: hidden;
   background: color-mix(in srgb, currentColor 24%, transparent);
@@ -70,6 +72,7 @@
   transform-origin: left;
   transition: transform 0.36s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
+.barra > i { position: absolute; inset: 0; display: block; background: currentColor; transform-origin: left; }
 .barra[data-lida="true"]::after {
   transform: scaleX(1);
 }
@@ -95,7 +98,7 @@
 .cabecalho {
   transition: opacity 0.3s;
 }
-.cabecalho[data-formando="true"]:not(:focus-within) {
+.cabecalho[data-formando="true"]:not(:focus-within) .utilitario {
   opacity: 0;
   pointer-events: none;
 }
