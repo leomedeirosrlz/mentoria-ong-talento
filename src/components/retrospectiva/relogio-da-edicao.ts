@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { MotionValue } from "motion/react";
+import { ABERTURA } from "@/lib/retrospectiva-shader/formacao";
 import type { EtapaRetroId } from "./arte-edicao";
 
 export function ritmoDaCena(
@@ -11,7 +12,7 @@ export function ritmoDaCena(
 ) {
   // O contador segura cada marco por 2,2 s. A última placa tem seu próprio tempo de leitura.
   const duracoes: Record<EtapaRetroId, number> = {
-    abertura: 3200,
+    abertura: ABERTURA.fim,
     primeira_conversa: 9600,
     intervalo: 5200,
     encontros_horas:

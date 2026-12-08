@@ -12,6 +12,7 @@ import {
   type MotivoTierRetro,
 } from "./tiering";
 import chapas from "./chapas.webp";
+import { escreverEntrada } from "./formacao";
 import { ORDEM_MATRIZES } from "./matrizes";
 import { RETRO_WGSL_SHADER } from "./wgsl";
 
@@ -119,6 +120,7 @@ export interface OpcoesMotorRetro {
   forcarBackend?: RetroBackend | "auto";
   ativoInicial?: boolean;
   tempoFixoInicial?: number | null;
+  lerTempoDaCena?: () => number | undefined;
   signal?: AbortSignal;
   onStatus?: (status: StatusMotorRetro) => void;
   onFirstFrame?: () => void;
@@ -137,7 +139,7 @@ export interface InstanciaRetroShader {
   dispose: () => void;
 }
 
-const BYTES_UNIFORMS = 56 * 4;
+const BYTES_UNIFORMS = 64 * 4;
 const MAX_DIMENSAO_PX = 4096;
 const AMOSTRAS_SONDA = 48;
 
@@ -682,6 +684,7 @@ export async function montarMotorRetro(
     uniforms[40] = destinoChapa;
     uniforms[41] = passagem;
     uniforms[42] = sentidoPassagem;
+    escreverEntrada(uniforms, cenaAtual.id, opcoes.lerTempoDaCena?.() ?? Infinity);
     uniforms[19] = cenaAtual.comecando ? 1 : 0;
     uniforms[23] = deslocamentoAtual;
 
@@ -709,6 +712,7 @@ export async function montarMotorRetro(
     const nextH = Math.max(1, Math.round(cssH * escala));
 
     if (nextW !== larguraPx || nextH !== alturaPx || canvas.width !== nextW || canvas.height !== nextH) {
+      proximoDesenhoMs = 0;
       larguraPx = nextW;
       alturaPx = nextH;
       canvas.width = nextW;
@@ -808,7 +812,7 @@ export async function montarMotorRetro(
   const executarQuadro = (agoraMs: number) => {
     if (disposed || !driver) return;
 
-    if (ultimoDesenhoMs !== null) tempoAnimadoMs += Math.min(100, Math.max(0, agoraMs - ultimoDesenhoMs));
+    if (ultimoDesenhoMs !== null) tempoAnimadoMs += Math.max(0, agoraMs - ultimoDesenhoMs);
     ultimoDesenhoMs = agoraMs;
 
     // Suavização fluida (spring-like damping) sem alocação

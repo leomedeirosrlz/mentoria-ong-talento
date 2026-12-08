@@ -17,7 +17,8 @@ import {
   type InstanciaRetroShader,
 } from "@/lib/retrospectiva-shader/engine";
 import { decidirTierRetro } from "@/lib/retrospectiva-shader/tiering";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useTransform, type MotionValue } from "motion/react";
+import { transformarPapel } from "@/lib/retrospectiva-shader/formacao";
 import { MATRIZES } from "@/lib/retrospectiva-shader/matrizes";
 import { cn } from "@/lib/utils";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
@@ -33,6 +34,7 @@ export interface RetroShaderCanvasProps {
   onStatus?: (status: { backend: RetroBackend; nivel: RetroNivel; motivo: string }) => void;
   className?: string;
   tempoFixo?: number | null;
+  tempoDaCena?: MotionValue<number>;
   onInstancia?: (instancia: InstanciaRetroShader | null) => void;
 }
 
@@ -83,7 +85,13 @@ function lerSinaisNavegador(): {
   };
 }
 
-function PosterVidro({ cena, animar }: { cena: RetroCenaConfig; animar: boolean }): ReactElement {
+function PosterVidro({ cena, animar, tempo }: {
+  cena: RetroCenaConfig; animar: boolean; tempo?: MotionValue<number>;
+}): ReactElement {
+  const repouso = useMotionValue(Infinity);
+  const relogio = tempo ?? repouso;
+  const formaBanho = useTransform(relogio, ms => transformarPapel(cena.id, ms, false));
+  const formaLuz = useTransform(relogio, ms => transformarPapel(cena.id, ms, true));
   const id = useId().replace(/:/g, "");
   const chapa = MATRIZES[cena.id];
   const banho = rgbCss(cena.corLima);
@@ -100,6 +108,10 @@ function PosterVidro({ cena, animar }: { cena: RetroCenaConfig; animar: boolean 
         transformOrigin: `${chapa.pivo[0] * 100}% ${chapa.pivo[1] * 100}%`,
       } as CSSProperties}>
       <defs>
+        <radialGradient id={id + "-miolo"}>
+          <stop offset=".18" stopColor={rgbCss(cena.corProfundidade)} stopOpacity=".76" />
+          <stop offset=".85" stopColor={rgbCss(cena.corProfundidade)} stopOpacity="0" />
+        </radialGradient>
         <linearGradient id={id + "-banho"} x2="1" y2=".6" gradientUnits="objectBoundingBox">
           <stop stopColor={banho} /><stop offset=".60" stopColor={banho} stopOpacity=".46" /><stop offset="1" stopColor={banho} />
         </linearGradient>
@@ -108,10 +120,15 @@ function PosterVidro({ cena, animar }: { cena: RetroCenaConfig; animar: boolean 
       </defs>
       <rect width="100" height="100" fill={rgbCss(cena.corProfundidade)} />
       <g fillRule="evenodd" style={{ transformOrigin: "inherit" }}>
+        <motion.g style={{ transform: formaBanho, transformBox: "view-box", transformOrigin: "50% 50%" }}>
         <path d={chapa.banho} fill={`url(#${id}-banho)`} filter={`url(#${id}-fosco)`} />
         <path d={chapa.banho} fill={banho} opacity=".19" />
+        </motion.g>
+        <motion.g style={{ transform: formaLuz, transformBox: "view-box", transformOrigin: "50% 50%" }}>
         <path d={chapa.luz} fill={luz} opacity=".85" filter={`url(#${id}-fio)`} />
+        </motion.g>
       </g>
+      <rect data-retro-miolo width="100" height="100" fill={`url(#${id}-miolo)`} />
     </motion.svg>
   );
 }
@@ -126,6 +143,7 @@ export function RetroShaderCanvas({
   onStatus,
   className,
   tempoFixo = null,
+  tempoDaCena,
   onInstancia,
 }: RetroShaderCanvasProps): ReactElement {
   const hidratado = useHidratado();
@@ -135,6 +153,8 @@ export function RetroShaderCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const instanciaRef = useRef<InstanciaRetroShader | null>(null);
   const cenaRef = useRef(cena);
+  const relogioRef = useRef(tempoDaCena);
+  useEffect(() => { relogioRef.current = tempoDaCena; }, [tempoDaCena]);
   const onStatusRef = useRef(onStatus);
   const onInstanciaRef = useRef(onInstancia);
   const ativoRef = useRef(ativo);
@@ -218,6 +238,7 @@ export function RetroShaderCanvas({
       forcarBackend,
       ativoInicial: ativoRef.current,
       tempoFixoInicial: tempoFixoRef.current,
+      lerTempoDaCena: () => relogioRef.current?.get(),
       signal: abortController.signal,
       onStatus(status) {
         if (cancelado) return;
@@ -303,6 +324,12 @@ export function RetroShaderCanvas({
   const backend = chavePoster ? "poster" : (statusAtual?.backend ?? decisao.backend);
   const motivo = statusAtual?.motivo ?? decisao.motivo;
   const mostrarCanvas = backend !== "poster" && Boolean(statusAtual?.primeiroQuadro);
+  const [canvasOpaco, setCanvasOpaco] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mostrarCanvas) return;
+    const timer = window.setTimeout(() => setCanvasOpaco(chaveBoot), 340);
+    return () => window.clearTimeout(timer);
+  }, [mostrarCanvas, chaveBoot]);
   const papelMovel = forcarBackend === "auto" && tempoFixo === null &&
     !reducedMotion && backend === "poster" &&
     ["sem_gpu", "erro_gpu", "contexto_perdido", "sonda_lenta", "rede_lenta"].includes(motivo);
@@ -320,8 +347,8 @@ export function RetroShaderCanvas({
         chavePoster ? "T0" : (statusAtual?.nivel ?? decisao.nivel)
       }
     >
-      {!mostrarCanvas && <AnimatePresence initial={false}>
-        <PosterVidro key={cena.id} cena={cena} animar={papelMovel} />
+      {(!mostrarCanvas || canvasOpaco !== chaveBoot) && <AnimatePresence initial={false}>
+        <PosterVidro key={cena.id} cena={cena} animar={papelMovel} tempo={motivo === "save_data" ? undefined : tempoDaCena} />
       </AnimatePresence>}
       {backend !== "poster" && (
         <canvas
@@ -329,7 +356,7 @@ export function RetroShaderCanvas({
           ref={canvasRef}
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute inset-0 h-full w-full",
+            "pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-300 motion-reduce:transition-none",
             mostrarCanvas ? "opacity-100" : "opacity-0"
           )}
         />

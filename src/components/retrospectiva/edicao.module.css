@@ -21,6 +21,8 @@
   opacity: 1;
   transition: opacity 0.45s ease;
 }
+.fundoTinta [data-retro-miolo] { opacity: .3; }
+@media (min-aspect-ratio: 4/3) { .fundoTinta [data-retro-miolo] { opacity: 1; } }
 .leitura .fundoTinta { visibility: hidden; }
 .fundoTinta [data-retro-papel-movel] > svg > g {
   translate: var(--retro-tinta-x, 0%) var(--retro-tinta-y, 0%);

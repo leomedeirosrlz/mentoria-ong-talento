@@ -17,6 +17,8 @@ struct Uniforms {
   banhoAntes: vec4f,
   luzAntes: vec4f,
   papelAntes: vec4f,
+  entradaBanho: vec4f,
+  entradaLuz: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
@@ -57,6 +59,8 @@ fn localDaChapa(uv: vec2f, id: i32, camada: f32, t: f32, mao: vec2f) -> vec2f {
   let circular = select(0.06, 0.36, id == 0 || id == 5 || id == 7);
   let aspecto = pow(razao, circular);
   var p = (uv - pivot) * vec2f(aspecto, 1.0 / aspecto);
+  let largura = smoothstep(1.0, 1.77, razao);
+  p = mix(p, (uv - vec2f(0.5)) * vec2f(1.12, 1.1) + vec2f(0.5) - pivot, largura);
   let fase = t + camada * 0.48;
   let ang = m.z * sin(fase) + u.motion.x * 0.04;
   p = vec2f(p.x * cos(ang) - p.y * sin(ang), p.x * sin(ang) + p.y * cos(ang));
@@ -71,10 +75,21 @@ fn localDaChapa(uv: vec2f, id: i32, camada: f32, t: f32, mao: vec2f) -> vec2f {
   return (cell + clamp(tile, vec2f(${0.5 / LADO_CHAPA}), vec2f(${1 - 0.5 / LADO_CHAPA}))) / grid;
 }
 
-fn relevo(uv: vec2f, indice: f32, t: f32, mao: vec2f) -> vec2f {
+fn inverterEntrada(uv: vec2f, pose: vec4f) -> vec2f {
+  let p = uv - vec2f(0.5) - pose.xy;
+  return vec2f(dot(p, pose.zw), dot(p, vec2f(-pose.w, pose.z))) + vec2f(0.5);
+}
+
+fn relevo(uv: vec2f, indice: f32, t: f32, mao: vec2f, entrando: bool) -> vec2f {
   let id = clamp(i32(indice + 0.5), 0, N - 1);
-  let banho = textureSampleLevel(chapas, filtro, localDaChapa(uv, id, 0.0, t, mao), 0.0).r;
-  let luz = textureSampleLevel(chapas, filtro, localDaChapa(uv, id, 1.0, t, mao), 0.0).g;
+  var uvBanho = uv;
+  var uvLuz = uv;
+  if (entrando && u.passagem.w < 1.0) {
+    uvBanho = inverterEntrada(uv, u.entradaBanho);
+    uvLuz = inverterEntrada(uv, u.entradaLuz);
+  }
+  let banho = textureSampleLevel(chapas, filtro, localDaChapa(uvBanho, id, 0.0, t, mao), 0.0).r;
+  let luz = textureSampleLevel(chapas, filtro, localDaChapa(uvLuz, id, 1.0, t, mao), 0.0).g;
   return vec2f(banho, luz);
 }
 
@@ -91,16 +106,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4f {
   let impulso = toque(uv, u.ripple0) + toque(uv, u.ripple1) + toque(uv, u.ripple2) + toque(uv, u.ripple3);
   var mao = (u.params0.zw - vec2f(0.5)) * vec2f(0.065, 0.048);
   mao.y += u.motion.w * 0.045 + impulso * 0.026;
-  var campos = relevo(uv, u.passagem.x, t, mao);
+  var campos = relevo(uv, u.passagem.x, t, mao, true);
   var mistura = 1.0;
   if (u.passagem.y < 1.0) {
     let eixo = 0.88 * uv.y + 0.12 * uv.x + 0.025 * sin(uv.x * 3.14159);
     let posicao = select(eixo, 1.0 - eixo, u.passagem.z > 0.0);
     let frente = mix(-0.22, 1.22, smoothstep(0.0, 1.0, u.passagem.y));
     mistura = 1.0 - smoothstep(frente - 0.16, frente + 0.16, posicao);
-    campos = mix(relevo(uv, u.amarelo_cena.w, t, mao), campos, mistura);
+    campos = mix(relevo(uv, u.amarelo_cena.w, t, mao, false), campos, mistura);
   }
-  let leitura = mix(0.28, 1.0, smoothstep(0.14, 0.48, length((uv - vec2f(0.5)) * vec2f(1.15, 1.0))));
+  let largura = smoothstep(1.0, 1.77, u.params0.x / max(u.params0.y, 1.0));
+  let leitura = mix(mix(0.28, 0.085, largura), 1.0, smoothstep(0.14, 0.48, length((uv - vec2f(0.5)) * vec2f(1.15, 1.0))));
   let veio = smoothstep(0.08, 0.45, campos.x) * (1.0 - smoothstep(0.46, 0.92, campos.x));
   let lampada = 0.5 + 0.5 * sin(uv.x * 5.7 - uv.y * 3.9 + t * 0.68);
   let banho = clamp(campos.x * (0.45 + 0.52 * lampada) * leitura * u.motion.z, 0.0, 1.0);

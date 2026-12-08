@@ -247,7 +247,7 @@ export function StoriesPlayer({
         else router.push(sairPara);
         return;
       }
-      if (leitura || emRegistro) return;
+      if (leitura) return;
       const controleComSetas =
         e.target instanceof Element &&
         e.target.closest(
@@ -270,12 +270,11 @@ export function StoriesPlayer({
     }
     window.addEventListener("keydown", teclar);
     return () => window.removeEventListener("keydown", teclar);
-  }, [ir, leitura, emRegistro, router, sairPara, temDialogo]);
+  }, [ir, leitura, router, sairPara, temDialogo]);
 
   const rolar = (e: WheelEvent<HTMLElement>) => {
     if (
       leitura ||
-      emRegistro ||
       temDialogo() ||
       e.ctrlKey ||
       Math.abs(e.deltaX) > Math.abs(e.deltaY)
@@ -316,8 +315,7 @@ export function StoriesPlayer({
       window.clearTimeout(esperaPressao.current);
       esperaPressao.current = window.setTimeout(() => setSegurando(true), 220);
     }
-    if (!emRegistro)
-      gesto.current = {
+    gesto.current = {
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
@@ -411,6 +409,7 @@ export function StoriesPlayer({
       >
         <RetroShaderCanvas
           cena={cena}
+          tempoDaCena={parado || (etapa === "abertura" && jaAbriu) ? undefined : relogio.tempo}
           forcarBackend={forcarBackend}
           ativo={!leitura && !segurando && !pausaManual}
           className="h-1/2 w-1/2 origin-top-left scale-200"
@@ -485,7 +484,7 @@ export function StoriesPlayer({
                 Cena anterior
               </Button>
             )}
-            {indice < etapas.length - 1 && !emRegistro && (
+            {indice < etapas.length - 1 && (
               <Button
                 variant={null}
                 size={null}
