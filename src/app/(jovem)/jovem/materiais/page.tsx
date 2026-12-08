@@ -370,6 +370,7 @@ export default async function JovemMateriais({
             dupla.mentor_nome_social ?? dupla.mentor_nome ?? "Seu mentor",
         },
         mentoradoNome: me.nome_social || me.nome,
+        inicioTurma: jornada.retrospectiva?.inicio_turma,
         cronograma: jornada.cronograma,
         encontros: encontrosDpp,
         temas: jornada.retrospectiva?.encontros ?? [],

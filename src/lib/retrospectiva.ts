@@ -390,6 +390,7 @@ export function linhaChecklistResumo(checklist: {
  *  rows; declaring the real imported types here would couple the helper
  *  to three different modules for zero behavioral gain. */
 type JovemRetroInput = {
+  inicioTurma?: string | null;
   /** jornada.dupla — the jovem_duplas view row fields the summary needs */
   dupla: {
     trilha: DuplaParaResumo["trilha"];
@@ -525,5 +526,11 @@ export function dadosRetrospectivaJovem(
       : realizados === 1
         ? "inicial"
         : "parcial";
-  return { ...dados, fase, desbloqueada: input.desbloqueada, conversas: conversasDaDupla(dados.encontros, input.avaliacoes) };
+  return {
+    ...dados,
+    fase,
+    inicioTurma: input.inicioTurma ?? dados.inicioTurma,
+    desbloqueada: input.desbloqueada,
+    conversas: conversasDaDupla(dados.encontros, input.avaliacoes),
+  };
 }

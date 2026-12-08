@@ -120,6 +120,7 @@ describe("lembranças privadas da edição", () => {
         mentorNome: "Mentor",
       },
       mentoradoNome: "Ana Silva",
+      inicioTurma: "2026-05-03T01:00:00Z",
       cronograma: [],
       encontros: [encontro],
       temas: [{ numero: 2, tema: "Currículo" }],
@@ -133,11 +134,7 @@ describe("lembranças privadas da edição", () => {
       ],
       desbloqueada: true,
     });
-    const edicao = dadosStoriesDaJovem(
-      { ...dados, inicioTurma: "2026-05-03T01:00:00Z" },
-      [encontro],
-      "Turma teste",
-    );
+    const edicao = dadosStoriesDaJovem(dados, [encontro], "Turma teste");
     expect(edicao).toMatchObject({
       nome: "Ana",
       inicioTurma: "2026-05-02",

@@ -131,6 +131,7 @@ export type JovemJornadaDados = {
    *  fora do payload definer). */
   retrospectiva?: {
     desbloqueada: boolean;
+    inicio_turma?: string | null;
     encontros: {
       numero: number;
       data: string | null;
