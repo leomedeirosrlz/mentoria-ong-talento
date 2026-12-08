@@ -24,13 +24,9 @@ import {
   useMotionValue,
 } from "motion/react";
 import { BookOpen, X } from "@phosphor-icons/react";
-import {
-  criarCenaRetro,
-  type RetroBackend,
-  type RetroCenaId,
-} from "@/lib/retrospectiva-shader/cena";
+import type { RetroBackend } from "@/lib/retrospectiva-shader/cena";
 import type { InstanciaRetroShader } from "@/lib/retrospectiva-shader/engine";
-import { ArteEdicao, TINTAS, type EtapaRetroId } from "./arte-edicao";
+import { vidroDaEtapa, TINTAS, type EtapaRetroId } from "./arte-edicao";
 import { CARTAZ_INICIAL, type PreferenciasCartaz } from "./cartaz-impresso";
 import { CenaCardFinal } from "./cena-card-final";
 import { CenaCombinados } from "./cena-combinados";
@@ -56,53 +52,8 @@ const NOMES: Record<EtapaRetroId, string> = {
   escolha: "A lembrança que fica",
   card: "Seu cartaz",
 };
-const MATERIAIS: Record<EtapaRetroId, RetroCenaId> = {
-  abertura: "capa",
-  primeira_conversa: "capa",
-  encontros_horas: "panorama",
-  combinados: "afinidade",
-  roda: "afinidade",
-  escolha: "panorama",
-  card: "arte_final",
-};
-
 function alvoProprio(alvo: EventTarget | null) {
   return alvo instanceof Element && Boolean(alvo.closest(ALVO_PROPRIO));
-}
-
-function Folha({
-  etapa,
-  direcao,
-  parado,
-}: {
-  etapa: EtapaRetroId;
-  direcao: number;
-  parado: boolean;
-}) {
-  const presente = useIsPresent();
-  const adiante = direcao > 0;
-  let inicio = adiante
-    ? "polygon(0 105%, 100% 125%, 100% 125%, 0 125%)"
-    : "polygon(0 -25%, 100% -25%, 100% -5%, 0 -25%)";
-  let fim = "polygon(0 0%, 100% 0%, 100% 100%, 0 100%)";
-  if (etapa === "roda") {
-    inicio = "circle(0% at 50% 52%)";
-    fim = "circle(115% at 50% 52%)";
-  } else if (etapa === "escolha") {
-    inicio = adiante ? "inset(0% 0% 0% 100%)" : "inset(0% 100% 0% 0%)";
-    fim = "inset(0% 0% 0% 0%)";
-  }
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="absolute inset-0"
-      style={{ backgroundColor: TINTAS[etapa].papel, zIndex: presente ? 1 : 0 }}
-      initial={{ clipPath: parado ? fim : inicio }}
-      animate={{ clipPath: fim }}
-      exit={{ opacity: [1, 1] }}
-      transition={{ duration: parado ? 0 : 0.5, ease: [0.46, 0, 0.16, 1] }}
-    />
-  );
 }
 
 function Pagina({
@@ -194,8 +145,6 @@ export function StoriesPlayer({
   const [guardados, setGuardados] = useState<string[]>([]);
   const parado = useMovimentoReduzido() || forcarBackend === "poster";
   const arraste = useMotionValue(0);
-  const desvio = useMotionValue(0);
-  const pressao = useMotionValue(0);
 
   const etapas = useMemo<EtapaRetroId[]>(() => {
     if (dados.comecando) return ["abertura", "primeira_conversa", "card"];
@@ -211,15 +160,9 @@ export function StoriesPlayer({
   }, [dados]);
   const etapa = etapas[indice];
   const paleta = TINTAS[etapa];
-  const material = MATERIAIS[etapa];
   const cena = useMemo(
-    () =>
-      criarCenaRetro({
-        id: material,
-        seed: dados.seed,
-        comecando: dados.comecando,
-      }),
-    [material, dados.seed, dados.comecando],
+    () => vidroDaEtapa(etapa, dados.seed, dados.comecando),
+    [etapa, dados.seed, dados.comecando],
   );
   const emRegistro = etapa === "abertura" && fase !== "convite";
   const ligarMotor = useCallback((instancia: InstanciaRetroShader | null) => {
@@ -246,12 +189,8 @@ export function StoriesPlayer({
       const ny = emPixels ? (y - r.top) / r.height : y;
       apontar(nx, ny);
       motor.current?.dispararRipple(nx, ny, forca);
-      desvio.set((nx - 0.5) * 19 * forca);
-      pressao.set((ny - 0.5) * 20 * forca);
-      animate(desvio, 0, { type: "spring", stiffness: 145, damping: 18 });
-      animate(pressao, 0, { type: "spring", stiffness: 145, damping: 18 });
     },
-    [apontar, desvio, pressao, parado],
+    [apontar, parado],
   );
 
   const ir = useCallback(
@@ -412,7 +351,6 @@ export function StoriesPlayer({
           (1 - Math.exp(-Math.abs(dy) / 155)) *
           (limite ? 20 : 68),
       );
-      pressao.set(arraste.get() * 0.46);
       motor.current?.atualizarDeslocamento(arraste.get() / 100);
     }
   };
@@ -439,7 +377,6 @@ export function StoriesPlayer({
     if (e.currentTarget.hasPointerCapture(e.pointerId))
       e.currentTarget.releasePointerCapture(e.pointerId);
     animate(arraste, 0, { type: "spring", stiffness: 290, damping: 32 });
-    animate(pressao, 0, { type: "spring", stiffness: 250, damping: 30 });
     motor.current?.atualizarDeslocamento(0);
   };
 
@@ -489,14 +426,6 @@ export function StoriesPlayer({
       }}
     >
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 isolate overflow-hidden"
-      >
-        <AnimatePresence initial={false}>
-          <Folha key={etapa} etapa={etapa} direcao={direcao} parado={parado} />
-        </AnimatePresence>
-      </div>
-      <div
         ref={camadaTinta}
         aria-hidden="true"
         data-edicao={etapa}
@@ -512,13 +441,6 @@ export function StoriesPlayer({
       </div>
       {!leitura && (
         <>
-          <ArteEdicao
-            etapa={etapa}
-            emRegistro={emRegistro}
-            parado={parado}
-            desvio={desvio}
-            pressao={pressao}
-          />
           <header
             className={styles.cabecalho}
             data-formando={emRegistro}
@@ -602,6 +524,7 @@ export function StoriesPlayer({
               >
                 {etapa === "abertura" && (
                   <IntroAbertura
+                    parado={parado}
                     nome={dados.nome}
                     comecando={dados.comecando}
                     mesInicio={

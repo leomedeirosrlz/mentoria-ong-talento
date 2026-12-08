@@ -1,7 +1,4 @@
-// Shader GLSL ES 3.00 (WebGL 2) — gêmeo matemático estrito de wgsl.ts.
-// Dois planos editoriais (verde-petróleo ~2/3 e lima ~1/3) + recorte amarelo na revelação,
-// faixa estreita de mistura, respiração calma (~18s), cedência elástica ao toque (~0,4s) e grão fino.
-
+// Vidro fosco e luz refratada. Mesmo campo óptico nas duas APIs.
 export const RETRO_GLSL_VERTEX = `#version 300 es
 precision highp float;
 
@@ -40,111 +37,55 @@ float hash21(vec2 p_in) {
   return fract(p.x * p.y);
 }
 
-vec2 avaliar_empurrao(vec2 uv, float aspect, vec2 seam_dir, vec4 rip) {
-  float forca = rip.w;
-  float idade = rip.z;
-  if (forca <= 0.001 || idade < 0.0 || idade > 1.1) {
-    return vec2(0.0);
-  }
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
-  vec2 c = vec2((rip.x - 0.5) * aspect, rip.y - 0.5);
-  float dist = length(p - c);
-  float ataque = smoothstep(0.0, 0.06, idade);
-  float decai = exp(-idade * 6.4) * cos(idade * 11.5);
-  float amp = ataque * decai * forca;
-  float influencia = exp(-dist * dist * 4.2);
-  float desloca = dot(c - p, seam_dir) * 0.28 + 0.085;
-  float brilho_local = exp(-dist * dist * 8.5) * exp(-idade * 5.8) * forca;
-  return vec2(desloca * amp * influencia, brilho_local);
+float gauss(float x) { return exp(-x * x); }
+
+float toque(vec2 uv, vec4 r) {
+  vec2 d = (uv - r.xy) * vec2(1.6, 1.0);
+  return r.w * exp(-max(r.z, 0.0) * 4.8 - 9.0 * dot(d, d));
 }
 
 void main() {
-  vec2 res = max(params0.xy, vec2(1.0, 1.0));
-  float aspect = res.x / res.y;
   vec2 uv = v_uv;
-  vec2 p = vec2((uv.x - 0.5) * aspect, uv.y - 0.5);
+  // Duas faces curvas projetam luz nas margens. A separação entre a luz
+  // difusa e o filete refratado dá espessura ao vidro e deixa o texto em repouso.
+  float aspecto = clamp(params0.x / max(params0.y, 1.0), 0.70, 1.60);
+  float tempo = lima_time.w * 0.30 + params1.z * 2.0;
+  float capitulo = amarelo_cena.w;
+  float impulso = toque(uv, ripple0) + toque(uv, ripple1) + toque(uv, ripple2) + toque(uv, ripple3);
+  vec2 mao = (params0.zw - vec2(0.5)) * vec2(0.105, 0.075);
+  vec2 plano = (uv - vec2(0.5) - mao) * vec2(aspecto, 1.0);
+  float janela = max(0.0, 1.0 - abs(capitulo - 1.0));
+  float prisma = max(0.0, 1.0 - abs(capitulo - 2.0));
+  float eco = max(0.0, 1.0 - abs(capitulo - 3.0));
+  float giro = prisma * 1.03 - janela * 0.22 + eco * 0.34;
+  vec2 p = vec2(plano.x * cos(giro) - plano.y * sin(giro), plano.x * sin(giro) + plano.y * cos(giro));
+  float x = p.x + (params1.x - 0.5) * 0.48;
+  float y = p.y - motion.w * 0.06;
+  float angulo = clamp(motion.x, -0.82, 0.82);
+  float folego = sin(tempo) * 0.024;
+  float foco = sin(x * (2.4 + capitulo * 0.55) - tempo * 0.60) * 0.028;
+  float topo = -0.54 + (0.25 + folego) * gauss((x + 0.16) * (2.1 + capitulo * 0.32))
+             + x * angulo + foco + janela * 0.085 * sin(x * 4.1);
+  float base = 0.53 - (0.24 - folego) * gauss((x - 0.20) * (2.8 - capitulo * 0.24))
+             - x * angulo * 0.60 + foco * 0.6;
+  float a = y - topo + impulso * 0.035;
+  float b = y - base - impulso * 0.04;
+  float focoA = gauss((x + 0.23 + folego) * 1.9);
+  float focoB = gauss((x - 0.19 - folego) * 2.3);
+  float difusa = gauss(a / 0.115) * focoA * 0.72 + gauss(b / 0.105) * focoB * 0.87;
+  float dobra = gauss((a - 0.048) / 0.025) * focoA * 0.54 + gauss((b + 0.052) / 0.034) * focoB * 0.77
+              + eco * gauss((b + 0.135) / 0.024) * focoB * 0.48;
+  float reflexo = gauss((a + 0.012) / 0.018) * focoA * 0.77 + gauss((b - 0.004) / 0.023) * focoB;
+  float leitura = 0.36 + 0.64 * smoothstep(0.08, 0.32, length(p * vec2(0.85, 1.0)));
+  float energia = leitura * clamp(motion.z + impulso * 0.20, 0.48, 1.22);
+  vec3 vidro = prof_comecando.rgb * (0.88 + 0.2 * gauss(x * 1.8));
+  vec3 cor = mix(vidro, lima_time.rgb, clamp((difusa + dobra) * energia, 0.0, 1.0));
+  vec3 luz = mix(amarelo_cena.rgb, vec3(1.0, 0.99, 0.96), 0.15);
+  vec3 refratada = mix(cor, luz, clamp(reflexo * energia, 0.0, 1.0));
+  vec3 srgb = max(1.055 * pow(max(refratada, vec3(0.0001)), vec3(1.0 / 2.4)) - vec3(0.055), vec3(0.0));
+  float grao = hash21(floor(uv * params0.xy) + params1.zw * 19.0) - 0.5;
+  vec3 final_srgb = clamp(srgb + vec3(grao * (0.055 + difusa * 0.035) * motion.y), vec3(0.0), vec3(1.0));
 
-  vec2 ponteiro = vec2((params0.z - 0.5) * aspect, params0.w - 0.5);
-  vec2 seed_vec = params1.zw;
-
-  vec3 cor_lima_in = lima_time.xyz;
-  float time = lima_time.w;
-  vec3 cor_amarelo_in = amarelo_cena.xyz;
-  float scene_p = clamp(amarelo_cena.w, 0.0, 3.0);
-  vec3 cor_prof_in = prof_comecando.xyz;
-  float comecando = prof_comecando.w;
-
-  float grao = motion.y;
-  float intensidade = motion.z;
-  float drag_v = motion.w;
-
-  float w0 = max(0.0, 1.0 - abs(scene_p - 0.0));
-  float w1 = max(0.0, 1.0 - abs(scene_p - 1.0));
-  float w2 = max(0.0, 1.0 - abs(scene_p - 2.0));
-  float w3 = max(0.0, 1.0 - abs(scene_p - 3.0));
-
-  float calma = mix(1.0, 0.24, w2) * mix(1.0, 0.65, comecando);
-  float ciclo = time * 0.349;
-  float deriva = sin(ciclo + seed_vec.x * 0.3) * 0.028 * calma;
-  float deriva_b = cos(ciclo * 0.85 + seed_vec.y * 0.25) * 0.022 * calma;
-
-  float ang = -0.38 * w0 + 0.24 * w1 - 0.18 * w2 + 0.34 * w3 + drag_v * 0.16;
-  vec2 seam_dir = vec2(sin(ang), cos(ang));
-  vec2 seam_tan = vec2(cos(ang), -sin(ang));
-
-  vec2 e0 = avaliar_empurrao(uv, aspect, seam_dir, ripple0);
-  vec2 e1 = avaliar_empurrao(uv, aspect, seam_dir, ripple1);
-  vec2 e2 = avaliar_empurrao(uv, aspect, seam_dir, ripple2);
-  vec2 e3 = avaliar_empurrao(uv, aspect, seam_dir, ripple3);
-  float nudge_total = clamp(e0.x + e1.x + e2.x + e3.x, -0.14, 0.14);
-  float touch_sheen = clamp(e0.y + e1.y + e2.y + e3.y, 0.0, 0.8);
-
-  float ptr_proj = dot(ponteiro, seam_dir) * 0.075;
-
-  float u_along = dot(p, seam_tan);
-  float arco = sin(u_along * 2.15 + ciclo * 0.5 + seed_vec.x * 0.4) * 0.045
-             + cos(u_along * 1.1 - ciclo * 0.35) * 0.024;
-
-  float offset_base = 0.23 * w0 + 0.17 * w1 + 0.29 * w2 + 0.19 * w3;
-  float d_seam = dot(p, seam_dir) - (offset_base + deriva + arco + ptr_proj + nudge_total + drag_v * 0.08);
-
-  float largura_faixa = 0.085 + 0.025 * w1;
-  float mask_lima = smoothstep(-largura_faixa, largura_faixa, d_seam);
-
-  float ang_y = ang + 0.78;
-  vec2 y_dir = vec2(sin(ang_y), cos(ang_y));
-  float y_offset = 0.42 * w0 + 0.26 * w1 + 0.48 * w2 + 0.29 * w3;
-  float d_yellow = dot(p, y_dir) - (y_offset + deriva_b - nudge_total * 0.55);
-  float forca_amarelo = (0.28 * w0 + 0.92 * w1 + 0.18 * w2 + 0.72 * w3) * mix(1.0, 0.55, comecando);
-  float mask_amarelo = smoothstep(-0.068, 0.068, d_yellow) * smoothstep(-0.18, 0.14, d_seam) * forca_amarelo;
-
-  vec3 petroleo_escuro = cor_prof_in * 0.36 + vec3(0.0022, 0.0075, 0.0086);
-  vec3 petroleo_medio = cor_prof_in * 0.72 + vec3(0.0035, 0.0115, 0.0125);
-  float grad_petroleo = clamp(0.5 - p.y * 0.45 + p.x * 0.2, 0.0, 1.0);
-  vec3 plano_petroleo = mix(petroleo_escuro, petroleo_medio, grad_petroleo);
-
-  vec3 lima_rico = cor_lima_in * (0.48 + 0.20 * intensidade);
-  vec3 lima_vivo = cor_lima_in * (0.76 + 0.18 * intensidade);
-  vec3 plano_lima = mix(lima_rico, lima_vivo, clamp(smoothstep(0.0, 0.42, d_seam), 0.0, 1.0));
-
-  vec3 plano_amarelo = cor_amarelo_in * (0.86 * intensidade);
-
-  vec3 col = mix(plano_petroleo, plano_lima, mask_lima);
-  col = mix(col, plano_amarelo, clamp(mask_amarelo, 0.0, 0.92));
-
-  float seam_dist = d_seam / 0.09;
-  float seam_edge = exp(-(seam_dist * seam_dist));
-  col = col + mix(cor_lima_in, cor_amarelo_in, 0.5) * (seam_edge * touch_sheen * 0.20);
-
-  float vig = 1.0 - smoothstep(0.45, 1.25, length(p * vec2(0.88, 0.92)));
-  col = col * (0.68 + 0.32 * vig);
-
-  vec3 col_srgb = pow(clamp(col, vec3(0.00001), vec3(1.0)), vec3(0.45454545));
-  vec2 pixel_coord = floor(uv * res);
-  float g_fine = hash21(pixel_coord + vec2(seed_vec.x * 17.0, seed_vec.y * 23.0)) - 0.5;
-  float grain_strength = (0.028 + 0.018 * seam_edge) * grao;
-  vec3 col_final = clamp(col_srgb + vec3(g_fine * grain_strength), vec3(0.0), vec3(1.0));
-
-  fragColor = vec4(col_final, 1.0);
+  fragColor = vec4(final_srgb, 1.0);
 }
 `;

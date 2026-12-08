@@ -1,8 +1,4 @@
-// Shader WGSL editorial da Retrospectiva — dois planos limpos (verde-petróleo ~2/3 e lima ~1/3)
-// com pequeno recorte amarelo solar na revelação, faixa estreita de mistura,
-// respiração calma (ciclo ~18s), cedência elástica da divisa ao toque (~0,4s) e grão fino de papel.
-// Paridade matemática estrita com glsl.ts (std140: 10 x vec4f = 160 bytes).
-
+// Vidro fosco e luz refratada. Mesmo campo óptico nas duas APIs.
 export const RETRO_WGSL_SHADER = /* wgsl */ `
 struct Uniforms {
   params0: vec4f,        // res.x, res.y, ponteiro.x, ponteiro.y
@@ -41,136 +37,56 @@ fn hash21(p_in: vec2f) -> f32 {
   return fract(p.x * p.y);
 }
 
-// Cedência elástica da divisa em direção ao toque, assentando em ~0,42s (sem anéis espalhafatosos)
-fn avaliar_empurrao(
-  uv: vec2f,
-  aspect: f32,
-  seam_dir: vec2f,
-  rip: vec4f
-) -> vec2f {
-  let forca = rip.w;
-  let idade = rip.z;
-  if (forca <= 0.001 || idade < 0.0 || idade > 1.1) {
-    return vec2f(0.0);
-  }
-  let p = vec2f((uv.x - 0.5) * aspect, uv.y - 0.5);
-  let c = vec2f((rip.x - 0.5) * aspect, rip.y - 0.5);
-  let dist = length(p - c);
-  // Curva elástica: sobe rápido no toque e assenta com leve retorno em ~0,42s
-  let ataque = smoothstep(0.0, 0.06, idade);
-  let decai = exp(-idade * 6.4) * cos(idade * 11.5);
-  let amp = ataque * decai * forca;
-  let influencia = exp(-dist * dist * 4.2);
-  let desloca = dot(c - p, seam_dir) * 0.28 + 0.085;
-  let brilho_local = exp(-dist * dist * 8.5) * exp(-idade * 5.8) * forca;
-  return vec2f(desloca * amp * influencia, brilho_local);
+fn gauss(x: f32) -> f32 { return exp(-x * x); }
+
+fn toque(uv: vec2f, r: vec4f) -> f32 {
+  let d = (uv - r.xy) * vec2f(1.6, 1.0);
+  return r.w * exp(-max(r.z, 0.0) * 4.8 - 9.0 * dot(d, d));
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4f {
-  let res = max(u.params0.xy, vec2f(1.0, 1.0));
-  let aspect = res.x / res.y;
   let uv = in.uv;
-  let p = vec2f((uv.x - 0.5) * aspect, uv.y - 0.5);
+  // Duas faces curvas projetam luz nas margens. A separação entre a luz
+  // difusa e o filete refratado dá espessura ao vidro e deixa o texto em repouso.
+  let aspecto = clamp(u.params0.x / max(u.params0.y, 1.0), 0.70, 1.60);
+  let tempo = u.lima_time.w * 0.30 + u.params1.z * 2.0;
+  let capitulo = u.amarelo_cena.w;
+  let impulso = toque(uv, u.ripple0) + toque(uv, u.ripple1) + toque(uv, u.ripple2) + toque(uv, u.ripple3);
+  let mao = (u.params0.zw - vec2f(0.5)) * vec2f(0.105, 0.075);
+  let plano = (uv - vec2f(0.5) - mao) * vec2f(aspecto, 1.0);
+  let janela = max(0.0, 1.0 - abs(capitulo - 1.0));
+  let prisma = max(0.0, 1.0 - abs(capitulo - 2.0));
+  let eco = max(0.0, 1.0 - abs(capitulo - 3.0));
+  let giro = prisma * 1.03 - janela * 0.22 + eco * 0.34;
+  let p = vec2f(plano.x * cos(giro) - plano.y * sin(giro), plano.x * sin(giro) + plano.y * cos(giro));
+  let x = p.x + (u.params1.x - 0.5) * 0.48;
+  let y = p.y - u.motion.w * 0.06;
+  let angulo = clamp(u.motion.x, -0.82, 0.82);
+  let folego = sin(tempo) * 0.024;
+  let foco = sin(x * (2.4 + capitulo * 0.55) - tempo * 0.60) * 0.028;
+  let topo = -0.54 + (0.25 + folego) * gauss((x + 0.16) * (2.1 + capitulo * 0.32))
+             + x * angulo + foco + janela * 0.085 * sin(x * 4.1);
+  let base = 0.53 - (0.24 - folego) * gauss((x - 0.20) * (2.8 - capitulo * 0.24))
+             - x * angulo * 0.60 + foco * 0.6;
+  let a = y - topo + impulso * 0.035;
+  let b = y - base - impulso * 0.04;
+  let focoA = gauss((x + 0.23 + folego) * 1.9);
+  let focoB = gauss((x - 0.19 - folego) * 2.3);
+  let difusa = gauss(a / 0.115) * focoA * 0.72 + gauss(b / 0.105) * focoB * 0.87;
+  let dobra = gauss((a - 0.048) / 0.025) * focoA * 0.54 + gauss((b + 0.052) / 0.034) * focoB * 0.77
+              + eco * gauss((b + 0.135) / 0.024) * focoB * 0.48;
+  let reflexo = gauss((a + 0.012) / 0.018) * focoA * 0.77 + gauss((b - 0.004) / 0.023) * focoB;
+  let leitura = 0.36 + 0.64 * smoothstep(0.08, 0.32, length(p * vec2f(0.85, 1.0)));
+  let energia = leitura * clamp(u.motion.z + impulso * 0.20, 0.48, 1.22);
+  let vidro = u.prof_comecando.rgb * (0.88 + 0.2 * gauss(x * 1.8));
+  let cor = mix(vidro, u.lima_time.rgb, clamp((difusa + dobra) * energia, 0.0, 1.0));
+  let luz = mix(u.amarelo_cena.rgb, vec3f(1.0, 0.99, 0.96), 0.15);
+  let refratada = mix(cor, luz, clamp(reflexo * energia, 0.0, 1.0));
+  let srgb = max(1.055 * pow(max(refratada, vec3f(0.0001)), vec3f(1.0 / 2.4)) - vec3f(0.055), vec3f(0.0));
+  let grao = hash21(floor(uv * u.params0.xy) + u.params1.zw * 19.0) - 0.5;
+  let final_srgb = clamp(srgb + vec3f(grao * (0.055 + difusa * 0.035) * u.motion.y), vec3f(0.0), vec3f(1.0));
 
-  let ponteiro = vec2f((u.params0.z - 0.5) * aspect, u.params0.w - 0.5);
-  let seed_vec = u.params1.zw;
-
-  let cor_lima_in = u.lima_time.xyz;
-  let time = u.lima_time.w;
-  let cor_amarelo_in = u.amarelo_cena.xyz;
-  let scene_p = clamp(u.amarelo_cena.w, 0.0, 3.0);
-  let cor_prof_in = u.prof_comecando.xyz;
-  let comecando = u.prof_comecando.w;
-
-  let grao = u.motion.y;
-  let intensidade = u.motion.z;
-  let drag_v = u.motion.w;
-
-  // Pesos suaves entre os 4 regimes visuais da narrativa (0=abertura/calmo, 1=revelação, 2=leitura, 3=cartaz)
-  let w0 = max(0.0, 1.0 - abs(scene_p - 0.0));
-  let w1 = max(0.0, 1.0 - abs(scene_p - 1.0));
-  let w2 = max(0.0, 1.0 - abs(scene_p - 2.0));
-  let w3 = max(0.0, 1.0 - abs(scene_p - 3.0));
-
-  // Ciclo autônomo lento (~18s), quase parado nas cenas de leitura (w2)
-  let calma = mix(1.0, 0.24, w2) * mix(1.0, 0.65, comecando);
-  let ciclo = time * 0.349; // 2*PI / 18s
-  let deriva = sin(ciclo + seed_vec.x * 0.3) * 0.028 * calma;
-  let deriva_b = cos(ciclo * 0.85 + seed_vec.y * 0.25) * 0.022 * calma;
-
-  // Ângulo limpo da divisa principal: dois terços verde-petróleo calmo (para texto) e um terço lima
-  let ang = -0.38 * w0 + 0.24 * w1 - 0.18 * w2 + 0.34 * w3 + drag_v * 0.16;
-  let seam_dir = vec2f(sin(ang), cos(ang));
-  let seam_tan = vec2f(cos(ang), -sin(ang));
-
-  // Cedência elástica nos últimos 4 toques
-  let e0 = avaliar_empurrao(uv, aspect, seam_dir, u.ripple0);
-  let e1 = avaliar_empurrao(uv, aspect, seam_dir, u.ripple1);
-  let e2 = avaliar_empurrao(uv, aspect, seam_dir, u.ripple2);
-  let e3 = avaliar_empurrao(uv, aspect, seam_dir, u.ripple3);
-  let nudge_total = clamp(e0.x + e1.x + e2.x + e3.x, -0.14, 0.14);
-  let touch_sheen = clamp(e0.y + e1.y + e2.y + e3.y, 0.0, 0.8);
-
-  // Leve resposta ao ponteiro sem deixar o fundo agitado
-  let ptr_proj = dot(ponteiro, seam_dir) * 0.075;
-
-  // Curva orgânica MUITO sutil (uma única ondulação ampla, sem ruído turbulento/topográfico)
-  let u_along = dot(p, seam_tan);
-  let arco = sin(u_along * 2.15 + ciclo * 0.5 + seed_vec.x * 0.4) * 0.045
-           + cos(u_along * 1.1 - ciclo * 0.35) * 0.024;
-
-  // Posição da divisa: ~2/3 da área fica em verde-petróleo escuro e ~1/3 em lima vibrante
-  let offset_base = 0.23 * w0 + 0.17 * w1 + 0.29 * w2 + 0.19 * w3;
-  let d_seam = dot(p, seam_dir) - (offset_base + deriva + arco + ptr_proj + nudge_total + drag_v * 0.08);
-
-  // Faixa estreita de mistura entre verde-petróleo e lima (nítida, editorial, nada borrada)
-  let largura_faixa = 0.085 + 0.025 * w1;
-  let mask_lima = smoothstep(-largura_faixa, largura_faixa, d_seam);
-
-  // Pequeno recorte amarelo solar que abre nos momentos de revelação (w1) e clímax (w3)
-  let ang_y = ang + 0.78;
-  let y_dir = vec2f(sin(ang_y), cos(ang_y));
-  let y_offset = 0.42 * w0 + 0.26 * w1 + 0.48 * w2 + 0.29 * w3;
-  let d_yellow = dot(p, y_dir) - (y_offset + deriva_b - nudge_total * 0.55);
-  let forca_amarelo = (0.28 * w0 + 0.92 * w1 + 0.18 * w2 + 0.72 * w3) * mix(1.0, 0.55, comecando);
-  let mask_amarelo = smoothstep(-0.068, 0.068, d_yellow) * smoothstep(-0.18, 0.14, d_seam) * forca_amarelo;
-
-  // Paleta calibrada em espaço linear:
-  // Verde-petróleo profundo (#0F2528 -> #163439) calmo e nobre para segurar leitura
-  let petroleo_escuro = cor_prof_in * 0.36 + vec3f(0.0022, 0.0075, 0.0086);
-  let petroleo_medio = cor_prof_in * 0.72 + vec3f(0.0035, 0.0115, 0.0125);
-  let grad_petroleo = clamp(0.5 - p.y * 0.45 + p.x * 0.2, 0.0, 1.0);
-  let plano_petroleo = mix(petroleo_escuro, petroleo_medio, grad_petroleo);
-
-  // Plano lima Realiza (#80AB2C -> #9FC743) contido com profundidade rica
-  let lima_rico = cor_lima_in * (0.48 + 0.20 * intensidade);
-  let lima_vivo = cor_lima_in * (0.76 + 0.18 * intensidade);
-  let plano_lima = mix(lima_rico, lima_vivo, clamp(smoothstep(0.0, 0.42, d_seam), 0.0, 1.0));
-
-  // Recorte amarelo solar (#FFD633) limpo e aquecido
-  let plano_amarelo = cor_amarelo_in * (0.86 * intensidade);
-
-  // Composição das 3 camadas limpas
-  var col = mix(plano_petroleo, plano_lima, mask_lima);
-  col = mix(col, plano_amarelo, clamp(mask_amarelo, 0.0, 0.92));
-
-  // Sutil halo luminoso na própria divisa quando ela cede ao toque
-  let seam_dist = d_seam / 0.09;
-  let seam_edge = exp(-(seam_dist * seam_dist));
-  col = col + mix(cor_lima_in, cor_amarelo_in, 0.5) * (seam_edge * touch_sheen * 0.20);
-
-  // Vinheta suave nas bordas para profundidade editorial sem escurecer demais o lima
-  let vig = 1.0 - smoothstep(0.45, 1.25, length(p * vec2f(0.88, 0.92)));
-  col = col * (0.68 + 0.32 * vig);
-
-  // Conversão linear -> sRGB + grão fino de papel fosco (assinatura tátil discreta)
-  let col_srgb = pow(clamp(col, vec3f(0.00001), vec3f(1.0)), vec3f(0.45454545));
-  let pixel_coord = floor(uv * res);
-  let g_fine = hash21(pixel_coord + vec2f(seed_vec.x * 17.0, seed_vec.y * 23.0)) - 0.5;
-  let grain_strength = (0.028 + 0.018 * seam_edge) * grao;
-  let col_final = clamp(col_srgb + vec3f(g_fine * grain_strength), vec3f(0.0), vec3f(1.0));
-
-  return vec4f(col_final, 1.0);
+  return vec4f(final_srgb, 1.0);
 }
 `;

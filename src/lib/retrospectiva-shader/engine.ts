@@ -593,36 +593,33 @@ export async function montarMotorRetro(
 
   let driver: DriverBackend | null = null;
 
+  const canaisDoVidro = [4, 5, 8, 9, 10, 12, 13, 14, 16, 17, 18, 20, 21, 22];
+  const destino = new Float32Array(24);
+  const prepararVidro = (cena: RetroCenaConfig) => {
+    destino.set(cena.ancora, 4);
+    destino.set(cena.corLima.map(srgbParaLinear), 8);
+    destino.set(cena.corAmarelo.map(srgbParaLinear), 12);
+    destino.set(cena.corProfundidade.map(srgbParaLinear), 16);
+    destino.set([cena.rotacao, cena.graoPapel, cena.intensidadeLuz], 20);
+  };
+  prepararVidro(cenaAtual);
+  uniforms.set(destino);
+  let ultimoVidro = 0;
   const preencherUniforms = (tempoSegundos: number) => {
+    const dt = Math.max(0, tempoSegundos - ultimoVidro);
+    const mistura = tempoFixo !== null ? 1 : 1 - Math.exp(-5.2 * dt);
+    ultimoVidro = tempoSegundos;
+    for (const i of canaisDoVidro) uniforms[i] += (destino[i] - uniforms[i]) * mistura;
     const [seedX, seedY] = derivarSeedVec(cenaAtual.seedNumerica);
     uniforms[0] = larguraPx;
     uniforms[1] = alturaPx;
     uniforms[2] = ptrAtualX;
     uniforms[3] = ptrAtualY;
-
-    uniforms[4] = cenaAtual.ancora[0];
-    uniforms[5] = cenaAtual.ancora[1];
     uniforms[6] = seedX;
     uniforms[7] = seedY;
-
-    uniforms[8] = srgbParaLinear(cenaAtual.corLima[0]);
-    uniforms[9] = srgbParaLinear(cenaAtual.corLima[1]);
-    uniforms[10] = srgbParaLinear(cenaAtual.corLima[2]);
     uniforms[11] = tempoSegundos;
-
-    uniforms[12] = srgbParaLinear(cenaAtual.corAmarelo[0]);
-    uniforms[13] = srgbParaLinear(cenaAtual.corAmarelo[1]);
-    uniforms[14] = srgbParaLinear(cenaAtual.corAmarelo[2]);
     uniforms[15] = progressoCenaAtual;
-
-    uniforms[16] = srgbParaLinear(cenaAtual.corProfundidade[0]);
-    uniforms[17] = srgbParaLinear(cenaAtual.corProfundidade[1]);
-    uniforms[18] = srgbParaLinear(cenaAtual.corProfundidade[2]);
     uniforms[19] = cenaAtual.comecando ? 1 : 0;
-
-    uniforms[20] = cenaAtual.rotacao;
-    uniforms[21] = cenaAtual.graoPapel;
-    uniforms[22] = cenaAtual.intensidadeLuz;
     uniforms[23] = deslocamentoAtual;
 
     // 4 slots de ondas de choque interativas (x, y, idadeSeg, forca)
@@ -881,6 +878,7 @@ export async function montarMotorRetro(
   return {
     atualizarCena(novaCena) {
       cenaAtual = novaCena;
+      prepararVidro(novaCena);
       progressoCenaAlvo = novaCena.cenaIndex;
       if (tempoFixo !== null) {
         progressoCenaAtual = novaCena.cenaIndex;

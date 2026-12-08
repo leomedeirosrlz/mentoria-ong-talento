@@ -80,57 +80,31 @@ function lerSinaisNavegador(): {
   };
 }
 
-function PosterAlgodaoSvg({
-  cena,
-}: {
-  cena: RetroCenaConfig;
-}): ReactElement {
-  const uid = useId().replace(/:/g, "");
-  const gradSplitId = `retro-split-${uid}`;
-  const gradYellowId = `retro-yellow-${uid}`;
-  const patternGraoId = `retro-grao-${uid}`;
-
-  const corLima = rgbCss(cena.corLima);
-  const corAmarelo = rgbCss(cena.corAmarelo);
-  const mostrarRecorte = cena.cenaIndex === 1 || cena.cenaIndex === 3;
-
+function PosterVidro({ cena }: { cena: RetroCenaConfig }): ReactElement {
+  const id = useId().replace(/:/g, "");
+  const fundo = rgbCss(cena.corProfundidade);
+  const banho = rgbCss(cena.corLima);
+  const reflexo = rgbCss(cena.corAmarelo);
+  const inclinacao = Math.max(-32, Math.min(32, cena.rotacao * 40));
+  const centro = cena.ancora[0] * 220 + 260;
+  const trilho = `M-170 -50 Q${centro} 440 970 -65 M-160 1110 Q${centro + 150} 501 960 1125`;
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 800 1200"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-0 h-full w-full select-none"
-    >
+    <svg aria-hidden="true" viewBox="0 0 800 1000" preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 h-full w-full select-none">
       <defs>
-        {/* Dois terços verde-petróleo calmo + faixa estreita de mistura + um terço lima */}
-        <linearGradient id={gradSplitId} x1="12%" y1="0%" x2="88%" y2="100%">
-          <stop offset="0%" stopColor="#0E2326" />
-          <stop offset="60%" stopColor="#16353A" />
-          <stop offset="72%" stopColor={corLima} stopOpacity={cena.comecando ? "0.78" : "0.9"} />
-          <stop offset="100%" stopColor="#7EA52D" />
-        </linearGradient>
-
-        <linearGradient id={gradYellowId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={corAmarelo} stopOpacity="0" />
-          <stop offset="62%" stopColor={corAmarelo} stopOpacity="0" />
-          <stop offset="82%" stopColor={corAmarelo} stopOpacity={mostrarRecorte ? "0.72" : "0.24"} />
-          <stop offset="100%" stopColor={corAmarelo} stopOpacity={mostrarRecorte ? "0.9" : "0.32"} />
-        </linearGradient>
-
-        <pattern
-          id={patternGraoId}
-          width="10"
-          height="10"
-          patternUnits="userSpaceOnUse"
-        >
-          <circle cx="2" cy="3" r="0.55" fill="#F5F3EA" fillOpacity="0.025" />
-          <circle cx="7" cy="7" r="0.5" fill="#081214" fillOpacity="0.05" />
-        </pattern>
+        <filter id={id + "-difusa"} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="35" />
+        </filter>
+        <filter id={id + "-luz"} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="11" />
+        </filter>
       </defs>
-
-      <rect width="800" height="1200" fill={`url(#${gradSplitId})`} />
-      <rect width="800" height="1200" fill={`url(#${gradYellowId})`} />
-      <rect width="800" height="1200" fill={`url(#${patternGraoId})`} />
+      <rect width="800" height="1000" fill={fundo} />
+      <g fill="none" transform={`rotate(${inclinacao} 400 500)`}>
+        <path d={trilho} stroke={banho} strokeWidth="108" opacity=".9" filter={`url(#${id}-difusa)`} />
+        <path d={trilho} stroke={banho} strokeWidth="20" transform="translate(0 28)" filter={`url(#${id}-luz)`} />
+        <path d={trilho} stroke={reflexo} strokeWidth="21" opacity=".87" filter={`url(#${id}-luz)`} />
+      </g>
     </svg>
   );
 }
@@ -276,6 +250,8 @@ export function RetroShaderCanvas({
       }
       instanciaLocal = inst;
       instanciaRef.current = inst;
+      inst.atualizarCena(cenaRef.current);
+      inst.definirAtivo(ativoRef.current);
       onInstanciaRef.current?.(inst);
     });
 
@@ -337,7 +313,7 @@ export function RetroShaderCanvas({
         chavePoster ? "T0" : (statusAtual?.nivel ?? decisao.nivel)
       }
     >
-      <PosterAlgodaoSvg cena={cena} />
+      <PosterVidro cena={cena} />
       {backend !== "poster" && (
         <canvas
           key={chaveBoot}
