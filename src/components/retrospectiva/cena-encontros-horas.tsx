@@ -1,127 +1,94 @@
 "use client";
 
-import { useMovimentoReduzido } from "./use-movimento-reduzido";
-
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useMemo, useState, type CSSProperties } from "react";
+import { Button } from "@/components/ui/button";
 import { ContadorFlip } from "./contador-flip";
 import type { RetroDemoDados } from "./fixtures-demo";
+import { useBatida } from "./use-batida";
+import styles from "./narrativa.module.css";
 
-const CURVA = [0.22, 0.75, 0.18, 1] as const;
+const ASSENTAR = [2450] as const;
+const MARCOS = [
+  { horas: 4, texto: "Já cabe uma tarde inteira.", cor: "#ffd5b8" },
+  { horas: 12, texto: "Meio dia de conversa.", cor: "#ffc19e" },
+  { horas: 24, texto: "Um dia inteirinho, em dupla.", cor: "#f7dd83" },
+  { horas: 48, texto: "Dois dias só de conversa.", cor: "#eadf95" },
+];
 
 export function CenaEncontrosHoras({
   dados,
   onRipple,
+  parado,
 }: {
   dados: RetroDemoDados;
   onRipple: (x: number, y: number, forca?: number) => void;
+  parado: boolean;
 }) {
-  const reduzido = useMovimentoReduzido();
-  const [temTotal, setTemTotal] = useState(false);
-  const [horas, setHoras] = useState(false);
-  const [revisitando, setRevisitando] = useState(false);
-  const [travado, setTravado] = useState(false);
-  useEffect(() => {
-    if (revisitando || reduzido) return;
-    const somar = window.setTimeout(() => setTemTotal(true), 540);
-    const virar = window.setTimeout(() => setHoras(true), 2440);
-    return () => {
-      window.clearTimeout(somar);
-      window.clearTimeout(virar);
-    };
-  }, [revisitando, reduzido]);
-  const mostrarHoras = horas || (reduzido && !revisitando);
-  const mostrarTotal = temTotal || reduzido;
-  const total = String(dados.encontrosRealizados);
-  const completar = () => {
-    setTemTotal(true);
-    setHoras(true);
-    onRipple(0.52, 0.5);
-  };
-
+  const total = dados.horasEmDupla;
+  const marcos = useMemo(
+    () =>
+      MARCOS.filter((m) => m.horas < total)
+        .slice(-3)
+        .map((m) => m.horas),
+    [total],
+  );
+  const [fase, revelar] = useBatida(ASSENTAR, parado);
+  const [atingido, setAtingido] = useState(0);
+  const final = parado || atingido === total;
+  const marco = MARCOS.find((m) => m.horas === atingido);
+  const cor = final ? "#e4f5ac" : (marco?.cor ?? "#ffddcb");
   return (
     <section
       aria-label="Encontros e horas em dupla"
-      className="relative grid h-full place-items-center px-7 text-center"
+      className={styles.centro}
+      style={{ "--cor-placa": cor } as CSSProperties}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {mostrarHoras ? (
-          <motion.div
-            key="horas"
-            className="flex flex-col items-center"
-            initial={{ opacity: 0, y: reduzido ? 0 : 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduzido ? 0 : 0.26, ease: CURVA }}
+      {fase === 0 ? (
+        <Button
+          variant={null}
+          size={null}
+          type="button"
+          onClick={revelar}
+          data-no-story-tap="true"
+          className={styles.respiro}
+        >
+          <strong className={styles.numero}>{dados.encontrosRealizados}</strong>
+          <em>encontros.</em>
+        </Button>
+      ) : (
+        <div className={styles.coluna}>
+          <p className={styles.legenda}>
+            {dados.encontrosRealizados} encontros somaram
+          </p>
+          <ContadorFlip
+            valor={total}
+            casas={Math.max(2, String(total).length)}
+            unidade={total === 1 ? "hora em dupla" : "horas em dupla"}
+            ativo
+            marcos={marcos}
+            duracaoMs={1350}
+            parado={parado}
+            onMarco={(n) => {
+              setAtingido(n);
+              onRipple(0.54, 0.7, 0.4);
+            }}
+            onConcluir={() => {
+              setAtingido(total);
+              onRipple(0.54, 0.7, 0.55);
+            }}
+          />
+          <p
+            key={atingido}
+            aria-live="polite"
+            className={styles.marco}
+            style={{ color: cor }}
           >
-            <p className="mb-[clamp(1.4rem,5dvh,3rem)] text-[clamp(1.15rem,4vw,1.8rem)] tracking-tight">
-              Sabe quanto tempo deu?
-            </p>
-            <ContadorFlip
-              valor={dados.horasEmDupla}
-              casas={Math.max(2, String(dados.horasEmDupla).length)}
-              unidade="horas em dupla"
-              duracaoMs={2200}
-              ativo
-              onConcluir={() => {
-                setTravado(true);
-                onRipple(0.5, 0.52);
-              }}
-            />
-            <motion.button
-              type="button"
-              data-no-story-tap="true"
-              aria-label="Rever o total de encontros"
-              initial={false}
-              animate={{ opacity: travado || reduzido ? 1 : 0 }}
-              onClick={() => {
-                setRevisitando(true);
-                setTemTotal(true);
-                setHoras(false);
-              }}
-              className="mt-5 min-h-11 font-mono text-xs tracking-wide"
-            >
-              {dados.encontrosRealizados} encontros · {dados.periodo}
-            </motion.button>
-          </motion.div>
-        ) : (
-          <motion.button
-            key="encontros"
-            type="button"
-            aria-label="Revelar horas em dupla"
-            data-no-story-tap="true"
-            onClick={completar}
-            exit={{ opacity: 0, y: reduzido ? 0 : -14 }}
-            transition={{ duration: reduzido ? 0 : 0.2 }}
-            className="flex flex-col items-center"
-          >
-            <span className="mb-4 text-[clamp(1.15rem,4vw,1.8rem)] tracking-tight">
-              E depois daquela conversa?
-            </span>
-            <span className="flex items-baseline text-[clamp(6rem,min(28vw,22dvh),12rem)] font-semibold leading-none tracking-[-.085em] tabular-nums">
-              <motion.span
-                layoutId="numero-do-encontro"
-                layout="position"
-                className="inline-block"
-              >
-                {mostrarTotal ? total[0] : "1"}
-              </motion.span>
-              {mostrarTotal && total.slice(1) && (
-                <motion.span
-                  initial={{ clipPath: "inset(0 100% 0 0)" }}
-                  animate={{ clipPath: "inset(0 0% 0 0)" }}
-                  transition={{ duration: reduzido ? 0 : 0.44, ease: CURVA }}
-                >
-                  {total.slice(1)}
-                </motion.span>
-              )}
-            </span>
-            <span className="mt-1 text-[clamp(2rem,6vw,3.2rem)] leading-none tracking-tight italic [font-family:Georgia,serif]">
-              {mostrarTotal ? "encontros" : "encontro"}
-            </span>
-          </motion.button>
-        )}
-      </AnimatePresence>
+            {final
+              ? "Esse tempo foi de vocês."
+              : (marco?.texto ?? "Hora por hora…")}
+          </p>
+        </div>
+      )}
     </section>
   );
 }

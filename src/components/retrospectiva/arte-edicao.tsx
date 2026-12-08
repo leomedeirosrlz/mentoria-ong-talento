@@ -4,6 +4,9 @@ import { criarCenaRetro, type RetroCenaId } from "@/lib/retrospectiva-shader/cen
 export const TINTAS = {
   abertura:          { papel: "#171521", sombra: "#8d73ef", luz: "#c1fa80", tinta: "#cbf59e", texto: "#fff9ee", angulo: -0.19, foco: 0.32, material: "capa" },
   primeira_conversa: { papel: "#24182c", sombra: "#ca669d", luz: "#ffb377", tinta: "#ffd3ad", texto: "#fff3e3", angulo: 0.22, foco: 0.64, material: "panorama" },
+  intervalo:         { papel: "#161e2b", sombra: "#456696", luz: "#afd1d1", tinta: "#c0e6de", texto: "#fff2df", angulo: 0.49, foco: 0.72, material: "capa" },
+  assuntos:          { papel: "#112327", sombra: "#428b9a", luz: "#aed9f5", tinta: "#b9e1f4", texto: "#f0f4e9", angulo: -0.34, foco: 0.65, material: "afinidade" },
+  perfil:            { papel: "#24172a", sombra: "#b15199", luz: "#ffc762", tinta: "#ffcf8a", texto: "#fff3dd", angulo: 0.08, foco: 0.45, material: "arte_final" },
   encontros_horas:   { papel: "#251720", sombra: "#e25c55", luz: "#ffcd66", tinta: "#ffbf83", texto: "#fff4e3", angulo: -0.48, foco: 0.27, material: "arte_final" },
   combinados:        { papel: "#21192b", sombra: "#9871e4", luz: "#f8a6ce", tinta: "#e5bbf7", texto: "#fff3ed", angulo: 0.62, foco: 0.62, material: "afinidade" },
   roda:              { papel: "#102523", sombra: "#3caa9b", luz: "#ccf18b", tinta: "#c5efa6", texto: "#f4f4de", angulo: -0.08, foco: 0.46, material: "panorama" },

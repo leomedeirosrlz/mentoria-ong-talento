@@ -1,0 +1,118 @@
+.centro {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: max(60px, 9dvh) 24px 6dvh;
+  text-align: center;
+}
+.coluna,
+.respiro {
+  display: flex;
+  max-width: min(100%, 720px);
+  flex-direction: column;
+  align-items: center;
+}
+.respiro {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: none;
+}
+.titulo,
+.respiro {
+  font-size: clamp(2.65rem, min(11.5vw, 9dvh), 5.6rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.06em;
+  text-wrap: balance;
+}
+.respiro em,
+.titulo em,
+.assinatura {
+  display: block;
+  color: var(--retro-tinta);
+  font:
+    italic 1.06em/1.04 Georgia,
+    serif;
+  letter-spacing: -0.055em;
+}
+.numero {
+  display: block;
+  font-size: clamp(5.6rem, min(28vw, 20dvh), 12rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1;
+}
+.legenda {
+  margin-bottom: clamp(14px, 3.6dvh, 36px);
+  font-size: clamp(1rem, 3.5vw, 1.45rem);
+}
+.marco {
+  min-height: 2.5em;
+  margin: clamp(18px, 4.5dvh, 40px) 0 0;
+  font:
+    italic clamp(1.5rem, 5vw, 2.45rem)/1.12 Georgia,
+    serif;
+}
+.entrar,
+.marco {
+  animation: revelar 0.72s cubic-bezier(0.2, 0.72, 0.18, 1) both;
+}
+@keyframes revelar {
+  from {
+    opacity: 0;
+    transform: translateY(11px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.lista {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 510px);
+  text-align: left;
+}
+.linha {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid #ffffff40;
+  padding: 8px 0;
+  animation: revelar 0.7s both;
+}
+.linha strong {
+  font-size: clamp(1.25rem, 5vw, 2.2rem);
+  letter-spacing: -0.04em;
+}
+.linha small {
+  white-space: nowrap;
+  font:
+    400 0.85rem/1.2 system-ui,
+    sans-serif;
+}
+.emblema {
+  width: clamp(58px, 13dvh, 112px);
+  height: auto;
+  margin-bottom: clamp(8px, 2dvh, 20px);
+  color: var(--retro-tinta);
+}
+.descricao {
+  max-width: 29em;
+  margin-top: clamp(1rem, 3dvh, 2rem);
+  font:
+    400 clamp(0.95rem, 2.8vw, 1.18rem)/1.5 system-ui,
+    sans-serif;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: reduce) {
+  .entrar,
+  .marco,
+  .linha {
+    animation: none;
+  }
+}

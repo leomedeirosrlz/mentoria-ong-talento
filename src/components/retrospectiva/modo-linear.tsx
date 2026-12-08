@@ -80,6 +80,7 @@ export function ModoLinear({
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#9FC743]">
               A primeira conversa
             </p>
+            {dados.inicioTurma && <p className="text-sm text-white/80">Início da turma em {new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(dados.inicioTurma + "T12:00:00Z"))}.</p>}
             <h1 className="font-sans text-2xl font-semibold tracking-tight text-[#FAF8F0]">
               {primeiro.dataCurta}
             </h1>
@@ -106,6 +107,13 @@ export function ModoLinear({
           </section>
         )}
 
+        {!dados.comecando && dados.conversas.assuntos.length > 0 && (
+          <section className="space-y-2 border-b border-white/10 pb-6">
+            <h2 className="text-xl">Os assuntos da dupla</h2>
+            <ul>{dados.conversas.assuntos.map((a) => <li key={a.id}>{a.tema} · {a.encontros} {a.encontros === 1 ? "encontro" : "encontros"}</li>)}</ul>
+            {dados.conversas.persona && <p><strong>{dados.conversas.persona.nome}.</strong> {dados.conversas.persona.frase}</p>}
+          </section>
+        )}
         {dados.combinados.length > 0 && (
           <section className="space-y-3 border-b border-white/10 pb-6">
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-[#9FC743]">

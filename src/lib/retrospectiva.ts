@@ -1,3 +1,4 @@
+import { aberturaDaTurma, conversasDaDupla, type ConversasRetro } from "./retrospectiva-conversas";
 import { DIFICULDADE_LABEL, PROXIMO_PASSO_LABEL } from "./ciclo";
 import {
   resumoAvaliacaoJovem,
@@ -67,6 +68,8 @@ export type RetroAplicacao = {
 export type FaseRetrospectiva = "zerada" | "inicial" | "parcial" | "completa";
 
 export type DadosRetrospectiva = {
+  inicioTurma?: string | null;
+  conversas?: ConversasRetro;
   fase: FaseRetrospectiva;
   desbloqueada: boolean;
   resumo: ResumoJornada;
@@ -204,7 +207,7 @@ export function dadosRetrospectiva(input: {
   passos: PassoGuia[];
   /** espelha a assinatura alargada de dadosResumoJornada (0190): o jovem
    *  alimenta com o cronograma da própria RPC, sem row completa */
-  eventos: Pick<CicloEvento, "tipo" | "data">[];
+  eventos: (Pick<CicloEvento, "tipo" | "data"> & { titulo?: string | null })[];
   /** closure stamp — encerramentos.created_at or encerrada_em */
   fim: string | null;
   hoje?: Date;
@@ -344,6 +347,8 @@ export function dadosRetrospectiva(input: {
   return {
     fase,
     desbloqueada: fase === "completa",
+    inicioTurma: aberturaDaTurma(input.eventos),
+    conversas: conversasDaDupla(encontros),
     resumo,
     encontros,
     combinados,
@@ -396,6 +401,7 @@ type JovemRetroInput = {
   mentoradoNome: string;
   /** cronograma da RPC (EventoJornada) — dá `passos` e `eventos` */
   cronograma: {
+    titulo?: string | null;
     numero: number | null;
     data: string | null;
     tipo: string;
@@ -490,6 +496,7 @@ export function dadosRetrospectivaJovem(
     eventos: input.cronograma.map((e) => ({
       tipo: e.tipo as Pick<CicloEvento, "tipo">["tipo"],
       data: e.data,
+      titulo: e.titulo,
     })),
     fim: input.dupla.encerrada_em,
     hoje: input.hoje,
@@ -518,5 +525,5 @@ export function dadosRetrospectivaJovem(
       : realizados === 1
         ? "inicial"
         : "parcial";
-  return { ...dados, fase, desbloqueada: input.desbloqueada };
+  return { ...dados, fase, desbloqueada: input.desbloqueada, conversas: conversasDaDupla(dados.encontros, input.avaliacoes) };
 }

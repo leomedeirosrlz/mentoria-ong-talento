@@ -1,7 +1,10 @@
+import { conversasDaDupla, type ConversasRetro } from "@/lib/retrospectiva-conversas";
+
 export type EstadoDemoRetro = "completo" | "comecando" | "poster";
 
 export interface EncontroRetroDemo {
   numero: number;
+  dataIso?: string;
   dataCurta: string; // ex: "12 de fevereiro"
   mesAno: string; // ex: "fev. 2026"
   tema: string;
@@ -29,6 +32,8 @@ export interface RetroDemoDados {
   nome: string;
   turma: string;
   periodo: string;
+  inicioTurma: string | null;
+  conversas: ConversasRetro;
   encontrosTotal: number;
   encontrosRealizados: number;
   horasEmDupla: number;
@@ -47,6 +52,7 @@ export interface RetroDemoDados {
 const ENCONTROS_BIA_2026: EncontroRetroDemo[] = [
   {
     numero: 1,
+    dataIso: "2026-02-12",
     dataCurta: "12 de fevereiro",
     mesAno: "fev. 2026",
     tema: "Primeiros planos e expectativas",
@@ -133,6 +139,15 @@ const ENCONTROS_BIA_2026: EncontroRetroDemo[] = [
   },
 ];
 
+// Marcações fictícias da jovem na mesma edição de demonstração que os temas do mentor.
+const AVALIACOES_BIA = [
+  { numero: 1, temas: ["pdm"] }, { numero: 3, temas: ["pdm"] },
+  { numero: 4, temas: ["carreira"] }, { numero: 5, temas: ["carreira"] },
+  { numero: 6, temas: ["estudos"] }, { numero: 7, temas: ["carreira"] },
+  { numero: 8, temas: ["estudos"] }, { numero: 10, temas: ["relacionamentos"] },
+  { numero: 12, temas: ["carreira"] }, { numero: 13, temas: ["pdm"] },
+];
+
 const COMBINADOS_BIA: CombinadoRetroDemo[] = [
   {
     id: "comb-curriculo",
@@ -189,6 +204,7 @@ export function obterDadosRetroDemo(
       : "bia-turma1-2026";
   const comecando = estado === "comecando";
 
+  const encontros = comecando ? ENCONTROS_BIA_2026.slice(0, 1) : ENCONTROS_BIA_2026;
   return {
     estado,
     comecando,
@@ -196,10 +212,12 @@ export function obterDadosRetroDemo(
     nome: "Bia",
     turma: "Turma 1 · 2026",
     periodo: comecando ? "fev. de 2026" : "fev. a nov. de 2026",
+    inicioTurma: "2026-02-02",
+    conversas: conversasDaDupla(encontros, AVALIACOES_BIA),
     encontrosTotal: 16,
     encontrosRealizados: comecando ? 1 : 14,
     horasEmDupla: comecando ? 1 : 38,
-    encontros: comecando ? [ENCONTROS_BIA_2026[0]] : ENCONTROS_BIA_2026,
+    encontros,
     combinados: comecando ? [] : COMBINADOS_BIA,
     roda: comecando
       ? null

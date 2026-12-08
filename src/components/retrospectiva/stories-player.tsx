@@ -29,6 +29,12 @@ import type { InstanciaRetroShader } from "@/lib/retrospectiva-shader/engine";
 import { vidroDaEtapa, TINTAS, type EtapaRetroId } from "./arte-edicao";
 import { CARTAZ_INICIAL, type PreferenciasCartaz } from "./cartaz-impresso";
 import { CenaCardFinal } from "./cena-card-final";
+import {
+  CenaAssuntos,
+  CenaIntervalo,
+  CenaPerfil,
+  Preludio,
+} from "./cenas-conversas";
 import { CenaCombinados } from "./cena-combinados";
 import { CenaEncontrosHoras } from "./cena-encontros-horas";
 import { CenaEscolhaLembranca } from "./cena-escolha-lembranca";
@@ -46,6 +52,9 @@ const ALVO_PROPRIO =
 const NOMES: Record<EtapaRetroId, string> = {
   abertura: "Abertura",
   primeira_conversa: "A primeira conversa",
+  intervalo: "Uma conversa puxou a outra",
+  assuntos: "Os assuntos da dupla",
+  perfil: "O perfil da dupla",
   encontros_horas: "Encontros e horas",
   combinados: "Os combinados",
   roda: "Roda da Vida",
@@ -151,8 +160,11 @@ export function StoriesPlayer({
     const roteiro: EtapaRetroId[] = [
       "abertura",
       "primeira_conversa",
+      "intervalo",
       "encontros_horas",
     ];
+    if (dados.conversas.assuntos.length) roteiro.push("assuntos");
+    if (dados.conversas.persona) roteiro.push("perfil");
     if (dados.combinados.length) roteiro.push("combinados");
     if (dados.roda?.areas.length) roteiro.push("roda");
     if (dados.encontros.length > 1) roteiro.push("escolha");
@@ -539,51 +551,86 @@ export function StoriesPlayer({
                 )}
                 {etapa === "primeira_conversa" && (
                   <CenaPrimeiraConversa
+                    parado={parado}
                     dados={dados}
                     onAvancar={avancar}
                     onRipple={toque}
                   />
                 )}
+                {etapa === "intervalo" && <CenaIntervalo parado={parado} />}
+                {etapa === "assuntos" && (
+                  <CenaAssuntos conversas={dados.conversas} parado={parado} />
+                )}
+                {etapa === "perfil" && dados.conversas.persona && (
+                  <CenaPerfil
+                    persona={dados.conversas.persona}
+                    parado={parado}
+                  />
+                )}
                 {etapa === "encontros_horas" && (
-                  <CenaEncontrosHoras dados={dados} onRipple={toque} />
+                  <CenaEncontrosHoras
+                    parado={parado}
+                    dados={dados}
+                    onRipple={toque}
+                  />
                 )}
                 {etapa === "combinados" && (
-                  <CenaCombinados
-                    dados={dados}
-                    guardadosPrivados={guardados}
-                    onRipple={toque}
-                    onToggleGuardarPrivado={(id) =>
-                      setGuardados((prev) =>
-                        prev.includes(id)
-                          ? prev.filter((item) => item !== id)
-                          : [...prev, id],
-                      )
-                    }
-                  />
+                  <Preludio
+                    frase="Lembra do que ficou combinado?"
+                    parado={parado}
+                  >
+                    <CenaCombinados
+                      dados={dados}
+                      guardadosPrivados={guardados}
+                      onRipple={toque}
+                      onToggleGuardarPrivado={(id) =>
+                        setGuardados((prev) =>
+                          prev.includes(id)
+                            ? prev.filter((item) => item !== id)
+                            : [...prev, id],
+                        )
+                      }
+                    />
+                  </Preludio>
                 )}
                 {etapa === "roda" && (
-                  <CenaRodaVida dados={dados} onRipple={toque} />
+                  <Preludio
+                    frase="E se desse para voltar ao começo?"
+                    parado={parado}
+                  >
+                    <CenaRodaVida dados={dados} onRipple={toque} />
+                  </Preludio>
                 )}
                 {etapa === "escolha" && (
-                  <CenaEscolhaLembranca
-                    dados={dados}
-                    lembrancaEscolhida={lembranca}
-                    onEscolher={setLembranca}
-                    onAvancarParaCard={avancar}
-                    onRipple={toque}
-                  />
+                  <Preludio
+                    frase="Uma dessas conversas vai com você."
+                    parado={parado}
+                  >
+                    <CenaEscolhaLembranca
+                      dados={dados}
+                      lembrancaEscolhida={lembranca}
+                      onEscolher={setLembranca}
+                      onAvancarParaCard={avancar}
+                      onRipple={toque}
+                    />
+                  </Preludio>
                 )}
                 {etapa === "card" && (
-                  <CenaCardFinal
-                    dados={dados}
-                    preferencias={preferencias}
-                    onAjustar={(parcial) =>
-                      setPreferencias((antes) => ({ ...antes, ...parcial }))
-                    }
-                    lembrancaEscolhida={lembranca}
-                    onMudarLembranca={setLembranca}
-                    onRipple={toque}
-                  />
+                  <Preludio
+                    frase="Qual parte dessa história você levaria?"
+                    parado={parado}
+                  >
+                    <CenaCardFinal
+                      dados={dados}
+                      preferencias={preferencias}
+                      onAjustar={(parcial) =>
+                        setPreferencias((antes) => ({ ...antes, ...parcial }))
+                      }
+                      lembrancaEscolhida={lembranca}
+                      onMudarLembranca={setLembranca}
+                      onRipple={toque}
+                    />
+                  </Preludio>
                 )}
               </Pagina>
             </AnimatePresence>

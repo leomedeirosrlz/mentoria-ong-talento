@@ -9,6 +9,9 @@ interface ContadorFlipProps {
   valor: number;
   /** Número fixo de casas decimais reservado desde o início (ex: 2 para 38) */
   casas?: number;
+  marcos?: readonly number[];
+  onMarco?: (valor: number) => void;
+  parado?: boolean;
   /** Rótulo fixo ao lado ou abaixo (ex: "horas em dupla") */
   unidade?: string;
   /** Duração aproximada do suspense em ms (padrão ~2200ms) */
@@ -43,6 +46,20 @@ export function gerarSequenciaSuspense(alvo: number, duracaoMs: number) {
   });
 }
 
+/** Pausa dentro da sequência, mantendo o último número nas placas entre os marcos. */
+export function sequenciaComMarcos(total: number, marcos: readonly number[], duracaoTrecho: number) {
+  const passos = [];
+  let anterior = 0;
+  let inicio = 0;
+  for (const fim of [...marcos, total]) {
+    const trecho = gerarSequenciaSuspense(fim - anterior, duracaoTrecho);
+    for (const passo of trecho) passos.push({ valor: anterior + passo.valor, instante: inicio + passo.instante });
+    anterior = fim;
+    inicio = passos[passos.length - 1].instante + 2200;
+  }
+  return passos;
+}
+
 function PlacaDigito({
   digito,
   anterior,
@@ -68,7 +85,7 @@ function PlacaDigito({
         <div
           className={cn(
             "flex h-[200%] w-full items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums transition-colors duration-300",
-            travado ? "text-[#ffe6b5]" : "text-[#FAF7EA]",
+            travado ? "text-[var(--cor-placa,#ffe6b5)]" : "text-[var(--cor-placa,#faf7ea)]",
           )}
         >
           {digito}
@@ -175,6 +192,9 @@ function PlacaDigito({
 export function ContadorFlip({
   valor,
   casas = 2,
+  marcos,
+  onMarco,
+  parado = false,
   unidade,
   duracaoMs = 2200,
   ativo = true,
@@ -183,8 +203,8 @@ export function ContadorFlip({
   className,
 }: ContadorFlipProps) {
   const sequencia = useMemo(
-    () => gerarSequenciaSuspense(valor, duracaoMs),
-    [valor, duracaoMs],
+    () => marcos ? sequenciaComMarcos(valor, marcos, duracaoMs) : gerarSequenciaSuspense(valor, duracaoMs),
+    [valor, marcos, duracaoMs],
   );
 
   const [estado, setEstado] = useState<{
@@ -204,10 +224,12 @@ export function ContadorFlip({
   const timersRef = useRef<number[]>([]);
   const concluidoRef = useRef(false);
   const onConcluirRef = useRef(onConcluir);
+  const onMarcoRef = useRef(onMarco);
 
   useEffect(() => {
     onConcluirRef.current = onConcluir;
-  }, [onConcluir]);
+    onMarcoRef.current = onMarco;
+  }, [onConcluir, onMarco]);
 
   const limparTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -240,7 +262,7 @@ export function ContadorFlip({
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reduzido) {
+    if (reduzido || parado) {
       concluidoRef.current = true;
       queueMicrotask(() => {
         setEstado({
@@ -271,6 +293,7 @@ export function ContadorFlip({
           concluido: ehUltimo,
           duracaoStepMs: Math.min(360, Math.max(95, intervalo * 0.92)),
         }));
+        if (marcos?.includes(passo.valor)) onMarcoRef.current?.(passo.valor);
         if (ehUltimo && !concluidoRef.current) {
           concluidoRef.current = true;
           onConcluirRef.current?.();
@@ -280,7 +303,7 @@ export function ContadorFlip({
     });
 
     return () => limparTimers();
-  }, [ativo, sequencia, valor, limparTimers]);
+  }, [ativo, sequencia, valor, limparTimers, marcos, parado]);
 
   const strAtual = String(estado.atual).padStart(casas, "0");
   const strAnterior = String(estado.anterior).padStart(casas, "0");
@@ -294,6 +317,7 @@ export function ContadorFlip({
       role="button"
       tabIndex={0}
       data-no-story-tap="true"
+      data-valor={estado.atual}
       aria-label={`${valor} ${unidade ?? ""}. Toque para mostrar imediatamente.`}
       onClick={concluirAgora}
       onKeyDown={(e) => {

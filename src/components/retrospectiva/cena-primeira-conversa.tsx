@@ -1,152 +1,169 @@
 "use client";
 
-import { useMovimentoReduzido } from "./use-movimento-reduzido";
-
+import { AnimatePresence, motion } from "motion/react";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import { CirculoCaneta } from "./circulo-caneta";
 import type { RetroDemoDados } from "./fixtures-demo";
+import { useBatida } from "./use-batida";
 
-interface Props {
+const DIA = 86_400_000;
+const formato = new Intl.DateTimeFormat("pt-BR", {
+  month: "long",
+  timeZone: "UTC",
+});
+const formatoAno = new Intl.DateTimeFormat("pt-BR", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const PAUSAS = [2300, 1800, 1200] as const;
+const SEM_TURMA = [1450] as const;
+
+function diaCivil(iso?: string | null) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso.slice(0, 10))) return null;
+  const dia = new Date(iso.slice(0, 10) + "T12:00:00Z");
+  return Number.isFinite(dia.getTime()) ? dia : null;
+}
+
+function Folhinha({
+  atual,
+  fim,
+  virar,
+}: {
+  atual: Date;
+  fim: Date;
+  virar: boolean;
+}) {
+  const dias = useMemo(() => {
+    const total = Math.round((fim.getTime() - atual.getTime()) / DIA);
+    const passos = Math.min(8, Math.max(0, total));
+    return Array.from({ length: passos + 1 }, (_, i) =>
+      new Date(
+        atual.getTime() + Math.round((i * total) / (passos || 1)) * DIA,
+      ).getUTCDate(),
+    );
+  }, [atual, fim]);
+  return (
+    <span aria-hidden className="block h-[1.07em] overflow-hidden">
+      <motion.span
+        className="flex flex-col"
+        initial={false}
+        animate={{ y: virar ? `-${(dias.length - 1) * 1.07}em` : 0 }}
+        transition={{ duration: 1.45, ease: [0.48, 0, 0.18, 1] }}
+      >
+        {dias.map((n, i) => (
+          <span key={i} className="block h-[1.07em] leading-[1.07]">
+            {String(n).padStart(2, "0")}
+          </span>
+        ))}
+      </motion.span>
+    </span>
+  );
+}
+
+export function CenaPrimeiraConversa({
+  dados,
+  onAvancar,
+  onRipple,
+  parado,
+}: {
   dados: RetroDemoDados;
   onAvancar: () => void;
   onRipple: (x: number, y: number, forca?: number) => void;
-}
-
-const CURVA = [0.25, 0.82, 0.22, 1] as const;
-
-export function CenaPrimeiraConversa({ dados, onAvancar, onRipple }: Props) {
-  const encontro = dados.encontros[0];
-  const partes = encontro?.dataCurta.match(/^(\d{1,2}) de (.+)$/i);
-  const reduzido = useMovimentoReduzido();
-  const [revelado, setRevelado] = useState(false);
-  const [anotado, setAnotado] = useState(false);
-  const mostrarData = dados.comecando || revelado || reduzido;
-  const mostrarTema = anotado || (!dados.comecando && reduzido);
-  const numero = encontro?.numero ?? 1;
-  const centro = dados.comecando
-    ? numero
-    : (partes?.[1] ?? encontro?.dataCurta ?? numero);
-  const legenda = dados.comecando ? encontro?.dataCurta : partes?.[2];
-
-  useEffect(() => {
-    if (dados.comecando || reduzido) return;
-    const dia = window.setTimeout(() => setRevelado(true), 440);
-    const tema = window.setTimeout(() => setAnotado(true), 1350);
-    return () => {
-      window.clearTimeout(dia);
-      window.clearTimeout(tema);
-    };
-  }, [dados.comecando, reduzido]);
-
-  const marcar = () => {
-    if (mostrarTema) {
-      onAvancar();
-      return;
-    }
-    setRevelado(true);
-    setAnotado(true);
-    onRipple(0.48, 0.5);
-  };
-
+  parado: boolean;
+}) {
+  const primeiro = dados.encontros[0];
+  const inicio = useMemo(
+    () => diaCivil(dados.inicioTurma),
+    [dados.inicioTurma],
+  );
+  const fim = useMemo(() => diaCivil(primeiro?.dataIso), [primeiro?.dataIso]);
+  const calendario = Boolean(inicio && fim && inicio < fim);
+  const [batida, revelar] = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
+  const saiu = !calendario || batida > 0;
+  const chegou = !calendario || batida > 1;
+  const tema = batida === (calendario ? PAUSAS.length : SEM_TURMA.length);
+  const data = saiu ? fim : inicio;
+  const mes =
+    inicio && fim && inicio.getUTCFullYear() !== fim.getUTCFullYear()
+      ? formatoAno
+      : formato;
+  const titulo = !saiu
+    ? "Foi aqui que a turma começou."
+    : chegou
+      ? "A primeira conversa de vocês."
+      : "Até que vocês se encontraram.";
   return (
     <section
-      aria-label={
-        dados.comecando
-          ? "Meu primeiro encontro no Realiza"
-          : "A primeira conversa"
-      }
-      className="relative flex h-full w-full flex-col items-center justify-center px-7 text-center"
+      className="relative grid h-full place-items-center px-7 text-center"
+      aria-label="A primeira conversa"
     >
-      <p className="mb-[clamp(1rem,4dvh,2.7rem)] text-[clamp(1.08rem,3.4vw,1.7rem)] font-medium tracking-tight">
-        {dados.comecando
-          ? "Meu primeiro encontro no Realiza"
-          : "Lembra do primeiro encontro?"}
-      </p>
-      <Button
-        variant={null}
-        size={null}
-        type="button"
-        onClick={marcar}
-        data-no-story-tap="true"
-        aria-keyshortcuts="ArrowLeft ArrowRight"
-        aria-label={
-          mostrarTema
-            ? "Continuar a retrospectiva"
-            : dados.comecando
-              ? "Circular meu primeiro encontro"
-              : "Revelar a primeira conversa"
-        }
-        className="relative flex min-w-40 flex-col items-center whitespace-normal rounded-sm border-0 text-current"
-      >
-        <motion.span
-          initial={false}
-          animate={{
-            opacity: mostrarData ? 1 : 0,
-            y: mostrarData || reduzido ? 0 : 10,
+      <div className="flex w-full max-w-xl flex-col items-center">
+        <p
+          key={titulo}
+          className="mb-[clamp(1.3rem,4dvh,3rem)] animate-enter text-[clamp(1rem,3.8vw,1.6rem)]"
+        >
+          {titulo}
+        </p>
+        <Button
+          variant={null}
+          size={null}
+          type="button"
+          data-no-story-tap="true"
+          aria-label={
+            tema ? "Continuar a retrospectiva" : "Revelar a primeira conversa"
+          }
+          onClick={() => {
+            if (tema) onAvancar();
+            else {
+              revelar();
+              onRipple(0.5, 0.52);
+            }
           }}
-          transition={{ duration: reduzido ? 0 : 0.48, ease: CURVA }}
-          className="relative inline-block px-5 font-sans text-[clamp(4.9rem,min(26vw,18dvh),10rem)] font-semibold leading-[.97] tracking-[-.075em] tabular-nums"
+          className="relative flex flex-col items-center text-current"
         >
-          {centro}
-          <CirculoCaneta
-            visivel={Boolean(dados.comecando ? mostrarTema : mostrarData)}
-            cor="var(--retro-tinta)"
-            espessura={2.6}
-            duracao={0.8}
-            className="absolute -inset-x-[15%] -inset-y-[12%] h-[126%] w-[130%] -rotate-6"
-          />
-        </motion.span>
-        {legenda && (!dados.comecando || mostrarTema) && (
-          <motion.span
-            layoutId={dados.comecando ? undefined : "mes-da-lembranca"}
-            transition={{ duration: reduzido ? 0 : 0.5, ease: CURVA }}
-            className="relative mt-4 text-[clamp(2.1rem,7vw,4rem)] leading-none tracking-[-.05em] italic [font-family:Georgia,serif]"
-          >
-            {legenda}
-          </motion.span>
-        )}
-      </Button>
-      <div className="relative mt-[clamp(1.4rem,5dvh,3.3rem)] min-h-[4.5rem] max-w-[21rem]">
-        {dados.comecando && !mostrarTema ? (
-          <p className="text-sm">Toque no {numero} para circular.</p>
-        ) : (
-          <motion.div
-            initial={false}
-            animate={{
-              opacity: mostrarTema ? 1 : 0,
-              y: mostrarTema || reduzido ? 0 : 9,
-            }}
-            transition={{ duration: reduzido ? 0 : 0.4, ease: CURVA }}
-          >
-            {!dados.comecando && (
-              <p className="font-mono text-[.66rem] font-medium tracking-[.13em] uppercase">
-                Encontro{" "}
-                <motion.span
-                  layoutId="numero-do-encontro"
-                  className="inline-block"
-                >
-                  {numero}
-                </motion.span>
-              </p>
+          <span className="relative inline-block px-6 text-[clamp(6rem,min(29vw,19dvh),12rem)] leading-none font-semibold tracking-[-.075em] tabular-nums">
+            {inicio && fim && calendario && !parado && batida < 2 ? (
+              <Folhinha atual={inicio} fim={fim} virar={saiu} />
+            ) : (
+              <span aria-hidden className="block leading-[1.07]">
+                {data
+                  ? String(data.getUTCDate()).padStart(2, "0")
+                  : primeiro?.dataCurta?.split(" de ")[0] || primeiro?.numero}
+              </span>
             )}
-            {encontro?.tema && (
-              <h2 className="mt-2 text-[clamp(1.05rem,3.7vw,1.6rem)] leading-tight font-medium text-balance">
-                {encontro.tema}
-              </h2>
+            <CirculoCaneta
+              visivel={chegou}
+              cor="var(--retro-tinta)"
+              duracao={parado ? 0 : 0.95}
+              espessura={2}
+              className="pointer-events-none absolute -inset-x-[9%] -inset-y-[5%] h-[116%] w-[118%] -rotate-6"
+            />
+          </span>
+          <span className="mt-3 block text-[clamp(2.3rem,8vw,4.7rem)] leading-none tracking-[-.06em] italic [font-family:Georgia,serif]">
+            {data ? mes.format(data) : primeiro?.dataCurta?.split(" de ")[1]}
+          </span>
+        </Button>
+        <p className="sr-only" aria-live="polite">
+          {!saiu && inicio
+            ? `Início da turma, ${inicio.getUTCDate()} de ${mes.format(inicio)}`
+            : primeiro?.dataCurta}
+        </p>
+        <div className="mt-[clamp(1.6rem,5dvh,3.2rem)] min-h-[4.7rem] max-w-sm">
+          <AnimatePresence>
+            {tema && primeiro?.tema && (
+              <motion.h2
+                initial={{ opacity: 0, y: parado ? 0 : 9 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: parado ? 0 : 0.65 }}
+                className="text-[clamp(1.1rem,4vw,1.7rem)] leading-tight font-medium text-balance"
+              >
+                {primeiro.tema}
+              </motion.h2>
             )}
-          </motion.div>
-        )}
-        <motion.p
-          aria-hidden="true"
-          initial={false}
-          animate={{ opacity: mostrarTema ? 0.8 : 0 }}
-          transition={{ duration: reduzido ? 0 : 0.3, delay: reduzido ? 0 : 0.16 }}
-          className="pointer-events-none absolute top-full left-1/2 mt-2 flex min-h-11 w-max max-w-[85vw] -translate-x-1/2 items-center justify-center gap-2 text-xs [@media(max-height:420px)]:hidden"
-        >
-          <span>↑</span> Deslize para cima ou toque à direita
-        </motion.p>
+          </AnimatePresence>
+        </div>
       </div>
     </section>
   );
