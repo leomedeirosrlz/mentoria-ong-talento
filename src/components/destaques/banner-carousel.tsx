@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -42,6 +43,7 @@ function PilulaProgresso({
   ativo,
   titulo,
   compacta,
+  substantivo,
   onSelect,
 }: {
   index: number;
@@ -50,6 +52,7 @@ function PilulaProgresso({
   ativo: boolean;
   titulo: string;
   compacta: boolean;
+  substantivo: string;
   onSelect: () => void;
 }) {
   const step = 1 / Math.max(1, total - 1);
@@ -62,7 +65,8 @@ function PilulaProgresso({
         ? [1 - step, 1]
         : [Math.max(0, center - step), center, Math.min(1, center + step)];
   // Descanso visual zero nas pílulas inativas (sem ponto residual à esquerda)
-  const outputRange = index === 0 ? [1, 0] : index === total - 1 ? [0, 1] : [0, 1, 0];
+  const outputRange =
+    index === 0 ? [1, 0] : index === total - 1 ? [0, 1] : [0, 1, 0];
 
   const scaleX = useTransform(scrollXProgress, inputRange, outputRange);
 
@@ -71,7 +75,7 @@ function PilulaProgresso({
       type="button"
       variant="ghost"
       onClick={onSelect}
-      aria-label={`Ir para destaque ${index + 1} de ${total}: ${titulo}`}
+      aria-label={`Ir para ${substantivo} ${index + 1} de ${total}: ${titulo}`}
       aria-current={ativo ? "true" : undefined}
       className={cn(
         "flex h-11 min-h-11 min-w-8 items-center justify-center rounded-full p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
@@ -96,17 +100,45 @@ function tituloDoItem(item: DestaqueItem): string {
   return item.kind === "campanha_slot" ? item.tituloAcessivel : item.titulo;
 }
 
-function BannerCarouselMulti({
-  slides,
-  campanha,
-  superficie,
-  onAcaoCard,
+type DesenharSlide<T> = (
+  item: T,
+  ativo: boolean,
+  selecionar: () => void
+) => ReactNode;
+
+function ConteudoDoSlide<T>({
+  item,
+  ativo,
+  selecionar,
+  desenhar,
 }: {
-  slides: DestaqueItem[];
-  campanha?: ReactNode;
-  superficie: SuperficieDestaques;
-  onAcaoCard?: (acaoId: DestaqueAcaoId, item: DestaqueCardItem) => void;
+  item: T;
+  ativo: boolean;
+  selecionar: () => void;
+  desenhar: DesenharSlide<T>;
 }) {
+  return desenhar(item, ativo, selecionar);
+}
+
+/** Mesma navegação por rolagem, arraste, foco e teclado dos destaques da home. */
+export function CarrosselDeSlides<T extends { id: string }>({
+  slides,
+  tituloDoItem,
+  renderSlide,
+  superficie = "equipe",
+  cartazes = false,
+  indiceInicial = 0,
+  onAtivo,
+}: {
+  slides: readonly T[];
+  tituloDoItem: (item: T) => string;
+  renderSlide: DesenharSlide<T>;
+  superficie?: SuperficieDestaques;
+  cartazes?: boolean;
+  indiceInicial?: number;
+  onAtivo?: (indice: number) => void;
+}) {
+  const substantivo = cartazes ? "cartaz" : "destaque";
   const scrollportId = useId();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const ulRef = useRef<HTMLUListElement | null>(null);
@@ -115,7 +147,35 @@ function BannerCarouselMulti({
 
   const { ref: fadeRef, maskStyle } = useFadeX<HTMLDivElement>();
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const escolhido = useRef(indiceInicial);
+  const rodaHorizontal = useRef(false);
+  const [activeIndex, setActiveIndex] = useState(indiceInicial);
+  const onAtivoRef = useRef(onAtivo);
+  useEffect(() => {
+    onAtivoRef.current = onAtivo;
+  }, [onAtivo]);
+  useEffect(() => {
+    onAtivoRef.current?.(activeIndex);
+  }, [activeIndex]);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    const primeiro = slideRefs.current[0];
+    if (!cartazes || !el || !primeiro) return;
+    const alinhar = () => {
+      const slide = slideRefs.current[escolhido.current];
+      if (slide)
+        el.scrollTo?.({
+          left: slide.offsetLeft - primeiro.offsetLeft,
+          behavior: "instant",
+        });
+    };
+    alinhar();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(alinhar);
+    observer.observe(el);
+    observer.observe(primeiro);
+    return () => observer.disconnect();
+  }, [cartazes]);
   const [isDragging, setIsDragging] = useState(false);
   const [liveTexto, setLiveTexto] = useState("");
 
@@ -127,6 +187,7 @@ function BannerCarouselMulti({
     capturado: boolean;
     pointerId: number;
     startX: number;
+    startY: number;
     startScrollLeft: number;
     maxDelta: number;
   }>({
@@ -134,6 +195,7 @@ function BannerCarouselMulti({
     capturado: false,
     pointerId: -1,
     startX: 0,
+    startY: 0,
     startScrollLeft: 0,
     maxDelta: 0,
   });
@@ -155,11 +217,11 @@ function BannerCarouselMulti({
       if (!slide) return;
       liveTimerRef.current = setTimeout(() => {
         setLiveTexto(
-          `Mostrando destaque ${idx + 1} de ${slides.length}: ${tituloDoItem(slide)}`
+          `Mostrando ${substantivo} ${idx + 1} de ${slides.length}: ${tituloDoItem(slide)}`
         );
       }, 250);
     },
-    [slides]
+    [slides, substantivo, tituloDoItem]
   );
 
   useEffect(() => {
@@ -170,7 +232,8 @@ function BannerCarouselMulti({
 
   useEffect(() => {
     const root = scrollRef.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
+    if (cartazes || !root || typeof IntersectionObserver === "undefined")
+      return;
     const observer = new IntersectionObserver(
       (entries) => {
         let melhorIdx = -1;
@@ -194,12 +257,12 @@ function BannerCarouselMulti({
       if (el) observer.observe(el);
     }
     return () => observer.disconnect();
-  }, [slides.length]);
+  }, [slides.length, cartazes]);
 
   // Fallback aprovado do FR-027 — modo "só nudge" 1x por sessão (sem autoplay)
   useEffect(() => {
     interactedRef.current = false;
-    if (typeof window === "undefined") return;
+    if (cartazes || typeof window === "undefined") return;
     const prefereReduzido =
       prefersReducedMotion ||
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -217,7 +280,8 @@ function BannerCarouselMulti({
     const timer = window.setTimeout(() => {
       if (interactedRef.current) return;
       if (document.visibilityState !== "visible") return;
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+        return;
       const ul = ulRef.current;
       if (!ul) return;
       try {
@@ -226,7 +290,11 @@ function BannerCarouselMulti({
         // storage indisponível: segue sem persistir
       }
       // motion v13 exige no máximo 2 keyframes por chamada spring
-      animIda = animate(ul, { x: -16 }, { type: "spring", duration: 0.28, bounce: 0 });
+      animIda = animate(
+        ul,
+        { x: -16 },
+        { type: "spring", duration: 0.28, bounce: 0 }
+      );
       animIda.then(() => {
         if (!interactedRef.current && ulRef.current) {
           animVolta = animate(
@@ -243,7 +311,7 @@ function BannerCarouselMulti({
       animIda?.stop();
       animVolta?.stop();
     };
-  }, [slides.length, prefersReducedMotion]);
+  }, [slides.length, prefersReducedMotion, cartazes]);
 
   const marcarInteracao = useCallback(() => {
     interactedRef.current = true;
@@ -255,7 +323,18 @@ function BannerCarouselMulti({
       marcarInteracao();
       const scrollEl = scrollRef.current;
       const slideEl = slideRefs.current[idx];
-      if (scrollEl && slideEl && typeof scrollEl.scrollBy === "function") {
+      escolhido.current = idx;
+      rodaHorizontal.current = false;
+      if (cartazes && scrollEl && slideEl && slideRefs.current[0]) {
+        scrollEl.scrollTo?.({
+          left: slideEl.offsetLeft - slideRefs.current[0].offsetLeft,
+          behavior: prefersReducedMotion ? "instant" : "smooth",
+        });
+      } else if (
+        scrollEl &&
+        slideEl &&
+        typeof scrollEl.scrollBy === "function"
+      ) {
         // Movimento programático sem behavior:"smooth" no JS para que o guard
         // global de prefers-reduced-motion em globals.css siga valendo.
         if (idx === 0) {
@@ -278,12 +357,18 @@ function BannerCarouselMulti({
       setActiveIndex(idx);
       if (manual) anunciarManual(idx);
     },
-    [anunciarManual, marcarInteracao, slides.length]
+    [
+      anunciarManual,
+      marcarInteracao,
+      slides.length,
+      cartazes,
+      prefersReducedMotion,
+    ]
   );
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     marcarInteracao();
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if ((!cartazes && e.pointerType !== "mouse") || e.button !== 0) return;
     const scrollEl = scrollRef.current;
     if (!scrollEl) return;
     dragStateRef.current = {
@@ -291,6 +376,7 @@ function BannerCarouselMulti({
       capturado: false,
       pointerId: e.pointerId,
       startX: e.clientX,
+      startY: e.clientY,
       startScrollLeft: scrollEl.scrollLeft,
       maxDelta: 0,
     };
@@ -303,6 +389,14 @@ function BannerCarouselMulti({
     if (!scrollEl) return;
 
     const deltaX = e.clientX - d.startX;
+    if (
+      cartazes &&
+      !d.capturado &&
+      Math.abs(e.clientY - d.startY) > Math.max(8, Math.abs(deltaX))
+    ) {
+      d.ativo = false;
+      return;
+    }
     d.maxDelta = Math.max(d.maxDelta, Math.abs(deltaX));
 
     if (!d.capturado && d.maxDelta > DRAG_ATIVAR_PX) {
@@ -336,6 +430,14 @@ function BannerCarouselMulti({
     if (d.maxDelta > DRAG_SUPRIMIR_CLIQUE_PX) {
       suppressClickRef.current = true;
     }
+    if (cartazes && d.capturado && scrollEl && slideRefs.current.length > 1) {
+      const [primeiro, segundo] = slideRefs.current;
+      if (primeiro && segundo) {
+        const passo = segundo.offsetLeft - primeiro.offsetLeft;
+        if (passo > 0)
+          irParaCard(Math.round(scrollEl.scrollLeft / passo), true);
+      }
+    }
     d.ativo = false;
     d.capturado = false;
     setIsDragging(false);
@@ -348,7 +450,7 @@ function BannerCarouselMulti({
     e.stopPropagation();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const alvo = e.target as HTMLElement | null;
     if (
       alvo instanceof HTMLInputElement ||
@@ -374,7 +476,7 @@ function BannerCarouselMulti({
     }
   };
 
-  const mostrarContador = slides.length >= 4;
+  const mostrarContador = !cartazes && slides.length >= 4;
   const slideLargura =
     superficie === "jovem"
       ? "w-[calc(100%-28px)] @xl:w-[calc(100%-44px)] @3xl:w-[calc(100%-56px)]"
@@ -384,7 +486,9 @@ function BannerCarouselMulti({
     <section
       role="region"
       aria-roledescription="carrossel"
-      aria-label="Destaques e avisos"
+      aria-label={cartazes ? "Modelos de cartaz" : "Destaques e avisos"}
+      data-cartazes={cartazes || undefined}
+      onKeyDown={cartazes ? onKeyDown : undefined}
       className="@container w-full min-w-0"
     >
       {/* Desvio consciente de fade-x.tsx:16-17: [scrollbar-width:none] oculta a
@@ -395,14 +499,38 @@ function BannerCarouselMulti({
         id={scrollportId}
         ref={setScrollNode}
         tabIndex={0}
-        aria-label="Lista de destaques. Use as setas esquerda e direita para navegar."
-        style={slides.length >= 4 ? maskStyle : undefined}
+        aria-label={
+          cartazes
+            ? "Cartazes. Use as setas esquerda e direita para escolher."
+            : "Lista de destaques. Use as setas esquerda e direita para navegar."
+        }
+        style={!cartazes && slides.length >= 4 ? maskStyle : undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={encerrarDrag}
         onPointerCancel={encerrarDrag}
         onClickCapture={onClickCapture}
-        onKeyDown={onKeyDown}
+        onKeyDown={cartazes ? undefined : onKeyDown}
+        onWheel={(e) => {
+          if (
+            cartazes &&
+            (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)
+          )
+            rodaHorizontal.current = true;
+        }}
+        onScrollEnd={(e) => {
+          if (!cartazes || !rodaHorizontal.current) return;
+          const [primeiro, segundo] = slideRefs.current;
+          if (primeiro && segundo && segundo.offsetLeft > primeiro.offsetLeft) {
+            irParaCard(
+              Math.round(
+                e.currentTarget.scrollLeft /
+                  (segundo.offsetLeft - primeiro.offsetLeft)
+              ),
+              true
+            );
+          }
+        }}
         onScroll={marcarInteracao}
         className={cn(
           "overflow-x-auto overscroll-x-contain scroll-px-6 px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [touch-action:pan-x_pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
@@ -425,31 +553,15 @@ function BannerCarouselMulti({
               onFocusCapture={marcarInteracao}
               className={cn(
                 "destaque-slide-depth shrink-0 snap-start [scroll-snap-stop:always]",
-                slideLargura
+                cartazes ? "w-[var(--largura-cartaz)]" : slideLargura
               )}
             >
-              {item.kind === "campanha_slot" ? (
-                <div className="relative h-full w-full">
-                  {campanha}
-                  {i !== activeIndex && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => irParaCard(i, true)}
-                      aria-label={`Ver destaque: ${item.tituloAcessivel}`}
-                      className="absolute inset-0 z-20 h-full w-full rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                     />
-                  )}
-                </div>
-              ) : (
-                <CartaoDestaque
-                  item={item}
-                  modo="carrossel"
-                  ativo={i === activeIndex}
-                  onFocarCard={() => irParaCard(i, true)}
-                  onAcaoCard={onAcaoCard}
-                />
-              )}
+              <ConteudoDoSlide
+                item={item}
+                ativo={i === activeIndex}
+                selecionar={() => irParaCard(i, true)}
+                desenhar={renderSlide}
+              />
             </li>
           ))}
         </ul>
@@ -459,7 +571,7 @@ function BannerCarouselMulti({
         <div
           className="flex items-center gap-0.5"
           role="group"
-          aria-label="Selecionar destaque"
+          aria-label={`Selecionar ${substantivo}`}
         >
           {slides.map((item, i) => (
             <PilulaProgresso
@@ -469,6 +581,7 @@ function BannerCarouselMulti({
               scrollXProgress={scrollXProgress}
               ativo={i === activeIndex}
               titulo={tituloDoItem(item)}
+              substantivo={substantivo}
               compacta={mostrarContador}
               onSelect={() => irParaCard(i, true)}
             />
@@ -487,7 +600,7 @@ function BannerCarouselMulti({
             size="icon-sm"
             disabled={activeIndex === 0}
             aria-controls={scrollportId}
-            aria-label="Destaque anterior"
+            aria-label={cartazes ? "Cartaz anterior" : "Destaque anterior"}
             onClick={() => irParaCard(activeIndex - 1, true)}
             className="sr-only size-px focus-visible:not-sr-only focus-visible:inline-flex focus-visible:size-11 [@media(hover:hover)_and_(pointer:fine)]:not-sr-only [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:size-11"
           >
@@ -499,7 +612,7 @@ function BannerCarouselMulti({
             size="icon-sm"
             disabled={activeIndex === slides.length - 1}
             aria-controls={scrollportId}
-            aria-label="Próximo destaque"
+            aria-label={cartazes ? "Próximo cartaz" : "Próximo destaque"}
             onClick={() => irParaCard(activeIndex + 1, true)}
             className="sr-only size-px focus-visible:not-sr-only focus-visible:inline-flex focus-visible:size-11 [@media(hover:hover)_and_(pointer:fine)]:not-sr-only [@media(hover:hover)_and_(pointer:fine)]:inline-flex [@media(hover:hover)_and_(pointer:fine)]:size-11"
           >
@@ -557,11 +670,34 @@ export function BannerCarousel({
   }
 
   return (
-    <BannerCarouselMulti
+    <CarrosselDeSlides
       slides={visiveis.slice(0, 5)}
-      campanha={campanha}
+      tituloDoItem={tituloDoItem}
       superficie={superficie}
-      onAcaoCard={onAcaoCard}
+      renderSlide={(item, ativo, selecionar) =>
+        item.kind === "campanha_slot" ? (
+          <div className="relative h-full w-full">
+            {campanha}
+            {!ativo && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={selecionar}
+                aria-label={`Ver destaque: ${item.tituloAcessivel}`}
+                className="absolute inset-0 z-20 h-full w-full rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              />
+            )}
+          </div>
+        ) : (
+          <CartaoDestaque
+            item={item}
+            modo="carrossel"
+            ativo={ativo}
+            onFocarCard={selecionar}
+            onAcaoCard={onAcaoCard}
+          />
+        )
+      }
     />
   );
 }

@@ -21,6 +21,9 @@
   opacity: 1;
   transition: opacity 0.45s ease;
 }
+.fundoTinta[data-edicao="intervalo"] {
+  opacity: 0.5;
+}
 .fundoTinta[data-edicao="card"] {
   opacity: 0.74;
 }

@@ -4,6 +4,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { montar, esperar } from "./dom";
 import { BannerCarousel, HomeDestaques } from "@/components/destaques";
+import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
 import { AvisosSection } from "@/components/avisos-section";
 import { montarDestaques } from "@/lib/destaques";
 import type { Comunicado } from "@/lib/types";
@@ -120,6 +121,41 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
     });
     await esperar(300);
     expect(live?.textContent).toContain("Mostrando destaque 2 de 4");
+  });
+
+  it("mantém o cartaz escolhido ao redimensionar a galeria no meio de uma troca", () => {
+    const observadores: Observador[] = [];
+    class Observador {
+      alvos = new Set<Element>();
+      constructor(readonly mudar: () => void) { observadores.push(this); }
+      observe(el: Element) { this.alvos.add(el); }
+      disconnect() {}
+      unobserve(el: Element) { this.alvos.delete(el); }
+    }
+    vi.stubGlobal("ResizeObserver", Observador);
+    const ativos = vi.fn();
+    const galeria = montar(
+      <CarrosselDeSlides cartazes slides={[{ id: "ano" }, { id: "tempo" }, { id: "perfil" }]}
+        tituloDoItem={(m) => m.id} onAtivo={ativos} renderSlide={(m) => <span>{m.id}</span>} />
+    );
+    try {
+      const el = galeria.alvo.querySelector<HTMLElement>('[aria-label^="Cartazes."]')!;
+      const slides = [...el.querySelectorAll("li")];
+      const rolar = vi.fn();
+      el.scrollTo = rolar;
+      let passo = 260;
+      slides.forEach((slide, i) => Object.defineProperty(slide, "offsetLeft", { get: () => i * passo }));
+      const observador = observadores.find((o) => o.alvos.has(slides[0]) && o.alvos.has(el))!;
+      act(() => galeria.alvo.querySelector<HTMLButtonElement>('[aria-label^="Ir para cartaz 3"]')!.click());
+      expect(ativos).toHaveBeenLastCalledWith(2);
+      passo = 155;
+      act(() => observador.mudar());
+      expect(rolar).toHaveBeenLastCalledWith({ left: 310, behavior: "instant" });
+      expect(ativos).toHaveBeenLastCalledWith(2);
+    } finally {
+      galeria.desmontar();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("não dispara nudge automático quando prefers-reduced-motion: reduce", async () => {

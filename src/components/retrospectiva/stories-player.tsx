@@ -576,7 +576,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "combinados" && (
                   <Preludio
-                    frase="Lembra do que ficou combinado?"
+                    frase="A conversa acabou. O combinado ficou."
                     parado={parado}
                   >
                     <CenaCombinados
@@ -595,7 +595,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "roda" && (
                   <Preludio
-                    frase="E se desse para voltar ao começo?"
+                    frase="Entre uma roda e outra, o tempo passou."
                     parado={parado}
                   >
                     <CenaRodaVida dados={dados} onRipple={toque} />
@@ -616,10 +616,7 @@ export function StoriesPlayer({
                   </Preludio>
                 )}
                 {etapa === "card" && (
-                  <Preludio
-                    frase="Qual parte dessa história você levaria?"
-                    parado={parado}
-                  >
+                  <Preludio frase="Essa história agora é sua." parado={parado}>
                     <CenaCardFinal
                       dados={dados}
                       preferencias={preferencias}
@@ -628,7 +625,6 @@ export function StoriesPlayer({
                       }
                       lembrancaEscolhida={lembranca}
                       onMudarLembranca={setLembranca}
-                      onRipple={toque}
                     />
                   </Preludio>
                 )}

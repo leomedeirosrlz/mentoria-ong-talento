@@ -1,364 +1,409 @@
 import { desenharCirculoCanetaCanvas } from "./circulo-caneta";
+import { tracoDoPerfil } from "./emblemas";
 import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
 
-export const TIRAGENS = [
-  { nome: "Lima", papel: "#e2f29c", tinta: "#202b26", caneta: "#934122" },
-  { nome: "Noite", papel: "#28243e", tinta: "#fff1dd", caneta: "#ffad90" },
-  { nome: "Papel", papel: "#f5ecd5", tinta: "#263226", caneta: "#a23a25" },
-] as const;
-
-export interface PreferenciasCartaz {
-  tiragem: number;
+const MODELOS = {
+  resumo: {
+    nome: "Meu ano em dupla",
+    papel: "#1d1931",
+    banho: "#8971df",
+    luz: "#caef96",
+    tinta: "#fff6e6",
+    angulo: -0.12,
+  },
+  tempo: {
+    nome: "Nosso tempo",
+    papel: "#2b1723",
+    banho: "#b74e68",
+    luz: "#ffb676",
+    tinta: "#fff2dd",
+    angulo: 0.35,
+  },
+  lembranca: {
+    nome: "Uma lembrança",
+    papel: "#f2dec7",
+    banho: "#d88e99",
+    luz: "#f4bc80",
+    tinta: "#3c2132",
+    angulo: -0.28,
+  },
+  assuntos: {
+    nome: "Deu assunto",
+    papel: "#142b30",
+    banho: "#468e98",
+    luz: "#b3e6d3",
+    tinta: "#eff6e8",
+    angulo: 0.61,
+  },
+  perfil: {
+    nome: "Nosso perfil",
+    papel: "#2c1834",
+    banho: "#ad509a",
+    luz: "#ffd08a",
+    tinta: "#fff0e3",
+    angulo: -0.4,
+  },
+  data: {
+    nome: "A primeira data",
+    papel: "#291c27",
+    banho: "#bf718a",
+    luz: "#ffd0a0",
+    tinta: "#fff1e4",
+    angulo: 0.18,
+  },
+} as const;
+export type ModeloCartaz = keyof typeof MODELOS;
+export type PreferenciasCartaz = {
+  modelo: ModeloCartaz;
   formato: "9:16" | "1:1";
-  destaque: "lembranca" | "encontros" | "horas";
   nome: boolean;
   lembranca: boolean;
-}
-
+};
 export const CARTAZ_INICIAL: PreferenciasCartaz = {
-  tiragem: 0,
+  modelo: "resumo",
   formato: "9:16",
-  destaque: "lembranca",
   nome: true,
   lembranca: true,
 };
 
-function linhas(ctx: CanvasRenderingContext2D, texto: string, largura: number) {
-  const saida: string[] = [];
-  let atual = "";
-  for (const palavra of texto.trim().split(/\s+/)) {
-    const proxima = atual ? `${atual} ${palavra}` : palavra;
-    if (atual && ctx.measureText(proxima).width > largura) {
-      saida.push(atual);
-      atual = palavra;
-    } else atual = proxima;
+export function modelosDaEdicao(dados: RetroDemoDados) {
+  const ids: ModeloCartaz[] = dados.comecando
+    ? ["data", "lembranca"]
+    : ["resumo", "tempo"];
+  if (!dados.comecando) {
+    if (dados.encontros.length) ids.push("lembranca");
+    if (dados.conversas.assuntos.length) ids.push("assuntos");
+    if (dados.conversas.persona) ids.push("perfil");
   }
-  if (atual) saida.push(atual);
-  return saida;
+  return ids.map((id) => ({ id, nome: MODELOS[id].nome }));
 }
 
-function faixaImpressa(
-  ctx: CanvasRenderingContext2D,
-  tinta: string,
-  quadrado: boolean,
-) {
+let grao: HTMLCanvasElement | null = null;
+function textura(ctx: CanvasRenderingContext2D) {
+  if (!grao) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 96;
+    const g = tile.getContext("2d");
+    if (!g) return;
+    const pixels = g.createImageData(96, 96);
+    let seed = 307;
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const valor = seed >>> 24;
+      pixels.data.set([valor, valor, valor, 255], i);
+    }
+    g.putImageData(pixels, 0, 0);
+    grao = tile;
+  }
+  const padrao = ctx.createPattern(grao, "repeat");
+  if (padrao) {
+    ctx.save();
+    ctx.fillStyle = padrao;
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.globalAlpha = 0.21;
+    ctx.fillRect(0, 0, 540, 960);
+    ctx.restore();
+  }
+}
+
+function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz) {
+  const { papel, banho, luz, angulo } = MODELOS[modelo];
+  ctx.fillStyle = papel;
+  ctx.fillRect(0, 0, 540, h);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(322, 0, 218, quadrado ? 144 : 236);
-  ctx.clip();
-  ctx.translate(340, quadrado ? -51 : 0);
-  ctx.rotate(-0.09);
-  ctx.fillStyle = tinta;
-  for (let i = 0; i < 9; i++) {
-    const curva = (t: number) => [
-      12 + t * 89,
-      -40,
-      -7 + t * 72,
-      52 + t * 4,
-      33 + t * 93,
-      109 - t * 18,
-      88 + t * 40,
-      104 - t * 46,
-      142 + t * 22,
-      101 - t * 55,
-      117 + t * 35,
-      217 - t * 78,
-      233,
-      201 - t * 73,
-    ];
-    const a = curva(i / 9),
-      b = curva((i + 0.57) / 9);
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.bezierCurveTo(a[2], a[3], a[4], a[5], a[6], a[7]);
-    ctx.bezierCurveTo(a[8], a[9], a[10], a[11], a[12], a[13]);
-    ctx.lineTo(b[12], b[13]);
-    ctx.bezierCurveTo(b[10], b[11], b[8], b[9], b[6], b[7]);
-    ctx.bezierCurveTo(b[4], b[5], b[2], b[3], b[0], b[1]);
-    ctx.fill();
+  ctx.translate(270, h / 2);
+  ctx.rotate(angulo);
+  for (const sinal of [-1, 1]) {
+    ctx.save();
+    ctx.scale(1, sinal);
+    const y = h * 0.48;
+    const curva = new Path2D();
+    curva.moveTo(-490, y + 45);
+    curva.bezierCurveTo(-140, y + 92, -58, y - h * 0.29, 100, y - h * 0.16);
+    curva.bezierCurveTo(188, y - h * 0.06, 340, y + 40, 505, y - 25);
+    for (let i = 16; i > 0; i--) {
+      ctx.strokeStyle = i > 4 ? banho : luz;
+      ctx.globalAlpha = i > 4 ? 0.065 : 0.105;
+      ctx.lineWidth = i * h * 0.009;
+      ctx.stroke(curva);
+    }
+    ctx.restore();
   }
   ctx.restore();
+  textura(ctx);
 }
 
-// Uma única matriz de impressão para a tela, o download e a folha de compartilhamento.
+function linhas(ctx: CanvasRenderingContext2D, frase: string, max: number) {
+  const lista: string[] = [];
+  for (const palavra of frase.trim().split(/\s+/)) {
+    const i = lista.length - 1;
+    if (i >= 0 && ctx.measureText(lista[i] + " " + palavra).width <= max)
+      lista[i] += " " + palavra;
+    else lista.push(palavra);
+  }
+  return lista;
+}
+
+/** O canvas selecionado é tanto a prova na tela quanto a fonte do PNG. */
 export function imprimirCartaz(
   canvas: HTMLCanvasElement,
   dados: RetroDemoDados,
   escolhido: EncontroRetroDemo | null,
   escolha: PreferenciasCartaz,
+  escala = 2,
 ) {
-  const contexto = canvas.getContext("2d");
-  if (!contexto) return false;
-  const ctx = contexto;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+  const id = escolha.modelo;
+  const cores = MODELOS[id];
   const quadrado = escolha.formato === "1:1";
-  const h = quadrado ? 540 : 960,
-    w = 540;
-  canvas.width = w * 2;
-  canvas.height = h * 2;
-  ctx.scale(2, 2);
-  const { papel, tinta, caneta } = TIRAGENS[escolha.tiragem];
-  ctx.fillStyle = papel;
-  ctx.fillRect(0, 0, w, h);
-  faixaImpressa(ctx, tinta, quadrado);
-  const style = getComputedStyle(document.documentElement);
-  const sans = style.fontFamily || "system-ui, sans-serif";
-  const mono =
-    style.getPropertyValue("--font-mono").trim() || "ui-monospace, monospace";
+  const w = 540,
+    h = quadrado ? 540 : 960,
+    margem = 38;
+  canvas.width = Math.round(w * escala);
+  canvas.height = Math.round(h * escala);
+  ctx.scale(canvas.width / w, canvas.height / h);
+  fundo(ctx, h, id);
+  const sans =
+    getComputedStyle(document.documentElement).fontFamily ||
+    "system-ui, sans-serif";
   const serif = "Georgia, serif";
-  const memoria = escolha.lembranca
-    ? dados.comecando
-      ? dados.encontros[0]
-      : escolhido
-    : null;
-  const principalMemoria =
-    !dados.comecando && escolha.destaque === "lembranca" && memoria != null;
-  const grandeHoras = escolha.destaque !== "encontros";
-  const tema = memoria?.tema || memoria?.dataCurta || "";
-  const pad = 38;
-
+  const mono = "ui-monospace, monospace";
+  const acento = id === "lembranca" ? "#76374d" : cores.luz;
+  const memoria = escolhido ?? dados.encontros[0];
+  const temAssunto = escolha.lembranca && memoria?.tema;
+  const top = dados.conversas.assuntos[0];
+  const perfil = dados.conversas.persona;
+  const x = margem,
+    meio = w / 2,
+    largura = w - margem * 2;
   function texto(
-    valor: string,
-    x: number,
-    y: number,
+    s: string,
+    px: number,
+    py: number,
     fonte: string,
-    cor: string = tinta,
-    max?: number,
+    cor: string = cores.tinta,
+    max = largura,
   ) {
-    ctx.fillStyle = cor;
+    if (!ctx) return;
     ctx.font = fonte;
-    if (max === undefined) ctx.fillText(valor, x, y);
-    else ctx.fillText(valor, x, y, max);
+    ctx.fillStyle = cor;
+    ctx.fillText(s, px, py, max);
   }
-  function regra(y: number) {
-    ctx.save();
-    ctx.globalAlpha = 0.46;
-    ctx.strokeStyle = tinta;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(pad, y);
-    ctx.lineTo(w - pad, y);
-    ctx.stroke();
-    ctx.restore();
+  function pequena(s: string, px: number, py: number, max = largura) {
+    texto(s, px, py, `500 ${quadrado ? 14 : 17}px ${mono}`, cores.tinta, max);
   }
-  function encontroCirculado(
-    x: number,
-    y: number,
-    largura: number,
-    tamanho: number,
-    alturaMax: number,
+  function paragrafo(
+    s: string,
+    centroY: number,
+    tam: number,
+    max: number,
+    italico = false,
   ) {
-    if (!memoria) return;
-    let grupo: string[];
-    do {
-      ctx.font = `italic ${tamanho}px ${serif}`;
-      grupo = linhas(ctx, tema || `Encontro ${memoria.numero}`, largura - 48);
-      if (grupo.length * tamanho * 0.98 <= alturaMax || tamanho <= 18) break;
-      tamanho -= 2;
-    } while (true);
-    const alturaLinha = tamanho * 1.01,
-      altura = grupo.length * alturaLinha;
-    const larguraTinta = Math.min(
-      largura,
-      Math.max(...grupo.map((l) => ctx.measureText(l).width), 54) + 68,
-    );
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(-0.035);
-    desenharCirculoCanetaCanvas(
-      ctx,
-      0,
-      0,
-      larguraTinta,
-      altura + 42,
-      caneta,
-      2.7,
-    );
-    ctx.restore();
+    if (!ctx) return;
+    let partes: string[] = [];
+    let tamanho = tam;
+    for (; tamanho >= 14; tamanho -= 2) {
+      ctx.font = `${italico ? "italic" : "500"} ${tamanho}px ${italico ? serif : sans}`;
+      partes = linhas(ctx, s, max);
+      if (partes.length * tamanho * 1.05 <= h * 0.205) break;
+    }
     ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = tinta;
-    grupo.forEach((l, i) =>
-      ctx.fillText(
+    partes.forEach((l, i) =>
+      texto(
         l,
-        x,
-        y + (i - (grupo.length - 1) / 2) * alturaLinha + tamanho * 0.03,
-        largura - 38,
+        meio,
+        centroY + (i - (partes.length - 1) / 2) * tamanho * 1.08,
+        ctx!.font,
+        cores.tinta,
+        max,
       ),
     );
     ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
   }
-  function metrica(valor: number, rotulo: string, x: number, y: number) {
+  function regra(y: number) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.strokeStyle = cores.tinta;
+    ctx.globalAlpha = 0.41;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(w - x, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+  texto("Realiza.vc", x, quadrado ? 37 : 55, `600 20px ${sans}`);
+  if (escolha.nome && dados.nome) {
+    ctx.textAlign = "right";
+    pequena(dados.nome, w - x, quadrado ? 36 : 54, 235);
+    ctx.textAlign = "left";
+  }
+  if (id === "resumo") {
+    texto("Meu ano", x, h * 0.233, `600 ${quadrado ? 53 : 75}px ${sans}`);
     texto(
-      String(valor),
+      "em dupla.",
       x,
-      y,
-      `600 ${quadrado ? 56 : 81}px ${sans}`,
-      tinta,
-      192,
+      h * 0.35,
+      `italic ${quadrado ? 77 : 108}px ${serif}`,
+      acento,
     );
-    texto(
-      rotulo,
-      x + 2,
-      y + (quadrado ? 22 : 33),
-      `500 ${quadrado ? 18 : 20}px ${sans}`,
-      tinta,
-      204,
-    );
-  }
-
-  texto("Realiza.vc", pad, quadrado ? 35 : 52, `600 19px ${sans}`);
-  const primeira = dados.comecando ? "Meu primeiro" : "Meu ano";
-  const segunda = dados.comecando ? "encontro" : "no Realiza";
-  const yTitulo = quadrado ? 86 : 138;
-  texto(
-    primeira,
-    pad - 3,
-    yTitulo,
-    `600 ${quadrado ? 48 : 70}px ${sans}`,
-    tinta,
-    334,
-  );
-  texto(
-    segunda,
-    pad - 3,
-    yTitulo + (quadrado ? 47 : 71),
-    `italic ${quadrado ? 56 : 84}px ${serif}`,
-    tinta,
-    365,
-  );
-  if (escolha.nome && dados.nome)
-    texto(
-      dados.nome,
-      pad,
-      yTitulo + (quadrado ? 72 : 111),
-      `500 ${quadrado ? 15 : 20}px ${mono}`,
-      caneta,
-      370,
-    );
-
-  if (principalMemoria && memoria) {
-    const y = quadrado ? 248 : 466;
+    for (const [i, [valor, unidade]] of [
+      [dados.encontrosRealizados, "encontros"],
+      [dados.horasEmDupla, "horas em dupla"],
+    ].entries()) {
+      const coluna = x + i * 235;
+      texto(
+        String(valor),
+        coluna,
+        h * 0.52,
+        `600 ${quadrado ? 66 : 94}px ${sans}`,
+        cores.tinta,
+        210,
+      );
+      pequena(String(unidade), coluna, h * 0.52 + (quadrado ? 21 : 31), 210);
+    }
+    regra(h * 0.605);
+    if (perfil || top) {
+      pequena(perfil ? "NOSSO PERFIL" : "NOSSO ASSUNTO", x, h * 0.676);
+      texto(
+        perfil?.nome ?? top.tema,
+        x,
+        h * 0.741,
+        `italic ${quadrado ? 34 : 49}px ${serif}`,
+        acento,
+      );
+    }
+    if (temAssunto || top) {
+      pequena(
+        temAssunto
+          ? escolhido
+            ? "A LEMBRANÇA QUE EU LEVO"
+            : "A PRIMEIRA CONVERSA"
+          : "TEMA EM DESTAQUE",
+        x,
+        h * 0.812,
+      );
+      texto(
+        temAssunto || top.tema,
+        x,
+        h * 0.872,
+        `500 ${quadrado ? 23 : 36}px ${sans}`,
+      );
+    }
+  } else if (id === "tempo" || id === "data") {
+    const data = dados.encontros[0]?.dataCurta ?? "";
+    const [dia, mes] = data.split(" de ");
     ctx.textAlign = "center";
+    pequena(
+      id === "tempo" ? "O TEMPO QUE FOI NOSSO" : "MINHA PRIMEIRA CONVERSA",
+      meio,
+      h * 0.285,
+    );
     texto(
-      `O ENCONTRO QUE EU GUARDO · ${String(memoria.numero).padStart(2, "0")}`,
-      w / 2,
-      quadrado ? 183 : 331,
-      `600 ${quadrado ? 12 : 16}px ${mono}`,
-      tinta,
-      w - pad * 2,
+      id === "tempo" ? String(dados.horasEmDupla) : dia,
+      meio,
+      h * 0.565,
+      `600 ${quadrado ? 152 : 216}px ${sans}`,
+    );
+    texto(
+      id === "tempo" ? "horas em dupla" : mes ? "de " + mes : "",
+      meio,
+      h * 0.675,
+      `italic ${quadrado ? 47 : 62}px ${serif}`,
+      acento,
+    );
+    pequena(
+      id === "tempo"
+        ? `Em ${dados.encontrosRealizados} encontros.`
+        : "Meu começo no Realiza.",
+      meio,
+      h * 0.825,
     );
     ctx.textAlign = "left";
-    encontroCirculado(w / 2, y, 475, quadrado ? 41 : 66, quadrado ? 88 : 150);
+  } else if (id === "lembranca" && memoria) {
+    pequena(
+      escolhido ? "O ENCONTRO QUE EU GUARDO" : "A PRIMEIRA CONVERSA",
+      x,
+      h * 0.25,
+    );
+    const frase = temAssunto || `Encontro ${memoria.numero}`;
+    desenharCirculoCanetaCanvas(
+      ctx,
+      meio,
+      h * 0.5,
+      482,
+      h * 0.234,
+      acento,
+      2.3,
+    );
+    paragrafo(frase, h * 0.52, quadrado ? 45 : 61, 385, true);
     ctx.textAlign = "center";
     texto(
       memoria.dataCurta,
-      w / 2,
-      quadrado ? 323 : 587,
-      `400 ${quadrado ? 14 : 18}px ${mono}`,
+      meio,
+      h * 0.758,
+      `500 ${quadrado ? 27 : 39}px ${sans}`,
+    );
+    pequena(
+      `ENCONTRO ${String(memoria.numero).padStart(2, "0")}`,
+      meio,
+      h * 0.826,
     );
     ctx.textAlign = "left";
-    regra(quadrado ? 355 : 660);
-    metrica(dados.encontrosRealizados, "encontros", pad, quadrado ? 422 : 775);
-    metrica(
-      dados.horasEmDupla,
-      "horas em dupla",
-      w * 0.52,
-      quadrado ? 422 : 775,
-    );
-  } else {
-    const numero = dados.comecando
-      ? String(dados.encontros[0]?.numero ?? 1)
-      : String(grandeHoras ? dados.horasEmDupla : dados.encontrosRealizados);
-    const yNumero = quadrado ? 301 : 509;
-    const alturaNumero = quadrado ? 145 : 213;
-    ctx.textAlign = "center";
-    if (dados.comecando)
-      desenharCirculoCanetaCanvas(
-        ctx,
-        w / 2,
-        yNumero - alturaNumero * 0.31,
-        quadrado ? 160 : 228,
-        alturaNumero * 0.93,
-        caneta,
-        3,
-      );
+  } else if (id === "assuntos") {
     texto(
-      numero,
-      w / 2,
-      yNumero,
-      `600 ${alturaNumero}px ${sans}`,
-      tinta,
-      w - 2 * pad,
+      "Deu assunto.",
+      x,
+      h * 0.29,
+      `italic ${quadrado ? 68 : 83}px ${serif}`,
+      acento,
     );
-    texto(
-      dados.comecando
-        ? (memoria?.dataCurta ?? "")
-        : grandeHoras
-          ? "horas em dupla"
-          : "encontros",
-      w / 2,
-      yNumero + (quadrado ? 31 : 58),
-      `italic ${quadrado ? 31 : 47}px ${serif}`,
-      tinta,
-      450,
+    pequena(
+      `${dados.conversas.assuntos.length} TEMAS NAS CONVERSAS`,
+      x,
+      h * 0.368,
     );
-    ctx.textAlign = "left";
-    regra(quadrado ? 357 : 651);
-    if (!dados.comecando) {
-      metrica(
-        grandeHoras ? dados.encontrosRealizados : dados.horasEmDupla,
-        grandeHoras ? "encontros" : "horas em dupla",
-        pad,
-        quadrado ? 422 : 773,
-      );
-    }
-    if (memoria) {
-      const largura = dados.comecando ? w - 2 * pad : 240;
-      const x = dados.comecando ? w / 2 : 373;
-      ctx.textAlign = "center";
+    dados.conversas.assuntos.slice(0, 3).forEach((a, i) => {
+      const y = h * (0.49 + i * 0.14);
+      regra(y - (quadrado ? 26 : 42));
       texto(
-        dados.comecando
-          ? "A PRIMEIRA CONVERSA"
-          : `ENCONTRO ${String(memoria.numero).padStart(2, "0")}`,
+        a.tema,
         x,
-        quadrado ? 379 : 703,
-        `500 ${quadrado ? 12 : 15}px ${mono}`,
-        tinta,
-        largura,
+        y + 4,
+        `500 ${quadrado ? 26 : 34}px ${sans}`,
+        cores.tinta,
+        largura - 88,
       );
+      ctx.textAlign = "right";
+      pequena(`${a.encontros}×`, w - x, y + 3, 72);
       ctx.textAlign = "left";
-      encontroCirculado(
-        x,
-        quadrado ? 429 : 785,
-        largura,
-        dados.comecando ? (quadrado ? 30 : 45) : quadrado ? 25 : 34,
-        quadrado ? 62 : 105,
-      );
-    }
-  }
-
-  regra(h - (quadrado ? 49 : 79));
-  texto(
-    dados.periodo,
-    pad,
-    h - (quadrado ? 24 : 40),
-    `500 ${quadrado ? 14 : 17}px ${mono}`,
-    tinta,
-    318,
-  );
-  const turma = dados.turma.split("·")[0]?.trim();
-  if (turma) {
-    ctx.textAlign = "right";
+    });
+  } else if (id === "perfil" && perfil) {
+    const lado = quadrado ? 106 : 180;
+    ctx.save();
+    ctx.translate(meio - lado / 2, h * 0.155);
+    ctx.scale(lado / 96, lado / 96);
+    ctx.strokeStyle = acento;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 2.5;
+    ctx.stroke(new Path2D(tracoDoPerfil(perfil.id)));
+    ctx.restore();
+    ctx.textAlign = "center";
+    pequena("O PERFIL DA NOSSA DUPLA", meio, h * 0.456);
     texto(
-      turma,
-      w - pad,
-      h - (quadrado ? 24 : 40),
-      `500 ${quadrado ? 14 : 17}px ${mono}`,
-      tinta,
-      135,
+      perfil.nome,
+      meio,
+      h * 0.595,
+      `italic ${quadrado ? 67 : 86}px ${serif}`,
+      acento,
     );
-    ctx.textAlign = "left";
+    paragrafo(perfil.frase, h * 0.75, quadrado ? 21 : 27, 410);
   }
+  regra(h * 0.918);
+  pequena(dados.periodo, x, h * 0.963, 295);
+  ctx.textAlign = "right";
+  pequena(dados.turma.split("·")[0].trim(), w - x, h * 0.963, 145);
+  ctx.textAlign = "left";
   return true;
 }
