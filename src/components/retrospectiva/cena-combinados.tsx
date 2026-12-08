@@ -1,168 +1,337 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Check, X } from "@phosphor-icons/react";
-import { Button } from "@/components/ui/button";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+  type Ref,
+} from "react";
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { ArrowLeft, ArrowUp, Check, Circle, X } from "@phosphor-icons/react";
 import type { CombinadoStory } from "@/lib/retrospectiva-stories";
-import { LinhaRevelada, TrocaDeBatida } from "./texto-em-cena";
+import { Button } from "@/components/ui/button";
+import { LinhaRevelada } from "./texto-em-cena";
 import { useBatida } from "./use-batida";
 import styles from "./pessoais.module.css";
 
-const COM_ABERTOS = [2800, 6200] as const;
-const UM_GRUPO = [2800] as const;
-type Grupo = "feito" | "em_aberto";
+const ASSENTAR_PILHA = [1400] as const;
+type Sentido = 1 | -1;
+type Arrasto = {
+  id: number;
+  x: number;
+  y: number;
+  largura: number;
+  inicio: number;
+  sentido: Sentido | null;
+};
 
-function titulo(quantos: number, feito: boolean) {
-  if (feito)
-    return quantos === 1
-      ? "Um combinado saiu do papel."
-      : `${quantos} combinados saíram do papel.`;
-  return quantos === 1
-    ? "Um combinado ficou em aberto."
-    : `${quantos} combinados ficaram em aberto.`;
+// A beirada começa no canto inferior direito. A mesma curva recorta a frente
+// e delimita o verso que ganha luz enquanto o papel se afasta da pilha.
+function curvaDaFolha(t: number) {
+  const arco = Math.sin(Math.PI * t);
+  const topo = 1 - t + arco * 0.24;
+  const base = 1 - t - arco * 0.25;
+  const meio = (topo + base) / 2 + arco * 0.11;
+  const espessura = arco * 0.18;
+  const curva = `Q ${meio} .48 ${base} 1`;
+  return {
+    frente: `M 0 0 H ${topo} ${curva} H 0 Z`,
+    verso: `M ${topo} 0 ${curva} Q ${meio + espessura * 2} .52 ${topo + espessura * 0.2} 0 Z`,
+  };
 }
 
-export function CenaCombinados({
-  itens,
-  parado,
+function Papel({
+  item,
+  indice,
+  total,
+  textoRef,
 }: {
-  itens: CombinadoStory[];
-  parado: boolean;
+  item: CombinadoStory;
+  indice: number;
+  total: number;
+  textoRef?: Ref<HTMLParagraphElement>;
 }) {
-  const feitos = itens.filter((item) => item.status === "feito");
-  const abertos = itens.filter((item) => item.status === "em_aberto");
-  const temDois = feitos.length > 0 && abertos.length > 0;
-  const [batida, , avancar] = useBatida(
-    temDois ? COM_ABERTOS : UM_GRUPO,
-    parado,
+  const feito = item.status === "feito";
+  return (
+    <div className={styles.papel} data-situacao={item.status} data-folha={indice % 3}>
+      <div className={styles.cabecaPapel}>
+        <span>
+          {feito ? <Check aria-hidden weight="bold" /> : <Circle aria-hidden />}{" "}
+          {feito ? "Cumprido" : "Em aberto"}
+        </span>
+        <span>
+          {String(indice + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
+        </span>
+      </div>
+      <p
+        ref={textoRef}
+        className={styles.tituloPapel}
+        data-longo={item.titulo.length > 70 || undefined}
+      >
+        {item.titulo}
+      </p>
+      <i className={styles.canto} />
+    </div>
   );
-  const [escolhido, setEscolhido] = useState<Grupo | null>(null);
-  const lista = useRef<HTMLDialogElement>(null);
-  const feito = escolhido
-    ? escolhido === "feito"
-    : feitos.length > 0 && (parado || !temDois || batida < 2);
-  const grupo = feito ? feitos : abertos;
-  const introducao = !parado && batida === 0 && !escolhido;
-  if (!itens.length) return null;
+}
 
+function chamada(quantidade: number, feito: boolean) {
+  if (feito)
+    return quantidade === 1
+      ? "Um combinado saiu do papel."
+      : `${quantidade} combinados saíram do papel.`;
+  return quantidade === 1
+    ? "Um combinado segue em aberto."
+    : `${quantidade} combinados seguem em aberto.`;
+}
+
+export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; parado: boolean }) {
+  const notas = useMemo(
+    () => [
+      ...itens.filter((i) => i.status === "feito"),
+      ...itens.filter((i) => i.status === "em_aberto"),
+    ],
+    [itens],
+  );
+  const quantidadeFeita = useMemo(() => notas.filter((n) => n.status === "feito").length, [notas]);
+  const [indice, setIndice] = useState(0);
+  const textoPapel = useRef<HTMLParagraphElement>(null);
+  const [cortou, setCortou] = useState(false);
+  const [sentido, setSentido] = useState<Sentido>(1);
+  const arrasto = useRef<Arrasto | null>(null);
+  const animacao = useRef<ReturnType<typeof animate<number>> | null>(null);
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const progresso = useMotionValue(0);
+  const dobra = useTransform(progresso, curvaDaFolha);
+  const frente = useTransform(dobra, (curva) => curva.frente);
+  const verso = useTransform(dobra, (curva) => curva.verso);
+  const rotateY = useTransform(progresso, [0, 0.5, 1], [0, -8, 0]);
+  const anguloDaPilha = useTransform(progresso, [0, 1], [-2.8, 0]);
+  const alturaDaPilha = useTransform(progresso, [0, 1], [7, 0]);
+  const trilho = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const recorte = `frente-${trilho}`;
+  const luz = `verso-${trilho}`;
+  const fase = useBatida(ASSENTAR_PILHA, parado);
+  useEffect(
+    () => () => {
+      animacao.current?.stop();
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    progresso.set(0);
+  }, [indice, progresso]);
+
+  const topo = sentido === -1 ? indice - 1 : indice;
+  const porBaixo = topo + 1;
+  const atual = notas[indice];
+  const feito = atual?.status === "feito";
+  const ultimo = indice === notas.length - 1;
+  useLayoutEffect(() => {
+    const texto = textoPapel.current;
+    if (!texto || sentido === -1) return;
+    const medir = () => setCortou(texto.scrollHeight > texto.clientHeight + 1);
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(medir);
+    observer.observe(texto);
+    return () => observer.disconnect();
+  }, [atual, sentido]);
+
+  function acomodar(direcao: Sentido, trocar: boolean) {
+    const origem = direcao === 1 ? 0 : 1;
+    const destino = trocar ? 1 - origem : origem;
+    function terminar() {
+      animacao.current = null;
+      if (trocar) setIndice((i) => i + direcao);
+      setSentido(1);
+      if (!trocar) progresso.set(0);
+    }
+    if (parado) {
+      terminar();
+      return;
+    }
+    animacao.current = animate(progresso, destino, {
+      duration: 0.15 + 0.26 * Math.abs(destino - progresso.get()),
+      ease: [0.2, 0.7, 0.2, 1],
+      onComplete: terminar,
+    });
+  }
+
+  function pressionar(e: PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary || e.button !== 0 || animacao.current || notas.length < 2) return;
+    arrasto.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      inicio: performance.now(),
+      largura: e.currentTarget.clientWidth,
+      sentido: null,
+    };
+  }
+  function mover(e: PointerEvent<HTMLDivElement>) {
+    const a = arrasto.current;
+    if (!a || a.id !== e.pointerId) return;
+    const dx = e.clientX - a.x,
+      dy = e.clientY - a.y;
+    if (!a.sentido) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx) * 1.22) {
+        arrasto.current = null;
+        return;
+      }
+      if (Math.abs(dx) < 9 || Math.abs(dx) <= Math.abs(dy) * 1.22) return;
+      const direcao = dx < 0 ? 1 : -1;
+      if (!notas[indice + direcao]) {
+        arrasto.current = null;
+        return;
+      }
+      a.sentido = direcao;
+      if (!parado) setSentido(direcao);
+      if (e.nativeEvent.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const distancia = Math.max(0, -dx * a.sentido);
+    const t = Math.min(1, distancia / (a.largura * 0.83));
+    if (!parado) progresso.set(a.sentido === 1 ? t : 1 - t);
+  }
+  function soltar(e: PointerEvent<HTMLDivElement>, cancelado: boolean) {
+    const a = arrasto.current;
+    if (!a || a.id !== e.pointerId) return;
+    arrasto.current = null;
+    if (!a.sentido) return;
+    const deslocamento = (a.x - e.clientX) * a.sentido;
+    const velocidade = deslocamento / Math.max(1, performance.now() - a.inicio);
+    acomodar(
+      a.sentido,
+      !cancelado && (deslocamento > a.largura * 0.23 || (deslocamento > 27 && velocidade > 0.45)),
+    );
+    if (e.currentTarget.hasPointerCapture(e.pointerId))
+      e.currentTarget.releasePointerCapture(e.pointerId);
+  }
+  if (!atual) return null;
   return (
     <section aria-label="Os combinados" className={styles.cena}>
-      <TrocaDeBatida passo={introducao ? 0 : 1} parado={parado}>
-        {introducao ? (
-          <Button
-            variant={null}
-            size={null}
-            data-no-story-tap="true"
-            onClick={avancar}
-            className={styles.introducao}
-          >
-            <LinhaRevelada parado={parado}>Lembra do que</LinhaRevelada>
-            <em>
-              <LinhaRevelada atraso={0.35} parado={parado}>
-                vocês combinaram?
-              </LinhaRevelada>
-            </em>
-          </Button>
-        ) : (
-          <div className={styles.pagina}>
+      <div className={styles.estante}>
+        <h2 className={styles.chamada} key={feito ? "feito" : "aberto"}>
+          <LinhaRevelada parado={parado}>
+            {chamada(feito ? quantidadeFeita : notas.length - quantidadeFeita, feito)}
+          </LinhaRevelada>
+        </h2>
+        <div
+          role="group"
+          tabIndex={0}
+          aria-label="Pilha de combinados"
+          aria-describedby={`leitura-${trilho} dica-${trilho}`}
+          data-no-story-tap="true"
+          className={styles.pilha}
+          onPointerDown={pressionar}
+          onPointerMove={mover}
+          onPointerUp={(e) => soltar(e, false)}
+          onPointerCancel={(e) => soltar(e, true)}
+          onLostPointerCapture={(e) => soltar(e, true)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (animacao.current || arrasto.current) return;
+            const d = e.key === "ArrowRight" ? 1 : -1;
+            if (!notas[indice + d]) return;
+            progresso.set(d === 1 ? 0 : 1);
+            setSentido(d);
+            acomodar(d, true);
+          }}
+        >
+          {notas[topo + 2] && (
             <div
-              className={styles.abas}
-              data-no-story-tap="true"
-              role="group"
-              aria-label="Situação dos combinados"
+              aria-hidden
+              className={styles.terceira}
+              data-situacao={notas[topo + 2].status}
+              data-folha={(topo + 2) % 3}
+            />
+          )}
+          {notas[porBaixo] && (
+            <motion.div
+              aria-hidden
+              className={styles.segunda}
+              style={{ rotate: anguloDaPilha, y: alturaDaPilha }}
             >
-              {temDois ? (
-                (
-                  [
-                    ["feito", "Cumpridos", feitos.length],
-                    ["em_aberto", "Em aberto", abertos.length],
-                  ] as const
-                ).map(([id, rotulo, quantidade]) => (
-                  <Button
-                    key={id}
-                    variant={null}
-                    size={null}
-                    aria-pressed={(id === "feito") === feito}
-                    onClick={() => {
-                      setEscolhido(id);
-
-                    }}
-                  >
-                    {rotulo} <span>{quantidade}</span>
-                  </Button>
-                ))
-              ) : (
-                <span className={styles.grupoUnico}>
-                  {feito ? "Combinados cumpridos" : "Combinados em aberto"}
-                </span>
-              )}
+              <Papel item={notas[porBaixo]} indice={porBaixo} total={notas.length} />
+            </motion.div>
+          )}
+          <motion.div
+            aria-hidden
+            className={styles.solta}
+            style={{ rotateY: parado ? 0 : rotateY }}
+          >
+            <div className={styles.frente} style={{ clipPath: `url(#${recorte})` }}>
+              <Papel item={notas[topo]} indice={topo} total={notas.length} textoRef={textoPapel} />
             </div>
-            <div key={feito ? "feito" : "aberto"} aria-live="polite">
-              <h2 className={styles.chamada}>
-                <LinhaRevelada parado={parado}>
-                  {titulo(grupo.length, feito)}
-                </LinhaRevelada>
-              </h2>
-              <ul className={styles.pautas} data-parado={parado || undefined}>
-                {grupo.slice(0, 3).map((item, i) => (
-                  <li
-                    key={item.id}
-                    style={{ animationDelay: `${i * 0.24 + 0.15}s` }}
-                  >
-                    {feito ? (
-                      <Check weight="bold" aria-hidden />
-                    ) : (
-                      <span aria-hidden className={styles.circulo} />
-                    )}
-                    <span>{item.titulo}</span>
-                  </li>
-                ))}
-              </ul>
-              {!feito && (
-                <p className={styles.nota}>Dá para retomar no seu tempo.</p>
-              )}
-              {(grupo.length > 3 ||
-                grupo.some((i) => i.titulo.length > 70)) && (
-                <Button
-                  variant={null}
-                  size={null}
-                  className={styles.verTodos}
-                  onClick={() => {
-                    setEscolhido(feito ? "feito" : "em_aberto");
-
-                    lista.current?.showModal();
-                  }}
+            <svg className={styles.dobra} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
+              <defs>
+                <clipPath id={recorte} clipPathUnits="objectBoundingBox">
+                  <motion.path d={frente} />
+                </clipPath>
+                <linearGradient
+                  id={luz}
+                  x1="0"
+                  y1=".65"
+                  x2="1"
+                  y2=".35"
+                  gradientUnits="objectBoundingBox"
                 >
-                  Ver lista completa
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </TrocaDeBatida>
+                  <stop stopColor="#6e7040" />
+                  <stop offset=".32" stopColor="#c6c78f" />
+                  <stop offset=".65" stopColor="#f8f2d0" />
+                  <stop offset=".91" stopColor="#e3dda4" />
+                  <stop offset="1" stopColor="#aaa573" />
+                </linearGradient>
+              </defs>
+              <motion.path
+                d={verso}
+                transform="translate(.018 .006)"
+                fill="#384327"
+                opacity=".21"
+              />
+              <motion.path d={verso} fill={`url(#${luz})`} />
+            </svg>
+          </motion.div>
+        </div>
+        <p id={`leitura-${trilho}`} aria-live="polite" aria-atomic="true" className="sr-only">
+          Combinado {indice + 1} de {notas.length}. {atual.titulo}.{" "}
+          {feito ? "Cumprido." : "Em aberto."}
+        </p>
+        <div className={styles.legendaPilha} id={`dica-${trilho}`}>
+          {!feito && <p>Dá para retomar no seu tempo.</p>}
+          {cortou && (
+            <Button variant={null} size={null} onClick={() => dialogo.current?.showModal()}>
+              Ler combinado inteiro
+            </Button>
+          )}
+          <small data-visivel={fase > 0}>
+            {ultimo ? <ArrowUp aria-hidden /> : <ArrowLeft aria-hidden />}
+            {ultimo ? "Deslize para cima para continuar" : "Deslize o papel para o lado"}
+          </small>
+        </div>
+      </div>
       <dialog
-        ref={lista}
+        aria-label="Combinado completo"
+        ref={dialogo}
         className={styles.dialogo}
-        aria-label="Lista dos combinados"
         data-scroll-local
         data-no-story-tap="true"
       >
-        <header>
-          <h3>{feito ? "Combinados cumpridos" : "Combinados em aberto"}</h3>
-          <Button
-            variant={null}
-            size={null}
-            aria-label="Fechar lista"
-            onClick={() => lista.current?.close()}
-          >
-            <X size={20} />
-          </Button>
-        </header>
-        <ul>
-          {grupo.map((item) => (
-            <li key={item.id}>{item.titulo}</li>
-          ))}
-        </ul>
+        <Button
+          variant={null}
+          size={null}
+          aria-label="Fechar combinado"
+          onClick={() => dialogo.current?.close()}
+        >
+          <X size={21} />
+        </Button>
+        <p>{atual.titulo}</p>
       </dialog>
     </section>
   );

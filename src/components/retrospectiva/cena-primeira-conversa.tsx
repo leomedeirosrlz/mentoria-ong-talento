@@ -81,7 +81,7 @@ export function CenaPrimeiraConversa({ dados, parado }: { dados: DadosStories; p
   );
   const fim = useMemo(() => diaCivil(primeiro?.dataIso), [primeiro?.dataIso]);
   const calendario = Boolean(inicio && fim && inicio < fim);
-  const [batida] = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
+  const batida = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
   if (!primeiro) return null;
   const saiu = !calendario || batida > 0;
   const chegou = !calendario || batida > 1;

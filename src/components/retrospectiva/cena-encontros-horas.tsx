@@ -37,7 +37,7 @@ export function CenaEncontrosHoras({
   const total = tempo?.valor ?? 0;
   const horas = tempo?.horas ?? 0;
   const marcos = useMemo(() => marcosDoTempo(horas), [horas]);
-  const [fase] = useBatida(ASSENTAR, parado);
+  const fase = useBatida(ASSENTAR, parado);
   const [atingido, setAtingido] = useState(0);
   const final = parado || atingido === total;
   const marco = MARCOS.find((m) => m.horas === atingido);

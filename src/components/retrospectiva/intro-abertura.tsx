@@ -27,7 +27,7 @@ export function IntroAbertura({
   parado: boolean;
   onFaseChange: (fase: FaseAbertura) => void;
 }) {
-  const [batida] = useBatida(SEGURAR_MARCA, parado || revisita);
+  const batida = useBatida(SEGURAR_MARCA, parado || revisita);
   const visivel = batida > 0;
   useEffect(() => {
     onFaseChange(visivel ? "convite" : "formando");

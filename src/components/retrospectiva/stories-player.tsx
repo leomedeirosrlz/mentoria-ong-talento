@@ -164,8 +164,6 @@ export function StoriesPlayer({
   const duracao = ritmoDaCena(
     etapa,
     marcosDoTempo(medidaDeTempo(dados.minutosEmDupla)?.horas ?? 0).length,
-    dados.combinados.some(c => c.status === "feito") &&
-      dados.combinados.some(c => c.status === "em_aberto"),
     Boolean(dados.atividade.liza && dados.atividade.destaque),
   );
   const fracao = useTransform(relogio.tempo, [0, duracao], [0, 1]);
@@ -556,7 +554,7 @@ export function StoriesPlayer({
                     <CenaRodaVida dados={dados} />
                   </Preludio>
                 )}
-                {etapa === "liza" && <CenaLiza atividade={dados.atividade} parado={parado} />}
+                {etapa === "liza" && <CenaLiza atividade={dados.atividade} nome={dados.nome} comecando={dados.comecando} parado={parado} />}
                 {etapa === "escolha" && (
                   <Preludio
                     inicio="Uma dessas conversas" fecho="vai com você."

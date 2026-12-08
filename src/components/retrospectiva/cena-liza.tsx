@@ -1,72 +1,85 @@
 "use client";
 
 import { LizaBlob } from "@/components/liza/liza-blob";
+import type { LizaEstado } from "@/components/liza/tipos";
 import type { AtividadeRetro } from "@/lib/retrospectiva-atividade";
 import { LinhaRevelada, TrocaDeBatida } from "./texto-em-cena";
 import { useBatida } from "./use-batida";
 import styles from "./pessoais.module.css";
 
-const DUAS_LEMBRANCAS = [5900, 2000] as const;
-const BILHETE = [2000] as const;
+const CARTA_COM_FATO_E_BILHETE = [3200, 5200] as const;
+const CARTA_CURTA = [3200] as const;
 
 export function CenaLiza({
   atividade,
+  nome,
+  comecando,
   parado,
 }: {
   atividade: AtividadeRetro;
+  nome: string;
+  comecando: boolean;
   parado: boolean;
 }) {
   const { destaque, liza } = atividade;
   const duas = Boolean(destaque && liza);
-  const [etapa] = useBatida(duas ? DUAS_LEMBRANCAS : BILHETE, parado);
-  const noDestaque = destaque && (!liza || etapa === 0);
-  const acolheu = parado || etapa >= (duas ? 2 : 1);
-  const estado = noDestaque
-    ? "atento"
-    : liza?.expressao === "feliz"
-      ? "pronto"
-      : liza?.expressao === "timida" && !acolheu
-        ? "erro"
-        : "aberto";
+  const etapa = useBatida(duas ? CARTA_COM_FATO_E_BILHETE : CARTA_CURTA, parado);
+  let estado: LizaEstado = liza?.expressao === "timida" && !destaque ? "erro" : "atento";
+  let sorrindo = false;
+  let chamada = comecando ? "Depois do primeiro encontro…" : "Entre um encontro e outro…";
+  let corpo = destaque ? "Sua história também passou por aqui." : "Quero deixar um bilhete pra você.";
+
+  if (etapa === 1 && destaque) {
+    chamada = destaque.destaque;
+    corpo = destaque.contexto;
+  } else if (etapa > 0 && liza) {
+    sorrindo = liza.expressao === "feliz";
+    estado = sorrindo ? "pronto" : "aberto";
+    chamada = liza.chamada;
+    corpo = liza.fala;
+    if (sorrindo) {
+      chamada = destaque ? "E também teve conversa nossa." : "Gostei da sua companhia.";
+      corpo = `${liza.chamada} Obrigada por dividir esse pedaço da mentoria comigo.`;
+    }
+  }
   return (
     <section aria-label="Um recado da Liza" className={styles.cena}>
-      <div className={styles.correspondencia}>
-        <div className={styles.remetente}>
-          <LizaBlob
-            estado={estado}
-            tamanho={88}
-            sorrindo={!noDestaque && liza?.expressao === "feliz"}
-            seguirCursor={!parado}
-            estatico={parado}
-          />
-          <span>Liza</span>
-        </div>
+      <article className={styles.carta}>
+        <header className={styles.remetente}>
+          <div className={styles.retrato} aria-hidden>
+            <LizaBlob
+              estado={estado}
+              tamanho={72}
+              sorrindo={sorrindo}
+              seguirCursor={false}
+              estatico={parado}
+            />
+          </div>
+          <div>
+            <strong>Da Liza</strong>
+            <span>{nome ? `para ${nome}` : "para você"}</span>
+          </div>
+        </header>
         <div className={styles.bilhete}>
-          <TrocaDeBatida passo={noDestaque ? 0 : 1} parado={parado}>
+          <TrocaDeBatida passo={etapa} parado={parado}>
             <div className={styles.mensagem}>
-              <h2 className={styles.chamada}>
-                <LinhaRevelada parado={parado}>
-                  {noDestaque ? destaque.destaque : liza?.chamada}
-                </LinhaRevelada>
+              <h2>
+                <LinhaRevelada parado={parado}>{chamada}</LinhaRevelada>
               </h2>
               <p>
-                <LinhaRevelada
-                  visivel={Boolean(noDestaque) || acolheu}
-                  atraso={noDestaque ? 0.62 : 0}
-                  parado={parado}
-                >
-                  {noDestaque ? destaque.contexto : liza?.fala}
+                <LinhaRevelada atraso={0.45} parado={parado}>
+                  {corpo}
                 </LinhaRevelada>
               </p>
-              {parado && duas && destaque && (
-                <p className={styles.fatoQuieto}>
-                  {destaque.destaque} {destaque.contexto}
-                </p>
-              )}
             </div>
           </TrocaDeBatida>
         </div>
-      </div>
+        {parado && duas && destaque && (
+          <p className={styles.fatoQuieto}>
+            {destaque.destaque} {destaque.contexto}
+          </p>
+        )}
+      </article>
     </section>
   );
 }

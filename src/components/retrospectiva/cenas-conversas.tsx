@@ -32,7 +32,7 @@ export function Preludio({
   parado: boolean;
   children: ReactNode;
 }) {
-  const [fase] = useBatida(RESPIRO, parado);
+  const fase = useBatida(RESPIRO, parado);
   return (
     <TrocaDeBatida passo={fase} parado={parado}>
       {fase === 0 ? (
@@ -57,7 +57,7 @@ export function Preludio({
 }
 
 export function CenaIntervalo({ parado }: { parado: boolean }) {
-  const [batida] = useBatida(ENTRE_FRASES, parado);
+  const batida = useBatida(ENTRE_FRASES, parado);
   return (
     <section className={styles.centro} aria-label="Uma conversa puxou a outra">
       <div className={styles.intervalo}>
@@ -88,7 +88,7 @@ export function CenaAssuntos({
   conversas: ConversasRetro;
   parado: boolean;
 }) {
-  const [fase] = useBatida(ASSUNTOS, parado);
+  const fase = useBatida(ASSUNTOS, parado);
   const n = conversas.assuntos.length;
   const quantidade = (grande: boolean) => (
     <motion.span
@@ -168,7 +168,7 @@ export function CenaPerfil({
   persona: PersonaRetro;
   parado: boolean;
 }) {
-  const [fase] = useBatida(PERFIL, parado);
+  const fase = useBatida(PERFIL, parado);
   return (
     <section aria-label="O perfil da dupla" className={styles.centro}>
       <TrocaDeBatida passo={Math.min(fase, 1)} parado={parado}>

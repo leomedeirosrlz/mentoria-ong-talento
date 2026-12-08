@@ -7,7 +7,6 @@ import type { EtapaRetroId } from "./arte-edicao";
 export function ritmoDaCena(
   etapa: EtapaRetroId,
   marcosHoras: number,
-  doisGrupos: boolean,
   doisRecados: boolean,
 ) {
   // O contador segura cada marco por 2,2 s. A última placa tem seu próprio tempo de leitura.
@@ -19,8 +18,8 @@ export function ritmoDaCena(
       2850 + (marcosHoras + 1) * 1350 + marcosHoras * 2200 + 4100,
     assuntos: 10000,
     perfil: 9400,
-    combinados: doisGrupos ? 15600 : 9400,
-    liza: doisRecados ? 13300 : 7800,
+    combinados: 4700,
+    liza: doisRecados ? 14200 : 8900,
     roda: 5200,
     escolha: 5200,
     card: 4600,

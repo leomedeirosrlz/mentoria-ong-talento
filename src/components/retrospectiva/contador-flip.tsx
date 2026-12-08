@@ -187,7 +187,7 @@ function PlacaDigito({
 
 /**
  * Contador mecânico estilo relógio flip analógico com casas monoespaçadas fixas,
- * meia placa tombando sobre o eixo central com sombra na dobra e toque para adiantar.
+ * meia placa tombando sobre o eixo central com sombra na dobra.
  */
 export function ContadorFlip({
   valor,
