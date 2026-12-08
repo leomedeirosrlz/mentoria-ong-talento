@@ -1,57 +1,18 @@
+import { MATRIZES, type MatrizVidro } from "@/lib/retrospectiva-shader/matrizes";
+import { MARCA } from "./arte-edicao";
 import { desenharCirculoCanetaCanvas } from "./circulo-caneta";
 import { tracoDoPerfil } from "./emblemas";
 import type { EncontroRetroDemo, RetroDemoDados } from "./fixtures-demo";
 
+const { lima, amarelo, tinta, papel } = MARCA;
 const MODELOS = {
-  resumo: {
-    nome: "Meu ano em dupla",
-    papel: "#1d1931",
-    banho: "#8971df",
-    luz: "#caef96",
-    tinta: "#fff6e6",
-    angulo: -0.12,
-  },
-  tempo: {
-    nome: "Nosso tempo",
-    papel: "#2b1723",
-    banho: "#b74e68",
-    luz: "#ffb676",
-    tinta: "#fff2dd",
-    angulo: 0.35,
-  },
-  lembranca: {
-    nome: "Uma lembrança",
-    papel: "#f2dec7",
-    banho: "#d88e99",
-    luz: "#f4bc80",
-    tinta: "#3c2132",
-    angulo: -0.28,
-  },
-  assuntos: {
-    nome: "Deu assunto",
-    papel: "#142b30",
-    banho: "#468e98",
-    luz: "#b3e6d3",
-    tinta: "#eff6e8",
-    angulo: 0.61,
-  },
-  perfil: {
-    nome: "Nosso perfil",
-    papel: "#2c1834",
-    banho: "#ad509a",
-    luz: "#ffd08a",
-    tinta: "#fff0e3",
-    angulo: -0.4,
-  },
-  data: {
-    nome: "A primeira data",
-    papel: "#291c27",
-    banho: "#bf718a",
-    luz: "#ffd0a0",
-    tinta: "#fff1e4",
-    angulo: 0.18,
-  },
-} as const;
+  resumo:   { nome: "Meu ano em dupla",   papel: lima,      banho: "#c8dd70", luz: amarelo,    tinta,            acento: "#28331c", matriz: "capa" },
+  tempo:    { nome: "Nosso tempo",        papel: amarelo,   banho: "#d8ae25", luz: "#fff1a8", tinta,            acento: "#344420", matriz: "arte_final" },
+  lembranca:{ nome: "Uma lembrança",      papel,            banho: "#d4dfad", luz: lima,      tinta,            acento: "#486225", matriz: "fotograma" },
+  assuntos: { nome: "Deu assunto",        papel: "#183639", banho: "#37756f", luz: lima,      tinta: papel,     acento: "#d5e8a6", matriz: "afinidade" },
+  perfil:   { nome: "Nosso perfil",       papel: "#283121", banho: "#778e3f", luz: amarelo,   tinta: papel,     acento: amarelo,   matriz: "perfil" },
+  data:     { nome: "A primeira data",    papel: amarelo,   banho: "#e7b02a", luz: "#fff1a8", tinta,            acento: "#394621", matriz: "panorama" },
+} as const satisfies Record<string, { nome: string; papel: string; banho: string; luz: string; tinta: string; acento: string; matriz: MatrizVidro }>;
 export type ModeloCartaz = keyof typeof MODELOS;
 export type PreferenciasCartaz = {
   modelo: ModeloCartaz;
@@ -107,28 +68,31 @@ function textura(ctx: CanvasRenderingContext2D) {
 }
 
 function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz) {
-  const { papel, banho, luz, angulo } = MODELOS[modelo];
+  const { papel, banho, luz, matriz } = MODELOS[modelo];
   ctx.fillStyle = papel;
   ctx.fillRect(0, 0, 540, h);
   ctx.save();
-  ctx.translate(270, h / 2);
-  ctx.rotate(angulo);
-  for (const sinal of [-1, 1]) {
-    ctx.save();
-    ctx.scale(1, sinal);
-    const y = h * 0.48;
-    const curva = new Path2D();
-    curva.moveTo(-490, y + 45);
-    curva.bezierCurveTo(-140, y + 92, -58, y - h * 0.29, 100, y - h * 0.16);
-    curva.bezierCurveTo(188, y - h * 0.06, 340, y + 40, 505, y - 25);
-    for (let i = 16; i > 0; i--) {
-      ctx.strokeStyle = i > 4 ? banho : luz;
-      ctx.globalAlpha = i > 4 ? 0.065 : 0.105;
-      ctx.lineWidth = i * h * 0.009;
-      ctx.stroke(curva);
-    }
-    ctx.restore();
+  ctx.scale(540 / 100, h / 100);
+  const chapa = MATRIZES[matriz];
+  const gradiente = ctx.createLinearGradient(3, 92, 93, 4);
+  gradiente.addColorStop(0, banho);
+  gradiente.addColorStop(0.55, papel);
+  gradiente.addColorStop(1, banho);
+  const base = new Path2D(chapa.banho);
+  const reflexo = new Path2D(chapa.luz);
+  ctx.lineJoin = "round";
+  for (let i = 7; i > 0; i--) {
+    ctx.globalAlpha = 0.045;
+    ctx.lineWidth = i * 1.1;
+    ctx.strokeStyle = banho;
+    ctx.stroke(base);
   }
+  ctx.globalAlpha = 0.86;
+  ctx.fillStyle = gradiente;
+  ctx.fill(base, "evenodd");
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = luz;
+  ctx.fill(reflexo, "evenodd");
   ctx.restore();
   textura(ctx);
 }
@@ -169,7 +133,7 @@ export function imprimirCartaz(
     "system-ui, sans-serif";
   const serif = "Georgia, serif";
   const mono = "ui-monospace, monospace";
-  const acento = id === "lembranca" ? "#76374d" : cores.luz;
+  const acento = cores.acento;
   const memoria = escolhido ?? dados.encontros[0];
   const temAssunto = escolha.lembranca && memoria?.tema;
   const top = dados.conversas.assuntos[0];

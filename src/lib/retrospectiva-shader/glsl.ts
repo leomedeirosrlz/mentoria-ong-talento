@@ -1,3 +1,5 @@
+import { GRADE_ATLAS, LADO_CHAPA, MARGEM_ATLAS, ORDEM_MATRIZES, vetoresDaMatriz } from "./matrizes";
+
 // Vidro fosco e luz refratada. Mesmo campo óptico nas duas APIs.
 export const RETRO_GLSL_VERTEX = `#version 300 es
 precision highp float;
@@ -19,15 +21,17 @@ layout(std140) uniform Uniforms {
   vec4 params0;        // res.x, res.y, ponteiro.x, ponteiro.y
   vec4 params1;        // ancora.x, ancora.y, seed_vec.x, seed_vec.y
   vec4 lima_time;      // cor_lima.rgb, time
-  vec4 amarelo_cena;   // cor_amarelo.rgb, sceneProgress (0..3 contínuo)
+  vec4 amarelo_cena;   // cor_amarelo.rgb, sceneProgress (origem da composição)
   vec4 prof_comecando; // cor_profundidade.rgb, comecando
   vec4 motion;         // rotacao, grao, intensidade, deslocamentoVertical
   vec4 ripple0;        // x, y, idadeSeg, forca
   vec4 ripple1;        // x, y, idadeSeg, forca
   vec4 ripple2;        // x, y, idadeSeg, forca
   vec4 ripple3;        // x, y, idadeSeg, forca
+  vec4 passagem;       // índice de destino, fração da passagem
 };
 
+uniform sampler2D chapas;
 in vec2 v_uv;
 out vec4 fragColor;
 
@@ -37,55 +41,62 @@ float hash21(vec2 p_in) {
   return fract(p.x * p.y);
 }
 
-float gauss(float x) { return exp(-x * x); }
+const int N = ${ORDEM_MATRIZES.length};
+const vec2 pivos[N] = vec2[N](${vetoresDaMatriz("pivo", "vec2")});
+const vec4 movimentos[N] = vec4[N](${vetoresDaMatriz("movimento", "vec4")});
+
+vec2 localDaChapa(vec2 uv, int id, float camada, float t, vec2 mao) {
+  vec2 pivot = pivos[id];
+  vec4 m = movimentos[id];
+  float razao = clamp(params0.x / max(1.0, params0.y), 0.39, 2.5);
+  float circular = (id == 0 || id == 5 || id == 7) ? 0.36 : 0.06;
+  float aspecto = pow(razao, circular);
+  vec2 p = (uv - pivot) * vec2(aspecto, 1.0 / aspecto);
+  float fase = t + camada * 0.48;
+  float ang = m.z * sin(fase) + motion.x * 0.04;
+  p = vec2(p.x * cos(ang) - p.y * sin(ang), p.x * sin(ang) + p.y * cos(ang));
+  p.y *= 1.0 + m.w * sin(fase);
+  p += m.xy * vec2(sin(fase), cos(fase)) + mao * (0.66 + camada * 0.43);
+  if (id == 3) p.y += 0.048 * sin(p.x * 10.0 + t * 1.6);
+  if (id == 1 || id == 6) p.x += p.y * sin(fase) * 0.07;
+  p += pivot + (params1.xy - 0.5) * 0.030;
+  vec2 grid = vec2(${GRADE_ATLAS[0]}.0, ${GRADE_ATLAS[1]}.0);
+  vec2 cell = vec2(float(id % ${GRADE_ATLAS[0]}), float(id / ${GRADE_ATLAS[0]}));
+  vec2 tile = (p + ${MARGEM_ATLAS}) / ${1 + 2 * MARGEM_ATLAS};
+  return (cell + clamp(tile, vec2(${0.5 / LADO_CHAPA}), vec2(${1 - 0.5 / LADO_CHAPA}))) / grid;
+}
+
+vec2 relevo(vec2 uv, float indice, float t, vec2 mao) {
+  int id = clamp(int(indice + 0.5), 0, N - 1);
+  float banho = texture(chapas, localDaChapa(uv, id, 0.0, t, mao)).r;
+  float luz = texture(chapas, localDaChapa(uv, id, 1.0, t, mao)).g;
+  return vec2(banho, luz);
+}
 
 float toque(vec2 uv, vec4 r) {
-  vec2 d = (uv - r.xy) * vec2(1.6, 1.0);
-  return r.w * exp(-max(r.z, 0.0) * 4.8 - 9.0 * dot(d, d));
+  vec2 d = (uv - r.xy) * vec2(1.4, 1.0);
+  return r.w * exp(-max(r.z, 0.0) * 4.0 - 9.0 * dot(d, d));
 }
 
 void main() {
   vec2 uv = v_uv;
-  // Duas faces curvas projetam luz nas margens. A separação entre a luz
-  // difusa e o filete refratado dá espessura ao vidro e deixa o texto em repouso.
-  float aspecto = clamp(params0.x / max(params0.y, 1.0), 0.70, 1.60);
-  float tempo = lima_time.w * 0.30 + params1.z * 2.0;
-  float capitulo = amarelo_cena.w;
+  float t = lima_time.w * 0.34 + params1.z * 0.24;
   float impulso = toque(uv, ripple0) + toque(uv, ripple1) + toque(uv, ripple2) + toque(uv, ripple3);
-  vec2 mao = (params0.zw - vec2(0.5)) * vec2(0.105, 0.075);
-  vec2 plano = (uv - vec2(0.5) - mao) * vec2(aspecto, 1.0);
-  float janela = max(0.0, 1.0 - abs(capitulo - 1.0));
-  float prisma = max(0.0, 1.0 - abs(capitulo - 2.0));
-  float eco = max(0.0, 1.0 - abs(capitulo - 3.0));
-  float giro = prisma * 1.03 - janela * 0.22 + eco * 0.34;
-  vec2 p = vec2(plano.x * cos(giro) - plano.y * sin(giro), plano.x * sin(giro) + plano.y * cos(giro));
-  float x = p.x + (params1.x - 0.5) * 0.48;
-  float y = p.y - motion.w * 0.06;
-  float angulo = clamp(motion.x, -0.82, 0.82);
-  float folego = sin(tempo) * 0.024;
-  float foco = sin(x * (2.4 + capitulo * 0.55) - tempo * 0.60) * 0.028;
-  float topo = -0.54 + (0.25 + folego) * gauss((x + 0.16) * (2.1 + capitulo * 0.32))
-             + x * angulo + foco + janela * 0.085 * sin(x * 4.1);
-  float base = 0.53 - (0.24 - folego) * gauss((x - 0.20) * (2.8 - capitulo * 0.24))
-             - x * angulo * 0.60 + foco * 0.6;
-  float a = y - topo + impulso * 0.035;
-  float b = y - base - impulso * 0.04;
-  float focoA = gauss((x + 0.23 + folego) * 1.9);
-  float focoB = gauss((x - 0.19 - folego) * 2.3);
-  float difusa = gauss(a / 0.115) * focoA * 0.72 + gauss(b / 0.105) * focoB * 0.87;
-  float dobra = gauss((a - 0.048) / 0.025) * focoA * 0.54 + gauss((b + 0.052) / 0.034) * focoB * 0.77
-              + eco * gauss((b + 0.135) / 0.024) * focoB * 0.48;
-  float reflexo = gauss((a + 0.012) / 0.018) * focoA * 0.77 + gauss((b - 0.004) / 0.023) * focoB;
-  float leitura = 0.36 + 0.64 * smoothstep(0.08, 0.32, length(p * vec2(0.85, 1.0)));
-  float energia = leitura * clamp(motion.z + impulso * 0.20, 0.48, 1.22);
-  vec3 vidro = prof_comecando.rgb * (0.88 + 0.2 * gauss(x * 1.8));
-  vec3 cor = mix(vidro, lima_time.rgb, clamp((difusa + dobra) * energia, 0.0, 1.0));
-  vec3 luz = mix(amarelo_cena.rgb, vec3(1.0, 0.99, 0.96), 0.15);
-  vec3 refratada = mix(cor, luz, clamp(reflexo * energia, 0.0, 1.0));
-  vec3 srgb = max(1.055 * pow(max(refratada, vec3(0.0001)), vec3(1.0 / 2.4)) - vec3(0.055), vec3(0.0));
+  vec2 mao = (params0.zw - vec2(0.5)) * vec2(0.065, 0.048);
+  mao.y += motion.w * 0.045 + impulso * 0.026;
+  vec2 campos = relevo(uv, passagem.x, t, mao);
+  if (passagem.y < 1.0) {
+    float mistura = smoothstep(0.0, 1.0, passagem.y + (uv.y - 0.5) * 0.38 * sin(3.14159 * passagem.y));
+    campos = mix(relevo(uv, amarelo_cena.w, t, mao), campos, mistura);
+  }
+  float leitura = mix(0.28, 1.0, smoothstep(0.14, 0.48, length((uv - vec2(0.5)) * vec2(1.15, 1.0))));
+  float veio = smoothstep(0.08, 0.45, campos.x) * (1.0 - smoothstep(0.46, 0.92, campos.x));
+  float lampada = 0.5 + 0.5 * sin(uv.x * 5.7 - uv.y * 3.9 + t * 0.68);
+  float banho = clamp(campos.x * (0.45 + 0.52 * lampada) * leitura * motion.z, 0.0, 1.0);
+  float luz = clamp((campos.y * (0.73 + 0.26 * lampada) + veio * 0.31) * leitura * motion.z, 0.0, 1.0);
+  vec3 linear = mix(mix(prof_comecando.rgb, lima_time.rgb, banho), amarelo_cena.rgb, luz);
+  vec3 srgb = max(1.055 * pow(max(linear, vec3(0.0001)), vec3(1.0 / 2.4)) - vec3(0.055), vec3(0.0));
   float grao = hash21(floor(uv * params0.xy) + params1.zw * 19.0) - 0.5;
-  vec3 final_srgb = clamp(srgb + vec3(grao * (0.055 + difusa * 0.035) * motion.y), vec3(0.0), vec3(1.0));
-
-  fragColor = vec4(final_srgb, 1.0);
+  fragColor = vec4(clamp(srgb + grao * (0.045 + veio * 0.04) * motion.y, 0.0, 1.0), 1.0);
 }
 `;

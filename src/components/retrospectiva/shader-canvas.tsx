@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactElement,
+  type CSSProperties,
 } from "react";
 import type { RetroBackend, RetroCenaConfig, RetroNivel } from "@/lib/retrospectiva-shader/cena";
 import {
@@ -16,12 +17,14 @@ import {
   type InstanciaRetroShader,
 } from "@/lib/retrospectiva-shader/engine";
 import { decidirTierRetro } from "@/lib/retrospectiva-shader/tiering";
+import { AnimatePresence, motion } from "motion/react";
+import { MATRIZES } from "@/lib/retrospectiva-shader/matrizes";
 import { cn } from "@/lib/utils";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 
 export interface RetroShaderCanvasProps {
   cena: RetroCenaConfig;
-  /** Progresso contínuo (0..3) para morphing fluido do shader durante swipe vertical */
+  /** Posição contínua entre duas chapas consecutivas para morphing fluido do shader durante swipe vertical */
   progressoCena?: number;
   ponteiro?: { x: number; y: number };
   deslocamento?: number;
@@ -80,32 +83,36 @@ function lerSinaisNavegador(): {
   };
 }
 
-function PosterVidro({ cena }: { cena: RetroCenaConfig }): ReactElement {
+function PosterVidro({ cena, animar }: { cena: RetroCenaConfig; animar: boolean }): ReactElement {
   const id = useId().replace(/:/g, "");
-  const fundo = rgbCss(cena.corProfundidade);
+  const chapa = MATRIZES[cena.id];
   const banho = rgbCss(cena.corLima);
-  const reflexo = rgbCss(cena.corAmarelo);
-  const inclinacao = Math.max(-32, Math.min(32, cena.rotacao * 40));
-  const centro = cena.ancora[0] * 220 + 260;
-  const trilho = `M-170 -50 Q${centro} 440 970 -65 M-160 1110 Q${centro + 150} 501 960 1125`;
+  const luz = rgbCss(cena.corAmarelo);
+  const [x, y, angulo, escala] = chapa.movimento;
   return (
-    <svg aria-hidden="true" viewBox="0 0 800 1000" preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-0 h-full w-full select-none">
+    <motion.svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"
+      initial={{ opacity: animar ? 0 : 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: animar ? 0.58 : 0 }}
+      className="pointer-events-none absolute inset-0 h-full w-full select-none"
+      style={{
+        "--retro-dx": `${x * 100}%`, "--retro-dy": `${y * 100}%`,
+        "--retro-giro": `${angulo * 57.3}deg`, "--retro-escala": 1 + escala,
+        transformOrigin: `${chapa.pivo[0] * 100}% ${chapa.pivo[1] * 100}%`,
+      } as CSSProperties}>
       <defs>
-        <filter id={id + "-difusa"} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="35" />
-        </filter>
-        <filter id={id + "-luz"} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="11" />
-        </filter>
+        <linearGradient id={id + "-banho"} x2="1" y2=".6" gradientUnits="objectBoundingBox">
+          <stop stopColor={banho} /><stop offset=".60" stopColor={banho} stopOpacity=".46" /><stop offset="1" stopColor={banho} />
+        </linearGradient>
+        <filter id={id + "-fosco"} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8" /></filter>
+        <filter id={id + "-fio"} x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation=".63" /></filter>
       </defs>
-      <rect width="800" height="1000" fill={fundo} />
-      <g fill="none" transform={`rotate(${inclinacao} 400 500)`}>
-        <path d={trilho} stroke={banho} strokeWidth="108" opacity=".9" filter={`url(#${id}-difusa)`} />
-        <path d={trilho} stroke={banho} strokeWidth="20" transform="translate(0 28)" filter={`url(#${id}-luz)`} />
-        <path d={trilho} stroke={reflexo} strokeWidth="21" opacity=".87" filter={`url(#${id}-luz)`} />
+      <rect width="100" height="100" fill={rgbCss(cena.corProfundidade)} />
+      <g fillRule="evenodd" style={{ transformOrigin: "inherit" }}>
+        <path d={chapa.banho} fill={`url(#${id}-banho)`} filter={`url(#${id}-fosco)`} />
+        <path d={chapa.banho} fill={banho} opacity=".19" />
+        <path d={chapa.luz} fill={luz} opacity=".85" filter={`url(#${id}-fio)`} />
       </g>
-    </svg>
+    </motion.svg>
   );
 }
 
@@ -313,7 +320,9 @@ export function RetroShaderCanvas({
         chavePoster ? "T0" : (statusAtual?.nivel ?? decisao.nivel)
       }
     >
-      <PosterVidro cena={cena} />
+      <AnimatePresence initial={false}>
+        <PosterVidro key={cena.id} cena={cena} animar={papelMovel} />
+      </AnimatePresence>
       {backend !== "poster" && (
         <canvas
           key={chaveBoot}

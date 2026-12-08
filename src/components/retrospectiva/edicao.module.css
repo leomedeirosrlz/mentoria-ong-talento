@@ -21,27 +21,15 @@
   opacity: 1;
   transition: opacity 0.45s ease;
 }
-.fundoTinta[data-edicao="intervalo"] {
-  opacity: 0.5;
-}
-.fundoTinta[data-edicao="card"] {
-  opacity: 0.74;
-}
-.leitura .fundoTinta {
-  visibility: hidden;
-}
-.fundoTinta [data-retro-papel-movel] > svg {
+.leitura .fundoTinta { visibility: hidden; }
+.fundoTinta [data-retro-papel-movel] > svg > g {
   translate: var(--retro-tinta-x, 0%) var(--retro-tinta-y, 0%);
-  transition: translate 0.35s ease-out;
-  animation: deslizarTinta 9s ease-in-out infinite alternate;
+  transition: translate .35s ease-out;
+  animation: deslocarChapa 6.8s ease-in-out infinite alternate;
 }
-@keyframes deslizarTinta {
-  from {
-    transform: scale(1.18) translate(-2%, 2%) rotate(-1.2deg);
-  }
-  to {
-    transform: scale(1.18) translate(2%, -2%) rotate(1.2deg);
-  }
+@keyframes deslocarChapa {
+  from { transform: translate(calc(-1 * var(--retro-dx)), calc(-1 * var(--retro-dy))) rotate(calc(-1 * var(--retro-giro))); }
+  to { transform: translate(var(--retro-dx), var(--retro-dy)) rotate(var(--retro-giro)) scaleY(var(--retro-escala)); }
 }
 .cabecalho {
   position: absolute;
@@ -53,6 +41,14 @@
   align-items: center;
   gap: clamp(14px, 4vw, 38px);
   color: var(--retro-texto);
+}
+.cabecalho::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * max(18px, env(safe-area-inset-top))) calc(-1 * var(--margem)) -24px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--retro-papel) 70%, transparent), transparent);
+  pointer-events: none;
 }
 .barras {
   display: flex;

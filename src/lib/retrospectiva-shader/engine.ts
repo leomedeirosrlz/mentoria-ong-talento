@@ -11,6 +11,7 @@ import {
   type DecisaoTierRetro,
   type MotivoTierRetro,
 } from "./tiering";
+import { atlasDoVidro, ORDEM_MATRIZES } from "./matrizes";
 import { RETRO_WGSL_SHADER } from "./wgsl";
 
 // Tipos locais mínimos de WebGPU para não depender de @webgpu/types no tsconfig do projeto
@@ -27,6 +28,7 @@ interface GpuTextureViewLike {
 
 interface GpuTextureLike {
   createView: () => GpuTextureViewLike;
+  destroy: () => void;
 }
 
 interface GpuRenderPassEncoderLike {
@@ -49,6 +51,7 @@ interface GpuCommandEncoderLike {
 interface GpuQueueLike {
   writeBuffer: (buffer: GpuBufferLike, bufferOffset: number, data: BufferSource) => void;
   submit: (commandBuffers: unknown[]) => void;
+  copyExternalImageToTexture: (origem: { source: HTMLCanvasElement }, destino: { texture: GpuTextureLike }, tamanho: [number, number]) => void;
 }
 
 interface GpuShaderModuleLike {
@@ -60,6 +63,8 @@ interface GpuShaderModuleLike {
 interface GpuDeviceLike {
   lost: Promise<{ reason?: string; message?: string }>;
   queue: GpuQueueLike;
+  createTexture: (desc: { size: [number, number]; format: string; usage: number }) => GpuTextureLike;
+  createSampler: (desc: { minFilter: string; magFilter: string }) => unknown;
   createShaderModule: (desc: { code: string }) => GpuShaderModuleLike;
   createBuffer: (desc: { size: number; usage: number }) => GpuBufferLike;
   createBindGroupLayout: (desc: unknown) => unknown;
@@ -131,13 +136,13 @@ export interface InstanciaRetroShader {
   dispose: () => void;
 }
 
-const BYTES_UNIFORMS = 40 * 4;
+const BYTES_UNIFORMS = 44 * 4;
 const MAX_DIMENSAO_PX = 4096;
 const AMOSTRAS_SONDA = 48;
 
 function srgbParaLinear(c: number): number {
   const clamped = c < 0.0001 ? 0.0001 : c > 1 ? 1 : c;
-  return Math.pow(clamped, 2.2);
+  return clamped <= 0.04045 ? clamped / 12.92 : Math.pow((clamped + 0.055) / 1.055, 2.4);
 }
 
 function derivarSeedVec(seedNumerica: number): [number, number] {
@@ -278,6 +283,12 @@ async function criarDriverWebGPU(
     usage: usageUniform | usageCopyDst,
   });
 
+  const atlas = atlasDoVidro();
+  const tamanho: [number, number] = [atlas.width, atlas.height];
+  // COPY_DST | TEXTURE_BINDING | RENDER_ATTACHMENT para uma fonte Canvas.
+  const texturaChapas = device.createTexture({ size: tamanho, format: "rgba8unorm", usage: 0x16 });
+  device.queue.copyExternalImageToTexture({ source: atlas }, { texture: texturaChapas }, tamanho);
+  const filtro = device.createSampler({ minFilter: "linear", magFilter: "linear" });
   const bindGroupLayout = device.createBindGroupLayout({
     entries: [
       {
@@ -285,6 +296,8 @@ async function criarDriverWebGPU(
         visibility: stageVertex | stageFragment,
         buffer: { type: "uniform" },
       },
+      { binding: 1, visibility: stageFragment, texture: { sampleType: "float" } },
+      { binding: 2, visibility: stageFragment, sampler: { type: "filtering" } },
     ],
   });
 
@@ -310,7 +323,11 @@ async function criarDriverWebGPU(
 
   const bindGroup = device.createBindGroup({
     layout: bindGroupLayout,
-    entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: texturaChapas.createView() },
+      { binding: 2, resource: filtro },
+    ],
   });
 
   let destruidoIntencionalmente = false;
@@ -408,6 +425,7 @@ async function criarDriverWebGPU(
           // Ignora caso o contexto já tenha sido liberado pelo navegador
         }
       }
+      texturaChapas.destroy();
       uniformBuffer.destroy();
       device.destroy();
     },
@@ -476,9 +494,12 @@ function criarDriverWebGL2(
   }
   gl.uniformBlockBinding(program, uboIndex, 0);
 
+  const atlas = atlasDoVidro();
+  const texturaChapas = gl.createTexture();
   const ubo = gl.createBuffer();
   const vao = gl.createVertexArray();
-  if (!ubo || !vao) {
+  if (!ubo || !vao || !texturaChapas) {
+    if (texturaChapas) gl.deleteTexture(texturaChapas);
     if (ubo) gl.deleteBuffer(ubo);
     if (vao) gl.deleteVertexArray(vao);
     gl.deleteProgram(program);
@@ -491,6 +512,14 @@ function criarDriverWebGL2(
 
   gl.useProgram(program);
   gl.bindVertexArray(vao);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texturaChapas);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(gl.getUniformLocation(program, "chapas"), 0);
 
   const handleLost = (e: Event) => {
     e.preventDefault();
@@ -531,6 +560,7 @@ function criarDriverWebGL2(
       canvas.removeEventListener("webglcontextlost", handleLost);
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.UNIFORM_BUFFER, null);
+      gl.deleteTexture(texturaChapas);
       gl.deleteVertexArray(vao);
       gl.deleteBuffer(ubo);
       gl.deleteProgram(program);
@@ -564,8 +594,10 @@ export async function montarMotorRetro(
   let ptrAtualY = 0.5;
   let deslocamentoAlvo = 0;
   let deslocamentoAtual = 0;
-  let progressoCenaAlvo = opcoes.cena.cenaIndex;
-  let progressoCenaAtual = opcoes.cena.cenaIndex;
+  let origem = opcoes.cena.cenaIndex;
+  let destinoChapa = origem;
+  let passagem = 1;
+  let passagemManual = false;
 
   // Ring buffer de 4 ripples simultâneos (x, y, inicioSeg, forca) — zero alocação no loop
   const ripplesX = new Float32Array(4);
@@ -585,8 +617,7 @@ export async function montarMotorRetro(
   let fpsEstimado = 60;
   let p95Ms: number | null = null;
 
-  // Buffers pré-alocados: 40 floats (10 vec4) — zero alocação no hot loop rAF
-  const uniforms = new Float32Array(40);
+  const uniforms = new Float32Array(BYTES_UNIFORMS / 4);
   const sondaAmostras = new Float64Array(AMOSTRAS_SONDA);
   let sondaCount = 0;
   let sondaAvaliada = false;
@@ -618,7 +649,10 @@ export async function montarMotorRetro(
     uniforms[6] = seedX;
     uniforms[7] = seedY;
     uniforms[11] = tempoSegundos;
-    uniforms[15] = progressoCenaAtual;
+    if (!passagemManual) passagem = tempoFixo !== null ? 1 : Math.min(1, passagem + dt / 0.74);
+    uniforms[15] = origem;
+    uniforms[40] = destinoChapa;
+    uniforms[41] = passagem;
     uniforms[19] = cenaAtual.comecando ? 1 : 0;
     uniforms[23] = deslocamentoAtual;
 
@@ -782,7 +816,6 @@ export async function montarMotorRetro(
     ptrAtualX += (ptrAlvoX - ptrAtualX) * 0.16;
     ptrAtualY += (ptrAlvoY - ptrAtualY) * 0.16;
     deslocamentoAtual += (deslocamentoAlvo - deslocamentoAtual) * 0.22;
-    progressoCenaAtual += (progressoCenaAlvo - progressoCenaAtual) * 0.12;
 
     const tempoSegundos =
       tempoFixo !== null ? tempoFixo : (agoraMs - tempoBaseMs) * 0.001;
@@ -879,18 +912,27 @@ export async function montarMotorRetro(
     atualizarCena(novaCena) {
       cenaAtual = novaCena;
       prepararVidro(novaCena);
-      progressoCenaAlvo = novaCena.cenaIndex;
-      if (tempoFixo !== null) {
-        progressoCenaAtual = novaCena.cenaIndex;
+      passagemManual = false;
+      if (novaCena.cenaIndex !== destinoChapa) {
+        const anterior = destinoChapa;
+        if (novaCena.cenaIndex === origem) {
+          passagem = 1 - passagem;
+          origem = anterior;
+        } else {
+          origem = passagem < 0.5 ? origem : anterior;
+          passagem = 0;
+        }
+        destinoChapa = novaCena.cenaIndex;
       }
       renderizarUnicoOuLoop();
     },
     atualizarProgressoCena(progresso) {
-      progressoCenaAlvo = progresso < 0 ? 0 : progresso > 3 ? 3 : progresso;
-      if (!animar || tempoFixo !== null) {
-        progressoCenaAtual = progressoCenaAlvo;
-        renderizarUnicoOuLoop();
-      }
+      const valor = Math.max(0, Math.min(ORDEM_MATRIZES.length - 1, progresso));
+      origem = Math.floor(valor);
+      destinoChapa = Math.ceil(valor);
+      passagem = valor - origem;
+      passagemManual = true;
+      renderizarUnicoOuLoop();
     },
     dispararRipple(x, y, forca = 1) {
       const idx = rippleCursor & 3;

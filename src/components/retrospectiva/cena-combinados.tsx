@@ -80,11 +80,11 @@ export function CenaCombinados({
           <>
             <span
               aria-hidden="true"
-              className="absolute inset-[3%_1%_-1%] translate-y-1 rotate-[-6deg] border border-[#8b749c]/40 bg-[#b497c2]"
+              className="absolute inset-[3%_1%_-1%] translate-y-1 rotate-[-6deg] border border-[#65743e]/40 bg-[#a0c644]"
             />
             <span
               aria-hidden="true"
-              className="absolute inset-[1%_0] translate-x-1 rotate-[3deg] border border-[#8b749c]/35 bg-[#eee3cf]"
+              className="absolute inset-[1%_0] translate-x-1 rotate-[3deg] border border-[#65743e]/35 bg-[#fff0a6]"
             />
           </>
         )}
@@ -135,7 +135,7 @@ export function CenaCombinados({
             transition={{ duration: reduzido ? 0 : 0.27, ease: CURVA }}
             aria-pressed={feito ? revelado : guardado}
             aria-label={`${atual.titulo}. ${feito ? (revelado ? "Concluído na mentoria" : "Virar ficha") : guardado ? "Remover da lembrança privada" : "Guardar na lembrança privada"}`}
-            className="relative flex min-h-[clamp(10.5rem,26dvh,15.4rem)] w-full touch-none flex-col justify-between overflow-hidden rounded-[2px] bg-[#fbf4e3] p-[clamp(1.25rem,4.8vw,2.1rem)] text-left text-[#302636] shadow-[0_13px_32px_-16px_#34203c80]"
+            className="relative flex min-h-[clamp(10.5rem,26dvh,15.4rem)] w-full touch-none flex-col justify-between overflow-hidden rounded-[2px] bg-[#fbf4e3] p-[clamp(1.25rem,4.8vw,2.1rem)] text-left text-[#323232] shadow-[0_13px_32px_-16px_#1c221c80]"
           >
             <span className="flex items-center justify-between font-mono text-[.64rem] tracking-[.1em] uppercase">
               <span>{atual.registradoEm}</span>
@@ -173,7 +173,7 @@ export function CenaCombinados({
               initial={false}
               animate={{ scale: revelado || guardado ? 0.4 : 1 }}
               transition={{ duration: reduzido ? 0 : 0.32, ease: CURVA }}
-              className="absolute right-0 bottom-0 size-10 origin-bottom-right bg-[linear-gradient(135deg,transparent_48%,#d7c9b4_50%,#ece0c7_84%,#aa8caa_85%)]"
+              className="absolute right-0 bottom-0 size-10 origin-bottom-right bg-[linear-gradient(135deg,transparent_48%,#d7c9b4_50%,#ece0c7_84%,#849252_85%)]"
             />
           </motion.button>
         </AnimatePresence>
@@ -199,7 +199,7 @@ export function CenaCombinados({
         aria-label="Todos os combinados"
         data-no-story-tap="true"
         data-scroll-local=""
-        className="fixed inset-0 m-auto max-h-[80dvh] w-[min(88vw,25rem)] overflow-y-auto rounded-md bg-[#fbf4e3] p-5 text-left text-[#302636] backdrop:bg-[#24162d]/65"
+        className="fixed inset-0 m-auto max-h-[80dvh] w-[min(88vw,25rem)] overflow-y-auto rounded-md bg-[#fbf4e3] p-5 text-left text-[#323232] backdrop:bg-[#242720]/65"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-xl font-medium">Seus combinados</h3>

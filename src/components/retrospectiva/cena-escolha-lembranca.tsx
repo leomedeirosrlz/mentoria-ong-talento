@@ -53,7 +53,7 @@ export function CenaEscolhaLembranca({
       <motion.div
         layoutId="moldura-lembranca"
         transition={{ duration: reduzido ? 0 : 0.5, ease: [0.32, 0, 0.15, 1] }}
-        className="relative w-[min(80vw,22rem)] bg-[#fff0d8] text-[#35263b] shadow-[4px_6px_0_#ae6981]"
+        className="relative w-[min(80vw,22rem)] bg-[#f3f4e8] text-[#323232] shadow-[4px_6px_0_#a0c644]"
       >
         <Button
           variant={null}
@@ -88,7 +88,7 @@ export function CenaEscolhaLembranca({
               visivel={
                 confirmando || lembrancaEscolhida?.numero === encontro.numero
               }
-              cor="#933f46"
+              cor="#526c28"
               duracao={0.47}
               espessura={2.1}
               className="absolute -inset-x-[6%] -inset-y-[20%] h-[145%] w-[112%] -rotate-2"

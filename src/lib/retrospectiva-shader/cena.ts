@@ -1,6 +1,8 @@
 import { hashSeed, rand } from "@/lib/banner";
 
-export type RetroCenaId = "capa" | "panorama" | "afinidade" | "arte_final";
+import { ORDEM_MATRIZES, type MatrizVidro } from "./matrizes";
+
+export type RetroCenaId = MatrizVidro;
 export type RetroBackend = "webgpu" | "webgl2" | "poster";
 export type RetroNivel = "T0" | "T1" | "T2";
 
@@ -8,7 +10,7 @@ export interface RetroCenaConfig {
   id: RetroCenaId;
   seedTexto: string;
   seedNumerica: number;
-  cenaIndex: number; // 0=capa, 1=panorama, 2=afinidade, 3=arte_final
+  cenaIndex: number;
   corLima: [number, number, number];
   corAmarelo: [number, number, number];
   corProfundidade: [number, number, number];
@@ -18,13 +20,6 @@ export interface RetroCenaConfig {
   intensidadeLuz: number;
   comecando: boolean;
 }
-
-const CENA_INDEX: Record<RetroCenaId, number> = {
-  capa: 0,
-  panorama: 1,
-  afinidade: 2,
-  arte_final: 3,
-};
 
 // Cores base da marca em sRGB [0..1] — o shader converte para linear antes da mistura
 const BASE_LIMA: [number, number, number] = [0.6235, 0.7804, 0.2627]; // #9FC743
@@ -61,7 +56,7 @@ export function criarCenaRetro(params: {
   // Mistura id da cena na PRNG para cada capítulo ter variação própria mantendo a mesma seed da pessoa
   const rng = rand(hashSeed(`${seedLimpa}::${params.id}`));
 
-  const cenaIndex = CENA_INDEX[params.id];
+  const cenaIndex = ORDEM_MATRIZES.indexOf(params.id);
 
   // Âncora base varia por capítulo para evitar repetição visual entre telas sequenciais
   let ancoraX = 0.34 + rng() * 0.34;

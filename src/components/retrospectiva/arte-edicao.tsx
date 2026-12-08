@@ -1,17 +1,20 @@
 import { criarCenaRetro, type RetroCenaId } from "@/lib/retrospectiva-shader/cena";
 
-// Fundo, luz difusa e reflexo estreito do vidro. A inclinação e o foco mudam o corte da luz.
+// Cores-mestras da identidade aplicada da Realiza (roteiro de lançamento).
+export const MARCA = { lima: "#a0c644", amarelo: "#ffd531", tinta: "#323232", papel: "#f3f4ef" } as const;
+const { lima, amarelo, tinta, papel } = MARCA;
+
 export const TINTAS = {
-  abertura:          { papel: "#171521", sombra: "#8d73ef", luz: "#c1fa80", tinta: "#cbf59e", texto: "#fff9ee", angulo: -0.19, foco: 0.32, material: "capa" },
-  primeira_conversa: { papel: "#24182c", sombra: "#ca669d", luz: "#ffb377", tinta: "#ffd3ad", texto: "#fff3e3", angulo: 0.22, foco: 0.64, material: "panorama" },
-  intervalo:         { papel: "#161e2b", sombra: "#456696", luz: "#afd1d1", tinta: "#c0e6de", texto: "#fff2df", angulo: 0.49, foco: 0.72, material: "capa" },
-  assuntos:          { papel: "#112327", sombra: "#428b9a", luz: "#aed9f5", tinta: "#b9e1f4", texto: "#f0f4e9", angulo: -0.34, foco: 0.65, material: "afinidade" },
-  perfil:            { papel: "#24172a", sombra: "#b15199", luz: "#ffc762", tinta: "#ffcf8a", texto: "#fff3dd", angulo: 0.08, foco: 0.45, material: "arte_final" },
-  encontros_horas:   { papel: "#251720", sombra: "#e25c55", luz: "#ffcd66", tinta: "#ffbf83", texto: "#fff4e3", angulo: -0.48, foco: 0.27, material: "arte_final" },
-  combinados:        { papel: "#21192b", sombra: "#9871e4", luz: "#f8a6ce", tinta: "#e5bbf7", texto: "#fff3ed", angulo: 0.62, foco: 0.62, material: "afinidade" },
-  roda:              { papel: "#102523", sombra: "#3caa9b", luz: "#ccf18b", tinta: "#c5efa6", texto: "#f4f4de", angulo: -0.08, foco: 0.46, material: "panorama" },
-  escolha:           { papel: "#1d1a2d", sombra: "#8c87e5", luz: "#ffb198", tinta: "#ffc7aa", texto: "#fff4e0", angulo: 0.38, foco: 0.35, material: "arte_final" },
-  card:              { papel: "#131d1c", sombra: "#65998d", luz: "#cfddab", tinta: "#d0efaf", texto: "#f9f4df", angulo: -0.57, foco: 0.66, material: "afinidade" },
+  abertura:          { papel: "#22251e", sombra: lima, luz: amarelo, tinta: amarelo, texto: papel, angulo: -0.10, foco: 0.45, material: "capa" },
+  primeira_conversa: { papel: "#292a25", sombra: amarelo, luz: "#ffed9d", tinta: amarelo, texto: papel, angulo: 0.13, foco: 0.55, material: "panorama" },
+  intervalo:         { papel, sombra: "#dce4c3", luz: lima, tinta: "#466020", texto: tinta, angulo: 0.04, foco: 0.5, material: "intervalo" },
+  encontros_horas:   { papel: "#22251d", sombra: lima, luz: amarelo, tinta: amarelo, texto: papel, angulo: 0.0, foco: 0.5, material: "arte_final" },
+  assuntos:          { papel: "#153235", sombra: "#57988b", luz: lima, tinta: "#cadf91", texto: papel, angulo: 0.06, foco: 0.48, material: "afinidade" },
+  perfil:            { papel: amarelo, sombra: "#929b2d", luz: "#54682a", tinta: "#354323", texto: "#292b23", angulo: 0.10, foco: 0.46, material: "perfil" },
+  combinados:        { papel: "#252c20", sombra: lima, luz: "#e1eab7", tinta: lima, texto: papel, angulo: 0.06, foco: 0.54, material: "dobras" },
+  roda:              { papel: "#173236", sombra: "#599a86", luz: lima, tinta: "#c5df8d", texto: papel, angulo: -0.08, foco: 0.43, material: "arcos" },
+  escolha:           { papel: "#30312b", sombra: "#79834b", luz: amarelo, tinta: amarelo, texto: papel, angulo: -0.05, foco: 0.44, material: "fotograma" },
+  card:              { papel: "#222420", sombra: lima, luz: amarelo, tinta: lima, texto: papel, angulo: 0.0, foco: 0.50, material: "moldura" },
 } as const satisfies Record<string, {
   papel: string; sombra: string; luz: string; tinta: string; texto: string;
   angulo: number; foco: number; material: RetroCenaId;

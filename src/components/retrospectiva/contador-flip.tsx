@@ -81,11 +81,11 @@ function PlacaDigito({
       style={{ perspective: "760px" }}
     >
       {/* Metade superior estática (mostra o próximo dígito atrás da aba que vai tombar) */}
-      <div className="absolute inset-x-0 top-0 h-1/2 overflow-hidden rounded-t-md border-x border-t border-white/14 bg-[#43252b]">
+      <div className="absolute inset-x-0 top-0 h-1/2 overflow-hidden rounded-t-md border-x border-t border-white/14 bg-[#30332a]">
         <div
           className={cn(
             "flex h-[200%] w-full items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums transition-colors duration-300",
-            travado ? "text-[var(--cor-placa,#ffe6b5)]" : "text-[var(--cor-placa,#faf7ea)]",
+            travado ? "text-[var(--cor-placa,#ffd531)]" : "text-[var(--cor-placa,#faf7ea)]",
           )}
         >
           {digito}
@@ -94,11 +94,11 @@ function PlacaDigito({
       </div>
 
       {/* Metade inferior estática (translateY(-50%) usa a altura do próprio elemento -> encaixe exato na dobra) */}
-      <div className="absolute inset-x-0 bottom-0 h-1/2 overflow-hidden rounded-b-md border-x border-b border-white/10 bg-[#392027] shadow-[0_14px_30px_rgba(68,25,30,0.20)]">
+      <div className="absolute inset-x-0 bottom-0 h-1/2 overflow-hidden rounded-b-md border-x border-b border-white/10 bg-[#272a24] shadow-[0_14px_30px_rgba(19,23,15,0.24)]">
         <div
           className={cn(
             "flex h-[200%] w-full -translate-y-1/2 items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums transition-colors duration-300",
-            travado ? "text-[#ffe6b5]" : "text-[#F2EEDB]",
+            travado ? "text-[var(--cor-placa,#ffd531)]" : "text-[var(--cor-placa,#f3f4ef)]",
           )}
         >
           {mudando ? anterior : digito}
@@ -120,9 +120,9 @@ function PlacaDigito({
             transformOrigin: "50% 100%",
             backfaceVisibility: "hidden",
           }}
-          className="absolute inset-x-0 top-0 z-20 h-1/2 overflow-hidden rounded-t-md border-x border-t border-white/16 bg-[#49272d]"
+          className="absolute inset-x-0 top-0 z-20 h-1/2 overflow-hidden rounded-t-md border-x border-t border-white/16 bg-[#373a2f]"
         >
-          <div className="flex h-[200%] w-full items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums text-[#FAF7EA]">
+          <div className="flex h-[200%] w-full items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums text-[var(--cor-placa,#f3f4ef)]">
             {anterior}
           </div>
           {/* Sombra progressiva na dobra enquanto a placa tomba */}
@@ -150,9 +150,9 @@ function PlacaDigito({
             transformOrigin: "50% 0%",
             backfaceVisibility: "hidden",
           }}
-          className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-hidden rounded-b-md border-x border-b border-white/12 bg-[#402329]"
+          className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-hidden rounded-b-md border-x border-b border-white/12 bg-[#2b2e25]"
         >
-          <div className="flex h-[200%] w-full -translate-y-1/2 items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums text-[#ffe6b5]">
+          <div className="flex h-[200%] w-full -translate-y-1/2 items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums text-[var(--cor-placa,#ffd531)]">
             {digito}
           </div>
           <motion.div
@@ -178,7 +178,7 @@ function PlacaDigito({
           initial={{ opacity: 0.6 }}
           animate={{ opacity: 0 }}
           transition={{ duration: 0.65, ease: "easeOut" }}
-          className="pointer-events-none absolute inset-0 z-30 rounded-md ring-2 ring-[#ffe6b5]/80"
+          className="pointer-events-none absolute inset-0 z-30 rounded-md ring-2 ring-[#ffd531]/80"
         />
       )}
     </div>
@@ -327,7 +327,7 @@ export function ContadorFlip({
         }
       }}
       className={cn(
-        "flex cursor-pointer flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffe6b5] rounded-md",
+        "flex cursor-pointer flex-col items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd531] rounded-md",
         className,
       )}
     >
