@@ -48,8 +48,10 @@ export function CenaLiza({
         <header className={styles.remetente}>
           <div className={styles.retrato} aria-hidden>
             <LizaBlob
+              responsivo
               estado={estado}
               tamanho={72}
+              className="size-full min-w-0 min-h-0"
               sorrindo={sorrindo}
               seguirCursor={false}
               estatico={parado}

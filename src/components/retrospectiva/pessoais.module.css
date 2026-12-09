@@ -249,14 +249,16 @@
 }
 .retrato {
   display: grid;
-  width: 72px;
-  height: 72px;
+  flex-shrink: 0;
+  width: clamp(54px, min(16vw, 10dvh), 88px);
+  height: clamp(54px, min(16vw, 10dvh), 88px);
   place-items: center;
   pointer-events: none;
 }
 .bilhete {
   position: relative;
-  height: clamp(240px, 32dvh, 330px);
+  display: grid;
+  min-height: clamp(200px, 30dvh, 320px);
 }
 .mensagem {
   width: 100%;
@@ -318,8 +320,12 @@
     border: 0;
     text-align: center;
   }
+  .retrato {
+    width: clamp(52px, 14dvh, 72px);
+    height: clamp(52px, 14dvh, 72px);
+  }
   .bilhete {
-    height: 155px;
+    min-height: clamp(136px, 40dvh, 185px);
   }
   .mensagem {
     padding-top: 0;

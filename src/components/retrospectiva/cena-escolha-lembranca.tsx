@@ -12,12 +12,14 @@ interface Props {
   dados: DadosStories;
   lembrancaEscolhida: EncontroStory | null;
   onEscolher: (encontro: EncontroStory) => void;
+  parado?: boolean;
 }
 
 export function CenaEscolhaLembranca({
   dados,
   lembrancaEscolhida,
   onEscolher,
+  parado = false,
 }: Props) {
   const encontros = dados.encontros;
   const [indice, setIndice] = useState(() => {
@@ -27,6 +29,7 @@ export function CenaEscolhaLembranca({
     return escolhido >= 0 ? escolhido : Math.floor((encontros.length - 1) / 2);
   });
   const reduzido = useMovimentoReduzido();
+  const estatico = parado || reduzido;
   const encontro = encontros[indice];
   if (!encontro) return null;
   const guardado = lembrancaEscolhida?.numero === encontro.numero;
@@ -41,8 +44,8 @@ export function CenaEscolhaLembranca({
         <em className="not-italic font-medium">ficou com você?</em>
       </h2>
       <motion.div
-        layoutId="moldura-lembranca"
-        transition={{ duration: reduzido ? 0 : 0.5, ease: [0.32, 0, 0.15, 1] }}
+        layoutId={estatico ? undefined : "moldura-lembranca"}
+        transition={{ duration: estatico ? 0 : 0.5, ease: [0.32, 0, 0.15, 1] }}
         className="relative w-[min(80vw,22rem)] bg-[#f3f4e8] text-[#323232] shadow-[4px_6px_0_#a0c644]"
       >
         <Button
@@ -62,9 +65,9 @@ export function CenaEscolhaLembranca({
           </span>
           <motion.span
             key={encontro.numero}
-            initial={reduzido ? false : { x: 7, opacity: 0.5 }}
+            initial={estatico ? false : { x: 7, opacity: 0.5 }}
             animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.16 }}
+            transition={{ duration: estatico ? 0 : 0.16 }}
             className="relative my-3 inline-block max-w-full text-[clamp(1.6rem,6vw,2.6rem)] leading-[1.07] font-medium tracking-[-.047em] text-balance"
           >
             {encontro.tema || encontro.dataCurta}
@@ -72,8 +75,9 @@ export function CenaEscolhaLembranca({
               visivel={
                 guardado
               }
+              parado={estatico}
               cor="#526c28"
-              duracao={0.47}
+              duracao={estatico ? 0 : 0.47}
               espessura={2.1}
               className="absolute -inset-x-[6%] -inset-y-[20%] h-[145%] w-[112%] -rotate-2"
             />
@@ -93,7 +97,11 @@ export function CenaEscolhaLembranca({
             <span
               key={item.numero}
               aria-hidden="true"
-              className="h-8 w-[3px] origin-center bg-current transition-[transform,opacity,color] duration-150"
+              className={
+                estatico
+                  ? "h-8 w-[3px] origin-center bg-current"
+                  : "h-8 w-[3px] origin-center bg-current transition-[transform,opacity,color] duration-150 motion-reduce:transition-none"
+              }
               style={{
                 transform: `scaleY(${Math.max(0.32, 1.1 - Math.abs(i - indice) * 0.22)})`,
                 opacity: i === indice ? 1 : 0.55,

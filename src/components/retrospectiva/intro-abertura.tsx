@@ -11,7 +11,7 @@ import styles from "./intro-abertura.module.css";
 
 const BATIDAS = [ABERTURA.foco, ABERTURA.revelar - ABERTURA.foco] as const;
 export type FaseAbertura = "formando" | "convite";
-const TAMANHO_LIZA = 56;
+const TAMANHO_LIZA_BASE = 56;
 
 export function IntroAbertura({
   nome,
@@ -38,6 +38,7 @@ export function IntroAbertura({
     dy = useMotionValue(0),
     escalaPonto = useMotionValue(0.14);
   useLayoutEffect(() => {
+    if (imediato) return;
     const de = origem.current,
       para = pouso.current;
     if (!de || !para) return;
@@ -46,42 +47,55 @@ export function IntroAbertura({
         b = para!.getBoundingClientRect();
       dx.set(b.left + b.width / 2 - (a.left + a.width / 2));
       dy.set(b.top + b.height / 2 - (a.top + a.height / 2));
-      escalaPonto.set(a.width / TAMANHO_LIZA);
+      escalaPonto.set(a.width / Math.max(1, b.width));
     }
     medir();
-    if (typeof ResizeObserver === "undefined") return;
+    let ativo = true;
+    document.fonts?.ready.then(() => {
+      if (ativo) medir();
+    });
+    if (typeof ResizeObserver === "undefined") {
+      return () => {
+        ativo = false;
+      };
+    }
     const obs = new ResizeObserver(medir);
     obs.observe(de);
     obs.observe(para);
     if (para.parentElement) obs.observe(para.parentElement);
-    return () => obs.disconnect();
-  }, [dx, dy, escalaPonto]);
-  const viagem = useTransform(() =>
-    suave((t.get() - ABERTURA.soltar) / (ABERTURA.chegar - ABERTURA.soltar)),
+    return () => {
+      ativo = false;
+      obs.disconnect();
+    };
+  }, [dx, dy, escalaPonto, imediato]);
+  const viagem = useTransform(t, (ms) =>
+    suave((ms - ABERTURA.soltar) / (ABERTURA.chegar - ABERTURA.soltar)),
   );
-  const trajeto = useTransform(() => {
-    const p = viagem.get(),
-      arco = Math.sin(Math.PI * p);
-    const s = escalaPonto.get() + (1 - escalaPonto.get()) * p;
-    return `translate3d(${dx.get() * p + arco * 15}px,${dy.get() * p - arco * 47}px,0) rotate(${-14 * arco}deg) scale(${s})`;
-  });
+  const trajeto = useTransform(
+    [viagem, dx, dy, escalaPonto],
+    ([p, tx, ty, esc]: number[]) => {
+      const arco = Math.sin(Math.PI * p);
+      const s = esc + (1 - esc) * p;
+      return `translate3d(${tx * p + arco * 15}px,${ty * p - arco * 47}px,0) rotate(${-14 * arco}deg) scale(${s})`;
+    },
+  );
   const marca = useTransform(
     t,
-    [0, 620, ABERTURA.soltar + 60, ABERTURA.soltar + 1180],
+    [0, 320, ABERTURA.soltar + 40, ABERTURA.soltar + 620],
     [0.05, 1, 1, 0],
   );
-  const foco = useTransform(t, [0, ABERTURA.foco], ["blur(12px)", "blur(0px)"]);
+  const foco = useTransform(t, [0, ABERTURA.foco], ["blur(5px)", "blur(0px)"]);
   const ponto = useTransform(
     t,
-    [0, 540, ABERTURA.soltar + 80, ABERTURA.soltar + 620],
+    [0, 280, ABERTURA.soltar + 50, ABERTURA.soltar + 360],
     [0, 1, 1, 0],
   );
-  const corpo = useTransform(t, [ABERTURA.soltar, ABERTURA.soltar + 250], [0, 1]);
+  const corpo = useTransform(t, [ABERTURA.soltar, ABERTURA.soltar + 180], [0, 1]);
   // A luz sai do centro do ponto e alcança as duas lentes da capa.
-  const raio = useTransform(t, [ABERTURA.soltar - 150, ABERTURA.chegar + 250], [0.11, 4.1]);
+  const raio = useTransform(t, [ABERTURA.soltar - 120, ABERTURA.chegar + 200], [0.11, 4.1]);
   const halo = useTransform(
     t,
-    [ABERTURA.soltar - 180, ABERTURA.soltar + 120, ABERTURA.chegar + 250],
+    [ABERTURA.soltar - 140, ABERTURA.soltar + 90, ABERTURA.chegar + 200],
     [0, 0.62, 0],
   );
 
@@ -94,36 +108,49 @@ export function IntroAbertura({
       data-fase={visivel ? "convite" : "formando"}
       aria-label="Abertura da retrospectiva"
     >
-      <div className={styles.centroMarca}>
-        {!visivel && (
-          <motion.div className={styles.impressao} style={{ opacity: marca, filter: foco }}>
-            <span className={styles.marca} role="img" aria-label="Realiza.vc" />
-            <span className={styles.legendaMarca}>Sua retrospectiva de mentoria</span>
-          </motion.div>
-        )}
-        <div className={styles.origem} ref={origem} aria-hidden>
-          {!imediato && (
-            <motion.span className={styles.halo} style={{ opacity: halo, scale: raio }} />
+      {!imediato && (
+        <div className={styles.centroMarca}>
+          {!visivel && (
+            <motion.div className={styles.impressao} style={{ opacity: marca, filter: foco }}>
+              <span className={styles.marca} role="img" aria-label="Realiza.vc" />
+              <span className={styles.legendaMarca}>Sua retrospectiva de mentoria</span>
+            </motion.div>
           )}
-          <span className={styles.centroPonto}>
-            <motion.span className={styles.voo} style={{ transform: trajeto }}>
-              <motion.span className={styles.blob} style={{ opacity: corpo }}>
-                {batida > 0 && (
-                  <LizaBlob
-                    tamanho={TAMANHO_LIZA}
-                    estado="aberto"
-                    estatico={parado}
-                    seguirCursor={false}
-                  />
-                )}
+          <div className={styles.origem} ref={origem} aria-hidden>
+            <motion.span className={styles.halo} style={{ opacity: halo, scale: raio }} />
+            <span className={styles.centroPonto}>
+              <motion.span className={styles.voo} style={{ transform: trajeto }}>
+                <motion.span className={styles.blob} style={{ opacity: corpo }}>
+                  {batida > 0 && (
+                    <LizaBlob
+                      responsivo
+                      tamanho={TAMANHO_LIZA_BASE}
+                      className="size-full min-w-0 min-h-0"
+                      estado="aberto"
+                      estatico={parado}
+                      seguirCursor={false}
+                    />
+                  )}
+                </motion.span>
+                <motion.span className={styles.ponto} style={{ opacity: ponto }} />
               </motion.span>
-              <motion.span className={styles.ponto} style={{ opacity: ponto }} />
-            </motion.span>
-          </span>
+            </span>
+          </div>
         </div>
-      </div>
+      )}
       <div className={styles.convite} inert={!visivel} aria-hidden={!visivel}>
-        <div className={styles.pouso} ref={pouso} aria-hidden />
+        <div className={styles.pouso} ref={pouso} aria-hidden>
+          {imediato && (
+            <LizaBlob
+              responsivo
+              tamanho={TAMANHO_LIZA_BASE}
+              className="size-full min-w-0 min-h-0"
+              estado="aberto"
+              estatico={parado}
+              seguirCursor={false}
+            />
+          )}
+        </div>
         <div className={styles.palavras}>
           <p className={styles.edicao}>Retrospectiva da mentoria</p>
           <h1 className={styles.pergunta}>

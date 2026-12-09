@@ -33,10 +33,17 @@ export function Preludio({
   children: ReactNode;
 }) {
   const fase = useBatida(RESPIRO, parado);
+  if (parado) {
+    return (
+      <div className={styles.entradaDados} data-parado="true">
+        {children}
+      </div>
+    );
+  }
   return (
     <TrocaDeBatida passo={fase} parado={parado}>
       {fase === 0 ? (
-        <div className={styles.centro}>
+        <div className={styles.centro} data-preludio="true">
           <h2 className={`${styles.respiro} whitespace-normal`}
           >
             <LinhaRevelada atraso={0.1} parado={parado}>
@@ -96,7 +103,7 @@ export function CenaAssuntos({
     <section aria-label="Os assuntos da dupla" className={styles.centro}>
       <TrocaDeBatida passo={fase} parado={parado}>
         {fase < 2 ? (
-          <h2 className={`${styles.respiro} whitespace-normal`}
+          <h2 className={`${styles.respiro} whitespace-normal`} data-preludio="true"
           >
             {fase === 0 ? (
               <>
@@ -140,7 +147,7 @@ export function CenaPerfil({
     <section aria-label="O perfil da dupla" className={styles.centro}>
       <TrocaDeBatida passo={Math.min(fase, 1)} parado={parado}>
         {fase === 0 ? (
-          <h2 className={`${styles.respiro} whitespace-normal`}
+          <h2 className={`${styles.respiro} whitespace-normal`} data-preludio="true"
           >
             <LinhaRevelada atraso={0.12} parado={parado}>
                 Se a dupla de vocês tivesse

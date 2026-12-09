@@ -66,7 +66,7 @@ function Folhinha({
           {dias.map(dia => (
             <div className={styles.folhaData} key={dia.getTime()}>
               <span className={styles.dia}>{dia.getUTCDate()}
-                {chegou && dia === dias.at(-1) && <CirculoCaneta visivel cor="var(--retro-tinta)"
+                {chegou && dia === dias.at(-1) && <CirculoCaneta visivel parado={parado} cor="var(--retro-tinta)"
                   duracao={parado ? 0 : 0.85} espessura={2}
                   className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />}
               </span>

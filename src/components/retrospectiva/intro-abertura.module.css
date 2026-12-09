@@ -1,4 +1,5 @@
 .raiz {
+  --tamanho-liza: clamp(44px, min(13vw, 8.5dvh), 72px);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -48,9 +49,9 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 56px;
-  height: 56px;
-  margin: -28px;
+  width: var(--tamanho-liza);
+  height: var(--tamanho-liza);
+  translate: -50% -50%;
 }
 .voo,
 .ponto,
@@ -88,8 +89,10 @@
   width: min(100%, 820px);
 }
 .pouso {
-  width: 56px;
-  height: 56px;
+  display: grid;
+  place-items: center;
+  width: var(--tamanho-liza);
+  height: var(--tamanho-liza);
   margin: 0 auto clamp(10px, 2.2dvh, 24px);
 }
 .raiz[data-fase="formando"] .palavras {
@@ -137,11 +140,20 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .centroMarca {
+    visibility: hidden;
+  }
+  .raiz[data-fase="formando"] .palavras {
+    visibility: visible;
+  }
   .raiz[data-fase="convite"] :is(.acao, .edicao) {
     animation: none;
   }
 }
 @media (max-height: 485px) {
+  .raiz {
+    --tamanho-liza: clamp(38px, 11dvh, 52px);
+  }
   .pouso {
     margin-bottom: 4px;
   }

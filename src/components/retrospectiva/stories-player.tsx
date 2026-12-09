@@ -27,6 +27,7 @@ import {
 } from "motion/react";
 import { BookOpen, X } from "@phosphor-icons/react";
 import type { RetroBackend } from "@/lib/retrospectiva-shader/cena";
+import type { InstanciaRetroShader } from "@/lib/retrospectiva-shader/engine";
 import { vidroDaEtapa, TINTAS, type EtapaRetroId } from "./arte-edicao";
 import { CARTAZ_INICIAL, type PreferenciasCartaz } from "./cartaz-impresso";
 import { CenaCardFinal } from "./cena-card-final";
@@ -128,6 +129,8 @@ export function StoriesPlayer({
 }) {
   const router = useRouter();
   const palco = useRef<HTMLElement>(null);
+  const shader = useRef<InstanciaRetroShader | null>(null);
+  const medidaPalco = useRef({ left: 0, top: 0, width: 0, height: 0 });
   const esperaPressao = useRef<number | undefined>(undefined);
   const gesto = useRef<Gesto | null>(null);
   const suprimirClique = useRef(false);
@@ -142,6 +145,24 @@ export function StoriesPlayer({
   const arraste = useMotionValue(0);
   const [segurando, setSegurando] = useState(false);
   const [pausaManual, setPausaManual] = useState(false);
+  const fundoAtivo = !leitura && !segurando && !pausaManual;
+  const definirShader = useCallback((instancia: InstanciaRetroShader | null) => {
+    shader.current = instancia;
+  }, []);
+
+  useEffect(() => {
+    const el = palco.current;
+    if (!el) return;
+    const atualizarMedida = () => {
+      const r = el.getBoundingClientRect();
+      medidaPalco.current = { left: r.left, top: r.top, width: r.width, height: r.height };
+    };
+    atualizarMedida();
+    if (typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(atualizarMedida);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const etapas = useMemo<EtapaRetroId[]>(() => {
     const temLiza = Boolean(dados.atividade.liza || dados.atividade.destaque);
@@ -331,6 +352,20 @@ export function StoriesPlayer({
       };
   };
   const mover = (e: PointerEvent<HTMLElement>) => {
+    if (!parado && fundoAtivo && shader.current) {
+      let m = medidaPalco.current;
+      if (m.width <= 0 || m.height <= 0) {
+        const r = e.currentTarget.getBoundingClientRect();
+        m = { left: r.left, top: r.top, width: r.width, height: r.height };
+        medidaPalco.current = m;
+      }
+      if (m.width > 0 && m.height > 0) {
+        shader.current.atualizarPonteiro(
+          (e.clientX - m.left) / m.width,
+          (e.clientY - m.top) / m.height,
+        );
+      }
+    }
     const g = gesto.current;
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x,
@@ -399,6 +434,11 @@ export function StoriesPlayer({
       onWheel={rolar}
       onPointerDown={pressionar}
       onPointerMove={mover}
+      onPointerLeave={() => {
+        if (!parado && fundoAtivo && shader.current) {
+          shader.current.atualizarPonteiro(0.5, 0.5);
+        }
+      }}
       onPointerUp={(e) => soltar(e)}
       onPointerCancel={(e) => soltar(e, true)}
       onClickCapture={(e) => {
@@ -418,7 +458,8 @@ export function StoriesPlayer({
           cena={cena}
           tempoDaCena={parado || (etapa === "abertura" && jaAbriu) ? undefined : relogio.tempo}
           forcarBackend={forcarBackend}
-          ativo={!leitura && !segurando && !pausaManual}
+          ativo={fundoAtivo}
+          onInstancia={definirShader}
           className="h-1/2 w-1/2 origin-top-left scale-200"
         />
       </div>
@@ -565,6 +606,7 @@ export function StoriesPlayer({
                       dados={dados}
                       lembrancaEscolhida={lembranca}
                       onEscolher={setLembranca}
+                      parado={parado}
                     />
                   </Preludio>
                 )}

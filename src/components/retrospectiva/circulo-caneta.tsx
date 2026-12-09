@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 interface CirculoCanetaProps {
   /** Controla o desenho progressivo do traço (0 -> 1) */
   visivel?: boolean;
+  parado?: boolean;
   cor?: string;
   espessura?: number;
   atraso?: number;
@@ -21,6 +22,7 @@ export const PATH_CIRCULO_CANETA =
 
 export function CirculoCaneta({
   visivel = true,
+  parado = false,
   cor = "#FFD633",
   espessura = 3.2,
   atraso = 0,
@@ -28,6 +30,7 @@ export function CirculoCaneta({
   className,
 }: CirculoCanetaProps) {
   const reduzido = useMovimentoReduzido();
+  const estatico = parado || reduzido;
   return (
     <svg
       aria-hidden="true"
@@ -38,31 +41,43 @@ export function CirculoCaneta({
         className,
       )}
     >
-      <motion.path
-        d={PATH_CIRCULO_CANETA}
-        fill="none"
-        stroke={cor}
-        strokeWidth={espessura}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        initial={reduzido ? false : { pathLength: 0, opacity: 0 }}
-        animate={
-          visivel
-            ? { pathLength: 1, opacity: 1 }
-            : { pathLength: 0, opacity: 0 }
-        }
-        transition={{
-          pathLength: {
-            duration: reduzido ? 0 : duracao,
-            delay: reduzido ? 0 : atraso,
-            ease: [0.32, 0.08, 0.24, 1],
-          },
-          opacity: {
-            duration: reduzido ? 0 : 0.16,
-            delay: reduzido ? 0 : atraso,
-          },
-        }}
-      />
+      {estatico ? (
+        <path
+          d={PATH_CIRCULO_CANETA}
+          fill="none"
+          stroke={cor}
+          strokeWidth={espessura}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ opacity: visivel ? 1 : 0 }}
+        />
+      ) : (
+        <motion.path
+          d={PATH_CIRCULO_CANETA}
+          fill="none"
+          stroke={cor}
+          strokeWidth={espessura}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={{ pathLength: 0, opacity: 0 }}
+          animate={
+            visivel
+              ? { pathLength: 1, opacity: 1 }
+              : { pathLength: 0, opacity: 0 }
+          }
+          transition={{
+            pathLength: {
+              duration: duracao,
+              delay: atraso,
+              ease: [0.32, 0.08, 0.24, 1],
+            },
+            opacity: {
+              duration: 0.16,
+              delay: atraso,
+            },
+          }}
+        />
+      )}
     </svg>
   );
 }

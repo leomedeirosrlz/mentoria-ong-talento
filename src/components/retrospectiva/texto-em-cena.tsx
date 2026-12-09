@@ -107,6 +107,13 @@ export function TrocaDeBatida({
   parado: boolean;
   children: ReactNode;
 }) {
+  if (parado) {
+    return (
+      <div className={styles.pilha}>
+        <div className={styles.batida}>{children}</div>
+      </div>
+    );
+  }
   return (
     <div className={styles.pilha}>
       <AnimatePresence initial={false}>
@@ -131,6 +138,7 @@ export function PalavraEmComum({
   return (
     <motion.span
       className="inline-block"
+      layout={parado ? undefined : "position"}
       layoutId={parado ? undefined : `retro-${grupo}-${palavra}`}
       transition={{ layout: { duration: 0.72, ease: CURVA_LEITURA } }}
     >
