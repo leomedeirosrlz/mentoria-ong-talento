@@ -307,7 +307,7 @@ export function CenaRodaVida({ dados, parado }: CenaRodaVidaProps) {
           </AnimatePresence>
         </div>
         <p className="max-w-[32ch] text-xs text-balance opacity-85">
-          Toque numa área pra ver as notas. Segure o desenho pra ver a primeira roda.
+          Toque numa área pra comparar as notas. Segure a roda pra voltar ao começo.
         </p>
       </div>
     </section>

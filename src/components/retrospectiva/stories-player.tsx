@@ -244,6 +244,7 @@ export function StoriesPlayer({
       )
         return;
       if (e.key === "Escape") {
+        e.preventDefault();
         if (leitura) trocarLeitura(false);
         else router.push(sairPara);
         return;

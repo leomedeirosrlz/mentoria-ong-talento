@@ -45,7 +45,7 @@ export function ExplorarAssuntos({ assuntos, encontros, parado }: {
   useEffect(() => {
     if (!aberto) return;
     const escapar = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || painel.current?.closest("[hidden], [inert]")) return;
+      if (e.key !== "Escape" || e.defaultPrevented || painel.current?.closest("[hidden], [inert]")) return;
       e.preventDefault();
       selecionar(null);
     };

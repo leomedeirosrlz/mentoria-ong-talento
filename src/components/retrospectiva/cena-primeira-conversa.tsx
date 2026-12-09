@@ -63,15 +63,15 @@ function Folhinha({
       <time className="sr-only" dateTime={atual?.toISOString().slice(0, 10)}>{atual && rotulo(atual)}</time>
       <div className={styles.janelaDia} aria-hidden>
         <motion.div style={{ y }}>
-        {dias.map(dia => (
-          <div className={styles.folhaData} key={dia.getTime()}>
-            <span className={styles.dia}>{dia.getUTCDate()}
-              {chegou && dia === dias.at(-1) && <CirculoCaneta visivel cor="var(--retro-tinta)"
-                duracao={parado ? 0 : 0.85} espessura={2}
-                className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />}
-            </span>
-          </div>
-        ))}
+          {dias.map(dia => (
+            <div className={styles.folhaData} key={dia.getTime()}>
+              <span className={styles.dia}>{dia.getUTCDate()}
+                {chegou && dia === dias.at(-1) && <CirculoCaneta visivel cor="var(--retro-tinta)"
+                  duracao={parado ? 0 : 0.85} espessura={2}
+                  className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />}
+              </span>
+            </div>
+          ))}
         </motion.div>
       </div>
       <span className={styles.mes} aria-hidden>de {meses[0] === meses.at(-1) ? meses[0] : <motion.span>{mesVisivel}</motion.span>}</span>

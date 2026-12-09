@@ -101,11 +101,11 @@ export function CenaAssuntos({
             {fase === 0 ? (
               <>
                 <LinhaRevelada atraso={0.12} parado={parado}>
-                  O que mais rendeu
+                  Sobre o que vocês
                 </LinhaRevelada>
                 <em>
                   <LinhaRevelada atraso={0.39} parado={parado}>
-                    conversa?
+                    tanto conversaram?
                   </LinhaRevelada>
                 </em>
               </>
@@ -114,7 +114,7 @@ export function CenaAssuntos({
                 <strong className={styles.numero}>{n}</strong>
                 <em>
                   <LinhaRevelada atraso={0.14} parado={parado}>
-                    {n === 1 ? "assunto deu conversa." : "assuntos deram conversa."}
+                    {n === 1 ? "tema em comum." : "temas diferentes."}
                   </LinhaRevelada>
                 </em>
               </>
@@ -143,7 +143,7 @@ export function CenaPerfil({
           <h2 className={`${styles.respiro} whitespace-normal`}
           >
             <LinhaRevelada atraso={0.12} parado={parado}>
-              Se essa dupla tivesse
+                Se a dupla de vocês tivesse
             </LinhaRevelada>
             <em>
               <LinhaRevelada atraso={0.45} parado={parado}>
@@ -168,7 +168,7 @@ export function CenaPerfil({
                 strokeLinejoin="round"
               />
             </svg>
-            <p className={styles.legenda}>O perfil da sua dupla</p>
+            <p className={styles.legenda}>O apelido de vocês</p>
             <h2 className={styles.titulo}>
               <em>
                 <LinhaRevelada atraso={0.48} parado={parado}>
