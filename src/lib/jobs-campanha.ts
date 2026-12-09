@@ -5,6 +5,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  dataDentroDaJanela,
   derivarCreditosAdulto,
   derivarCreditosJovem,
   janelaAbertaEm,
@@ -43,6 +44,26 @@ type CallbacksRodada = {
 
 function erroTexto(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/** Primeira avaliação de encontro com data de fato dentro da janela da
+ *  campanha, por jovem. A RPC de crédito rejeita fato fora de [inicio, fim]
+ *  e derrubaria a rodada inteira; avaliação antiga não pontua. */
+export function avaliacaoJovemElegivel(
+  avaliacoes: { respondido_por_profile_id: string; created_at: string | null }[],
+  janela: JanelaCampanha
+): Map<string, string> {
+  const porProfile = new Map<string, string>();
+  for (const avaliacao of avaliacoes) {
+    if (!avaliacao.created_at) continue;
+    const quando = new Date(avaliacao.created_at);
+    if (Number.isNaN(quando.getTime())) continue;
+    if (!dataDentroDaJanela(quando, janela)) continue;
+    if (!porProfile.has(avaliacao.respondido_por_profile_id)) {
+      porProfile.set(avaliacao.respondido_por_profile_id, avaliacao.created_at);
+    }
+  }
+  return porProfile;
 }
 
 /** Núcleo puro da rodada: nenhum catch por participante. Qualquer falha sobe
@@ -235,6 +256,7 @@ async function montarCreditosDaCampanha(input: {
 
   const fallback = avaliadoEm;
   const agregado = fatoAgregado(avaliadoEm, janela);
+  const avaliacaoElegivelPorProfile = avaliacaoJovemElegivel(avaliacoes, janela);
   const porParticipante = new Map<string, ItemCreditoJobCampanha[]>();
   for (const participante of participantes) {
     const id = participante.profile_id;
@@ -289,16 +311,17 @@ async function montarCreditosDaCampanha(input: {
       const assinadoJovem = mentorado
         ? assinaturasJovem.some((a: any) => a.mentorado_id === mentorado.id)
         : false;
-      const avaliacao = avaliacoes.find((a: any) => a.respondido_por_profile_id === id);
+      const avaliacaoEm = avaliacaoElegivelPorProfile.get(id);
       derivados = derivarCreditosJovem({
         onboardingConcluido: Boolean(profile?.onboarded_em),
         disponibilidadePreenchida: jsonTemCelulas(mentorado?.disponibilidade),
         termoProprioAssinado: assinadoJovem,
         existeEncontroAvaliavel: encontros.some((e: any) => {
           const dupla = duplasParticipantes.find((d: any) => d.id === e.dupla_id);
-          return e.status === "realizado" && dupla?.mentorado_id === mentorado?.id;
+          if (e.status !== "realizado" || dupla?.mentorado_id !== mentorado?.id) return false;
+          return dataDentroDaJanela(dataIso(e.realizado_em ?? e.data_hora, avaliadoEm), janela);
         }),
-        avaliacaoEnviada: Boolean(avaliacao),
+        avaliacaoEnviada: Boolean(avaliacaoEm),
         feedbackEnviado: Boolean(feedbackAdulto),
       });
     } else {
@@ -316,28 +339,35 @@ async function montarCreditosDaCampanha(input: {
       });
     }
 
-    const itens = planejarCreditosNovos(derivados, ledgerRows).map((credito) => {
-      let fato = agregado;
-      if (credito.chave.startsWith("habito:")) {
-        const evento = eventosHabito.find((e) => `habito:${e.encontroId}` === credito.chave);
-        if (evento) fato = evento.realizadoEm.toISOString();
-      } else if (
-        (credito.chave === "fechamento:feedback" || credito.chave === "jovem:feedback") &&
-        feedbackAdulto?.respondido_em
-      ) {
-        fato = dataIso(feedbackAdulto.respondido_em, avaliadoEm).toISOString();
-      } else if (credito.chave === "jovem:avaliacao_encontro") {
-        const avaliacao = avaliacoes.find((a: any) => a.respondido_por_profile_id === id);
-        if (avaliacao?.created_at) fato = dataIso(avaliacao.created_at, avaliadoEm).toISOString();
-      }
-      return {
-        profile_id: id,
-        chave: credito.chave,
-        pontos: credito.pontos,
-        origem: credito.origem === "excecao" ? "excecao" : "derivado",
-        fato_em: fato,
-      } satisfies ItemCreditoJobCampanha;
-    });
+    const itens = planejarCreditosNovos(derivados, ledgerRows)
+      .map((credito): ItemCreditoJobCampanha | null => {
+        let fato = agregado;
+        if (credito.chave.startsWith("habito:")) {
+          const evento = eventosHabito.find((e) => `habito:${e.encontroId}` === credito.chave);
+          if (evento) fato = evento.realizadoEm.toISOString();
+        } else if (
+          (credito.chave === "fechamento:feedback" || credito.chave === "jovem:feedback") &&
+          feedbackAdulto?.respondido_em
+        ) {
+          fato = dataIso(feedbackAdulto.respondido_em, avaliadoEm).toISOString();
+        } else if (credito.chave === "jovem:avaliacao_encontro") {
+          const avaliacaoEm = avaliacaoElegivelPorProfile.get(id);
+          if (avaliacaoEm) fato = dataIso(avaliacaoEm, avaliadoEm).toISOString();
+        }
+        const quando = new Date(fato);
+        // Fato fora da janela não vira crédito: a RPC rejeita o lote inteiro.
+        if (Number.isNaN(quando.getTime()) || !dataDentroDaJanela(quando, janela)) {
+          return null;
+        }
+        return {
+          profile_id: id,
+          chave: credito.chave,
+          pontos: credito.pontos,
+          origem: credito.origem === "excecao" ? "excecao" : "derivado",
+          fato_em: fato,
+        } satisfies ItemCreditoJobCampanha;
+      })
+      .filter((item): item is ItemCreditoJobCampanha => item !== null);
     porParticipante.set(id, itens);
   }
   return porParticipante;
