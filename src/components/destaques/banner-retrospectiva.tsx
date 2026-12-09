@@ -6,23 +6,31 @@ import { ArrowUpRight } from "@phosphor-icons/react";
 import { LizaBlob } from "@/components/liza/liza-blob";
 import { useMovimentoReduzido } from "@/components/retrospectiva/use-movimento-reduzido";
 import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
+import { prepararPrisma } from "./prisma-retrospectiva";
 import { prepararVidro } from "./vidro-retrospectiva";
 import styles from "./banner-retrospectiva.module.css";
 
-function Vidro({ ativo }: { ativo: boolean }) {
-  const raiz = useRef<HTMLDivElement>(null);
+function useArtesDoBanner(ativo: boolean) {
+  const vidro = useRef<HTMLDivElement>(null);
+  const borda = useRef<HTMLSpanElement>(null);
   const reduzir = useMovimentoReduzido();
   useEffect(() => {
-    const suporte = raiz.current;
-    const card = suporte?.closest("article");
+    const janela = vidro.current;
+    const moldura = borda.current;
+    const card = janela?.closest("article");
     const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (!suporte || !card || !ativo || reduzir || conexao?.saveData || typeof IntersectionObserver === "undefined") {
+    if (!janela || !moldura || !card || !ativo || reduzir || conexao?.saveData || typeof IntersectionObserver === "undefined") {
       return;
     }
 
     const canvas = document.createElement("canvas");
-    const janela = suporte;
+    const telaPrisma = document.createElement("canvas");
+    const mapa = new Image();
     let motor: ReturnType<typeof prepararVidro> = null;
+    let prisma: ReturnType<typeof prepararPrisma> = null;
+    let tentouPrisma = false;
+    let prismaPintado = false;
+    let tempoPrisma = 0;
     let iniciou = false;
     let desmontado = false;
     let visivel = false;
@@ -34,23 +42,39 @@ function Vidro({ ativo }: { ativo: boolean }) {
     let lado = 0;
     let repintar = true;
 
-    function pintar(agora: number) {
+    const pintar = (agora: number) => {
       frame = 0;
-      if (!motor || !visivel || document.hidden || !lado) return;
+      if ((!motor && !prisma) || !visivel || document.hidden || !lado) return;
       const decorrido = ultimo ? agora - ultimo : 1000 / 30;
-      if (decorrido >= 1000 / 30 || repintar) {
-        const dt = decorrido / 1000;
+      if (decorrido >= 1000 / 30 - .4 || repintar) {
+        const dt = Math.min(decorrido / 1000, .15);
         ultimo = agora;
-        tempo = Math.min(1, tempo + dt / 3.15);
-        perto += (alvo - perto) * (1 - Math.exp(-dt * 5));
-        if (Math.abs(alvo - perto) < .002) perto = alvo;
-        motor.pintar(lado, tempo * tempo * (3 - 2 * tempo), perto);
-        canvas.dataset.pintado = "true";
+        if (motor && (tempo < 1 || perto !== alvo || repintar)) {
+          tempo = Math.min(1, tempo + dt / 3.15);
+          perto += (alvo - perto) * (1 - Math.exp(-dt * 5));
+          if (Math.abs(alvo - perto) < .002) perto = alvo;
+          motor.pintar(lado, tempo * tempo * (3 - 2 * tempo), perto);
+          if (!canvas.hasAttribute("data-pintado")) canvas.dataset.pintado = "true";
+        }
+        if (prisma) {
+          prisma.pintar(tempoPrisma);
+          tempoPrisma += dt;
+          if (!prismaPintado) {
+            moldura.dataset.prisma = "vivo";
+            prismaPintado = true;
+          }
+        }
         repintar = false;
       }
-      if (tempo < 1 || perto !== alvo) frame = requestAnimationFrame(pintar);
+      if (prisma || (motor && (tempo < 1 || perto !== alvo))) frame = requestAnimationFrame(pintar);
       else ultimo = 0;
-    }
+    };
+
+    const dimensionarPrisma = () => prisma?.dimensionar(
+      moldura.clientWidth, moldura.clientHeight,
+      (moldura.clientWidth - card.clientWidth) / 2,
+      parseFloat(getComputedStyle(card).borderTopLeftRadius),
+    );
 
     const acordar = () => {
       const podeAnimar = visivel && !document.hidden && !desmontado;
@@ -63,19 +87,34 @@ function Vidro({ ativo }: { ativo: boolean }) {
       }
       if (!iniciou) {
         iniciou = true;
+        mapa.src = "/banners/retrospectiva-espectro.png";
         try {
           motor = prepararVidro(canvas);
         } catch {
-          // Alguns navegadores bloqueiam o contexto. A mesma arte já está no papel.
-          return;
+          motor = null;
         }
         if (motor) janela.appendChild(canvas);
       }
-      if (motor && !frame) frame = requestAnimationFrame(pintar);
+      if (!tentouPrisma && mapa.complete && mapa.naturalWidth) {
+        tentouPrisma = true;
+        try {
+          prisma = prepararPrisma(telaPrisma, mapa);
+        } catch {
+          prisma = null;
+        }
+        if (prisma) {
+          moldura.appendChild(telaPrisma);
+          dimensionarPrisma();
+        } else {
+          moldura.dataset.prisma = "impresso";
+        }
+      }
+      if ((motor || prisma) && !frame) frame = requestAnimationFrame(pintar);
     };
 
     const medir = () => {
       lado = Math.min(560, Math.max(1, Math.round(janela.clientWidth * Math.min(window.devicePixelRatio || 1, 1.5))));
+      dimensionarPrisma();
       repintar = true;
       acordar();
     };
@@ -86,10 +125,20 @@ function Vidro({ ativo }: { ativo: boolean }) {
     const sairDoFoco = () => queueMicrotask(aproximar);
     const perderContexto = () => {
       canvas.remove();
-      cancelAnimationFrame(frame);
-      frame = 0;
       motor = null;
     };
+    const perderPrisma = (evento: Event) => {
+      evento.preventDefault();
+      prisma = null;
+      prismaPintado = false;
+      moldura.dataset.prisma = "impresso";
+    };
+    const restaurarPrisma = () => {
+      tentouPrisma = false;
+      acordar();
+    };
+    mapa.onload = acordar;
+    mapa.onerror = () => { moldura.dataset.prisma = "impresso"; };
     const observador = new IntersectionObserver(([entrada]) => {
       visivel = entrada.isIntersecting && entrada.intersectionRatio >= .35;
       acordar();
@@ -97,9 +146,12 @@ function Vidro({ ativo }: { ativo: boolean }) {
     observador.observe(card);
     const medida = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
     medida?.observe(janela);
+    medida?.observe(moldura);
     medir();
     aproximar();
     canvas.addEventListener("webglcontextlost", perderContexto);
+    telaPrisma.addEventListener("webglcontextlost", perderPrisma);
+    telaPrisma.addEventListener("webglcontextrestored", restaurarPrisma);
     card.addEventListener("pointerenter", aproximar);
     card.addEventListener("pointerleave", aproximar);
     card.addEventListener("focusin", aproximar);
@@ -108,20 +160,26 @@ function Vidro({ ativo }: { ativo: boolean }) {
     return () => {
       desmontado = true;
       card.removeAttribute("data-borda-animada");
+      delete moldura.dataset.prisma;
+      mapa.onload = mapa.onerror = null;
       cancelAnimationFrame(frame);
       observador.disconnect();
       medida?.disconnect();
       canvas.removeEventListener("webglcontextlost", perderContexto);
+      telaPrisma.removeEventListener("webglcontextlost", perderPrisma);
+      telaPrisma.removeEventListener("webglcontextrestored", restaurarPrisma);
       card.removeEventListener("pointerenter", aproximar);
       card.removeEventListener("pointerleave", aproximar);
       card.removeEventListener("focusin", aproximar);
       card.removeEventListener("focusout", sairDoFoco);
       document.removeEventListener("visibilitychange", acordar);
       canvas.remove();
+      telaPrisma.remove();
+      prisma?.encerrar();
       motor?.encerrar();
     };
   }, [ativo, reduzir]);
-  return <div ref={raiz} className={styles.vidro} aria-hidden />;
+  return { vidro, borda };
 }
 
 export function BannerRetrospectiva({
@@ -132,11 +190,12 @@ export function BannerRetrospectiva({
   onFocar?: () => void;
 }) {
   const cta = CONVITE_RETROSPECTIVA.acaoPrincipal.rotulo;
+  const { vidro, borda } = useArtesDoBanner(ativo);
   return (
     <article data-destaque-card="retrospectiva" data-destaque-ativo={ativo} className={styles.capa}>
-      <span className={styles.borda} aria-hidden />
+      <span className={styles.borda} ref={borda} aria-hidden />
       <div className={styles.papel}>
-        <Vidro ativo={ativo} />
+        <div className={styles.vidro} ref={vidro} aria-hidden />
         <div className={styles.conteudo}>
           <p className={styles.remetente}>
             <span aria-hidden><LizaBlob estatico estado="aberto" tamanho={22} seguirCursor={false} /></span>

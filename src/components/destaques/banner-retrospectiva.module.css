@@ -1,53 +1,43 @@
 .capa {
-  --espessura-borda: 3px;
+  --espessura-borda: 2px;
   position: relative;
   height: 100%;
   width: 100%;
   container-type: inline-size;
-  overflow: clip;
   color: #f8f7e9;
   border-radius: 1rem;
-  background: #85b77c;
+  background: #302935;
   padding: var(--espessura-borda);
+}
+:global([data-trilho-destaques]):has(.capa) {
+  /* O halo cabe na área de rolagem sem deslocar os slides ou seus controles. */
+  margin: -8px -10px;
+  padding: 12px;
 }
 .borda {
   position: absolute;
-  inset: 0;
-  container-type: size;
-  overflow: clip;
-  border-radius: inherit;
+  inset: -12px;
   pointer-events: none;
 }
-.borda::before, .borda::after {
-  content: "";
+.borda::before, .borda canvas {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  /* A diagonal cobre os quatro cantos em qualquer ângulo do giro. */
-  width: 142cqmax;
-  width: calc(hypot(100cqw, 100cqh) + 2px);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  animation: girarGradiente 10s linear infinite paused;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity .18s ease-out;
 }
 .borda::before {
-  background: conic-gradient(from -32deg,
-    #9fc743, #ffda65 18%, #83d2ac 34%, #358e84 46%,
-    #b5d958 61%, #f3d572 72%, #58b8a8 87%, #9fc743);
+  content: "";
+  border: 30px solid transparent;
+  /* Quatro cantos em tamanho natural; só os trechos retos do quadro se estendem. */
+  border-image: url("/banners/retrospectiva-prisma.webp") 60 / 30px stretch;
 }
-.borda::after {
-  background: conic-gradient(from 40deg,
-    #3e9987, #9bdcc3 22%, #ffd65d 48%, #abce51 69%, #3e9987);
-  opacity: .30;
-  animation-direction: reverse;
-}
-.capa[data-borda-animada] .borda::before,
-.capa[data-borda-animada] .borda::after {
-  animation-play-state: running;
-}
-@keyframes girarGradiente {
-  from { transform: rotate(0turn); }
-  to { transform: rotate(1turn); }
+.borda canvas { display: block; opacity: 0; }
+.borda[data-prisma="vivo"] canvas { opacity: 1; }
+.borda[data-prisma="vivo"]::before { opacity: 0; }
+.capa[data-borda-animada] .borda[data-prisma="impresso"]::before {
+  border-image-source: url("/banners/retrospectiva-prisma-movimento.webp");
+  border-image-slice: 30;
 }
 .papel {
   position: relative;

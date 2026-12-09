@@ -504,6 +504,7 @@ export function CarrosselDeSlides<T extends { id: string }>({
           e passagem do scroll vertical da página sem sequestro em JS. */}
       <div
         id={scrollportId}
+        data-trilho-destaques=""
         ref={setScrollNode}
         tabIndex={0}
         aria-label={
