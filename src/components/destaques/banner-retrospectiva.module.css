@@ -1,11 +1,41 @@
 .capa {
+  --espessura-borda: 2px;
+  position: relative;
   height: 100%;
   width: 100%;
   container-type: inline-size;
+  overflow: clip;
   color: #f8f7e9;
   border-radius: 1rem;
   background: linear-gradient(123deg, #71815a, #263d34 30%, #9fb978 60%, #ffe489 78%, #4e7564);
-  padding: 1.5px;
+  padding: var(--espessura-borda);
+}
+@supports (offset-path: inset(1px round 1rem)) {
+  .capa::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: clamp(144px, 32%, 264px);
+    height: 48px;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 22% 40% at 68% 50%, #fff9d3 8%, #ffdc70 44%, transparent 100%),
+      radial-gradient(ellipse 50% 50% at 50% 50%, #c7e883 18%, #a0cc5d 51%, transparent 100%);
+    offset-path: inset(1px round calc(1rem - 1px));
+    offset-anchor: 68% 50%;
+    opacity: 0;
+    transition: opacity .28s ease-out;
+    animation: percorrerBorda 8s linear -2s infinite paused;
+  }
+  .capa[data-reflexo-ativo]::before {
+    opacity: 1;
+    animation-play-state: running;
+  }
+}
+@keyframes percorrerBorda {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
 }
 .papel {
   position: relative;
@@ -15,7 +45,7 @@
   min-height: clamp(224px, 33cqw, 274px);
   height: 100%;
   overflow: hidden;
-  border-radius: calc(1rem - 1.5px);
+  border-radius: calc(1rem - var(--espessura-borda));
   background: radial-gradient(ellipse at 78% 52%, #294336 0%, #122521 43%, #101b1b 77%);
 }
 .papel::before {

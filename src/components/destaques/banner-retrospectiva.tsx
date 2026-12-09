@@ -52,8 +52,10 @@ function Vidro({ ativo }: { ativo: boolean }) {
       else ultimo = 0;
     }
 
-    function acordar() {
-      if (!visivel || document.hidden || desmontado) {
+    const acordar = () => {
+      const podeAnimar = visivel && !document.hidden && !desmontado;
+      card.toggleAttribute("data-reflexo-ativo", podeAnimar);
+      if (!podeAnimar) {
         cancelAnimationFrame(frame);
         frame = 0;
         ultimo = 0;
@@ -70,7 +72,7 @@ function Vidro({ ativo }: { ativo: boolean }) {
         if (motor) janela.appendChild(canvas);
       }
       if (motor && !frame) frame = requestAnimationFrame(pintar);
-    }
+    };
 
     const medir = () => {
       lado = Math.min(560, Math.max(1, Math.round(janela.clientWidth * Math.min(window.devicePixelRatio || 1, 1.5))));
@@ -105,6 +107,7 @@ function Vidro({ ativo }: { ativo: boolean }) {
     document.addEventListener("visibilitychange", acordar);
     return () => {
       desmontado = true;
+      card.removeAttribute("data-reflexo-ativo");
       cancelAnimationFrame(frame);
       observador.disconnect();
       medida?.disconnect();
