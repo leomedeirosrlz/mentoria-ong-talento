@@ -35,11 +35,11 @@ type Arrasto = {
 // A beirada começa no canto inferior direito. A mesma curva recorta a frente
 // e delimita o verso que ganha luz enquanto o papel se afasta da pilha.
 function curvaDaFolha(t: number) {
-  const arco = Math.sin(Math.PI * t);
-  const topo = 1 - t + arco * 0.24;
-  const base = 1 - t - arco * 0.25;
-  const meio = (topo + base) / 2 + arco * 0.11;
-  const espessura = arco * 0.18;
+  const arco = Math.sin(Math.PI * Math.pow(t, .73));
+  const topo = 1 - arco * .045;
+  const base = 1 - arco * .29;
+  const meio = (topo + base) / 2 + arco * .05;
+  const espessura = arco * .12;
   const curva = `Q ${meio} .48 ${base} 1`;
   return {
     frente: `M 0 0 H ${topo} ${curva} H 0 Z`,
@@ -113,7 +113,27 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
   const dobra = useTransform(progresso, curvaDaFolha);
   const frente = useTransform(dobra, (curva) => curva.frente);
   const verso = useTransform(dobra, (curva) => curva.verso);
-  const rotateY = useTransform(progresso, [0, 0.5, 1], [0, -8, 0]);
+  const percurso = useMotionValue({ vertical: false, largura: 300, ateBorda: 700 });
+  const voo = useTransform(() => {
+    const t = progresso.get();
+    if (!t) return "none";
+    const { largura, ateBorda, vertical } = percurso.get();
+    const arco = Math.sin(Math.PI * t);
+    const distancia = largura * .8 * t + (ateBorda - largura * .8) * t ** 2.7;
+    const desvio = largura * (.17 * arco + .21 * t);
+    const x = vertical ? desvio : -distancia;
+    const y = vertical ? -distancia : -desvio;
+    return `translate3d(${x}px,${y}px,${largura * .18 * arco}px) rotateZ(${(vertical ? 21 : -26) * t}deg) rotateX(${(vertical ? 35 : -11) * arco}deg) rotateY(${(vertical ? 12 : -32) * arco}deg)`;
+  });
+  const sombra = useTransform(progresso, [0, .20, .60, 1], [0, .26, .10, 0]);
+  const medirVoo = useCallback((eixo: "x" | "y") => {
+    const r = pilhaRef.current?.getBoundingClientRect();
+    if (!r) return;
+    percurso.set({
+      vertical: eixo === "y", largura: r.width,
+      ateBorda: (eixo === "y" ? r.bottom : r.right) + r.width * .56 + 32,
+    });
+  }, [percurso]);
   const anguloDaPilha = useTransform(progresso, [0, 1], [-2.8, 0]);
   const alturaDaPilha = useTransform(progresso, [0, 1], [7, 0]);
   const trilho = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -161,8 +181,8 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
         return;
       }
       animacao.current = animate(progresso, destino, {
-        duration: 0.15 + 0.26 * Math.abs(destino - progresso.get()),
-        ease: [0.2, 0.7, 0.2, 1],
+        duration: (trocar ? .27 : .16) + .33 * Math.abs(destino - progresso.get()),
+        ease: trocar && direcao === 1 ? [.30, .05, .66, .58] : [.18, .75, .2, 1],
         onComplete: terminar,
       });
     },
@@ -170,13 +190,14 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
   );
 
   const virar = useCallback(
-    (d: Sentido) => {
+    (d: Sentido, eixo: "x" | "y" = "x") => {
       if (animacao.current || arrasto.current || !notas[indice + d]) return;
+      medirVoo(eixo);
       progresso.set(d === 1 ? 0 : 1);
       setSentido(d);
       acomodar(d, true);
     },
-    [acomodar, indice, notas, progresso],
+    [acomodar, indice, medirVoo, notas, progresso],
   );
   useFolhear(pilhaRef, notas.length > 1, virar, (d) => Boolean(notas[indice + d]));
 
@@ -207,13 +228,14 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
         return;
       }
       a.sentido = direcao;
+      medirVoo(eixo);
       if (!parado) setSentido(direcao);
       if (e.nativeEvent.isTrusted) e.currentTarget.setPointerCapture(e.pointerId);
     }
     e.stopPropagation();
     const distancia = Math.max(0, -(a.eixo === "x" ? dx : dy) * a.sentido);
-    const t = Math.min(1, distancia / (a.largura * 0.69));
-    if (!parado) progresso.set(a.sentido === 1 ? t : 1 - t);
+    const t = Math.min(.76, distancia / Math.max(1, a.largura));
+    if (!parado) progresso.set(a.sentido === 1 ? t : (1 - t) ** 2);
   }
   function soltar(e: PointerEvent<HTMLDivElement>, cancelado: boolean) {
     const a = arrasto.current;
@@ -278,10 +300,11 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
               <Papel item={notas[porBaixo]} indice={porBaixo} total={notas.length} />
             </motion.div>
           )}
+          <motion.div aria-hidden className={styles.sombraSolta} style={{ opacity: parado ? 0 : sombra }} />
           <motion.div
             aria-hidden
             className={styles.solta}
-            style={{ rotateY: parado ? 0 : rotateY }}
+            style={{ transform: parado ? "none" : voo }}
           >
             <div className={styles.frente} style={{ clipPath: `url(#${recorte})` }}>
               <Papel item={notas[topo]} indice={topo} total={notas.length} textoRef={textoPapel} />

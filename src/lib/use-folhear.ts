@@ -12,7 +12,7 @@ export function eixoDaFolha(dx: number, dy: number) {
 export function useFolhear(
   ref: RefObject<HTMLElement | null>,
   ativo: boolean,
-  virar: (passo: 1 | -1) => void,
+  virar: (passo: 1 | -1, eixo: "x" | "y") => void,
   aceitaVertical?: (passo: 1 | -1) => boolean,
 ) {
   const aoVirar = useRef(virar);
@@ -57,7 +57,7 @@ export function useFolhear(
       e.stopPropagation();
       if (eixo && !consumido && Math.abs(percurso) >= 16) {
         consumido = true;
-        aoVirar.current(percurso > 0 ? 1 : -1);
+        aoVirar.current(percurso > 0 ? 1 : -1, eixo);
       }
     }
     el.addEventListener("wheel", roda, { passive: false });
