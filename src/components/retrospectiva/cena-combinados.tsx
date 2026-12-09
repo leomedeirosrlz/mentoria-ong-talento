@@ -158,7 +158,15 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
   useLayoutEffect(() => {
     const texto = textoPapel.current;
     if (!texto || sentido === -1) return;
-    const medir = () => setCortou(texto.scrollHeight > texto.clientHeight + 1);
+    const medir = () => {
+      // A descendente da Mitr passa da caixa de linha mesmo em títulos que cabem.
+      // Compare a altura diagramada com e sem o limite antes da próxima pintura.
+      const visivel = texto.clientHeight;
+      texto.classList.add(styles.medirPapel);
+      const inteiro = texto.clientHeight;
+      texto.classList.remove(styles.medirPapel);
+      setCortou(inteiro > visivel + 1);
+    };
     medir();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(medir);

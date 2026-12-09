@@ -154,6 +154,7 @@
   font-size: clamp(1.01rem, min(4.4vw, 2.8dvh), 1.5rem);
   -webkit-line-clamp: 6;
 }
+.tituloPapel.medirPapel { display: block; flex: none; -webkit-line-clamp: unset; }
 .canto {
   position: absolute;
   right: 0;
