@@ -1,3 +1,5 @@
+import { criarPrograma } from "./programa-webgl";
+
 // Arte da capa. O WebP usado antes da primeira pintura é o quadro (formacao=1, perto=0).
 const VERTICE = `#version 300 es
 void main() {
@@ -93,25 +95,8 @@ export function prepararVidro(canvas: HTMLCanvasElement) {
     alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power",
   });
   if (!gl) return null;
-  const programa = gl.createProgram();
+  const programa = criarPrograma(gl, VERTICE, FRAGMENTO);
   if (!programa) return null;
-  for (const [tipo, fonte] of [[gl.VERTEX_SHADER, VERTICE], [gl.FRAGMENT_SHADER, FRAGMENTO]] as const) {
-    const shader = gl.createShader(tipo);
-    if (!shader) {
-      gl.deleteProgram(programa);
-      return null;
-    }
-    gl.shaderSource(shader, fonte);
-    gl.compileShader(shader);
-    gl.attachShader(programa, shader);
-    gl.deleteShader(shader);
-  }
-  gl.linkProgram(programa);
-  if (!gl.getProgramParameter(programa, gl.LINK_STATUS)) {
-    gl.deleteProgram(programa);
-    return null;
-  }
-  gl.useProgram(programa);
   const lado = gl.getUniformLocation(programa, "lado");
   const forma = gl.getUniformLocation(programa, "formacao");
   const perto = gl.getUniformLocation(programa, "perto");
