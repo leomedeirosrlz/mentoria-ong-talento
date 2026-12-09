@@ -369,6 +369,7 @@ export function BotaoShader({
     let textura: WebGLTexture | null = null;
     let mapaPronto = ehCetim;
     const mapa = ehCetim ? null : new Image();
+    let disposed = false;
 
     if (!ehCetim && mapa) {
       textura = gl.createTexture();
@@ -420,7 +421,6 @@ export function BotaoShader({
       gl.uniform1i(uIluminacao, 0);
     }
 
-    let disposed = false;
     let wCss = 0;
     let hCss = 0;
     let wPx = 0;

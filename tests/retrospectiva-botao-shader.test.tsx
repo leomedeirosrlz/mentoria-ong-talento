@@ -95,3 +95,93 @@ describe("BotaoShader", () => {
     expect(btn.querySelectorAll('span[aria-hidden="true"]')).toHaveLength(0);
   });
 });
+
+function webgl2Falso() {
+  const texImage2D = vi.fn();
+  const gl = {
+    VERTEX_SHADER: 0x8b31,
+    FRAGMENT_SHADER: 0x8b30,
+    LINK_STATUS: 0x8b82,
+    TEXTURE_2D: 0x0de1,
+    TEXTURE_MIN_FILTER: 0x2801,
+    TEXTURE_MAG_FILTER: 0x2800,
+    TEXTURE_WRAP_S: 0x2802,
+    TEXTURE_WRAP_T: 0x2803,
+    LINEAR_MIPMAP_LINEAR: 0x2703,
+    LINEAR: 0x2601,
+    REPEAT: 0x2901,
+    RGB: 0x1907,
+    UNSIGNED_BYTE: 0x1401,
+    TEXTURE0: 0x84c0,
+    TRIANGLES: 0x0004,
+    COLOR_BUFFER_BIT: 0x4000,
+    createProgram: vi.fn(() => ({})),
+    createShader: vi.fn(() => ({})),
+    shaderSource: vi.fn(),
+    compileShader: vi.fn(),
+    attachShader: vi.fn(),
+    deleteShader: vi.fn(),
+    linkProgram: vi.fn(),
+    getProgramParameter: vi.fn(() => true),
+    useProgram: vi.fn(),
+    createVertexArray: vi.fn(() => ({})),
+    deleteVertexArray: vi.fn(),
+    deleteProgram: vi.fn(),
+    createTexture: vi.fn(() => ({})),
+    bindTexture: vi.fn(),
+    texParameteri: vi.fn(),
+    texImage2D,
+    generateMipmap: vi.fn(),
+    getUniformLocation: vi.fn(() => ({})),
+    uniform1f: vi.fn(),
+    uniform1i: vi.fn(),
+    uniform2f: vi.fn(),
+    uniform4f: vi.fn(),
+    viewport: vi.fn(),
+    clearColor: vi.fn(),
+    clear: vi.fn(),
+    bindVertexArray: vi.fn(),
+    activeTexture: vi.fn(),
+    drawArrays: vi.fn(),
+    deleteTexture: vi.fn(),
+  };
+  return { gl, texImage2D };
+}
+
+describe("BotaoShader com textura em cache", () => {
+  it("não lê disposed antes da declaração quando a imagem já está completa", async () => {
+    const { gl, texImage2D } = webgl2Falso();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      gl as unknown as RenderingContext,
+    );
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 1);
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    class ImagemCacheada {
+      complete = true;
+      naturalWidth = 8;
+      naturalHeight = 8;
+      onload = null;
+      onerror = null;
+      src = "";
+    }
+    const globalSolto = globalThis as unknown as { Image: unknown };
+    const imagemOriginal = globalSolto.Image;
+    globalSolto.Image = ImagemCacheada;
+
+    try {
+      const m = montar(
+        <BotaoShader variante="borda" borda="continua">
+          Salvar PNG
+        </BotaoShader>,
+      );
+      desmontar = m.desmontar;
+      await act(async () => {});
+
+      expect(texImage2D).toHaveBeenCalledTimes(1);
+      expect(m.alvo.querySelector("canvas")).not.toBeNull();
+    } finally {
+      globalSolto.Image = imagemOriginal;
+    }
+  });
+});
