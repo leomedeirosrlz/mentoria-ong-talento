@@ -101,6 +101,9 @@
   .vidro { right: -35px; }
   .conteudo { padding-inline: 16px; }
 }
+@container (max-width: 310px) {
+  .vidro { right: -47px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .vidro canvas, .cta svg { transition: none; }
   .capa .cta svg { transform: none; }
