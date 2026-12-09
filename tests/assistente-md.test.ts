@@ -28,6 +28,23 @@ const resposta = (texto: string, streaming = false) =>
 const inline = (t: string) =>
   renderToStaticMarkup(createElement(Inline, { texto: t }));
 
+
+describe("marcador operacional vazio", () => {
+  it("[sugestoes]: <none> não renderiza como prosa", () => {
+    const analise = analisarResposta(
+      "Resposta útil.\n\n[sugestoes]: <none>",
+      false
+    );
+    expect(analise.textoSemBloco).toBe("Resposta útil.");
+    expect(analise.sugestoes).toEqual([]);
+
+    const html = resposta("Resposta útil.\n\n[sugestoes]: <none>");
+    expect(html).toContain("Resposta útil.");
+    expect(html).not.toContain("[sugestoes]");
+    expect(html).not.toContain("&lt;none&gt;");
+  });
+});
+
 describe("fence ```nota", () => {
   it("fechado renderiza como rodapé apagado, não CodeBlock", () => {
     const html = resposta("Resposta.\n\n```nota\nDetalhe fino.\n```");

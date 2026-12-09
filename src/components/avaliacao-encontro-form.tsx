@@ -43,6 +43,7 @@ export function AvaliacaoEncontroForm({
   encontroId,
   trilha,
   primeiroNome,
+  erroSemConexao,
   embutido = false,
   temMedia = true,
   destinoPosResposta = null,
@@ -55,6 +56,9 @@ export function AvaliacaoEncontroForm({
   /** 'dpp' | 'especialista' — decide o toggle de visibilidade do mentor. */
   trilha: string;
   primeiroNome?: string | null;
+  /** Erro de rede sob medida do fluxo — o retroativo já gravou o encontro
+   *  quando a avaliação encadeada falha. */
+  erroSemConexao?: string;
   /** A dupla já tem o lote da média (≥3 respostas) — sem ele a copy não
    *  promete média que não existe (027/FR-003). */
   temMedia?: boolean;
@@ -108,7 +112,9 @@ export function AvaliacaoEncontroForm({
         setEnviado(true);
         onEnviado?.({ pedirApoio: !!r.pedirApoio });
       } catch {
-        setErro("Sem conexão. Confira a internet e tente de novo.");
+        setErro(
+          erroSemConexao ?? "Sem conexão. Confira a internet e tente de novo."
+        );
       }
     });
   }

@@ -14,6 +14,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowRight,
   BookOpenText,
   CaretDown,
   CaretRight,
@@ -37,6 +38,7 @@ import type {
   UiPedidos,
   UiPlano,
   UiPlanoJovem,
+  UiRegularizacao,
   UiDuplaMini,
   UiFila,
   UiFontes,
@@ -65,11 +67,23 @@ import {
 import { turmaCurta, turmaLonga } from "@/lib/turma";
 import type { RecorteFatia } from "@/lib/agenda-coordenacao";
 import {
+  rotaCampanha,
   rotaChamados,
   rotaDupla,
   rotaDuplas,
   rotaPessoa,
+  rotaRegularizacao,
 } from "@/lib/ia/rotas";
+import {
+  COPY_REGULARIZACAO,
+  contagemLinha,
+  contextoDupla,
+  linhaPassos,
+  maisDuplasTexto,
+  metaRegularizacao,
+  passosTexto,
+  rotuloAcessivelLinha,
+} from "@/lib/ia/regularizacao-copy";
 import {
   situacaoDaDupla,
   SITUACAO_DUPLA_LABEL,
@@ -212,29 +226,47 @@ const PillApoio = () => (
  *  navegação opcional. */
 function Cartao({
   titulo,
+  eyebrow,
   meta,
   rodape,
   children,
 }: {
   titulo: ReactNode;
+  /** rótulo de contexto acima do título (cards de ação); com ele a meta
+   *  sobe pra linha do eyebrow e o título ganha a linha inteira */
+  eyebrow?: ReactNode;
   meta?: ReactNode;
   rodape?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
+  const metaEl =
+    meta != null ? (
+      <div className="text-xs text-muted-foreground tabular-nums">{meta}</div>
+    ) : null;
   return (
     <section
       aria-labelledby={id}
       className="@container animate-enter min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-border)]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-2.5">
-        <h3 id={id} className="min-w-0 text-sm font-semibold leading-snug">
-          {titulo}
-        </h3>
-        {meta != null && (
-          <div className="text-xs text-muted-foreground tabular-nums">{meta}</div>
-        )}
-      </header>
+      {eyebrow != null ? (
+        <header className="px-3 pt-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className={EYEBROW}>{eyebrow}</p>
+            {metaEl}
+          </div>
+          <h3 id={id} className="mt-0.5 min-w-0 text-sm font-semibold leading-snug">
+            {titulo}
+          </h3>
+        </header>
+      ) : (
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-2.5">
+          <h3 id={id} className="min-w-0 text-sm font-semibold leading-snug">
+            {titulo}
+          </h3>
+          {metaEl}
+        </header>
+      )}
       <div className="px-3 pt-2 pb-3">{children}</div>
       {rodape}
     </section>
@@ -405,6 +437,9 @@ export function UiCard({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
       return <CardPlano b={bloco} r={r} />;
     case "plano_jovem":
       return <CardPlanoJovem b={bloco} />;
+    case "regularizacao":
+      // gesto do adulto: o wizard não existe pro jovem — nem o card
+      return ehJovem ? null : <CardRegularizacao b={bloco} />;
     case "confirmacao":
       return <CardConfirmacao b={bloco} />;
   }
@@ -1729,6 +1764,91 @@ export function CardPlanoJovem({ b }: { b: UiPlanoJovem }) {
 }
 
 // ---------- registros ----------
+
+// ---------- regularização (Deixa em dia) ----------
+
+/** Card de ação pro wizard "Regularizar o período" (direção v2, §2.3).
+ *  Uma dupla: contexto, chip dos passos, explicação e UM botão preenchido.
+ *  Várias: lista compacta com CTA outline por linha (um único preenchido
+ *  por contexto). O href sai do builder tipado; id que não passa no
+ *  segmento da rota derruba a linha, e sem linha não há card. */
+export function CardRegularizacao({ b }: { b: UiRegularizacao }) {
+  const linhas = b.duplas.flatMap((d) => {
+    const href = d.passos.length > 0 ? rotaRegularizacao(d.dupla_id) : null;
+    return href ? [{ ...d, href, turmaRotulo: d.turma ? turmaLonga(d.turma) : null }] : [];
+  });
+  if (!linhas.length) return null;
+  const rodape = <Rodape href={rotaCampanha()}>{COPY_REGULARIZACAO.rodape}</Rodape>;
+
+  if (linhas.length === 1 && b.total_duplas <= 1) {
+    const d = linhas[0];
+    return (
+      <Cartao
+        eyebrow={COPY_REGULARIZACAO.eyebrow}
+        titulo={COPY_REGULARIZACAO.titulo}
+        meta={passosTexto(d.passos.length)}
+        rodape={rodape}
+      >
+        <p className="text-sm font-medium break-words">
+          {contextoDupla(d.mentorado, d.turmaRotulo)}
+        </p>
+        <p className="mt-1.5">
+          <span className={cn("inline-flex max-w-full rounded-full border px-2 py-1 text-[11px] font-semibold leading-tight tabular-nums", PILL.neutro)}>
+            {linhaPassos(d.passos)}
+          </span>
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">{COPY_REGULARIZACAO.explicacao}</p>
+        <Link
+          href={d.href}
+          className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full @sm:w-auto")}
+        >
+          {COPY_REGULARIZACAO.ctaUnica}
+          <ArrowRight weight="bold" aria-hidden />
+        </Link>
+      </Cartao>
+    );
+  }
+
+  const restantes = Math.max(0, b.total_duplas - linhas.length);
+  return (
+    <Cartao
+      eyebrow={COPY_REGULARIZACAO.eyebrow}
+      titulo={COPY_REGULARIZACAO.titulo}
+      meta={metaRegularizacao(b.total_passos, b.total_duplas)}
+      rodape={rodape}
+    >
+      <p className="mb-2.5 text-xs text-muted-foreground">{COPY_REGULARIZACAO.explicacao}</p>
+      <ul className="divide-y divide-border/60">
+        {linhas.map((d, i) => (
+          <li
+            key={d.dupla_id}
+            style={passo(i + 1)}
+            className="animate-enter flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0"
+          >
+            <div className="min-w-0">
+              <p className="break-words text-sm font-medium leading-snug">
+                {contextoDupla(d.mentorado, d.turmaRotulo)}
+              </p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {contagemLinha(d.passos)}
+              </p>
+            </div>
+            <Link
+              href={d.href}
+              aria-label={rotuloAcessivelLinha(d.mentorado)}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
+            >
+              {COPY_REGULARIZACAO.ctaLinha}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {restantes > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">{maisDuplasTexto(restantes)}</p>
+      )}
+    </Cartao>
+  );
+}
 
 export function CardRegistros({ b, r = rotas(false) }: { b: UiRegistros; r?: Rotas }) {
   return (

@@ -95,6 +95,9 @@ export type CampanhaDestaqueInput = {
   absorveTermo?: boolean;
   absorveDisponibilidade?: boolean;
   absorveDocumentos?: boolean;
+  /** Documentos específicos representados pelo fluxo da campanha. Permite
+   *  absorção parcial sem esconder documentos operacionais não relacionados. */
+  documentosAbsorvidosIds?: readonly string[];
   tituloAcessivel?: string;
 };
 
@@ -566,8 +569,18 @@ export function montarDestaques(
     disponibilidadePendenteEfetiva &&
       (campanhaAbsorveDisp || cardCadastroDinamico !== null)
   );
-  const docsAbsorvidos = Boolean(
-    campanhaAtiva && input.campanha?.absorveDocumentos
+  const documentosEntrada = input.documentosPendentes ?? [];
+  const documentosAbsorvidosIds = new Set<string>();
+  if (campanhaAtiva) {
+    if (input.campanha?.absorveDocumentos) {
+      for (const doc of documentosEntrada) documentosAbsorvidosIds.add(doc.id);
+    }
+    for (const id of input.campanha?.documentosAbsorvidosIds ?? []) {
+      documentosAbsorvidosIds.add(id);
+    }
+  }
+  const documentosVisiveis = documentosEntrada.filter(
+    (doc) => !documentosAbsorvidosIds.has(doc.id)
   );
 
   const candidatos: DestaqueItem[] = [];
@@ -615,9 +628,9 @@ export function montarDestaques(
     });
   }
 
-  if (!docsAbsorvidos && (input.documentosPendentes?.length ?? 0) > 0) {
+  if (documentosVisiveis.length > 0) {
     const docCard = consolidarDocumentos(
-      input.documentosPendentes ?? [],
+      documentosVisiveis,
       baseAnchor === "/" ? "" : baseAnchor
     );
     if (docCard) candidatos.push(docCard);
@@ -695,6 +708,14 @@ export function montarDestaques(
         omitirDocumentIds.push(id);
         omitirPendenciaIds.push(`doc:${id}`);
       }
+    }
+  }
+
+  for (const id of documentosAbsorvidosIds) {
+    if (!omitirDocumentIds.includes(id)) omitirDocumentIds.push(id);
+    const pendenciaId = `doc:${id}`;
+    if (!omitirPendenciaIds.includes(pendenciaId)) {
+      omitirPendenciaIds.push(pendenciaId);
     }
   }
 

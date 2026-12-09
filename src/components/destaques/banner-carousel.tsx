@@ -676,7 +676,7 @@ export function BannerCarousel({
                 variant="ghost"
                 onClick={selecionar}
                 aria-label={`Ver destaque: ${item.tituloAcessivel}`}
-                className="absolute inset-0 z-20 h-full w-full rounded-2xl bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="absolute inset-0 z-20 h-full w-full rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               />
             )}
           </div>

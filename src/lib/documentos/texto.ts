@@ -97,7 +97,7 @@ export const ANEXO_I_PARAGRAFOS: readonly string[] = [
 ];
 
 export const CONTRA_SIGNATARIO = {
-  nome: "Leandro Rito Bastos",
+  nome: "Leonardo Medeiros Barbado Machado",
   cargo: "Presidente",
   instituicao: "Instituto Realiza.vc",
 } as const;

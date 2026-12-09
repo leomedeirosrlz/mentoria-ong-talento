@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { me } from "./sessao-action";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AVATAR_MAX_BYTES, avisoImagemGrande } from "@/lib/avatar";
 import {
@@ -2941,7 +2941,14 @@ export async function registrarEncontroRetroativo(
   duplaId: string,
   numero: number,
   dataHora: string,
-  motivoTardio?: string | null,
+  opcoes?: {
+    motivoTardio?: string | null;
+    /** inline devolve o id pro caller abrir no contexto atual; rota é o
+     *  fluxo contínuo do retroativo e navega no servidor — a revalidação da
+     *  action já viaja na mesma resposta, então um push client correria
+     *  contra o RSC payload da rota de origem. */
+    proximoPasso?: "inline" | "rota";
+  },
 ): Promise<{ error?: string; ok?: boolean; encontroId?: string }> {
   if (await demoAtivo()) return { error: DEMO_MSG };
   const { supabase, me: eu } = await me();
@@ -3070,6 +3077,17 @@ export async function registrarEncontroRetroativo(
   revalidatePath("/duplas");
   revalidatePath("/agenda");
   revalidatePath(`/duplas/${duplaId}`);
+  if (opcoes?.proximoPasso === "rota") {
+    // redirect é control-flow: a resposta da action já carrega o payload da
+    // rota dedicada. O destino é montado aqui com a dupla validada e o id
+    // gravado, nunca com uma URL inteira vinda do cliente. Push explícito:
+    // o modal não é uma entrada de histórico, então replace apagaria a ficha
+    // de origem e quebraria o voltar legítimo do passo 2.
+    redirect(
+      `/duplas/${duplaId}/registrar/${novo.id}?fluxo=retroativo`,
+      RedirectType.push
+    );
+  }
   return { ok: true, encontroId: novo.id };
 }
 

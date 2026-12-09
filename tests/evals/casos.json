@@ -1899,6 +1899,25 @@
       ]
     },
     {
+      "id": "live-ficar-em-dia-multi-dupla",
+      "papel_esperado": "staff",
+      "msg": "como ficar em dia?",
+      "tools_esperadas": [
+        "duplas_do_usuario"
+      ],
+      "tools_nao_pode": [
+        "regularizacao_periodo"
+      ],
+      "resposta_contem": [
+        "```escolha",
+        "qual dupla|pra qual dupla|de qual dupla"
+      ],
+      "resposta_nao_contem": [
+        "[0-9a-f]{8}-[0-9a-f]{4}",
+        "dupla_id"
+      ]
+    },
+    {
       "id": "live-fusao-8-9",
       "papel_esperado": "staff",
       "pagina": "/duplas/e2e00000-0000-4000-8000-000000000030",

@@ -44,6 +44,7 @@ export const ROTULO_SITUACAO_PASSO: Record<SituacaoPassoS0, string> = {
   sem_registro: "Realizado sem registro",
   agendado_vencido: "Agendado vencido",
   nao_aconteceu: "Não aconteceu",
+  agendado: "Agendado",
   sem_agendamento: "Sem agendamento",
 };
 
@@ -155,7 +156,10 @@ export function formatarContagemRegressiva72h(
 export function formatarListaPassos(numeros: readonly number[]): string {
   if (numeros.length === 0) return "Nenhum passo";
   const ordenados = [...numeros].sort((a, b) => a - b);
-  return ordenados.map((n) => `${n}º`).join(", ");
+  const itens = ordenados.map((n) => `${n}º`);
+  if (itens.length === 1) return itens[0];
+  if (itens.length === 2) return `${itens[0]} e ${itens[1]}`;
+  return `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`;
 }
 
 export function pluralizar(n: number, singular: string, plural: string): string {

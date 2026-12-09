@@ -9,6 +9,7 @@ import type {
   PayloadRegularizacao,
 } from "@/components/campanha/shared/tipos";
 import { registrarRegularizacaoCampanha } from "@/lib/actions-campanha";
+import type { BloqueioAnulacaoWizard } from "@/lib/dados-campanha";
 
 /** Casca cliente do wizard: a action valida formato e a RPC recalcula no
  *  servidor os números cobertos — a seleção da tela é só intenção de UX. */
@@ -18,7 +19,7 @@ export function WizardRegularizacaoCliente(props: {
   turmaNome: string;
   passos: readonly PassoElegivelRegularizacao[];
   dataInicioCampanha: string;
-  bloqueadoPorAnulacao: boolean;
+  bloqueadoPorAnulacao: BloqueioAnulacaoWizard | boolean | null;
 }) {
   const router = useRouter();
   const [estadoEnvio, setEstadoEnvio] = useState<EstadoEnvioWizard>({ status: "ocioso" });
@@ -37,6 +38,13 @@ export function WizardRegularizacaoCliente(props: {
     router.refresh();
   }
 
+  const bloqueioAnulacao =
+    typeof props.bloqueadoPorAnulacao === "boolean"
+      ? props.bloqueadoPorAnulacao
+        ? {}
+        : null
+      : (props.bloqueadoPorAnulacao ?? null);
+
   return (
     <WizardRegularizacao
       duplaId={props.duplaId}
@@ -47,7 +55,7 @@ export function WizardRegularizacaoCliente(props: {
       onConfirmar={confirmar}
       onCancelarHref="/campanha"
       estadoEnvio={estadoEnvio}
-      bloqueadoPorAnulacao={props.bloqueadoPorAnulacao ? {} : null}
+      bloqueadoPorAnulacao={bloqueioAnulacao}
     />
   );
 }

@@ -770,6 +770,9 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
         'button[aria-label="Complete seu cadastro: Completar agora"]'
       );
       expect(btn).not.toBeNull();
+      // O overlay cobre o card inteiro também no desktop: sem md:h-full o
+      // md:h-8 da variante base do Button vencia o h-full em viewport ≥768px.
+      expect(btn?.className).toContain("md:h-full");
       expect(m.alvo.querySelector("a[href]")).toBeNull();
 
       act(() => clicar(btn!));
@@ -914,6 +917,7 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
       'button[aria-label="Ver destaque: Complete seu cadastro"]'
     );
     expect(btnFocar).not.toBeNull();
+    expect(btnFocar?.className).toContain("md:h-full");
     act(() => clicar(btnFocar!));
     expect(onFocarCard).toHaveBeenCalledTimes(1);
     expect(onAcaoCard).not.toHaveBeenCalled();

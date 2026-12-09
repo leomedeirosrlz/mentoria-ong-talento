@@ -246,6 +246,9 @@ function acoesPendencia({
         <JovemRetroativoDialog
           duplaId={retro.duplaId}
           numeros={retro.numeros}
+          numeroInicial={p.acao.alvoId ? Number(p.acao.alvoId) : undefined}
+          primeiroNome={primeiroNome}
+          temMedia={retro.duplaId ? (mediaPorDupla?.get(retro.duplaId) ?? false) : false}
           trigger={
             <Button variant={cheio} size="sm">
               <ClockCounterClockwise size={15} aria-hidden />

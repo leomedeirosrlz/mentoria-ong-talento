@@ -64,8 +64,22 @@ const ESTANTE = [
 ];
 
 describe("chaveDoSelo", () => {
+  it.each(["avaliacoes", "combinados"] as const)(
+    "permite escolher separadamente a conta e a família de %s",
+    (familia) => {
+      const conta = conq(`conta:${familia}`, null);
+      const degrau = (n: number) => ({
+        ...conta, chave: `${conta.chave}-${n}`, familia, tier: n,
+      });
+      const chaves = [chaveDoSelo(conta), chaveDoSelo(degrau(1))];
+      expect(escolhaValida(chaves)).toEqual(chaves);
+      const evoluida = degrau(2);
+      const pecas = pecasEscolhiveis(null, [conta, evoluida]);
+      expect(selosDoPerfil(pecas, chaves)).toEqual(pecas);
+    }
+  );
   it("família perde o degrau; o resto mantém a chave", () => {
-    expect(chaveDoSelo(ESTANTE[1])).toBe("conta:combinados");
+    expect(chaveDoSelo(ESTANTE[1])).toBe("familia:combinados");
     expect(chaveDoSelo(ESTANTE[0])).toBe("marco:primeiro");
   });
 });
@@ -84,7 +98,7 @@ describe("pecasEscolhiveis", () => {
     expect(pecasEscolhiveis(n, ESTANTE).map((p) => p.chave)).toEqual([
       "nivel:constancia",
       "marco:primeiro",
-      "conta:combinados",
+      "familia:combinados",
       "inst:visao",
       "conta:avaliacoes",
     ]);
@@ -101,7 +115,7 @@ describe("selosDoPerfil", () => {
   it("sem escolha: a faixa atual e as duas conquistas mais recentes", () => {
     expect(selosDoPerfil(pecas, null).map((p) => p.chave)).toEqual([
       "nivel:constancia",
-      "conta:combinados",
+      "familia:combinados",
       "inst:visao",
     ]);
   });
@@ -131,7 +145,7 @@ describe("selosDoPerfil", () => {
   it("sem faixa, a vitrine padrão é só as conquistas recentes", () => {
     const so = pecasEscolhiveis(null, ESTANTE);
     expect(selosDoPerfil(so, null).map((p) => p.chave)).toEqual([
-      "conta:combinados",
+      "familia:combinados",
       "inst:visao",
       "marco:primeiro",
     ]);

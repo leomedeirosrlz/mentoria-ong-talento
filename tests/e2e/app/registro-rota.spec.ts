@@ -7,6 +7,7 @@ import {
   inserirViaServiceRole,
   limparEncontrosDaDupla,
   loginComSenha,
+  preencherDiaHora,
   relogar,
   test,
 } from "../helpers";
@@ -188,6 +189,72 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
       `select=id&encontro_id=eq.${enc}`
     );
     expect(registros).toHaveLength(1);
+  });
+
+  test("retroativo da ficha navega no submit para o passo 2 dedicado", async ({
+    page,
+  }) => {
+    // cobre a regressão real: a action revalida a rota de origem na mesma
+    // resposta; o redirect server-side é o que garante o pouso no registro
+    await page.goto(`/duplas/${DUPLA_ID}?aba=encontros`);
+    await page
+      .getByRole("button", { name: /Registrar encontro já realizado/ })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("heading", {
+        name: "Registrar encontro que já aconteceu",
+      })
+    ).toBeVisible();
+
+    await dialog.locator("#retro-numero-select").click();
+    await page.getByRole("option", { name: /^4º encontro/ }).click();
+    await preencherDiaHora(dialog, "2026-09-29T19:00");
+    await dialog.getByRole("button", { name: "Registrar encontro" }).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/duplas/${DUPLA_ID}/registrar/[0-9a-f-]{36}\\?`),
+      { timeout: 15_000 }
+    );
+    expect(new URL(page.url()).searchParams.get("fluxo")).toBe("retroativo");
+    await expect(
+      page.getByText(/Passo 2 de 2 · encontro registrado/)
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Registrar o 4º encontro",
+      })
+    ).toBeVisible();
+    await expect(page.getByTestId("registro-form")).toBeVisible();
+    // no Next 16 a promise da action é rejeitada com NEXT_REDIRECT mesmo no
+    // sucesso — o catch do dialog não pode transformar isso em erro de rede
+    await expect(page.getByText("Sem conexão. Tente de novo.")).toHaveCount(0);
+
+    const encontroId = page.url().match(/registrar\/([0-9a-f-]{36})/)?.[1];
+    expect(encontroId).toBeTruthy();
+    const [row] = await buscarViaServiceRole<
+      { numero: number; status: string; origem: string | null }[]
+    >("encontros", `select=numero,status,origem&id=eq.${encontroId}`);
+    expect(row).toMatchObject({
+      numero: 4,
+      status: "realizado",
+      origem: "externo",
+    });
+
+    // o modal não era uma entrada de histórico: o voltar legítimo do passo 2
+    // devolve a ficha revalidada, sem reabrir o passo 1 nem sugerir falha
+    await page.goBack();
+    await expect(page).toHaveURL(
+      new RegExp(`/duplas/${DUPLA_ID}\\?aba=encontros`),
+      { timeout: 15_000 }
+    );
+    await expect(
+      page.getByRole("dialog", {
+        name: "Registrar encontro que já aconteceu",
+      })
+    ).toHaveCount(0);
+    await expect(page.getByText("Sem conexão. Tente de novo.")).toHaveCount(0);
   });
 
   test("'Registrar o 4º também' navega pra rota do próximo com o rascunho", async ({

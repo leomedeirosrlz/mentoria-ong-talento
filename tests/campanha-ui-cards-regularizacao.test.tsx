@@ -17,6 +17,8 @@ import {
 } from "@/components/campanha/cards/card-campanha-adulto";
 import { montarMarcosJovem } from "@/components/campanha/cards/card-campanha-jovem";
 import { WizardRegularizacao } from "@/components/campanha/anistia";
+import { formatarListaPassos } from "@/components/campanha/shared/formatadores";
+import { TrilhaMarcosCampanha } from "@/components/campanha/shared/trilha-marcos-campanha";
 import {
   EXEMPLO_ADULTO_EM_REVISAO,
   EXEMPLO_ADULTO_ENCERRADA,
@@ -38,7 +40,6 @@ import type {
   PayloadRegularizacao,
   ResumoCampanhaJovemVM,
 } from "@/components/campanha/shared/tipos";
-import { AVISO_PRIVACIDADE_REGULARIZACAO } from "@/components/campanha/shared/formatadores";
 import { botao, clicar, digitar, montar } from "./dom";
 
 function assertSemTermosProibidos(htmlOuTexto: string) {
@@ -373,6 +374,34 @@ describe("montarMarcos* — matriz crítica de estados", () => {
 });
 
 describe("WizardRegularizacao (T031)", () => {
+  it("mostra badge e data do agendamento real em vez de 'Sem agendamento'", () => {
+    const m = montar(
+      <WizardRegularizacao
+        duplaId="d-1"
+        duplaRotulo="Ana e Lucas"
+        turmaNome="Turma 1"
+        passos={[
+          {
+            numero: 7,
+            tituloGuia: "Encontro 7",
+            semanaSugerida: "2026-12-08",
+            situacao: "agendado",
+            agendadoPara: "2026-12-15T22:00:00.000Z",
+          },
+        ]}
+        dataInicioCampanha="2026-12-01"
+        onConfirmar={() => {}}
+      />
+    );
+
+    const texto = m.alvo.textContent ?? "";
+    expect(texto).toContain("Agendado");
+    expect(texto).toContain("Agendado para 15/12");
+    expect(texto).toContain("19:00");
+    expect(texto).not.toContain("Sem agendamento");
+    m.desmontar();
+  });
+
   it("FR-032: bloqueado por anulação impede reenvio", () => {
     const m = montar(
       <WizardRegularizacao
@@ -411,28 +440,34 @@ describe("WizardRegularizacao (T031)", () => {
     // 3 elegíveis (2, 3, 4); passo 1 é realizadoFactual, passo 5 é jaRegularizado
     const checkboxes = [...m.alvo.querySelectorAll('[role="checkbox"]')];
     expect(checkboxes).toHaveLength(3);
-    expect(m.alvo.textContent).toContain("3 passos selecionados de 3 elegíveis");
+    expect(m.alvo.textContent).toContain("3 de 3 selecionados");
     expect(m.alvo.textContent).toContain("Realizado");
     expect(m.alvo.textContent).toContain("Regularizado por resumo");
     expect(m.alvo.textContent).toContain("Roda da Vida");
-    expect(m.alvo.textContent).toContain(AVISO_PRIVACIDADE_REGULARIZACAO);
+    expect(m.alvo.textContent).toContain("Só o essencial para a coordenação. Evite dados sensíveis.");
 
     // Validação inline ao tentar avançar sem preencher resumo/combinado
-    act(() => clicar(botao(m.alvo, "Revisar e confirmar")));
+    act(() => clicar(botao(m.alvo, "Revisar")));
     expect(m.alvo.querySelector('[data-wizard-etapa="1"]')).not.toBeNull();
-    expect(m.alvo.textContent).toContain("Escreva um resumo curto");
+    expect(m.alvo.textContent).toContain("Escreva um resumo antes de continuar.");
     expect(m.alvo.textContent).toContain("Informe o combinado de retomada");
 
     // Limpar seleção -> contagem 0 e aviso de instrumento some
     act(() => clicar(botao(m.alvo, "Limpar")));
-    expect(m.alvo.textContent).toContain("0 passos selecionados de 3 elegíveis");
-    expect(m.alvo.textContent).not.toContain("Instrumentos continuam devidos");
+    expect(m.alvo.textContent).toContain("0 de 3 selecionados");
+    expect(m.alvo.textContent).not.toContain("Instrumentos continuam separados");
 
     // Selecionar passos 2 e 4 apenas
     act(() => clicar(checkboxes[0]));
     act(() => clicar(checkboxes[2]));
-    expect(m.alvo.textContent).toContain("2 passos selecionados de 3 elegíveis");
+    expect(m.alvo.textContent).toContain("2 de 3 selecionados");
     expect(m.alvo.textContent).toContain("Roda da Vida");
+
+    const detalhesQtd = [...m.alvo.querySelectorAll("details")].find((d) =>
+      d.textContent?.includes("Informar encontros conversados (opcional)")
+    )!;
+    expect(detalhesQtd.open).toBe(false);
+    act(() => clicar(detalhesQtd.querySelector("summary")!));
 
     const inputQtd = m.alvo.querySelector('input[type="number"]') as HTMLInputElement;
     const textareas = [...m.alvo.querySelectorAll("textarea")];
@@ -443,9 +478,9 @@ describe("WizardRegularizacao (T031)", () => {
     });
 
     // Avançar para Etapa 2
-    act(() => clicar(botao(m.alvo, "Revisar e confirmar")));
+    act(() => clicar(botao(m.alvo, "Revisar")));
     expect(m.alvo.querySelector('[data-wizard-etapa="2"]')).not.toBeNull();
-    expect(m.alvo.textContent).toContain("2º, 4º");
+    expect(m.alvo.textContent).toContain("2º e 4º");
     expect(m.alvo.textContent).toContain("não viram encontros realizados");
     expect(m.alvo.textContent).toContain("72 horas");
 
@@ -484,13 +519,122 @@ describe("WizardRegularizacao (T031)", () => {
       digitar(textareas[0], "Resumo demo.");
       digitar(textareas[1], "Combinado demo.");
     });
-    act(() => clicar(botao(m.alvo, "Revisar e confirmar")));
+    act(() => clicar(botao(m.alvo, "Revisar")));
 
     expect(m.alvo.textContent).toContain("Na demonstração o envio fica bloqueado.");
     expect(m.alvo.textContent).toContain("Regularização registrada.");
     const btnConfirmar = botao(m.alvo, "Confirmar regularização");
     expect(btnConfirmar.disabled).toBe(true);
     assertSemTermosProibidos(m.alvo.textContent ?? "");
+    m.desmontar();
+  });
+
+  it("omite ações em massa com 1 passo, formata data ISO, declara aria-required, foca erro de seleção e evita card soup na revisão", () => {
+    const m = montar(
+      <WizardRegularizacao
+        duplaId="d-1"
+        duplaRotulo="Ana Beatriz Souza"
+        turmaNome="Turma T1 · 2026/2027"
+        passos={[
+          {
+            numero: 6,
+            tituloGuia: "Encontro 6",
+            semanaSugerida: "2026-12-08",
+            situacao: "sem_agendamento",
+          },
+        ]}
+        dataInicioCampanha="2026-12-07"
+        onConfirmar={() => {}}
+      />
+    );
+
+    const texto = m.alvo.textContent ?? "";
+    expect(texto).toContain("Ana Beatriz Souza · Turma 1");
+    expect(texto).not.toContain("Turma T1");
+    expect(texto).not.toContain("Campanha desde");
+    expect(texto).toContain("Semana de 08/12");
+    expect(texto).not.toContain("2026-12-08");
+    expect(texto).not.toContain("Selecionar todos");
+    expect(texto).not.toContain("Limpar");
+    expect(texto).not.toContain("1 de 1 selecionado");
+
+    const textareas = [...m.alvo.querySelectorAll("textarea")];
+    expect(textareas).toHaveLength(2);
+    for (const ta of textareas) {
+      expect(ta.getAttribute("aria-required")).toBe("true");
+    }
+
+    // Desmarcar o único passo e clicar Revisar -> foco vai ao primeiro checkbox
+    const checkbox = m.alvo.querySelector('[role="checkbox"]') as HTMLElement;
+    act(() => clicar(checkbox));
+    act(() => clicar(botao(m.alvo, "Revisar")));
+    expect(document.activeElement).toBe(checkbox);
+    expect(m.alvo.textContent).toContain("Selecione pelo menos um passo.");
+
+    // Preencher e revisar -> hierarquia H1->H2 sem H3, sem card soup nem "Não informada"
+    act(() => clicar(checkbox));
+    act(() => {
+      digitar(textareas[0], "Conversa de alinhamento.");
+      digitar(textareas[1], "Retorno na quinta.");
+    });
+    act(() => clicar(botao(m.alvo, "Revisar")));
+
+    const etapa2Card = m.alvo.querySelector('[data-wizard-etapa="2"]')!;
+    const painelAtivo = [...etapa2Card.querySelectorAll(".animate-enter-x")].find(
+      (el) => !el.hasAttribute("hidden")
+    )!;
+    expect(painelAtivo.querySelector("h3")).toBeNull();
+    expect(painelAtivo.querySelector("h2")?.textContent).toContain("Resumo para confirmação");
+    expect(painelAtivo.querySelectorAll("dl")).toHaveLength(1);
+    expect(painelAtivo.textContent).toContain("6º encontro");
+    expect(painelAtivo.textContent).toContain("1 passo");
+    expect(painelAtivo.textContent).not.toContain("Contagem exata");
+    expect(painelAtivo.textContent).not.toContain("Estimativa declarada");
+    expect(painelAtivo.textContent).not.toContain("Não informada");
+    assertSemTermosProibidos(m.alvo.textContent ?? "");
+    m.desmontar();
+  });
+
+  it("polimento Wave A: formatarListaPassos usa 'e', rodapé secundário do wizard usa min-h-11 no mobile e trilha de marcos aplica items-stretch/320px", () => {
+    expect(formatarListaPassos([])).toBe("Nenhum passo");
+    expect(formatarListaPassos([2])).toBe("2º");
+    expect(formatarListaPassos([2, 4])).toBe("2º e 4º");
+    expect(formatarListaPassos([4, 2, 3])).toBe("2º, 3º e 4º");
+
+    const htmlTrilha = renderToStaticMarkup(
+      <TrilhaMarcosCampanha
+        marcos={montarMarcosAdulto(EXEMPLO_ADULTO_PADRAO_GARANTIDO).marcos}
+        selecionadoId="kit-padrao"
+        onSelecionar={() => {}}
+      />
+    );
+    expect(htmlTrilha).toContain("items-stretch");
+    expect(htmlTrilha).toContain("grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)]");
+    expect(htmlTrilha).toContain("gap-1.5");
+    expect(htmlTrilha).toContain("break-words");
+    expect(htmlTrilha).toContain("self-start");
+    expect(htmlTrilha).toContain("p-2");
+
+    const m = montar(
+      <WizardRegularizacao
+        duplaId="d-1"
+        duplaRotulo="Ana e Lucas"
+        turmaNome="Turma 1"
+        passos={EXEMPLO_PASSOS_REGULARIZACAO}
+        dataInicioCampanha="2026-12-01"
+        onConfirmar={() => {}}
+        onCancelarHref="/campanha"
+      />
+    );
+    const linkCancelar = [...m.alvo.querySelectorAll("a")].find((a) =>
+      a.textContent?.includes("Cancelar")
+    );
+    expect(linkCancelar?.className).toContain("min-h-11");
+    expect(linkCancelar?.className).not.toContain("h-10");
+
+    const btnVoltar = botao(m.alvo, "Voltar e editar");
+    expect(btnVoltar.className).toContain("min-h-11");
+    expect(btnVoltar.className).not.toContain("h-10");
     m.desmontar();
   });
 });

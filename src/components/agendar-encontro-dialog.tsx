@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Warning } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { ehRedirectDeServerAction } from "@/lib/redirect-acao";
 import {
   agendarEncontro,
   conflitoEncontro,
@@ -127,9 +128,6 @@ export function AgendarEncontroDialog({
     quando: Date;
     aviso: AvisoDisponibilidade;
   } | null>(null);
-  // id do card recém-criado — scroll quando o refresh terminar (o card não
-  // existia no DOM velho, então o hash sozinho não rola)
-  const scrollTarget = useRef<string | null>(null);
   const router = useRouter();
 
   const valorAtual = atual?.data_hora
@@ -184,19 +182,6 @@ export function AgendarEncontroDialog({
   // sujeito neutro pro copy — "4º encontro" no DPP, "sessão de especialista"
   // na remarcação de pedido aceito; os verbos ficam sem gênero de propósito
   const nome = rotulo ?? `${numero}º encontro`;
-
-  useEffect(() => {
-    if (pending) return;
-    const alvo = scrollTarget.current;
-    if (!alvo) return;
-    scrollTarget.current = null;
-    // o guard global de prefers-reduced-motion cobre CSS, não o behavior
-    // do scrollIntoView — checa aqui (mesmo padrão do trilha-jornada)
-    const reduz = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document
-      .getElementById(alvo)
-      ?.scrollIntoView({ behavior: reduz ? "auto" : "smooth", block: "start" });
-  }, [pending]);
 
   // warning de overlap (0072): debounce na data — a RPC olha as outras
   // duplas do mesmo jovem (a de especialista o mentor não lê pela RLS);
@@ -275,30 +260,27 @@ export function AgendarEncontroDialog({
     start(async () => {
       try {
         if (retroativo) {
-          const res = await registrarEncontroRetroativo(duplaId, n, local);
+          const res = await registrarEncontroRetroativo(duplaId, n, local, {
+            proximoPasso: onCreated ? "inline" : "rota",
+          });
           if (res?.error) {
             setAviso(res.error);
             return;
           }
-          toast.success("Encontro registrado. Agora complete o registro.");
+          if (!onCreated) {
+            // no fluxo da rota dedicada o sucesso não retorna aqui: a action
+            // responde com redirect. O aviso só cobre mock/contrato quebrado.
+            setAviso(
+              "O encontro foi registrado, mas a abertura automática do registro falhou. Atualize a página."
+            );
+            return;
+          }
+          toast.success("Encontro registrado. Abrindo o registro.");
           mudaOpen(false);
           if (res.encontroId) {
-            if (onCreated) {
-              // a agenda navega pro dia do encontro e abre o form nela —
-              // "local" é o datetime naïve (horário de SP), o dia é o slice
-              onCreated(res.encontroId, local.slice(0, 10));
-            } else {
-              scrollTarget.current = `registrar-${res.encontroId}`;
-              // cobre a navegação entre páginas (ex.: registrar a partir da agenda)
-              // ?aba= explícito: na própria ficha o AbaPorHash não roda de
-              // novo (só no mount) e o form mora na aba Encontros
-              router.push(
-                `/duplas/${duplaId}?aba=encontros#registrar-${res.encontroId}`
-              );
-              // pushState não dispara hashchange — avisa os cards pra abrir o
-              // form do encontro recém-criado (mesma página) ou ignorar (outra)
-              window.dispatchEvent(new Event("realiza:hash"));
-            }
+            // a agenda navega pro dia do encontro e abre o form nela —
+            // "local" é o datetime naïve (horário de SP), o dia é o slice
+            onCreated(res.encontroId, local.slice(0, 10));
           }
           router.refresh();
           return;
@@ -322,7 +304,10 @@ export function AgendarEncontroDialog({
           mudaOpen(false);
           router.refresh();
         }
-      } catch {
+      } catch (err) {
+        // idem: o ramo retroativo pode terminar em redirect() da action,
+        // que é navegação esperada, nunca falha de rede
+        if (ehRedirectDeServerAction(err)) return;
         toast.error("Sem conexão. Tente de novo.");
       }
     });

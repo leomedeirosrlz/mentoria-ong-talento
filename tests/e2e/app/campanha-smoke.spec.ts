@@ -309,7 +309,7 @@ test.describe("Campanha 031 — smoke das rotas reais", () => {
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("heading", {
-        name: "Passos elegíveis para regularização por resumo",
+        name: "Passos pendentes",
       })
     ).toBeVisible({ timeout: 15_000 });
   });

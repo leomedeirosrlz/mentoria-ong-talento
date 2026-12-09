@@ -29,7 +29,6 @@ import {
   NOTA_ESTOQUE_PADRAO,
   ROTULO_CONTADORES_ENCONTROS,
   ROTULO_ENTREGA,
-  ROTULO_TRILHA,
   formatarDataCivilCurta,
   formatarIntervaloJanela,
 } from "../shared/formatadores";
@@ -53,6 +52,18 @@ export type PaginaCampanhaAdultoProps = {
 };
 
 type KitSelecionado = "padrao" | "completo";
+
+function normalizarTextoCurto(texto: string): string {
+  return texto.trim().toLowerCase().replace(/[.!?:]+$/, "");
+}
+
+function detalheHeroVisivel(rotulo: string, detalhe?: string | null): string | null {
+  if (!detalhe) return null;
+  if (normalizarTextoCurto(detalhe) === normalizarTextoCurto(rotulo)) {
+    return null;
+  }
+  return detalhe;
+}
 
 function resolverEstadoKitCompleto(resumo: ResumoCampanhaAdultoVM): {
   desbloqueado: boolean;
@@ -227,6 +238,9 @@ export function PaginaCampanhaAdulto({
   const marcosHero = montarMarcosAdulto(resumo);
   const marcoSelecionadoId =
     kitSelecionado === "padrao" ? "kit-padrao" : "kit-completo";
+  const detalheAcaoHero = acaoHero
+    ? detalheHeroVisivel(acaoHero.rotulo, acaoHero.detalhe)
+    : null;
 
   return (
     <div className={cn("space-y-8", className)}>
@@ -241,11 +255,13 @@ export function PaginaCampanhaAdulto({
           </Link>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {resumo.tituloCampanha}
           </h1>
-          <Badge variant="outline">{ROTULO_TRILHA[resumo.trilha]}</Badge>
+          <span className="text-xs text-muted-foreground">
+            Até {formatarDataCivilCurta(resumo.janela.fim)}
+          </span>
           {campanhaEncerrada && (
             <Badge
               variant="outline"
@@ -380,6 +396,7 @@ export function PaginaCampanhaAdulto({
                         ? "Kit padrão"
                         : "Kit completo"
                     }
+                    ocultarTitulo
                     emProgresso={!kitAtualDesbloqueado}
                     className="rounded-none bg-transparent p-0 shadow-none"
                   />
@@ -417,9 +434,9 @@ export function PaginaCampanhaAdulto({
                           <span>{acaoHero.rotulo}</span>
                           <ArrowRight size={15} aria-hidden />
                         </Link>
-                        {acaoHero.detalhe && (
+                        {detalheAcaoHero && (
                           <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                            {acaoHero.detalhe}
+                            {detalheAcaoHero}
                           </p>
                         )}
                       </div>

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
 import { getDadosWizardRegularizacao } from "@/lib/dados-campanha";
 import { demoRole } from "@/lib/demo/mode";
 import {
@@ -10,8 +12,20 @@ import { WizardRegularizacaoCliente } from "./wizard-client";
 import { WizardRegularizacaoDemo } from "./wizard-demo-client";
 
 export const metadata: Metadata = {
-  title: "Regularizar o período",
+  title: "Regularizar pendências",
 };
+
+function LinkVoltarCampanha() {
+  return (
+    <Link
+      href="/campanha"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+    >
+      <ArrowLeft size={14} aria-hidden />
+      <span>Voltar para a campanha</span>
+    </Link>
+  );
+}
 
 export default async function AnistiaDuplaPage({
   params,
@@ -28,7 +42,8 @@ export default async function AnistiaDuplaPage({
       notFound();
     }
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-2xl space-y-3 px-4 pt-5 pb-32 sm:px-6 sm:pb-8">
+        <LinkVoltarCampanha />
         <WizardRegularizacaoDemo
           duplaId={duplaId}
           duplaRotulo="Ricardo e Matheus"
@@ -42,7 +57,8 @@ export default async function AnistiaDuplaPage({
   const dados = await getDadosWizardRegularizacao(duplaId);
   if (!dados) notFound();
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+    <main className="mx-auto w-full max-w-2xl space-y-3 px-4 pt-5 pb-32 sm:px-6 sm:pb-8">
+      <LinkVoltarCampanha />
       <WizardRegularizacaoCliente
         duplaId={dados.duplaId}
         duplaRotulo={dados.duplaRotulo}

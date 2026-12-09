@@ -68,6 +68,79 @@ export type AvaliacaoFeita = JovemAvaliacao & {
   rotulo?: string;
 };
 
+/** Dialog controlado da avaliação — o botão "Avaliar" e o retroativo
+ *  encadeado usam a mesma superfície. O canal é o logado (encontroId, sem
+ *  token): a RPC valida o vínculo pela sessão. */
+export function AvaliacaoPendenteDialog({
+  pendente,
+  primeiroNome,
+  temMedia = true,
+  open,
+  onOpenChange,
+  erroSemConexao,
+}: {
+  pendente: AvaliacaoPendente;
+  primeiroNome?: string | null;
+  /** A dupla já tem ≥3 avaliações (lote da média) — a copy promete média
+   *  só quando ela existe (027/FR-003). */
+  temMedia?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  erroSemConexao?: string;
+}) {
+  const router = useRouter();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* xl: 576px no desktop — largura de leitura pro form (010);
+          confirmações curtas seguem nos tamanhos menores */}
+      <DialogContent size="xl">
+        <DialogHeader>
+          {/* data+dia primeiro: com várias pendentes na fila, é o que
+              distingue qual encontro está sendo avaliado (REALIZA-524) */}
+          <DialogTitle>
+            {formatDiaSemanaHora(pendente.realizado_em)} ·{" "}
+            {pendente.rotulo ?? `${pendente.numero}º encontro`}: como foi?
+          </DialogTitle>
+          <DialogDescription>
+            1 minuto, só a nota é obrigatória.{" "}
+            {privacidadeAvaliacao(pendente.trilha, temMedia)}
+            {pendente.sessao && pendente.sessao.length > 1 && (
+              <>
+                {" "}
+                A sessão cobre os encontros{" "}
+                {listaEncontros(pendente.sessao)}. Uma resposta vale
+                pelos {pendente.sessao.length}.
+              </>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex justify-end">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+            Agora não
+          </Button>
+        </div>
+        <AvaliacaoEncontroForm
+          embutido
+          encontroId={pendente.encontroId}
+          trilha={pendente.trilha}
+          temMedia={temMedia}
+          primeiroNome={primeiroNome}
+          erroSemConexao={erroSemConexao}
+          onEnviado={({ pedirApoio }) => {
+            onOpenChange(false);
+            toast.success(
+              pedirApoio
+                ? "Pedido enviado. A coordenação foi avisada e fala com você."
+                : "Avaliação enviada. Obrigado por contar!"
+            );
+            router.refresh();
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Botão "Avaliar" + dialog do form — usado na lista do /jovem, na linha
  *  da agenda e na página de materiais. O canal é o logado (encontroId, sem
  *  token): a RPC valida o vínculo pela sessão. */
@@ -87,54 +160,19 @@ export function AvaliarPendenteButton({
   temMedia?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
   return (
     <>
       <Button size={size} variant={variant} onClick={() => setOpen(true)}>
         <Star size={15} aria-hidden />
         Avaliar
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        {/* xl: 576px no desktop — largura de leitura pro form (010);
-            confirmações curtas seguem nos tamanhos menores */}
-        <DialogContent size="xl">
-          <DialogHeader>
-            {/* data+dia primeiro: com várias pendentes na fila, é o que
-                distingue qual encontro está sendo avaliado (REALIZA-524) */}
-            <DialogTitle>
-              {formatDiaSemanaHora(pendente.realizado_em)} ·{" "}
-              {pendente.rotulo ?? `${pendente.numero}º encontro`}: como foi?
-            </DialogTitle>
-            <DialogDescription>
-              1 minuto. {privacidadeAvaliacao(pendente.trilha, temMedia)}
-              {pendente.sessao && pendente.sessao.length > 1 && (
-                <>
-                  {" "}
-                  A sessão cobre os encontros{" "}
-                  {listaEncontros(pendente.sessao)}. Uma resposta vale
-                  pelos {pendente.sessao.length}.
-                </>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-          <AvaliacaoEncontroForm
-            embutido
-            encontroId={pendente.encontroId}
-            trilha={pendente.trilha}
-            temMedia={temMedia}
-            primeiroNome={primeiroNome}
-            onEnviado={({ pedirApoio }) => {
-              setOpen(false);
-              toast.success(
-                pedirApoio
-                  ? "Pedido enviado. A coordenação foi avisada e fala com você."
-                  : "Avaliação enviada. Obrigado por contar!"
-              );
-              router.refresh();
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      <AvaliacaoPendenteDialog
+        pendente={pendente}
+        primeiroNome={primeiroNome}
+        temMedia={temMedia}
+        open={open}
+        onOpenChange={setOpen}
+      />
     </>
   );
 }

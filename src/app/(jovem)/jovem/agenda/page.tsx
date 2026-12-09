@@ -530,6 +530,8 @@ export default async function JovemAgenda() {
             <JovemRetroativoDialog
               duplaId={duplaDpp.id}
               numeros={numerosRetro}
+              primeiroNome={primeiroNome}
+              temMedia={mediaPorDupla.get(duplaDpp.id) ?? false}
               trigger={
                 <Button variant="outline" size="sm">
                   <ClockCounterClockwise size={15} aria-hidden />
@@ -557,6 +559,8 @@ export default async function JovemAgenda() {
                 <JovemRetroativoDialog
                   duplaId={duplaDpp.id}
                   numeros={numerosRetro}
+                  primeiroNome={primeiroNome}
+                  temMedia={mediaPorDupla.get(duplaDpp.id) ?? false}
                   trigger={
                     <Button variant="ghost" size="sm">
                       <ClockCounterClockwise size={15} aria-hidden />
@@ -907,6 +911,8 @@ export default async function JovemAgenda() {
                       <JovemRetroativoDialog
                         duplaId={duplaDpp.id}
                         numeros={numerosRetro}
+                        primeiroNome={primeiroNome}
+                        temMedia={mediaPorDupla.get(duplaDpp.id) ?? false}
                         trigger={
                           <Button
                             variant="ghost"

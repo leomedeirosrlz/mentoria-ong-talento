@@ -560,6 +560,7 @@ export function PaginaCampanhaJovem({
                         ? "Kit padrão"
                         : "Kit completo"
                     }
+                    ocultarTitulo
                     emProgresso={!kitAtualDesbloqueado}
                     className="rounded-none bg-transparent p-0 shadow-none"
                   />
@@ -597,11 +598,13 @@ export function PaginaCampanhaJovem({
                         <span>{resumo.proximoPasso.rotulo}</span>
                         <ArrowRight size={15} aria-hidden />
                       </Link>
-                      {resumo.proximoPasso.detalhe && (
-                        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                          {resumo.proximoPasso.detalhe}
-                        </p>
-                      )}
+                      {resumo.proximoPasso.detalhe &&
+                        resumo.proximoPasso.detalhe.trim().toLowerCase() !==
+                          resumo.proximoPasso.rotulo.trim().toLowerCase() && (
+                          <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
+                            {resumo.proximoPasso.detalhe}
+                          </p>
+                        )}
                     </div>
                   )}
 
