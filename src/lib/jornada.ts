@@ -140,6 +140,19 @@ export type JovemJornadaDados = {
   } | null;
 };
 
+/** A home e o atalho de Materiais abrem a mesma edição, da dupla que a RPC liberou. */
+export function temStoriesDaJovem(
+  jornada: JovemJornadaDados | null,
+  duplas: readonly { id: string | null }[],
+  encontros: readonly { dupla_id: string | null; status: string | null }[],
+): boolean {
+  if (!jornada?.retrospectiva?.desbloqueada || !jornada.cronograma?.length) return false;
+  return (
+    duplas.some(dupla => dupla.id === jornada.dupla_id) &&
+    encontros.some(encontro => encontro.dupla_id === jornada.dupla_id && encontro.status === "realizado")
+  );
+}
+
 /** Encontro mínimo pra estação "avaliação do encontro" — mesmo shape de
  *  JovemEncontro (queries-jovem.ts) usado pela home. */
 export type EncontroJornada = {

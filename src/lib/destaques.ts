@@ -61,7 +61,21 @@ export type DestaqueSlotCampanha = {
   tituloAcessivel: string;
 };
 
-export type DestaqueItem = DestaqueCardItem | DestaqueSlotCampanha;
+export type DestaqueRetrospectiva = {
+  id: "retrospectiva";
+  kind: "retrospectiva";
+  titulo: string;
+  acaoPrincipal: { href: string; rotulo: string };
+};
+
+export const CONVITE_RETROSPECTIVA: DestaqueRetrospectiva = {
+  id: "retrospectiva",
+  kind: "retrospectiva",
+  titulo: "Sua retrospectiva da mentoria",
+  acaoPrincipal: { href: "/jovem/materiais?retrospectiva=stories", rotulo: "Abrir minha retrospectiva" },
+};
+
+export type DestaqueItem = DestaqueCardItem | DestaqueSlotCampanha | DestaqueRetrospectiva;
 
 export type DocumentoPendenteInput = {
   id: string;
@@ -109,6 +123,7 @@ export type MontarDestaquesInput = {
   documentosPendentes?: DocumentoPendenteInput[];
   avisos?: AvisoDestaqueInput[];
   campanha?: CampanhaDestaqueInput | null;
+  retrospectivaLiberada?: boolean;
   maxCards?: number;
 };
 
@@ -495,7 +510,7 @@ function montarCardCadastroDinamico(
 
 /** Curadoria determinística dos destaques de home. Ordem fixa:
  *  1. Avisos urgentes (até teto global de 2 avisos);
- *  2. Slot da campanha (exceto coordenação/supervisão pura);
+ *  2. Retrospectiva liberada da jovem, depois o slot da campanha;
  *  3. Pendências operacionais autônomas não absorvidas (termo, documentos,
  *     disponibilidade, perfil);
  *  4. Avisos importantes (completando o teto de 2 avisos).
@@ -566,6 +581,10 @@ export function montarDestaques(
       candidatos.push(card);
       avisosUsados++;
     }
+  }
+
+  if (input.superficie === "jovem" && input.retrospectivaLiberada) {
+    candidatos.push(CONVITE_RETROSPECTIVA);
   }
 
   // 2. Slot da campanha (nunca entra em coordenação/supervisão pura)
@@ -666,7 +685,7 @@ export function montarDestaques(
   const omitirPendenciaIds: string[] = [];
 
   for (const item of itens) {
-    if (item.kind === "campanha_slot") continue;
+    if (item.kind === "campanha_slot" || item.kind === "retrospectiva") continue;
     if (item.origemAvisoId) {
       omitirAvisoIds.push(item.origemAvisoId);
       omitirPendenciaIds.push(`aviso:${item.origemAvisoId}`);

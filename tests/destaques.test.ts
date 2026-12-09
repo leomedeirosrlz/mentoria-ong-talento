@@ -24,6 +24,36 @@ import {
 } from "@/lib/pendencias-jovem";
 import type { Profile } from "@/lib/types";
 import { clicar, montar } from "./dom";
+import { temStoriesDaJovem, type JovemJornadaDados } from "@/lib/jornada";
+
+describe("convite para a retrospectiva na home", () => {
+  const jornada: JovemJornadaDados = {
+    dupla_id: "minha", cronograma: [{ tipo: "encontro", numero: 1, data: null, fase: null, instrumentos: [] }],
+    instrumentos: [], avaliacao_360: [], retrospectiva: { desbloqueada: true, encontros: [] },
+  };
+  const dupla = [{ id: "minha" }];
+  const realizados = [{ dupla_id: "minha", status: "realizado" }];
+
+  it("só oferece a edição que Materiais consegue abrir, na dupla liberada pela RPC", () => {
+    expect(temStoriesDaJovem(jornada, dupla, realizados)).toBe(true);
+    expect(temStoriesDaJovem({ ...jornada, retrospectiva: { desbloqueada: false, encontros: [] } }, dupla, realizados)).toBe(false);
+    expect(temStoriesDaJovem(null, dupla, realizados)).toBe(false);
+    expect(temStoriesDaJovem({ ...jornada, cronograma: [] }, dupla, realizados)).toBe(false);
+    expect(temStoriesDaJovem(jornada, [{ id: "outra" }], realizados)).toBe(false);
+    expect(temStoriesDaJovem(jornada, dupla, [{ dupla_id: "outra", status: "realizado" }, { dupla_id: "minha", status: "previsto" }])).toBe(false);
+  });
+
+  it("prioriza urgentes, preserva a campanha e mantém o convite restrito à home jovem", () => {
+    const input = { avisos: [aviso("agora", "urgente", "Aviso")], campanha: { ativa: true }, retrospectivaLiberada: true };
+    const jovem = montarDestaques({ ...input, superficie: "jovem" });
+    expect(jovem.itens.map(i => i.kind)).toEqual(["aviso_urgente", "retrospectiva", "campanha_slot"]);
+    expect(jovem.omitirAvisoIds).toEqual(["agora"]);
+    for (const superficie of ["equipe", "coordenacao"] as const) {
+      expect(montarDestaques({ ...input, superficie }).itens.some(i => i.kind === "retrospectiva")).toBe(false);
+    }
+    expect(montarDestaques({ superficie: "jovem" }).itens).toHaveLength(0);
+  });
+});
 
 function aviso(
   id: string,

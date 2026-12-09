@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import {
   animate,
   motion,
@@ -31,6 +32,10 @@ import type {
 import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { useFadeX } from "@/lib/use-fade-x";
 import { cn } from "@/lib/utils";
+
+const BannerRetrospectiva = dynamic(() =>
+  import("./banner-retrospectiva").then(modulo => modulo.BannerRetrospectiva)
+);
 
 const NUDGE_STORAGE_KEY = "realiza:destaques-nudge-v1";
 const NUDGE_ATRASO_MS = 1200;
@@ -641,12 +646,16 @@ export function BannerCarousel({
     }
     return (
       <section aria-label="Destaque" className="@container w-full min-w-0">
-        <CartaoDestaque
-          item={unico}
-          modo={unico.permiteFaixaUnica ? "faixa" : "cheio"}
-          ativo
-          onAcaoCard={onAcaoCard}
-        />
+        {unico.kind === "retrospectiva" ? (
+          <BannerRetrospectiva href={unico.acaoPrincipal.href} />
+        ) : (
+          <CartaoDestaque
+            item={unico}
+            modo={unico.permiteFaixaUnica ? "faixa" : "cheio"}
+            ativo
+            onAcaoCard={onAcaoCard}
+          />
+        )}
       </section>
     );
   }
@@ -670,6 +679,8 @@ export function BannerCarousel({
               />
             )}
           </div>
+        ) : item.kind === "retrospectiva" ? (
+          <BannerRetrospectiva href={item.acaoPrincipal.href} ativo={ativo} onFocar={selecionar} />
         ) : (
           <CartaoDestaque
             item={item}

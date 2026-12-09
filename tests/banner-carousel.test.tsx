@@ -58,6 +58,32 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
     expect(m.alvo.innerHTML).toBe("");
   });
 
+  it("o convite sozinho já abre a edição privada e continua legível com a arte estática", async () => {
+    const { itens } = montarDestaques({ superficie: "jovem", retrospectivaLiberada: true });
+    const m = montar(<BannerCarousel itens={itens} superficie="jovem" />);
+    desmontarAtual = m.desmontar;
+    await act(async () => { await vi.dynamicImportSettled(); });
+    const card = m.alvo.querySelector('[data-destaque-card="retrospectiva"]');
+    expect(card?.querySelector("h3")?.textContent).toBe("Guardei uma coisa pra você.");
+    expect(card?.querySelector('a[aria-label="Abrir minha retrospectiva"]')?.getAttribute("href")).toBe("/jovem/materiais?retrospectiva=stories");
+    expect(card?.querySelector("canvas")).toBeNull();
+  });
+
+  it("com outro destaque ativo, a primeira ativação seleciona o convite antes de navegar", async () => {
+    const { itens } = montarDestaques({ superficie: "jovem", retrospectivaLiberada: true, avisos: AVISOS_FIXTURE });
+    const m = montar(<BannerCarousel itens={itens} superficie="jovem" />);
+    desmontarAtual = m.desmontar;
+    await act(async () => { await vi.dynamicImportSettled(); });
+    const card = m.alvo.querySelector('[data-destaque-card="retrospectiva"]')!;
+    const link = card.querySelector("a")!;
+    expect(link.getAttribute("aria-label")).toContain("Ver destaque");
+    (m.alvo.querySelector('[aria-label^="Lista de destaques"]') as HTMLElement).scrollTo = vi.fn();
+    act(() => { link.focus(); link.click(); });
+    expect(document.activeElement).toBe(link);
+    expect(link.getAttribute("aria-label")).toBe("Abrir minha retrospectiva");
+    expect(link.getAttribute("href")).toBe("/jovem/materiais?retrospectiva=stories");
+  });
+
   it("1 item operacional renderiza em modo faixa sem controles de carrossel", () => {
     const { itens } = montarDestaques({
       superficie: "equipe",
