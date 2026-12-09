@@ -79,7 +79,7 @@ export function CenaEscolhaLembranca({
             />
           </motion.span>
           <span className="text-xs">
-            {guardado ? "Lembrança guardada. Deslize pra cima." : "Toque pra guardar essa lembrança."}
+            {guardado ? "Lembrança escolhida. Pode continuar." : "Toque pra guardar essa lembrança."}
           </span>
         </Button>
       </motion.div>

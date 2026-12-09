@@ -101,11 +101,11 @@ export function CenaAssuntos({
             {fase === 0 ? (
               <>
                 <LinhaRevelada atraso={0.12} parado={parado}>
-                  Sobre o que vocês
+                  Do que vocês
                 </LinhaRevelada>
                 <em>
                   <LinhaRevelada atraso={0.39} parado={parado}>
-                    tanto conversaram?
+                    mais falaram?
                   </LinhaRevelada>
                 </em>
               </>
@@ -114,7 +114,7 @@ export function CenaAssuntos({
                 <strong className={styles.numero}>{n}</strong>
                 <em>
                   <LinhaRevelada atraso={0.14} parado={parado}>
-                    {n === 1 ? "tema em comum." : "temas diferentes."}
+                    {n === 1 ? "assunto que apareceu nas conversas." : "assuntos que apareceram nas conversas."}
                   </LinhaRevelada>
                 </em>
               </>

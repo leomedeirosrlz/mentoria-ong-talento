@@ -125,6 +125,17 @@
 .acao svg {
   color: var(--retro-tinta);
 }
+.acaoToque {
+  display: none;
+}
+@media (pointer: coarse) {
+  .acaoDesktop {
+    display: none;
+  }
+  .acaoToque {
+    display: inline;
+  }
+}
 .raiz[data-fase="convite"] :is(.acao, .edicao) {
   animation: acender 0.55s 0.15s both;
 }

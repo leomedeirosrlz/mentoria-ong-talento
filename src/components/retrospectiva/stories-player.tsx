@@ -558,7 +558,7 @@ export function StoriesPlayer({
                 {etapa === "liza" && <CenaLiza atividade={dados.atividade} nome={dados.nome} comecando={dados.comecando} parado={parado} />}
                 {etapa === "escolha" && (
                   <Preludio
-                    inicio="Até aqui, eu escolhi as lembranças." fecho="Agora é a sua vez."
+                    inicio="Eu mostrei algumas lembranças." fecho="Agora escolha a sua."
                     parado={parado}
                   >
                     <CenaEscolhaLembranca

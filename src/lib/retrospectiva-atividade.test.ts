@@ -60,7 +60,9 @@ describe("lembranças privadas da edição", () => {
       destaque: "De 3 para 7.",
       quantidade: 4,
     });
-    expect(escolherFato(fatos, "materiais")?.destaque).toContain("Pelo menos");
+    expect(escolherFato(fatos, "materiais")?.destaque).toBe(
+      "Você explorou 8 materiais do acervo.",
+    );
     expect(escolherFato(fatosDaAtividade([], 1))).toBeNull();
   });
 
@@ -77,7 +79,11 @@ describe("lembranças privadas da edição", () => {
       /nunca|zero|nenhuma/,
     );
     expect(bilheteDaLiza(null, false)).toBeNull();
-    expect(bilheteDaLiza(2, false)?.fala).toBe("Gostei do nosso oi.");
+    expect(bilheteDaLiza(2, true)?.fala).toBe(
+      "Gostei de conversar com você. Quando quiser, tô por aqui.",
+    );
+    expect(bilheteDaLiza(2, false)?.fala).toBe("Gostei de conversar com você.");
+    expect(bilheteDaLiza(0, true)?.chamada).toBe("Um recado pra você.");
   });
 
   it("conta uma sessão física uma vez e só publica tempo quando todas têm duração", () => {

@@ -15,7 +15,7 @@ const PALETAS = {
 type Paleta = keyof typeof PALETAS;
 const ORDEM: Paleta[] = ["lima", "sol", "folha", "petroleo", "mata"];
 const MODELOS = {
-  resumo: { nome: "Meu ano em dupla", paleta: "lima", matriz: "capa" },
+  resumo: { nome: "Minha jornada em dupla", paleta: "lima", matriz: "capa" },
   tempo: { nome: "Nosso tempo", paleta: "sol", matriz: "arte_final" },
   lembranca: { nome: "Uma lembrança", paleta: "folha", matriz: "fotograma" },
   assuntos: { nome: "Deu assunto", paleta: "petroleo", matriz: "afinidade" },
@@ -223,7 +223,7 @@ export function imprimirCartaz(
     ctx.textAlign = "left";
   }
   if (id === "resumo") {
-    texto("Meu ano", x, h * 0.233, `600 ${quadrado ? 53 : 75}px ${sans}`);
+    texto("Minha jornada", x, h * 0.233, `600 ${quadrado ? 53 : 75}px ${sans}`);
     texto(
       "em dupla.",
       x,
