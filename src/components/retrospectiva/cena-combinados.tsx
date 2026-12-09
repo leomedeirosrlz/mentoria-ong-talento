@@ -92,7 +92,11 @@ function chamada(quantidade: number, feito: boolean) {
     : `${quantidade} combinados seguem em aberto.`;
 }
 
-export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; parado: boolean }) {
+export function CenaCombinados({ itens, parado, onContinuar }: {
+  itens: CombinadoStory[];
+  parado: boolean;
+  onContinuar: () => void;
+}) {
   const notas = useMemo(
     () => [
       ...itens.filter((i) => i.status === "feito"),
@@ -155,6 +159,8 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
   const atual = notas[indice];
   const feito = atual?.status === "feito";
   const ultimo = indice === notas.length - 1;
+  const podeFolhear = useCallback((d: Sentido, eixo: "x" | "y") =>
+    Boolean(notas[indice + d]) || (ultimo && d === 1 && eixo === "y"), [indice, notas, ultimo]);
   useLayoutEffect(() => {
     const texto = textoPapel.current;
     if (!texto || sentido === -1) return;
@@ -180,6 +186,10 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
       const destino = trocar ? 1 - origem : origem;
       function terminar() {
         animacao.current = null;
+        if (trocar && ultimo && direcao === 1) {
+          onContinuar();
+          return;
+        }
         if (trocar) setIndice((i) => i + direcao);
         setSentido(1);
         if (!trocar) progresso.set(0);
@@ -194,23 +204,23 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
         onComplete: terminar,
       });
     },
-    [parado, progresso],
+    [onContinuar, parado, progresso, ultimo],
   );
 
   const virar = useCallback(
     (d: Sentido, eixo: "x" | "y" = "x") => {
-      if (animacao.current || arrasto.current || !notas[indice + d]) return;
+      if (animacao.current || arrasto.current || !podeFolhear(d, eixo)) return;
       medirVoo(eixo);
       progresso.set(d === 1 ? 0 : 1);
       setSentido(d);
       acomodar(d, true);
     },
-    [acomodar, indice, medirVoo, notas, progresso],
+    [acomodar, medirVoo, podeFolhear, progresso],
   );
-  useFolhear(pilhaRef, notas.length > 1, virar, (d) => Boolean(notas[indice + d]));
+  useFolhear(pilhaRef, notas.length > 0, virar, d => podeFolhear(d, "y"));
 
   function pressionar(e: PointerEvent<HTMLDivElement>) {
-    if (!e.isPrimary || e.button !== 0 || animacao.current || notas.length < 2) return;
+    if (!e.isPrimary || e.button !== 0 || animacao.current) return;
     arrasto.current = {
       id: e.pointerId,
       x: e.clientX,
@@ -231,7 +241,7 @@ export function CenaCombinados({ itens, parado }: { itens: CombinadoStory[]; par
       if (!eixo) return;
       a.eixo = eixo;
       const direcao = (eixo === "x" ? dx : dy) < 0 ? 1 : -1;
-      if (!notas[indice + direcao]) {
+      if (!podeFolhear(direcao, eixo)) {
         arrasto.current = null;
         return;
       }

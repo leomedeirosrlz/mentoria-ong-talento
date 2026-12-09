@@ -193,6 +193,11 @@ export function StoriesPlayer({
   );
 
   const avancar = useCallback(() => ir(1), [ir]);
+  const sairDaPilha = useCallback(() => {
+    // A cauda do gesto que lançou o último papel já pertence a essa passagem.
+    rolagem.current = { ultima: performance.now(), total: 38, consumida: true };
+    avancar();
+  }, [avancar]);
   useReproduzirCena(relogio.tempo, duracao, parado || leitura || segurando || pausaManual);
   useEffect(() => {
     const soltarPausa = () => {
@@ -540,7 +545,7 @@ export function StoriesPlayer({
                   />
                 )}
                 {etapa === "combinados" && (
-                  <CenaCombinados itens={dados.combinados} parado={parado} />
+                  <CenaCombinados itens={dados.combinados} parado={parado} onContinuar={sairDaPilha} />
                 )}
                 {etapa === "roda" && (
                   <Preludio

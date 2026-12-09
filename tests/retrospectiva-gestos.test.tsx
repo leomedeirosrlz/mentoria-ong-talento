@@ -165,4 +165,18 @@ describe("gestos da retrospectiva", () => {
     expect(atual()).toBe("Rotina");
     expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("roda");
   });
+
+  it("descola um combinado único e não deixa a inércia pular a roda", () => {
+    vi.useFakeTimers();
+    const dados = obterDadosRetroDemo("completo");
+    const alvo = abrir("combinados", true, { ...dados, combinados: dados.combinados.slice(0, 1) });
+    const rolar = (el: Element) => act(() => el.dispatchEvent(new WheelEvent("wheel", {
+      deltaY: 48, bubbles: true, cancelable: true,
+    })));
+    rolar(alvo.querySelector('[aria-label="Pilha de combinados"]')!);
+    expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("roda");
+    act(() => vi.advanceTimersByTime(130));
+    rolar(alvo.querySelector("main")!);
+    expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("roda");
+  });
 });
