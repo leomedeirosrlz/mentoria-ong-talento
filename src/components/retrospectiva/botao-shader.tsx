@@ -4,12 +4,14 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type PointerEvent,
   type ReactNode,
 } from "react";
 import { motion } from "motion/react";
+import { criarPrograma } from "@/components/destaques/programa-webgl";
 import { cn } from "@/lib/utils";
+import { useMovimentoReduzido } from "./use-movimento-reduzido";
+import styles from "./botao-shader.module.css";
 
 export type BotaoShaderVariante = "cetim" | "borda";
 export type BotaoShaderBorda = "toque" | "continua";
@@ -17,7 +19,7 @@ export type BotaoShaderBorda = "toque" | "continua";
 interface BotaoShaderProps {
   children: ReactNode;
   variante?: BotaoShaderVariante;
-  /** "toque" = borda fosca que acende um reflexo curto perto do dedo; "continua" = luz contínua baixa no perímetro */
+  /** "toque" = borda fosca que acende um reflexo curto perto do dedo; "continua" = luz contínua no perímetro */
   borda?: BotaoShaderBorda;
   onClick?: () => void;
   onRipple?: (x: number, y: number, forca?: number) => void;
@@ -28,7 +30,9 @@ interface BotaoShaderProps {
   estatico?: boolean;
 }
 
-const VS = `#version 300 es
+const HALO_PX = 12;
+
+const VS_CETIM = `#version 300 es
 precision highp float;
 out vec2 vUv;
 void main() {
@@ -39,8 +43,7 @@ void main() {
 }
 `;
 
-// GLSL SDF de cápsula arredondada: controla face multicolorida acetinada e filete de borda separadamente
-const FS = `#version 300 es
+const FS_CETIM = `#version 300 es
 precision highp float;
 
 in vec2 vUv;
@@ -49,10 +52,9 @@ out vec4 fragColor;
 uniform vec2 uRes;
 uniform vec2 uPtr;
 uniform float uTime;
-uniform float uVar;      // 0 = cetim (face multicolorida), 1 = borda (face escura + anel shader)
-uniform float uBordaMod; // 0 = fosca que acende perto do dedo, 1 = luz contínua baixa
-uniform float uHover;    // 0..1
-uniform float uPress;    // 0..1 decaimento suave pós-toque
+uniform float uBordaMod;
+uniform float uHover;
+uniform float uPress;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -65,17 +67,16 @@ float sdRoundedBox(vec2 p, vec2 b, float r) {
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
-// Paleta Spotify/Realiza: faixas largas e limpas de lima, amarelo solar, marfim quente e toque esmeralda
 vec3 faixasMulticolor(vec2 uv, float t) {
   float diag = uv.x * 1.15 + uv.y * 0.32;
   float onda = sin(diag * 3.14159 - t * 0.55) * 0.5 + 0.5;
   float onda2 = sin(diag * 2.1 + t * 0.38 + 1.4) * 0.5 + 0.5;
   float faixaMarfim = exp(-pow(fract(diag * 0.55 - t * 0.095) - 0.5, 2.0) * 18.0);
 
-  vec3 lima = vec3(0.624, 0.780, 0.263);     // #9FC743
-  vec3 amarelo = vec3(1.000, 0.839, 0.200);  // #FFD633
-  vec3 marfim = vec3(0.965, 0.945, 0.875);   // #F6F1DF
-  vec3 menta = vec3(0.495, 0.765, 0.390);    // transição luminosa limpa
+  vec3 lima = vec3(0.624, 0.780, 0.263);
+  vec3 amarelo = vec3(1.000, 0.839, 0.200);
+  vec3 marfim = vec3(0.965, 0.945, 0.875);
+  vec3 menta = vec3(0.495, 0.765, 0.390);
 
   vec3 col = mix(lima, amarelo, smoothstep(0.18, 0.82, onda));
   col = mix(col, menta, smoothstep(0.55, 0.96, onda2) * 0.32);
@@ -89,76 +90,211 @@ void main() {
   vec2 halfSize = uRes * 0.5;
   float radius = min(halfSize.x, halfSize.y);
 
-  // Distância assinada em pixels (0 exatamente na borda externa)
   float d = sdRoundedBox(pxPos, halfSize - vec2(1.0), max(1.0, radius - 1.0));
-  float strokePx = uVar < 0.5 ? clamp(uRes.y * 0.055, 2.2, 3.6) : clamp(uRes.y * 0.033, 1.5, 2.3);
+  float strokePx = clamp(uRes.y * 0.055, 2.2, 3.6);
   float maskBorda = 1.0 - smoothstep(strokePx * 0.35, strokePx + 0.8, abs(d + strokePx * 0.45));
 
-  // Posição do dedo/ponteiro em pixels para acender reflexo curto ao longo do perímetro
   vec2 ptrPx = (uPtr - 0.5) * uRes;
   float distPtr = length(pxPos - ptrPx) / max(uRes.x * 0.42, 48.0);
   float arcoToque = exp(-distPtr * distPtr * 2.4) * clamp(uHover * 0.95 + uPress * 1.15, 0.0, 1.2);
 
-  // Reflexo contínuo bem baixo correndo devagar pelo perímetro (usado no modo "continua")
   float ang = atan(pxPos.y, pxPos.x);
   float sweepPerimetro = pow(0.5 + 0.5 * cos(ang - uTime * 1.35), 4.0);
 
-  vec3 multi = faixasMulticolor(uv, uTime);
+  vec3 face = faixasMulticolor(uv, uTime);
+  face += vec3(1.0, 0.98, 0.90) * exp(-distPtr * distPtr * 3.8) * (0.09 * uHover + 0.14 * uPress);
+
+  vec3 bordaBase = vec3(0.055, 0.115, 0.125);
+  float luzBorda = uBordaMod < 0.5
+    ? arcoToque
+    : clamp(0.32 * sweepPerimetro + arcoToque * 0.65, 0.0, 1.0);
+  vec3 bordaFinal = mix(bordaBase, vec3(0.99, 0.97, 0.90), clamp(luzBorda * 0.92, 0.0, 1.0));
+
+  vec3 col = mix(face, bordaFinal, maskBorda);
   float grao = (hash21(floor(uv * uRes)) - 0.5) * 0.081;
-
-  vec3 col;
-  float alpha = 1.0;
-
-  if (uVar < 0.5) {
-    // VARIANTE CETIM: faixas acetinadas largas sob texto escuro + filete escuro de 1-2px com reflexo ao toque
-    vec3 face = multi;
-    // Leve brilho acetinado acompanhando o toque sem mexer no rótulo
-    face += vec3(1.0, 0.98, 0.90) * exp(-distPtr * distPtr * 3.8) * (0.09 * uHover + 0.14 * uPress);
-
-    vec3 bordaBase = vec3(0.055, 0.115, 0.125); // filete escuro petróleo 1-2px
-    float luzBorda = uBordaMod < 0.5
-      ? arcoToque
-      : clamp(0.32 * sweepPerimetro + arcoToque * 0.65, 0.0, 1.0);
-    vec3 bordaFinal = mix(bordaBase, vec3(0.99, 0.97, 0.90), clamp(luzBorda * 0.92, 0.0, 1.0));
-
-    col = mix(face, bordaFinal, maskBorda);
-  } else {
-    // O filete gira em um sentido e o reflexo interno volta pelo outro.
-    float a = atan(uv.y - 0.5, uv.x - 0.5);
-    float giro = 0.5 + 0.5 * cos(a - uTime * 0.78);
-    float retorno = pow(0.5 + 0.5 * cos(a + uTime * 0.55 + 1.1), 3.0);
-    float beira = 1.0 - smoothstep(0.0, 0.36, max(0.0, -d) / halfSize.y);
-    vec3 centro = mix(vec3(.075,.101,.089), vec3(.131,.168,.136), 1.0 - uv.y);
-    centro += vec3(.25,.27,.14) * beira * (0.10 + 0.56 * retorno + 0.21 * arcoToque);
-    float brilho = uBordaMod < 0.5 ? 0.18 + 0.78 * arcoToque : 0.24 + 0.76 * giro;
-    vec3 tintaAnel = mix(vec3(.65,.78,.45), vec3(1.0,.87,.47), giro);
-    tintaAnel = mix(tintaAnel, vec3(.99,.98,.87), pow(giro, 9.0) * 0.72);
-    col = mix(centro, mix(vec3(.23,.32,.26), tintaAnel, min(1.0, brilho)), maskBorda);
-    grao *= .08 + .68 * beira;
-  }
-
-  // Recorte anti-aliased da borda externa da cápsula
   float fora = 1.0 - smoothstep(-0.6, 0.9, d);
   col = clamp(col + vec3(grao), 0.0, 1.0);
-  fragColor = vec4(col * alpha * fora, alpha * fora);
+  fragColor = vec4(col * fora, fora);
 }
 `;
 
-function subscribeReduced(cb: () => void): () => void {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return () => {};
-  }
-  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
+const VS_PRISMA = `#version 300 es
+precision highp float;
+
+uniform vec4 uCaixa; // largura, altura, margem do halo e raio da cápsula, em CSS px
+uniform float uTime;
+uniform float uSeed;
+
+out vec2 vPonto;
+flat out vec3 vRelogios;
+flat out vec3 vDesvios;
+flat out vec3 vFaseOptica;
+
+float aleatorio(float x) {
+  x = fract(x * .1031);
+  x *= x + 33.33;
+  return fract(x * (x + x));
 }
 
-function getReduced(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+float deriva(float t, float chave) {
+  float i = floor(t), f = fract(t);
+  return 2. * mix(aleatorio(i + chave), aleatorio(i + 1. + chave), f * f * (3. - 2. * f)) - 1.;
 }
+
+vec3 correntes(vec3 relogios, vec3 chaves) {
+  return vec3(deriva(relogios.r, chaves.r), deriva(relogios.g, chaves.g), deriva(relogios.b, chaves.b));
+}
+
+void main() {
+  float x = float((gl_VertexID & 1) << 2) - 1.0;
+  float y = float((gl_VertexID & 2) << 1) - 1.0;
+  gl_Position = vec4(x, y, 0.0, 1.0);
+  vPonto = vec2(x, -y) * (uCaixa.xy * 0.5);
+
+  float t = uTime;
+  float soltar = smoothstep(.1, 1.6, t);
+  vec3 chaves = uSeed + vec3(11.7, 64.3, 132.9);
+  vRelogios = t / 4.15 + .022 * sin(.91 * t) + soltar * .077 * correntes(t * vec3(.83, 1.04, .71), chaves);
+  vDesvios = soltar * .17 * correntes(t * vec3(1.18, .69, .97), chaves + 37.2);
+  vFaseOptica = .74 * t + vec3(-.29, 0., .24) + soltar * .79 * correntes(t * vec3(.52, .83, .61), chaves + 91.);
+}
+`;
+
+// Espelha a dispersão de Cauchy e a parametrização por arco de prisma-retrospectiva.ts na cápsula do botão.
+const FS_PRISMA = `#version 300 es
+precision highp float;
+
+uniform vec4 uCaixa;
+uniform vec2 uPtr;
+uniform float uBordaMod;
+uniform float uHover;
+uniform float uPress;
+uniform sampler2D uIluminacao;
+
+in vec2 vPonto;
+flat in vec3 vRelogios;
+flat in vec3 vDesvios;
+flat in vec3 vFaseOptica;
+
+out vec4 fragColor;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float refratar(float onda, vec3 incidente, vec3 normal, vec2 tangente) {
+  float indice = 1.50 + .013 / (onda * onda);
+  vec3 raio = refract(incidente, normal, 1. / indice);
+  return 1.45 * dot(raio.xy, tangente) / max(.25, -raio.z) + 3.8 * (indice - 1.545);
+}
+
+vec3 luzIncidente(vec3 u, vec3 t, float nivel) {
+  vec3 amostra = vec3(
+    textureLod(uIluminacao, vec2(u.r, t.r), nivel).r,
+    textureLod(uIluminacao, vec2(u.g, t.g), nivel).g,
+    textureLod(uIluminacao, vec2(u.b, t.b), nivel).b
+  );
+  vec3 linear = mix(amostra / 12.92, pow((amostra + .055) / 1.055, vec3(2.4)), step(.04045, amostra));
+  return -log(max(vec3(.012), 1. - linear));
+}
+
+vec3 paraTela(vec3 linear) {
+  linear = min(vec3(1.), linear + .18 * pow(linear, vec3(5.)));
+  return mix(12.92 * linear, 1.055 * pow(linear, vec3(1. / 2.4)) - .055, step(.0031308, linear));
+}
+
+void main() {
+  vec2 metade = uCaixa.xy * .5 - uCaixa.z - .8;
+  float raio = min(uCaixa.w - .8, min(metade.x, metade.y));
+  vec2 q = abs(vPonto) - metade + raio;
+  vec2 canto = max(q, 0.);
+  float d = length(canto) + min(max(q.x, q.y), 0.) - raio;
+  float pixel = max(.40, fwidth(d));
+  if (d > uCaixa.z + .8) { fragColor = vec4(0.); return; }
+
+  float dentro = 1. - smoothstep(-.5 * pixel, .5 * pixel, d);
+  float yNorm = clamp(vPonto.y / max(1., metade.y + .8) * .5 + .5, 0., 1.);
+  vec3 centro = mix(vec3(.075, .105, .092), vec3(.132, .172, .138), 1. - yNorm);
+  float grao = (hash21(floor(vPonto + uCaixa.xy * .5)) - .5) * .081;
+
+  // O miolo escuro da cápsula dispensa amostragem do mapa de espectro.
+  if (d < -9.5) {
+    vec3 face = clamp(centro + vec3(grao * .12), 0., 1.);
+    fragColor = vec4(face * dentro, dentro);
+    return;
+  }
+
+  vec2 sinais = vec2(vPonto.x < 0. ? -1. : 1., vPonto.y < 0. ? -1. : 1.);
+  vec2 fora = (length(canto) > .001 ? normalize(canto) : (q.x > q.y ? vec2(1., 0.) : vec2(0., 1.))) * sinais;
+  vec2 tangente = vec2(-fora.y, fora.x);
+
+  const float PI = 3.14159265;
+  vec2 reto = metade - raio;
+  float quarto = reto.x + reto.y + .5 * PI * raio;
+  float arco;
+  if (min(q.x, q.y) > 0.) arco = reto.y + raio * atan(canto.y, canto.x);
+  else if (q.x > q.y) arco = min(abs(vPonto.y), reto.y);
+  else arco = quarto - min(abs(vPonto.x), reto.x);
+  float a = .5 * PI * arco / quarto;
+  a = (vPonto.x < 0. ? PI - a : a) * (vPonto.y < 0. ? -1. : 1.);
+
+  vec2 ptrPonto = (uPtr - .5) * max(vec2(1.), uCaixa.xy - 2. * uCaixa.z);
+  float distPtr = length(vPonto - ptrPonto) / max((uCaixa.x - 2. * uCaixa.z) * .42, 48.);
+  float arcoToque = exp(-distPtr * distPtr * 2.4) * clamp(uHover * .95 + uPress * 1.15, 0., 1.2);
+
+  float faceta = .15 * sin(3. * a + vFaseOptica.g) + .065 * sin(5. * a - vFaseOptica.b);
+  float bisel = .64 + .26 * clamp(d, -1., 1.);
+  vec3 normal = normalize(vec3((fora + tangente * faceta) * bisel, .78));
+  vec3 incidente = normalize(vec3(.31, -.24, -1.));
+  vec3 angulo = a + vDesvios + .32 * vec3(
+    refratar(.650, incidente, normal, tangente),
+    refratar(.535, incidente, normal, tangente),
+    refratar(.455, incidente, normal, tangente)
+  );
+
+  vec3 onda = 4. * a + vFaseOptica;
+  vec3 dobra = 7. * a - .63 * vFaseOptica;
+  angulo += .080 * sin(onda) + .035 * sin(dobra);
+  vec3 foco = inversesqrt(max(vec3(.26), abs(1. + .32 * cos(onda) + .245 * cos(dobra))));
+  vec3 u = angulo / (2. * PI);
+  float fresnel = .044 + .956 * pow(1. - clamp(dot(-incidente, normal), 0., 1.), 5.);
+  vec3 direto = luzIncidente(u, vRelogios, 0.);
+  vec3 refletido = luzIncidente(u + .021 + .014 * faceta, vRelogios + .012, .65);
+  vec3 espectro = (.94 + .19 * foco) * direto + (.15 + .37 * fresnel) * refletido;
+  float ganho = mix(.28 + .95 * arcoToque, 1. + .35 * arcoToque, uBordaMod);
+  espectro *= ganho;
+
+  vec3 energia = vec3(
+    dot(espectro, vec3(.976, .020, .004)),
+    dot(espectro, vec3(.018, .963, .019)),
+    dot(espectro, vec3(.004, .025, .971))
+  );
+  vec3 linear = 1. - exp(-energia);
+  vec3 tinta = paraTela(linear);
+
+  float espessura = .76 + .26 * (.5 + .5 * fora.y);
+  float fio = 1. - smoothstep(espessura - .5 * pixel, espessura + .5 * pixel, abs(d));
+  float foraDoFio = max(d, 0.);
+  float pico = max(linear.r, max(linear.g, linear.b));
+  float halo = (.42 * exp(-foraDoFio / 2.7) + .26 * exp(-.5 * foraDoFio * foraDoFio / 32.))
+             * (.20 + .80 * pico) * smoothstep(-1.8, -.45, d) * (1. - smoothstep(7., uCaixa.z + .8, foraDoFio));
+  halo *= mix(.22 + .78 * clamp(arcoToque, 0., 1.), 1., uBordaMod);
+
+  float difusao = clamp(log2(1. + (2. + 2. * foraDoFio) * 256. / (4. * quarto)), 0., 4.);
+  vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(u, vRelogios, difusao)));
+
+  float beira = exp(-max(0., -d) / 4.2) * smoothstep(-10., -1., d);
+  centro += linear * beira * (.16 + .18 * arcoToque) + grao * (.12 + .65 * beira);
+
+  float prismaA = fio + (1. - fio) * halo;
+  vec3 prismaRgb = tinta * fio + luzDifusa * (1. - fio) * halo;
+  float outA = prismaA + dentro * (1. - prismaA);
+  vec3 outRgb = prismaRgb + clamp(centro, 0., 1.) * dentro * (1. - prismaA);
+  fragColor = vec4(outRgb, outA);
+}
+`;
 
 const MOLA_BOTAO = {
   type: "spring" as const,
@@ -179,25 +315,25 @@ export function BotaoShader({
   disabled = false,
   estatico = false,
 }: BotaoShaderProps) {
-  const reduzirMovimento = useSyncExternalStore(subscribeReduced, getReduced, () => false);
+  const reduzirMovimento = useMovimentoReduzido();
   const reduced = estatico || reduzirMovimento;
+  const ehCetim = variante === "cetim";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [fallbackCss, setFallbackCss] = useState(false);
+  const [prismaVivo, setPrismaVivo] = useState(false);
 
   const ptrRef = useRef({ x: 0.5, y: 0.5, hover: 0, press: 0 });
-  const varianteRef = useRef(variante);
   const bordaRef = useRef(borda);
-
-  useEffect(() => {
-    varianteRef.current = variante;
-  }, [variante]);
 
   useEffect(() => {
     bordaRef.current = borda;
   }, [borda]);
 
   useEffect(() => {
-    if (reduced || fallbackCss) return;
+    if (reduced || fallbackCss) {
+      queueMicrotask(() => setPrismaVivo(false));
+      return;
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -207,65 +343,99 @@ export function BotaoShader({
       premultipliedAlpha: true,
       depth: false,
       stencil: false,
-      powerPreference: "high-performance",
+      powerPreference: ehCetim ? "high-performance" : "low-power",
     });
     if (!gl) {
       queueMicrotask(() => setFallbackCss(true));
       return;
     }
 
-    let program: WebGLProgram | null = null;
-    let vao: WebGLVertexArrayObject | null = null;
-    try {
-      const vs = gl.createShader(gl.VERTEX_SHADER);
-      const fs = gl.createShader(gl.FRAGMENT_SHADER);
-      if (!vs || !fs) throw new Error("Shader nulo");
-      gl.shaderSource(vs, VS);
-      gl.compileShader(vs);
-      gl.shaderSource(fs, FS);
-      gl.compileShader(fs);
-      if (
-        !gl.getShaderParameter(vs, gl.COMPILE_STATUS) ||
-        !gl.getShaderParameter(fs, gl.COMPILE_STATUS)
-      ) {
-        gl.deleteShader(vs);
-        gl.deleteShader(fs);
-        throw new Error("Erro shader botao");
-      }
-      program = gl.createProgram();
-      if (!program) throw new Error("Programa nulo");
-      gl.attachShader(program, vs);
-      gl.attachShader(program, fs);
-      gl.linkProgram(program);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error("Link falhou");
-      }
-      vao = gl.createVertexArray();
-    } catch {
-      if (program) gl.deleteProgram(program);
+    const program = criarPrograma(
+      gl,
+      ehCetim ? VS_CETIM : VS_PRISMA,
+      ehCetim ? FS_CETIM : FS_PRISMA,
+    );
+    if (!program) {
+      queueMicrotask(() => setFallbackCss(true));
+      return;
+    }
+    const vao = gl.createVertexArray();
+    if (!vao) {
+      gl.deleteProgram(program);
       queueMicrotask(() => setFallbackCss(true));
       return;
     }
 
-    const uRes = gl.getUniformLocation(program, "uRes");
+    let textura: WebGLTexture | null = null;
+    let mapaPronto = ehCetim;
+    const mapa = ehCetim ? null : new Image();
+
+    if (!ehCetim && mapa) {
+      textura = gl.createTexture();
+      if (!textura) {
+        gl.deleteVertexArray(vao);
+        gl.deleteProgram(program);
+        queueMicrotask(() => setFallbackCss(true));
+        return;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, textura);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+
+      const carregarMapa = () => {
+        if (disposed || !textura || !mapa.naturalWidth) return;
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, textura);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, mapa);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          mapaPronto = true;
+        } catch {
+          setFallbackCss(true);
+        }
+      };
+
+      mapa.onload = carregarMapa;
+      mapa.onerror = () => {
+        if (!disposed) setFallbackCss(true);
+      };
+      mapa.src = "/banners/retrospectiva-espectro.png";
+      if (mapa.complete && mapa.naturalWidth) carregarMapa();
+    }
+
+    const uRes = ehCetim ? gl.getUniformLocation(program, "uRes") : null;
+    const uCaixa = ehCetim ? null : gl.getUniformLocation(program, "uCaixa");
+    const uSeed = ehCetim ? null : gl.getUniformLocation(program, "uSeed");
+    const uIluminacao = ehCetim ? null : gl.getUniformLocation(program, "uIluminacao");
     const uPtr = gl.getUniformLocation(program, "uPtr");
     const uTime = gl.getUniformLocation(program, "uTime");
-    const uVar = gl.getUniformLocation(program, "uVar");
     const uBordaMod = gl.getUniformLocation(program, "uBordaMod");
     const uHover = gl.getUniformLocation(program, "uHover");
     const uPress = gl.getUniformLocation(program, "uPress");
 
+    if (!ehCetim) {
+      gl.useProgram(program);
+      gl.uniform1f(uSeed, Math.random() * 2048);
+      gl.uniform1i(uIluminacao, 0);
+    }
+
     let disposed = false;
-    let wPx = 220;
-    let hPx = 52;
+    let wCss = 0;
+    let hCss = 0;
+    let wPx = 0;
+    let hPx = 0;
+    let pintado = false;
 
     const ajustar = () => {
-      const rect = canvas.getBoundingClientRect();
+      const largura = canvas.clientWidth;
+      const altura = canvas.clientHeight;
+      if (!largura || !altura) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      wPx = Math.max(48, Math.round((rect.width || 220) * dpr));
-      hPx = Math.max(36, Math.round((rect.height || 52) * dpr));
+      wCss = largura;
+      hCss = altura;
+      wPx = Math.max(48, Math.round(largura * dpr));
+      hPx = Math.max(36, Math.round(altura * dpr));
       if (canvas.width !== wPx || canvas.height !== hPx) {
         canvas.width = wPx;
         canvas.height = hPx;
@@ -280,11 +450,17 @@ export function BotaoShader({
     let hx = 0.5;
     let hy = 0.5;
     let hov = 0;
-
     let desenhou = -Infinity;
+
     const frame = (agora: number) => {
-      if (disposed || !program || !vao) return;
-      if (agora - desenhou < 1000 / 24 - 1 || document.hidden || canvas.clientWidth === 0) {
+      if (disposed) return;
+      if (
+        !mapaPronto ||
+        !wCss ||
+        !hCss ||
+        agora - desenhou < 1000 / 30 - 1 ||
+        document.hidden
+      ) {
         rafId = requestAnimationFrame(frame);
         return;
       }
@@ -300,15 +476,25 @@ export function BotaoShader({
       gl.useProgram(program);
       gl.bindVertexArray(vao);
 
-      gl.uniform2f(uRes, wPx, hPx);
+      if (ehCetim) {
+        gl.uniform2f(uRes, wPx, hPx);
+      } else {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, textura);
+        const raioCapsula = Math.max(1, (hCss - 2 * HALO_PX) * 0.5);
+        gl.uniform4f(uCaixa, wCss, hCss, HALO_PX, raioCapsula);
+      }
       gl.uniform2f(uPtr, hx, hy);
       gl.uniform1f(uTime, (agora - inicio) * 0.001);
-      gl.uniform1f(uVar, varianteRef.current === "cetim" ? 0 : 1);
       gl.uniform1f(uBordaMod, bordaRef.current === "toque" ? 0 : 1);
       gl.uniform1f(uHover, hov);
       gl.uniform1f(uPress, ptrRef.current.press);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (!ehCetim && !pintado) {
+        pintado = true;
+        setPrismaVivo(true);
+      }
       rafId = requestAnimationFrame(frame);
     };
 
@@ -316,6 +502,7 @@ export function BotaoShader({
 
     const onLost = (e: Event) => {
       e.preventDefault();
+      setPrismaVivo(false);
       setFallbackCss(true);
     };
     canvas.addEventListener("webglcontextlost", onLost);
@@ -325,10 +512,15 @@ export function BotaoShader({
       cancelAnimationFrame(rafId);
       ro.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
-      if (vao) gl.deleteVertexArray(vao);
-      if (program) gl.deleteProgram(program);
+      if (mapa) {
+        mapa.onload = null;
+        mapa.onerror = null;
+      }
+      if (textura) gl.deleteTexture(textura);
+      gl.deleteVertexArray(vao);
+      gl.deleteProgram(program);
     };
-  }, [reduced, fallbackCss]);
+  }, [reduced, fallbackCss, ehCetim]);
 
   const atualizarPtr = (e: PointerEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -343,7 +535,7 @@ export function BotaoShader({
     onRipple?.(e.clientX, e.clientY, 0.9);
   };
 
-  const ehCetim = variante === "cetim";
+  const estadoPrisma = !ehCetim ? (prismaVivo ? "vivo" : "impresso") : undefined;
 
   return (
     <motion.button
@@ -352,6 +544,8 @@ export function BotaoShader({
       aria-label={ariaLabel}
       data-no-story-tap="true"
       data-capture-drag={captureDrag ? "true" : undefined}
+      data-prisma={estadoPrisma}
+      data-borda={!ehCetim ? borda : undefined}
       onClick={onClick}
       onPointerEnter={(e) => {
         ptrRef.current.hover = 1;
@@ -366,22 +560,32 @@ export function BotaoShader({
       whileTap={disabled || reduced ? undefined : { scale: 0.975 }}
       transition={MOLA_BOTAO}
       className={cn(
-        "relative isolate inline-flex items-center justify-center overflow-hidden rounded-full font-sans font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD633] focus-visible:ring-offset-2 focus-visible:ring-offset-[#102528] disabled:opacity-50",
-        (reduced || fallbackCss) &&
-          (ehCetim
-            ? "border border-[#0F2427] bg-gradient-to-r from-[#9FC743] via-[#FFD633] to-[#F5F1DE]"
-            : "border border-white/25 bg-[#11262A]/95"),
+        "relative isolate inline-flex items-center justify-center rounded-full font-sans font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD633] focus-visible:ring-offset-2 focus-visible:ring-offset-[#102528] disabled:opacity-50",
+        ehCetim ? "overflow-hidden" : cn("overflow-visible", styles.prismaBotao),
+        ehCetim && (reduced || fallbackCss) &&
+          "border border-[#0F2427] bg-gradient-to-r from-[#9FC743] via-[#FFD633] to-[#F5F1DE]",
         ehCetim
           ? "text-[#141916] shadow-[0_12px_32px_rgba(0,0,0,0.28)]"
           : "text-[#F8F6EE] shadow-[0_10px_28px_rgba(0,0,0,0.32)]",
         className,
       )}
     >
+      {!ehCetim && (
+        <>
+          <span aria-hidden="true" className={styles.prismaHalo} />
+          <span aria-hidden="true" className={styles.prismaBorda} />
+          <span aria-hidden="true" className={styles.prismaFace} />
+        </>
+      )}
       {!reduced && !fallbackCss && (
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full"
+          className={
+            ehCetim
+              ? "pointer-events-none absolute inset-0 h-full w-full"
+              : styles.prismaCanvas
+          }
         />
       )}
       {/* Rótulo permanece imóvel e nítido acima do shader */}
