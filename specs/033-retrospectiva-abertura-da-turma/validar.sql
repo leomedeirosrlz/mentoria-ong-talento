@@ -1,4 +1,4 @@
--- Prova no Postgres efêmero com a migration 0253.
+-- Prova no Postgres efêmero com a migration 0254.
 begin;
 do $prova$
 declare

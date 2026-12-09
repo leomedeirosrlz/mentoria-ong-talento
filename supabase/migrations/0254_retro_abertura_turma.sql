@@ -1,4 +1,4 @@
--- 0253 — A data oficial da turma na retrospectiva privada (spec 033).
+-- 0254 — A data oficial da turma na retrospectiva privada (spec 033).
 -- Corpo da 0190. O único campo novo faz parte da retrospectiva desbloqueada.
 -- A função conserva assinatura, parâmetros de segurança e permissões.
 
