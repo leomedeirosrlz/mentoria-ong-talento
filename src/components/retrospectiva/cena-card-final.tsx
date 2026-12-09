@@ -354,16 +354,14 @@ export function CenaCardFinal({
           </div>
         )}
         <div className={styles.acoes}>
-          <span className={styles.anelSalvar}>
-            <BotaoShader
-              variante="cetim" borda="continua" estatico={parado}
-              ariaLabel={`Salvar PNG ${preferencias.formato}`} className={styles.salvar}
-              onClick={() => void salvar(false)}
-            >
-              {salvo === modelo.id ? <Check size={18} /> : <ArrowDown size={18} />}
-              <span role="status">{salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}</span>
-            </BotaoShader>
-          </span>
+          <BotaoShader
+            variante="borda" borda="continua" estatico={parado}
+            ariaLabel={`Salvar PNG ${preferencias.formato}`} className={styles.salvar}
+            onClick={() => void salvar(false)}
+          >
+            {salvo === modelo.id ? <Check size={18} /> : <ArrowDown size={18} />}
+            <span role="status">{salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}</span>
+          </BotaoShader>
           <Button
             variant={null}
             size={null}

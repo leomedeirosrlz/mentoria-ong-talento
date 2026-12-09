@@ -91,7 +91,7 @@ void main() {
 
   // Distância assinada em pixels (0 exatamente na borda externa)
   float d = sdRoundedBox(pxPos, halfSize - vec2(1.0), max(1.0, radius - 1.0));
-  float strokePx = max(2.2, min(uRes.y * 0.055, 3.6));
+  float strokePx = uVar < 0.5 ? clamp(uRes.y * 0.055, 2.2, 3.6) : clamp(uRes.y * 0.033, 1.5, 2.3);
   float maskBorda = 1.0 - smoothstep(strokePx * 0.35, strokePx + 0.8, abs(d + strokePx * 0.45));
 
   // Posição do dedo/ponteiro em pixels para acender reflexo curto ao longo do perímetro
@@ -104,7 +104,6 @@ void main() {
   float sweepPerimetro = pow(0.5 + 0.5 * cos(ang - uTime * 1.35), 4.0);
 
   vec3 multi = faixasMulticolor(uv, uTime);
-  vec3 multiBorda = faixasMulticolor(uv + vec2(0.22, -0.1), uTime * 1.45);
   float grao = (hash21(floor(uv * uRes)) - 0.5) * 0.081;
 
   vec3 col;
@@ -124,18 +123,18 @@ void main() {
 
     col = mix(face, bordaFinal, maskBorda);
   } else {
-    // VARIANTE BORDA (Shader Glassy): centro petróleo calmo que segura leitura + anel multicolorido reativo
-    vec3 centro = mix(vec3(0.062, 0.135, 0.148), vec3(0.088, 0.175, 0.188), 1.0 - uv.y * 0.6);
-    centro += multi * (exp(-distPtr * distPtr * 2.8) * (0.08 * uHover + 0.14 * uPress));
-
-    vec3 anelFosco = vec3(0.22, 0.34, 0.33);
-    float energiaAnel = uBordaMod < 0.5
-      ? clamp(0.18 + arcoToque * 1.15, 0.0, 1.25)
-      : clamp(0.45 + 0.45 * sweepPerimetro + arcoToque * 0.55, 0.0, 1.2);
-    vec3 bordaColorida = mix(anelFosco, mix(multiBorda, vec3(1.0, 0.97, 0.88), 0.25), clamp(energiaAnel, 0.0, 1.0));
-
-    col = mix(centro, bordaColorida, maskBorda);
-    alpha = 0.95;
+    // O filete gira em um sentido e o reflexo interno volta pelo outro.
+    float a = atan(uv.y - 0.5, uv.x - 0.5);
+    float giro = 0.5 + 0.5 * cos(a - uTime * 0.78);
+    float retorno = pow(0.5 + 0.5 * cos(a + uTime * 0.55 + 1.1), 3.0);
+    float beira = 1.0 - smoothstep(0.0, 0.36, max(0.0, -d) / halfSize.y);
+    vec3 centro = mix(vec3(.075,.101,.089), vec3(.131,.168,.136), 1.0 - uv.y);
+    centro += vec3(.25,.27,.14) * beira * (0.10 + 0.56 * retorno + 0.21 * arcoToque);
+    float brilho = uBordaMod < 0.5 ? 0.18 + 0.78 * arcoToque : 0.24 + 0.76 * giro;
+    vec3 tintaAnel = mix(vec3(.65,.78,.45), vec3(1.0,.87,.47), giro);
+    tintaAnel = mix(tintaAnel, vec3(.99,.98,.87), pow(giro, 9.0) * 0.72);
+    col = mix(centro, mix(vec3(.23,.32,.26), tintaAnel, min(1.0, brilho)), maskBorda);
+    grao *= .08 + .68 * beira;
   }
 
   // Recorte anti-aliased da borda externa da cápsula
