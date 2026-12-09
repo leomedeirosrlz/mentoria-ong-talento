@@ -54,7 +54,7 @@ function Vidro({ ativo }: { ativo: boolean }) {
 
     const acordar = () => {
       const podeAnimar = visivel && !document.hidden && !desmontado;
-      card.toggleAttribute("data-reflexo-ativo", podeAnimar);
+      card.toggleAttribute("data-borda-animada", podeAnimar);
       if (!podeAnimar) {
         cancelAnimationFrame(frame);
         frame = 0;
@@ -107,7 +107,7 @@ function Vidro({ ativo }: { ativo: boolean }) {
     document.addEventListener("visibilitychange", acordar);
     return () => {
       desmontado = true;
-      card.removeAttribute("data-reflexo-ativo");
+      card.removeAttribute("data-borda-animada");
       cancelAnimationFrame(frame);
       observador.disconnect();
       medida?.disconnect();
@@ -134,6 +134,7 @@ export function BannerRetrospectiva({
   const cta = CONVITE_RETROSPECTIVA.acaoPrincipal.rotulo;
   return (
     <article data-destaque-card="retrospectiva" data-destaque-ativo={ativo} className={styles.capa}>
+      <span className={styles.borda} aria-hidden />
       <div className={styles.papel}>
         <Vidro ativo={ativo} />
         <div className={styles.conteudo}>

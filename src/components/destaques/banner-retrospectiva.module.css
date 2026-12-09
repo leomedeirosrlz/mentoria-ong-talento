@@ -1,5 +1,5 @@
 .capa {
-  --espessura-borda: 2px;
+  --espessura-borda: 3px;
   position: relative;
   height: 100%;
   width: 100%;
@@ -7,35 +7,47 @@
   overflow: clip;
   color: #f8f7e9;
   border-radius: 1rem;
-  background: linear-gradient(123deg, #71815a, #263d34 30%, #9fb978 60%, #ffe489 78%, #4e7564);
+  background: #85b77c;
   padding: var(--espessura-borda);
 }
-@supports (offset-path: inset(1px round 1rem)) {
-  .capa::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: clamp(144px, 32%, 264px);
-    height: 48px;
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse 22% 40% at 68% 50%, #fff9d3 8%, #ffdc70 44%, transparent 100%),
-      radial-gradient(ellipse 50% 50% at 50% 50%, #c7e883 18%, #a0cc5d 51%, transparent 100%);
-    offset-path: inset(1px round calc(1rem - 1px));
-    offset-anchor: 68% 50%;
-    opacity: 0;
-    transition: opacity .28s ease-out;
-    animation: percorrerBorda 8s linear -2s infinite paused;
-  }
-  .capa[data-reflexo-ativo]::before {
-    opacity: 1;
-    animation-play-state: running;
-  }
+.borda {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
 }
-@keyframes percorrerBorda {
-  from { offset-distance: 0%; }
-  to { offset-distance: 100%; }
+.borda::before, .borda::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* A diagonal cobre os quatro cantos em qualquer ângulo do giro. */
+  width: 142cqmax;
+  width: calc(hypot(100cqw, 100cqh) + 2px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  animation: girarGradiente 10s linear infinite paused;
+}
+.borda::before {
+  background: conic-gradient(from -32deg,
+    #9fc743, #ffda65 18%, #83d2ac 34%, #358e84 46%,
+    #b5d958 61%, #f3d572 72%, #58b8a8 87%, #9fc743);
+}
+.borda::after {
+  background: conic-gradient(from 40deg,
+    #3e9987, #9bdcc3 22%, #ffd65d 48%, #abce51 69%, #3e9987);
+  opacity: .30;
+  animation-direction: reverse;
+}
+.capa[data-borda-animada] .borda::before,
+.capa[data-borda-animada] .borda::after {
+  animation-play-state: running;
+}
+@keyframes girarGradiente {
+  from { transform: rotate(0turn); }
+  to { transform: rotate(1turn); }
 }
 .papel {
   position: relative;
