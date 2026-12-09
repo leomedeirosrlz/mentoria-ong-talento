@@ -150,14 +150,9 @@
   min-height: 44px;
   margin-right: auto;
   padding-inline: 18px;
-  border: 1px solid transparent;
   color: #f6f6e9;
   font-weight: 500;
-  background: linear-gradient(160deg,#28332a,#17221c) padding-box,
-    conic-gradient(from 26deg,#e2e7b8,#7a8f6c 30%,#425b49 52%,#c3c995 78%,#ffe49c) border-box;
-  box-shadow: 0 2px 8px #131c154d;
 }
-.acoes .salvar:has(canvas) { border: 0; }
 .salvar svg { color: #e0e8b9; }
 .ajustes {
   padding: 4px 0;
