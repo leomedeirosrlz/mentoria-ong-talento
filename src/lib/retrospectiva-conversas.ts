@@ -54,7 +54,7 @@ const CATEGORIAS = [
   },
 ] as const;
 
-export type AssuntoRetro = { id: string; tema: string; encontros: number };
+export type AssuntoRetro = { id: string; tema: string; encontros: number; numeros: number[] };
 export type PersonaRetro = { id: string; nome: string; frase: string };
 export type ConversasRetro = {
   assuntos: AssuntoRetro[];
@@ -96,7 +96,7 @@ export function conversasDaDupla(
         vistos.add(numero);
     }
     return vistos.size
-      ? [{ id: categoria.id, tema: categoria.tema, encontros: vistos.size }]
+      ? [{ id: categoria.id, tema: categoria.tema, encontros: vistos.size, numeros: [...vistos] }]
       : [];
   }).sort((a, b) => b.encontros - a.encontros);
   const primeiro = assuntos[0];

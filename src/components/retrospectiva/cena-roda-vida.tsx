@@ -1,15 +1,16 @@
 "use client";
 
-import { useMovimentoReduzido } from "./use-movimento-reduzido";
-
 import { Button } from "@/components/ui/button";
 import { useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import type { AreaRodaStory, DadosStories } from "@/lib/retrospectiva-stories";
 import { cn } from "@/lib/utils";
+import { INTERVALO_AREA_RODA } from "./relogio-da-edicao";
+import { useBatida } from "./use-batida";
 
 interface CenaRodaVidaProps {
   dados: DadosStories;
+  parado: boolean;
 }
 
 const CX = 150;
@@ -44,15 +45,15 @@ function pathPoligono(
  * Os eixos permanecem parados enquanto o contorno volta suavemente para a entrega inicial.
  * Suporta segurar no desenho (press & hold) ou clicar diretamente nas datas para acessibilidade.
  */
-export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
+export function CenaRodaVida({ dados, parado }: CenaRodaVidaProps) {
   const roda = dados.roda;
-  const reduzido = useMovimentoReduzido();
   const ponteiro = useRef<number | null>(null);
   const [segurandoInicial, setSegurandoInicial] = useState(false);
   const [fixadoInicial, setFixadoInicial] = useState(false);
-  const [areaAtivaId, setAreaAtivaId] = useState<string>(
-    roda?.areas[0]?.id ?? "carreira",
-  );
+  const [escolha, escolher] = useState<string | null>(null);
+  const quantidade = roda?.areas.length ?? 0;
+  const pausas = useMemo(() => Array<number>(quantidade > 1 ? quantidade : 0).fill(INTERVALO_AREA_RODA), [quantidade]);
+  const passo = useBatida(pausas, parado || escolha !== null);
 
   const exibindoInicial = segurandoInicial || fixadoInicial;
 
@@ -66,17 +67,19 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
 
   if (!roda?.areas.length) return null;
 
-  const areaAtiva =
-    roda.areas.find((a) => a.id === areaAtivaId) ?? roda.areas[0];
+  const indice = escolha ? Math.max(0, roda.areas.findIndex(a => a.id === escolha)) : passo % quantidade;
+  const areaAtiva = roda.areas[indice];
+  const destaque = pontoPolar(indice, quantidade, exibindoInicial ? areaAtiva.inicial : areaAtiva.formal);
 
   return (
     <section
       aria-label="Roda da Vida: antes e depois"
+      onFocusCapture={() => escolher(antes => antes ?? areaAtiva.id)}
       className="relative flex h-full w-full flex-col items-center justify-center px-6 text-center"
     >
       <h2 className="max-w-[20rem] text-[clamp(1.4rem,5vw,2.35rem)] leading-[1.08] tracking-[-.035em] text-balance">
-        Como você se via{" "}
-        <em className="not-italic font-medium">no começo?</em>
+        O que mudou{" "}
+        <em className="not-italic font-medium">de lá pra cá?</em>
       </h2>
       <div
         data-no-story-tap="true"
@@ -94,6 +97,7 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
               key={i}
               aria-pressed={ativa}
               onClick={() => {
+                escolher(areaAtiva.id);
                 setFixadoInicial(i === 0);
               }}
               className={cn(
@@ -123,6 +127,7 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
           )
             return;
           ponteiro.current = e.pointerId;
+          escolher(areaAtiva.id);
           e.currentTarget.setPointerCapture(e.pointerId);
           setSegurandoInicial(true);
         }}
@@ -206,7 +211,7 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
               stroke: exibindoInicial ? "#FAF8F0" : "#ace2ad",
             }}
             transition={{
-              duration: reduzido ? 0 : 0.36,
+              duration: parado ? 0 : 0.36,
               ease: [0.22, 0.8, 0.2, 1],
             }}
             strokeWidth={2.5}
@@ -229,7 +234,7 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
                 cy={pt.y}
                 animate={{ cx: pt.x, cy: pt.y }}
                 transition={{
-                  duration: reduzido ? 0 : 0.36,
+                  duration: parado ? 0 : 0.36,
                   ease: [0.22, 0.8, 0.2, 1],
                 }}
                 r={ativa ? 5.2 : 3.4}
@@ -241,6 +246,10 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
               />
             );
           })}
+          <motion.circle aria-hidden initial={false}
+            animate={{ cx: destaque.x, cy: destaque.y }}
+            transition={{ duration: parado ? 0 : .38, ease: [.22,.82,.22,1] }}
+            r="9" fill="none" stroke="#e5f4b4" strokeOpacity=".78" strokeWidth="1.2" />
         </svg>
 
         {/* Rótulos tocáveis ao redor do círculo (respeita áreas iguais ou que oscilaram) */}
@@ -254,18 +263,19 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
             <motion.button
               key={a.id}
               type="button"
+              aria-pressed={ativa}
               data-no-story-tap="true"
               onClick={(e) => {
                 e.stopPropagation();
-                setAreaAtivaId(a.id);
+                escolher(a.id);
               }}
-              whileTap={{ scale: 0.94 }}
+              whileTap={parado ? undefined : { scale: 0.96 }}
               style={{
                 left: `${leftPct.toFixed(1)}%`,
                 top: `${topPct.toFixed(1)}%`,
               }}
               className={cn(
-                "absolute -translate-x-1/2 -translate-y-1/2 min-h-10 min-w-11 whitespace-nowrap px-1 font-sans text-[clamp(.71rem,3vw,.84rem)] transition-colors",
+                "absolute -translate-x-1/2 -translate-y-1/2 min-h-11 min-w-11 whitespace-nowrap px-1 font-sans text-[clamp(.71rem,3vw,.84rem)] transition-colors",
                 ativa
                   ? "font-semibold text-[#d6f49e] underline underline-offset-4"
                   : "text-[#FAF8F0]/80 hover:text-[#FAF8F0]",
@@ -278,18 +288,26 @@ export function CenaRodaVida({ dados }: CenaRodaVidaProps) {
       </div>
 
       {/* Leitura enxuta da área tocada com os dois valores registrados */}
-      <div className="mt-1 flex flex-col items-center gap-1.5">
-        <p
-          aria-live="polite"
-          className="text-[clamp(1rem,3.8vw,1.35rem)] font-medium"
-        >
-          {areaAtiva.rotulo}{" "}
-          <span className="ml-1 font-mono text-[#d6f49e] tabular-nums">
-            {areaAtiva.inicial} → {areaAtiva.formal}
-          </span>
+      <div className="mt-2 grid justify-items-center gap-2">
+        <p className="sr-only" aria-live={escolha ? "polite" : "off"} aria-atomic="true">
+          {areaAtiva.rotulo}. De {areaAtiva.inicial} para {areaAtiva.formal}.
         </p>
-        <p className="text-xs opacity-80">
-          Segure a roda para voltar a {roda.dataInicial}.
+        <div aria-hidden className="grid place-items-center text-[clamp(1.05rem,3.8vw,1.45rem)]">
+          <AnimatePresence initial={false}>
+            <motion.p key={areaAtiva.id} className="col-start-1 row-start-1 flex items-baseline gap-3"
+              initial={parado ? false : { opacity: 0, y: 4, filter: "blur(3px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: parado ? 0 : -3, filter: parado ? "blur(0px)" : "blur(2px)", transition: { duration: parado ? 0 : .12 } }}
+              transition={{ duration: parado ? 0 : .27, ease: [.22,.76,.22,1] }}>
+              {areaAtiva.rotulo}
+              <span className="font-mono font-medium text-[#d6f49e] tabular-nums">
+                {areaAtiva.inicial} <span className="text-[.75em] opacity-75">→</span> {areaAtiva.formal}
+              </span>
+            </motion.p>
+          </AnimatePresence>
+        </div>
+        <p className="max-w-[32ch] text-xs text-balance opacity-85">
+          Toque numa área pra ver as notas. Segure o desenho pra ver a primeira roda.
         </p>
       </div>
     </section>

@@ -44,6 +44,22 @@ function gesto(alvo: Element, tipo: string, x: number, y: number) {
 }
 
 describe("gestos da retrospectiva", () => {
+  it("abre os encontros daquele tema e volta ao mesmo tema pelo teclado", () => {
+    const alvo = abrir("assuntos", true);
+    const botao = () => alvo.querySelector<HTMLButtonElement>('[data-assunto="carreira"]')!;
+    act(() => clicar(botao()));
+    const lista = alvo.querySelector('[aria-label="Encontros sobre Carreira"]')!;
+    expect(lista.querySelectorAll("li")).toHaveLength(6);
+    expect(lista.textContent).toContain("2 de abril · Encontro 4Primeiro rascunho do currículo");
+    expect(lista.textContent).not.toContain("Organizando os estudos");
+    const voltar = alvo.querySelector<HTMLButtonElement>('[data-tema-aberto="true"] button')!;
+    act(() => voltar.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(alvo.querySelector('[data-tema-aberto="true"]')).toBeNull();
+    expect(document.activeElement).toBe(botao());
+    act(() => clicar(alvo.querySelector('[data-assunto="estudos"]')!));
+    expect(alvo.querySelector('[aria-label="Encontros sobre Estudos"]')?.textContent).toContain("Balanço do primeiro semestre");
+  });
+
   it("termina as batidas na mesma cena, inclusive após toques nas bordas e no meio", () => {
     vi.useFakeTimers();
     const alvo = abrir("primeira_conversa");
@@ -98,6 +114,21 @@ describe("gestos da retrospectiva", () => {
       expect(nota()).toContain(`Combinado ${i} de 4`);
     }
     arrastar(182, 255);
+    expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("roda");
+  });
+
+  it("passeia só pelas áreas da roda e fica na que a pessoa escolheu", () => {
+    vi.useFakeTimers();
+    const alvo = abrir("roda");
+    act(() => vi.advanceTimersByTime(3500));
+    const atual = () => alvo.querySelector('[data-rebobinando] button[aria-pressed="true"]')?.textContent;
+    expect(atual()).toBe("Carreira");
+    act(() => vi.advanceTimersByTime(3100));
+    expect(atual()).toBe("Estudos");
+    const rotina = Array.from(alvo.querySelectorAll("[data-rebobinando] button")).find(b => b.textContent === "Rotina")!;
+    act(() => clicar(rotina));
+    act(() => vi.advanceTimersByTime(40_000));
+    expect(atual()).toBe("Rotina");
     expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("roda");
   });
 });

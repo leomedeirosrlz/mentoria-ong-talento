@@ -82,40 +82,12 @@
 .entradaDados :where(section > h2, h1) {
   animation: comporLinha .68s .19s cubic-bezier(.18,.79,.22,1) both;
 }
-.lista {
-  display: grid;
-  gap: 8px;
-  width: min(100%, 510px);
-  text-align: left;
-}
-.linha {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 14px;
-  border-bottom: 1px solid #ffffff40;
-  padding: 8px 0;
-  animation: abrirLinha .72s cubic-bezier(.2,.76,.15,1) both;
-}
-@keyframes abrirLinha {
-  from { opacity: 0; transform: translateX(-1.25em); }
-  to { opacity: 1; transform: none; }
-}
 .selo path {
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
   animation: gravarSelo .96s .14s cubic-bezier(.24,.65,.16,1) backwards;
 }
 @keyframes gravarSelo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.linha strong {
-  font-size: clamp(1.25rem, 5vw, 2.2rem);
-  letter-spacing: -0.04em;
-}
-.linha small {
-  white-space: nowrap;
-  font:
-    400 0.85rem/1.2 var(--font-sans), sans-serif;
-}
 .emblema {
   width: clamp(58px, 13dvh, 112px);
   height: auto;
@@ -130,7 +102,7 @@
   text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {
-  .recorte[data-visivel="true"] > .impressao, .linha, .selo path, .entradaDados :where(section > h2, h1) {
+  .recorte[data-visivel="true"] > .impressao, .selo path, .entradaDados :where(section > h2, h1) {
     animation: none;
   }
 }

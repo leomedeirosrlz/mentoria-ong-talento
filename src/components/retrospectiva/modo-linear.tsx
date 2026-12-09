@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, X } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { EncontrosDoAssunto } from "./explorar-assuntos";
 import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 
 interface ModoLinearProps {
@@ -104,7 +105,12 @@ export function ModoLinear({
         {!dados.comecando && dados.conversas.assuntos.length > 0 && (
           <section className="space-y-2 border-b border-white/10 pb-6">
             <h2 className="text-xl">Os assuntos da dupla</h2>
-            <ul>{dados.conversas.assuntos.map((a) => <li key={a.id}>{a.tema} · {a.encontros} {a.encontros === 1 ? "encontro" : "encontros"}</li>)}</ul>
+            {dados.conversas.assuntos.map(a => (
+              <details key={a.id}>
+                <summary className="min-h-11 cursor-pointer py-2">{a.tema} · {a.encontros} {a.encontros === 1 ? "encontro" : "encontros"}</summary>
+                <EncontrosDoAssunto assunto={a} encontros={dados.encontros} />
+              </details>
+            ))}
             {dados.conversas.persona && <p><strong>{dados.conversas.persona.nome}.</strong> {dados.conversas.persona.frase}</p>}
           </section>
         )}

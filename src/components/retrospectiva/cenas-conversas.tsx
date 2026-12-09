@@ -1,15 +1,15 @@
 "use client";
 
-import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import type {
   ConversasRetro,
   PersonaRetro,
 } from "@/lib/retrospectiva-conversas";
+import type { EncontroStory } from "@/lib/retrospectiva-stories";
+import { ExplorarAssuntos } from "./explorar-assuntos";
 import { tracoDoPerfil } from "./emblemas";
 import styles from "./narrativa.module.css";
 import {
-  CURVA_LEITURA,
   LinhaRevelada,
   PalavraEmComum,
   TrocaDeBatida,
@@ -83,22 +83,15 @@ export function CenaIntervalo({ parado }: { parado: boolean }) {
 
 export function CenaAssuntos({
   conversas,
+  encontros,
   parado,
 }: {
   conversas: ConversasRetro;
+  encontros: EncontroStory[];
   parado: boolean;
 }) {
   const fase = useBatida(ASSUNTOS, parado);
   const n = conversas.assuntos.length;
-  const quantidade = (grande: boolean) => (
-    <motion.span
-      layoutId={parado ? undefined : "quantidade-de-temas"}
-      className={grande ? styles.numero : "inline-block"}
-      transition={{ layout: { duration: 0.68, ease: CURVA_LEITURA } }}
-    >
-      {n}
-    </motion.span>
-  );
   return (
     <section aria-label="Os assuntos da dupla" className={styles.centro}>
       <TrocaDeBatida passo={fase} parado={parado}>
@@ -108,7 +101,7 @@ export function CenaAssuntos({
             {fase === 0 ? (
               <>
                 <LinhaRevelada atraso={0.12} parado={parado}>
-                  O que rendeu
+                  O que mais rendeu
                 </LinhaRevelada>
                 <em>
                   <LinhaRevelada atraso={0.39} parado={parado}>
@@ -118,43 +111,17 @@ export function CenaAssuntos({
               </>
             ) : (
               <>
-                {quantidade(true)}
+                <strong className={styles.numero}>{n}</strong>
                 <em>
                   <LinhaRevelada atraso={0.14} parado={parado}>
-                    {n === 1 ? "tema apareceu." : "temas apareceram."}
+                    {n === 1 ? "assunto deu conversa." : "assuntos deram conversa."}
                   </LinhaRevelada>
                 </em>
               </>
             )}
           </h2>
         ) : (
-          <div className={styles.coluna}>
-            <h2 className={styles.legenda}>
-              {n === 1 ? (
-                "O assunto de vocês"
-              ) : (
-                <>Dos {quantidade(false)} temas, os mais presentes foram</>
-              )}
-            </h2>
-            <ol className={styles.lista}>
-              {conversas.assuntos.slice(0, 3).map((item, i) => (
-                <li
-                  key={item.id}
-                  className={styles.linha}
-                  style={{
-                    animationDelay: `${0.28 + i * 0.27}s`,
-                    animationName: parado ? "none" : undefined,
-                  }}
-                >
-                  <strong>{item.tema}</strong>
-                  <small>
-                    {item.encontros}{" "}
-                    {item.encontros === 1 ? "encontro" : "encontros"}
-                  </small>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <ExplorarAssuntos assuntos={conversas.assuntos} encontros={encontros} parado={parado} />
         )}
       </TrocaDeBatida>
     </section>

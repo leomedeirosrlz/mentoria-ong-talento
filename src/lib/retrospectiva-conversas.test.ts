@@ -17,8 +17,8 @@ describe("o que voltou nas conversas", () => {
       ],
     );
     expect(dados.assuntos).toEqual([
-      { id: "carreira", tema: "Carreira", encontros: 2 },
-      { id: "pessoal", tema: "Desenvolvimento pessoal", encontros: 1 },
+      { id: "carreira", tema: "Carreira", encontros: 2, numeros: [1, 2] },
+      { id: "pessoal", tema: "Desenvolvimento pessoal", encontros: 1, numeros: [2] },
     ]);
     expect(dados.persona?.nome).toBe("Abre-caminhos");
   });

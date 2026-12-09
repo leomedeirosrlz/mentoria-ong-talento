@@ -13,6 +13,7 @@
   touch-action: pan-y pinch-zoom;
   user-select: text;
 }
+.palco:has([data-tema-aberto="true"]) { touch-action: pan-y pinch-zoom; }
 .fundoTinta {
   position: absolute;
   inset: 0;

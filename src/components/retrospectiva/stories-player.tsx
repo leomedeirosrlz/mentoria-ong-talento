@@ -165,6 +165,7 @@ export function StoriesPlayer({
     etapa,
     marcosDoTempo(medidaDeTempo(dados.minutosEmDupla)?.horas ?? 0).length,
     Boolean(dados.atividade.liza && dados.atividade.destaque),
+    dados.roda?.areas.length,
   );
   const fracao = useTransform(relogio.tempo, [0, duracao], [0, 1]);
   const paleta = TINTAS[etapa];
@@ -210,11 +211,11 @@ export function StoriesPlayer({
   }, []);
   const temDialogo = useCallback(
     () =>
-      Boolean(
-        palco.current?.querySelector(
-          'dialog[open], [aria-modal="true"]:not([inert]), [data-ajuste-aberto="true"]',
-        ),
-      ),
+      Array.from(
+        palco.current?.querySelectorAll(
+          'dialog[open], [aria-modal="true"]:not([inert]), [data-ajuste-aberto="true"], [data-tema-aberto="true"]',
+        ) ?? [],
+      ).some(el => !el.closest("[hidden], [inert]")),
     [],
   );
   const trocarLeitura = (valor: boolean) => {
@@ -523,7 +524,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "intervalo" && <CenaIntervalo parado={parado} />}
                 {etapa === "assuntos" && (
-                  <CenaAssuntos conversas={dados.conversas} parado={parado} />
+                  <CenaAssuntos conversas={dados.conversas} encontros={dados.encontros} parado={parado} />
                 )}
                 {etapa === "perfil" && dados.conversas.persona && (
                   <CenaPerfil
@@ -545,7 +546,7 @@ export function StoriesPlayer({
                     inicio="Lembra da sua primeira" fecho="Roda da Vida?"
                     parado={parado}
                   >
-                    <CenaRodaVida dados={dados} />
+                    <CenaRodaVida dados={dados} parado={parado} />
                   </Preludio>
                 )}
                 {etapa === "liza" && <CenaLiza atividade={dados.atividade} nome={dados.nome} comecando={dados.comecando} parado={parado} />}

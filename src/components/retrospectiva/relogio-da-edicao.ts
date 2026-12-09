@@ -5,10 +5,13 @@ import type { MotionValue } from "motion/react";
 import { ABERTURA } from "@/lib/retrospectiva-shader/formacao";
 import type { EtapaRetroId } from "./arte-edicao";
 
+export const INTERVALO_AREA_RODA = 2900;
+
 export function ritmoDaCena(
   etapa: EtapaRetroId,
   marcosHoras: number,
   doisRecados: boolean,
+  areasDaRoda = 0,
 ) {
   // O contador segura cada marco por 2,2 s. A última placa tem seu próprio tempo de leitura.
   const duracoes: Record<EtapaRetroId, number> = {
@@ -21,7 +24,7 @@ export function ritmoDaCena(
     perfil: 9400,
     combinados: 4700,
     liza: doisRecados ? 14200 : 8900,
-    roda: 5200,
+    roda: 5200 + (areasDaRoda > 1 ? areasDaRoda * INTERVALO_AREA_RODA : 0),
     escolha: 5200,
     card: 4600,
   };
