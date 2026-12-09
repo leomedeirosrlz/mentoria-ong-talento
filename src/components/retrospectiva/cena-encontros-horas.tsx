@@ -16,10 +16,10 @@ import styles from "./narrativa.module.css";
 
 const ASSENTAR = [2850] as const;
 const MARCOS = [
-  { horas: 4, texto: "Já cabe uma tarde inteira.", cor: "#e6edcf" },
-  { horas: 12, texto: "Meio dia de conversa.", cor: "#b9dc79" },
-  { horas: 24, texto: "Um dia inteirinho, em dupla.", cor: "#ffe598" },
-  { horas: 48, texto: "Dois dias só de conversa.", cor: "#d4eb88" },
+  { horas: 4, texto: "Já dá uma tarde inteira.", cor: "#e6edcf" },
+  { horas: 12, texto: "Metade de um dia!", cor: "#b9dc79" },
+  { horas: 24, texto: "Um dia inteiro de conversa.", cor: "#ffe598" },
+  { horas: 48, texto: "Já são dois dias de conversa.", cor: "#d4eb88" },
 ];
 
 export function marcosDoTempo(total: number) {
@@ -42,6 +42,7 @@ export function CenaEncontrosHoras({
   const final = parado || atingido === total;
   const marco = MARCOS.find((m) => m.horas === atingido);
   const cor = final ? MARCA.amarelo : (marco?.cor ?? MARCA.papel);
+  const encontro = dados.encontrosRealizados === 1 ? "encontro" : "encontros";
   const numeroEncontros = (grande: boolean) => (
     <motion.strong
       layoutId={parado ? undefined : "total-de-encontros"}
@@ -51,7 +52,7 @@ export function CenaEncontrosHoras({
       {dados.encontrosRealizados}
     </motion.strong>
   );
-  if (!tempo) return <section aria-label="Encontros realizados" className={styles.centro}><h2 className={styles.respiro}>{numeroEncontros(true)}<em>encontros em dupla.</em></h2></section>;
+  if (!tempo) return <section aria-label="Encontros realizados" className={styles.centro}><h2 className={styles.respiro}>{numeroEncontros(true)}<em>{encontro} em dupla.</em></h2></section>;
   return (
     <section
       aria-label="Encontros e horas em dupla"
@@ -65,14 +66,14 @@ export function CenaEncontrosHoras({
             {numeroEncontros(true)}
             <em>
               <LinhaRevelada atraso={0.35} parado={parado}>
-                encontros.
+                {encontro}.
               </LinhaRevelada>
             </em>
           </h2>
         ) : (
           <div className={styles.coluna}>
             <p className={styles.legenda}>
-              {numeroEncontros(false)} encontros somaram
+              {numeroEncontros(false)} {encontro}. E quanto tempo deu?
             </p>
             <ContadorFlip
               valor={total}
@@ -93,8 +94,8 @@ export function CenaEncontrosHoras({
               <LegendaMovel
                 texto={
                   final
-                    ? "Esse tempo foi de vocês."
-                    : (marco?.texto ?? (horas ? "Hora por hora…" : "Minuto por minuto…"))
+                    ? "Tudo isso de conversa."
+                    : (marco?.texto ?? "Vamos somar…")
                 }
                 parado={parado}
               />

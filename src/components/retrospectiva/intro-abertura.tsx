@@ -5,7 +5,7 @@ import { motion, useMotionValue, useTransform } from "motion/react";
 import { ArrowUp } from "@phosphor-icons/react";
 import { LizaBlob } from "@/components/liza/liza-blob";
 import { ABERTURA, suave } from "@/lib/retrospectiva-shader/formacao";
-import { LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
+import { LinhaRevelada } from "./texto-em-cena";
 import { TempoDaCena, useBatida } from "./use-batida";
 import styles from "./intro-abertura.module.css";
 
@@ -16,14 +16,12 @@ const TAMANHO_LIZA = 56;
 export function IntroAbertura({
   nome,
   comecando,
-  mesInicio,
   revisita,
   parado,
   onFaseChange,
 }: {
   nome: string;
   comecando: boolean;
-  mesInicio?: string;
   revisita: boolean;
   parado: boolean;
   onFaseChange: (fase: FaseAbertura) => void;
@@ -69,7 +67,7 @@ export function IntroAbertura({
   });
   const marca = useTransform(
     t,
-    [0, 620, ABERTURA.soltar + 60, ABERTURA.soltar + 720],
+    [0, 620, ABERTURA.soltar + 60, ABERTURA.soltar + 1180],
     [0.05, 1, 1, 0],
   );
   const foco = useTransform(t, [0, ABERTURA.foco], ["blur(12px)", "blur(0px)"]);
@@ -100,7 +98,7 @@ export function IntroAbertura({
         {!visivel && (
           <motion.div className={styles.impressao} style={{ opacity: marca, filter: foco }}>
             <span className={styles.marca} role="img" aria-label="Realiza.vc" />
-            <span className={styles.legendaMarca}>A sua retrospectiva de mentoria</span>
+            <span className={styles.legendaMarca}>Sua retrospectiva de mentoria</span>
           </motion.div>
         )}
         <div className={styles.origem} ref={origem} aria-hidden>
@@ -130,24 +128,18 @@ export function IntroAbertura({
           <p className={styles.edicao}>Retrospectiva da mentoria</p>
           <h1 className={styles.pergunta}>
             <LinhaRevelada visivel={visivel} atraso={0.06} parado={imediato}>
-              {comecando ? `${nome}, bora guardar` : `${nome}, lembra`}
+              {comecando
+                ? (nome ? `${nome}, lembra do seu` : "Lembra do seu")
+                : (nome ? `${nome}, tenho uma` : "Tenho uma")}
             </LinhaRevelada>
             <em>
               <LinhaRevelada visivel={visivel} atraso={0.24} parado={imediato}>
-                {comecando ? (
-                  "seu primeiro encontro?"
-                ) : mesInicio ? (
-                  <>
-                    de <PalavraEmComum grupo="mês" palavra={mesInicio} parado={parado} />?
-                  </>
-                ) : (
-                  "do começo?"
-                )}
+                {comecando ? "primeiro encontro?" : "surpresa pra você."}
               </LinhaRevelada>
             </em>
           </h1>
           <p className={styles.acao}>
-            <ArrowUp size={17} aria-hidden /> Deslize para cima para começar
+            <ArrowUp size={17} aria-hidden /> Deslize pra cima
           </p>
         </div>
       </div>

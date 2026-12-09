@@ -137,12 +137,17 @@
 
 .folhinha {
   --altura-folha: clamp(9.4rem, min(44vw, 30dvh), 18rem);
-  height: var(--altura-folha);
-  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: .3rem;
+}
+.janelaDia {
   width: 100%;
+  height: calc(var(--altura-folha) * .79);
+  overflow: hidden;
 }
 .folhaData {
-  height: var(--altura-folha);
+  height: calc(var(--altura-folha) * .79);
   display: flex;
   flex-direction: column;
   align-items: center;

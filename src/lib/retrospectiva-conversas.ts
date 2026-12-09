@@ -8,7 +8,7 @@ const CATEGORIAS = [
     tema: "Carreira",
     nome: "Abre-caminhos",
     frase:
-      "O mundo do trabalho foi o assunto que vocês mais trouxeram de volta.",
+      "O assunto que mais voltou nas conversas de vocês foi o mundo do trabalho.",
     marcas: ["carreira"],
     palavras:
       /\b(carreiras?|empregos?|curriculos?|entrevistas?|profiss(?:ao|oes)|profissiona(?:l|is)|portfolios?|estagios?|vagas?|empreendedorismo)\b/,
@@ -18,7 +18,7 @@ const CATEGORIAS = [
     tema: "Desenvolvimento pessoal",
     nome: "Bússola própria",
     frase:
-      "Vocês voltaram muitas vezes ao que importa e ao que querem para a própria vida.",
+      "Vocês falaram bastante do que é importante pra você e do que quer pra sua vida.",
     marcas: ["pdm", "bem_estar", "hobbies"],
     palavras:
       /\b(autoconhecimento|autoconfianca|confianca|proposito|interesses|rotina|projeto de vida|pdm|bem estar|desenvolvimento pessoal|autoestima)\b/,
@@ -28,7 +28,7 @@ const CATEGORIAS = [
     tema: "Estudos",
     nome: "Caça-porquês",
     frase:
-      "Aprender e encontrar um jeito de estudar foram assuntos recorrentes na dupla.",
+      "Vocês conversaram bastante sobre o que aprender e como estudar.",
     marcas: ["estudos"],
     palavras:
       /\b(estud(?:o|os|ar)|escolas?|enem|vestibular|faculdade|cursos?|aprendizagem|universidade)\b/,
@@ -38,7 +38,7 @@ const CATEGORIAS = [
     tema: "Convivência",
     nome: "Faz-ponte",
     frase:
-      "As relações com as pessoas ao redor atravessaram as conversas de vocês.",
+      "Vocês falaram bastante sobre a convivência com as pessoas ao redor.",
     marcas: ["familia", "relacionamentos"],
     palavras:
       /\b(familia|amizades?|relacionamentos?|convivencia|comunicacao|escuta|trabalho em equipe)\b/,
@@ -108,7 +108,7 @@ export function conversasDaDupla(
         id: "repertorio",
         nome: "Mil assuntos",
         frase:
-          "Mais de um assunto voltou com a mesma frequência. A dupla de vocês tem repertório.",
+          "Deu empate entre os assuntos que mais apareceram nas conversas de vocês.",
       },
     };
   const categoria = CATEGORIAS.find((c) => c.id === primeiro.id)!;

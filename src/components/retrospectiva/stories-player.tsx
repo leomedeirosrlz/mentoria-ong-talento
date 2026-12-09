@@ -512,11 +512,6 @@ export function StoriesPlayer({
                     parado={parado}
                     nome={dados.nome}
                     comecando={dados.comecando}
-                    mesInicio={
-                      dados.encontros[0]?.dataCurta.match(
-                        /^\d{1,2} de (.+)$/i,
-                      )?.[1]
-                    }
                     onFaseChange={setFase}
                   />
                 )}
@@ -547,7 +542,7 @@ export function StoriesPlayer({
                 )}
                 {etapa === "roda" && (
                   <Preludio
-                    inicio="Entre uma roda e outra," fecho="o tempo passou."
+                    inicio="Lembra da sua primeira" fecho="Roda da Vida?"
                     parado={parado}
                   >
                     <CenaRodaVida dados={dados} />
@@ -556,7 +551,7 @@ export function StoriesPlayer({
                 {etapa === "liza" && <CenaLiza atividade={dados.atividade} nome={dados.nome} comecando={dados.comecando} parado={parado} />}
                 {etapa === "escolha" && (
                   <Preludio
-                    inicio="Uma dessas conversas" fecho="vai com você."
+                    inicio="Até aqui, eu escolhi as lembranças." fecho="Agora é a sua vez."
                     parado={parado}
                   >
                     <CenaEscolhaLembranca
@@ -567,7 +562,7 @@ export function StoriesPlayer({
                   </Preludio>
                 )}
                 {etapa === "card" && (
-                  <Preludio inicio="Essa história" fecho="agora é sua." parado={parado}>
+                  <Preludio inicio="Tem cartaz pra guardar" fecho="ou mandar pra alguém." parado={parado}>
                     <CenaCardFinal
                       parado={parado}
                       dados={dados}

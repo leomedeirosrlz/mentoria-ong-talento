@@ -1,0 +1,118 @@
+.caixa {
+  --modulo: clamp(1.8rem, min(11.5dvh, (88vw - 2.6rem) / (var(--casas) + 1.7)), 6.4rem);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--modulo) * .18);
+  padding: calc(var(--modulo) * .16) calc(var(--modulo) * .22);
+  border: 1px solid #959a7a;
+  border-radius: calc(var(--modulo) * .27);
+  background: linear-gradient(155deg,#62715b 0%,#3e4b3d 26%,#29382d 72%,#4b5844);
+  box-shadow: inset 0 1px 1px #f6f3ce63, inset 0 -2px 1px #18271e, 0 6px 0 -3px #27352c, 0 13px 26px -12px #0b1b13c9;
+}
+.caixa::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: url("/demo/retrospectiva-grao.png");
+  opacity: .085;
+}
+.aro {
+  position: relative;
+  width: calc(var(--modulo) * 1.38);
+  padding: 3px;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #bcc0a3, #616b54 46%, #323c30 70%, #8e9578);
+  box-shadow: 0 1px 2px #18291e, inset 0 1px 1px #f1efd063;
+}
+.mostrador {
+  display: block;
+  border-radius: 50%;
+  width: 100%;
+  background: radial-gradient(circle at 38% 27%, #fcf6dc, #e8e6c8 60%, #c4c4a2 91%, #9eaa87);
+  box-shadow: inset 0 2px 5px #414b353d;
+  font-family: var(--font-jbmono), monospace;
+}
+.agulha {
+  transform-origin: 50px 50px;
+  transform-box: view-box;
+  transition: transform .26s cubic-bezier(.22,.8,.2,1);
+}
+.registro {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: .45rem;
+  background: #151e18;
+  box-shadow: 0 1px .5px #bec6a25c, 0 -1px 2px #17251c;
+}
+.modulo {
+  position: relative;
+  width: var(--modulo);
+  height: calc(var(--modulo) * 1.38);
+  perspective: 540px;
+  color: var(--cor-placa, #f3f0d8);
+  font: 600 calc(var(--modulo) * 1.25)/1 var(--font-jbmono), monospace;
+  font-variant-numeric: tabular-nums;
+  transition: color .45s;
+}
+.cima, .baixo {
+  position: absolute;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.cima {
+  top: 0;
+  transform-origin: bottom;
+  border-radius: .24rem .24rem 0 0;
+  background: linear-gradient(#40473b, #303a31 76%, #293228);
+}
+.baixo {
+  bottom: 0;
+  transform-origin: top;
+  border-radius: 0 0 .24rem .24rem;
+  background: linear-gradient(#3d4639, #333e33 35%, #2f382f);
+}
+.modulo b {
+  display: grid;
+  height: 200%;
+  place-items: center;
+  font-weight: inherit;
+  letter-spacing: -.06em;
+  padding-right: .06em;
+}
+.baixo b { transform: translateY(-50%); }
+.folhas {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.folhas .cima { animation: cair calc(var(--virada) * .49) cubic-bezier(.52,.06,.83,.53) both; }
+.folhas .baixo { animation: assentar calc(var(--virada) * .51) calc(var(--virada) * .49) cubic-bezier(.17,.75,.24,1) both; }
+@keyframes cair { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
+@keyframes assentar { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+.eixo {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  height: 1.5px;
+  background: #151d18;
+  box-shadow: 0 1px 0 #ffffe514;
+}
+.eixo::before, .eixo::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  width: 3px;
+  height: 5px;
+  border-radius: 1px;
+  background: linear-gradient(#929782,#454e40 55%,#7a816d);
+}
+.eixo::before { left: 0; }
+.eixo::after { right: 0; }
+.caixa[data-parado] .agulha { transition: none; }

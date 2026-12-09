@@ -27,7 +27,7 @@ export function CenaLiza({
   let estado: LizaEstado = liza?.expressao === "timida" && !destaque ? "erro" : "atento";
   let sorrindo = false;
   let chamada = comecando ? "Depois do primeiro encontro…" : "Entre um encontro e outro…";
-  let corpo = destaque ? "Sua história também passou por aqui." : "Quero deixar um bilhete pra você.";
+  let corpo = destaque ? "Tem uma coisa que eu queria te mostrar." : "Escrevi um bilhete pra você.";
 
   if (etapa === 1 && destaque) {
     chamada = destaque.destaque;
@@ -38,8 +38,8 @@ export function CenaLiza({
     chamada = liza.chamada;
     corpo = liza.fala;
     if (sorrindo) {
-      chamada = destaque ? "E também teve conversa nossa." : "Gostei da sua companhia.";
-      corpo = `${liza.chamada} Obrigada por dividir esse pedaço da mentoria comigo.`;
+      chamada = destaque ? "E teve o nosso papo também." : "Gostei da sua companhia.";
+      corpo = `${liza.chamada} Adorei conversar com você.`;
     }
   }
   return (

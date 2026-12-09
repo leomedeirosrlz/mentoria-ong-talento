@@ -1,12 +1,13 @@
 "use client";
 
-import { motion } from "motion/react";
-import { useMemo } from "react";
+import { motion, useTransform } from "motion/react";
+import { useContext, useMemo } from "react";
 import styles from "./narrativa.module.css";
 import { LegendaMovel, LinhaRevelada, PalavraEmComum } from "./texto-em-cena";
 import { CirculoCaneta } from "./circulo-caneta";
 import type { DadosStories } from "@/lib/retrospectiva-stories";
-import { useBatida } from "./use-batida";
+import { TempoDaCena, useBatida } from "./use-batida";
+import { suave } from "@/lib/retrospectiva-shader/formacao";
 
 const DIA = 86_400_000;
 const formato = new Intl.DateTimeFormat("pt-BR", {
@@ -19,6 +20,7 @@ const formatoAno = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "UTC",
 });
 const PAUSAS = [2300, 1800, 1200] as const;
+const VIRADA_MS = 1450;
 const SEM_TURMA = [1450] as const;
 
 function diaCivil(iso?: string | null) {
@@ -28,11 +30,10 @@ function diaCivil(iso?: string | null) {
 }
 
 function Folhinha({
-  inicio, fim, virar, chegou, parado, encontro,
+  inicio, fim, chegou, parado, encontro,
 }: {
   inicio: Date | null;
   fim: Date | null;
-  virar: boolean;
   chegou: boolean;
   parado: boolean;
   encontro: DadosStories["encontros"][number];
@@ -47,17 +48,21 @@ function Folhinha({
   }, [inicio, fim, parado]);
   const formatoMes = inicio && fim && inicio.getUTCFullYear() !== fim.getUTCFullYear() ? formatoAno : formato;
   const rotulo = (dia: Date) => `${dia.getUTCDate()} de ${formatoMes.format(dia)}`;
-  const atual = virar ? fim : (dias[0] ?? fim);
+  const tempo = useContext(TempoDaCena);
+  const posicao = useTransform(() => {
+    if (parado || !tempo || dias.length < 2) return 0;
+    return suave((tempo.get() - PAUSAS[0]) / VIRADA_MS) * (dias.length - 1);
+  });
+  const y = useTransform(posicao, (i) => `${-100 * i / Math.max(1, dias.length)}%`);
+  const meses = useMemo(() => dias.map(dia => formatoMes.format(dia)), [dias, formatoMes]);
+  const mesVisivel = useTransform(posicao, (i) => meses[Math.round(i)] ?? "");
+  const atual = chegou ? fim : (dias[0] ?? fim);
   if (!dias.length) return <p className={styles.dataAusente}>{encontro.dataCurta || `Encontro nº ${encontro.numero}`}</p>;
   return (
     <div className={styles.folhinha}>
       <time className="sr-only" dateTime={atual?.toISOString().slice(0, 10)}>{atual && rotulo(atual)}</time>
-      <motion.div
-        aria-hidden="true"
-        initial={false}
-        animate={{ y: virar ? `-${100 * (dias.length - 1) / dias.length}%` : "0%" }}
-        transition={{ duration: parado ? 0 : 1.45, ease: [0.48, 0, 0.18, 1] }}
-      >
+      <div className={styles.janelaDia} aria-hidden>
+        <motion.div style={{ y }}>
         {dias.map(dia => (
           <div className={styles.folhaData} key={dia.getTime()}>
             <span className={styles.dia}>{dia.getUTCDate()}
@@ -65,10 +70,11 @@ function Folhinha({
                 duracao={parado ? 0 : 0.85} espessura={2}
                 className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />}
             </span>
-            <span className={styles.mes}>de {formatoMes.format(dia)}</span>
           </div>
         ))}
-      </motion.div>
+        </motion.div>
+      </div>
+      <span className={styles.mes} aria-hidden>de {meses[0] === meses.at(-1) ? meses[0] : <motion.span>{mesVisivel}</motion.span>}</span>
     </div>
   );
 }
@@ -87,10 +93,10 @@ export function CenaPrimeiraConversa({ dados, parado }: { dados: DadosStories; p
   const chegou = !calendario || batida > 1;
   const tema = batida === (calendario ? PAUSAS.length : SEM_TURMA.length);
   const titulo = !saiu
-    ? "Foi aqui que a turma começou."
+    ? "Sua turma começou em"
     : chegou
-      ? "A primeira conversa de vocês."
-      : "Até que vocês se encontraram.";
+      ? "A primeira conversa de vocês foi em"
+      : "E o primeiro encontro?";
   return (
     <section
       className="relative grid h-full place-items-center px-7 text-center"
@@ -107,14 +113,14 @@ export function CenaPrimeiraConversa({ dados, parado }: { dados: DadosStories; p
                   palavra="conversa"
                   parado={parado}
                 />{" "}
-                de vocês.
+                de vocês foi em
               </>
             ) : (
               titulo
             )}
           </LegendaMovel>
         </p>
-        <Folhinha inicio={inicio} fim={fim} virar={saiu} chegou={chegou} parado={parado} encontro={primeiro} />
+        <Folhinha inicio={inicio} fim={fim} chegou={chegou} parado={parado} encontro={primeiro} />
         <div className="mt-[clamp(1.6rem,5dvh,3.2rem)] min-h-[4.7rem] max-w-sm">
           {primeiro?.tema && (
             <h2

@@ -1,7 +1,7 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import styles from "./contador-flip.module.css";
 import { TempoDaCena } from "./use-batida";
 import { cn } from "@/lib/utils";
 
@@ -60,127 +60,51 @@ export function sequenciaComMarcos(total: number, marcos: readonly number[], dur
   return passos;
 }
 
-function PlacaDigito({
-  digito,
-  anterior,
-  flipKey,
-  travado,
-  duracaoFlipSeg,
-}: {
+function PlacaDigito({ digito, anterior, virada }: {
   digito: string;
   anterior: string;
-  flipKey: number;
-  travado: boolean;
-  duracaoFlipSeg: number;
+  virada: number;
 }) {
-  const mudando = digito !== anterior && flipKey > 0;
-
+  const mudando = Boolean(virada) && digito !== anterior;
   return (
-    <div
-      className="relative h-[clamp(5rem,min(31vw,17dvh),9.6rem)] w-[clamp(3.5rem,min(22vw,12dvh),6.9rem)] select-none"
-      style={{ perspective: "760px" }}
-    >
-      {/* Metade superior estática (mostra o próximo dígito atrás da aba que vai tombar) */}
-      <div className="absolute inset-x-0 top-0 h-1/2 overflow-hidden rounded-t-md border-x border-t border-white/14 bg-[#30332a]">
-        <div
-          className={cn(
-            "flex h-[200%] w-full items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums transition-colors duration-300",
-            travado ? "text-[var(--cor-placa,#ffd531)]" : "text-[var(--cor-placa,#faf7ea)]",
-          )}
-        >
-          {digito}
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-black/35 to-transparent" />
-      </div>
-
-      {/* Metade inferior estática (translateY(-50%) usa a altura do próprio elemento -> encaixe exato na dobra) */}
-      <div className="absolute inset-x-0 bottom-0 h-1/2 overflow-hidden rounded-b-md border-x border-b border-white/10 bg-[#272a24] shadow-[0_14px_30px_rgba(19,23,15,0.24)]">
-        <div
-          className={cn(
-            "flex h-[200%] w-full -translate-y-1/2 items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums transition-colors duration-300",
-            travado ? "text-[var(--cor-placa,#ffd531)]" : "text-[var(--cor-placa,#f3f4ef)]",
-          )}
-        >
-          {mudando ? anterior : digito}
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-3 bg-gradient-to-b from-black/40 to-transparent" />
-      </div>
-
-      {/* Meia placa superior tombando para trás sobre o eixo central */}
+    <div className={styles.modulo}>
+      <div className={styles.cima}><b>{digito}</b></div>
+      <div className={styles.baixo}><b>{mudando ? anterior : digito}</b></div>
       {mudando && (
-        <motion.div
-          key={`top-${flipKey}`}
-          initial={{ rotateX: 0 }}
-          animate={{ rotateX: -90 }}
-          transition={{
-            duration: duracaoFlipSeg * 0.5,
-            ease: [0.45, 0.05, 0.85, 0.45],
-          }}
-          style={{
-            transformOrigin: "50% 100%",
-            backfaceVisibility: "hidden",
-          }}
-          className="absolute inset-x-0 top-0 z-20 h-1/2 overflow-hidden rounded-t-md border-x border-t border-white/16 bg-[#373a2f]"
-        >
-          <div className="flex h-[200%] w-full items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums text-[var(--cor-placa,#f3f4ef)]">
-            {anterior}
-          </div>
-          {/* Sombra progressiva na dobra enquanto a placa tomba */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.55 }}
-            transition={{ duration: duracaoFlipSeg * 0.5 }}
-            className="pointer-events-none absolute inset-0 bg-black"
-          />
-        </motion.div>
+        <div className={styles.folhas} key={virada}>
+          <div className={styles.cima}><b>{anterior}</b></div>
+          <div className={styles.baixo}><b>{digito}</b></div>
+        </div>
       )}
+      <i className={styles.eixo} />
+    </div>
+  );
+}
 
-      {/* Meia placa inferior recebendo a queda com leve amortecimento mecânico */}
-      {mudando && (
-        <motion.div
-          key={`bot-${flipKey}`}
-          initial={{ rotateX: 90 }}
-          animate={{ rotateX: 0 }}
-          transition={{
-            duration: duracaoFlipSeg * 0.5,
-            delay: duracaoFlipSeg * 0.48,
-            ease: [0.16, 1, 0.3, 1],
-          }}
-          style={{
-            transformOrigin: "50% 0%",
-            backfaceVisibility: "hidden",
-          }}
-          className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-hidden rounded-b-md border-x border-b border-white/12 bg-[#2b2e25]"
-        >
-          <div className="flex h-[200%] w-full -translate-y-1/2 items-center justify-center font-mono text-[clamp(3.5rem,min(21vw,12dvh),6.9rem)] font-bold leading-none tabular-nums text-[var(--cor-placa,#ffd531)]">
-            {digito}
-          </div>
-          <motion.div
-            initial={{ opacity: 0.45 }}
-            animate={{ opacity: 0 }}
-            transition={{
-              duration: duracaoFlipSeg * 0.5,
-              delay: duracaoFlipSeg * 0.48,
-            }}
-            className="pointer-events-none absolute inset-0 bg-black"
-          />
-        </motion.div>
-      )}
+const GRADUACOES = Array.from({ length: 31 }, (_, i) => (
+  <path key={i} transform={`rotate(${-132 + i * 8.8} 50 50)`}
+    d={i % 5 === 0 ? "M50 11v8" : "M50 12v4"}
+    stroke={i % 5 === 0 ? "#555b46" : "#91957f"} strokeWidth={i % 5 === 0 ? 1.6 : .8} />
+));
 
-      {/* Filete da dobradiça central + brilho sutil quando a placa trava no resultado */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-1/2 z-30 h-[2px] -translate-y-1/2 bg-black/65 shadow-[0_1px_0_rgba(255,255,255,0.08)]"
-      />
-      {travado && (
-        <motion.div
-          aria-hidden="true"
-          initial={{ opacity: 0.6 }}
-          animate={{ opacity: 0 }}
-          transition={{ duration: 0.65, ease: "easeOut" }}
-          className="pointer-events-none absolute inset-0 z-30 rounded-md ring-2 ring-[#ffd531]/80"
-        />
-      )}
+function Mostrador({ fracao, minutos, marcos, total }: {
+  fracao: number; minutos: boolean; marcos?: readonly number[]; total: number;
+}) {
+  return (
+    <div className={styles.aro}>
+      <svg className={styles.mostrador} viewBox="0 0 100 100" aria-hidden>
+        <circle cx="50" cy="50" r="45" fill="none" stroke="#73785b" strokeOpacity=".4" strokeWidth=".65" />
+        {GRADUACOES}
+        {marcos?.map(marco => <circle key={marco} cx="50" cy="23" r="1.7" fill="#657d34"
+          transform={`rotate(${-132 + 264 * marco / total} 50 50)`} />)}
+        <text x="50" y="78" textAnchor="middle" fill="#575f49" fontSize="10">{minutos ? "min" : "h"}</text>
+        <g className={styles.agulha} style={{ transform: `rotate(${-132 + 264 * fracao}deg)` }}>
+          <path d="M49 13.5Q50 11 51 14l1.4 37-1 10.5h-2.8l-1-10.5Z" fill="#34452a" />
+          <path d="M50 15v40" stroke="#8e9b68" strokeWidth="1" />
+        </g>
+        <circle cx="50" cy="50" r="4.2" fill="#3e4832" />
+        <circle cx="50" cy="49.5" r="2.25" fill="#d2b46b" />
+      </svg>
     </div>
   );
 }
@@ -213,8 +137,8 @@ export function ContadorFlip({
     concluido: boolean;
     duracaoStepMs: number;
   }>({
-    atual: ativo ? 0 : valor,
-    anterior: ativo ? 0 : valor,
+    atual: ativo && !parado ? 0 : valor,
+    anterior: ativo && !parado ? 0 : valor,
     tick: 0,
     concluido: !ativo,
     duracaoStepMs: 120,
@@ -279,11 +203,6 @@ export function ContadorFlip({
 
   const strAtual = String(estado.atual).padStart(casas, "0");
   const strAnterior = String(estado.anterior).padStart(casas, "0");
-  const duracaoFlipSeg = Math.max(
-    0.09,
-    Math.min(0.36, estado.duracaoStepMs / 1000),
-  );
-
   return (
     <div
       role="img"
@@ -294,21 +213,15 @@ export function ContadorFlip({
         className,
       )}
     >
-      {/* Largura fixa reservada desde o primeiro quadro: 1 e 8 ocupam o mesmo espaço */}
-      <div
-        aria-hidden="true"
-        className="flex items-center justify-center gap-1.5"
-      >
-        {Array.from({ length: casas }, (_, i) => (
-          <PlacaDigito
-            key={i}
-            digito={strAtual[i] ?? "0"}
-            anterior={strAnterior[i] ?? "0"}
-            flipKey={strAtual[i] !== strAnterior[i] ? estado.tick : 0}
-            travado={estado.concluido}
-            duracaoFlipSeg={duracaoFlipSeg}
-          />
-        ))}
+      <div aria-hidden className={styles.caixa} data-parado={parado || undefined}
+        style={{ "--casas": casas, "--virada": `${estado.duracaoStepMs}ms` } as CSSProperties}>
+        <Mostrador fracao={valor > 0 ? estado.atual / valor : 1}
+          minutos={unidade?.startsWith("minuto") ?? false} marcos={marcos} total={valor} />
+        <div className={styles.registro}>
+          {Array.from({ length: casas }, (_, i) => (
+            <PlacaDigito key={i} digito={strAtual[i]} anterior={strAnterior[i]} virada={estado.tick} />
+          ))}
+        </div>
       </div>
 
       {/* Unidade sempre firme e parada desde o início */}

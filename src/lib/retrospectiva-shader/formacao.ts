@@ -7,10 +7,10 @@ type Entrada = { ms: number; banho: Pose; luz: Pose };
 
 export const ABERTURA = {
   foco: 1100,
-  soltar: 1550,
-  chegar: 3020,
-  revelar: 2720,
-  fim: 5100,
+  soltar: 3650,
+  chegar: 5720,
+  revelar: 5230,
+  fim: 8350,
 } as const;
 export const ENTRADAS = {
   capa: {
