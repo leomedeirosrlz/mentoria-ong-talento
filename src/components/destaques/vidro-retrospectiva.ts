@@ -31,7 +31,7 @@ void main() {
   vec3 lima = vec3(.625, .785, .257);
   vec3 ouro = vec3(1., .842, .237);
   vec3 perola = vec3(.96, .972, .765);
-  float vao = .66 + .34 * formacao + .15 * perto;
+
   vec2 miolo = vec2(.055, .065);
   float luz = exp(-dot(p-miolo, p-miolo) * 10.);
   vec3 tinta = papel + vec3(.014,.061,.038) * exp(-dot(p,p)*1.7);
@@ -40,6 +40,10 @@ void main() {
   // Lâminas transversais de uma mesma dobra. A abertura muda seu ângulo, espessura e paralaxe.
   for (int i=0; i<5; ++i) {
     float k = float(i)/4.;
+    // O primeiro quadro coincide com a impressão. A luz abre as lâminas de dentro para fora.
+    float fase = smoothstep(.16*(1.-k), .78+.22*(1.-k), formacao);
+    float pulso = sin(3.14159265*fase);
+    float vao = 1. + .36*pulso + .15*perto;
     vec2 eixo = mix(vec2(-.105,-.125), miolo, k) * vao;
     vec2 q = giro(.48 + .63*k + (vao-1.)*(.38 + .85*k)) * (p-eixo);
     float raio = .96 - .48*k;
@@ -53,7 +57,7 @@ void main() {
     float anti = 2.2/(lado*raio*esp);
     float vidro = smoothstep(-anti,anti,faixa) * (1.-smoothstep(1.-anti,1.+anti,faixa));
     float topo = clamp(faixa,0.,1.);
-    float anguloLuz = a + .4*k - .25*perto;
+    float anguloLuz = a + .4*k - .25*perto - .52*pulso;
     float frente = .5 + .5*cos(anguloLuz-1.98);
     float lamina = sin(3.14159 * topo);
     float brilho = clamp(.21 + .67*frente + .24*lamina - .14*k, 0., 1.);
@@ -76,9 +80,9 @@ void main() {
 
   // O ponto da marca fica guardado dentro da abertura.
   float ponto = length(p-miolo);
-  tinta += vec3(.33,.235,.04)*exp(-ponto*(10.5-1.5*perto));
-  float aceso = .26 + .74*smoothstep(.24,.87,formacao);
-  tinta = mix(tinta, mix(ouro, perola, .54), aceso*(1.-smoothstep(.025,.029+1./lado,ponto)));
+  float claridade = sin(3.14159265*formacao);
+  tinta += vec3(.33,.235,.04)*exp(-ponto*(10.5-1.5*perto-2.*claridade));
+  tinta = mix(tinta, mix(ouro, perola, .54), 1.-smoothstep(.025,.029+1./lado,ponto));
   float fibra = grao(floor(gl_FragCoord.xy));
   tinta += fibra * (.034 + .038 * smoothstep(.15,.66,tinta.g));
   cor = vec4(tinta,1.);
