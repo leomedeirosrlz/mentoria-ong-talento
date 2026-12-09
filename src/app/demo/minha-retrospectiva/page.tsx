@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { BannerCarousel } from "@/components/destaques/banner-carousel";
+import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
 import {
   normalizarEstadoDemo,
   obterDadosRetroDemo,
@@ -31,6 +33,7 @@ export default async function DemoMinhaRetrospectivaPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    entrada?: string | string[];
     estado?: string | string[];
     cena?: string | string[];
     liza?: string | string[];
@@ -39,6 +42,16 @@ export default async function DemoMinhaRetrospectivaPage({
   }>;
 }) {
   const sp = await searchParams;
+  if (sp.entrada === "banner") {
+    const convite = { ...CONVITE_RETROSPECTIVA, acaoPrincipal: {
+      ...CONVITE_RETROSPECTIVA.acaoPrincipal, href: "/demo/minha-retrospectiva",
+    } };
+    return (
+      <main className="mx-auto grid min-h-dvh w-full max-w-4xl content-center px-4 sm:px-8">
+        <BannerCarousel itens={[convite]} superficie="jovem" />
+      </main>
+    );
+  }
   const estado = normalizarEstadoDemo(sp.estado);
   const dados = obterDadosRetroDemo(estado, sp.seed, sp.liza);
   const forcarBackend = normalizarBackend(sp.backend, estado);

@@ -12,6 +12,7 @@ import {
 // quebraria a página (server component) se viesse como import de valor
 import type { Icon } from "@phosphor-icons/react";
 import { DemoEnterButton } from "@/components/demo-enter-button";
+import { BannerRetrospectiva } from "@/components/destaques/banner-retrospectiva";
 import { papelLabelComposto } from "@/lib/ciclo";
 import { entrarNaDemo } from "@/lib/demo/actions";
 import { getDemoData } from "@/lib/demo/data";
@@ -103,6 +104,10 @@ export default async function DemoPage() {
               />
             </form>
           ))}
+        </div>
+
+        <div id="retrospectiva" className="mt-5">
+          <BannerRetrospectiva href="/demo/minha-retrospectiva" />
         </div>
 
         <div className="mt-6 border-t border-border pt-4 text-center text-xs leading-relaxed text-muted-foreground">

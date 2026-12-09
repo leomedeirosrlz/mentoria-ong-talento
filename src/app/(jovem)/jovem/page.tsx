@@ -62,6 +62,7 @@ import {
   datasOficiaisDe,
   encCorrenteDe,
   materialLiberadoParaJovem,
+  temStoriesDaJovem,
 } from "@/lib/jornada";
 import { avatarPublicUrl } from "@/lib/avatar";
 import {
@@ -760,6 +761,7 @@ export default async function JovemHome({
 
   const resultadoDestaques = montarDestaques({
     superficie: "jovem",
+    retrospectivaLiberada: temStoriesDaJovem(jornada, duplas, encontros),
     disponibilidadePendente: gradeVazia,
     cadastroDinamico: resumoCadastroModal,
     campanha: campanhaDestaques,

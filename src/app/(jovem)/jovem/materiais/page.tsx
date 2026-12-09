@@ -29,6 +29,7 @@ import {
   datasOficiaisDe,
   encCorrenteDe,
   estacoesJornada,
+  temStoriesDaJovem,
   momentoRefazerRoda,
   parRoda,
   resumoJornada,
@@ -61,6 +62,7 @@ import {
 } from "@/lib/queries-jovem";
 import { getPdmResumo } from "@/lib/queries-pdm";
 import { dadosRetrospectivaJovem } from "@/lib/retrospectiva";
+import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
 import { RetrospectivaJornada } from "@/components/retrospectiva-jornada";
 import { getConsolidadoTerceirosJovem } from "@/lib/terceiros/queries";
 import { MateriaisLista } from "@/components/materiais-jovem-lista";
@@ -400,7 +402,8 @@ export default async function JovemMateriais({
       })
     : null;
 
-  if (retroJovem?.encontros.length && (await searchParams).retrospectiva === "stories") {
+  const temStories = temStoriesDaJovem(jornada, duplas, encontros);
+  if (retroJovem && temStories && (await searchParams).retrospectiva === "stories") {
     const [{ EdicaoPrivada }, { carregarAtividadeRetro }, { dadosStoriesDaJovem }] =
       await Promise.all([
         import("@/components/retrospectiva/edicao-privada"),
@@ -599,9 +602,9 @@ export default async function JovemMateriais({
           sem a autoavaliação dele — o bloco nem renderiza) */}
       {retroJovem && (
         <div id="retrospectiva" className="space-y-3">
-          {retroJovem.encontros.length > 0 && (
+          {temStories && (
             <Link
-              href="/jovem/materiais?retrospectiva=stories"
+              href={CONVITE_RETROSPECTIVA.acaoPrincipal.href}
               prefetch={false}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--brand-lime)] px-5 font-medium text-[var(--brand-ink)]"
             >
