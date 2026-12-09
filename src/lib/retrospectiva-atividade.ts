@@ -118,7 +118,7 @@ export function fatosDaAtividade(
         id: "roda",
         quantidade: area.formal - area.inicial,
         destaque: `De ${area.inicial} para ${area.formal}.`,
-        contexto: `Foi assim que você marcou “${area.rotulo}” entre a primeira e a segunda Roda da Vida.`,
+        contexto: `Entre a primeira e a segunda Roda, “${area.rotulo}” foi de ${area.inicial} para ${area.formal}.`,
       }
     : null;
   if (roda && ritmo.quantidade < 5) fatos.push(roda);
@@ -127,14 +127,14 @@ export function fatosDaAtividade(
       id: "semanas",
       quantidade: ritmo.quantidade,
       destaque: `${ritmo.quantidade} semanas seguidas.`,
-      contexto: `De ${data(ritmo.inicio)} a ${data(ritmo.fim)}, você passou pelo Realiza toda semana.`,
+      contexto: `De ${data(ritmo.inicio)} a ${data(ritmo.fim)}, você entrou no Realiza toda semana.`,
     });
   if (roda && ritmo.quantidade >= 5) fatos.push(roda);
   if (materiais != null && materiais >= 3)
     fatos.push({
       id: "materiais",
       quantidade: materiais,
-      destaque: `Pelo menos ${materiais} materiais.`,
+      destaque: `Você explorou ${materiais} materiais do acervo.`,
       contexto: "Você explorou esses conteúdos no acervo do Realiza.",
     });
   return fatos;
@@ -155,15 +155,15 @@ export function bilheteDaLiza(
       fala: feliz
         ? "Adorei te fazer companhia."
         : disponivel
-          ? "Gostei do nosso oi. Quando quiser, tô por aqui."
-          : "Gostei do nosso oi.",
+          ? "Gostei de conversar com você. Quando quiser, tô por aqui."
+          : "Gostei de conversar com você.",
     };
   }
   if (!disponivel) return null;
   return mensagens === 0
     ? {
         expressao: "timida",
-        chamada: "Um oi meu pra você.",
+        chamada: "Um recado pra você.",
         fala: "Quando der vontade de conversar, tô por aqui.",
       }
     : {

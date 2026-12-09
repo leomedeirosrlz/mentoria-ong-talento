@@ -157,16 +157,18 @@ export function IntroAbertura({
             <LinhaRevelada visivel={visivel} atraso={0.06} parado={imediato}>
               {comecando
                 ? (nome ? `${nome}, lembra do seu` : "Lembra do seu")
-                : (nome ? `${nome}, tenho uma` : "Tenho uma")}
+                : (nome ? `${nome}, guardei algumas` : "Guardei algumas")}
             </LinhaRevelada>
             <em>
               <LinhaRevelada visivel={visivel} atraso={0.24} parado={imediato}>
-                {comecando ? "primeiro encontro?" : "surpresa pra você."}
+                {comecando ? "primeiro encontro?" : "lembranças pra você."}
               </LinhaRevelada>
             </em>
           </h1>
           <p className={styles.acao}>
-            <ArrowUp size={17} aria-hidden /> Deslize pra cima
+            <ArrowUp size={17} aria-hidden />
+            <span className={styles.acaoDesktop}>Role pra continuar</span>
+            <span className={styles.acaoToque}>Deslize pra cima</span>
           </p>
         </div>
       </div>

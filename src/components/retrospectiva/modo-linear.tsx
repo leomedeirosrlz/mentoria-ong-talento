@@ -41,7 +41,7 @@ export function ModoLinear({
           <p className="mt-1 font-sans text-base font-semibold text-[#FAF8F0]">
             {dados.comecando
               ? "Meu primeiro encontro no Realiza"
-              : "Meu ano no Realiza"}
+              : "Minha jornada no Realiza"}
           </p>
         </div>
 

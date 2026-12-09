@@ -108,7 +108,7 @@ export function conversasDaDupla(
         id: "repertorio",
         nome: "Mil assuntos",
         frase:
-          "Deu empate entre os assuntos que mais apareceram nas conversas de vocês.",
+          "Não deu pra escolher um só: os assuntos ficaram empatados.",
       },
     };
   const categoria = CATEGORIAS.find((c) => c.id === primeiro.id)!;

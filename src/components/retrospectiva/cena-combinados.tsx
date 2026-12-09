@@ -370,7 +370,7 @@ export function CenaCombinados({ itens, parado, onContinuar }: {
           )}
           <small data-visivel={fase > 0}>
             {ultimo ? <ArrowUp aria-hidden /> : <ArrowLeft aria-hidden />}
-            {ultimo ? "Deslize para cima para continuar" : "Deslize para descolar o papel"}
+            Arraste o papel pra virar
           </small>
         </div>
       </div>
