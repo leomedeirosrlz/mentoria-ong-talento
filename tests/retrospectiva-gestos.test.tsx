@@ -15,10 +15,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function abrir(cena: string, parado = false) {
+function abrir(cena: string, parado = false, dados = obterDadosRetroDemo("completo")) {
   const m = montar(
     <StoriesPlayer
-      dados={obterDadosRetroDemo("completo")}
+      dados={dados}
       cenaInicial={cena}
       forcarBackend={parado ? "poster" : "auto"}
     />,
@@ -64,9 +64,12 @@ describe("gestos da retrospectiva", () => {
     vi.useFakeTimers();
     const alvo = abrir("primeira_conversa");
     const palco = alvo.querySelector("main")!;
+    const mes = Array.from(alvo.querySelectorAll("span")).filter(e => e.textContent === "de fevereiro");
+    expect(mes).toHaveLength(1);
     Object.defineProperty(palco, "hasPointerCapture", { value: () => false });
     act(() => vi.advanceTimersByTime(30_000));
     expect(alvo.querySelector("time")?.textContent).toBe("12 de fevereiro");
+    expect(mes[0].isConnected).toBe(true);
     for (const x of [5, 180, 350]) {
       gesto(palco, "pointerdown", x, 415);
       gesto(palco, "pointerup", x, 415);
@@ -76,6 +79,37 @@ describe("gestos da retrospectiva", () => {
     expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe(
       "primeira_conversa",
     );
+  });
+
+  it("mantém um só rótulo de mês ao atravessar o ano", () => {
+    vi.useFakeTimers();
+    const dados = obterDadosRetroDemo("completo");
+    const primeiro = { ...dados.encontros[0], dataIso: "2026-01-03" };
+    const alvo = abrir("primeira_conversa", false, {
+      ...dados, inicioTurma: "2025-12-29", encontros: [primeiro],
+    });
+    const time = alvo.querySelector("time")!;
+    const mes = time.parentElement!.lastElementChild!;
+    expect(time.textContent).toBe("29 de dezembro de 2025");
+    expect(mes.textContent).toBe("de dezembro de 2025");
+    act(() => vi.advanceTimersByTime(6000));
+    expect(time.textContent).toBe("3 de janeiro de 2026");
+    expect(mes.textContent).toBe("de janeiro de 2026");
+    expect(time.parentElement!.lastElementChild).toBe(mes);
+  });
+
+  it("permite revisitar as horas pelo mostrador e só mostra os minutos extras no total", async () => {
+    const dados = obterDadosRetroDemo("completo");
+    const alvo = abrir("encontros_horas", true, { ...dados, minutosEmDupla: 38 * 60 + 20 });
+    await act(async () => {});
+    const contador = alvo.querySelector("[data-valor]")!;
+    for (const marca of [4, 12, 24, 38]) {
+      act(() => clicar(contador.querySelector(`[aria-label="Rever o marco de ${marca} horas"]`)!));
+      expect(contador.getAttribute("data-valor")).toBe(String(marca));
+      const rotulo = contador.querySelector('[role="img"]')?.getAttribute("aria-label");
+      expect(rotulo).toBe(marca === 38 ? "38 horas e 20 minutos em dupla" : `${marca} horas em dupla`);
+    }
+    expect(alvo.querySelector("[data-edicao]")?.getAttribute("data-edicao")).toBe("encontros_horas");
   });
 
   it("folheia nos dois eixos e entrega o deslize vertical ao story ao fim da pilha", () => {

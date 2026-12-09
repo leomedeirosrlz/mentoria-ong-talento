@@ -38,9 +38,9 @@ export function CenaEncontrosHoras({
   const horas = tempo?.horas ?? 0;
   const marcos = useMemo(() => marcosDoTempo(horas), [horas]);
   const fase = useBatida(ASSENTAR, parado);
-  const [atingido, setAtingido] = useState(0);
-  const final = parado || atingido === total;
-  const marco = MARCOS.find((m) => m.horas === atingido);
+  const [contagem, setContagem] = useState({ atingido: parado ? total : 0, pronta: parado });
+  const final = contagem.atingido === total;
+  const marco = MARCOS.find((m) => m.horas === contagem.atingido);
   const cor = final ? MARCA.amarelo : (marco?.cor ?? MARCA.papel);
   const encontro = dados.encontrosRealizados === 1 ? "encontro" : "encontros";
   const numeroEncontros = (grande: boolean) => (
@@ -79,12 +79,13 @@ export function CenaEncontrosHoras({
               valor={total}
               casas={Math.max(2, String(total).length)}
               unidade={tempo.legenda}
+              medida={horas ? "hora" : "minuto"}
               ativo
               marcos={marcos}
               duracaoMs={1350}
               parado={parado}
-              onMarco={setAtingido}
-              onConcluir={() => setAtingido(total)}
+              onMarco={atingido => setContagem(antes => ({ ...antes, atingido }))}
+              onConcluir={() => setContagem({ atingido: total, pronta: true })}
             />
             <p
               aria-live="polite"
@@ -100,6 +101,11 @@ export function CenaEncontrosHoras({
                 parado={parado}
               />
             </p>
+            {marcos.length > 0 && (
+              <p className="mt-1 text-xs opacity-80" style={{ visibility: contagem.pronta ? "visible" : "hidden" }}>
+                Toque no relógio pra rever a contagem.
+              </p>
+            )}
           </div>
         )}
       </TrocaDeBatida>

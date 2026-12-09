@@ -4,6 +4,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } 
 import styles from "./contador-flip.module.css";
 import { TempoDaCena } from "./use-batida";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 interface ContadorFlipProps {
   /** Valor inteiro alvo (ex: 38) */
@@ -15,6 +16,7 @@ interface ContadorFlipProps {
   parado?: boolean;
   /** Rótulo fixo ao lado ou abaixo (ex: "horas em dupla") */
   unidade?: string;
+  medida?: "hora" | "minuto";
   /** Duração aproximada do suspense em ms (padrão ~2200ms) */
   duracaoMs?: number;
   /** Inicia a contagem ao montar ou quando ativo=true */
@@ -87,8 +89,13 @@ const GRADUACOES = Array.from({ length: 31 }, (_, i) => (
     stroke={i % 5 === 0 ? "#555b46" : "#91957f"} strokeWidth={i % 5 === 0 ? 1.6 : .8} />
 ));
 
-function Mostrador({ fracao, minutos, marcos, total }: {
-  fracao: number; minutos: boolean; marcos?: readonly number[]; total: number;
+function Mostrador({ fracao, minutos, marcos, total, proximoMarco, rever }: {
+  fracao: number;
+  minutos: boolean;
+  marcos?: readonly number[];
+  total: number;
+  proximoMarco?: number;
+  rever: (valor: number) => void;
 }) {
   return (
     <div className={styles.aro}>
@@ -105,6 +112,11 @@ function Mostrador({ fracao, minutos, marcos, total }: {
         <circle cx="50" cy="50" r="4.2" fill="#3e4832" />
         <circle cx="50" cy="49.5" r="2.25" fill="#d2b46b" />
       </svg>
+      {proximoMarco !== undefined && (
+        <Button variant={null} size={null} className={styles.rever}
+          aria-label={`Rever o marco de ${proximoMarco} ${minutos ? "minutos" : "horas"}`}
+          onClick={() => rever(proximoMarco)} />
+      )}
     </div>
   );
 }
@@ -120,6 +132,7 @@ export function ContadorFlip({
   onMarco,
   parado = false,
   unidade,
+  medida,
   duracaoMs = 2200,
   ativo = true,
   onConcluir,
@@ -140,7 +153,7 @@ export function ContadorFlip({
     atual: ativo && !parado ? 0 : valor,
     anterior: ativo && !parado ? 0 : valor,
     tick: 0,
-    concluido: !ativo,
+    concluido: !ativo || parado,
     duracaoStepMs: 120,
   });
 
@@ -203,31 +216,43 @@ export function ContadorFlip({
 
   const strAtual = String(estado.atual).padStart(casas, "0");
   const strAnterior = String(estado.anterior).padStart(casas, "0");
+  const legenda = !medida || estado.atual === valor
+    ? unidade
+    : `${medida}${estado.atual === 1 ? "" : "s"} em dupla`;
+  const proximoMarco = estado.concluido && marcos?.length
+    ? marcos.find(marco => marco > estado.atual) ?? (estado.atual === valor ? marcos[0] : valor)
+    : undefined;
+  function rever(novo: number) {
+    setEstado(antes => ({
+      ...antes, anterior: antes.atual, atual: novo, tick: parado ? 0 : antes.tick + 1, duracaoStepMs: 380,
+    }));
+    onMarcoRef.current?.(novo);
+  }
   return (
     <div
-      role="img"
+      role="group"
       data-valor={estado.atual}
-      aria-label={`${valor} ${unidade ?? ""}`.trim()}
+      aria-label="Contador do tempo em dupla"
       className={cn(
         "flex flex-col items-center",
         className,
       )}
     >
-      <div aria-hidden className={styles.caixa} data-parado={parado || undefined}
+      <div className={styles.caixa} data-parado={parado || undefined}
         style={{ "--casas": casas, "--virada": `${estado.duracaoStepMs}ms` } as CSSProperties}>
         <Mostrador fracao={valor > 0 ? estado.atual / valor : 1}
-          minutos={unidade?.startsWith("minuto") ?? false} marcos={marcos} total={valor} />
-        <div className={styles.registro}>
+          minutos={medida === "minuto"} marcos={marcos} total={valor} proximoMarco={proximoMarco} rever={rever} />
+        <div className={styles.registro} role="img"
+          aria-label={`${estado.concluido ? estado.atual : valor} ${(estado.concluido ? legenda : unidade) ?? ""}`.trim()}>
           {Array.from({ length: casas }, (_, i) => (
             <PlacaDigito key={i} digito={strAtual[i]} anterior={strAnterior[i]} virada={estado.tick} />
           ))}
         </div>
       </div>
 
-      {/* Unidade sempre firme e parada desde o início */}
-      {unidade && (
-        <p className="mt-4 font-sans text-xl font-medium tracking-tight text-current sm:text-2xl">
-          {unidade}
+      {legenda && (
+        <p aria-hidden className="mt-4 font-sans text-xl font-medium tracking-tight text-current sm:text-2xl">
+          {legenda}
         </p>
       )}
     </div>
