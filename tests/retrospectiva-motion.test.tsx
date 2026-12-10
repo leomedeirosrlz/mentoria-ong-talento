@@ -72,13 +72,14 @@ function moverPonteiro(alvo: Element, tipo: "pointermove" | "pointerout", x: num
 }
 
 describe("motion e estabilidade da retrospectiva", () => {
-  it("mantém o tempo da abertura em até 2,5 s e ancora a Liza no pouso ao voltar", () => {
+  it("forma a logo com ritmo mais lento na abertura e ancora a Liza no pouso ao voltar", () => {
     vi.useFakeTimers();
-    expect(ABERTURA.fim).toBeLessThanOrEqual(2500);
-    expect(ABERTURA.revelar).toBeLessThanOrEqual(2500);
+    expect(ABERTURA.foco).toBeGreaterThanOrEqual(1200);
+    expect(ABERTURA.fim).toBeLessThanOrEqual(4500);
+    expect(ABERTURA.revelar).toBeLessThanOrEqual(ABERTURA.fim);
 
     const alvo = abrir("abertura");
-    act(() => vi.advanceTimersByTime(3000));
+    act(() => vi.advanceTimersByTime(4400));
     expect(alvo.querySelector("[data-fase]")?.getAttribute("data-fase")).toBe("convite");
 
     act(() => {

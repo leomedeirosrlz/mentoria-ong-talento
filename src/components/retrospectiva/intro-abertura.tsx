@@ -81,16 +81,17 @@ export function IntroAbertura({
   );
   const marca = useTransform(
     t,
-    [0, 320, ABERTURA.soltar + 40, ABERTURA.soltar + 620],
-    [0.05, 1, 1, 0],
-  );
-  const foco = useTransform(t, [0, ABERTURA.foco], ["blur(5px)", "blur(0px)"]);
-  const ponto = useTransform(
-    t,
-    [0, 280, ABERTURA.soltar + 50, ABERTURA.soltar + 360],
+    [0, 1050, ABERTURA.soltar + 60, ABERTURA.soltar + 780],
     [0, 1, 1, 0],
   );
-  const corpo = useTransform(t, [ABERTURA.soltar, ABERTURA.soltar + 180], [0, 1]);
+  const escalaMarca = useTransform(t, [0, ABERTURA.foco], [0.94, 1]);
+  const foco = useTransform(t, [0, ABERTURA.foco], ["blur(7px)", "blur(0px)"]);
+  const ponto = useTransform(
+    t,
+    [0, 900, ABERTURA.soltar + 60, ABERTURA.soltar + 440],
+    [0, 1, 1, 0],
+  );
+  const corpo = useTransform(t, [ABERTURA.soltar, ABERTURA.soltar + 260], [0, 1]);
   // A luz sai do centro do ponto e alcança as duas lentes da capa.
   const raio = useTransform(t, [ABERTURA.soltar - 120, ABERTURA.chegar + 200], [0.11, 4.1]);
   const halo = useTransform(
@@ -111,7 +112,7 @@ export function IntroAbertura({
       {!imediato && (
         <div className={styles.centroMarca}>
           {!visivel && (
-            <motion.div className={styles.impressao} style={{ opacity: marca, filter: foco }}>
+            <motion.div className={styles.impressao} style={{ opacity: marca, filter: foco, scale: escalaMarca }}>
               <span className={styles.marca} role="img" aria-label="Realiza.vc" />
               <span className={styles.legendaMarca}>Sua retrospectiva de mentoria</span>
             </motion.div>

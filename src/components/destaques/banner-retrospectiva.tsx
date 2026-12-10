@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ArrowUpRight } from "@phosphor-icons/react";
 import { LizaBlob } from "@/components/liza/liza-blob";
+import { useTransicaoRetrospectiva } from "@/components/retrospectiva/transicao-retrospectiva";
 import { useMovimentoReduzido } from "@/components/retrospectiva/use-movimento-reduzido";
 import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
 import { prepararPrisma } from "./prisma-retrospectiva";
@@ -191,8 +192,10 @@ export function BannerRetrospectiva({
 }) {
   const cta = CONVITE_RETROSPECTIVA.acaoPrincipal.rotulo;
   const { vidro, borda } = useArtesDoBanner(ativo);
+  const transicao = useTransicaoRetrospectiva();
+  const cardRef = useRef<HTMLElement>(null);
   return (
-    <article data-destaque-card="retrospectiva" data-destaque-ativo={ativo} className={styles.capa}>
+    <article ref={cardRef} data-destaque-card="retrospectiva" data-destaque-ativo={ativo} className={styles.capa}>
       <span className={styles.borda} ref={borda} aria-hidden />
       <div className={styles.papel}>
         <div className={styles.vidro} ref={vidro} aria-hidden />
@@ -201,15 +204,22 @@ export function BannerRetrospectiva({
             <span aria-hidden><LizaBlob estatico estado="aberto" tamanho={22} seguirCursor={false} /></span>
             Da Liza
           </p>
-          <h3 className={styles.titulo}>Guardei <span>uma coisa</span> <em>pra você.</em></h3>
-          <span aria-hidden className={styles.cta}>{cta}<ArrowUpRight size={17} weight="bold" /></span>
+          <h3 className={styles.titulo}>Tenho <span>uma coisa</span> <em>pra você</em></h3>
+          <span aria-hidden className={styles.cta}>{cta}<ArrowUpRight size={16} weight="bold" /></span>
         </div>
         <Link href={href} prefetch={false} className={styles.alvo}
           aria-label={ativo ? cta : `Ver destaque: ${CONVITE_RETROSPECTIVA.titulo}`}
           onClick={evento => {
-            if (ativo || !onFocar || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey) return;
-            evento.preventDefault();
-            onFocar();
+            if (evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey || evento.button !== 0) return;
+            if (!ativo && onFocar) {
+              evento.preventDefault();
+              onFocar();
+              return;
+            }
+            if (transicao && cardRef.current) {
+              evento.preventDefault();
+              transicao.abrirRetrospectiva({ elemento: cardRef.current, href });
+            }
           }} />
       </div>
     </article>

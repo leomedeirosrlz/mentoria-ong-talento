@@ -6,11 +6,11 @@ type Pose = readonly [x: number, y: number, graus: number, escala: number];
 type Entrada = { ms: number; banho: Pose; luz: Pose };
 
 export const ABERTURA = {
-  foco: 480,
-  soltar: 1100,
-  revelar: 2050,
-  chegar: 2250,
-  fim: 2500,
+  foco: 1350,
+  soltar: 2350,
+  revelar: 3450,
+  chegar: 3700,
+  fim: 4050,
 } as const;
 export const ENTRADAS = {
   capa: {

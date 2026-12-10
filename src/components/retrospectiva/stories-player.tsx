@@ -47,6 +47,7 @@ import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retr
 import { IntroAbertura, type FaseAbertura } from "./intro-abertura";
 import { ModoLinear } from "./modo-linear";
 import { RetroShaderCanvas } from "./shader-canvas";
+import { useTransicaoRetrospectiva } from "./transicao-retrospectiva";
 import { TempoDaCena } from "./use-batida";
 import { ritmoDaCena, useReproduzirCena } from "./relogio-da-edicao";
 import styles from "./edicao.module.css";
@@ -128,6 +129,11 @@ export function StoriesPlayer({
   cenaInicial?: string;
 }) {
   const router = useRouter();
+  const transicao = useTransicaoRetrospectiva();
+  const sinalizarPalcoPronto = transicao?.sinalizarPalcoPronto;
+  const fechandoTransicao = transicao?.fase === "fechando";
+  const expandindoTransicao = transicao?.fase === "expandindo";
+  const destinoSaida = transicao?.origem || sairPara;
   const palco = useRef<HTMLElement>(null);
   const shader = useRef<InstanciaRetroShader | null>(null);
   const medidaPalco = useRef({ left: 0, top: 0, width: 0, height: 0 });
@@ -145,7 +151,10 @@ export function StoriesPlayer({
   const arraste = useMotionValue(0);
   const [segurando, setSegurando] = useState(false);
   const [pausaManual, setPausaManual] = useState(false);
-  const fundoAtivo = !leitura && !segurando && !pausaManual;
+  const fundoAtivo = !leitura && !segurando && !pausaManual && !expandindoTransicao;
+  useEffect(() => {
+    sinalizarPalcoPronto?.();
+  }, [sinalizarPalcoPronto]);
   const definirShader = useCallback((instancia: InstanciaRetroShader | null) => {
     shader.current = instancia;
   }, []);
@@ -219,7 +228,11 @@ export function StoriesPlayer({
     rolagem.current = { ultima: performance.now(), total: 38, consumida: true };
     avancar();
   }, [avancar]);
-  useReproduzirCena(relogio.tempo, duracao, parado || leitura || segurando || pausaManual);
+  useReproduzirCena(
+    relogio.tempo,
+    duracao,
+    parado || leitura || segurando || pausaManual || expandindoTransicao,
+  );
   useEffect(() => {
     const soltarPausa = () => {
       window.clearTimeout(esperaPressao.current);
@@ -272,7 +285,8 @@ export function StoriesPlayer({
       if (e.key === "Escape") {
         e.preventDefault();
         if (leitura) trocarLeitura(false);
-        else router.push(sairPara);
+        else if (transicao) transicao.fecharRetrospectiva(sairPara);
+        else router.push(destinoSaida);
         return;
       }
       if (leitura) return;
@@ -298,7 +312,7 @@ export function StoriesPlayer({
     }
     window.addEventListener("keydown", teclar);
     return () => window.removeEventListener("keydown", teclar);
-  }, [ir, leitura, router, sairPara, temDialogo]);
+  }, [destinoSaida, ir, leitura, router, sairPara, temDialogo, transicao]);
 
   const rolar = (e: WheelEvent<HTMLElement>) => {
     if (
@@ -420,9 +434,15 @@ export function StoriesPlayer({
       tabIndex={-1}
       aria-label="Minha retrospectiva"
       data-pausado={segurando || pausaManual || leitura || undefined}
-      initial={false}
-      animate={{ backgroundColor: paleta.papel }}
-      transition={{ duration: parado ? 0 : 0.46, ease: CURVA }}
+      initial={{ opacity: parado ? 1 : 0, backgroundColor: paleta.papel }}
+      animate={{
+        opacity: fechandoTransicao ? 0 : expandindoTransicao ? 0 : 1,
+        backgroundColor: paleta.papel,
+      }}
+      transition={{
+        opacity: { duration: parado ? 0 : fechandoTransicao ? 0.22 : 0.48, ease: CURVA },
+        backgroundColor: { duration: parado ? 0 : 0.46, ease: CURVA },
+      }}
       className={`${styles.palco} ${leitura ? styles.leitura : ""} outline-none`}
       style={
         {
@@ -501,9 +521,14 @@ export function StoriesPlayer({
                 <BookOpen size={18} />
               </Button>
               <Link
-                href={sairPara}
+                href={destinoSaida}
                 className={styles.utilitario}
                 aria-label="Fechar"
+                onClick={(e) => {
+                  if (!transicao || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  transicao.fecharRetrospectiva(sairPara);
+                }}
               >
                 <X size={18} />
               </Link>
