@@ -71,7 +71,7 @@ export type DestaqueRetrospectiva = {
 export const CONVITE_RETROSPECTIVA: DestaqueRetrospectiva = {
   id: "retrospectiva",
   kind: "retrospectiva",
-  titulo: "Sua retrospectiva da mentoria",
+  titulo: "Tenho uma coisa pra você",
   acaoPrincipal: { href: "/jovem/materiais?retrospectiva=stories", rotulo: "Abrir minha retrospectiva" },
 };
 

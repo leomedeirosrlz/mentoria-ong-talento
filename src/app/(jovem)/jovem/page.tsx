@@ -921,8 +921,27 @@ export default async function JovemHome({
         </p>
       </header>
 
-      {/* o próximo encontro é o motivo de abrir o app: vem logo depois da
-          saudação, com uma única ação conforme o estado */}
+      {/* banners sempre no topo da página, acima do card amarelo principal de encontros */}
+      {resultadoDestaques.itens.length > 0 &&
+        (dadosCadastroJovem && resumoCadastroModal ? (
+          <HomeDestaquesCadastro
+            itens={resultadoDestaques.itens}
+            superficie="jovem"
+            cadastroDinamico={resumoCadastroModal}
+            dadosCadastroDinamico={dadosCadastroJovem}
+            campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
+            perfilHref="/jovem/perfil"
+            campanha={campanhaHome}
+          />
+        ) : (
+          <BannerCarousel
+            itens={resultadoDestaques.itens}
+            superficie="jovem"
+            campanha={campanhaHome ?? undefined}
+          />
+        ))}
+
+      {/* card principal amarelo de encontros: fica logo abaixo dos banners */}
       <ProximoEncontro
         proximo={proximo}
         adiantado={
@@ -969,25 +988,6 @@ export default async function JovemHome({
           ) : undefined
         }
       />
-
-      {resultadoDestaques.itens.length > 0 &&
-        (dadosCadastroJovem && resumoCadastroModal ? (
-          <HomeDestaquesCadastro
-            itens={resultadoDestaques.itens}
-            superficie="jovem"
-            cadastroDinamico={resumoCadastroModal}
-            dadosCadastroDinamico={dadosCadastroJovem}
-            campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
-            perfilHref="/jovem/perfil"
-            campanha={campanhaHome}
-          />
-        ) : (
-          <BannerCarousel
-            itens={resultadoDestaques.itens}
-            superficie="jovem"
-            campanha={campanhaHome ?? undefined}
-          />
-        ))}
 
       <JovemParaFazer
         pendencias={pendenciasHome}

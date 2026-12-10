@@ -88,6 +88,10 @@ export default async function DemoPage() {
           apresentação de primeiro acesso, como um usuário real.
         </p>
 
+        <div id="retrospectiva" className="mt-5">
+          <BannerRetrospectiva href="/demo/minha-retrospectiva" />
+        </div>
+
         {/* min-[360px] em vez de sm: a 390px já cabem 2 colunas (~173px/card)
             e os 4 cards sobem inteiros pra cima do fold a 844px */}
         <div className="mt-5 grid gap-3 min-[360px]:grid-cols-2">
@@ -104,10 +108,6 @@ export default async function DemoPage() {
               />
             </form>
           ))}
-        </div>
-
-        <div id="retrospectiva" className="mt-5">
-          <BannerRetrospectiva href="/demo/minha-retrospectiva" />
         </div>
 
         <div className="mt-6 border-t border-border pt-4 text-center text-xs leading-relaxed text-muted-foreground">

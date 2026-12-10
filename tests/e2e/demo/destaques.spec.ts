@@ -153,8 +153,8 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
 
     await expect(regiao.locator("ul > li h3")).toHaveText([
       "Urgente: Registro do encontro fecha na sexta",
-      "Guardei uma coisa pra você.",
-      "Deixa em dia",
+      "Tenho uma coisa pra você",
+      "Falta pouco pro kit completo",
       "Cadastro: Assine o termo de adesão",
     ]);
     // dedupe sem exact: o h3 agora inclui o prefixo sr-only, e o match
@@ -308,7 +308,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
 
     const regiao = page.getByRole("region", { name: "Destaques e avisos" });
     await expect(regiao.locator("ul > li h3")).toHaveText([
-      "Guardei uma coisa pra você.", "Cadastro: Assine o termo de adesão",
+      "Tenho uma coisa pra você", "Cadastro: Assine o termo de adesão",
     ]);
     expect(await colisoesDoFab(page)).toEqual([]);
 
@@ -389,7 +389,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(pedidoVivo).toBeVisible();
     await expect(ajuda).toBeVisible();
 
-    // Ordem canônica: ProximoEncontro -> destaques -> JovemParaFazer -> PedirAjudaLinha
+    // Ordem canônica: destaques no topo -> ProximoEncontro (card amarelo) -> JovemParaFazer -> PedirAjudaLinha
     await expect.poll(() => page.evaluate(() => {
       const p = document.querySelector('section[aria-labelledby="proximo-titulo"]');
       const d = document.querySelector(
@@ -404,8 +404,8 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
       if (!p || !d || !f || !a) return false;
       const pos = (el: Element) => el.getBoundingClientRect().top;
       return (
-        pos(p) < pos(d) &&
-        pos(d) < pos(f) &&
+        pos(d) < pos(p) &&
+        pos(p) < pos(f) &&
         pos(f) < pos(a) &&
         !d.contains(a)
       );

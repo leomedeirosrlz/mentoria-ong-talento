@@ -64,7 +64,7 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
     desmontarAtual = m.desmontar;
     await act(async () => { await vi.dynamicImportSettled(); });
     const card = m.alvo.querySelector('[data-destaque-card="retrospectiva"]');
-    expect(card?.querySelector("h3")?.textContent).toBe("Guardei uma coisa pra você.");
+    expect(card?.querySelector("h3")?.textContent).toBe("Tenho uma coisa pra você");
     expect(card?.querySelector('a[aria-label="Abrir minha retrospectiva"]')?.getAttribute("href")).toBe("/jovem/materiais?retrospectiva=stories");
     expect(card?.querySelector("canvas")).toBeNull();
   });

@@ -44,7 +44,7 @@
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: clamp(224px, 33cqw, 274px);
+  min-height: clamp(224px, 31cqw, 260px);
   height: 100%;
   overflow: hidden;
   border-radius: calc(1rem - var(--espessura-borda));
@@ -79,7 +79,7 @@
 .vidro canvas[data-pintado] { opacity: 1; }
 .conteudo {
   position: relative;
-  padding: clamp(18px, 3.4cqw, 38px) clamp(18px, 5.2cqw, 54px);
+  padding: clamp(20px, 3.2cqw, 34px) clamp(20px, 4.4cqw, 44px);
   pointer-events: none;
 }
 .remetente { display: flex; align-items: center; gap: .52rem; color: #e1e7d4; font-size: .82rem; }
@@ -96,14 +96,16 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  gap: .66em;
-  padding: 0 1.18rem;
+  gap: .5rem;
+  padding: 0 1.125rem;
   border-radius: 100px;
   background: #f6f6e8;
-  color: #202b24;
-  font-size: clamp(.78rem, 1.8cqw, .9rem);
-  font-weight: 500;
+  color: #1e2923;
+  font-size: clamp(.78rem, 1.8cqw, .875rem);
+  font-weight: 600;
+  transition: background-color .15s ease;
 }
+.capa:hover .cta { background: #ffffff; }
 .cta svg { transition: transform .32s cubic-bezier(.2,.75,.22,1); }
 .capa .alvo {
   position: absolute;

@@ -362,18 +362,23 @@ export function TrilhaMarcosMiniCampanha({
               )}
             </div>
 
-            <p
-              className={cn(
-                "truncate text-[11px] leading-tight",
-                marco.estado === "desbloqueado"
-                  ? "font-medium text-[var(--ok)]"
-                  : bloqueado
-                    ? "text-white/70"
-                    : "font-medium text-white/85"
-              )}
-            >
-              {marco.titulo} · {marco.rotuloEstado}
-            </p>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-semibold leading-tight text-white">
+                {marco.titulo}
+              </p>
+              <p
+                className={cn(
+                  "text-[11px] leading-tight",
+                  marco.estado === "desbloqueado"
+                    ? "font-medium text-[#c8e878]"
+                    : bloqueado
+                      ? "text-white/70"
+                      : "font-medium text-white/85"
+                )}
+              >
+                {marco.rotuloEstado}
+              </p>
+            </div>
           </div>
         );
       })}
