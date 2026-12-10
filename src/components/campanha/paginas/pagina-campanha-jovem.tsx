@@ -31,13 +31,14 @@ import {
   formatarIntervaloJanela,
 } from "../shared/formatadores";
 import { TrilhaMarcosCampanha } from "../shared/trilha-marcos-campanha";
-import { VitrineKit3D } from "../shared/vitrine-kit-3d";
+import { VitrineKit3D, type VitrineKit3DProps } from "../shared/vitrine-kit-3d";
 import type {
   ItemChecklistCampanhaVM,
   PaginaCampanhaJovemVM,
 } from "../shared/tipos";
 
 export type PaginaCampanhaJovemProps = {
+  demo?: VitrineKit3DProps["demo"];
   dados: PaginaCampanhaJovemVM;
   visual3dPadrao?: ReactNode;
   visual3dCompleto?: ReactNode;
@@ -297,6 +298,7 @@ function ItensChecklistJovem({
 
 /** Página dedicada da campanha para o jovem mentorado (T043). */
 export function PaginaCampanhaJovem({
+  demo,
   dados,
   visual3dPadrao,
   visual3dCompleto,
@@ -554,6 +556,7 @@ export function PaginaCampanhaJovem({
               <div className="min-w-0 lg:col-span-7">
                 {slotVisual ?? (
                   <VitrineKit3D
+                    demo={demo}
                     kit={kitSelecionado}
                     titulo={
                       kitSelecionado === "padrao"

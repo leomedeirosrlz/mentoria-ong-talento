@@ -83,6 +83,25 @@ afterEach(() => {
 });
 
 describe("VitrineKit3D — identidade de cenaMount em T2 vs remount de kit/T1", () => {
+  it("a prévia abre um item em 3D com pouca memória e economia de dados, mas respeita Ver foto", async () => {
+    Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+    const connection = Object.getOwnPropertyDescriptor(navigator, "connection");
+    Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } });
+    try {
+      const m = montar(<VitrineKit3D kit="completo" demo="previa" />);
+      desmontarAtual = m.desmontar;
+      await assentar();
+      expect(mocks.mountKitViewer).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        nivelInicial: "T1", previaPublica: true, cena: expect.objectContaining({ modelo: "caderneta" }),
+      }));
+      act(() => clicar(botao(m.alvo, "Ver foto")));
+      await assentar();
+      expect(m.alvo.querySelector("canvas")).toBeNull();
+    } finally {
+      if (connection) Object.defineProperty(navigator, "connection", connection);
+      else Reflect.deleteProperty(navigator, "connection");
+    }
+  });
   it("trocar foco em T2 apenas move a câmera sem remontar canvas nem chamar dispose", async () => {
     const m = montar(<VitrineKit3D kit="padrao" />);
     desmontarAtual = m.desmontar;

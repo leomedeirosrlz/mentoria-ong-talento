@@ -594,6 +594,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
 
           <div className="mx-auto max-w-4xl">
             <PaginaCampanhaAdulto
+              demo="previa"
               dados={DADOS_PAGINA_ADULTO_PREVIEW}
               hrefVoltar="#cards-adulto"
               enderecoStatus="confirmado"
@@ -664,6 +665,7 @@ export function VitrineCampanha031({ temaInicial }: { temaInicial: Tema }) {
 
           <div className="mx-auto max-w-4xl">
             <PaginaCampanhaJovem
+              demo="previa"
               key={trilhaJovem}
               dados={dadosPaginaJovem}
               hrefVoltar="#cards-jovem"
