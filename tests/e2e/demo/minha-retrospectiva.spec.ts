@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { expect, test } from "../helpers";
+import { entrarNaDemo, expect, test } from "../helpers";
 
 const paginaRetro = (params: string) => `/demo/minha-retrospectiva?${params}`;
 
@@ -10,6 +10,33 @@ const cenarios = [
 ] as const;
 
 test.describe("demo — minha retrospectiva", () => {
+  for (const papel of ["mentorado", "mentor_dpp", "mentor_especialista"] as const) {
+    test(`home de ${papel} convida para a edição demo`, async ({ page }) => {
+      await entrarNaDemo(page, papel);
+      await page.goto(papel === "mentorado" ? "/jovem" : "/");
+      const convite = page.locator('[data-destaque-card="retrospectiva"]');
+      await expect(convite).toBeVisible();
+      await expect(convite.getByRole("link")).toHaveAttribute("href", "/demo/minha-retrospectiva");
+    });
+  }
+  test("setas do desktop voltam ao primeiro banner e permitem avançar novamente", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrarNaDemo(page, "mentor_especialista");
+    await page.goto("/");
+    const regiao = page.getByRole("region", { name: "Destaques e avisos" });
+    const trilho = regiao.locator("[data-trilho-destaques]");
+    const avancar = regiao.getByRole("button", { name: "Próximo destaque" });
+    const voltar = regiao.getByRole("button", { name: "Destaque anterior" });
+    for (let i = 0; i < 2; i++) {
+      await avancar.click();
+      await expect.poll(() => trilho.evaluate(el => el.scrollLeft)).toBeGreaterThan(20);
+      await voltar.click();
+      await expect.poll(() => trilho.evaluate(el => el.scrollLeft)).toBeLessThanOrEqual(1);
+      await expect(voltar).toBeDisabled();
+      await expect(avancar).toBeEnabled();
+    }
+  });
+
   for (const [estado, trecho] of cenarios) {
     test(`estado=${estado} abre a edição esperada`, async ({ page }) => {
       await page.goto(paginaRetro(`estado=${estado}&backend=poster`));
@@ -61,5 +88,18 @@ test.describe("demo — minha retrospectiva", () => {
     expect(png.subarray(1, 4).toString()).toBe("PNG");
     expect(png.readUInt32BE(16)).toBe(1080);
     expect(png.readUInt32BE(20)).toBe(1920);
+    // Na exportação 2x o canto mantém os pixels opacos do prisma original.
+    const cantos = await page.evaluate(async (base64) => {
+      async function amostra(src: string) {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        return [...ctx.getImageData(45, 28, 1, 1).data];
+      }
+      return Promise.all([amostra(`data:image/png;base64,${base64}`), amostra("/banners/retrospectiva-prisma.webp")]);
+    }, png.toString("base64"));
+    expect(cantos[0]).toEqual(cantos[1]);
   });
 });

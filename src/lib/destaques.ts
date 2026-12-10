@@ -127,6 +127,7 @@ export type MontarDestaquesInput = {
   avisos?: AvisoDestaqueInput[];
   campanha?: CampanhaDestaqueInput | null;
   retrospectivaLiberada?: boolean;
+  retrospectivaDemo?: boolean;
   maxCards?: number;
 };
 
@@ -596,7 +597,12 @@ export function montarDestaques(
     }
   }
 
-  if (input.superficie === "jovem" && input.retrospectivaLiberada) {
+  if (input.retrospectivaDemo && input.superficie !== "coordenacao") {
+    candidatos.push({
+      ...CONVITE_RETROSPECTIVA,
+      acaoPrincipal: { ...CONVITE_RETROSPECTIVA.acaoPrincipal, href: "/demo/minha-retrospectiva" },
+    });
+  } else if (input.superficie === "jovem" && input.retrospectivaLiberada) {
     candidatos.push(CONVITE_RETROSPECTIVA);
   }
 

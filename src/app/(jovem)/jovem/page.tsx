@@ -773,6 +773,7 @@ export default async function JovemHome({
   const resultadoDestaques = montarDestaques({
     superficie: "jovem",
     retrospectivaLiberada: temStoriesDaJovem(jornada, duplas, encontros),
+    retrospectivaDemo: papelDemo === "mentorado",
     disponibilidadePendente: gradeVazia,
     cadastroDinamico: resumoCadastroModal,
     campanha: campanhaDestaques,

@@ -169,6 +169,27 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
     expect(ativos).toHaveBeenLastCalledWith(0);
   });
 
+  it("voltar antes do primeiro frame substitui a rolagem pendente para o segundo destaque", () => {
+    const { itens } = montarDestaques({ superficie: "equipe", avisos: AVISOS_FIXTURE });
+    const m = montar(<BannerCarousel itens={itens} />);
+    desmontarAtual = m.desmontar;
+    const trilho = m.alvo.querySelector<HTMLElement>("[data-trilho-destaques]")!;
+    const rolar = vi.fn();
+    trilho.scrollTo = rolar;
+    trilho.scrollBy = vi.fn();
+    const slides = trilho.querySelectorAll("li");
+    Object.defineProperty(slides[1], "offsetLeft", { value: 400 });
+    const avancar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Próximo destaque"]')!;
+    const voltar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Destaque anterior"]')!;
+    for (let i = 0; i < 2; i++) {
+      act(() => avancar.click());
+      expect(voltar.disabled).toBe(false);
+      act(() => voltar.click());
+      expect(rolar).toHaveBeenLastCalledWith({ left: 0 });
+      expect(avancar.disabled).toBe(false);
+    }
+  });
+
   it("mantém o cartaz escolhido ao redimensionar a galeria no meio de uma troca", () => {
     const observadores: Observador[] = [];
     class Observador {

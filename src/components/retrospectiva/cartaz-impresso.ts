@@ -128,6 +128,30 @@ function linhas(ctx: CanvasRenderingContext2D, frase: string, max: number) {
   return lista;
 }
 
+let prisma: HTMLImageElement | undefined;
+export function prismaDoCartaz() {
+  if (!prisma) {
+    prisma = new Image();
+    prisma.src = "/banners/retrospectiva-prisma.webp";
+  }
+  return prisma;
+}
+
+// Mesmo recorte do border-image do banner: cantos de 60px, impressos a 30px.
+function imprimirPrisma(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+  const sx = [0, 60, img.naturalWidth - 60, img.naturalWidth];
+  const sy = [0, 60, img.naturalHeight - 60, img.naturalHeight];
+  const dx = [0, 30, w - 30, w];
+  const dy = [0, 30, h - 30, h];
+  for (let y = 0; y < 3; y++) {
+    for (let x = 0; x < 3; x++) {
+      if (x === 1 && y === 1) continue;
+      ctx.drawImage(img, sx[x], sy[y], sx[x+1]-sx[x], sy[y+1]-sy[y],
+        dx[x], dy[y], dx[x+1]-dx[x], dy[y+1]-dy[y]);
+    }
+  }
+}
+
 /** O canvas selecionado é tanto a prova na tela quanto a fonte do PNG. */
 export function imprimirCartaz(
   canvas: HTMLCanvasElement,
@@ -404,5 +428,8 @@ export function imprimirCartaz(
   ctx.textAlign = "right";
   pequena(dados.turma.split("·")[0].trim(), w - x, h * 0.963, 145);
   ctx.textAlign = "left";
+  const moldura = prismaDoCartaz();
+  if (!moldura.complete || !moldura.naturalWidth) return false;
+  imprimirPrisma(ctx, moldura, w, h);
   return true;
 }

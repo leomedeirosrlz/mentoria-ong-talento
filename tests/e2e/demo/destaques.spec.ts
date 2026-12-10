@@ -116,12 +116,16 @@ async function auditarOverflowCartoes(page: Page) {
       const corpo = card.querySelector("[data-destaque-corpo]");
       const rodape = card.querySelector(".mt-auto");
       const h3Box = h3?.getBoundingClientRect();
+      // O halo do prisma ultrapassa o papel por desenho; o conteúdo não pode ultrapassá-lo.
+      const conteudo = card.dataset.destaqueCard === "retrospectiva" ? h3?.parentElement : null;
+      const area = card.getBoundingClientRect();
+      const miolo = conteudo?.getBoundingClientRect();
       const corpoBox = corpo?.getBoundingClientRect();
       const rodapeBox = rodape?.getBoundingClientRect();
       return {
         id: card.dataset.destaqueCard,
-        verticalCardOverflow: card.scrollHeight > card.clientHeight + 1,
-        horizontalCardOverflow: card.scrollWidth > card.clientWidth + 1,
+        verticalCardOverflow: miolo ? miolo.bottom > area.bottom + 1 || miolo.top < area.top - 1 : card.scrollHeight > card.clientHeight + 1,
+        horizontalCardOverflow: miolo ? miolo.right > area.right + 1 || miolo.left < area.left - 1 : card.scrollWidth > card.clientWidth + 1,
         tituloOverflow: h3 ? h3.scrollWidth > h3.clientWidth + 1 : false,
         colisaoCorpoRodape:
           Boolean(corpoBox && rodapeBox && corpoBox.bottom > rodapeBox.top + 1),
@@ -147,16 +151,9 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(regiao).toBeVisible();
     await expect(regiao).toHaveAttribute("aria-roledescription", "carrossel");
 
-    // Ordem estável: urgente -> campanha -> termo (sem TermoBanner solto
-    // duplicado). O slot da campanha entra na demo da home do mentor DPP
-    // desde a fatia demo-banners — o card contribui um h3 "Deixa em dia".
-    const titulos = await regiao
-      .locator("ul > li h3")
-      .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
-    // o eyebrow virou prefixo sr-only dentro do h3 (05f83198) — o
-    // textContent completo carrega "Urgente: "/"Cadastro: "
-    expect(titulos).toEqual([
+    await expect(regiao.locator("ul > li h3")).toHaveText([
       "Urgente: Registro do encontro fecha na sexta",
+      "Guardei uma coisa pra você.",
       "Deixa em dia",
       "Cadastro: Assine o termo de adesão",
     ]);
@@ -232,11 +229,11 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     );
     await scrollport.focus();
     await page.keyboard.press("ArrowRight");
-    await expect(live).toContainText("Mostrando destaque 2 de 3", {
+    await expect(live).toContainText("Mostrando destaque 2 de 4", {
       timeout: 2000,
     });
     await page.keyboard.press("Home");
-    await expect(live).toContainText("Mostrando destaque 1 de 3", {
+    await expect(live).toContainText("Mostrando destaque 1 de 4", {
       timeout: 2000,
     });
 
@@ -302,34 +299,21 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
   });
 
 
-  test("especialista demo (1 card operacional): faixa compacta sem controles de carrossel", async ({
+  test("especialista demo: convite e termo no mesmo carrossel", async ({
     page,
   }) => {
     await entrarNaDemo(page, "mentor_especialista");
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto("/");
 
-    await expect(
-      page.getByRole("region", { name: "Destaques e avisos" })
-    ).toHaveCount(0);
-    const faixa = page.locator('[data-destaque-modo="faixa"]');
-    await expect(faixa).toBeVisible();
-    await expect(faixa).toContainText("Assine o termo de adesão");
-    const box = await faixa.boundingBox();
-    expect(box?.height ?? 999).toBeLessThanOrEqual(96);
-    const abaixoDaFaixaTop = await page.evaluate(() => {
-      const faixaEl = document.querySelector('[data-destaque-modo="faixa"]');
-      const secao = faixaEl?.closest("section");
-      const proximo = secao?.nextElementSibling as HTMLElement | null;
-      return proximo ? proximo.getBoundingClientRect().top : null;
-    });
-    if (abaixoDaFaixaTop !== null) {
-      expect(abaixoDaFaixaTop).toBeLessThan(667);
-    }
+    const regiao = page.getByRole("region", { name: "Destaques e avisos" });
+    await expect(regiao.locator("ul > li h3")).toHaveText([
+      "Guardei uma coisa pra você.", "Cadastro: Assine o termo de adesão",
+    ]);
     expect(await colisoesDoFab(page)).toEqual([]);
 
     await page.screenshot({
-      path: salvarEvidencia("especialista-faixa-375-light.png"),
+      path: salvarEvidencia("especialista-destaques-375-light.png"),
       fullPage: false,
     });
   });

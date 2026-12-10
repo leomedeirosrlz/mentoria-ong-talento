@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
 import {
   imprimirCartaz,
+  prismaDoCartaz,
   modelosDaEdicao,
   tintaDoCartaz,
   trocarTinta,
@@ -130,10 +131,13 @@ function Prova({
       ref.current.dataset.pronto = String(ok);
     };
     desenhar();
+    const prisma = prismaDoCartaz();
+    if (!prisma.complete) prisma.addEventListener("load", desenhar);
     if (document.fonts?.status === "loading")
       void document.fonts.ready.then(desenhar);
     return () => {
       presente = false;
+      prisma.removeEventListener("load", desenhar);
       transicao?.cancel();
       if (folha) folha.width = folha.height = 1;
     };
@@ -207,6 +211,8 @@ export function CenaCardFinal({
 
   const salvar = async (compartilhar: boolean) => {
     try {
+      const moldura = prismaDoCartaz();
+      if (!moldura.complete) await moldura.decode();
       const canvas = raiz.current?.querySelector<HTMLCanvasElement>(
         `canvas[data-arte="${modelo.id}"][data-pronto="true"]`,
       );

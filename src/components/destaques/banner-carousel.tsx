@@ -112,6 +112,13 @@ type DesenharSlide<T> = (
   selecionar: () => void
 ) => ReactNode;
 
+function destinoDoBanner(trilho: HTMLElement, primeiro: HTMLElement, slide: HTMLElement) {
+  if (slide === primeiro) return 0;
+  const css = getComputedStyle(trilho);
+  return slide.offsetLeft - primeiro.offsetLeft + (parseFloat(css.paddingLeft) || 0)
+    - (parseFloat(css.scrollPaddingLeft) || 0);
+}
+
 function ConteudoDoSlide<T>({
   item,
   ativo,
@@ -237,31 +244,28 @@ export function CarrosselDeSlides<T extends { id: string }>({
 
   useEffect(() => {
     const root = scrollRef.current;
-    if (cartazes || !root || typeof IntersectionObserver === "undefined")
-      return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        let melhorIdx = -1;
-        let melhorRatio = 0;
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            const idxAttr = (entry.target as HTMLElement).dataset.slideIndex;
-            const idx = idxAttr ? Number(idxAttr) : -1;
-            if (idx >= 0 && entry.intersectionRatio >= melhorRatio) {
-              melhorRatio = entry.intersectionRatio;
-              melhorIdx = idx;
-            }
-          }
-        }
-        if (melhorIdx >= 0) setActiveIndex(melhorIdx);
-      },
-      { root, threshold: [0.6, 0.85] }
-    );
-
-    for (const el of slideRefs.current) {
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
+    if (cartazes || !root) return;
+    // O índice de um gesto nativo vem da posição final, nunca de um slide
+    // que só cruzou o viewport enquanto uma rolagem era substituída.
+    const aoAssentar = () => {
+      const primeiro = slideRefs.current[0];
+      if (!primeiro) return;
+      const max = root.scrollWidth - root.clientWidth;
+      const distancia = (slide: HTMLElement) =>
+        Math.abs(root.scrollLeft - Math.min(max, destinoDoBanner(root, primeiro, slide)));
+      let indice = escolhido.current;
+      const atual = slideRefs.current[indice];
+      let menor = atual ? distancia(atual) : Infinity;
+      slideRefs.current.forEach((slide, i) => {
+        if (!slide) return;
+        const d = distancia(slide);
+        if (d + 1 < menor) { menor = d; indice = i; }
+      });
+      escolhido.current = indice;
+      setActiveIndex(indice);
+    };
+    root.addEventListener("scrollend", aoAssentar);
+    return () => root.removeEventListener("scrollend", aoAssentar);
   }, [slides.length, cartazes]);
 
   // Fallback aprovado do FR-027 — modo "só nudge" 1x por sessão (sem autoplay)
@@ -334,28 +338,9 @@ export function CarrosselDeSlides<T extends { id: string }>({
           left: slideEl.offsetLeft - slideRefs.current[0].offsetLeft,
           behavior: prefersReducedMotion ? "instant" : "smooth",
         });
-      } else if (
-        scrollEl &&
-        slideEl &&
-        typeof scrollEl.scrollBy === "function"
-      ) {
-        // Movimento programático sem behavior:"smooth" no JS para que o guard
-        // global de prefers-reduced-motion em globals.css siga valendo.
-        if (idx === 0) {
-          if (scrollEl.scrollLeft !== 0) {
-            scrollEl.scrollBy({ left: -scrollEl.scrollLeft });
-          }
-        } else {
-          const padLeft =
-            parseFloat(getComputedStyle(scrollEl).scrollPaddingLeft) || 0;
-          const delta =
-            slideEl.getBoundingClientRect().left -
-            scrollEl.getBoundingClientRect().left -
-            padLeft;
-          if (Math.abs(delta) > 1) {
-            scrollEl.scrollBy({ left: delta });
-          }
-        }
+      } else if (scrollEl && slideEl && slideRefs.current[0]) {
+        // Mesmo na posição atual, scrollTo cancela o destino anterior.
+        scrollEl.scrollTo?.({ left: destinoDoBanner(scrollEl, slideRefs.current[0], slideEl) });
       }
 
       setActiveIndex(idx);
