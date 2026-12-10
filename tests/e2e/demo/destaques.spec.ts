@@ -390,7 +390,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(ajuda).toBeVisible();
 
     // Ordem canônica: ProximoEncontro -> destaques -> JovemParaFazer -> PedirAjudaLinha
-    const ordemOk = await page.evaluate(() => {
+    await expect.poll(() => page.evaluate(() => {
       const p = document.querySelector('section[aria-labelledby="proximo-titulo"]');
       const d = document.querySelector(
         'section[aria-label="Destaque"], section[aria-label="Destaques e avisos"]'
@@ -409,8 +409,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
         pos(f) < pos(a) &&
         !d.contains(a)
       );
-    });
-    expect(ordemOk).toBe(true);
+    })).toBe(true);
 
     // Dedupe: documento promovido aos destaques NÃO aparece dentro de JovemParaFazer
     await expect(destaque.locator('a[href^="/assinar/"]')).toHaveCount(1);
