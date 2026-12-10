@@ -173,6 +173,12 @@ export function imprimirCartaz(
   canvas.width = Math.round(w * escala);
   canvas.height = Math.round(h * escala);
   ctx.scale(canvas.width / w, canvas.height / h);
+  // Como na capa do banner, o papel termina 12px antes do limite do halo.
+  // O contorno arredondado pertence ao papel, não recorta a luz externa.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(12, 12, w - 24, h - 24, 16);
+  ctx.clip();
   fundo(ctx, h, id, cores);
   const fontes = getComputedStyle(document.documentElement);
   const sans = fontes.fontFamily || "system-ui, sans-serif";
@@ -428,6 +434,7 @@ export function imprimirCartaz(
   ctx.textAlign = "right";
   pequena(dados.turma.split("·")[0].trim(), w - x, h * 0.963, 145);
   ctx.textAlign = "left";
+  ctx.restore();
   const moldura = prismaDoCartaz();
   if (!moldura.complete || !moldura.naturalWidth) return false;
   imprimirPrisma(ctx, moldura, w, h);

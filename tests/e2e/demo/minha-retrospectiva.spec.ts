@@ -37,6 +37,39 @@ test.describe("demo — minha retrospectiva", () => {
     }
   });
 
+  test("arrastar durante a troca não prende as setas do banner", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrarNaDemo(page, "mentor_dpp");
+    await page.goto("/");
+    const regiao = page.getByRole("region", { name: "Destaques e avisos" });
+    const trilho = regiao.locator("[data-trilho-destaques]");
+    const avancar = regiao.getByRole("button", { name: "Próximo destaque" });
+    const voltar = regiao.getByRole("button", { name: "Destaque anterior" });
+    await avancar.click();
+    await expect.poll(() => trilho.evaluate(el => el.scrollLeft)).toBeGreaterThan(5);
+    const caixa = (await trilho.boundingBox())!;
+    const x = caixa.x + caixa.width * 0.15, y = caixa.y + caixa.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + caixa.width * 0.8, y, { steps: 6 });
+    await page.mouse.up();
+    // O snap pode terminar em qualquer um dos dois. A seta deve refletir
+    // o slide realmente visível, não o último destino programado.
+    await expect.poll(() => regiao.evaluate(el => {
+      const lista = el.querySelector<HTMLElement>("[data-trilho-destaques]")!;
+      const segundo = lista.querySelectorAll("li")[1];
+      const id = lista.scrollLeft > segundo.offsetWidth / 2 ? 1 : 0;
+      return el.querySelectorAll('[aria-label^="Ir para destaque"]')[id]?.getAttribute("aria-current");
+    })).toBe("true");
+    if (await voltar.isEnabled()) await voltar.click();
+    else {
+      await avancar.click();
+      await voltar.click();
+    }
+    await expect.poll(() => trilho.evaluate(el => el.scrollLeft)).toBeLessThanOrEqual(1);
+    await expect(avancar).toBeEnabled();
+  });
+
   for (const [estado, trecho] of cenarios) {
     test(`estado=${estado} abre a edição esperada`, async ({ page }) => {
       await page.goto(paginaRetro(`estado=${estado}&backend=poster`));
@@ -96,7 +129,7 @@ test.describe("demo — minha retrospectiva", () => {
         await img.decode();
         const ctx = document.createElement("canvas").getContext("2d")!;
         ctx.drawImage(img, 0, 0);
-        return [...ctx.getImageData(45, 28, 1, 1).data];
+        return [...ctx.getImageData(45, 28, 1, 1).data, ctx.getImageData(0, 0, 1, 1).data[3]];
       }
       return Promise.all([amostra(`data:image/png;base64,${base64}`), amostra("/banners/retrospectiva-prisma.webp")]);
     }, png.toString("base64"));
