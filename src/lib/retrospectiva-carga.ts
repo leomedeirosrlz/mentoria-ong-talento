@@ -7,6 +7,7 @@ import {
   getDupla,
   getEspecialistaEventos,
   getMe,
+  getMinhasDuplas,
 } from "./queries";
 import { getAvaliacaoMediaDpp, getJovemAvaliacoes } from "./queries-avaliacao";
 import { getEncerramentoDaDupla } from "./queries-encerramento";
@@ -16,8 +17,11 @@ import {
   getJovemEncontros,
   getJovemJornada,
   getJovemTrilhaEsp,
+  type JovemEncontro,
 } from "./queries-jovem";
+import type { JovemAvaliacao } from "./queries-avaliacao";
 import { getPdmDaDupla, getPdmResumo } from "./queries-pdm";
+import type { JovemJornadaDados } from "./jornada";
 import {
   dadosRetrospectiva,
   dadosRetrospectivaJovem,
@@ -27,22 +31,33 @@ import {
 } from "./retrospectiva";
 import {
   comporEdicaoRetrospectiva,
+  podarDadosDoRecorteMentor,
   type EdicaoRetrospectiva,
+  type OrigemJornadaEdicao,
 } from "./retrospectiva-edicao";
 import {
   momentosRetrospectiva,
   type PapelRetro,
   type RetroMomento,
 } from "./retrospectiva-momentos";
-import type { Trilha } from "./types";
+import type {
+  CicloEvento,
+  Dupla,
+  DuplaStatus,
+  JovemDupla,
+  JovemEncaminhamento,
+  Trilha,
+} from "./types";
 
-// REALIZA-379 / F5 — as duas cargas da experiência (página e card exportável
-// leem daqui, então a imagem nunca diverge da tela). Mesmas fontes e
-// mesmos recortes da 359: a jovem pelo payload da RPC dela e views da
-// trilha especialista; a ficha pelo select escopado por RLS. Null = sem
-// acesso ou sem encontros realizados (fase "zerada").
+// REALIZA-379 / F5 — as cargas da experiência leem daqui para que página e
+// arte nunca divirjam. Na fatia pessoa-agregada a chave é `leitorId`
+// (`profiles.id` de quem lê): a dupla vira capítulo com `origem` estável.
+// A jovem usa só projeções já liberadas pra ela; o mentor agrega as próprias
+// duplas com nome da jovem podado e sem notas internas. Null = sem acesso ou
+// sem encontros realizados (fase "zerada").
 
 export type RetroJornadaCarga = {
+  origem: OrigemJornadaEdicao;
   duplaId: string;
   trilha: Trilha;
   fase: FaseRetrospectiva;
@@ -51,7 +66,7 @@ export type RetroJornadaCarga = {
 };
 
 export type RetroCarga = {
-  duplaId: string;
+  leitorId: string;
   papel: PapelRetro;
   fase: FaseRetrospectiva;
   multiJornada: boolean;
@@ -60,9 +75,180 @@ export type RetroCarga = {
   edicao: EdicaoRetrospectiva;
 };
 
-/** O recorte da jovem — compõe DPP (`jovem_jornada`) e trilhas
- *  especialista (`jovem_duplas` + `encontros` + `jovem_trilha_esp`, sem
- *  PDM nem Roda da Vida), respeitando corte de significância e fase. */
+type JovemDuplaValida = JovemDupla & {
+  id: string;
+  status: DuplaStatus;
+};
+
+function trilhaDaDuplaJovem(dupla: JovemDupla): Trilha {
+  return dupla.trilha === "especialista" ? "especialista" : "dpp";
+}
+
+function origemDaDuplaJovem(dupla: JovemDuplaValida): OrigemJornadaEdicao {
+  return {
+    duplaId: dupla.id,
+    trilha: trilhaDaDuplaJovem(dupla),
+    status: dupla.status,
+    iniciadaEm: dupla.iniciada_em ?? null,
+    encerradaEm: dupla.encerrada_em ?? null,
+  };
+}
+
+function origemDaDupla(dupla: Dupla): OrigemJornadaEdicao {
+  return {
+    duplaId: dupla.id,
+    trilha: dupla.trilha,
+    status: dupla.status,
+    iniciadaEm: dupla.iniciada_em ?? null,
+    encerradaEm: dupla.encerrada_em ?? null,
+  };
+}
+
+function porInicio<T extends { iniciada_em?: string | null }>(a: T, b: T) {
+  const ai = a.iniciada_em ?? "9999-12-31";
+  const bi = b.iniciada_em ?? "9999-12-31";
+  return ai.localeCompare(bi);
+}
+
+function jornadasDaEdicao(edicao: EdicaoRetrospectiva): RetroJornadaCarga[] {
+  return edicao.jornadas.map((jornada) => ({
+    origem: jornada.origem,
+    duplaId: jornada.duplaId,
+    trilha: jornada.trilha,
+    fase: jornada.fase,
+    dados: jornada.dados,
+    momentos: jornada.momentos,
+  }));
+}
+
+function cargaDaEdicao(
+  edicao: EdicaoRetrospectiva,
+  papel: PapelRetro,
+): RetroCarga | null {
+  if (edicao.fase === "zerada" || edicao.jornadas.length === 0) return null;
+  const jornadas = jornadasDaEdicao(edicao);
+  return {
+    leitorId: edicao.leitorId,
+    papel,
+    fase: edicao.fase,
+    multiJornada: edicao.multiJornada,
+    momentos: edicao.stories.map((story) => story.momento),
+    jornadas,
+    edicao,
+  };
+}
+
+async function capituloDppJovem(input: {
+  dupla: JovemDuplaValida;
+  jornada: JovemJornadaDados | null;
+  eventos: CicloEvento[];
+  encontros: JovemEncontro[];
+  avaliacoes: JovemAvaliacao[];
+  encaminhamentos: JovemEncaminhamento[];
+  mentoradoNome: string;
+}): Promise<RetroJornadaCarga | null> {
+  const {
+    dupla,
+    jornada,
+    eventos,
+    encontros,
+    avaliacoes,
+    encaminhamentos,
+    mentoradoNome,
+  } = input;
+  const ehDuplaDaRpc = jornada?.dupla_id === dupla.id;
+  const cronogramaOficial = eventosDoCronograma(
+    eventos,
+    dupla.cronograma_id ?? null,
+  ).map((evento) => ({
+    titulo: evento.titulo,
+    numero: evento.numero,
+    data: evento.data,
+    tipo: evento.tipo,
+    fase: evento.fase,
+    instrumentos: evento.instrumentos ?? [],
+  }));
+  const cronograma =
+    ehDuplaDaRpc && jornada?.cronograma?.length
+      ? jornada.cronograma
+      : cronogramaOficial;
+
+  const [pdm, pdmResumo, instrumentosDiretos] = await Promise.all([
+    getPdmDaDupla(dupla.id).catch(() => null),
+    getPdmResumo(dupla.id).catch(() => null),
+    ehDuplaDaRpc
+      ? Promise.resolve(null)
+      : getInstrumentosDaDupla(dupla.id).catch(() => []),
+  ]);
+  const instrumentos = ehDuplaDaRpc
+    ? (jornada?.instrumentos ?? []).map((instrumento) => ({
+        sistema: instrumento.sistema,
+        campos: (instrumento.campos as FormularioCampo[] | null) ?? [],
+        entregas: instrumento.entregas,
+      }))
+    : (instrumentosDiretos ?? []);
+
+  const encontrosDaDupla = encontros.filter((e) => e.dupla_id === dupla.id);
+  const avaliacoesDaDupla = avaliacoes.filter((a) => a.dupla_id === dupla.id);
+  const desbloqueada = ehDuplaDaRpc
+    ? Boolean(jornada?.retrospectiva?.desbloqueada)
+    : retrospectivaDesbloqueada({
+        trilha: "dpp",
+        status: dupla.status,
+        iniciada_em: dupla.iniciada_em ?? null,
+        encerrada_em: dupla.encerrada_em ?? null,
+        encontros: encontrosDaDupla,
+      });
+
+  const dados = dadosRetrospectivaJovem({
+    inicioTurma: ehDuplaDaRpc
+      ? jornada?.retrospectiva?.inicio_turma
+      : undefined,
+    dupla: {
+      trilha: "dpp",
+      status: dupla.status,
+      iniciada_em: dupla.iniciada_em ?? null,
+      encerrada_em: dupla.encerrada_em ?? null,
+      mentorNome: dupla.mentor_nome_social ?? dupla.mentor_nome ?? "Seu mentor",
+    },
+    mentoradoNome,
+    cronograma,
+    encontros: encontrosDaDupla,
+    // A RPC `jovem_jornada` projeta os temas só da dupla escolhida. Nas DPP
+    // anteriores o tema fica null nesta fatia: `registros` não é legível pela
+    // jovem e a regra do repo reserva qualquer SQL novo ao lead/orquestrador.
+    temas: ehDuplaDaRpc ? (jornada?.retrospectiva?.encontros ?? []) : [],
+    avaliacoes: avaliacoesDaDupla.flatMap((a) =>
+      a.encontro?.numero != null
+        ? [{ numero: a.encontro.numero, estrelas: a.estrelas, temas: a.temas }]
+        : [],
+    ),
+    combinados: encaminhamentos.filter((c) => c.dupla_id === dupla.id),
+    instrumentos,
+    pdm: pdmResumo,
+    desbloqueada,
+  });
+
+  if (dados.fase === "zerada") return null;
+  const origem = origemDaDuplaJovem(dupla);
+  return {
+    origem,
+    duplaId: dupla.id,
+    trilha: "dpp",
+    fase: dados.fase,
+    dados,
+    momentos: momentosRetrospectiva(dados, {
+      papel: "jovem",
+      avaliacoes: avaliacoesDaDupla,
+      visao: pdm?.visao ?? null,
+    }),
+  };
+}
+
+/** O recorte da jovem — compõe TODAS as duplas DPP visíveis em
+ *  `jovem_duplas` (rematch anterior + corrente) e as trilhas especialista.
+ *  A RPC `jovem_jornada` continua sendo fonte rica só da DPP corrente; as
+ *  demais usam calendário oficial + as próprias views/RPCs já escopadas. */
 export async function carregarRetroJovem(): Promise<RetroCarga | null> {
   const [
     me,
@@ -72,6 +258,7 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
     duplas,
     encaminhamentos,
     trilhaEsp,
+    eventos,
   ] = await Promise.all([
     getMe(),
     getJovemJornada().catch(() => null),
@@ -80,68 +267,34 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
     getJovemDuplas(),
     getJovemEncaminhamentos(),
     getJovemTrilhaEsp(),
+    getCicloEventos().catch(() => []),
   ]);
   if (!me) return null;
 
   const mentoradoNome = me.nome_social || me.nome;
-  const candidatas: RetroJornadaCarga[] = [];
+  const duplasValidas = duplas.filter(
+    (d): d is JovemDuplaValida => d.id != null && d.status != null,
+  );
+  const duplasDpp = duplasValidas
+    .filter((d) => trilhaDaDuplaJovem(d) === "dpp")
+    .sort(porInicio);
+  const duplasEsp = duplasValidas
+    .filter((d) => trilhaDaDuplaJovem(d) === "especialista")
+    .sort(porInicio);
 
-  const duplaDpp = jornada
-    ? duplas.find((d) => d.id === jornada.dupla_id)
-    : undefined;
-  if (jornada && duplaDpp && duplaDpp.status) {
-    // o resumo deriva do mesmo doc (cache()); o doc inteiro só pela visão
-    const [pdm, pdmResumo] = await Promise.all([
-      getPdmDaDupla(jornada.dupla_id).catch(() => null),
-      getPdmResumo(jornada.dupla_id).catch(() => null),
-    ]);
-    const avaliacoesDpp = avaliacoes.filter(
-      (a) => a.dupla_id === jornada.dupla_id
-    );
-    const dadosDpp = dadosRetrospectivaJovem({
-      dupla: {
-        trilha: (duplaDpp.trilha ?? "dpp") as Trilha,
-        status: duplaDpp.status,
-        iniciada_em: duplaDpp.iniciada_em,
-        encerrada_em: duplaDpp.encerrada_em,
-        mentorNome:
-          duplaDpp.mentor_nome_social ?? duplaDpp.mentor_nome ?? "Seu mentor",
-      },
-      mentoradoNome,
-      cronograma: jornada.cronograma,
-      encontros: encontros.filter((e) => e.dupla_id === jornada.dupla_id),
-      temas: jornada.retrospectiva?.encontros ?? [],
-      avaliacoes: avaliacoesDpp.flatMap((a) =>
-        a.encontro?.numero != null
-          ? [{ numero: a.encontro.numero, estrelas: a.estrelas, temas: a.temas }]
-          : []
-      ),
-      combinados: encaminhamentos.filter(
-        (c) => c.dupla_id === jornada.dupla_id
-      ),
-      instrumentos: (jornada.instrumentos ?? []).map((i) => ({
-        sistema: i.sistema,
-        campos: (i.campos as FormularioCampo[] | null) ?? [],
-        entregas: i.entregas,
-      })),
-      pdm: pdmResumo,
-      desbloqueada: Boolean(jornada.retrospectiva?.desbloqueada),
-    });
-
-    if (dadosDpp.fase !== "zerada") {
-      candidatas.push({
-        duplaId: jornada.dupla_id,
-        trilha: dadosDpp.resumo.trilha,
-        fase: dadosDpp.fase,
-        dados: dadosDpp,
-        momentos: momentosRetrospectiva(dadosDpp, {
-          papel: "jovem",
-          avaliacoes: avaliacoesDpp,
-          visao: pdm?.visao ?? null,
-        }),
-      });
-    }
-  }
+  const capitulosDpp = await Promise.all(
+    duplasDpp.map((dupla) =>
+      capituloDppJovem({
+        dupla,
+        jornada,
+        eventos,
+        encontros,
+        avaliacoes,
+        encaminhamentos,
+        mentoradoNome,
+      }),
+    ),
+  );
 
   const cronogramaEsp = trilhaEsp.map((p) => ({
     numero: p.numero,
@@ -155,66 +308,62 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
     tema: p.titulo,
   }));
 
-  const duplasEsp = duplas
-    .filter(
-      (
-        d
-      ): d is typeof d & {
-        id: string;
-        status: NonNullable<typeof d.status>;
-      } =>
-        d.id != null &&
-        d.status != null &&
-        d.trilha === "especialista" &&
-        d.id !== jornada?.dupla_id
-    )
-    .sort((a, b) => (a.iniciada_em ?? "").localeCompare(b.iniciada_em ?? ""));
-
-  for (const duplaEsp of duplasEsp) {
-    const encontrosEsp = encontros.filter((e) => e.dupla_id === duplaEsp.id);
-    const avaliacoesEsp = avaliacoes.filter((a) => a.dupla_id === duplaEsp.id);
-    const combinadosEsp = encaminhamentos.filter(
-      (c) => c.dupla_id === duplaEsp.id
-    );
-    const desbloqueadaEsp = retrospectivaDesbloqueada({
-      trilha: "especialista",
-      status: duplaEsp.status,
-      iniciada_em: duplaEsp.iniciada_em,
-      encerrada_em: duplaEsp.encerrada_em,
-      encontros: encontrosEsp,
-    });
-
-    const dadosEsp = dadosRetrospectivaJovem({
-      dupla: {
+  const capitulosEsp = await Promise.all(
+    duplasEsp.map(async (duplaEsp) => {
+      const encontrosEsp = encontros.filter((e) => e.dupla_id === duplaEsp.id);
+      const avaliacoesEsp = avaliacoes.filter(
+        (a) => a.dupla_id === duplaEsp.id,
+      );
+      const combinadosEsp = encaminhamentos.filter(
+        (c) => c.dupla_id === duplaEsp.id,
+      );
+      const desbloqueadaEsp = retrospectivaDesbloqueada({
         trilha: "especialista",
         status: duplaEsp.status,
-        iniciada_em: duplaEsp.iniciada_em,
-        encerrada_em: duplaEsp.encerrada_em,
-        mentorNome:
-          duplaEsp.mentor_nome_social ??
-          duplaEsp.mentor_nome ??
-          "Seu especialista",
-      },
-      mentoradoNome,
-      cronograma: cronogramaEsp,
-      encontros: encontrosEsp,
-      temas: temasEsp,
-      avaliacoes: avaliacoesEsp.flatMap((a) =>
-        a.encontro?.numero != null
-          ? [{ numero: a.encontro.numero, estrelas: a.estrelas, temas: a.temas }]
-          : []
-      ),
-      combinados: combinadosEsp,
-      // trilha especialista omite PDM e Roda da Vida
-      instrumentos: [],
-      pdm: null,
-      desbloqueada: desbloqueadaEsp,
-    });
+        iniciada_em: duplaEsp.iniciada_em ?? null,
+        encerrada_em: duplaEsp.encerrada_em ?? null,
+        encontros: encontrosEsp,
+      });
 
-    if (dadosEsp.fase !== "zerada") {
-      candidatas.push({
+      const dadosEsp = dadosRetrospectivaJovem({
+        dupla: {
+          trilha: "especialista",
+          status: duplaEsp.status,
+          iniciada_em: duplaEsp.iniciada_em ?? null,
+          encerrada_em: duplaEsp.encerrada_em ?? null,
+          mentorNome:
+            duplaEsp.mentor_nome_social ??
+            duplaEsp.mentor_nome ??
+            "Seu especialista",
+        },
+        mentoradoNome,
+        cronograma: cronogramaEsp,
+        encontros: encontrosEsp,
+        temas: temasEsp,
+        avaliacoes: avaliacoesEsp.flatMap((a) =>
+          a.encontro?.numero != null
+            ? [
+                {
+                  numero: a.encontro.numero,
+                  estrelas: a.estrelas,
+                  temas: a.temas,
+                },
+              ]
+            : [],
+        ),
+        combinados: combinadosEsp,
+        // trilha especialista omite PDM e Roda da Vida
+        instrumentos: [],
+        pdm: null,
+        desbloqueada: desbloqueadaEsp,
+      });
+
+      if (dadosEsp.fase === "zerada") return null;
+      const origem = origemDaDuplaJovem(duplaEsp);
+      return {
+        origem,
         duplaId: duplaEsp.id,
-        trilha: "especialista",
+        trilha: "especialista" as const,
         fase: dadosEsp.fase,
         dados: dadosEsp,
         momentos: momentosRetrospectiva(dadosEsp, {
@@ -222,36 +371,122 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
           avaliacoes: avaliacoesEsp,
           visao: null,
         }),
-      });
-    }
+      };
+    }),
+  );
+
+  const candidatas = [...capitulosDpp, ...capitulosEsp].filter(
+    (capitulo): capitulo is RetroJornadaCarga => capitulo != null,
+  );
+  const edicao = comporEdicaoRetrospectiva(candidatas, {
+    leitorId: me.id,
+    papel: "jovem",
+  });
+  return cargaDaEdicao(edicao, "jovem");
+}
+
+async function capituloMentor(input: {
+  dupla: Dupla;
+  eventos: CicloEvento[];
+  especialistaEventos: Awaited<ReturnType<typeof getEspecialistaEventos>>;
+}): Promise<RetroJornadaCarga | null> {
+  const { dupla, eventos, especialistaEventos } = input;
+  const ehEsp = dupla.trilha === "especialista";
+  const [encerramento, instrumentos, mediaJovem, pdmResumo] = await Promise.all(
+    [
+      getEncerramentoDaDupla(dupla.id),
+      getInstrumentosDaDupla(dupla.id),
+      !ehEsp ? getAvaliacaoMediaDpp(dupla.id) : Promise.resolve(null),
+      !ehEsp ? getPdmResumo(dupla.id).catch(() => null) : Promise.resolve(null),
+    ],
+  );
+
+  const eventosDaDupla = eventosDoCronograma(eventos, dupla.cronograma_id);
+  const passos = passosDaTrilha(
+    dupla.trilha,
+    eventosDaDupla,
+    especialistaEventos,
+  );
+  const avaliacaoJovem =
+    mediaJovem && mediaJovem.n > 0
+      ? {
+          n: mediaJovem.liberado
+            ? (mediaJovem.base ?? mediaJovem.n)
+            : mediaJovem.n,
+          media: mediaJovem.liberado ? (mediaJovem.media ?? null) : null,
+          trajetoria: null,
+          temasTop: [],
+        }
+      : null;
+
+  const dadosBrutos = dadosRetrospectiva({
+    dupla,
+    passos,
+    eventos: eventosDaDupla,
+    fim: encerramento?.created_at ?? dupla.encerrada_em ?? null,
+    pdm: pdmResumo,
+    instrumentos: ehEsp
+      ? instrumentos.filter((i) => i.sistema !== "roda_vida")
+      : instrumentos,
+    avaliacaoJovem,
+    // a edição agregada do mentor é sobre a prática dele: reflexões,
+    // observações, dificuldades e pedidos de apoio do registro ficam fora
+    comNotasInternas: false,
+  });
+  if (dadosBrutos.fase === "zerada" || dadosBrutos.resumo.realizados === 0) {
+    return null;
   }
 
-  const edicao = comporEdicaoRetrospectiva(candidatas);
-  if (edicao.fase === "zerada" || edicao.jornadas.length === 0) return null;
-
-  const jornadas: RetroJornadaCarga[] = edicao.jornadas.map((j) => ({
-    duplaId: j.duplaId,
-    trilha: j.trilha,
-    fase: j.fase,
-    dados: j.dados,
-    momentos: j.momentos,
-  }));
-
+  const dados = podarDadosDoRecorteMentor(dadosBrutos);
+  const origem = origemDaDupla(dupla);
   return {
-    duplaId: jornadas[0].duplaId,
-    papel: "jovem",
-    fase: edicao.fase,
-    multiJornada: edicao.multiJornada,
-    momentos: edicao.stories.map((s) => s.momento),
-    jornadas,
-    edicao,
+    origem,
+    duplaId: dupla.id,
+    trilha: dupla.trilha,
+    fase: dados.fase,
+    dados,
+    momentos: momentosRetrospectiva(dados, {
+      papel: "mentor",
+      avaliacoes: [],
+    }),
   };
 }
 
-/** O recorte da ficha — mentor da dupla ou staff que o RLS deixa ler a
- *  dupla. O mentor DPP recebe só a média quantizada (0071), nunca a série. */
+/** O recorte agregado do mentor — todas as duplas em que ele é o mentor,
+ *  cada uma como capítulo estável. Duplas que ele só supervisiona não entram:
+ *  a retrospectiva é da prática dele como mentor, não do escopo de staff. */
+export async function carregarRetroMentor(): Promise<RetroCarga | null> {
+  const [me, duplas, eventos, especialistaEventos] = await Promise.all([
+    getMe(),
+    getMinhasDuplas(),
+    getCicloEventos().catch(() => []),
+    getEspecialistaEventos().catch(() => []),
+  ]);
+  if (!me) return null;
+
+  const proprias = duplas
+    .filter((dupla) => dupla.mentor?.id === me.id)
+    .sort(porInicio);
+  const capitulos = await Promise.all(
+    proprias.map((dupla) =>
+      capituloMentor({ dupla, eventos, especialistaEventos }),
+    ),
+  );
+  const candidatas = capitulos.filter(
+    (capitulo): capitulo is RetroJornadaCarga => capitulo != null,
+  );
+  const edicao = comporEdicaoRetrospectiva(candidatas, {
+    leitorId: me.id,
+    papel: "mentor",
+  });
+  return cargaDaEdicao(edicao, "mentor");
+}
+
+/** Recorte legado da ficha — mentor da dupla ou staff que o RLS deixa ler
+ *  aquela dupla. Permanece por capítulo único para a ficha antiga; a edição
+ *  agregada por pessoa usa `carregarRetroJovem` ou `carregarRetroMentor`. */
 export async function carregarRetroDupla(
-  id: string
+  id: string,
 ): Promise<RetroCarga | null> {
   const [dupla, eventos, me, encerramento, instrumentos] = await Promise.all([
     getDupla(id),
@@ -275,7 +510,7 @@ export async function carregarRetroDupla(
   const avaliacoesVisiveis = souMentor
     ? []
     : dupla.encontros.flatMap((e) =>
-        e.avaliacao_jovem ? [{ numero: e.numero, ...e.avaliacao_jovem }] : []
+        e.avaliacao_jovem ? [{ numero: e.numero, ...e.avaliacao_jovem }] : [],
       );
   // mesmo recorte da ficha (REALIZA-71): o mentor nunca agrega o embed
   const avaliacaoJovem = souMentor
@@ -312,21 +547,27 @@ export async function carregarRetroDupla(
   if (dados.fase === "zerada" || dados.resumo.realizados === 0) return null;
 
   const papel: PapelRetro = souMentor ? "mentor" : "staff";
-  const momentos = momentosRetrospectiva(dados, {
+  const dadosSaida =
+    papel === "mentor" ? podarDadosDoRecorteMentor(dados) : dados;
+  const momentos = momentosRetrospectiva(dadosSaida, {
     papel,
     avaliacoes: avaliacoesVisiveis,
   });
   const jornadaItem: RetroJornadaCarga = {
+    origem: origemDaDupla(dupla),
     duplaId: dupla.id,
     trilha: dupla.trilha,
-    fase: dados.fase,
-    dados,
+    fase: dadosSaida.fase,
+    dados: dadosSaida,
     momentos,
   };
-  const edicao = comporEdicaoRetrospectiva([jornadaItem]);
+  const edicao = comporEdicaoRetrospectiva([jornadaItem], {
+    leitorId: me.id,
+    papel,
+  });
 
   return {
-    duplaId: dupla.id,
+    leitorId: me.id,
     papel,
     fase: edicao.fase,
     multiJornada: false,

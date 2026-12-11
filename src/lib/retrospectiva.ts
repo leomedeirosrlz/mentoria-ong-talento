@@ -41,6 +41,9 @@ import type { PassoGuia } from "./ciclo";
 export type TrechoRegistro = { rotulo: string; texto: string };
 
 export type RetroEncontro = {
+  /** id da row de encontro quando a fonte já o expõe — âncora de
+   *  deduplicação da timeline agregada. Null/ausente só em fixtures antigos. */
+  id?: string | null;
   numero: number;
   data: string | null;
   tema: string | null;
@@ -112,6 +115,7 @@ type DuplaParaRetro = Omit<
   > &
     Partial<Pick<Encaminhamento, "responsavel" | "numero" | "feito_em">>)[];
   encontros: (Omit<DuplaParaResumo["encontros"][number], "registro"> & {
+    id?: string | null;
     registro?: (NonNullable<
       DuplaParaResumo["encontros"][number]["registro"]
     > & {
@@ -267,6 +271,7 @@ export function dadosRetrospectiva(input: {
         }
       }
       return {
+        id: e.id ?? null,
         numero: e.numero,
         data: e.realizado_em ?? e.data_hora,
         tema: r?.tema ?? null,
@@ -411,6 +416,7 @@ type JovemRetroInput = {
   }[];
   /** encontros reais dela (getJovemEncontros filtrado pra dupla) */
   encontros: {
+    id?: string | null;
     numero: number;
     status: string;
     data_hora: string | null;
@@ -476,6 +482,7 @@ export function dadosRetrospectivaJovem(
       mentor: { nome: input.dupla.mentorNome },
       mentorado: { nome: input.mentoradoNome },
       encontros: input.encontros.map((e) => ({
+        id: e.id ?? null,
         numero: e.numero,
         status: e.status as DuplaParaResumo["encontros"][number]["status"],
         data_hora: e.data_hora,

@@ -4,11 +4,13 @@ import {
   dadosRetrospectivaJovem,
   faseRetrospectiva,
 } from "./retrospectiva";
+import { retroLiberadaParaPessoa } from "./retrospectiva-gate";
 import {
   CORTE_SIGNIFICANCIA_ENCONTROS,
   comporEdicaoRetrospectiva,
   rotuloFaseRetro,
 } from "./retrospectiva-edicao";
+import { momentosRetrospectiva } from "./retrospectiva-momentos";
 import type { PassoGuia } from "./ciclo";
 import type { DuplaStatus, Trilha } from "./types";
 
@@ -33,7 +35,10 @@ const PASSOS_ESP: PassoGuia[] = Array.from({ length: 5 }, (_, i) => ({
   foco: `Foco ${i + 1}`,
 }));
 
-const enc = (numero: number, data = `2026-04-${String(numero).padStart(2, "0")}`) => ({
+const enc = (
+  numero: number,
+  data = `2026-04-${String(numero).padStart(2, "0")}`,
+) => ({
   numero,
   status: "realizado" as const,
   data_hora: `${data}T19:00:00-03:00`,
@@ -75,7 +80,7 @@ function criaDados(opts: {
       mentorado: { nome: "Ana Lima" },
       encontros: [
         ...realizados.map((n) =>
-          enc(n, `${dataBaseMes}-${String(n).padStart(2, "0")}`)
+          enc(n, `${dataBaseMes}-${String(n).padStart(2, "0")}`),
         ),
         ...agendados.map((n) => ({
           numero: n,
@@ -90,7 +95,8 @@ function criaDados(opts: {
         responsavel: "mentorado" as const,
         numero: 1,
         prazo: null,
-        status: (i < combinadosFeitos ? "feito" : "pendente") as "feito" | "pendente",
+        status: (i < combinadosFeitos ? "feito" : "pendente") as
+          "feito" | "pendente",
         feito_em: i < combinadosFeitos ? "2026-04-10" : null,
         created_at: "2026-04-01T10:00:00-03:00",
       })),
@@ -117,6 +123,29 @@ function criaDados(opts: {
   });
 }
 
+function cap(duplaId: string, dados: ReturnType<typeof criaDados>) {
+  return {
+    origem: {
+      duplaId,
+      trilha: dados.resumo.trilha,
+      status: dados.resumo.status,
+      iniciadaEm: dados.resumo.inicio,
+      encerradaEm: dados.resumo.fim,
+    },
+    dados,
+  };
+}
+
+function compor(
+  jornadas: Parameters<typeof comporEdicaoRetrospectiva>[0],
+  papel: "jovem" | "mentor" | "staff" = "jovem",
+) {
+  return comporEdicaoRetrospectiva(jornadas, {
+    leitorId: "leitor-teste",
+    papel,
+  });
+}
+
 describe("faseRetrospectiva", () => {
   it("classifica zerada, inicial, parcial e completa em DPP e especialista", () => {
     expect(
@@ -127,8 +156,8 @@ describe("faseRetrospectiva", () => {
           iniciada_em: "2026-03-03",
           encontros: [{ numero: 1, status: "agendado" }],
         },
-        HOJE
-      )
+        HOJE,
+      ),
     ).toBe("zerada");
 
     expect(
@@ -139,8 +168,8 @@ describe("faseRetrospectiva", () => {
           iniciada_em: "2026-03-03",
           encontros: [{ numero: 1, status: "realizado" }],
         },
-        HOJE
-      )
+        HOJE,
+      ),
     ).toBe("inicial");
 
     expect(
@@ -154,8 +183,8 @@ describe("faseRetrospectiva", () => {
             { numero: 2, status: "realizado" },
           ],
         },
-        HOJE
-      )
+        HOJE,
+      ),
     ).toBe("parcial");
 
     expect(
@@ -166,8 +195,8 @@ describe("faseRetrospectiva", () => {
           iniciada_em: "2026-03-03",
           encontros: [{ numero: 16, status: "realizado" }],
         },
-        HOJE
-      )
+        HOJE,
+      ),
     ).toBe("completa");
 
     expect(
@@ -182,8 +211,8 @@ describe("faseRetrospectiva", () => {
             { numero: 3, status: "realizado" },
           ],
         },
-        HOJE
-      )
+        HOJE,
+      ),
     ).toBe("parcial");
 
     expect(
@@ -194,8 +223,8 @@ describe("faseRetrospectiva", () => {
           iniciada_em: "2026-01-10",
           encontros: [{ numero: 2, status: "realizado" }],
         },
-        HOJE
-      )
+        HOJE,
+      ),
     ).toBe("completa");
   });
 
@@ -244,12 +273,9 @@ describe("comporEdicaoRetrospectiva", () => {
   });
 
   it("0 encontros em todas as jornadas resulta em fase zerada e não exibe", () => {
-    const edicao = comporEdicaoRetrospectiva([
-      { duplaId: "d1", dados: criaDados({ realizados: [] }) },
-      {
-        duplaId: "e1",
-        dados: criaDados({ trilha: "especialista", realizados: [] }),
-      },
+    const edicao = compor([
+      cap("d1", criaDados({ realizados: [] })),
+      cap("e1", criaDados({ trilha: "especialista", realizados: [] })),
     ]);
     expect(edicao.fase).toBe("zerada");
     expect(edicao.exibir).toBe(false);
@@ -260,9 +286,7 @@ describe("comporEdicaoRetrospectiva", () => {
   });
 
   it("única jornada com 1 encontro informa fase inicial ('começando')", () => {
-    const edicao = comporEdicaoRetrospectiva([
-      { duplaId: "d1", dados: criaDados({ realizados: [1] }) },
-    ]);
+    const edicao = compor([cap("d1", criaDados({ realizados: [1] }))]);
     expect(edicao.fase).toBe("inicial");
     expect(edicao.exibir).toBe(true);
     expect(edicao.subtituloFase).toBe("começando");
@@ -279,33 +303,33 @@ describe("comporEdicaoRetrospectiva", () => {
   });
 
   it("filtra jornadas com 0 ou 1 encontro da soma quando há jornada significativa", () => {
-    const edicao = comporEdicaoRetrospectiva([
-      {
-        duplaId: "dpp-1",
-        dados: criaDados({
+    const edicao = compor([
+      cap(
+        "dpp-1",
+        criaDados({
           trilha: "dpp",
           status: "concluida",
           iniciada_em: "2026-03-03",
           fim: "2026-06-23",
           realizados: [1, 2, 16],
         }),
-      },
-      {
-        duplaId: "esp-ruido-1",
-        dados: criaDados({
+      ),
+      cap(
+        "esp-ruido-1",
+        criaDados({
           trilha: "especialista",
           iniciada_em: "2026-06-15",
           realizados: [1],
         }),
-      },
-      {
-        duplaId: "esp-ruido-0",
-        dados: criaDados({
+      ),
+      cap(
+        "esp-ruido-0",
+        criaDados({
           trilha: "especialista",
           iniciada_em: "2026-06-20",
           realizados: [],
         }),
-      },
+      ),
     ]);
 
     expect(edicao.fase).toBe("completa");
@@ -322,10 +346,10 @@ describe("comporEdicaoRetrospectiva", () => {
   });
 
   it("multi-jornada DPP + especialista preserva blocos separados, soma totais e calcula período", () => {
-    const edicao = comporEdicaoRetrospectiva([
-      {
-        duplaId: "dpp-1",
-        dados: criaDados({
+    const edicao = compor([
+      cap(
+        "dpp-1",
+        criaDados({
           trilha: "dpp",
           status: "concluida",
           iniciada_em: "2026-03-03",
@@ -336,10 +360,10 @@ describe("comporEdicaoRetrospectiva", () => {
           combinadosTotal: 3,
           comPdm: true,
         }),
-      },
-      {
-        duplaId: "esp-1",
-        dados: criaDados({
+      ),
+      cap(
+        "esp-1",
+        criaDados({
           trilha: "especialista",
           status: "ativa",
           iniciada_em: "2026-06-01",
@@ -348,7 +372,7 @@ describe("comporEdicaoRetrospectiva", () => {
           combinadosFeitos: 1,
           combinadosTotal: 1,
         }),
-      },
+      ),
     ]);
 
     expect(edicao.multiJornada).toBe(true);
@@ -403,17 +427,17 @@ describe("comporEdicaoRetrospectiva", () => {
   });
 
   it("trilha especialista parcial única traz copy honesta 'até aqui' e sem travessão", () => {
-    const edicao = comporEdicaoRetrospectiva([
-      {
-        duplaId: "esp-1",
-        dados: criaDados({
+    const edicao = compor([
+      cap(
+        "esp-1",
+        criaDados({
           trilha: "especialista",
           status: "ativa",
           iniciada_em: "2026-06-01",
           dataBaseMes: "2026-06",
           realizados: [1, 2],
         }),
-      },
+      ),
     ]);
 
     expect(edicao.fase).toBe("parcial");
@@ -430,5 +454,165 @@ describe("comporEdicaoRetrospectiva", () => {
       }
     }
     expect(edicao.subtituloFase).not.toContain("—");
+  });
+});
+
+describe("contrato pessoa-agregada", () => {
+  it("rematch: duas DPP viram capítulos com transição e sem duplicar encontro na timeline", () => {
+    const edicao = compor([
+      cap(
+        "dpp-antiga",
+        criaDados({
+          status: "encerrada",
+          iniciada_em: "2026-01-06",
+          fim: "2026-03-01",
+          dataBaseMes: "2026-01",
+          realizados: [1, 2, 3],
+        }),
+      ),
+      cap(
+        "dpp-atual",
+        criaDados({
+          status: "ativa",
+          iniciada_em: "2026-03-10",
+          dataBaseMes: "2026-03",
+          realizados: [1, 2],
+        }),
+      ),
+    ]);
+
+    expect(edicao.multiJornada).toBe(true);
+    expect(edicao.totais.realizados).toBe(5);
+    expect(edicao.jornadas.map((j) => j.duplaId)).toEqual([
+      "dpp-antiga",
+      "dpp-atual",
+    ]);
+    // números 1 e 2 se repetem entre as duplas do rematch: são fatos
+    // distintos, com origem estável própria — nada é somado 2x nem fundido
+    const encontrosTimeline = edicao.timeline.filter(
+      (e) => e.tipo === "encontro",
+    );
+    expect(encontrosTimeline).toHaveLength(5);
+    expect(new Set(encontrosTimeline.map((e) => e.chave)).size).toBe(5);
+    expect(
+      edicao.timeline.filter((e) => e.tipo === "inicio_jornada"),
+    ).toHaveLength(2);
+    const transicao = edicao.timeline.find((e) => e.tipo === "transicao_dupla");
+    expect(transicao).toMatchObject({
+      deDuplaId: "dpp-antiga",
+      paraDuplaId: "dpp-atual",
+    });
+    // cada capítulo carrega origem estável
+    expect(edicao.jornadas[0].origem).toMatchObject({
+      duplaId: "dpp-antiga",
+      trilha: "dpp",
+      status: "encerrada",
+    });
+    expect(edicao.leitorId).toBe("leitor-teste");
+  });
+
+  it("recorte mentor: bloco e capa/final saem sem nome da jovem", () => {
+    const edicao = compor(
+      [cap("dpp-1", criaDados({ realizados: [1, 2, 3] }))],
+      "mentor",
+    );
+    expect(edicao.papel).toBe("mentor");
+    expect(edicao.jornadas[0].mentoradoNome).toBeNull();
+    expect(edicao.jornadas[0].papel).toBe("mentor");
+    const capa = edicao.stories.find((s) => s.momento.tipo === "capa");
+    const fin = edicao.stories.find((s) => s.momento.tipo === "final");
+    expect(capa?.momento).toMatchObject({ jovem: null });
+    expect(fin?.momento).toMatchObject({ jovem: null });
+  });
+
+  it("poda defensiva: momentos prontos com notas internas não atravessam no recorte mentor", () => {
+    const base = criaDados({ realizados: [1, 2, 3] });
+    const comNotas = {
+      ...base,
+      encontros: base.encontros.map((e) => ({
+        ...e,
+        trechos: [
+          { rotulo: "Observações", texto: "nota interna" },
+          { rotulo: "Atividades", texto: "compartilhável" },
+        ],
+      })),
+    };
+    // momentos pré-derivados no recorte errado (staff) simulam um caller
+    // descuidado: a composição no recorte mentor ainda precisa podar
+    const input = {
+      ...cap("dpp-1", comNotas),
+      momentos: momentosRetrospectiva(comNotas, { papel: "staff" }),
+    };
+    const edicao = compor([input], "mentor");
+    const registros = edicao.stories.filter(
+      (s) => s.momento.tipo === "registros",
+    );
+    const texto = JSON.stringify(registros);
+    expect(texto).not.toContain("nota interna");
+    // capa/final derivados nesta composição já saem pelo recorte mentor
+    expect(JSON.stringify(edicao.stories)).not.toContain('"jovem":"Ana Lima"');
+  });
+});
+
+describe("retroLiberadaParaPessoa", () => {
+  const HOJE_GATE = new Date("2026-07-01T12:00:00-03:00");
+  const dpp = (over: Record<string, unknown> = {}) => ({
+    trilha: "dpp" as const,
+    status: "ativa" as const,
+    iniciada_em: "2026-03-03",
+    encontros: [] as { numero: number; status: string }[],
+    ...over,
+  });
+  const realizados = (ns: number[]) =>
+    ns.map((numero) => ({ numero, status: "realizado" }));
+
+  it("não libera com uma única jornada parcial bloqueada, mesmo com vários encontros", () => {
+    expect(
+      retroLiberadaParaPessoa(
+        [dpp({ encontros: realizados([1, 2, 3, 4, 5]) })],
+        HOJE_GATE,
+      ),
+    ).toBe(false);
+  });
+
+  it("não libera com jornada fechada sem nenhum encontro realizado", () => {
+    expect(
+      retroLiberadaParaPessoa(
+        [dpp({ status: "encerrada", encontros: [] })],
+        HOJE_GATE,
+      ),
+    ).toBe(false);
+    expect(retroLiberadaParaPessoa([], HOJE_GATE)).toBe(false);
+  });
+
+  it("libera pela soma das jornadas: DPP anterior fechada com encontros + corrente bloqueada", () => {
+    const anterior = dpp({
+      status: "encerrada",
+      encerrada_em: "2026-04-01",
+      encontros: realizados([1, 2, 3]),
+    });
+    const corrente = dpp({ encontros: realizados([1, 2]) });
+    expect(retroLiberadaParaPessoa([corrente], HOJE_GATE)).toBe(false);
+    expect(retroLiberadaParaPessoa([anterior, corrente], HOJE_GATE)).toBe(true);
+  });
+
+  it("libera pelo 16º realizado ou pela especialista com 3 meses, exigindo conteúdo na mesma jornada", () => {
+    expect(
+      retroLiberadaParaPessoa(
+        [dpp({ encontros: realizados([16]) })],
+        HOJE_GATE,
+      ),
+    ).toBe(true);
+    const esp = {
+      trilha: "especialista" as const,
+      status: "ativa" as const,
+      iniciada_em: "2026-01-10",
+      encontros: realizados([1]),
+    };
+    expect(retroLiberadaParaPessoa([esp], HOJE_GATE)).toBe(true);
+    // especialista destravada pelo prazo mas vazia não abre a edição
+    expect(
+      retroLiberadaParaPessoa([{ ...esp, encontros: [] }], HOJE_GATE),
+    ).toBe(false);
   });
 });

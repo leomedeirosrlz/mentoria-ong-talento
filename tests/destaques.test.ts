@@ -24,32 +24,75 @@ import {
 } from "@/lib/pendencias-jovem";
 import type { Profile } from "@/lib/types";
 import { clicar, montar } from "./dom";
-import { temStoriesDaJovem, type JovemJornadaDados } from "@/lib/jornada";
+import { temStoriesDaJovem } from "@/lib/jornada";
 
 describe("convite para a retrospectiva na home", () => {
-  const jornada: JovemJornadaDados = {
-    dupla_id: "minha", cronograma: [{ tipo: "encontro", numero: 1, data: null, fase: null, instrumentos: [] }],
-    instrumentos: [], avaliacao_360: [], retrospectiva: { desbloqueada: true, encontros: [] },
+  const fechada = {
+    id: "antiga",
+    trilha: "dpp",
+    status: "encerrada",
+    iniciada_em: "2026-01-06",
+    encerrada_em: "2026-03-01",
   };
-  const dupla = [{ id: "minha" }];
-  const realizados = [{ dupla_id: "minha", status: "realizado" }];
+  const ativa = {
+    id: "atual",
+    trilha: "dpp",
+    status: "ativa",
+    iniciada_em: "2026-03-10",
+    encerrada_em: null,
+  };
+  const realizado = (duplaId: string, numero = 1) => ({
+    dupla_id: duplaId,
+    status: "realizado",
+    numero,
+  });
 
-  it("só oferece a edição que Materiais consegue abrir, na dupla liberada pela RPC", () => {
-    expect(temStoriesDaJovem(jornada, dupla, realizados)).toBe(true);
-    expect(temStoriesDaJovem({ ...jornada, retrospectiva: { desbloqueada: false, encontros: [] } }, dupla, realizados)).toBe(false);
-    expect(temStoriesDaJovem(null, dupla, realizados)).toBe(false);
-    expect(temStoriesDaJovem({ ...jornada, cronograma: [] }, dupla, realizados)).toBe(false);
-    expect(temStoriesDaJovem(jornada, [{ id: "outra" }], realizados)).toBe(false);
-    expect(temStoriesDaJovem(jornada, dupla, [{ dupla_id: "outra", status: "realizado" }, { dupla_id: "minha", status: "previsto" }])).toBe(false);
+  it("gate por pessoa: jornada anterior desbloqueada libera mesmo com a corrente em andamento", () => {
+    // rematch: a dupla antiga fechou com encontros — a edição abre pela
+    // pessoa, sem depender da dupla única da RPC jovem_jornada
+    expect(
+      temStoriesDaJovem(
+        [fechada, ativa],
+        [realizado("antiga"), realizado("antiga", 2)],
+      ),
+    ).toBe(true);
+  });
+
+  it("não libera com só uma jornada parcial bloqueada, nem com fechada vazia", () => {
+    expect(
+      temStoriesDaJovem([ativa], [realizado("atual"), realizado("atual", 2)]),
+    ).toBe(false);
+    expect(temStoriesDaJovem([fechada], [])).toBe(false);
+    expect(temStoriesDaJovem([], [realizado("antiga")])).toBe(false);
+  });
+
+  it("16º realizado na própria jornada viva destrava sem fechamento", () => {
+    expect(temStoriesDaJovem([ativa], [realizado("atual", 16)])).toBe(true);
+  });
+
+  it("encontro de dupla que não é dela não conta", () => {
+    expect(temStoriesDaJovem([ativa], [realizado("alheia")])).toBe(false);
   });
 
   it("prioriza urgentes, preserva a campanha e mantém o convite restrito à home jovem", () => {
-    const input = { avisos: [aviso("agora", "urgente", "Aviso")], campanha: { ativa: true }, retrospectivaLiberada: true };
+    const input = {
+      avisos: [aviso("agora", "urgente", "Aviso")],
+      campanha: { ativa: true },
+      retrospectivaLiberada: true,
+    };
     const jovem = montarDestaques({ ...input, superficie: "jovem" });
-    expect(jovem.itens.map(i => i.kind)).toEqual(["aviso_urgente", "retrospectiva", "campanha_slot"]);
+    expect(jovem.itens.map((i) => i.kind)).toEqual([
+      "aviso_urgente",
+      "retrospectiva",
+      "campanha_slot",
+    ]);
     expect(jovem.omitirAvisoIds).toEqual(["agora"]);
     for (const superficie of ["equipe", "coordenacao"] as const) {
-      expect(montarDestaques({ ...input, superficie }).itens.some(i => i.kind === "retrospectiva")).toBe(false);
+      expect(
+        montarDestaques({ ...input, superficie }).itens.some(
+          (i) => i.kind === "retrospectiva",
+        ),
+      ).toBe(false);
     }
     expect(montarDestaques({ superficie: "jovem" }).itens).toHaveLength(0);
   });

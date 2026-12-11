@@ -402,7 +402,7 @@ export default async function JovemMateriais({
       })
     : null;
 
-  const temStories = temStoriesDaJovem(jornada, duplas, encontros);
+  const temStories = temStoriesDaJovem(duplas, encontros);
   if (retroJovem && temStories && (await searchParams).retrospectiva === "stories") {
     const [{ EdicaoPrivada }, { carregarAtividadeRetro }, { dadosStoriesDaJovem }] =
       await Promise.all([

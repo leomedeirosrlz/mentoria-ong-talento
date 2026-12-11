@@ -18,7 +18,8 @@ export type DeltaRoda = { id: string; label: string; de: number; para: number };
 export type RetroMomento =
   | {
       tipo: "capa";
-      jovem: string;
+      /** null no recorte do mentor — a edição dele nunca nomeia a jovem. */
+      jovem: string | null;
       mentor: string;
       trilha: Trilha;
       inicio: string | null;
@@ -89,7 +90,8 @@ export type RetroMomento =
     }
   | {
       tipo: "final";
-      jovem: string;
+      /** null no recorte do mentor — mesma poda da capa. */
+      jovem: string | null;
       mentor: string;
       papel: PapelRetro;
       fase: FaseRetrospectiva;
@@ -199,7 +201,7 @@ export function momentosRetrospectiva(
 
   momentos.push({
     tipo: "capa",
-    jovem: resumo.mentoradoNome,
+    jovem: papel === "mentor" ? null : resumo.mentoradoNome,
     mentor: resumo.mentorNome,
     trilha: resumo.trilha,
     inicio: resumo.inicio,
@@ -334,7 +336,7 @@ export function momentosRetrospectiva(
 
   momentos.push({
     tipo: "final",
-    jovem: resumo.mentoradoNome,
+    jovem: papel === "mentor" ? null : resumo.mentoradoNome,
     mentor: resumo.mentorNome,
     papel,
     fase,

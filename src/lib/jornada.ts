@@ -22,6 +22,8 @@ import {
   type RodaArea,
 } from "./forms/schema";
 import { toDateStr, TRILHA_LEN } from "./ciclo";
+import { retroLiberadaParaPessoa } from "./retrospectiva-gate";
+import type { DuplaStatus } from "./types";
 import { turmaCurta, turmaLonga } from "./turma";
 
 export type EstacaoChave =
@@ -140,16 +142,42 @@ export type JovemJornadaDados = {
   } | null;
 };
 
-/** A home e o atalho de Materiais abrem a mesma edição, da dupla que a RPC liberou. */
+/** Gate por PESSOA: home e Materiais não dependem mais da dupla única
+ *  escolhida pela RPC `jovem_jornada` — contam as jornadas desbloqueadas
+ *  de TODAS as duplas visíveis em `jovem_duplas` (rematch anterior +
+ *  corrente + especialista). Cada jornada destrava pelas regras de
+ *  `retrospectivaDesbloqueada` e precisa ter ao menos um encontro
+ *  realizado nela mesma. Tudo deriva de dados que a jovem já lê —
+ *  sem SQL novo. */
 export function temStoriesDaJovem(
-  jornada: JovemJornadaDados | null,
-  duplas: readonly { id: string | null }[],
-  encontros: readonly { dupla_id: string | null; status: string | null }[],
+  duplas: readonly {
+    id: string | null;
+    trilha?: string | null;
+    status: string | null;
+    iniciada_em?: string | null;
+    encerrada_em?: string | null;
+  }[],
+  encontros: readonly {
+    dupla_id: string | null;
+    status: string | null;
+    numero?: number | null;
+  }[],
 ): boolean {
-  if (!jornada?.retrospectiva?.desbloqueada || !jornada.cronograma?.length) return false;
-  return (
-    duplas.some(dupla => dupla.id === jornada.dupla_id) &&
-    encontros.some(encontro => encontro.dupla_id === jornada.dupla_id && encontro.status === "realizado")
+  return retroLiberadaParaPessoa(
+    duplas
+      .filter(
+        (d): d is typeof d & { id: string; status: DuplaStatus } =>
+          d.id != null && d.status != null,
+      )
+      .map((d) => ({
+        trilha: d.trilha === "especialista" ? ("especialista" as const) : ("dpp" as const),
+        status: d.status,
+        iniciada_em: d.iniciada_em ?? null,
+        encerrada_em: d.encerrada_em ?? null,
+        encontros: encontros
+          .filter((e) => e.dupla_id === d.id)
+          .map((e) => ({ numero: e.numero ?? 0, status: e.status ?? "" })),
+      })),
   );
 }
 
