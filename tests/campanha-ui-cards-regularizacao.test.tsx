@@ -191,6 +191,7 @@ describe("CardCampanhaJovem (T029)", () => {
       feedbackEnviado: false,
     } as const;
     const encontros12de16 = {
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12],
     } as const;
@@ -248,6 +249,7 @@ describe("CardCampanhaJovem (T029)", () => {
 
     // Estado real derivado B1 (cenário 2): 3/3 passos próprios + 16/16 encontros + autorização pendente
     const encontros16de16 = {
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
     } as const;
