@@ -9,6 +9,7 @@ import {
 } from "react";
 import { motion } from "motion/react";
 import { criarPrograma } from "@/components/destaques/programa-webgl";
+import { GLSL_PRISMA_OPTICA, GLSL_PRISMA_RELOGIOS, GLSL_PRISMA_RUIDO } from "@/components/destaques/prisma-glsl";
 import { cn } from "@/lib/utils";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 import styles from "./botao-shader.module.css";
@@ -133,21 +134,8 @@ flat out vec3 vRelogios;
 flat out vec3 vDesvios;
 flat out vec3 vFaseOptica;
 flat out float vGiro;
-
-float aleatorio(float x) {
-  x = fract(x * .1031);
-  x *= x + 33.33;
-  return fract(x * (x + x));
-}
-
-float deriva(float t, float chave) {
-  float i = floor(t), f = fract(t);
-  return 2. * mix(aleatorio(i + chave), aleatorio(i + 1. + chave), f * f * (3. - 2. * f)) - 1.;
-}
-
-vec3 correntes(vec3 relogios, vec3 chaves) {
-  return vec3(deriva(relogios.r, chaves.r), deriva(relogios.g, chaves.g), deriva(relogios.b, chaves.b));
-}
+${GLSL_PRISMA_RUIDO}
+${GLSL_PRISMA_RELOGIOS}
 
 void main() {
   float x = float((gl_VertexID & 1) << 2) - 1.0;
@@ -155,16 +143,7 @@ void main() {
   gl_Position = vec4(x, y, 0.0, 1.0);
   vPonto = vec2(x, -y) * (uCaixa.xy * 0.5);
 
-  float t = uTime;
-  float soltar = smoothstep(.1, 1.6, t);
-  vec3 chaves = uSeed + vec3(11.7, 64.3, 132.9);
-  vRelogios = t / 4.15 + .022 * sin(.91 * t) + soltar * .077 * correntes(t * vec3(.83, 1.04, .71), chaves);
-  vDesvios = soltar * .17 * correntes(t * vec3(1.18, .69, .97), chaves + 37.2);
-  vFaseOptica = .74 * t + vec3(-.29, 0., .24) + soltar * .79 * correntes(t * vec3(.52, .83, .61), chaves + 91.);
-  // O mapa de espectro concentra energia perto da emenda u=0; sem este giro a
-  // concentração ficaria parada no lado direito da cápsula. A volta completa
-  // leva ~30s, então cada trecho do perímetro recebe a frente de luz por vez.
-  vGiro = t * .21;
+  prismaRelogios(uTime, uSeed, vRelogios, vDesvios, vFaseOptica, vGiro);
 }
 `;
 
@@ -193,28 +172,7 @@ float hash21(vec2 p) {
   return fract(p.x * p.y);
 }
 
-float refratar(float onda, vec3 incidente, vec3 normal, vec2 tangente) {
-  float indice = 1.50 + .013 / (onda * onda);
-  vec3 raio = refract(incidente, normal, 1. / indice);
-  return 1.45 * dot(raio.xy, tangente) / max(.25, -raio.z) + 3.8 * (indice - 1.545);
-}
-
-vec3 luzIncidente(vec3 u, vec3 t, float nivel) {
-  // Amostragem única como no banner: os vãos escuros do mapa separam as
-  // partículas; somar um segundo feixe preenchia os vãos e misturava os matizes.
-  vec3 amostra = vec3(
-    textureLod(uIluminacao, vec2(u.r, t.r), nivel).r,
-    textureLod(uIluminacao, vec2(u.g, t.g), nivel).g,
-    textureLod(uIluminacao, vec2(u.b, t.b), nivel).b
-  );
-  vec3 linear = mix(amostra / 12.92, pow((amostra + .055) / 1.055, vec3(2.4)), step(.04045, amostra));
-  return -log(max(vec3(.012), 1. - linear));
-}
-
-vec3 paraTela(vec3 linear) {
-  linear = min(vec3(1.), linear + .18 * pow(linear, vec3(5.)));
-  return mix(12.92 * linear, 1.055 * pow(linear, vec3(1. / 2.4)) - .055, step(.0031308, linear));
-}
+${GLSL_PRISMA_OPTICA}
 
 void main() {
   vec2 metade = uCaixa.xy * .5 - uCaixa.z - .8;
@@ -244,12 +202,7 @@ void main() {
   const float PI = 3.14159265;
   vec2 reto = metade - raio;
   float quarto = reto.x + reto.y + .5 * PI * raio;
-  float arco;
-  if (min(q.x, q.y) > 0.) arco = reto.y + raio * atan(canto.y, canto.x);
-  else if (q.x > q.y) arco = min(abs(vPonto.y), reto.y);
-  else arco = quarto - min(abs(vPonto.x), reto.x);
-  float a = .5 * PI * arco / quarto;
-  a = (vPonto.x < 0. ? PI - a : a) * (vPonto.y < 0. ? -1. : 1.);
+  float a = arcoPrisma(vPonto, q, canto, reto, raio, quarto);
 
   vec2 ptrPonto = (uPtr - .5) * max(vec2(1.), uCaixa.xy - 2. * uCaixa.z);
   float distPtr = length(vPonto - ptrPonto) / max((uCaixa.x - 2. * uCaixa.z) * .42, 48.);
@@ -271,8 +224,8 @@ void main() {
   vec3 foco = inversesqrt(max(vec3(.26), abs(1. + .32 * cos(onda) + .245 * cos(dobra))));
   vec3 u = angulo / (2. * PI);
   float fresnel = .044 + .956 * pow(1. - clamp(dot(-incidente, normal), 0., 1.), 5.);
-  vec3 direto = luzIncidente(u, vRelogios, 0.);
-  vec3 refletido = luzIncidente(u + .021 + .014 * faceta, vRelogios + .012, .65);
+  vec3 direto = luzIncidente(uIluminacao, u, vRelogios, 0.);
+  vec3 refletido = luzIncidente(uIluminacao, u + .021 + .014 * faceta, vRelogios + .012, .65);
   vec3 espectro = (.94 + .19 * foco) * direto + (.15 + .37 * fresnel) * refletido;
   float ganho = mix(.28 + .95 * arcoToque, 1. + .75 * arcoToque, uBordaMod);
   espectro *= ganho;
@@ -296,7 +249,7 @@ void main() {
   // No perímetro curto da cápsula o mip da difusão dispara e o halo vira uma
   // névoa branca; o teto menor preserva o matiz espectral do brilho do banner.
   float difusao = clamp(log2(1. + (2. + 2. * foraDoFio) * 256. / (4. * quarto)), 0., 2.4);
-  vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(u, vRelogios, difusao)));
+  vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(uIluminacao, u, vRelogios, difusao)));
 
   float beira = exp(-max(0., -d) / 4.5) * smoothstep(-10., -1., d);
   centro += linear * beira * (.20 + .26 * arcoToque) + grao * (.12 + .65 * beira);
