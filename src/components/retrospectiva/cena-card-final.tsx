@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   X,
 } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
@@ -246,6 +247,7 @@ export function CenaCardFinal({
       aria-label="Seus cartazes compartilháveis"
       className={styles.palco}
       data-ajustes={ajustes}
+      data-parado={parado || undefined}
       style={
         {
           "--formato": preferencias.formato === "1:1" ? 1 : 0.5625,
@@ -286,79 +288,114 @@ export function CenaCardFinal({
             {indice + 1} / {modelos.length}
           </span>
         </p>
-        {ajustes && (
-          <div
-            className={styles.ajustes}
-            data-ajuste-aberto="true"
-            data-capture-drag="true"
-            data-scroll-local=""
-            id="ajustes-cartaz"
-          >
-            <div
-              className={styles.opcoes}
-              role="group"
-              aria-label="Formato da imagem"
+        <AnimatePresence>
+          {ajustes && (
+            <motion.div
+              key="ajustes-cartaz"
+              className={styles.ajustes}
+              data-ajuste-aberto="true"
+              data-capture-drag="true"
+              data-scroll-local=""
+              id="ajustes-cartaz"
+              initial={{ opacity: 0, y: parado ? 0 : 10, scale: parado ? 1 : 0.97 }}
+              animate={{
+                opacity: 1,
+                y: 0,
+                scale: 1,
+                transition: { duration: parado ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] },
+              }}
+              exit={{
+                opacity: 0,
+                y: parado ? 0 : 8,
+                scale: parado ? 1 : 0.98,
+                transition: { duration: parado ? 0 : 0.16, ease: [0.4, 0, 1, 1] },
+              }}
             >
-              {(["9:16", "1:1"] as const).map((f) => (
-                <Button
-                  key={f}
-                  variant={null}
-                  size={null}
-                  aria-pressed={f === preferencias.formato}
-                  onClick={() => onAjustar({ formato: f })}
-                >
-                  {f === "1:1" ? "Quadrado 1:1" : "Story 9:16"}
-                </Button>
-              ))}
-            </div>
-            <div
-              className={styles.opcoes}
-              role="group"
-              aria-label="O que incluir no cartaz"
-            >
-              <Button
-                variant={null}
-                size={null}
-                aria-pressed={preferencias.nome}
-                onClick={() => onAjustar({ nome: !preferencias.nome })}
-              >
-                {preferencias.nome && <Check size={13} />} Meu nome
-              </Button>
-              {["resumo", "lembranca"].includes(modelo.id) && item && (
-                <Button
-                  variant={null}
-                  size={null}
-                  aria-pressed={preferencias.lembranca}
-                  onClick={() =>
-                    onAjustar({ lembranca: !preferencias.lembranca })
-                  }
-                >
-                  {preferencias.lembranca && <Check size={13} />} Tema do
-                  encontro
-                </Button>
-              )}
-            </div>
-            {modelo.id === "lembranca" && dados.encontros.length > 1 && (
-              <label className={styles.escolha}>
-                <span>
-                  Encontro {item?.numero} · {item?.tema}
+              <div className={styles.grupo}>
+                <span className={styles.rotulo} id="rotulo-formato-cartaz">
+                  Formato
                 </span>
-                <input
-                  type="range"
-                  aria-label="Encontro no cartaz"
-                  min="1"
-                  max={dados.encontros.length}
-                  value={encontroAtual}
-                  onChange={(e) =>
-                    onMudarLembranca(
-                      dados.encontros[Number(e.currentTarget.value) - 1],
-                    )
-                  }
-                />
-              </label>
-            )}
-          </div>
-        )}
+                <div
+                  className={styles.segmentado}
+                  role="group"
+                  aria-labelledby="rotulo-formato-cartaz"
+                >
+                  {(["9:16", "1:1"] as const).map((f) => (
+                    <Button
+                      key={f}
+                      variant={null}
+                      size={null}
+                      type="button"
+                      aria-pressed={f === preferencias.formato}
+                      onClick={() => onAjustar({ formato: f })}
+                    >
+                      {f === "1:1" ? "Quadrado 1:1" : "Story 9:16"}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div className={styles.grupo}>
+                <span className={styles.rotulo} id="rotulo-mostrar-cartaz">
+                  Mostrar no cartaz
+                </span>
+                <div
+                  className={styles.chips}
+                  role="group"
+                  aria-labelledby="rotulo-mostrar-cartaz"
+                >
+                  <Button
+                    variant={null}
+                    size={null}
+                    type="button"
+                    aria-pressed={preferencias.nome}
+                    onClick={() => onAjustar({ nome: !preferencias.nome })}
+                  >
+                    {preferencias.nome && (
+                      <Check size={14} weight="bold" aria-hidden="true" />
+                    )}
+                    Meu nome
+                  </Button>
+                  {["resumo", "lembranca"].includes(modelo.id) && item && (
+                    <Button
+                      variant={null}
+                      size={null}
+                      type="button"
+                      aria-pressed={preferencias.lembranca}
+                      onClick={() =>
+                        onAjustar({ lembranca: !preferencias.lembranca })
+                      }
+                    >
+                      {preferencias.lembranca && (
+                        <Check size={14} weight="bold" aria-hidden="true" />
+                      )}
+                      Tema do encontro
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {modelo.id === "lembranca" && dados.encontros.length > 1 && (
+                <label className={styles.escolha}>
+                  <span className={styles.rotulo}>Encontro no cartaz</span>
+                  <span className={styles.escolhaTexto}>
+                    Encontro {item?.numero} · {item?.tema}
+                  </span>
+                  <input
+                    type="range"
+                    aria-label="Encontro no cartaz"
+                    min="1"
+                    max={dados.encontros.length}
+                    value={encontroAtual}
+                    onChange={(e) =>
+                      onMudarLembranca(
+                        dados.encontros[Number(e.currentTarget.value) - 1],
+                      )
+                    }
+                  />
+                </label>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
         <div className={styles.acoes}>
           <BotaoShader
             variante="borda" borda="continua" estatico={parado}
@@ -371,23 +408,27 @@ export function CenaCardFinal({
           <Button
             variant={null}
             size={null}
+            type="button"
+            className={styles.secundario}
             aria-label="Compartilhar cartaz"
             title="Compartilhar"
             onClick={() => void salvar(true)}
           >
-            <ShareNetwork size={19} />
+            <ShareNetwork size={19} aria-hidden="true" />
           </Button>
           <Button
             variant={null}
             size={null}
+            type="button"
             ref={abrir}
+            className={styles.secundario}
             aria-label={ajustes ? "Fechar ajustes" : "Ajustar cartaz"}
-            title="Ajustar"
+            title={ajustes ? "Fechar ajustes" : "Ajustar"}
             aria-controls={ajustes ? "ajustes-cartaz" : undefined}
             aria-expanded={ajustes}
             onClick={() => (ajustes ? fechar() : setAjustes(true))}
           >
-            {ajustes ? <X size={18} /> : <SlidersHorizontal size={19} />}
+            {ajustes ? <X size={18} aria-hidden="true" /> : <SlidersHorizontal size={19} aria-hidden="true" />}
           </Button>
         </div>
       </footer>

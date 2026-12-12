@@ -76,10 +76,12 @@ function Pagina({
   children,
   etapa,
   parado,
+  direcao,
 }: {
   children: ReactNode;
   etapa: EtapaRetroId;
   parado: boolean;
+  direcao: 1 | -1;
 }) {
   const presente = useIsPresent();
   // A chapa de fundo continua no lugar. Só o texto passa por sua máscara.
@@ -95,10 +97,32 @@ function Pagina({
         color: TINTAS[etapa].texto,
         pointerEvents: presente ? "auto" : "none",
       } as CSSProperties}
+      custom={direcao}
       variants={{
-        entrada: { opacity: parado ? 1 : 0 },
-        leitura: { opacity: 1, transition: { duration: parado ? 0 : 0.34, delay: parado ? 0 : 0.24 } },
-        saida: { opacity: 0, transition: { duration: parado ? 0 : 0.20 } },
+        entrada: (dir: number = 1) => ({
+          opacity: parado ? 1 : 0,
+          y: parado ? 0 : dir * 24,
+          scale: parado ? 1 : 0.985,
+        }),
+        leitura: {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          transition: {
+            duration: parado ? 0 : 0.36,
+            delay: parado ? 0 : 0.05,
+            ease: CURVA,
+          },
+        },
+        saida: (dir: number = 1) => ({
+          opacity: 0,
+          y: parado ? 0 : dir * -18,
+          scale: parado ? 1 : 0.985,
+          transition: {
+            duration: parado ? 0 : 0.22,
+            ease: [0.4, 0, 1, 1],
+          },
+        }),
       }}
       initial="entrada"
       animate="leitura"
@@ -188,6 +212,7 @@ export function StoriesPlayer({
     return [...roteiro, "card"];
   }, [dados]);
   const [indice, setIndice] = useState(() => Math.max(0, etapas.findIndex(e => e === cenaInicial)));
+  const [direcao, setDirecao] = useState<1 | -1>(1);
   const [jaAbriu, setJaAbriu] = useState(indice > 0);
   const etapa = etapas[indice];
   const relogio = useMemo(() => ({ etapa, tempo: motionValue(0) }), [etapa]);
@@ -214,6 +239,7 @@ export function StoriesPlayer({
       )
         return;
       ultimaTroca.current = agora;
+      setDirecao(delta < 0 ? -1 : 1);
       if (etapas[indice] === "abertura") setJaAbriu(true);
       if (etapas[proximo] === "abertura") setFase("convite");
       setIndice(proximo);
@@ -483,7 +509,14 @@ export function StoriesPlayer({
           className="h-1/2 w-1/2 origin-top-left scale-200"
         />
       </div>
-      <div className="h-full" hidden={leitura} inert={leitura}>
+      <motion.div
+        className="h-full"
+        inert={leitura}
+        aria-hidden={leitura}
+        animate={{ opacity: leitura ? 0 : 1, scale: leitura && !parado ? 0.97 : 1 }}
+        transition={{ duration: parado ? 0 : leitura ? 0.24 : 0.28, ease: CURVA }}
+        style={{ pointerEvents: leitura ? "none" : "auto" }}
+      >
           <header
             className={styles.cabecalho}
             data-formando={emRegistro}
@@ -509,7 +542,7 @@ export function StoriesPlayer({
                 </span>
               ))}
             </div>
-            <div className="flex items-center">
+            <div className="flex items-center gap-2">
               <Button
                 variant={null}
                 size={null}
@@ -572,11 +605,12 @@ export function StoriesPlayer({
             style={{ y: arraste }}
             className="relative z-10 h-full w-full"
           >
-            <AnimatePresence initial={false}>
+            <AnimatePresence initial={false} custom={direcao}>
               <Pagina
                 key={etapa}
                 etapa={etapa}
                 parado={parado}
+                direcao={direcao}
               >
                 <TempoDaCena.Provider value={relogio.tempo}>
                 {etapa === "abertura" && (
@@ -653,18 +687,40 @@ export function StoriesPlayer({
               </Pagina>
             </AnimatePresence>
           </motion.div>
-      </div>
-      {leitura && (
-        <div className="mx-auto h-full max-w-2xl">
-          <ModoLinear
-            dados={dados}
-            lembrancaEscolhida={lembranca}
-            sairPara={sairPara}
-            onVerCartazes={() => { setIndice(etapas.length - 1); setJaAbriu(true); trocarLeitura(false); }}
-            onVoltarStories={() => trocarLeitura(false)}
-          />
-        </div>
-      )}
+      </motion.div>
+      <AnimatePresence>
+        {leitura && (
+          <motion.div
+            key="modo-leitura"
+            className="fixed inset-0 z-30 h-full w-full"
+            initial={{ opacity: parado ? 1 : 0, y: parado ? 0 : 20 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: parado ? 0 : 0.30, ease: CURVA },
+            }}
+            exit={{
+              opacity: 0,
+              y: parado ? 0 : 14,
+              transition: { duration: parado ? 0 : 0.20, ease: [0.4, 0, 1, 1] },
+            }}
+          >
+            <ModoLinear
+              dados={dados}
+              lembrancaEscolhida={lembranca}
+              sairPara={sairPara}
+              onVerCartazes={() => {
+                const destino = etapas.length - 1;
+                setDirecao(destino < indice ? -1 : 1);
+                setIndice(destino);
+                setJaAbriu(true);
+                trocarLeitura(false);
+              }}
+              onVoltarStories={() => trocarLeitura(false)}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.main>
   );
 }
