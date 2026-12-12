@@ -9,6 +9,7 @@ out vec2 ponto;
 flat out vec3 relogios;
 flat out vec3 desvios;
 flat out vec3 faseOptica;
+flat out float giro;
 
 float aleatorio(float x) {
   x = fract(x * .1031);
@@ -38,6 +39,9 @@ void main() {
   relogios = t/4.15 + .022*sin(.91*t) + soltar*.077*correntes(t*vec3(.83,1.04,.71), chaves);
   desvios = soltar*.17*correntes(t*vec3(1.18,.69,.97), chaves+37.2);
   faseOptica = .74*t + vec3(-.29,0.,.24) + soltar*.79*correntes(t*vec3(.52,.83,.61),chaves+91.);
+  // A emenda u=0 do mapa concentra a energia; sem giro ela fica parada no lado
+  // direito do cartão. A volta de ~30s faz a concentração visitar o perímetro.
+  giro = t * .21;
 }`;
 
 const FRAGMENTO = `#version 300 es
@@ -48,6 +52,7 @@ in vec2 ponto;
 flat in vec3 relogios;
 flat in vec3 desvios;
 flat in vec3 faseOptica;
+flat in float giro;
 out vec4 cor;
 
 float refratar(float onda, vec3 incidente, vec3 normal, vec2 tangente) {
@@ -96,7 +101,7 @@ void main() {
   float bisel = .64 + .26*clamp(d,-1.,1.);
   vec3 normal = normalize(vec3((fora + tangente*faceta)*bisel, .78));
   vec3 incidente = normalize(vec3(.31,-.24,-1.));
-  vec3 angulo = a + desvios + .32*vec3(refratar(.650,incidente,normal,tangente),
+  vec3 angulo = a + giro + desvios + .32*vec3(refratar(.650,incidente,normal,tangente),
                                         refratar(.535,incidente,normal,tangente),
                                         refratar(.455,incidente,normal,tangente));
   // A espessura irregular do vidro dobra os feixes e os concentra nas cáusticas.
