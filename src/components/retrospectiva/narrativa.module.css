@@ -1,0 +1,155 @@
+.centro {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: max(60px, 9dvh) 24px 6dvh;
+  text-align: center;
+}
+.coluna,
+.respiro {
+  display: flex;
+  max-width: min(100%, 720px);
+  flex-direction: column;
+  align-items: center;
+}
+.respiro {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: none;
+}
+.titulo,
+.respiro {
+  font-size: clamp(2.65rem, min(11.5vw, 9dvh), 5.6rem);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.respiro em,
+.titulo em,
+.assinatura {
+  display: block;
+  color: var(--retro-tinta);
+  font: 400 1em/1.08 var(--font-sans), sans-serif;
+  letter-spacing: -0.04em;
+}
+.numero {
+  display: block;
+  font-size: clamp(5.6rem, min(28vw, 20dvh), 12rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+.legenda {
+  margin-bottom: clamp(14px, 3.6dvh, 36px);
+  font-size: clamp(1rem, 3.5vw, 1.45rem);
+}
+.marco {
+  min-height: 2.5em;
+  margin: clamp(18px, 4.5dvh, 40px) 0 0;
+  font: 400 clamp(1.22rem, 4vw, 2rem)/1.25 var(--font-sans), sans-serif;
+}
+.recorte {
+  display: block;
+  overflow: clip;
+  margin: -.12em -.10em -.15em;
+  padding: .12em .10em .15em;
+}
+.impressao { display: block; }
+.recorte[data-visivel="false"] { visibility: hidden; }
+.recorte[data-visivel="false"] > .impressao {
+  opacity: 0;
+  transform: translate3d(0, 0.55em, 0);
+}
+.recorte[data-visivel="true"]:not([data-parado]) > .impressao {
+  animation: comporLinha .68s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes comporLinha {
+  from { opacity: 0; transform: translate3d(0, 0.55em, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.legendaMovel { display: inline-grid; overflow: clip; padding: .12em .06em; vertical-align: middle; }
+.folhaLegenda { grid-area: 1 / 1; display: block; }
+.pilha, .batida { display: grid; width: 100%; height: 100%; place-items: center; }
+.pilha { position: relative; isolation: isolate; }
+.batida { grid-area: 1 / 1; }
+.batida[aria-hidden="true"] { pointer-events: none; }
+.intervalo { width: min(85%, 640px); text-align: left; }
+.intervalo .titulo { font-size: clamp(3.25rem, min(14vw, 12dvh), 7.6rem); }
+.intervalo em { margin-top: .08em; }
+.intervalo .recorte { padding-right: .12em; }
+.entradaDados { width: 100%; height: 100%; }
+.entradaDados:not([data-parado]) :where(section > h2, h1) {
+  animation: comporLinha .68s .19s cubic-bezier(.18,.79,.22,1) both;
+}
+.selo path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: gravarSelo .96s .14s cubic-bezier(.24,.65,.16,1) backwards;
+}
+@keyframes gravarSelo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.emblema {
+  width: clamp(58px, 13dvh, 112px);
+  height: auto;
+  margin-bottom: clamp(8px, 2dvh, 20px);
+  color: var(--retro-tinta);
+}
+.descricao {
+  max-width: 29em;
+  margin-top: clamp(1rem, 3dvh, 2rem);
+  font:
+    400 clamp(0.95rem, 2.8vw, 1.18rem)/1.5 var(--font-sans), sans-serif;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: reduce) {
+  .centro[data-preludio="true"],
+  .respiro[data-preludio="true"] {
+    visibility: hidden;
+  }
+  .recorte[data-visivel="false"] {
+    visibility: visible;
+  }
+  .recorte[data-visivel="false"] > .impressao {
+    opacity: 1;
+    transform: none;
+  }
+  .recorte[data-visivel="true"] > .impressao, .selo path, .entradaDados :where(section > h2, h1) {
+    animation: none;
+  }
+}
+
+.folhinha {
+  --altura-folha: clamp(9.4rem, min(44vw, 30dvh), 18rem);
+  display: grid;
+  justify-items: center;
+  gap: .3rem;
+}
+.janelaDia {
+  width: 100%;
+  height: calc(var(--altura-folha) * .79);
+  overflow: hidden;
+}
+.folhaData {
+  height: calc(var(--altura-folha) * .79);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+}
+.dia {
+  position: relative;
+  padding: 0 .1em;
+  font-size: calc(var(--altura-folha) * .64);
+  font-weight: 500;
+  line-height: .99;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.mes, .dataAusente {
+  font: 400 clamp(1.6rem, 5vw, 2.9rem)/1.15 var(--font-sans), sans-serif;
+  letter-spacing: -.035em;
+}

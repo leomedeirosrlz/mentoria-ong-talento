@@ -33,7 +33,7 @@ import {
   formatarIntervaloJanela,
 } from "../shared/formatadores";
 import { TrilhaMarcosCampanha } from "../shared/trilha-marcos-campanha";
-import { VitrineKit3D } from "../shared/vitrine-kit-3d";
+import { VitrineKit3D, type VitrineKit3DProps } from "../shared/vitrine-kit-3d";
 import type {
   ItemChecklistCampanhaVM,
   PaginaCampanhaAdultoVM,
@@ -41,6 +41,7 @@ import type {
 } from "../shared/tipos";
 
 export type PaginaCampanhaAdultoProps = {
+  demo?: VitrineKit3DProps["demo"];
   dados: PaginaCampanhaAdultoVM;
   visual3dPadrao?: ReactNode;
   visual3dCompleto?: ReactNode;
@@ -180,6 +181,7 @@ function ItensChecklistAdulto({
 
 /** Página dedicada da campanha para mentores, especialistas e híbridos (T042). */
 export function PaginaCampanhaAdulto({
+  demo,
   dados,
   visual3dPadrao,
   visual3dCompleto,
@@ -390,6 +392,7 @@ export function PaginaCampanhaAdulto({
                   visual3dCompleto
                 ) : (
                   <VitrineKit3D
+                    demo={demo}
                     kit={kitSelecionado}
                     titulo={
                       kitSelecionado === "padrao"

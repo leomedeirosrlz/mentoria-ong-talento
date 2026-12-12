@@ -64,7 +64,8 @@ describe("CardCampanhaAdulto (T028)", () => {
     );
     expect(html).toContain(EXEMPLO_ADULTO_INELEGIVEL.motivoInelegivel!);
     expect(html).toContain("Participação");
-    expect(html).toContain("Ver mais");
+    expect(html).toContain("Conheça a campanha");
+    expect(html).toContain("Ver campanha");
     expect(html).not.toContain("data-trilha-marcos");
     assertSemTermosProibidos(html);
   });
@@ -79,7 +80,8 @@ describe("CardCampanhaAdulto (T028)", () => {
     expect(html).toContain("Kit padrão: 2 de 3 passos");
     expect(html).toContain("Falta: assinar o termo");
     expect(html).toContain("65 de 170 pts");
-    expect(html).toContain("Ver mais");
+    expect(html).toContain("Complete os passos e garanta seu kit");
+    expect(html).toContain("Abrir campanha");
     expect(html).not.toContain("em confirmação");
     expect(html).not.toContain("Inclui:");
     expect(html).not.toContain("Explorar kit em 3D");
@@ -171,7 +173,8 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(html).toContain("35 de 70 pts");
     expect(html).toContain("Falta: assinar o documento próprio");
     expect(html).toContain("12 de 16 passos");
-    expect(html).toContain("Ver mais");
+    expect(html).toContain("Complete os passos e garanta seu kit");
+    expect(html).toContain("Abrir campanha");
     expect(html).not.toContain("em confirmação");
     expect(html).not.toContain("Explorar kit em 3D");
     expect(html).not.toContain("Desbloqueado");
@@ -313,7 +316,8 @@ describe("CardCampanhaJovem (T029)", () => {
       <CardCampanhaJovem resumo={{ ...EXEMPLO_JOVEM_60_CONQUISTA, fase: "inelegivel" }} />
     );
     expect(inelegivel).toContain("Esta edição não está disponível para sua conta.");
-    expect(inelegivel).toContain("Ver mais");
+    expect(inelegivel).toContain("Conheça a campanha");
+    expect(inelegivel).toContain("Ver campanha");
     assertSemTermosProibidos(inelegivel);
 
     const encerrada = renderToStaticMarkup(

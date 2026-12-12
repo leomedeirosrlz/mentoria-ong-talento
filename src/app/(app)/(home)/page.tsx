@@ -435,6 +435,7 @@ export default async function HomePage({
         termo={
           <HomeDestaques
             superficie="equipe"
+            retrospectivaDemo={papelDemo === "mentor_dpp" || papelDemo === "mentor_especialista"}
             termoPendente={termoPendente}
             disponibilidadePendente={disponibilidadePendente}
             cadastroDinamico={resumoCadastro}

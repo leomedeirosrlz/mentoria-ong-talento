@@ -433,13 +433,16 @@ function movimentoDoCorpo({
   return estatico;
 }
 
+type PropsDoBlob = LizaProps & { estatico?: boolean; sorrindo?: boolean };
+
 /** O SVG de fato — tamanho em px resolvido. Quem pede tamanho de
  *  container não chama isto: chama `LizaBlob` com `responsivo`. */
-function BlobSvg({ estado, tamanho, seguirCursor = true, className }: LizaProps) {
+function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorrindo = false, className }: PropsDoBlob) {
   const ref = useRef<SVGSVGElement>(null);
   const clipId = `liza-blob-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const reduzido = useReduzido();
-  const momento = useMomento(estado);
+  const reduzido = useReduzido() || estatico;
+  const chegou = useMomento(estado);
+  const momento = !estatico && chegou;
   const detalhe = tamanho >= 28; // boca, pálpebra, sobrancelha, sombra
 
   const efetivo: LizaEstado = estado === "pronto" && !momento ? "parado" : estado;
@@ -449,7 +452,7 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, className }: LizaProps)
   // "aberto" entra depois da saudação (momento) — a mascote do empty state
   // vira pet assim que para de acenar
   const { humor, entrar, sair, tocar } = useBichinho(
-    efetivo === "parado" || efetivo === "atento" || (efetivo === "aberto" && !momento),
+    !estatico && (efetivo === "parado" || efetivo === "atento" || (efetivo === "aberto" && !momento)),
   );
 
   // tonto = olhos apertados > < e boquinha ondulada; emburrada = vira o
@@ -460,7 +463,7 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, className }: LizaProps)
       ? { ...BASE, alvo: { x: 0, y: 0 }, forma: "aperto" as const, boca: "onda", corpo: { sx: 1, sy: 0.97, rotate: -3 } }
       : humor === "irritado"
         ? { ...BASE, alvo: { x: -0.8, y: 0.1 }, palpebra: 0.22, olhoBaixo: 0.75, boca: "o", bocaEscala: 0.55, bocaX: -1.5, bravaEsq: detalhe, bravaDir: detalhe, olhoTilt: -3, corpo: { sx: 1.04, sy: 0.95, rotate: -3 } }
-        : humor === "timida"
+        : (humor === "timida" || sorrindo)
           ? { ...BASE, forma: "arco" as const, boca: "sorriso", bochecha: 0.8, corpo: { sx: 1.03, sy: 0.95, rotate: 0 } }
           : humor === "cochilo"
             ? { ...BASE, alvo: { x: 0, y: 0.35 }, forma: "fenda" as const, boca: "o", bocaEscala: 0.6, olhoTilt: 6, corpo: { sx: 1, sy: 0.96, rotate: -2 } }
@@ -696,12 +699,12 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, className }: LizaProps)
 export function LizaBlob({
   responsivo,
   ...p
-}: LizaProps & { responsivo?: boolean }) {
+}: PropsDoBlob & { responsivo?: boolean }) {
   if (!responsivo) return <BlobSvg {...p} />;
   return <BlobResponsivo {...p} />;
 }
 
-function BlobResponsivo({ tamanho, className, ...p }: LizaProps) {
+function BlobResponsivo({ tamanho, className, ...p }: PropsDoBlob) {
   const { ref, px } = useMedida(tamanho);
   return (
     <span

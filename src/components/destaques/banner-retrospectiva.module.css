@@ -1,0 +1,144 @@
+.capa {
+  --espessura-borda: 2px;
+  position: relative;
+  height: 100%;
+  width: 100%;
+  container-type: inline-size;
+  color: #f8f7e9;
+  border-radius: 1rem;
+  background: #302935;
+  padding: var(--espessura-borda);
+}
+:global([data-trilho-destaques]):has(.capa) {
+  /* O halo cabe na área de rolagem sem deslocar os slides ou seus controles. */
+  margin: -8px -10px;
+  padding: 12px;
+}
+.borda {
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+}
+.borda::before, .borda canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity .18s ease-out;
+}
+.borda::before {
+  content: "";
+  border: 30px solid transparent;
+  /* Quatro cantos em tamanho natural; só os trechos retos do quadro se estendem. */
+  border-image: url("/banners/retrospectiva-prisma.webp") 60 / 30px stretch;
+}
+.borda canvas { display: block; opacity: 0; }
+.borda[data-prisma="vivo"] canvas { opacity: 1; }
+.borda[data-prisma="vivo"]::before { opacity: 0; }
+.capa[data-borda-animada] .borda[data-prisma="impresso"]::before {
+  border-image-source: url("/banners/retrospectiva-prisma-movimento.webp");
+  border-image-slice: 30;
+}
+.papel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: clamp(224px, 31cqw, 260px);
+  height: 100%;
+  overflow: hidden;
+  border-radius: calc(1rem - var(--espessura-borda));
+  background: radial-gradient(ellipse at 78% 52%, #294336 0%, #122521 43%, #101b1b 77%);
+}
+.papel::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: url("/demo/retrospectiva-grao.png") repeat;
+  opacity: .078;
+  pointer-events: none;
+}
+.vidro {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: clamp(276px, 49cqw, 447px);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  background: url("/banners/retrospectiva-luz.webp") center / cover no-repeat;
+  mask-image: radial-gradient(ellipse 65% 67% at 53% 50%, black 56%, transparent 84%);
+  pointer-events: none;
+}
+.vidro canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .38s ease;
+}
+.vidro canvas[data-pintado] { opacity: 1; }
+.conteudo {
+  position: relative;
+  padding: clamp(20px, 3.2cqw, 34px) clamp(20px, 4.4cqw, 44px);
+  pointer-events: none;
+}
+.remetente { display: flex; align-items: center; gap: .52rem; color: #e1e7d4; font-size: .82rem; }
+.remetente > span { display: grid; place-items: center; width: 22px; height: 22px; }
+.titulo {
+  margin: clamp(12px, 2cqw, 20px) 0 clamp(18px, 2.4cqw, 25px);
+  padding-right: .12em;
+  font: 500 clamp(28px, 5.6cqw, 54px)/1.05 var(--font-sans), sans-serif;
+  letter-spacing: -.052em;
+}
+.titulo em { display: block; font-style: normal; color: #e2f19b; }
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: .5rem;
+  padding: 0 1.125rem;
+  border-radius: 100px;
+  background: #f6f6e8;
+  color: #1e2923;
+  font-size: clamp(.78rem, 1.8cqw, .875rem);
+  font-weight: 600;
+  transition: background-color .15s ease;
+}
+.capa:hover .cta { background: #ffffff; }
+.cta svg { transition: transform .32s cubic-bezier(.2,.75,.22,1); }
+.capa .alvo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: transparent;
+}
+.capa .alvo:focus-visible { outline: 3px solid #f5d95a; outline-offset: -5px; }
+.capa:focus-within .cta svg { transform: translate(2px,-2px); }
+@media (hover: hover) {
+  .capa:hover .cta svg { transform: translate(2px,-2px); }
+}
+@container (max-width: 530px) {
+  .vidro { right: -42px; width: clamp(210px, 56cqw, 292px); top: 45%; }
+  .conteudo { background: linear-gradient(90deg, #101c1b70, #101c1b2a 48%, transparent 64%); }
+}
+@container (max-width: 440px) {
+  .papel { min-height: 240px; }
+  .vidro { right: -22px; top: 44%; width: clamp(180px, 58cqw, 250px); }
+  .titulo { font-size: clamp(28px, 8cqw, 34px); margin-block: 11px 16px; }
+  .titulo span { display: block; }
+}
+@container (max-width: 340px) {
+  .vidro { right: -35px; }
+  .conteudo { padding-inline: 16px; }
+}
+@container (max-width: 310px) {
+  .vidro { right: -47px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vidro canvas, .cta svg { transition: none; }
+  .capa .cta svg { transform: none; }
+}

@@ -158,12 +158,18 @@ const nextConfig: NextConfig = {
     "localhost",
   ],
   async rewrites() {
-    if (!supabaseProxyTarget) return [];
+    // A prévia anônima serve só estes quatro modelos; as URLs da campanha
+    // continuam atrás da sessão. Não há exceção global por extensão.
+    const modelosDemo = ["cde78", "cjk01-estojo", "cjk01-canetas", "cpo86"].map(nome => ({
+      source: `/demo/campanha-031/3d/${nome}.glb`,
+      destination: `/campanha-031/3d/${nome}.glb`,
+    }));
     return [
-      {
+      ...modelosDemo,
+      ...(supabaseProxyTarget ? [{
         source: "/supabase/:path*",
         destination: `${supabaseProxyTarget}/:path*`,
-      },
+      }] : []),
     ];
   },
   async headers() {

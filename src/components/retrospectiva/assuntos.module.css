@@ -1,0 +1,62 @@
+.explorar {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  width: min(100%, 36rem);
+  height: 100%;
+  min-height: 0;
+  text-align: start;
+}
+.explorar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset-block: -10dvh;
+  left: 50%;
+  width: min(100vw, 82rem);
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse 78% 64% at 40% 50%, #102b2bd6 14%, #102b2b99 62%, transparent);
+  opacity: .45;
+  transition: opacity .32s;
+}
+.explorar[data-tema-aberto="true"]::before { opacity: 1; }
+.painel { width: 100%; min-width: 0; min-height: 0; max-height: 100cqh; display: flex; flex-direction: column; }
+.chamada, .titulo {
+  font-weight: 500;
+  letter-spacing: -.052em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.chamada { font-size: clamp(1.8rem,min(7.8vw,6.4dvh),3.4rem); }
+.dica, .contagem { margin: .6rem 0 clamp(14px,2.6dvh,26px); font-size: clamp(.84rem,2.8vw,1rem); color: #e2ebd8; }
+.lista { display: grid; }
+.lista li, .encontros li { border-bottom: 1px solid #d0e6be55; }
+.lista li:first-child, .encontros li:first-child { border-top: 1px solid #d0e6be55; }
+.lista li, .explorar .encontros li { animation: entrar .32s cubic-bezier(.22,.7,.2,1) backwards; }
+@keyframes entrar { from { opacity: 0; transform: translateY(7px); } }
+.painel .linha {
+  width: 100%; min-height: max(44px,7dvh); display: grid; grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center; gap: clamp(6px,2vw,18px); padding: 6px 0;
+  white-space: normal; text-align: left; color: inherit;
+}
+.linha:hover .nome, .linha:focus-visible .nome { color: var(--retro-tinta); }
+.nome { display: inline-block; width: fit-content; }
+.linha .nome { font-size: clamp(1.04rem,min(4.7vw,4dvh),1.87rem); letter-spacing: -.035em; line-height: 1.13; }
+.linha small { font-size: clamp(.71rem,2.5vw,.88rem); color: #e1ead8; font-weight: 400; white-space: nowrap; }
+.linha svg, .voltar svg { color: var(--retro-tinta); }
+.painel .voltar { min-height: 44px; align-self: flex-start; padding: 0 .2rem; gap: .5rem; color: #e0efca; font-size: .85rem; }
+.titulo { margin: clamp(7px,1.9dvh,20px) 0 0; color: var(--retro-tinta); font-size: clamp(2.5rem,min(11vw,9dvh),5rem); }
+.rolagem { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; scrollbar-width: thin; scrollbar-color: #98ae80 transparent; }
+.encontros li { padding: clamp(8px,1.6dvh,16px) 2px; }
+.encontros li span, .encontros li strong { display: block; }
+.encontros li span { font-size: clamp(.7rem,2.6vw,.86rem); opacity: .82; }
+.encontros li strong { margin-top: .25rem; font-size: clamp(1rem,min(4.5vw,3.2dvh),1.47rem); font-weight: 450; line-height: 1.2; overflow-wrap: anywhere; }
+.explorar[data-parado] li { animation: none; }
+.explorar[data-parado]::before { transition: none; }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .explorar { width: min(85vw,47rem); }
+  .lista { grid-template-columns: 1fr 1fr; gap: 0 26px; }
+  .lista li:nth-child(2) { border-top: 1px solid #d0e6be55; }
+  .titulo { margin-top: 0; }
+}

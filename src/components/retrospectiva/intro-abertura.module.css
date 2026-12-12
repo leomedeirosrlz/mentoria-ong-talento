@@ -1,0 +1,178 @@
+.raiz {
+  --tamanho-liza: clamp(44px, min(13vw, 8.5dvh), 72px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 52px 22px 35px;
+  text-align: center;
+}
+.centroMarca {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 48%;
+  translate: -50% -50%;
+  width: clamp(200px, min(57vw, 53dvh), 420px);
+  aspect-ratio: 6085 / 778;
+  pointer-events: none;
+}
+.impressao,
+.marca {
+  position: absolute;
+  inset: 0;
+}
+.marca {
+  background: url("/demo/retrospectiva-marca.webp") center / contain no-repeat;
+}
+.legendaMarca {
+  position: absolute;
+  top: calc(100% + 19px);
+  left: -10%;
+  width: 120%;
+  color: #e8efd9;
+  font:
+    400 clamp(0.82rem, 2.1vw, 1rem)/1.45 var(--font-sans),
+    sans-serif;
+}
+.origem {
+  position: absolute;
+  left: 74.669%;
+  top: 87.097%;
+  width: 3.2%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+}
+.centroPonto {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--tamanho-liza);
+  height: var(--tamanho-liza);
+  translate: -50% -50%;
+}
+.voo,
+.ponto,
+.blob {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.voo {
+  transform-origin: center;
+}
+.ponto {
+  border-radius: 50%;
+  background: #ffd531;
+}
+.halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(100px, 16vmin, 160px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    transparent 32%,
+    #ffd53115 46%,
+    #d8ed8c66 53%,
+    #a0c6441f 61%,
+    transparent 71%
+  );
+}
+.convite {
+  width: min(100%, 820px);
+}
+.pouso {
+  display: grid;
+  place-items: center;
+  width: var(--tamanho-liza);
+  height: var(--tamanho-liza);
+  margin: 0 auto clamp(10px, 2.2dvh, 24px);
+}
+.raiz[data-fase="formando"] .palavras {
+  visibility: hidden;
+}
+.edicao {
+  margin-bottom: clamp(10px, 2dvh, 19px);
+  color: #e1eace;
+  font-size: clamp(0.83rem, 2.6vw, 1.1rem);
+}
+.pergunta {
+  font-size: clamp(2.75rem, min(12vw, 10.7dvh), 6.8rem);
+  line-height: 1.03;
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.pergunta em {
+  display: block;
+  color: var(--retro-tinta);
+  font:
+    400 1.03em/1.08 var(--font-sans),
+    sans-serif;
+}
+.acao {
+  display: inline-flex;
+  min-height: 44px;
+  margin-top: clamp(14px, 3.4dvh, 36px);
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+}
+.acao svg {
+  color: var(--retro-tinta);
+}
+.acaoToque {
+  display: none;
+}
+@media (pointer: coarse) {
+  .acaoDesktop {
+    display: none;
+  }
+  .acaoToque {
+    display: inline;
+  }
+}
+.raiz[data-fase="convite"] :is(.acao, .edicao) {
+  animation: acender 0.55s 0.15s both;
+}
+@keyframes acender {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .centroMarca {
+    visibility: hidden;
+  }
+  .raiz[data-fase="formando"] .palavras {
+    visibility: visible;
+  }
+  .raiz[data-fase="convite"] :is(.acao, .edicao) {
+    animation: none;
+  }
+}
+@media (max-height: 485px) {
+  .raiz {
+    --tamanho-liza: clamp(38px, 11dvh, 52px);
+  }
+  .pouso {
+    margin-bottom: 4px;
+  }
+  .pergunta {
+    font-size: clamp(1.9rem, 8dvh, 3rem);
+  }
+  .acao,
+  .edicao {
+    margin: 0;
+  }
+}

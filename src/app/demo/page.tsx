@@ -12,6 +12,7 @@ import {
 // quebraria a página (server component) se viesse como import de valor
 import type { Icon } from "@phosphor-icons/react";
 import { DemoEnterButton } from "@/components/demo-enter-button";
+import { BannerRetrospectiva } from "@/components/destaques/banner-retrospectiva";
 import { papelLabelComposto } from "@/lib/ciclo";
 import { entrarNaDemo } from "@/lib/demo/actions";
 import { getDemoData } from "@/lib/demo/data";
@@ -86,6 +87,10 @@ export default async function DemoPage() {
           Nada do que você fizer é gravado. Ao entrar, você passa pela
           apresentação de primeiro acesso, como um usuário real.
         </p>
+
+        <div id="retrospectiva" className="mt-5">
+          <BannerRetrospectiva href="/demo/minha-retrospectiva" />
+        </div>
 
         {/* min-[360px] em vez de sm: a 390px já cabem 2 colunas (~173px/card)
             e os 4 cards sobem inteiros pra cima do fold a 844px */}

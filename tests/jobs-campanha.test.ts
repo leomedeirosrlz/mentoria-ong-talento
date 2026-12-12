@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ParticipanteJobCampanha } from "@/lib/jobs-campanha";
 import {
+  avaliacaoJovemElegivel,
   montarSnapshotD0,
   processarRodadaCampanha,
   type ItemCreditoJobCampanha,
@@ -112,6 +113,22 @@ describe("jobs da campanha 031", () => {
     expect(r.participantes).toBe(150);
     expect(log.filter((x) => x.nome === "padrao")).toHaveLength(150);
     expect(durMs).toBeLessThan(5_000);
+  });
+
+  it("ignora avaliação de jovem fora da janela e usa a primeira dentro dela", () => {
+    const janela = { inicio: "2026-12-05", fim: "2026-12-15" };
+    const mapa = avaliacaoJovemElegivel(
+      [
+        { respondido_por_profile_id: "a", created_at: "2026-11-20T12:00:00Z" },
+        { respondido_por_profile_id: "b", created_at: "2026-12-07T12:00:00Z" },
+        { respondido_por_profile_id: "b", created_at: "2026-12-08T12:00:00Z" },
+        { respondido_por_profile_id: "c", created_at: null },
+      ],
+      janela
+    );
+    expect(mapa.has("a")).toBe(false);
+    expect(mapa.get("b")).toBe("2026-12-07T12:00:00Z");
+    expect(mapa.has("c")).toBe(false);
   });
 
   it("monta snapshot D0 determinístico e sem números duplicados/cobertos", () => {
