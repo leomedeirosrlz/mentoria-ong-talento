@@ -24,8 +24,9 @@
     rgb(16 24 21 / 0.06) 59%,
     rgb(183 226 108 / 0.46) 74%,
     rgb(255 196 96 / 0.5) 89%,
-    rgb(255 138 102 / 0.4) 100%
+    rgb(255 150 96 / 0.44) 100%
   );
+  background-size: 200% 100%;
   filter: blur(7px);
   opacity: 0.78;
 }
@@ -46,6 +47,7 @@
     #ff8460 94%,
     #ff9666 100%
   );
+  background-size: 200% 100%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -60,9 +62,9 @@
 
 .prismaCanvas {
   position: absolute;
-  inset: -12px;
-  width: calc(100% + 24px);
-  height: calc(100% + 24px);
+  inset: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 32px);
   pointer-events: none;
   display: block;
   opacity: 0;
@@ -87,11 +89,38 @@
   opacity: 0.45;
 }
 
+/* Fallback nunca fica parado: o espectro desliza em loop enquanto o canvas
+   WebGL não assumiu (data-prisma="vivo" desliga as camadas de fallback). */
+@keyframes prismaDesliza {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.prismaBotao:not([data-prisma="vivo"]) .prismaHalo {
+  animation: prismaDesliza 7s linear infinite;
+}
+
+.prismaBotao:not([data-prisma="vivo"]) .prismaBorda {
+  animation: prismaDesliza 9s linear infinite;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .prismaBotao:not([data-prisma="vivo"]):hover .prismaHalo {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .prismaHalo,
   .prismaBorda,
   .prismaFace,
   .prismaCanvas {
     transition: none;
+  }
+
+  .prismaBotao:not([data-prisma="vivo"]) .prismaHalo,
+  .prismaBotao:not([data-prisma="vivo"]) .prismaBorda {
+    animation: none;
   }
 }

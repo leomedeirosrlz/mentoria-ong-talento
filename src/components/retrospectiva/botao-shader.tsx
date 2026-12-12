@@ -30,7 +30,10 @@ interface BotaoShaderProps {
   estatico?: boolean;
 }
 
-const HALO_PX = 12;
+const HALO_PX = 16;
+// O relógio do prisma foi calibrado para o perímetro do banner; na cápsula do
+// botão a frente de luz precisa atravessar um perímetro bem menor no mesmo tempo.
+const PRISMA_TIME_SCALE = 2.4;
 
 const VS_CETIM = `#version 300 es
 precision highp float;
@@ -263,7 +266,7 @@ void main() {
   vec3 direto = luzIncidente(u, vRelogios, 0.);
   vec3 refletido = luzIncidente(u + .021 + .014 * faceta, vRelogios + .012, .65);
   vec3 espectro = (.94 + .19 * foco) * direto + (.15 + .37 * fresnel) * refletido;
-  float ganho = mix(.28 + .95 * arcoToque, 1. + .35 * arcoToque, uBordaMod);
+  float ganho = mix(.28 + .95 * arcoToque, 1. + .75 * arcoToque, uBordaMod);
   espectro *= ganho;
 
   vec3 energia = vec3(
@@ -274,19 +277,19 @@ void main() {
   vec3 linear = 1. - exp(-energia);
   vec3 tinta = paraTela(linear);
 
-  float espessura = .76 + .26 * (.5 + .5 * fora.y);
+  float espessura = 1.3 + .5 * (.5 + .5 * fora.y);
   float fio = 1. - smoothstep(espessura - .5 * pixel, espessura + .5 * pixel, abs(d));
   float foraDoFio = max(d, 0.);
   float pico = max(linear.r, max(linear.g, linear.b));
-  float halo = (.42 * exp(-foraDoFio / 2.7) + .26 * exp(-.5 * foraDoFio * foraDoFio / 32.))
-             * (.20 + .80 * pico) * smoothstep(-1.8, -.45, d) * (1. - smoothstep(7., uCaixa.z + .8, foraDoFio));
-  halo *= mix(.22 + .78 * clamp(arcoToque, 0., 1.), 1., uBordaMod);
+  float halo = (.55 * exp(-foraDoFio / 3.4) + .38 * exp(-.5 * foraDoFio * foraDoFio / 48.))
+             * (.25 + .75 * pico) * smoothstep(-1.8, -.45, d) * (1. - smoothstep(7., uCaixa.z + .8, foraDoFio));
+  halo *= mix(.22 + .78 * clamp(arcoToque, 0., 1.), .72 + .55 * clamp(arcoToque, 0., 1.), uBordaMod);
 
   float difusao = clamp(log2(1. + (2. + 2. * foraDoFio) * 256. / (4. * quarto)), 0., 4.);
   vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(u, vRelogios, difusao)));
 
-  float beira = exp(-max(0., -d) / 4.2) * smoothstep(-10., -1., d);
-  centro += linear * beira * (.16 + .18 * arcoToque) + grao * (.12 + .65 * beira);
+  float beira = exp(-max(0., -d) / 7.) * smoothstep(-10., -1., d);
+  centro += linear * beira * (.20 + .26 * arcoToque) + grao * (.12 + .65 * beira);
 
   float prismaA = fio + (1. - fio) * halo;
   vec3 prismaRgb = tinta * fio + luzDifusa * (1. - fio) * halo;
@@ -485,7 +488,8 @@ export function BotaoShader({
         gl.uniform4f(uCaixa, wCss, hCss, HALO_PX, raioCapsula);
       }
       gl.uniform2f(uPtr, hx, hy);
-      gl.uniform1f(uTime, (agora - inicio) * 0.001);
+      const t = (agora - inicio) * 0.001;
+      gl.uniform1f(uTime, ehCetim ? t : t * PRISMA_TIME_SCALE);
       gl.uniform1f(uBordaMod, bordaRef.current === "toque" ? 0 : 1);
       gl.uniform1f(uHover, hov);
       gl.uniform1f(uPress, ptrRef.current.press);
