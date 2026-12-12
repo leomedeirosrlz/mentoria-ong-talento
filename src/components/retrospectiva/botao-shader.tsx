@@ -200,20 +200,15 @@ float refratar(float onda, vec3 incidente, vec3 normal, vec2 tangente) {
 }
 
 vec3 luzIncidente(vec3 u, vec3 t, float nivel) {
-  // A energia do mapa se concentra na emenda u=0 e vale ~3x a do ponto oposto.
-  // Somar o feixe com o par meia-volta adiante equilibra a densidade em volta
-  // da cápsula: as faixas de energia do mapa são quase complementares.
+  // Amostragem única como no banner: os vãos escuros do mapa separam as
+  // partículas; somar um segundo feixe preenchia os vãos e misturava os matizes.
   vec3 amostra = vec3(
     textureLod(uIluminacao, vec2(u.r, t.r), nivel).r,
     textureLod(uIluminacao, vec2(u.g, t.g), nivel).g,
     textureLod(uIluminacao, vec2(u.b, t.b), nivel).b
-  ) + vec3(
-    textureLod(uIluminacao, vec2(u.r + .5, t.r), nivel).r,
-    textureLod(uIluminacao, vec2(u.g + .5, t.g), nivel).g,
-    textureLod(uIluminacao, vec2(u.b + .5, t.b), nivel).b
   );
   vec3 linear = mix(amostra / 12.92, pow((amostra + .055) / 1.055, vec3(2.4)), step(.04045, amostra));
-  return -log(max(vec3(.012), 1. - linear)) * .55;
+  return -log(max(vec3(.012), 1. - linear));
 }
 
 vec3 paraTela(vec3 linear) {
@@ -294,11 +289,13 @@ void main() {
   float fio = 1. - smoothstep(espessura - .5 * pixel, espessura + .5 * pixel, abs(d));
   float foraDoFio = max(d, 0.);
   float pico = max(linear.r, max(linear.g, linear.b));
-  float halo = (.55 * exp(-foraDoFio / 3.4) + .38 * exp(-.5 * foraDoFio * foraDoFio / 48.))
+  float halo = (.50 * exp(-foraDoFio / 2.7) + .32 * exp(-.5 * foraDoFio * foraDoFio / 32.))
              * (.25 + .75 * pico) * smoothstep(-1.8, -.45, d) * (1. - smoothstep(7., uCaixa.z + .8, foraDoFio));
   halo *= mix(.22 + .78 * clamp(arcoToque, 0., 1.), .72 + .55 * clamp(arcoToque, 0., 1.), uBordaMod);
 
-  float difusao = clamp(log2(1. + (2. + 2. * foraDoFio) * 256. / (4. * quarto)), 0., 4.);
+  // No perímetro curto da cápsula o mip da difusão dispara e o halo vira uma
+  // névoa branca; o teto menor preserva o matiz espectral do brilho do banner.
+  float difusao = clamp(log2(1. + (2. + 2. * foraDoFio) * 256. / (4. * quarto)), 0., 2.4);
   vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(u, vRelogios, difusao)));
 
   float beira = exp(-max(0., -d) / 4.5) * smoothstep(-10., -1., d);
