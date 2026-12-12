@@ -31,9 +31,9 @@ interface BotaoShaderProps {
 }
 
 const HALO_PX = 16;
-// O relógio do prisma foi calibrado para o perímetro do banner; na cápsula do
-// botão a frente de luz precisa atravessar um perímetro bem menor no mesmo tempo.
-const PRISMA_TIME_SCALE = 2.4;
+// O prisma herda o relógio do banner sem aceleração extra: na cápsula a frente
+// de luz percorre o perímetro menor em movimento calmo, sem correr.
+const PRISMA_TIME_SCALE = 1.0;
 
 const VS_CETIM = `#version 300 es
 precision highp float;
@@ -132,6 +132,7 @@ out vec2 vPonto;
 flat out vec3 vRelogios;
 flat out vec3 vDesvios;
 flat out vec3 vFaseOptica;
+flat out float vGiro;
 
 float aleatorio(float x) {
   x = fract(x * .1031);
@@ -160,6 +161,10 @@ void main() {
   vRelogios = t / 4.15 + .022 * sin(.91 * t) + soltar * .077 * correntes(t * vec3(.83, 1.04, .71), chaves);
   vDesvios = soltar * .17 * correntes(t * vec3(1.18, .69, .97), chaves + 37.2);
   vFaseOptica = .74 * t + vec3(-.29, 0., .24) + soltar * .79 * correntes(t * vec3(.52, .83, .61), chaves + 91.);
+  // O mapa de espectro concentra energia perto da emenda u=0; sem este giro a
+  // concentração ficaria parada no lado direito da cápsula. A volta completa
+  // leva ~30s, então cada trecho do perímetro recebe a frente de luz por vez.
+  vGiro = t * .21;
 }
 `;
 
@@ -178,6 +183,7 @@ in vec2 vPonto;
 flat in vec3 vRelogios;
 flat in vec3 vDesvios;
 flat in vec3 vFaseOptica;
+flat in float vGiro;
 
 out vec4 fragColor;
 
@@ -194,13 +200,20 @@ float refratar(float onda, vec3 incidente, vec3 normal, vec2 tangente) {
 }
 
 vec3 luzIncidente(vec3 u, vec3 t, float nivel) {
+  // A energia do mapa se concentra na emenda u=0 e vale ~3x a do ponto oposto.
+  // Somar o feixe com o par meia-volta adiante equilibra a densidade em volta
+  // da cápsula: as faixas de energia do mapa são quase complementares.
   vec3 amostra = vec3(
     textureLod(uIluminacao, vec2(u.r, t.r), nivel).r,
     textureLod(uIluminacao, vec2(u.g, t.g), nivel).g,
     textureLod(uIluminacao, vec2(u.b, t.b), nivel).b
+  ) + vec3(
+    textureLod(uIluminacao, vec2(u.r + .5, t.r), nivel).r,
+    textureLod(uIluminacao, vec2(u.g + .5, t.g), nivel).g,
+    textureLod(uIluminacao, vec2(u.b + .5, t.b), nivel).b
   );
   vec3 linear = mix(amostra / 12.92, pow((amostra + .055) / 1.055, vec3(2.4)), step(.04045, amostra));
-  return -log(max(vec3(.012), 1. - linear));
+  return -log(max(vec3(.012), 1. - linear)) * .55;
 }
 
 vec3 paraTela(vec3 linear) {
@@ -251,7 +264,7 @@ void main() {
   float bisel = .64 + .26 * clamp(d, -1., 1.);
   vec3 normal = normalize(vec3((fora + tangente * faceta) * bisel, .78));
   vec3 incidente = normalize(vec3(.31, -.24, -1.));
-  vec3 angulo = a + vDesvios + .32 * vec3(
+  vec3 angulo = a + vGiro + vDesvios + .32 * vec3(
     refratar(.650, incidente, normal, tangente),
     refratar(.535, incidente, normal, tangente),
     refratar(.455, incidente, normal, tangente)
@@ -277,7 +290,7 @@ void main() {
   vec3 linear = 1. - exp(-energia);
   vec3 tinta = paraTela(linear);
 
-  float espessura = 1.3 + .5 * (.5 + .5 * fora.y);
+  float espessura = .75 + .3 * (.5 + .5 * fora.y);
   float fio = 1. - smoothstep(espessura - .5 * pixel, espessura + .5 * pixel, abs(d));
   float foraDoFio = max(d, 0.);
   float pico = max(linear.r, max(linear.g, linear.b));
@@ -288,7 +301,7 @@ void main() {
   float difusao = clamp(log2(1. + (2. + 2. * foraDoFio) * 256. / (4. * quarto)), 0., 4.);
   vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(u, vRelogios, difusao)));
 
-  float beira = exp(-max(0., -d) / 7.) * smoothstep(-10., -1., d);
+  float beira = exp(-max(0., -d) / 4.5) * smoothstep(-10., -1., d);
   centro += linear * beira * (.20 + .26 * arcoToque) + grao * (.12 + .65 * beira);
 
   float prismaA = fio + (1. - fio) * halo;
