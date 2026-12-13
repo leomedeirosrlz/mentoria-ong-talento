@@ -66,13 +66,7 @@ import {
   OpcaoPilula,
   OVERLINE,
 } from "@/components/ui/filtro-opcoes";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import { Input } from "@/components/ui/input";
 import { EspecialistaCatalogoCard } from "@/components/especialista-catalogo-card";
 import { SecaoPessoas } from "@/components/secao-pessoas";
@@ -1643,12 +1637,36 @@ export function PessoasListas({
           rascunho que aplica tudo de uma vez. Agrupar e Ordenar são
           controles de visão: não entram no selo de ativos e o "Limpar"
           os preserva */}
-      <Dialog open={filtrosAberto} onOpenChange={setFiltrosAberto}>
-        <DialogContent size="md">
-          <DialogHeader>
-            <DialogTitle>Filtros</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
+      <FormSurface
+        open={filtrosAberto}
+        onOpenChange={setFiltrosAberto}
+        titulo="Filtros"
+        size="lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              className="sm:me-auto"
+              disabled={draftAtivos === 0}
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  cat: "todos",
+                  status: "todos",
+                  pendencias: false,
+                }))
+              }
+            >
+              Limpar
+            </Button>
+            <Button type="button" onClick={aplicarDraft}>
+              Aplicar{draftAtivos > 0 ? ` (${draftAtivos})` : ""}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
             <fieldset>
               <legend className={OVERLINE}>Agrupar</legend>
               <div className="mt-1.5 grid grid-cols-2 gap-1.5">
@@ -1782,29 +1800,7 @@ export function PessoasListas({
               </div>
             </fieldset>
           </div>
-          <DialogFooter sticky>
-            <Button
-              type="button"
-              variant="ghost"
-              className="sm:me-auto"
-              disabled={draftAtivos === 0}
-              onClick={() =>
-                setDraft((d) => ({
-                  ...d,
-                  cat: "todos",
-                  status: "todos",
-                  pendencias: false,
-                }))
-              }
-            >
-              Limpar
-            </Button>
-            <Button type="button" onClick={aplicarDraft}>
-              Aplicar{draftAtivos > 0 ? ` (${draftAtivos})` : ""}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </FormSurface>
     </>
   );
 }

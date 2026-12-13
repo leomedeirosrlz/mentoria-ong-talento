@@ -806,7 +806,7 @@ export function RegistroForm({
       data-testid="registro-form"
       className={cn(
         "space-y-5",
-        !embutido && "rounded-xl bg-card p-5 shadow-[var(--shadow-border)]"
+        !embutido && "sm:rounded-xl sm:bg-card sm:p-5 sm:shadow-[var(--shadow-border)]"
       )}
     >
       <div>

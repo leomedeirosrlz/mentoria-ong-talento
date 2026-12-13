@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactElement } from "react";
 import {
   CaretDown,
   ChatsCircle,
@@ -14,18 +14,11 @@ import { abrirChamado } from "@/lib/actions-chamados";
 import { CHAMADO_CATEGORIA_LABEL } from "@/lib/ciclo";
 import type { ChamadoCategoria } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { FormSurface } from "@/components/form-surface";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -185,29 +178,40 @@ export function NovoChamadoDialog({
   const duplaLabel = duplas?.find((d) => d.id === dupla)?.label;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {trigger !== null && <DialogTrigger render={trigger as never} />}
-      <DialogContent
-        size="lg"
-        className={cn(
-          // celular: folha presa embaixo, cantos só em cima, desliza da borda
-          "max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-h-[92dvh] max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom max-sm:data-closed:zoom-out-100 max-sm:data-closed:slide-out-to-bottom"
-        )}
+    <FormSurface
+      open={open}
+      onOpenChange={setOpen}
+      trigger={trigger === null ? undefined : (trigger as ReactElement)}
+      titulo={rotuloAberturaChamado(papel)}
+      size="lg"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="novo-chamado-form"
+            disabled={pending || !pronto}
+          >
+            {pending && <CircleNotch className="animate-spin" aria-hidden />}
+            {rotuloEnvioChamado(papel)}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="novo-chamado-form"
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          enviar();
+        }}
       >
-        <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">
-            {rotuloAberturaChamado(papel)}
-          </DialogTitle>
-        </DialogHeader>
-
-        <form
-          id="novo-chamado-form"
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            enviar();
-          }}
-        >
           <div className="space-y-1.5">
             <Label htmlFor="chamado-assunto">
               {jovem ? "O que aconteceu?" : "Assunto"}
@@ -334,30 +338,23 @@ export function NovoChamadoDialog({
               )}
             </div>
           )}
-        </form>
 
-        <DialogFooter
-          sticky
-          className="max-sm:-mx-4 max-sm:rounded-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
-        >
-          <Button
-            type="button"
-            variant="outline"
-            className="max-sm:hidden"
-            onClick={() => setOpen(false)}
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            form="novo-chamado-form"
-            disabled={pending || !pronto}
-          >
-            {pending && <CircleNotch className="animate-spin" aria-hidden />}
-            {rotuloEnvioChamado(papel)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          {!pronto && (
+            <p className="text-xs text-muted-foreground">
+              {assunto.trim().length < 2 && !categoriaFinal
+                ? jovem
+                  ? "Escreva o que aconteceu e escolha sobre o quê para enviar."
+                  : "Preencha o assunto e escolha uma categoria para enviar."
+                : assunto.trim().length < 2
+                  ? jovem
+                    ? "Escreva pelo menos 2 caracteres em O que aconteceu para enviar."
+                    : "Escreva pelo menos 2 caracteres no assunto para enviar."
+                  : jovem
+                    ? "Escolha sobre o quê acima para enviar."
+                    : "Escolha uma categoria acima para enviar."}
+            </p>
+          )}
+      </form>
+    </FormSurface>
   );
 }

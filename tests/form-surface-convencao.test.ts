@@ -101,4 +101,61 @@ describe("superfície única por viewport (spec 022)", () => {
       expect(src, p).not.toMatch(DENSA_NUNCA_MD);
     }
   });
+
+  it("pessoas-dialogs, pessoa-actions e mentorado-actions: hosts de WizardPassos abrem em FormSurface 2xl com guarda de rascunho", () => {
+    const pd = ler("src/components/pessoas-dialogs.tsx");
+    for (const fn of ["NovaPessoaDialog", "NovoMentoradoDialog"]) {
+      const b = bloco(pd, fn);
+      expect(b, fn).toContain("<FormSurface");
+      expect(b, fn).toContain('size="2xl"');
+      expect(b, fn).toContain("confirmarFechar");
+      expect(b, fn).toContain("onDirtyChange");
+      expect(b, fn).toContain("saveAnywhere");
+      expect(b, fn).not.toContain("<DialogContent");
+    }
+    expect(pd.match(/<DialogContent/g)).toBeNull();
+    expect(pd).not.toMatch(DENSA_NUNCA_MD);
+
+    const pa = ler("src/components/pessoa-actions.tsx");
+    const editPa = bloco(pa, "PessoaActions");
+    expect(editPa).toContain("<FormSurface");
+    expect(editPa).toContain('size="2xl"');
+    expect(editPa).toContain("confirmarFechar");
+    expect(editPa).toContain("onDirtyChange");
+    expect(editPa).toContain("saveAnywhere");
+    // único DialogContent restante é a troca simples de papel (1 campo)
+    expect(pa.match(/<DialogContent/g)).toHaveLength(1);
+    expect(pa).not.toMatch(DENSA_NUNCA_MD);
+
+    const ma = ler("src/components/mentorado-actions.tsx");
+    const editMa = bloco(ma, "MentoradoActions");
+    expect(editMa).toContain("<FormSurface");
+    expect(editMa).toContain('size="2xl"');
+    expect(editMa).toContain("confirmarFechar");
+    expect(editMa).toContain("onDirtyChange");
+    expect(editMa).toContain("saveAnywhere");
+    expect(ma.match(/<DialogContent/g)).toBeNull();
+    expect(ma).not.toMatch(DENSA_NUNCA_MD);
+  });
+
+  it("nova-dupla-dialog e novo-chamado-dialog: abrem em FormSurface com form associado ao footer", () => {
+    const nd = ler("src/components/nova-dupla-dialog.tsx");
+    const ndBloco = bloco(nd, "NovaDuplaDialog");
+    expect(ndBloco).toContain("<FormSurface");
+    expect(ndBloco).toContain('size="xl"');
+    expect(ndBloco).toContain('id="nova-dupla-form"');
+    expect(ndBloco).toContain('form="nova-dupla-form"');
+    expect(nd.match(/<DialogContent/g)).toBeNull();
+    expect(nd).not.toMatch(DENSA_NUNCA_MD);
+
+    const nc = ler("src/components/novo-chamado-dialog.tsx");
+    const ncBloco = bloco(nc, "NovoChamadoDialog");
+    expect(ncBloco).toContain("<FormSurface");
+    expect(ncBloco).toContain('size="lg"');
+    expect(ncBloco).toContain('id="novo-chamado-form"');
+    expect(ncBloco).toContain('form="novo-chamado-form"');
+    expect(ncBloco).not.toContain("max-sm:top-auto");
+    expect(nc.match(/<DialogContent/g)).toBeNull();
+    expect(nc).not.toMatch(DENSA_NUNCA_MD);
+  });
 });
