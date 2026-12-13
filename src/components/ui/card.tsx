@@ -4,14 +4,26 @@ import { cn } from "@/lib/utils"
 function Card({
   className,
   size = "default",
+  mobileFlat = false,
   ...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: React.ComponentProps<"div"> & {
+  size?: "default" | "sm"
+  /** Remove a casca de card abaixo de sm (<640px) pra recuperar +32px úteis no
+   *  mobile, mantendo o card elevado no sm+. `"section"` adiciona divisória
+   *  superior no mobile (padrão EnderecoCivilSecao). */
+  mobileFlat?: boolean | "bare" | "section"
+}) {
   return (
     <div
       data-slot="card"
       data-size={size}
+      data-mobile-flat={mobileFlat ? (mobileFlat === "section" ? "section" : "bare") : undefined}
       className={cn(
         "group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground shadow-[var(--shadow-border)] [--card-spacing:--spacing(4)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] data-[size=sm]:has-data-[slot=card-footer]:pb-0 *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl",
+        mobileFlat &&
+          "max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:py-0 max-sm:shadow-none [&>[data-slot=card-header]]:max-sm:px-0 [&>[data-slot=card-content]]:max-sm:px-0 [&>[data-slot=card-footer]]:max-sm:px-0",
+        mobileFlat === "section" &&
+          "max-sm:border-t max-sm:border-border max-sm:pt-5",
         className
       )}
       {...props}

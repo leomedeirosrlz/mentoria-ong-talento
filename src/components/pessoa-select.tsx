@@ -95,7 +95,7 @@ export function PessoaSelect({
         type="button"
         aria-labelledby={ariaLabelledby}
         className={cn(
-          "flex w-full items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-base md:text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground h-11 md:h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          "flex w-full items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-base md:pointer-fine:text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-placeholder:text-muted-foreground h-11 md:pointer-fine:h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           className
         )}
       >
@@ -139,7 +139,7 @@ export function PessoaSelect({
               />
               <Combobox.Input
                 placeholder={buscaPlaceholder}
-                className="h-11 w-full bg-transparent pl-8 pr-3 text-base outline-none placeholder:text-muted-foreground md:h-9 md:text-sm"
+                className="h-11 w-full bg-transparent pl-8 pr-3 text-base outline-none placeholder:text-muted-foreground md:pointer-fine:h-9 md:pointer-fine:text-sm"
               />
             </div>
             <Combobox.List className="scroll-my-1 overflow-y-auto p-1">
@@ -148,7 +148,7 @@ export function PessoaSelect({
                   key={o.value}
                   value={o}
                   disabled={o.disabled}
-                  className="relative flex min-h-11 w-full cursor-default items-center gap-1.5 rounded-md py-2.5 pr-8 pl-2 text-base outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 md:min-h-0 md:py-1.5 md:pl-1.5 md:text-sm"
+                  className="relative flex min-h-11 w-full cursor-default items-center gap-1.5 rounded-md py-2.5 pr-8 pl-2 text-base outline-hidden transition-colors select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 md:pointer-fine:min-h-0 md:pointer-fine:py-1.5 md:pointer-fine:pl-1.5 md:pointer-fine:text-sm"
                 >
                   <span className="min-w-0 flex-1">
                     <HighlightText texto={o.label} query={q} />
