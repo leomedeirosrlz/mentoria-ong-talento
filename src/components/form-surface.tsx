@@ -90,15 +90,16 @@ export function FormSurface({
     <div
       role="alert"
       data-slot="confirmar-descarte"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-sm"
+      className="flex flex-col gap-2.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
     >
-      <p className="min-w-0 flex-1 font-medium text-[var(--warn-text)]">
+      <p className="min-w-0 font-medium text-[var(--warn-text)] sm:flex-1">
         Você tem dados preenchidos. Deseja fechar e descartar?
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"
+          className="min-h-11 md:pointer-fine:min-h-9"
           autoFocus
           onClick={() => setPedindoConfirmacao(false)}
         >
@@ -107,6 +108,7 @@ export function FormSurface({
         <Button
           type="button"
           variant="destructive"
+          className="min-h-11 md:pointer-fine:min-h-9"
           onClick={() => {
             setPedindoConfirmacao(false);
             onOpenChange(false);

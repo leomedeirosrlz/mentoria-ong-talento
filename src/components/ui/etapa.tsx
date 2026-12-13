@@ -471,8 +471,8 @@ export function WizardPassos({
               <li
                 key={p.titulo}
                 className={cn(
-                  "flex items-start",
-                  i > 0 && "min-w-0 flex-1"
+                  "flex shrink-0 items-start",
+                  i > 0 && "sm:min-w-0 sm:flex-1"
                 )}
               >
                 {i > 0 && (
@@ -480,7 +480,7 @@ export function WizardPassos({
                     aria-hidden
                     className={cn(
                       // alinha o conector no centro vertical da bolinha (mt-4 = 16px)
-                      "mt-4 h-0.5 min-w-2 flex-1 rounded-full transition-colors",
+                      "mt-4 h-0.5 w-3 shrink-0 rounded-full transition-colors sm:w-auto sm:min-w-2 sm:flex-1",
                       i <= etapa ? "bg-primary/60" : "bg-muted"
                     )}
                   />
@@ -495,9 +495,9 @@ export function WizardPassos({
                   aria-invalid={temErro || undefined}
                   aria-label={`Etapa ${i + 1} de ${passos.length}: ${p.titulo}${temErro ? ", contém campo obrigatório" : ""}`}
                   title={p.titulo}
-                  // alvo mínimo >=44px em largura e altura; rótulo curto legível
-                  // sob cada bolinha de categoria (pedido explícito no mobile)
-                  className="group flex min-h-11 min-w-12 shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  // alvo mínimo >=44px em largura e altura; slot fixo de 68px
+                  // no mobile impede colisão de rótulos em wizards com 6-7 passos
+                  className="group flex min-h-11 w-[68px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-auto sm:min-w-14"
                 >
                   <span
                     className={cn(
@@ -526,7 +526,7 @@ export function WizardPassos({
                   <span
                     aria-hidden
                     className={cn(
-                      "max-w-[60px] truncate text-[11px] leading-tight",
+                      "max-w-[64px] truncate text-[11px] leading-tight",
                       temErro
                         ? "font-semibold text-[var(--danger-text)]"
                         : atual
