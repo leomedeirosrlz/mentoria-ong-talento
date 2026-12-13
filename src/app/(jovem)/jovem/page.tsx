@@ -940,12 +940,13 @@ export default async function JovemHome({
         concluida={concluida}
         primeiroNome={primeiroNome}
         plano={
-          // "Sua semana" (520): o combinado no MESMO cartão do próximo
-          // encontro — nunca um segundo hero
+          // Proposta C: o combinado vive como faixa própria logo abaixo da
+          // caixa do próximo encontro, mantendo um único CTA preenchido na dobra
           semanaJovem && duplaAtual ? (
             <SuaSemanaPlano
               semana={semanaJovem}
               perspectiva="jovem"
+              superficie="faixa"
               acaoSecundaria={Boolean(proximo?.link || agendar)}
               outro={
                 (duplaAtual.mentor_nome_social ?? duplaAtual.mentor_nome ?? "")

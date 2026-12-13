@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowSquareOut, PencilSimple, Sparkle, VideoCamera } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut, Sparkle, VideoCamera } from "@phosphor-icons/react/dist/ssr";
 import { EditarLinkDialog } from "@/components/editar-link-dialog";
 import { JovemAgendarDialog } from "@/components/jovem-agendar-dialog";
 import { JovemAgendarSugestao } from "@/components/jovem-agendar-sugestao";
@@ -83,19 +83,17 @@ export function ProximoEncontro({
         titulo={sessao ? "Sua próxima sessão" : "Seu próximo encontro"}
         plano={plano}
       >
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-          <p className="text-xl font-semibold tracking-tight text-balance">
-            {rotulo ?? (sessao ? `Sessão ${proximo.numero}` : `${proximo.numero}º encontro`)}
-          </p>
-          {adiantado && (
-            <span className="text-xs font-medium text-muted-foreground">
-              adiantado
-            </span>
-          )}
-        </div>
+        <p className="mt-1.5 text-xl font-semibold tracking-tight text-balance">
+          {rotulo ?? (sessao ? `Sessão ${proximo.numero}` : `${proximo.numero}º encontro`)}
+        </p>
         <p className="mt-1 text-sm">
           {quando}
           {remarcado}
+          {adiantado && (
+            <span className="font-medium text-muted-foreground">
+              {" · "}adiantado
+            </span>
+          )}
         </p>
         <Acoes>
           {/* QW5: "Entrar" preenchido só na janela da chamada (30 min
@@ -107,7 +105,10 @@ export function ProximoEncontro({
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "h-12 w-full sm:h-10 sm:w-auto"
+              )}
             >
               <VideoCamera size={18} aria-hidden />
               Entrar na chamada
@@ -119,7 +120,10 @@ export function ProximoEncontro({
               href={link}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+              className={cn(
+                buttonVariants({ size: "lg" }),
+                "h-12 w-full sm:h-10 sm:w-auto"
+              )}
             >
               <VideoCamera size={18} aria-hidden />
               Abrir a chamada
@@ -131,7 +135,7 @@ export function ProximoEncontro({
               href={`/jovem/agenda#encontro-${proximo.id}`}
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
-                "w-full bg-background sm:w-auto"
+                "h-12 w-full bg-background sm:h-10 sm:w-auto"
               )}
             >
               Ver na agenda
@@ -142,8 +146,11 @@ export function ProximoEncontro({
               encontroId={proximo.id}
               linkAtual={proximo.link}
               trigger={
-                <Button variant="ghost" size="sm" className="text-sm">
-                  <PencilSimple size={16} aria-hidden />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 px-0 text-sm font-medium underline underline-offset-4 hover:bg-transparent hover:text-foreground md:pointer-fine:min-h-8"
+                >
                   {proximo.link ? "Trocar link da chamada" : "Adicionar link da chamada"}
                 </Button>
               }
@@ -254,7 +261,8 @@ function Casca({
 }: {
   titulo: string;
   style: CSSProperties;
-  /** o combinado como extensão do hero (520) — mesmo cartão */
+  /** o combinado (520 / Proposta C): faixa própria logo abaixo da caixa do
+   *  próximo encontro, dentro da mesma seção mas fora do card amarelo */
   plano?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -262,15 +270,20 @@ function Casca({
     <section
       aria-labelledby="proximo-titulo"
       style={style}
-      className="animate-enter rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-5 text-foreground sm:p-6"
+      className="animate-enter space-y-5"
     >
-      <h2
-        id="proximo-titulo"
-        className="text-xs font-semibold uppercase tracking-[0.08em]"
+      <div
+        data-slot="proximo-encontro-card"
+        className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6"
       >
-        {titulo}
-      </h2>
-      {children}
+        <h2
+          id="proximo-titulo"
+          className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs"
+        >
+          {titulo}
+        </h2>
+        {children}
+      </div>
       {plano}
     </section>
   );
@@ -278,7 +291,9 @@ function Casca({
 
 function Acoes({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">{children}</div>
+    <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+      {children}
+    </div>
   );
 }
 
