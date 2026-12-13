@@ -583,7 +583,7 @@ export function OnboardingJovem({
               form={TERMO_FORM_ID}
               formNoValidate
               disabled={pending || pendingTermo}
-              className="h-12 flex-1 font-semibold sm:h-11"
+              className="min-h-12 w-full font-semibold sm:min-h-11 sm:w-auto sm:flex-1"
             >
               {pendingTermo ? (
                 <CircleNotch className="animate-spin" aria-hidden />
@@ -601,7 +601,7 @@ export function OnboardingJovem({
                 else avancar();
               }}
               disabled={pending}
-              className="h-12 flex-1 font-semibold sm:h-11"
+              className="min-h-12 w-full font-semibold sm:min-h-11 sm:w-auto sm:flex-1"
             >
               {pending
                 ? ultimo

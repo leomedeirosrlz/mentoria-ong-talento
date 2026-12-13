@@ -791,7 +791,7 @@ export function WizardRegularizacao({
               </div>
             </section>
 
-            <div className="sticky bottom-0 z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
+            <div className="sticky bottom-[calc(3.8125rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
               {onCancelarHref ? (
                 <Link
                   href={onCancelarHref}
@@ -913,7 +913,7 @@ export function WizardRegularizacao({
               </p>
             )}
 
-            <div className="sticky bottom-0 z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
+            <div className="sticky bottom-[calc(3.8125rem+env(safe-area-inset-bottom))] z-30 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
               <Button
                 type="button"
                 variant="ghost"

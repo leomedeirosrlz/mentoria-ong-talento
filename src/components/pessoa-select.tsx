@@ -114,7 +114,9 @@ export function PessoaSelect({
                   </span>
                 )}
               </span>
-            ) : null
+            ) : (
+              <span className="truncate text-muted-foreground">{placeholder}</span>
+            )
           }
         </Combobox.Value>
         <Combobox.Icon
