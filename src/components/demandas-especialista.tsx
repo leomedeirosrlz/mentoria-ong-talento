@@ -208,7 +208,7 @@ export function DemandasEspecialista({
         )}
 
         {emAberto.length === 0 && aceitas.length === 0 ? (
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
               <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
                 <HandHeart aria-hidden size={18} />
@@ -232,8 +232,8 @@ export function DemandasEspecialista({
               const tomada = tomadas.has(s.id);
               return (
                 <li key={s.id}>
-                  <Card>
-                    <CardContent className="space-y-3 py-4">
+                  <Card mobileFlat="section">
+                    <CardContent className="space-y-3 sm:py-4">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">
@@ -297,8 +297,8 @@ export function DemandasEspecialista({
         )}
 
         {aceitas.length > 0 && (
-          <Card>
-            <CardContent className="space-y-1 py-4">
+          <Card mobileFlat="section">
+            <CardContent className="space-y-1 sm:py-4">
               <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 Sessões confirmadas
               </p>

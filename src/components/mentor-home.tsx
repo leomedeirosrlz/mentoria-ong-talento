@@ -183,7 +183,7 @@ export async function MentorHome({
       </div>
 
       {duplas.length === 0 && (
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="py-10 text-center">
             {/* glifo da marca no lugar do ícone genérico: os dois discos
                 sobrepostos da dupla (precedente DuplaAvatares) */}
@@ -448,17 +448,24 @@ export async function MentorHome({
             : null
         );
 
-        // --card-spacing=5 no sm+: padding uniforme p-4→sm:p-5 no card
-        // inteiro via a var (header, content e gap vertical seguem juntos)
+        // no mobile (<640px) o card abre sem casca redundante (Proposta A):
+        // o banner ink sangra full-bleed e o corpo ganha +32px úteis (328px),
+        // preservando o card elevado em grade no sm+ / xl:grid-cols-2.
+        const temCtaPrimarioSemana = Boolean(
+          ativa &&
+            (semRegistro ||
+              (!cicloCompleto && !agendado && !operacaoRegularizadaSemCta && !ehEsp))
+        );
         const card = (
           <Card
+            mobileFlat
             style={{ "--i": Math.min(i, 10) } as CSSProperties}
-            className="animate-enter overflow-hidden sm:[--card-spacing:--spacing(5)]"
+            className="animate-enter sm:overflow-hidden sm:[--card-spacing:--spacing(5)]"
           >
-            {/* -mt cobre o py do Card — o banner ink encosta no topo;
-                pt/pb devolvem o respiro interno; a keyline lime na base é
-                a única faixa de marca da tela (uma por tela) */}
-            <CardHeader className="relative -mt-(--card-spacing) border-b-2 border-[var(--brand-lime)] bg-[var(--brand-ink)] pb-(--card-spacing) pt-(--card-spacing) text-white">
+            {/* banner ink da dupla: no mobile sangra de ponta a ponta (-mx-4)
+                e empilha a meta abaixo do nome pra não esmagar o lockup em 3 linhas;
+                no sm+ mantém -mt-(--card-spacing) colado no topo do card */}
+            <CardHeader className="relative border-b-2 border-[var(--brand-lime)] bg-[var(--brand-ink)] text-white max-sm:-mx-4 max-sm:rounded-none max-sm:px-4 max-sm:py-4 sm:-mt-(--card-spacing) sm:pb-(--card-spacing) sm:pt-(--card-spacing)">
               {/* o banner inteiro navega pra ficha (REALIZA-526): stretched
                   link cobre o header — o "Abrir dupla" fica por cima como
                   affordance redundante (relative) e o resto é texto inerte.
@@ -469,16 +476,16 @@ export async function MentorHome({
                 aria-label={`Abrir ficha da dupla de ${(dupla.mentorado.nome_social ?? dupla.mentorado.nome).split(" ")[0]}`}
                 className="absolute inset-0 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-lime)]"
               />
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   {/* "Sua dupla" vira redundante com várias — o nome do
                       mentorado é o que distingue um card do outro */}
-                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-white/50 sm:text-[11px]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.08em] text-white/75 sm:text-[11px]">
                     {duplas.length > 1
                       ? `Dupla · ${dupla.mentorado.nome_social ?? dupla.mentorado.nome}`
                       : "Sua dupla"}
                   </p>
-                  <CardTitle className="text-lg font-semibold mt-1">
+                  <CardTitle className="mt-1 text-lg font-semibold">
                     <DuplaNomes
                       mentor="Você"
                       mentorado={dupla.mentorado.nome_social ?? dupla.mentorado.nome}
@@ -486,10 +493,9 @@ export async function MentorHome({
                     />
                   </CardTitle>
                   {/* o auxiliar executivo que acompanha a dupla — meta discreto
-                      sob o lockup; white/70 mantém o nome legível no ink (o
-                      white/50 do overline mede ~4.4:1 pra dado lido) */}
+                      sob o lockup; white/75 garante contraste >= 7:1 no ink */}
                   {dupla.supervisor && (
-                    <p className="mt-0.5 text-xs text-white/70 sm:text-[11px]">
+                    <p className="mt-0.5 text-xs text-white/75 sm:text-[11px]">
                       Auxiliar executivo:{" "}
                       {dupla.supervisor.nome_social ?? dupla.supervisor.nome}
                     </p>
@@ -498,26 +504,28 @@ export async function MentorHome({
                       especialistas concorrentes; a retintada adapta o badge
                       outline ao banner ink (o componente é superfície clara) */}
                   {ehEsp && (
-                    <div className="mt-2 [&>span]:border-white/25 [&>span]:text-white/70">
+                    <div className="mt-2 [&>span]:border-white/30 [&>span]:text-white/80">
                       <TrilhaPrazoBadge dupla={dupla} />
                     </div>
                   )}
                 </div>
-                <div className="flex flex-col items-end gap-0.5 text-right">
-                  <span className="text-sm text-white">
-                    <span className="font-mono tabular-nums">{feitos}/{totalDupla}</span>{" "}
-                    {ehEsp ? "sessões" : "encontros"}
-                  </span>
-                  {ehEsp && (
-                    <span className="text-xs uppercase tracking-wider text-white/50 sm:text-[11px]">
-                      Mentoria especializada
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2 sm:flex-col sm:items-end sm:gap-0.5 sm:border-t-0 sm:pt-0 sm:text-right">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:flex-col sm:items-end">
+                    <span className="text-sm text-white">
+                      <span className="font-mono tabular-nums">{feitos}/{totalDupla}</span>{" "}
+                      {ehEsp ? "sessões" : "encontros"}
                     </span>
-                  )}
-                  {!ativa && (
-                    <span className="text-xs uppercase tracking-wider text-white/50 sm:text-[11px]">
-                      Pausada
-                    </span>
-                  )}
+                    {ehEsp && (
+                      <span className="text-xs uppercase tracking-wider text-white/75 sm:text-[11px]">
+                        Mentoria especializada
+                      </span>
+                    )}
+                    {!ativa && (
+                      <span className="text-xs uppercase tracking-wider text-white/75 sm:text-[11px]">
+                        Pausada
+                      </span>
+                    )}
+                  </div>
                   {/* affordance redundante sobre o stretched link — o
                       sinal de "isso navega" fica visível mesmo sem pendência;
                       o relative o mantém clicável acima do cobertor */}
@@ -525,7 +533,7 @@ export async function MentorHome({
                     href={`/duplas/${dupla.id}`}
                     className={cn(
                       buttonVariants({ variant: "ghost", size: "sm" }),
-                      "group relative text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-[var(--brand-lime)]"
+                      "group relative -mr-2 text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-[var(--brand-lime)] sm:mr-0"
                     )}
                   >
                     Abrir dupla
@@ -538,7 +546,7 @@ export async function MentorHome({
               </div>
             </CardHeader>
 
-            <CardContent className="pt-5 space-y-5">
+            <CardContent className="space-y-5 pt-4 sm:pt-5">
               {/* pedido de apoio feito pelo próprio mentor: confirma recebimento
                   em tom de acolhida — não o semáforo de risco da coordenação */}
               {saude.pediuApoio && dupla.status !== "encerrada" && dupla.status !== "concluida" && (
@@ -603,7 +611,7 @@ export async function MentorHome({
                           "n de N" da Jornada e do "Abrir dupla" no header.
                           No limbo a pergunta "rolou?" tem duas saídas —
                           registrar (se sim) ou remarcar (se não) */}
-                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
+                      <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
                         <Link
                           href={`/duplas/${dupla.id}/registrar/${semRegistro.id}`}
                           className={buttonVariants({ size: "sm" })}
@@ -636,7 +644,7 @@ export async function MentorHome({
                       <p className="text-sm text-muted-foreground mt-0.5">
                         {formatDateTime(agendado.data_hora)}
                       </p>
-                      <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 sm:justify-end">
                         {/* na hora do encontro o link da chamada é a ação nº1 —
                             chip próprio, não texto corrido (mesmo fix do CC-1) */}
                         {linkSeguro(agendado.link) && (
@@ -701,7 +709,7 @@ export async function MentorHome({
                             ? "Remarque quando puder, ou registre como foi na ficha se rolou."
                             : "Se rolou, registre na ficha da dupla; se não, remarque."}
                       </p>
-                      <div className="mt-3 flex flex-wrap justify-end gap-2 pr-16 md:pr-0">
+                      <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
                         {/* nao_aconteceu tem o Desfazer na ficha (undo da
                             marcação); pro cancelado e pro passado o caminho
                             é o registro — o salvarRegistro corrige o status */}
@@ -773,7 +781,7 @@ export async function MentorHome({
                         trigger={
                           <button
                             type="button"
-                            className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+                            className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
                           >
                             Registre aqui.
                           </button>
@@ -803,6 +811,7 @@ export async function MentorHome({
                       ) : null
                     }
                     materiais={materiaisDoPasso}
+                    acaoSecundaria={temCtaPrimarioSemana}
                   />
                 )}
               </section>
@@ -838,7 +847,7 @@ export async function MentorHome({
                         <li>
                           <Link
                             href={`/duplas/${dupla.id}#combinados`}
-                            className="flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
+                            className="flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
                           >
                             <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
                             +{pendentes.length - 4} mais · ver todos
@@ -869,7 +878,7 @@ export async function MentorHome({
             return (
               <div
                 key={dupla.id}
-                className="relative rounded-xl bg-card p-4 shadow-[var(--shadow-border)]"
+                className="relative max-sm:border-t max-sm:border-border/60 max-sm:pt-4 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]"
               >
                 {/* mesmo gesto do banner das duplas ativas: o card inteiro
                     navega, o "Abrir dupla" sobe como affordance redundante */}

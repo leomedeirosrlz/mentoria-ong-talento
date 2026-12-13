@@ -25,6 +25,7 @@ export function SuaSemanaPlano({
   responderHref,
   contestar,
   materiais,
+  acaoSecundaria = false,
 }: {
   semana: SemanaPlano;
   perspectiva: "mentor" | "jovem";
@@ -46,6 +47,10 @@ export function SuaSemanaPlano({
   /** roteiro/materiais do próximo passo — disclosure em linha; vazio
    *  esconde o detalhe (sem promessa vazia) */
   materiais?: { href: string; titulo: string }[];
+  /** quando já existe um CTA primário preenchido na mesma dobra (ex.: Abrir a
+   *  chamada na Home do Jovem ou Registrar/Remarcar na Home do Mentor), rebaixa
+   *  os botões do plano para outline — um único botão verde-lima por dobra. */
+  acaoSecundaria?: boolean;
 }) {
   const f = fraseDoCombinado(semana.resumo, perspectiva, outro);
   const proximoPasso = semana.resumo.proximo;
@@ -84,7 +89,7 @@ export function SuaSemanaPlano({
             href={responderHref ?? confirmarHref ?? combinadoHref}
             className={cn(
               buttonVariants({ size: "sm" }),
-              "group min-h-11 sm:min-h-8"
+              "group min-h-11 md:pointer-fine:min-h-8"
             )}
           >
             {f.cta}
@@ -99,8 +104,11 @@ export function SuaSemanaPlano({
               <Link
                 href={confirmarHref}
                 className={cn(
-                  buttonVariants({ size: "sm" }),
-                  "min-h-11 sm:min-h-8"
+                  buttonVariants({
+                    variant: acaoSecundaria ? "outline" : "default",
+                    size: "sm",
+                  }),
+                  "min-h-11 md:pointer-fine:min-h-8"
                 )}
               >
                 Confirmar data
@@ -111,12 +119,13 @@ export function SuaSemanaPlano({
               className={cn(
                 buttonVariants({
                   variant:
-                    semana.estado === "ativo" && confirmarHref && proximoPasso
+                    acaoSecundaria ||
+                    (semana.estado === "ativo" && confirmarHref && proximoPasso)
                       ? "outline"
                       : "default",
                   size: "sm",
                 }),
-                "group min-h-11 sm:min-h-8"
+                "group min-h-11 md:pointer-fine:min-h-8"
               )}
             >
               Ver o plano
@@ -132,7 +141,7 @@ export function SuaSemanaPlano({
 
       {numeroDoDisclosure != null && materiais != null && materiais.length > 0 && (
         <details className="group/mat">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
             Roteiro e materiais do {numeroDoDisclosure}º encontro
             <CaretDown
               aria-hidden
@@ -144,7 +153,7 @@ export function SuaSemanaPlano({
               <li key={m.href}>
                 <Link
                   href={m.href}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
                 >
                   {m.titulo}
                 </Link>

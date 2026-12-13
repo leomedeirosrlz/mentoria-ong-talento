@@ -212,4 +212,25 @@ describe("SuaSemanaPlano — CTA e pill por estado", () => {
     );
     desmontar();
   });
+
+  it("acaoSecundaria rebaixa 'Ver o plano' e 'Confirmar data' pra outline (evita 2º botão lima)", () => {
+    const semana = suaSemana({
+      plano: planoCom({ status: "ativo" }),
+      meuLado: "mentorado",
+      proximoNumero: 6,
+    })!;
+    const { alvo, desmontar } = montar(
+      <SuaSemanaPlano
+        {...base}
+        perspectiva="jovem"
+        confirmarHref={null}
+        semana={semana}
+        acaoSecundaria
+      />
+    );
+    const verPlano = alvo.querySelector('a[href="/duplas/d-1#plano-em-dia"]')!;
+    expect(verPlano.className).not.toContain("bg-primary");
+    expect(verPlano.className).toContain("border-border");
+    desmontar();
+  });
 });
