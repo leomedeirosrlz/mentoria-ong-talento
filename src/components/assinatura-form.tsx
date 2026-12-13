@@ -298,7 +298,7 @@ export function AssinaturaForm({
         </h3>
       )}
 
-      <label className="flex items-start gap-3 rounded-xl border border-input bg-muted/40 p-4 text-sm leading-relaxed">
+      <label className="flex items-start gap-3 rounded-xl border border-input bg-muted/40 p-3.5 text-sm leading-relaxed sm:p-4">
         <Checkbox name="aceite" required className="mt-0.5" />
         <span>
           Li o documento acima e declaro que as informações são verdadeiras.
@@ -330,7 +330,7 @@ export function AssinaturaForm({
           tamanho natural alinhado à esquerda do form. `semBotao`: no
           wizard o primário mora no rodapé fixo (submit via form=id) */}
       {!semBotao && (
-        <Button type="submit" disabled={pending} className="w-full justify-center sm:w-auto sm:px-8">
+        <Button type="submit" disabled={pending} className="h-12 w-full justify-center sm:h-9 sm:w-auto sm:px-8">
           {pending ? (
             <CircleNotch size={16} className="animate-spin" aria-hidden />
           ) : (

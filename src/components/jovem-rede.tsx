@@ -63,7 +63,7 @@ export function ContatoLinha({
             aria-label={`Enviar e-mail para ${nome}`}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "min-h-11 px-2.5"
+              "min-h-11 min-w-11 px-2.5 md:pointer-fine:min-h-7 md:pointer-fine:min-w-0"
             )}
           >
             <EnvelopeSimple size={15} aria-hidden />
@@ -76,7 +76,10 @@ export function ContatoLinha({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Conversar com ${nome} no WhatsApp`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-h-11")}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "min-h-11 min-w-11 px-2.5 md:pointer-fine:min-h-7 md:pointer-fine:min-w-0"
+            )}
           >
             <WhatsappLogo size={15} aria-hidden />
             <span className="sr-only sm:not-sr-only sm:inline">WhatsApp</span>

@@ -400,8 +400,8 @@ export default async function JovemMateriais() {
       {/* ---------- hero slim (anti-extensão mobile): UM card só ----------
           528: o "Próximo marco" virou zona embutida aqui dentro — hero +
           faixa eram dois cards seguidos (~390px de dobra no mobile). */}
-      <Card className="animate-enter">
-        <CardContent className="space-y-3 pt-2 sm:space-y-4 sm:pt-5">
+      <Card mobileFlat className="animate-enter">
+        <CardContent className="space-y-3 max-sm:pt-0 sm:space-y-4 sm:pt-5">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold tracking-tight">
@@ -582,7 +582,7 @@ export default async function JovemMateriais() {
             <UsersThree size={18} className="text-muted-foreground" aria-hidden />
             Como as pessoas próximas te veem
           </h2>
-          <Card className="animate-enter">
+          <Card mobileFlat="section" className="animate-enter">
             <CardContent>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
                 {consolidadoTerc.consolidado}

@@ -229,7 +229,7 @@ export default async function MinhaDuplaPage() {
           <Handshake size={18} className="text-muted-foreground" aria-hidden />
           Quem caminha com você
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="px-4 py-4">
             {dupla?.status === "pausada" && (
               <p className="mb-3 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
@@ -287,7 +287,7 @@ export default async function MinhaDuplaPage() {
           <CalendarCheck size={18} className="text-muted-foreground" aria-hidden />
           Encontros
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="space-y-4 px-4 py-4">
             <div>
               <h3 className="text-sm font-medium">Próximos</h3>
@@ -335,7 +335,7 @@ export default async function MinhaDuplaPage() {
           <ListChecks size={18} className="text-muted-foreground" aria-hidden />
           Combinados e plano
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="space-y-4 px-4 py-4">
             {plano ? (
               <div className="rounded-lg bg-muted/50 px-3 py-3">
@@ -383,7 +383,7 @@ export default async function MinhaDuplaPage() {
             <Compass size={18} className="text-muted-foreground" aria-hidden />
             Meu plano de desenvolvimento
           </h2>
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="px-4 py-4">
               <p className="text-sm text-muted-foreground">
                 {pdm && pdm.total > 0
@@ -418,7 +418,7 @@ export default async function MinhaDuplaPage() {
           <Footprints size={18} className="text-muted-foreground" aria-hidden />
           O que você precisa fazer
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="divide-y divide-border/60 px-4 py-0">
             {fazer.length ? (
               fazer.map((item) => (

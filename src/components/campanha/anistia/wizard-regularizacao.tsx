@@ -103,7 +103,7 @@ function CabecalhoSimples({
   turmaExibicao: string;
 }) {
   return (
-    <CardHeader className="gap-1 border-b border-border/60 px-5 pt-0 pb-3.5 sm:px-6">
+    <CardHeader className="gap-1 border-b border-border/60 pt-0 pb-3.5 max-sm:px-0 sm:px-6">
       <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         Deixa em dia
       </p>
@@ -190,10 +190,11 @@ export function WizardRegularizacao({
       <Card
         data-campanha-wizard="regularizacao"
         data-wizard-estado="bloqueado-anulacao"
-        className={cn("w-full rounded-2xl", className)}
+        mobileFlat
+        className={cn("w-full sm:rounded-2xl", className)}
       >
         <CabecalhoSimples duplaRotulo={duplaRotulo} turmaExibicao={turmaExibicao} />
-        <CardContent className="space-y-4 px-5 sm:px-6">
+        <CardContent className="space-y-4 sm:px-6">
           <div
             role="status"
             className="flex items-start gap-3 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-3.5 text-sm text-[var(--warn-text)]"
@@ -240,10 +241,11 @@ export function WizardRegularizacao({
       <Card
         data-campanha-wizard="regularizacao"
         data-wizard-estado="sem-elegiveis"
-        className={cn("w-full rounded-2xl", className)}
+        mobileFlat
+        className={cn("w-full sm:rounded-2xl", className)}
       >
         <CabecalhoSimples duplaRotulo={duplaRotulo} turmaExibicao={turmaExibicao} />
-        <CardContent className="space-y-4 px-5 sm:px-6">
+        <CardContent className="space-y-4 sm:px-6">
           <div className="rounded-xl border border-border/70 bg-muted/20 p-4">
             <h2 className="text-base font-semibold text-foreground">Nada para regularizar</h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -431,9 +433,10 @@ export function WizardRegularizacao({
     <Card
       data-campanha-wizard="regularizacao"
       data-wizard-etapa={etapa + 1}
-      className={cn("w-full rounded-2xl", className)}
+      mobileFlat
+      className={cn("w-full sm:rounded-2xl", className)}
     >
-      <CardHeader className="gap-1 border-b border-border/60 px-5 pt-0 pb-3.5 sm:px-6">
+      <CardHeader className="gap-1 border-b border-border/60 pt-0 pb-3.5 max-sm:px-0 sm:px-6">
         <div className="flex items-center justify-between gap-2">
           <p className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             Deixa em dia
@@ -446,7 +449,7 @@ export function WizardRegularizacao({
                 variant="link"
                 size="xs"
                 onClick={() => irPara(0)}
-                className="hidden h-auto p-0 text-xs font-medium text-muted-foreground hover:text-foreground sm:inline-flex md:h-auto"
+                className="inline-flex min-h-11 p-0 text-xs font-medium text-muted-foreground hover:text-foreground sm:min-h-0"
               >
                 Passo 1
               </Button>
@@ -485,7 +488,7 @@ export function WizardRegularizacao({
         <p className="max-w-prose text-sm leading-snug text-muted-foreground">{apoioAtual}</p>
       </CardHeader>
 
-      <CardContent className="space-y-5 px-5 pb-1 sm:px-6">
+      <CardContent className="space-y-5 pb-1 max-sm:px-0 sm:px-6">
         <Etapa ativa={etapa === 0} direcao={direcao}>
           <div className="space-y-5">
             <section aria-labelledby={`${baseId}-passos`} className="animate-enter space-y-2.5" style={entrada(0)}>
@@ -788,7 +791,7 @@ export function WizardRegularizacao({
               </div>
             </section>
 
-            <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="sticky bottom-0 z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
               {onCancelarHref ? (
                 <Link
                   href={onCancelarHref}
@@ -804,7 +807,7 @@ export function WizardRegularizacao({
               )}
               <Button
                 type="button"
-                className="h-11 w-full rounded-xl px-4 sm:h-9 sm:w-auto sm:rounded-lg"
+                className="h-12 w-full rounded-xl px-4 sm:h-9 sm:w-auto sm:rounded-lg"
                 onClick={avancarEtapa}
               >
                 Revisar
@@ -910,7 +913,7 @@ export function WizardRegularizacao({
               </p>
             )}
 
-            <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="sticky bottom-0 z-20 -mx-4 flex flex-col-reverse gap-2 border-t border-border/60 bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pt-4 sm:pb-0 sm:backdrop-blur-none">
               <Button
                 type="button"
                 variant="ghost"
@@ -923,7 +926,7 @@ export function WizardRegularizacao({
               </Button>
               <Button
                 type="button"
-                className="h-11 w-full rounded-xl px-4 sm:h-9 sm:w-auto sm:rounded-lg"
+                className="h-12 w-full rounded-xl px-4 sm:h-9 sm:w-auto sm:rounded-lg"
                 disabled={somenteLeituraDemo || enviando || concluido}
                 onClick={confirmarEnvio}
               >

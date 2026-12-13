@@ -42,11 +42,11 @@ export function TermoVoluntarioDoc({
     <section
       id={id}
       aria-label="Texto completo do termo"
-      className="scroll-mt-4 rounded-xl bg-card shadow-[var(--shadow-border)]"
+      className="scroll-mt-4 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
     >
       {/* documento integral inline — nada de scroll interno cortando
           cláusula no meio */}
-      <div className="px-5 py-6 sm:px-8">
+      <div className="sm:px-8 sm:py-6">
         {/* text-left no mobile — a ~46ch o justificado gera rios de espaço
             em pt-BR; a partir de sm o alinhamento formal do documento volta */}
         <div className="space-y-4 font-serif text-[15px] leading-relaxed">
@@ -127,7 +127,7 @@ export function AutorizacaoDoc({
   return (
     <section
       id={id}
-      className="scroll-mt-4 rounded-xl bg-card p-6 shadow-[var(--shadow-border)] sm:p-8"
+      className="scroll-mt-4 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-8 sm:shadow-[var(--shadow-border)]"
     >
       <h2 className="text-center text-sm font-semibold uppercase tracking-[0.06em]">
         {AUTORIZACAO_TITULO}
@@ -182,9 +182,9 @@ export function TermoMentorandoDoc({
     <section
       id={id}
       aria-label="Texto completo do termo"
-      className="scroll-mt-4 rounded-xl bg-card shadow-[var(--shadow-border)]"
+      className="scroll-mt-4 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
     >
-      <div className="px-5 py-6 sm:px-8">
+      <div className="sm:px-8 sm:py-6">
         <div className="space-y-4 font-serif text-[15px] leading-relaxed">
           <h2 className="text-center font-bold uppercase tracking-wide">
             {MENTORANDO_TITULO}

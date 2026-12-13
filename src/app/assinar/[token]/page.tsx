@@ -89,7 +89,7 @@ function EstadoLink({
       <div className="m-auto w-full max-w-sm animate-rise text-center">
         <Logo className="mx-auto" />
         {demo && <AvisoDemo className="mt-6" />}
-        <div className="mt-8 rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+        <div className="mt-8 max-sm:border-t max-sm:border-border max-sm:pt-6 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
           <Icone size={28} className="mx-auto text-muted-foreground" aria-hidden />
           <h1 className="mt-3 text-base font-semibold">{titulo}</h1>
           <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -331,7 +331,7 @@ export default async function AssinarTokenPage({
           docId="termo"
           secaoId="dados"
           className="mt-8 space-y-6"
-          secaoClasse="scroll-mt-4 rounded-xl bg-card p-6 shadow-[var(--shadow-border)] sm:p-8"
+          secaoClasse="scroll-mt-4 max-sm:border-t max-sm:border-border max-sm:pt-6 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)] md:p-8"
           cabecalho={
             <>
               <h2 className="text-base font-semibold">

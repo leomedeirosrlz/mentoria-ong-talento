@@ -574,7 +574,7 @@ function FormularioGenerico({
       centralizar
       className={
         enviado
-          ? "rounded-xl bg-card p-6 text-center shadow-[var(--shadow-border)] @xl:p-8"
+          ? "max-sm:pt-4 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)] text-center @xl:p-8"
           : "space-y-3"
       }
     >
@@ -634,9 +634,9 @@ function FormularioGenerico({
 
           {/* card de título — a faixa lime na borda superior ecoa o
               themeColor (overflow-hidden pra faixa respeitar o radius) */}
-          <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-            <div aria-hidden className="h-1.5 bg-[var(--brand-lime)]" />
-            <div className="p-5 @xl:p-7">
+          <div className="max-sm:border-b max-sm:border-border max-sm:pb-5 sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
+            <div aria-hidden className="h-1.5 rounded-full bg-[var(--brand-lime)] sm:rounded-none" />
+            <div className="pt-4 sm:p-5 @xl:p-7">
               {primeiroNome && (
                 <p className="text-sm font-medium text-[var(--ok-text)]">
                   Olá, {primeiroNome}!
@@ -827,7 +827,7 @@ function FormularioGenerico({
                     {ultimaEtapa ? (
                       <Button
                         type="submit"
-                        className="h-11 w-full rounded-full @xl:h-10"
+                        className="h-12 w-full rounded-full sm:h-11 @xl:h-10"
                         disabled={pending || preview}
                       >
                         {pending ? (
@@ -846,7 +846,7 @@ function FormularioGenerico({
                         type="button"
                         onClick={avancar}
                         disabled={pending}
-                        className="h-11 w-full rounded-full @xl:h-10"
+                        className="h-12 w-full rounded-full sm:h-11 @xl:h-10"
                       >
                         Avançar
                         <ArrowRight size={16} aria-hidden />
@@ -870,7 +870,7 @@ function FormularioGenerico({
               >
                 <Button
                   type="submit"
-                  className="h-11 w-full @xl:h-10"
+                  className="h-12 w-full sm:h-11 @xl:h-10"
                   disabled={pending || preview}
                 >
                   {pending ? (
@@ -965,8 +965,8 @@ function CampoRenderer({
      scrollIntoView do submit e o erro é o contorno do card inteiro — sem
      rings/borders internos divergentes */
   const cartao = cn(
-    "rounded-xl bg-card p-4 shadow-[var(--shadow-border)] @xl:p-5",
-    erro && "ring-2 ring-destructive/60"
+    "max-sm:border-t max-sm:border-border/60 max-sm:pt-4 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)] @xl:p-5",
+    erro && "max-sm:rounded-xl max-sm:border-0 max-sm:bg-destructive/5 max-sm:p-3 sm:ring-2 sm:ring-destructive/60"
   );
 
   // seção é estrutura, não pergunta — divider editorial entre os cards,
@@ -1246,7 +1246,7 @@ function CampoRenderer({
               clique sobre o padding do card — área de toque máxima no
               mobile. O ErroCampo fica fora do label (clique nele não
               alternaria a caixa) */}
-          <label className="-m-4 flex cursor-pointer items-start gap-3 rounded-xl p-4 text-[15px] leading-relaxed transition-colors select-none has-checked:bg-primary/5 @xl:-m-5 @xl:p-5 @xl:text-base">
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 bg-card/50 p-3.5 text-[15px] leading-relaxed transition-colors select-none has-checked:bg-primary/5 sm:-m-4 sm:border-0 sm:bg-transparent sm:p-4 @xl:-m-5 @xl:p-5 @xl:text-base">
             {n > 0 && <NumeroPergunta n={n} />}
             <Checkbox
               name={campo.id}
