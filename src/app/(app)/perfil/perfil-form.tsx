@@ -780,7 +780,7 @@ export function DialogoSenha({ email }: { email: string }) {
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto px-0 underline"
+                  className="min-h-11 px-0 underline md:h-auto md:min-h-0"
                   onClick={() => void esqueci()}
                   disabled={salvando}
                 >

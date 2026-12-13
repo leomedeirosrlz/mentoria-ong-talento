@@ -555,7 +555,7 @@ export function OnboardingJovem({
           depois" segue como saída secundária (497 — paridade com o
           OnboardingFlow) */}
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
+        <div className="mx-auto flex w-full max-w-xl flex-col-reverse gap-2 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:flex-row sm:items-center sm:gap-3 sm:px-6">
           {step === PASSO_GRADE && perfil && (
             <Button
               type="button"

@@ -387,7 +387,7 @@ export function WizardPassos({
           livre, pra frente com a atual válida); os nomes ficam no
           aria-label e no title */}
       <div className="space-y-2.5">
-        <ol className="flex items-center" aria-label="Etapas">
+        <ol className="-mx-1.5 flex items-center overflow-x-auto px-1.5 py-0.5" aria-label="Etapas">
           {passos.map((p, i) => {
             const Icone = p.icone;
             const atual = i === etapa;
@@ -413,10 +413,9 @@ export function WizardPassos({
                   aria-current={atual ? "step" : undefined}
                   aria-label={`Etapa ${i + 1} de ${passos.length}: ${p.titulo}`}
                   title={p.titulo}
-                  // 40px de alvo (eram barras de ~14px de hit) — em telas
-                  // muito estreitas o círculo encolhe até o disco (32px)
-                  // em vez de cortar a última etapa
-                  className="group grid size-10 shrink min-w-8 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-11"
+                  // 44px de alvo (piso Fitts no toque): em 6-7 passos em 360px
+                  // o <ol> rola horizontalmente em vez de encolher o toque abaixo de 44px
+                  className="group grid size-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <span
                     className={cn(

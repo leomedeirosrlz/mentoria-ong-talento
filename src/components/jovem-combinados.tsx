@@ -139,7 +139,7 @@ export function JovemCombinados({
           placeholder="O que você combinou de fazer…"
           aria-label="Novo combinado"
           disabled={pending}
-          className="h-9 min-w-0 flex-1 basis-48 border-0 bg-muted/40 px-3 shadow-none focus-visible:ring-1"
+          className="h-11 min-w-0 flex-1 basis-48 border-0 bg-muted/40 px-3 shadow-none focus-visible:ring-1 md:h-9"
         />
         <Input
           type="date"
@@ -147,7 +147,7 @@ export function JovemCombinados({
           onChange={(e) => setPrazo(e.target.value)}
           aria-label="Prazo (opcional)"
           disabled={pending}
-          className="h-9 w-40 shrink-0 border-0 bg-muted/40 px-3 shadow-none focus-visible:ring-1"
+          className="h-11 w-40 shrink-0 border-0 bg-muted/40 px-3 shadow-none focus-visible:ring-1 md:h-9"
         />
         <Button
           type="submit"

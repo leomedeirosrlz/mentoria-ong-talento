@@ -220,7 +220,7 @@ export function EncontroDetalheDialog({
               {encontro.registro == null && ancoraNumero != null && (
                 <p className="text-xs text-muted-foreground">
                   Registro da sessão combinada, lançado no encontro{" "}
-                  {ancoraNumero}º — vale por este também.
+                  {ancoraNumero}º: vale por este também.
                 </p>
               )}
               <RegistroView reg={reg} tardio={tardio} />

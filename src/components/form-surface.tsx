@@ -100,7 +100,7 @@ export function FormSurface({
           aria-hidden
           className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-border"
         />
-        <div className="pr-8">
+        <div className="pr-11">
           <SheetTitle>{titulo}</SheetTitle>
           {descricao ? (
             // DialogDescription é o mesmo primitive (Dialog.Description)

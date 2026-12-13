@@ -664,7 +664,6 @@ export function PlanoAcordosCard({
                                 ? "Ações da sessão"
                                 : `Ações do ${p.numero}º encontro`
                             }
-                            className="max-sm:w-9"
                             itens={[
                               {
                                 id: "outra-data",
@@ -706,7 +705,7 @@ export function PlanoAcordosCard({
                   <Input
                     type="date"
                     aria-label={`Outro dia do ${p.numero}º encontro`}
-                    className="w-40 text-xs"
+                    className="w-40 text-base sm:text-xs"
                     min={sug?.min}
                     max={sug?.max ?? undefined}
                     value={datas[p.numero]?.dia ?? ""}
@@ -724,7 +723,7 @@ export function PlanoAcordosCard({
                     type="time"
                     step={900}
                     aria-label={`Outro horário do ${p.numero}º encontro`}
-                    className="w-28 text-xs"
+                    className="w-28 text-base sm:text-xs"
                     value={datas[p.numero]?.hora ?? ""}
                     onChange={(e) =>
                       setDatas((d) => ({

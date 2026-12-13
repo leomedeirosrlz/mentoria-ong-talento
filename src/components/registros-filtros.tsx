@@ -501,7 +501,7 @@ export function RegistrosFiltros({
                     ...Object.fromEntries(
                       duplas.map((d) => [
                         d.id,
-                        `${d.mentor?.nome ?? "—"} e ${d.mentorado?.nome ?? "—"}`,
+                        `${d.mentor?.nome ?? "Sem mentor"} e ${d.mentorado?.nome ?? "Sem mentorado"}`,
                       ])
                     ),
                   }}
@@ -516,7 +516,7 @@ export function RegistrosFiltros({
                     <SelectItem value={TODAS}>Todas as duplas</SelectItem>
                     {duplas.map((d) => (
                       <SelectItem key={d.id} value={d.id}>
-                        {d.mentor?.nome ?? "—"} e {d.mentorado?.nome ?? "—"}
+                        {d.mentor?.nome ?? "Sem mentor"} e {d.mentorado?.nome ?? "Sem mentorado"}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -529,7 +529,7 @@ export function RegistrosFiltros({
                 é desfeito pelo "Limpar" */}
             <fieldset>
               <legend className={OVERLINE}>Ordenar</legend>
-              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                 <OpcaoPilula
                   nome="flt-ordem"
                   valor="recentes"

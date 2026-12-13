@@ -262,7 +262,7 @@ export function EnviarLinkLote({
                         <p className="truncate text-sm font-medium">
                           {d?.jovemNome ?? "Jovem"}
                           <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                            mentor {d?.mentorNome ?? "—"}
+                            mentor {d?.mentorNome ?? "sem nome"}
                           </span>
                         </p>
                         <p className="text-xs text-muted-foreground">

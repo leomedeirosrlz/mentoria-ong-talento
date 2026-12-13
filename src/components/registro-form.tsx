@@ -1248,7 +1248,7 @@ export function RegistroForm({
                   value={t.descricao}
                   onChange={(e) => setEncaminhamentos(encaminhamentos.map((x) => (x.id === t.id ? { ...x, descricao: e.target.value } : x)))}
                 />
-                <div className="grid grid-cols-[minmax(0,1fr)_9rem_2.75rem] gap-2 sm:contents">
+                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_9rem_2.75rem] sm:contents">
                   <Select
                     value={t.responsavel}
                     items={RESPONSAVEL_OPCOES}
