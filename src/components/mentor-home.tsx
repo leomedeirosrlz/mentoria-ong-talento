@@ -465,7 +465,7 @@ export async function MentorHome({
             {/* banner ink da dupla: no mobile sangra de ponta a ponta (-mx-4)
                 e empilha a meta abaixo do nome pra não esmagar o lockup em 3 linhas;
                 no sm+ mantém -mt-(--card-spacing) colado no topo do card */}
-            <CardHeader className="relative border-b-2 border-[var(--brand-lime)] bg-[var(--brand-ink)] text-white max-sm:-mx-4 max-sm:rounded-none max-sm:px-4 max-sm:py-4 sm:-mt-(--card-spacing) sm:pb-(--card-spacing) sm:pt-(--card-spacing)">
+            <CardHeader className="relative border-b-2 border-[var(--brand-lime)] bg-[var(--brand-ink)] text-white max-sm:-mx-4 max-sm:rounded-none max-sm:py-4 sm:-mt-(--card-spacing) sm:pb-(--card-spacing) sm:pt-(--card-spacing)">
               {/* o banner inteiro navega pra ficha (REALIZA-526): stretched
                   link cobre o header — o "Abrir dupla" fica por cima como
                   affordance redundante (relative) e o resto é texto inerte.
@@ -476,7 +476,7 @@ export async function MentorHome({
                 aria-label={`Abrir ficha da dupla de ${(dupla.mentorado.nome_social ?? dupla.mentorado.nome).split(" ")[0]}`}
                 className="absolute inset-0 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-lime)]"
               />
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div className="flex flex-col gap-2.5 max-sm:px-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   {/* "Sua dupla" vira redundante com várias — o nome do
                       mentorado é o que distingue um card do outro */}
