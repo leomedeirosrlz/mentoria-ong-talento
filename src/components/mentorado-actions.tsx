@@ -34,14 +34,12 @@ import {
   CampoUf,
   SENTINEL_VAZIO,
 } from "@/components/campos-pessoais";
+import { FormSurface } from "@/components/form-surface";
 import { WizardPassos, type PassoWizard } from "@/components/ui/etapa";
 import { formatWhatsApp, foraDoPrograma } from "@/lib/ciclo";
 import { cn, maskWhatsApp } from "@/lib/utils";
 import type { Disponibilidade, Mentorado } from "@/lib/types";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -68,6 +66,7 @@ export function MentoradoActions({
   duplaVivaId?: string | null;
 }) {
   const [editOpen, setEditOpen] = useState(false);
+  const [sujo, setSujo] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
   const [saidaOpen, setSaidaOpen] = useState(false);
   const [promoverOpen, setPromoverOpen] = useState(false);
@@ -110,6 +109,7 @@ export function MentoradoActions({
         else {
           toast.success(`Cadastro de ${primeiroNome} atualizado.`);
           if (res?.aviso) toast.warning(res.aviso);
+          setSujo(false);
           setEditOpen(false);
           router.refresh();
         }
@@ -410,10 +410,11 @@ export function MentoradoActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog
+      <FormSurface
         open={editOpen}
         onOpenChange={(o) => {
           setEditOpen(o);
+          setSujo(false);
           if (o) {
             setInteresses(mentorado.interesses ?? []);
             setDisponibilidade(mentorado.disponibilidade ?? null);
@@ -421,23 +422,20 @@ export function MentoradoActions({
             setUf(mentorado.uf ?? "");
           }
         }}
+        titulo={`Editar ${primeiroNome}`}
+        descricao="Os dados do cadastro em etapas. Salve de qualquer uma."
+        size="2xl"
+        confirmarFechar={sujo && !pending}
       >
-        <DialogContent size="2xl">
-          <DialogHeader>
-            <DialogTitle>Editar {primeiroNome}</DialogTitle>
-            <DialogDescription>
-              Os dados do cadastro em etapas. Salve de qualquer uma.
-            </DialogDescription>
-          </DialogHeader>
-          <WizardPassos
-            passos={passos}
-            pending={pending}
-            submitLabel="Salvar"
-            saveAnywhere
-            onSubmit={submit}
-          />
-        </DialogContent>
-      </Dialog>
+        <WizardPassos
+          passos={passos}
+          pending={pending}
+          submitLabel="Salvar"
+          saveAnywhere
+          onDirtyChange={setSujo}
+          onSubmit={submit}
+        />
+      </FormSurface>
 
       <SaidaMentoradoDialog
         mentorado={mentorado}

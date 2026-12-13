@@ -105,7 +105,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full min-w-0 max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-clip overflow-y-auto rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-[var(--shadow-modal)] duration-150 ease-[cubic-bezier(0.2,0,0,1)] outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:slide-in-from-bottom-2 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:slide-out-to-bottom-2 [&>*]:min-w-0",
+          "fixed top-1/2 left-1/2 z-50 grid w-full min-w-0 max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-clip overflow-y-auto rounded-xl bg-popover p-4 has-[[data-slot=dialog-footer][data-sticky]]:pb-0 has-[[data-sticky]]:pb-0 text-sm text-popover-foreground shadow-[var(--shadow-modal)] duration-150 ease-[cubic-bezier(0.2,0,0,1)] outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:slide-in-from-bottom-2 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:slide-out-to-bottom-2 [&>*]:min-w-0",
           DIALOG_SIZES[size],
           className
         )}
@@ -137,8 +137,9 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      // pr-8: o X absoluto do popup não pode ficar por cima de título longo
-      className={cn("flex min-w-0 flex-col gap-2 pr-8", className)}
+      // pr-11: o X absoluto (size-11 = 44px em right-2) ocupa 36px dentro
+      // do content box no toque (celular e tablet) — só reduz em pointer:fine
+      className={cn("flex min-w-0 flex-col gap-2 pr-11 md:pointer-fine:pr-8", className)}
       {...props}
     />
   )
@@ -161,9 +162,10 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
+      data-sticky={sticky ? "" : undefined}
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border/60 bg-popover px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end sm:px-5 sm:py-3.5",
-        sticky && "sticky bottom-0",
+        "-mx-4 flex flex-col-reverse gap-2 rounded-b-xl border-t border-border/60 bg-popover px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end sm:px-5 sm:py-3.5",
+        sticky ? "sticky bottom-0 z-10" : "-mb-4",
         className
       )}
       {...props}

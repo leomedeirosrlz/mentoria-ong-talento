@@ -12,8 +12,9 @@
 // nativo `form={id}` (o <form> não precisa englobar o chrome inteiro).
 // Quem não tem <form> segue com onClick no botão, como antes.
 
-import type { ReactElement, ReactNode } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { useDesktop } from "@/lib/use-desktop";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,7 @@ export function FormSurface({
   descricao,
   size = "lg",
   footer,
+  confirmarFechar = false,
   children,
 }: {
   open: boolean;
@@ -60,13 +62,67 @@ export function FormSurface({
    *  modos. No Sheet já vem com a gramática de botões do DialogFooter
    *  (coluna invertida no estreito, fila à direita no largo). */
   footer?: ReactNode;
+  /** Quando true, tentar fechar com rascunho sujo exibe faixa inline de
+   *  confirmação antes de descartar (sem window.confirm nem Dialog sobre Dialog). */
+  confirmarFechar?: boolean;
   children: ReactNode;
 }) {
   const desktop = useDesktop();
+  const [pedindoConfirmacao, setPedindoConfirmacao] = useState(false);
+
+  // se o pai fechou programaticamente (ex.: após salvar), limpa o aviso
+  const [ultimoOpen, setUltimoOpen] = useState(open);
+  if (open !== ultimoOpen) {
+    setUltimoOpen(open);
+    if (!open && pedindoConfirmacao) setPedindoConfirmacao(false);
+  }
+
+  function handleOpenChange(proximo: boolean) {
+    if (!proximo && confirmarFechar && !pedindoConfirmacao) {
+      setPedindoConfirmacao(true);
+      return;
+    }
+    setPedindoConfirmacao(false);
+    onOpenChange(proximo);
+  }
+
+  const avisoDescarte = pedindoConfirmacao ? (
+    <div
+      role="alert"
+      data-slot="confirmar-descarte"
+      className="flex flex-col gap-2.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="min-w-0 font-medium text-[var(--warn-text)] sm:flex-1">
+        Você tem dados preenchidos. Deseja fechar e descartar?
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 md:pointer-fine:min-h-9"
+          autoFocus
+          onClick={() => setPedindoConfirmacao(false)}
+        >
+          Continuar editando
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          className="min-h-11 md:pointer-fine:min-h-9"
+          onClick={() => {
+            setPedindoConfirmacao(false);
+            onOpenChange(false);
+          }}
+        >
+          Descartar
+        </Button>
+      </div>
+    </div>
+  ) : null;
 
   if (desktop) {
     return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         {trigger ? <DialogTrigger render={trigger} /> : null}
         <DialogContent size={size}>
           <DialogHeader>
@@ -75,6 +131,7 @@ export function FormSurface({
               <DialogDescription>{descricao}</DialogDescription>
             ) : null}
           </DialogHeader>
+          {avisoDescarte}
           {children}
           {footer ? <DialogFooter sticky>{footer}</DialogFooter> : null}
         </DialogContent>
@@ -83,24 +140,21 @@ export function FormSurface({
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       {trigger ? <SheetTrigger render={trigger} /> : null}
       <SheetContent
         side="bottom"
         closeLabel="Fechar"
-        // h-auto: a folha cresce com o form — a submeta de 3 campos não
-        // boia numa folha de 85dvh — e capa em 85dvh pros densos; dentro,
-        // o rodapé sticky cobre o resto (molde do seletor-dia-hora).
-        // pb-0: o respiro do pé mora no próprio rodapé; sem isso o p-4
-        // do sheet deixava uma faixa de 16px onde o conteúdo rolava à
-        // mostra por baixo do "Aplicar".
-        className="h-auto max-h-[85dvh] bg-popover p-4 pb-0 text-popover-foreground"
+        // h-auto: a folha cresce com o form e capa em 90dvh pros densos
+        // (com teclado aberto 390x420 aproveita melhor a altura útil);
+        // pb-0: o respiro do pé mora no próprio rodapé sticky, zerando o gap.
+        className="h-auto max-h-[90dvh] bg-popover p-4 pb-0 text-popover-foreground"
       >
         <div
           aria-hidden
           className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-border"
         />
-        <div className="pr-8">
+        <div className="pr-11">
           <SheetTitle>{titulo}</SheetTitle>
           {descricao ? (
             // DialogDescription é o mesmo primitive (Dialog.Description)
@@ -110,7 +164,10 @@ export function FormSurface({
             </DialogDescription>
           ) : null}
         </div>
-        <div className="mt-4">{children}</div>
+        {avisoDescarte ? <div className="mt-3">{avisoDescarte}</div> : null}
+        <div className={footer ? "mt-4" : "mt-4 has-[[data-sticky]]:pb-0 pb-4"}>
+          {children}
+        </div>
         {footer ? (
           // mesma gramática do combinar-plano: faixa colada no pé do
           // scrollport sangrando o p-4 do SheetContent, com respiro pro

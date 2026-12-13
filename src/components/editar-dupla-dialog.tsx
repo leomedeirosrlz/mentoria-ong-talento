@@ -7,10 +7,8 @@ import { toast } from "@/lib/toast";
 import { createClient } from "@/lib/supabase/client";
 import { deleteDupla, updateDupla } from "@/lib/actions";
 import type { Dupla, DuplaStatus } from "@/lib/types";
+import { FormSurface } from "@/components/form-surface";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -395,27 +393,49 @@ export function EditarDuplaDialog({
     <>
       {/* o reset por abertura é o ajuste no render acima — aqui só flui o
           pedido de mudança do Base UI (fechar por Esc/backdrop/trigger) */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        {trigger !== null && (
-          <DialogTrigger
-            render={
-              trigger ?? (
+      <FormSurface
+        open={open}
+        onOpenChange={setOpen}
+        trigger={
+          trigger === null
+            ? undefined
+            : (trigger ?? (
                 <Button variant="outline" size="sm">
                   <PencilSimple size={15} /> Editar
                 </Button>
-              )
-            }
-          />
-        )}
-        <DialogContent size="xl">
-          <DialogHeader>
-            <DialogTitle>Editar dupla</DialogTitle>
-            <DialogDescription>
-              Os vínculos da dupla: mentor, mentorado, trilha, cronograma,
-              auxiliar executivo e status.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} className="space-y-4">
+              ))
+        }
+        titulo="Editar dupla"
+        descricao="Os vínculos da dupla: mentor, mentorado, trilha, cronograma, auxiliar executivo e status."
+        size="xl"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive sm:me-auto"
+              onClick={() => { setOpen(false); setDelOpen(true); }}
+            >
+              Excluir dupla
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="editar-dupla-form"
+              disabled={pending || !pronto}
+            >
+              {pending ? "Salvando…" : "Salvar"}
+            </Button>
+          </>
+        }
+      >
+        <form id="editar-dupla-form" onSubmit={submit} className="space-y-4">
             {falha && !pronto ? (
               // fetch das opções falhou — erro honesto com retry em vez de
               // selects vazios fingindo "ninguém cadastrado"
@@ -469,7 +489,7 @@ export function EditarDuplaDialog({
                   }
                 >
                   <SelectTrigger id="edit-trilha-select" aria-labelledby="edit-trilha-label edit-trilha-select">
-                    <SelectValue />
+                    <SelectValue placeholder="Selecione o tipo" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="dpp">{TRILHA_LABEL.dpp}</SelectItem>
@@ -510,7 +530,9 @@ export function EditarDuplaDialog({
                     ),
                   }}
                 >
-                  <SelectTrigger id="edit-cronograma-select" aria-labelledby="edit-cronograma-label edit-cronograma-select"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="edit-cronograma-select" aria-labelledby="edit-cronograma-label edit-cronograma-select">
+                    <SelectValue placeholder="Selecione o cronograma" />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NENHUM}>Sem vínculo</SelectItem>
                     {cronogramas.map((c) => (
@@ -572,7 +594,9 @@ export function EditarDuplaDialog({
                   }
                 }}
               >
-                <SelectTrigger id="edit-mentor-select" aria-labelledby="edit-mentor-label edit-mentor-select"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="edit-mentor-select" aria-labelledby="edit-mentor-label edit-mentor-select">
+                  <SelectValue placeholder="Selecione o mentor" />
+                </SelectTrigger>
                 <SelectContent>
                   {mentoresOrd.map((m) => {
                     const usadas = usoTrilha(m.id);
@@ -608,7 +632,9 @@ export function EditarDuplaDialog({
                     : (m.nome_social ?? m.nome),
                 ]))}
               >
-                <SelectTrigger id="edit-mentorado-select" aria-labelledby="edit-mentorado-label edit-mentorado-select"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="edit-mentorado-select" aria-labelledby="edit-mentorado-label edit-mentorado-select">
+                  <SelectValue placeholder="Selecione o mentorado" />
+                </SelectTrigger>
                 <SelectContent>
                   {mentoradosOrd.map((m) => {
                     // o da própria dupla nunca aparece ocupado (a query já a
@@ -635,7 +661,9 @@ export function EditarDuplaDialog({
                     defaultValue={dupla.supervisor?.id ?? NENHUM}
                     items={{ [NENHUM]: "Nenhum", ...Object.fromEntries(supervisoresOrd.map((s) => [s.id, s.nome_social ?? s.nome])) }}
                   >
-                    <SelectTrigger id="edit-supervisor-select" aria-labelledby="edit-supervisor-label edit-supervisor-select"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="edit-supervisor-select" aria-labelledby="edit-supervisor-label edit-supervisor-select">
+                      <SelectValue placeholder="Selecione o auxiliar" />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NENHUM}>Nenhum</SelectItem>
                       {supervisoresOrd.map((s) => (
@@ -660,7 +688,9 @@ export function EditarDuplaDialog({
                   items={STATUS_DUPLA}
                   onValueChange={(v) => setStatusSel(v ?? dupla.status)}
                 >
-                  <SelectTrigger id="edit-status-select" aria-labelledby="edit-status-label edit-status-select"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="edit-status-select" aria-labelledby="edit-status-label edit-status-select">
+                    <SelectValue placeholder="Selecione o status" />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ativa">Ativa</SelectItem>
                     <SelectItem value="pausada">Pausada</SelectItem>
@@ -845,33 +875,8 @@ export function EditarDuplaDialog({
             </div>
             </>
             )}
-            {/* sticky: o form é alto — a ação não pode rolar pra fora da
-                viewport. A exclusão mora à esquerda do footer (mesma
-                gramática do Limpar em registros-filtros): é a única porta
-                pra apagar a dupla — a ficha não tem menu ⋯ pra abrigá-la */}
-            <DialogFooter sticky>
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive sm:me-auto"
-                onClick={() => { setOpen(false); setDelOpen(true); }}
-              >
-                Excluir dupla
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setOpen(false)}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={pending || !pronto}>
-                {pending ? "Salvando…" : "Salvar"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        </form>
+      </FormSurface>
 
       <ConfirmDeleteButton
         open={delOpen}

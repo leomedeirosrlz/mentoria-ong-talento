@@ -136,7 +136,7 @@ export function AvisosSection({
         )}
 
         {avisos.length === 0 ? (
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="flex flex-col items-center gap-2.5 py-6 text-center text-sm text-muted-foreground">
               <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
                 <Megaphone size={18} aria-hidden />
@@ -148,7 +148,7 @@ export function AvisosSection({
             </CardContent>
           </Card>
         ) : (
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="divide-y divide-border/60 p-0">
               {/* saída animada por props (refresh-puro): a remoção chega via
                   router.refresh() do ConfirmDeleteButton e o AnimatePresence
@@ -162,7 +162,11 @@ export function AvisosSection({
                     <ExitItem
                       tag="article"
                       key={a.id}
-                      className={cn("px-4 py-3 sm:px-5", prio?.tinte)}
+                      className={cn(
+                        "py-3 sm:px-5",
+                        prio ? "rounded-lg px-3 sm:rounded-none" : "px-0 sm:px-5",
+                        prio?.tinte
+                      )}
                     >
                       <div id={`aviso-${a.id}`} className="scroll-mt-20 flex items-start gap-2">
                         <div className="min-w-0 flex-1">
@@ -241,7 +245,7 @@ function AvisoAcoes({ aviso }: { aviso: Comunicado }) {
           aria-busy={enviando || undefined}
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
-            "size-11 shrink-0 sm:size-8"
+            "size-11 shrink-0 md:pointer-fine:size-8"
           )}
         >
           <DotsThreeVertical size={18} weight="bold" aria-hidden />

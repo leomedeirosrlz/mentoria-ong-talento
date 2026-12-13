@@ -14,17 +14,9 @@ import {
   type LadoRemanejo,
 } from "@/lib/ciclo";
 import type { AppRole, Dupla, SituacaoMentorado } from "@/lib/types";
+import { FormSurface } from "@/components/form-surface";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -337,32 +329,43 @@ export function RemanejarDuplaDialog({
         };
 
   return (
-    <Dialog
+    <FormSurface
       open={open}
       // o reset por abertura é o ajuste no render acima — aqui só flui o
       // pedido de mudança do Base UI (fechar por Esc/backdrop/trigger)
       onOpenChange={setOpen}
-    >
-      {trigger !== null && (
-        <DialogTrigger
-          render={
-            trigger ?? (
+      trigger={
+        trigger === null
+          ? undefined
+          : (trigger ?? (
               <Button variant="outline" size="sm">
                 <ArrowsLeftRight size={15} /> Remanejar
               </Button>
-            )
-          }
-        />
-      )}
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Remanejar a dupla</DialogTitle>
-          <DialogDescription>
-            Troca um lado sem perder o histórico: a dupla atual é encerrada e
-            a sucessora já nasce com o par novo.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+            ))
+      }
+      titulo="Remanejar a dupla"
+      descricao="Troca um lado sem perder o histórico: a dupla atual é encerrada e a sucessora já nasce com o par novo."
+      size="xl"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="remanejar-dupla-form"
+            disabled={pending || !novoId || !pronto}
+          >
+            {pending ? "Remanejando…" : "Remanejar a dupla"}
+          </Button>
+        </>
+      }
+    >
+      <form id="remanejar-dupla-form" onSubmit={submit} className="space-y-4">
           {falha && !pronto ? (
             // fetch das opções falhou — erro honesto com retry em vez de
             // selects vazios fingindo "ninguém disponível"
@@ -441,6 +444,11 @@ export function RemanejarDuplaDialog({
                   value={novoId}
                   id="remanejo-novo"
                   aria-labelledby="remanejo-novo-label remanejo-novo"
+                  placeholder={
+                    lado === "mentor"
+                      ? "Selecione o novo mentor"
+                      : "Selecione o novo mentorado"
+                  }
                   vazio={
                     lado === "mentor"
                       ? "Nenhum mentor disponível"
@@ -494,7 +502,7 @@ export function RemanejarDuplaDialog({
                       id="remanejo-motivo"
                       aria-labelledby="remanejo-motivo-label remanejo-motivo"
                     >
-                      <SelectValue />
+                      <SelectValue placeholder="Selecione o motivo" />
                     </SelectTrigger>
                     <SelectContent>
                       {MOTIVOS_REMANEJO.map((m) => (
@@ -599,22 +607,7 @@ export function RemanejarDuplaDialog({
 
             </>
           )}
-          {/* sticky: o form é alto — a ação não pode rolar pra fora da
-              viewport (o DialogContent é o scrollport) */}
-          <DialogFooter sticky>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={pending || !novoId || !pronto}>
-              {pending ? "Remanejando…" : "Remanejar a dupla"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      </form>
+    </FormSurface>
   );
 }

@@ -29,19 +29,19 @@ export default async function JovemCampanhaPage() {
   // Demo interativa: idem adulto — fixtures da vitrine em vez de 404.
   if (await demoRole()) {
     return (
-      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-4xl">
         <PaginaCampanhaJovem
           dados={EXEMPLO_PAGINA_JOVEM_70}
           hrefVoltar="/jovem"
           hrefEndereco="/jovem/perfil#endereco"
         />
-      </main>
+      </div>
     );
   }
   const dados = await getDadosPaginaCampanhaJovem();
   if (!dados) notFound();
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
+    <div className="mx-auto w-full max-w-4xl">
       <TelemetriaPaginaCampanha superficie="campanha" />
       <PaginaCampanhaJovem
         dados={dados.vm}
@@ -50,6 +50,6 @@ export default async function JovemCampanhaPage() {
         visual3dPadrao={dados.estudio3d ? undefined : visualEstatico("padrao")}
         visual3dCompleto={dados.estudio3d ? undefined : visualEstatico("completo")}
       />
-    </main>
+    </div>
   );
 }

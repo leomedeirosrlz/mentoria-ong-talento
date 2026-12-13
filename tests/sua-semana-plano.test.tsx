@@ -212,4 +212,84 @@ describe("SuaSemanaPlano — CTA e pill por estado", () => {
     );
     desmontar();
   });
+
+  it("acaoSecundaria rebaixa 'Ver o plano' e 'Confirmar data' pra outline (evita 2º botão lima)", () => {
+    const semana = suaSemana({
+      plano: planoCom({ status: "ativo" }),
+      meuLado: "mentorado",
+      proximoNumero: 6,
+    })!;
+    const { alvo, desmontar } = montar(
+      <SuaSemanaPlano
+        {...base}
+        perspectiva="jovem"
+        confirmarHref={null}
+        semana={semana}
+        acaoSecundaria
+      />
+    );
+    const verPlano = alvo.querySelector('a[href="/duplas/d-1#plano-em-dia"]')!;
+    expect(verPlano.className).not.toContain("bg-primary");
+    expect(verPlano.className).toContain("border-border");
+    desmontar();
+  });
+
+  it("superficie='faixa' separa o plano fora do card amarelo com contagem no topo sem duplicar", () => {
+    const semana = suaSemana({
+      plano: planoCom({ status: "ativo" }),
+      meuLado: "mentorado",
+      proximoNumero: 6,
+    })!;
+    const { alvo, desmontar } = montar(
+      <ProximoEncontro
+        proximo={{
+          id: "e-6",
+          dupla_id: "d-1",
+          numero: 6,
+          data_hora: "2026-12-15T22:00:00Z",
+          realizado_em: null,
+          duracao_min: 60,
+          status: "agendado",
+          link: "https://meet.google.com/abc-defg-hij",
+          motivo_reagendamento: null,
+          created_by: null,
+          sessao_id: null,
+        }}
+        adiantado
+        rotulo="6º encontro com Ricardo"
+        hoje={HOJE}
+        agendar={null}
+        linkEditavel
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+        plano={
+          <SuaSemanaPlano
+            {...base}
+            perspectiva="jovem"
+            superficie="faixa"
+            confirmarHref={null}
+            combinadoHref="/jovem/combinado"
+            semana={semana}
+            acaoSecundaria
+            materiais={[{ href: "/materiais/roteiro-6", titulo: "Roteiro do 6º" }]}
+          />
+        }
+      />
+    );
+    const secao = alvo.querySelector("section")!;
+    const cardAmarelo = secao.querySelector('[data-slot="proximo-encontro-card"]')!;
+    const faixa = secao.querySelector('[data-slot="semana-plano-faixa"]')!;
+    expect(cardAmarelo).not.toBeNull();
+    expect(faixa).not.toBeNull();
+    // faixa fica fora do card amarelo, mas dentro da mesma seção
+    expect(cardAmarelo.contains(faixa)).toBe(false);
+    // contagem aparece uma única vez (no cabeçalho da faixa, não repetida acima da barra)
+    expect(faixa.textContent?.match(/0 de 2 feitos/g)).toHaveLength(1);
+    // disclosure de roteiro/materiais preservado funcional
+    expect(faixa.querySelector("summary")?.textContent).toContain(
+      "Roteiro e materiais do 6º encontro"
+    );
+    desmontar();
+  });
 });

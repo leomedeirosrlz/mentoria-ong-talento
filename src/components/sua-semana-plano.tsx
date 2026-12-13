@@ -25,6 +25,8 @@ export function SuaSemanaPlano({
   responderHref,
   contestar,
   materiais,
+  acaoSecundaria = false,
+  superficie = "embutida",
 }: {
   semana: SemanaPlano;
   perspectiva: "mentor" | "jovem";
@@ -46,33 +48,66 @@ export function SuaSemanaPlano({
   /** roteiro/materiais do próximo passo — disclosure em linha; vazio
    *  esconde o detalhe (sem promessa vazia) */
   materiais?: { href: string; titulo: string }[];
+  /** quando já existe um CTA primário preenchido na mesma dobra (ex.: Abrir a
+   *  chamada na Home do Jovem ou Registrar/Remarcar na Home do Mentor), rebaixa
+   *  os botões do plano para outline — um único botão verde-lima por dobra. */
+  acaoSecundaria?: boolean;
+  /** "embutida" (padrão, dentro do card do mentor) ou "faixa" (faixa própria
+   *  fora da caixa amarela do encontro na Home do Jovem — Proposta C). */
+  superficie?: "embutida" | "faixa";
 }) {
   const f = fraseDoCombinado(semana.resumo, perspectiva, outro);
   const proximoPasso = semana.resumo.proximo;
   // o disclosure cobre o passo que vem agora: o encontro agendado quando
   // é do plano, senão o primeiro pendente
   const numeroDoDisclosure = semana.vinculo ?? proximoPasso?.numero ?? null;
+  const faixa = superficie === "faixa";
+  const contagemResumo = `${semana.resumo.feitos} de ${semana.resumo.total} feitos`;
 
   return (
-    <div className="mt-4 space-y-3 border-t border-foreground/10 pt-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+    <div
+      data-slot={faixa ? "semana-plano-faixa" : "semana-plano"}
+      className={cn(
+        "space-y-3",
+        faixa
+          ? "border-t border-border/70 pt-4"
+          : "mt-4 border-t border-foreground/10 pt-4"
+      )}
+    >
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-2 gap-y-1.5",
+          faixa && "justify-between"
+        )}
+      >
         <PillPlano tom={f.tom}>{f.pill}</PillPlano>
-        {semana.ritmo && (
-          <span className="text-xs text-muted-foreground">{semana.ritmo}</span>
+        {faixa ? (
+          <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+            {contagemResumo}
+          </span>
+        ) : (
+          semana.ritmo && (
+            <span className="text-xs text-muted-foreground">{semana.ritmo}</span>
+          )
         )}
       </div>
 
       {/* o vínculo é o que distingue "um encontro" de "um passo do
           combinado" — só quando o próximo é passo do plano */}
       {semana.vinculo != null && (
-        <p className="hidden text-sm font-medium sm:block">
+        <p className={cn("text-sm font-medium", faixa && "hidden sm:block")}>
           O {semana.vinculo}º encontro é passo do plano com {quem}.
         </p>
       )}
 
-      <p className="text-sm text-pretty">{f.texto}</p>
+      <p className="text-sm leading-snug text-pretty">
+        {f.texto}
+        {faixa && semana.ritmo && (
+          <span className="text-muted-foreground"> ({semana.ritmo})</span>
+        )}
+      </p>
 
-      <QuadradosCombinado resumo={semana.resumo} />
+      <QuadradosCombinado resumo={semana.resumo} ocultarRotulo={faixa} />
 
       <div className="flex flex-wrap items-center gap-2">
         {f.cta === "Ver e responder" ? (
@@ -84,7 +119,8 @@ export function SuaSemanaPlano({
             href={responderHref ?? confirmarHref ?? combinadoHref}
             className={cn(
               buttonVariants({ size: "sm" }),
-              "group min-h-11 sm:min-h-8"
+              "group min-h-11 md:pointer-fine:min-h-8",
+              faixa && "flex-1 sm:flex-none"
             )}
           >
             {f.cta}
@@ -99,8 +135,11 @@ export function SuaSemanaPlano({
               <Link
                 href={confirmarHref}
                 className={cn(
-                  buttonVariants({ size: "sm" }),
-                  "min-h-11 sm:min-h-8"
+                  buttonVariants({
+                    variant: acaoSecundaria ? "outline" : "default",
+                    size: "sm",
+                  }),
+                  "min-h-11 md:pointer-fine:min-h-8"
                 )}
               >
                 Confirmar data
@@ -111,12 +150,14 @@ export function SuaSemanaPlano({
               className={cn(
                 buttonVariants({
                   variant:
-                    semana.estado === "ativo" && confirmarHref && proximoPasso
+                    acaoSecundaria ||
+                    (semana.estado === "ativo" && confirmarHref && proximoPasso)
                       ? "outline"
                       : "default",
                   size: "sm",
                 }),
-                "group min-h-11 sm:min-h-8"
+                "group min-h-11 md:pointer-fine:min-h-8",
+                faixa && "flex-1 bg-card sm:flex-none"
               )}
             >
               Ver o plano
@@ -132,7 +173,12 @@ export function SuaSemanaPlano({
 
       {numeroDoDisclosure != null && materiais != null && materiais.length > 0 && (
         <details className="group/mat">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 [&::-webkit-details-marker]:hidden">
+          <summary
+            className={cn(
+              "inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden",
+              faixa && "text-muted-foreground hover:text-foreground"
+            )}
+          >
             Roteiro e materiais do {numeroDoDisclosure}º encontro
             <CaretDown
               aria-hidden
@@ -144,7 +190,7 @@ export function SuaSemanaPlano({
               <li key={m.href}>
                 <Link
                   href={m.href}
-                  className="inline-flex min-h-11 items-center gap-1 rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
                 >
                   {m.titulo}
                 </Link>

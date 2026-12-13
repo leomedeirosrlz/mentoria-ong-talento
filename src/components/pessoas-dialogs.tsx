@@ -38,14 +38,12 @@ import {
   CampoUf,
   SENTINEL_VAZIO,
 } from "@/components/campos-pessoais";
+import { FormSurface } from "@/components/form-surface";
 import { WizardPassos, type PassoWizard } from "@/components/ui/etapa";
 import type { Disponibilidade } from "@/lib/types";
 import { maskWhatsApp } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -149,6 +147,7 @@ export function PessoasMaisAcoes({
 
 export function NovaPessoaDialog() {
   const [open, setOpen] = useState(false);
+  const [sujo, setSujo] = useState(false);
   const [role, setRole] = useState("mentor_dpp");
   const [interesses, setInteresses] = useState<string[]>([]);
   const [disponibilidade, setDisponibilidade] = useState<Disponibilidade | null>(null);
@@ -156,7 +155,10 @@ export function NovaPessoaDialog() {
   // do DadosCivisFields) alcançar o passo "Localização e perfil"
   const [cidade, setCidade] = useState("");
   const [uf, setUf] = useState("");
-  const { submit, pending } = useSubmit(createPessoa, (n) => `Cadastro de ${n} salvo.`, () => setOpen(false));
+  const { submit, pending } = useSubmit(createPessoa, (n) => `Cadastro de ${n} salvo.`, () => {
+    setSujo(false);
+    setOpen(false);
+  });
   const ehMentor = role === "mentor_dpp" || role === "mentor_especialista" || role === "mentor_hibrido";
   const hibrido = role === "mentor_hibrido";
   // um passo por SecaoFicha — a parede de campos virava um scroll só; a
@@ -365,12 +367,13 @@ export function NovaPessoaDialog() {
   ];
 
   return (
-    <Dialog
+    <FormSurface
       open={open}
       // os controlados (chips/grade/papel) sobrevivem ao fechar — reabrir
-      // mostraria o cadastro anterior; reseta sempre que o dialog abre
+      // mostraria o cadastro anterior; reseta sempre que a superfície abre
       onOpenChange={(o) => {
         setOpen(o);
+        setSujo(false);
         if (o) {
           setRole("mentor_dpp");
           setInteresses([]);
@@ -379,36 +382,37 @@ export function NovaPessoaDialog() {
           setUf("");
         }
       }}
+      trigger={<Button size="sm"><UserPlus size={16} /> Nova pessoa</Button>}
+      titulo="Cadastrar pessoa"
+      descricao="O cadastro em etapas: identificação, contato, interesses e disponibilidade."
+      size="2xl"
+      confirmarFechar={sujo && !pending}
     >
-      <DialogTrigger render={<Button size="sm"><UserPlus size={16} /> Nova pessoa</Button>} />
-      <DialogContent size="2xl">
-        <DialogHeader>
-          <DialogTitle>Cadastrar pessoa</DialogTitle>
-          <DialogDescription>
-            O cadastro em etapas: identificação, contato, interesses e
-            disponibilidade.
-          </DialogDescription>
-        </DialogHeader>
-        <WizardPassos
-          passos={passos}
-          pending={pending}
-          submitLabel="Cadastrar"
-          onSubmit={submit}
-        />
-      </DialogContent>
-    </Dialog>
+      <WizardPassos
+        passos={passos}
+        pending={pending}
+        submitLabel="Cadastrar"
+        saveAnywhere
+        onDirtyChange={setSujo}
+        onSubmit={submit}
+      />
+    </FormSurface>
   );
 }
 
 export function NovoMentoradoDialog() {
   const [open, setOpen] = useState(false);
+  const [sujo, setSujo] = useState(false);
   const [interesses, setInteresses] = useState<string[]>([]);
   const [disponibilidade, setDisponibilidade] = useState<Disponibilidade | null>(null);
   // cidade/UF da ficha — controlados pro autofill do CEP (modo compacto
   // do DadosCivisFields) alcançar o passo "Onde vive e origem"
   const [cidade, setCidade] = useState("");
   const [uf, setUf] = useState("");
-  const { submit, pending } = useSubmit(createMentorado, (n) => `Cadastro de ${n} salvo.`, () => setOpen(false));
+  const { submit, pending } = useSubmit(createMentorado, (n) => `Cadastro de ${n} salvo.`, () => {
+    setSujo(false);
+    setOpen(false);
+  });
 
   // um passo por SecaoFicha — o form tinha 9 seções seguidas de scroll.
   // Ordem: identidade/contato → operacional → dados pessoais por último
@@ -551,12 +555,13 @@ export function NovoMentoradoDialog() {
   ];
 
   return (
-    <Dialog
+    <FormSurface
       open={open}
       // mesma razão do NovaPessoaDialog: as chips de interesses são
       // controladas e não podem vazar pro próximo cadastro
       onOpenChange={(o) => {
         setOpen(o);
+        setSujo(false);
         if (o) {
           setInteresses([]);
           setDisponibilidade(null);
@@ -564,23 +569,20 @@ export function NovoMentoradoDialog() {
           setUf("");
         }
       }}
+      trigger={<Button size="sm" variant="outline"><Plus size={16} /> Novo mentorado</Button>}
+      titulo="Cadastrar mentorado"
+      descricao="O cadastro do jovem em etapas: identificação, contato, interesses e disponibilidade."
+      size="2xl"
+      confirmarFechar={sujo && !pending}
     >
-      <DialogTrigger render={<Button size="sm" variant="outline"><Plus size={16} /> Novo mentorado</Button>} />
-      <DialogContent size="2xl">
-        <DialogHeader>
-          <DialogTitle>Cadastrar mentorado</DialogTitle>
-          <DialogDescription>
-            O cadastro do jovem em etapas: identificação, contato,
-            interesses e disponibilidade.
-          </DialogDescription>
-        </DialogHeader>
-        <WizardPassos
-          passos={passos}
-          pending={pending}
-          submitLabel="Cadastrar"
-          onSubmit={submit}
-        />
-      </DialogContent>
-    </Dialog>
+      <WizardPassos
+        passos={passos}
+        pending={pending}
+        submitLabel="Cadastrar"
+        saveAnywhere
+        onDirtyChange={setSujo}
+        onSubmit={submit}
+      />
+    </FormSurface>
   );
 }

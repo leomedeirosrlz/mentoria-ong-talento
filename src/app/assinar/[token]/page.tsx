@@ -89,7 +89,7 @@ function EstadoLink({
       <div className="m-auto w-full max-w-sm animate-rise text-center">
         <Logo className="mx-auto" />
         {demo && <AvisoDemo className="mt-6" />}
-        <div className="mt-8 rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+        <div className="mt-8 max-sm:border-t max-sm:border-border max-sm:pt-6 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
           <Icone size={28} className="mx-auto text-muted-foreground" aria-hidden />
           <h1 className="mt-3 text-base font-semibold">{titulo}</h1>
           <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -287,7 +287,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#termo"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-primary underline-offset-4 outline-none transition-colors hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 1 · Leia o documento
               </a>
@@ -295,7 +295,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#dados"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-primary underline-offset-4 outline-none transition-colors hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {ehVoluntario ? "2 · Confira seus dados" : "2 · Confira os dados"}
               </a>
@@ -303,7 +303,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#assinar"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-primary underline-offset-4 outline-none transition-colors hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 3 · Assine
               </a>
@@ -331,7 +331,7 @@ export default async function AssinarTokenPage({
           docId="termo"
           secaoId="dados"
           className="mt-8 space-y-6"
-          secaoClasse="scroll-mt-4 rounded-xl bg-card p-6 shadow-[var(--shadow-border)] sm:p-8"
+          secaoClasse="scroll-mt-4 max-sm:border-t max-sm:border-border max-sm:pt-6 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)] md:p-8"
           cabecalho={
             <>
               <h2 className="text-base font-semibold">

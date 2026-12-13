@@ -28,8 +28,8 @@ export function MeusChamadosCard({
   const abertos = chamados.filter((c) => c.status !== "resolvido");
   return (
     <section aria-labelledby="meus-chamados-titulo">
-      <Card>
-        <CardContent className="py-5">
+      <Card mobileFlat="section">
+        <CardContent className="sm:py-5">
           <div className="flex flex-wrap items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--brand-lime)]/25 text-foreground">
               <Lifebuoy size={20} aria-hidden />

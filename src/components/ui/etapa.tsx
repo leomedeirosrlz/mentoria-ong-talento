@@ -35,7 +35,6 @@ import { CaretLeft, CaretRight, type Icon } from "@phosphor-icons/react";
 import { fade, T } from "@/components/motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { DialogFooter } from "@/components/ui/dialog";
 
 /** +1 = avançou (entra pela direita), -1 = voltou (entra pela esquerda) */
 export type DirecaoEtapa = 1 | -1;
@@ -244,43 +243,68 @@ export function FadeTroca({
  *  inativo leva `hidden`, então os inputs seguem no FormData e nos
  *  defaults; desmontar perderia os valores não-controlados). */
 export type PassoWizard = {
-  /** título da seção — o que aparece no heading "Passo N de M · título" */
+  /** título completo da seção — aparece no heading "Passo N de M · título" */
   titulo: string;
-  /** símbolo da seção no stepper — a nav é visual, o nome legível fica no
-   *  heading da etapa ativa e no aria-label do círculo */
+  /** rótulo curto opcional sob a bolinha no stepper; omitido deriva do título */
+  rotuloCurto?: string;
+  /** símbolo da seção no stepper */
   icone: Icon;
   conteudo: ReactNode;
 };
 
-/** Wizard de etapas pros dialogs de cadastro/edição — stepper de círculos
- *  com símbolo por seção + heading "Passo N de M · título": os círculos
- *  navegam direto (trás livre, pra frente com a etapa atual válida), todos
- *  os passos ficam montados (`hidden` nos inativos) e o rodapé sticky tem
- *  Voltar/Avançar/Salvar com alvos de toque de verdade. O form fica aqui
- *  dentro: Enter antes do último passo avança, não salva. Com
- *  `saveAnywhere` o Salvar fica sempre à mão — o FormData viaja inteiro de
- *  qualquer etapa porque nada desmonta. */
+/** Deriva rótulo curto legível sob a bolinha de categoria sem abreviar feio. */
+function rotuloCurtoDoPasso(titulo: string, custom?: string): string {
+  if (custom?.trim()) return custom.trim();
+  const limpo = titulo.replace(/\s*\([^)]*\)/g, "").trim();
+  const primeira = limpo.split(/\s+/)[0] ?? limpo;
+  if (primeira.toLowerCase() === "onde") return "Origem";
+  if (primeira.toLowerCase() === "ficha") return "Mentor";
+  if (primeira.toLowerCase() === "responsável") return "Responsável";
+  return primeira;
+}
+
+/** Wizard de etapas pros overlays de cadastro/edição — stepper de bolinhas
+ *  rotuladas por categoria + barra de progresso linear + heading "Passo N de M · título":
+ *  cada bolinha navega direto (trás livre, pra frente com a etapa atual válida),
+ *  aponta visualmente etapa com campo obrigatório pendente, todos os passos ficam
+ *  montados (`hidden` nos inativos) e o rodapé sticky em 1 linha mantém
+ *  Voltar/Salvar/Avançar sempre alcançáveis (inclusive com teclado aberto). */
 export function WizardPassos({
   passos,
   pending,
   submitLabel,
   pendingLabel = "Salvando…",
   saveAnywhere = false,
+  onDirtyChange,
   onSubmit,
 }: {
   passos: PassoWizard[];
   pending: boolean;
   submitLabel: string;
   pendingLabel?: string;
-  /** edição: salva sem chegar no último passo — a ação vive no rodapé em
-   *  todas as etapas (edição é patch, cada save leva o form todo) */
+  /** permite salvar de qualquer etapa — o FormData viaja inteiro porque nada
+   *  desmonta, e todasEtapasValidas() valida todas as etapas antes de enviar. */
   saveAnywhere?: boolean;
+  /** avisa o host quando o usuário alterou algum campo (guarda anti-perda de rascunho) */
+  onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }) {
   const { etapa, direcao, irPara, marcarInvalido, tituloEtapaRef } =
     useTrocaDeEtapa<HTMLHeadingElement>(passos.length);
   const passosRef = useRef<(HTMLDivElement | null)[]>([]);
+  const stepBtnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const dirtyRef = useRef(false);
+  const [errosEtapas, setErrosEtapas] = useState<number[]>([]);
+  const [mensagemErro, setMensagemErro] = useState<string | null>(null);
   const ultima = passos.length - 1;
+
+  // mantém a bolinha da etapa ativa sempre visível no trilho horizontal mobile
+  useEffect(() => {
+    stepBtnRefs.current[etapa]?.scrollIntoView?.({
+      inline: "center",
+      block: "nearest",
+    });
+  }, [etapa]);
 
   /** Primeiro controle inválido da etapa — input `required` num passo
    *  `hidden` falha calado no Chrome (controle infocável), então quem chama
@@ -302,34 +326,66 @@ export function WizardPassos({
     return null;
   }
 
+  function marcarErroNaEtapa(indice: number) {
+    setErrosEtapas((prev) =>
+      prev.includes(indice) ? prev : [...prev, indice]
+    );
+    const titulo = passos[indice]?.titulo ?? `Etapa ${indice + 1}`;
+    setMensagemErro(
+      `Preencha os campos obrigatórios em ${titulo} para continuar.`
+    );
+  }
+
+  function limparErroDaEtapa(indice: number) {
+    setErrosEtapas((prev) => {
+      if (!prev.includes(indice)) return prev;
+      const prox = prev.filter((x) => x !== indice);
+      if (prox.length === 0) setMensagemErro(null);
+      return prox;
+    });
+  }
+
   /** Os campos do passo visível precisam valer antes de avançar — a
    *  checagem roda com o campo ainda visível pro reportValidity aparecer. */
   function passoValido(): boolean {
     const c = primeiroInvalido(passosRef.current[etapa]);
-    if (!c) return true;
+    if (!c) {
+      limparErroDaEtapa(etapa);
+      return true;
+    }
+    marcarErroNaEtapa(etapa);
     c.reportValidity();
     return false;
   }
 
   /** O save cobre TODAS as etapas, não só a atual — pode vir de qualquer
    *  uma (saveAnywhere) e a barra de etapas pula sem checar o meio. Ao
-   *  achar um inválido escondido, vai até a etapa dele e reporta lá. */
+   *  achar um inválido escondido, marca todas as etapas inválidas, vai até
+   *  a primeira e reporta lá. */
   function todasEtapasValidas(): boolean {
+    const invalidas: { idx: number; ctrl: ControleInvalido }[] = [];
     for (let i = 0; i < passos.length; i++) {
       const c = primeiroInvalido(passosRef.current[i]);
-      if (c) {
-        // inválido na etapa atual: reporta na hora — o campo já está
-        // visível e o foco não deve passear pelo título primeiro
-        if (i === etapa) {
-          c.reportValidity();
-          return false;
-        }
-        marcarInvalido(c);
-        irPara(i);
-        return false;
-      }
+      if (c) invalidas.push({ idx: i, ctrl: c });
     }
-    return true;
+    if (invalidas.length === 0) {
+      setErrosEtapas([]);
+      setMensagemErro(null);
+      return true;
+    }
+    setErrosEtapas(invalidas.map((x) => x.idx));
+    const primeira = invalidas[0];
+    const titulo = passos[primeira.idx]?.titulo ?? `Etapa ${primeira.idx + 1}`;
+    setMensagemErro(
+      `Preencha os campos obrigatórios em ${titulo} para salvar.`
+    );
+    if (primeira.idx === etapa) {
+      primeira.ctrl.reportValidity();
+      return false;
+    }
+    marcarInvalido(primeira.ctrl);
+    irPara(primeira.idx);
+    return false;
   }
 
   function avancar() {
@@ -343,6 +399,16 @@ export function WizardPassos({
     if (i === etapa) return;
     if (i > etapa && !passoValido()) return;
     irPara(i);
+  }
+
+  function marcarSujo() {
+    if (!dirtyRef.current) {
+      dirtyRef.current = true;
+      onDirtyChange?.(true);
+    }
+    if (errosEtapas.includes(etapa) && !primeiroInvalido(passosRef.current[etapa])) {
+      limparErroDaEtapa(etapa);
+    }
   }
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -378,54 +444,71 @@ export function WizardPassos({
     avancar();
   }
 
+  const fracao = passos.length > 0 ? (etapa + 1) / passos.length : 1;
+
   return (
-    <form onSubmit={handleSubmit} onKeyDown={onEnterKey} className="space-y-4">
-      {/* cabeçalho do wizard — stepper visual na linguagem da trilha
-          (trilha-jornada): círculo com o símbolo da seção, conectores que
-          preenchem o percorrido e o nome legível no heading (âncora de
-          foco a cada troca). Cada círculo navega direto pra etapa (trás
-          livre, pra frente com a atual válida); os nomes ficam no
-          aria-label e no title */}
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={onEnterKey}
+      onInput={marcarSujo}
+      onChange={marcarSujo}
+      className="space-y-4"
+    >
+      {/* cabeçalho do wizard — bolinhas de categorias clicáveis com ícone +
+          rótulo curto legível no mobile, estado atual destacado e indicador de
+          erro na etapa com campo obrigatório pendente */}
       <div className="space-y-2.5">
-        <ol className="flex items-center" aria-label="Etapas">
+        <ol
+          className="-mx-1.5 flex items-start overflow-x-auto px-1.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Etapas"
+        >
           {passos.map((p, i) => {
             const Icone = p.icone;
             const atual = i === etapa;
+            const temErro = errosEtapas.includes(i);
+            const curto = rotuloCurtoDoPasso(p.titulo, p.rotuloCurto);
             return (
               <li
                 key={p.titulo}
-                className={cn("flex items-center", i > 0 && "min-w-0 flex-1")}
+                className={cn(
+                  "flex shrink-0 items-start",
+                  i > 0 && "sm:min-w-0 sm:flex-1"
+                )}
               >
                 {i > 0 && (
                   <span
                     aria-hidden
                     className={cn(
-                      // o conector encolhe até sumir antes dos círculos se
-                      // tocarem — em 320px o alvo de toque segue garantido
-                      "h-0.5 min-w-0 flex-1 rounded-full transition-colors",
+                      // alinha o conector no centro vertical da bolinha (mt-4 = 16px)
+                      "mt-4 h-0.5 w-3 shrink-0 rounded-full transition-colors sm:w-auto sm:min-w-2 sm:flex-1",
                       i <= etapa ? "bg-primary/60" : "bg-muted"
                     )}
                   />
                 )}
                 <button
+                  ref={(el) => {
+                    stepBtnRefs.current[i] = el;
+                  }}
                   type="button"
                   onClick={() => pularPara(i)}
                   aria-current={atual ? "step" : undefined}
-                  aria-label={`Etapa ${i + 1} de ${passos.length}: ${p.titulo}`}
+                  aria-invalid={temErro || undefined}
+                  aria-label={`Etapa ${i + 1} de ${passos.length}: ${p.titulo}${temErro ? ", contém campo obrigatório" : ""}`}
                   title={p.titulo}
-                  // 40px de alvo (eram barras de ~14px de hit) — em telas
-                  // muito estreitas o círculo encolhe até o disco (32px)
-                  // em vez de cortar a última etapa
-                  className="group grid size-10 shrink min-w-8 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:size-11"
+                  // alvo mínimo >=44px em largura e altura; slot fixo de 68px
+                  // no mobile impede colisão de rótulos em wizards com 6-7 passos
+                  className="group flex min-h-11 w-[68px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-auto sm:min-w-14"
                 >
                   <span
                     className={cn(
-                      "grid size-8 place-items-center rounded-full transition-[color,background-color,transform] group-hover:scale-105",
-                      atual
-                        ? "bg-primary text-primary-foreground"
-                        : i < etapa
-                          ? "bg-primary/25 text-foreground group-hover:bg-primary/40"
-                          : "bg-muted text-muted-foreground group-hover:bg-muted-foreground/25"
+                      "relative grid size-8 place-items-center rounded-full transition-[color,background-color,transform] group-hover:scale-105",
+                      temErro
+                        ? "bg-[var(--danger-bg)] text-[var(--danger-text)] ring-2 ring-[var(--danger)]"
+                        : atual
+                          ? "bg-primary text-primary-foreground ring-2 ring-primary/30"
+                          : i < etapa
+                            ? "bg-primary/25 text-foreground group-hover:bg-primary/40"
+                            : "bg-muted text-muted-foreground group-hover:bg-muted-foreground/25"
                     )}
                   >
                     <Icone
@@ -433,15 +516,61 @@ export function WizardPassos({
                       weight={atual ? "fill" : "regular"}
                       aria-hidden
                     />
+                    {temErro && (
+                      <span
+                        aria-hidden
+                        className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[var(--danger)] ring-2 ring-popover"
+                      />
+                    )}
+                  </span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "max-w-[64px] truncate text-[11px] leading-tight",
+                      temErro
+                        ? "font-semibold text-[var(--danger-text)]"
+                        : atual
+                          ? "font-semibold text-foreground"
+                          : "text-muted-foreground"
+                    )}
+                  >
+                    {curto}
                   </span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <h3 ref={tituloEtapaRef} tabIndex={-1} className="text-sm font-medium outline-none">
-          Passo {etapa + 1} de {passos.length} · {passos[etapa]?.titulo}
-        </h3>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3
+              ref={tituloEtapaRef}
+              tabIndex={-1}
+              className="text-sm font-semibold outline-none"
+            >
+              Passo {etapa + 1} de {passos.length} · {passos[etapa]?.titulo}
+            </h3>
+          </div>
+          <div
+            aria-hidden
+            className="h-1 w-full overflow-hidden rounded-full bg-muted"
+          >
+            <div
+              className="h-full origin-left rounded-full bg-primary transition-transform duration-150 ease-snappy"
+              style={{ transform: `scaleX(${fracao})` }}
+            />
+          </div>
+        </div>
+
+        {mensagemErro && (
+          <p
+            role="alert"
+            className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs font-medium text-[var(--danger-text)]"
+          >
+            {mensagemErro}
+          </p>
+        )}
       </div>
 
       {passos.map((p, i) => (
@@ -457,49 +586,49 @@ export function WizardPassos({
         </Etapa>
       ))}
 
-      {/* rodapé do wizard — Avançar e Salvar ficam montados o tempo todo
-          (`hidden` alterna): um botão que VIRASSE submit no mesmo clique
-          disparava o form — o default action do clique é avaliado depois
-          do re-render, então o último "Avançar" já salvava e a etapa da
-          foto/consentimento era pulada. O Salvar leva formNoValidate: a
-          validação inteira é manual (todasEtapasValidas), senão um
-          required escondido bloqueava o submit sem aviso */}
-      <DialogFooter sticky>
+      {/* rodapé sticky em 1 linha compacta (~64px): mantém Voltar, Salvar e
+          Avançar sempre alcançáveis sem empilhar 3 linhas sob o teclado virtual
+          (390x420) e sem flex-1 em coluna esmagando a altura do botão.
+          Avançar e Salvar seguem montados o tempo todo (`hidden` alterna) pra
+          evitar submit acidental na transição pro último passo. */}
+      <div
+        data-slot="dialog-footer"
+        data-sticky=""
+        className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-row items-center gap-2 border-t border-border/60 bg-popover px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3"
+      >
         {etapa > 0 && (
           <Button
             type="button"
-            variant="ghost"
-            size="lg"
-            // alvo de 48px + texto maior no toque — botão fino era o bug
-            // do mobile; no md+ volta pro degrau lg do sistema
-            className="h-12 text-base sm:me-auto md:text-sm"
+            variant="outline"
+            className="min-h-11 shrink-0 px-3 text-sm md:pointer-fine:min-h-9"
             onClick={() => irPara(etapa - 1)}
           >
-            <CaretLeft /> Voltar
+            <CaretLeft aria-hidden /> Voltar
           </Button>
         )}
-        <Button
-          type="button"
-          size="lg"
-          className="h-12 flex-1 text-base md:text-sm"
-          hidden={etapa >= ultima}
-          onClick={avancar}
-        >
-          Avançar <CaretRight />
-        </Button>
         <Button
           type="submit"
           formNoValidate
           data-salvar
-          size="lg"
-          className="h-12 flex-1 text-base md:text-sm"
+          className={cn(
+            "min-h-11 px-3 text-sm md:pointer-fine:min-h-9",
+            etapa >= ultima ? "flex-1" : "shrink-0"
+          )}
           variant={etapa >= ultima ? "default" : "outline"}
           hidden={etapa < ultima && !saveAnywhere}
           disabled={pending}
         >
           {pending ? pendingLabel : submitLabel}
         </Button>
-      </DialogFooter>
+        <Button
+          type="button"
+          className="min-h-11 flex-1 px-3 text-sm md:pointer-fine:min-h-9"
+          hidden={etapa >= ultima}
+          onClick={avancar}
+        >
+          Avançar <CaretRight aria-hidden />
+        </Button>
+      </div>
     </form>
   );
 }

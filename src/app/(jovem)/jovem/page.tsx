@@ -940,12 +940,14 @@ export default async function JovemHome({
         concluida={concluida}
         primeiroNome={primeiroNome}
         plano={
-          // "Sua semana" (520): o combinado no MESMO cartão do próximo
-          // encontro — nunca um segundo hero
+          // Proposta C: o combinado vive como faixa própria logo abaixo da
+          // caixa do próximo encontro, mantendo um único CTA preenchido na dobra
           semanaJovem && duplaAtual ? (
             <SuaSemanaPlano
               semana={semanaJovem}
               perspectiva="jovem"
+              superficie="faixa"
+              acaoSecundaria={Boolean(proximo?.link || agendar)}
               outro={
                 (duplaAtual.mentor_nome_social ?? duplaAtual.mentor_nome ?? "")
                   .split(" ")[0] || "seu mentor"
@@ -1030,7 +1032,7 @@ export default async function JovemHome({
         >
           {/* jornada compacta: o progresso inteiro num card de uma linha —
               contexto bom, mas nunca o assunto da visita */}
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="jornada-titulo" className="text-sm font-semibold">
@@ -1083,7 +1085,7 @@ export default async function JovemHome({
           </Link>
         </div>
         {!duplaAtual ? (
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="py-8 text-center">
               <span aria-hidden className="mx-auto inline-flex">
                 <span className="size-8 rounded-full bg-[var(--brand-lime)] ring-2 ring-card" />
@@ -1099,7 +1101,7 @@ export default async function JovemHome({
             </CardContent>
           </Card>
         ) : (
-          <Card className="animate-enter">
+          <Card mobileFlat="section" className="animate-enter">
             <CardContent className="space-y-3 px-4 py-2">
               {duplaAtual.status === "pausada" && (
                 <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
@@ -1170,7 +1172,7 @@ export default async function JovemHome({
         icone={<ListChecks size={18} className="text-muted-foreground" aria-hidden />}
         resumo={resumoCombinados}
       >
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="px-4 py-0 sm:px-5">
             <JovemCombinados
               itens={encaminhamentos}
@@ -1192,7 +1194,7 @@ export default async function JovemHome({
           icone={<Star size={18} className="text-muted-foreground" aria-hidden />}
           resumo={resumoAvaliacoes}
         >
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="p-0">
               <JovemAvaliacoes
                 pendentes={avaliacoesPendentes}
@@ -1232,10 +1234,10 @@ export default async function JovemHome({
         icone={<Signature size={18} className="text-muted-foreground" aria-hidden />}
         resumo={resumoDocs}
       >
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="p-0">
             {assinaturas.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-muted-foreground">
+              <p className="py-3 text-sm text-muted-foreground sm:px-4">
                 Nenhum documento por enquanto. Quando a coordenação emitir o
                 seu termo ou a autorização do responsável, eles chegam aqui.
               </p>
@@ -1244,7 +1246,7 @@ export default async function JovemHome({
                 {docsPendentes.length > 0 && (
                   <div className="divide-y divide-border/60">
                     {docsPendentes.map((a) => (
-                      <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                      <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:px-4">
                         <div className="min-w-0 flex-1 basis-48">
                           <p className="text-sm font-medium">{a.titulo}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1288,7 +1290,7 @@ export default async function JovemHome({
 
                 {docsRecolhidos.length > 0 && (
                   <details className={cn("group", docsPendentes.length > 0 && "border-t border-border/60")}>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-4 [&::-webkit-details-marker]:hidden">
                       {docsPendentes.length > 0
                         ? `Ver outros documentos (${docsRecolhidos.length})`
                         : `Ver documentos (${docsRecolhidos.length})`}
@@ -1300,7 +1302,7 @@ export default async function JovemHome({
                     </summary>
                     <div className="divide-y divide-border/60 border-t border-border/60">
                       {docsAssinados.map((a) => (
-                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:px-4">
                           <div className="min-w-0 flex-1 basis-48">
                             <p className="text-sm font-medium">{a.titulo}</p>
                             <p className="mt-0.5 text-xs text-[var(--ok-text)]">
@@ -1325,7 +1327,7 @@ export default async function JovemHome({
                         </div>
                       ))}
                       {[...docsExpirados, ...docsOutros].map((a) => (
-                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:px-4">
                           <div className="min-w-0 flex-1 basis-48">
                             <p className="text-sm font-medium">{a.titulo}</p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1360,7 +1362,7 @@ export default async function JovemHome({
             <Megaphone size={18} className="text-muted-foreground" aria-hidden />
             Avisos
           </h2>
-          <Card className="animate-enter">
+          <Card mobileFlat="section" className="animate-enter">
             <CardContent className="p-0">
               {avisosDestacados.map(renderAviso)}
               {avisosComuns.length > 0 && (
@@ -1370,7 +1372,7 @@ export default async function JovemHome({
                     avisosDestacados.length > 0 && "border-t border-border/60"
                   )}
                 >
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-4 [&::-webkit-details-marker]:hidden">
                     {avisosDestacados.length > 0
                       ? `Ver outros avisos (${avisosComuns.length})`
                       : avisosComuns.length === 1
@@ -1397,11 +1399,11 @@ export default async function JovemHome({
           progressivo (REALIZA-160) segue na contagem (não anuncia o que o
           acervo ainda não liberou). */}
       {materiaisVisiveis.length > 0 && (
-        <Card className="animate-enter">
+        <Card mobileFlat="section" className="animate-enter">
           <CardContent className="p-0">
             <Link
               href="/jovem/materiais"
-              className="group flex min-h-11 items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="group flex min-h-11 items-center gap-3 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground">
                 <FolderOpen size={15} aria-hidden />

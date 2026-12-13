@@ -58,7 +58,7 @@ export function PlanoContestarButton({
       <Button
         variant="ghost"
         size="sm"
-        className="min-h-11 px-2 text-muted-foreground sm:min-h-8"
+        className="min-h-11 shrink-0 whitespace-nowrap px-2.5 text-muted-foreground md:pointer-fine:min-h-8"
         disabled={pending}
         onClick={() => setConfirmando(true)}
       >

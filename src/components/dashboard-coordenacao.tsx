@@ -264,7 +264,7 @@ export function DashboardCoordenacao({
       >
         <div className="min-w-0 space-y-6">
           {duplas.length === 0 ? (
-            <Card>
+            <Card mobileFlat="section">
               <CardContent className="py-10 text-center">
                 <span aria-hidden className="mx-auto inline-flex">
                   <span className="size-8 rounded-full bg-[var(--brand-lime)] ring-2 ring-card" />

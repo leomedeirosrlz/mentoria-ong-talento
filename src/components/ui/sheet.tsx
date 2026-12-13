@@ -101,7 +101,12 @@ function SheetContent({
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute top-[max(0.5rem,env(safe-area-inset-top))] right-2"
+                className={cn(
+                  "absolute right-2",
+                  side === "bottom"
+                    ? "top-2"
+                    : "top-[max(0.5rem,env(safe-area-inset-top))]"
+                )}
               />
             }
           >

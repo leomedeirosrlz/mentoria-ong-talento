@@ -13,15 +13,8 @@ import { enviarLembrete, type LembreteDestino } from "@/lib/actions-lembrete";
 import { superficieDoPath } from "@/lib/produto-eventos";
 import { formatDiaMes, LEMBRETE_INTERVALO_MS, waLink } from "@/lib/ciclo";
 import { cn } from "@/lib/utils";
+import { FormSurface } from "@/components/form-surface";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 
 export type NudgeWA = {
   destino: LembreteDestino;
@@ -221,64 +214,22 @@ export function DuplaWaAcao({
 
       {/* o texto antes do envio — a escolha do canal mora aqui, não num
           menu separado: Lembrar é só app, WhatsApp é só wa.me */}
-      <Dialog open={aberto} onOpenChange={setAberto}>
-        <DialogContent size="md">
-          <DialogHeader>
-            <DialogTitle>
-              {mostraLembrar
-                ? `${rotulo} ${nomeCurto}`
-                : `Mensagem pra ${nomeCurto}`}
-            </DialogTitle>
-            <DialogDescription>
-              {destinatarios
-                ? "Escolha quem recebe e por onde a mensagem sai."
-                : "O mesmo texto pros dois canais: escolha onde sai."}
-            </DialogDescription>
-          </DialogHeader>
-          {destinatarios && (
-            <fieldset>
-              <legend className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Quem recebe
-              </legend>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(["mentorado", "mentor"] as const).map((papel) => {
-                  const p = destinatarios[papel];
-                  return (
-                    <label
-                      key={papel}
-                      title={p.nome}
-                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 py-2 transition-colors has-checked:border-primary/60 has-checked:bg-primary/5"
-                    >
-                      <input
-                        type="radio"
-                        name={`${uid}-dest`}
-                        checked={quem === papel}
-                        onChange={() => setQuem(papel)}
-                        className="accent-primary"
-                      />
-                      <span className="min-w-0 leading-tight">
-                        <span className="block truncate text-sm font-medium">
-                          {p.nome.split(" ")[0]}
-                        </span>
-                        <span className="block text-xs text-muted-foreground sm:text-[11px]">
-                          {papel === "mentorado" ? "mentorado(a)" : "mentor(a)"}
-                          {p.telefone ? "" : " · sem WhatsApp"}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          )}
-          <p className="whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2.5 text-sm leading-relaxed">
-            {dest.mensagem}
-          </p>
-          {/* wrap: Lembrar + WhatsApp + Copiar não cabem numa linha só
-              no modal md — sem wrap a fila justify-end empurrava o
-              primeiro botão pra fora do popup (overflow-x-clip cortava).
-              mr-auto separa a utilidade (copiar) das ações de envio. */}
-          <DialogFooter className="sm:flex-wrap">
+      <FormSurface
+        open={aberto}
+        onOpenChange={setAberto}
+        titulo={
+          mostraLembrar
+            ? `${rotulo} ${nomeCurto}`
+            : `Mensagem pra ${nomeCurto}`
+        }
+        descricao={
+          destinatarios
+            ? "Escolha quem recebe e por onde a mensagem sai."
+            : "O mesmo texto pros dois canais: escolha onde sai."
+        }
+        size="lg"
+        footer={
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             <Button variant="ghost" onClick={copiar} className="sm:mr-auto">
               <Copy aria-hidden />
               Copiar texto
@@ -338,9 +289,51 @@ export function DuplaWaAcao({
                 Sem WhatsApp cadastrado
               </Button>
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {destinatarios && (
+            <fieldset>
+              <legend className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Quem recebe
+              </legend>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(["mentorado", "mentor"] as const).map((papel) => {
+                  const p = destinatarios[papel];
+                  return (
+                    <label
+                      key={papel}
+                      title={p.nome}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 py-2 transition-colors has-checked:border-primary/60 has-checked:bg-primary/5"
+                    >
+                      <input
+                        type="radio"
+                        name={`${uid}-dest`}
+                        checked={quem === papel}
+                        onChange={() => setQuem(papel)}
+                        className="accent-primary"
+                      />
+                      <span className="min-w-0 leading-tight">
+                        <span className="block truncate text-sm font-medium">
+                          {p.nome.split(" ")[0]}
+                        </span>
+                        <span className="block text-xs text-muted-foreground sm:text-[11px]">
+                          {papel === "mentorado" ? "mentorado(a)" : "mentor(a)"}
+                          {p.telefone ? "" : " · sem WhatsApp"}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+          <p className="whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2.5 text-sm leading-relaxed">
+            {dest.mensagem}
+          </p>
+        </div>
+      </FormSurface>
     </>
   );
 }

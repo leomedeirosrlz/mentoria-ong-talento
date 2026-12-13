@@ -593,7 +593,7 @@ export default async function JovemAgenda() {
           pergunta na agenda dele — o jovem também é lado e responde pela
           dupla (a RPC é a mesma do mentor) */}
       {recessosDaAgenda.length > 0 && duplaDpp?.id != null && (
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="space-y-3 p-4">
             <div className="flex items-start gap-3">
               <span
@@ -636,7 +636,7 @@ export default async function JovemAgenda() {
           abre o "Combinar o plano" — qualquer um dos quatro papéis
           propõe (US4) */}
       {(combinadoPlano != null || mostrarCombinarPlano) && (
-        <Card id="plano" className="scroll-mt-20">
+        <Card id="plano" mobileFlat="section" className="scroll-mt-20">
           <CardContent className="space-y-3 p-4">
             <h2 className="text-base font-semibold">Pra ficar em dia</h2>
             {combinadoPlano ? (
@@ -720,7 +720,7 @@ export default async function JovemAgenda() {
                 d.mentor_id
               );
               return (
-                <Card key={d.id}>
+                <Card key={d.id} mobileFlat="section">
                   <CardContent className="space-y-3 p-5">
                     <div className="flex flex-wrap items-center gap-3">
                       <Avatar
@@ -750,7 +750,7 @@ export default async function JovemAgenda() {
                           aria-label={`Chamar ${esp.nome} no WhatsApp`}
                           className={cn(
                             buttonVariants({ variant: "outline", size: "sm" }),
-                            "shrink-0"
+                            "min-h-11 min-w-11 shrink-0 md:pointer-fine:min-h-7 md:pointer-fine:min-w-0"
                           )}
                         >
                           <WhatsappLogo size={15} aria-hidden />
@@ -816,7 +816,7 @@ export default async function JovemAgenda() {
       )}
 
       {encontros.length === 0 ? (
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="flex flex-col items-center gap-2.5 py-10 text-center text-sm text-muted-foreground">
             <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
               <CalendarBlank size={18} aria-hidden />
@@ -837,7 +837,7 @@ export default async function JovemAgenda() {
               >
                 Próximos
               </h2>
-              <Card>
+              <Card mobileFlat="section">
                 <CardContent className="divide-y divide-border/60 p-0">
                   {futuros.map((e) => (
                     <EncontroLinha

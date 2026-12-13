@@ -61,8 +61,8 @@ export function FormularioPreview({
           genérico segue no 2xl de sempre */}
       <DialogContent size={ehInstrumento(sistema) ? "full" : "2xl"}>
         <DialogHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
               <DialogTitle>Pré-visualização</DialogTitle>
               <DialogDescription>
                 É assim que a página aparece pra quem recebe o link. Os
@@ -81,23 +81,26 @@ export function FormularioPreview({
                   ["celular", "Celular", DeviceMobile],
                   ["desktop", "Computador", Desktop],
                 ] as const
-              ).map(([modo, rotulo, Icone]) => (
-                <button
-                  key={modo}
-                  type="button"
-                  aria-pressed={celular === (modo === "celular")}
-                  onClick={() => setCelular(modo === "celular")}
-                  className={cn(
-              // sem transition-[max-width]: spec 028 — o preview estreita
-              // seco, como um viewport real trocando de largura
-              "mx-auto w-full",
-              celular ? "max-w-[390px]" : larguraPublicaForm(sistema)
-            )}
-                >
-                  <Icone size={14} aria-hidden />
-                  {rotulo}
-                </button>
-              ))}
+              ).map(([modo, rotulo, Icone]) => {
+                const ativo = celular === (modo === "celular");
+                return (
+                  <button
+                    key={modo}
+                    type="button"
+                    aria-pressed={ativo}
+                    onClick={() => setCelular(modo === "celular")}
+                    className={cn(
+                      "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
+                      ativo
+                        ? "bg-card text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icone size={14} aria-hidden />
+                    {rotulo}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </DialogHeader>
