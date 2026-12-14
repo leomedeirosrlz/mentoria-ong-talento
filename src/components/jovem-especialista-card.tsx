@@ -81,7 +81,7 @@ export function JovemEspecialistaCard({
         Seu pedido já está em aberto.{" "}
         <a
           href="#pedidos"
-          className="font-medium text-foreground underline underline-offset-2"
+          className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 md:pointer-fine:min-h-0"
         >
           Ver meus pedidos
         </a>

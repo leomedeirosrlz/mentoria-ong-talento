@@ -46,6 +46,11 @@ export function SeloCanvas({
       ro.observe(canvas);
       return () => ro.disconnect();
     }
+    // Pinta o quadro de repouso imediatamente antes do loop/IntersectionObserver
+    // assumir: evita emblema em branco abaixo da dobra em scroll rápido ou captura.
+    if (canvas.clientWidth > 0) {
+      paint(canvas, icon, icon.still ?? 0, 1, PALETA_REALIZA);
+    }
     const player: Player = play(canvas, icon, {
       palette: PALETA_REALIZA,
       loop: movimento === "vivo",

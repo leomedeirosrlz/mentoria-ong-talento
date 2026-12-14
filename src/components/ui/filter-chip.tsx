@@ -32,6 +32,7 @@ export function FilterChipRow({
   return (
     <FadeX
       tag={tag}
+      data-rubber-x=""
       className={cn(
         "-my-1 flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className

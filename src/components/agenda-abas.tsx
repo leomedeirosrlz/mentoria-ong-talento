@@ -60,6 +60,7 @@ export function AbasAgenda({
     <div
       role="tablist"
       aria-label={ariaLabel}
+      data-rubber-x=""
       ref={ref}
       style={maskStyle}
       className="flex w-fit max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

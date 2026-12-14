@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
@@ -35,6 +35,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { Notificacao, Profile } from "@/lib/types";
+import { useRubberBand } from "@/lib/use-rubber-band";
 import { cn } from "@/lib/utils";
 
 /** Seção de trabalho da sidebar. Visão geral fica sem grupo (null); Ajuda
@@ -186,6 +187,8 @@ export function AppShell({
   const [menuAberto, setMenuAberto] = useState(false);
   // rodapé da sidebar: a pílula "float" da demo se encaixa aqui no desktop
   const [slotDemo, setSlotDemo] = useState<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  useRubberBand(mainRef);
 
   // barra do celular: 4 destinos fixos do papel + Menu (a navegação inteira
   // num painel lateral — o drop-up "Mais" saiu, REALIZA-221)
@@ -269,7 +272,7 @@ export function AppShell({
 
         {/* min-h-0 + overflow: com os grupos a lista passa da altura em telas
             baixas — ela rola e o rodapé (demo + usuário) fica sempre visível */}
-        <nav aria-label="Navegação principal" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        <nav aria-label="Navegação principal" data-rubber-y-inner="" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
 
           <NavLista
             secoes={secoesSidebar}
@@ -314,7 +317,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col md:ml-56">
         {/* tabIndex=-1: o skip-link consegue mover o foco pro main, não só rolar;
             flex-1 empurra o footer pro rodapé quando a página é curta */}
-        <main id="conteudo" tabIndex={-1} className="flex-1">
+        <main ref={mainRef} id="conteudo" data-rubber-y="" tabIndex={-1} className="flex-1">
           {/* medida de scan: 5xl até xl, abre um degrau por breakpoint —
               7xl é o teto absoluto (linha longa demais quebra a leitura) */}
           <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:py-8 xl:max-w-6xl 2xl:max-w-7xl">

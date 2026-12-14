@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, PencilSimple, Sparkle } from "@phosphor-icons/react";
+import { Check, PencilSimple } from "@phosphor-icons/react";
 import { ConquistaEmblema } from "@/components/conquista-emblema";
 import { FaixaDetalhe } from "@/components/faixa-detalhe";
 import { DetalheConquista } from "@/components/selos/detalhes";
@@ -152,7 +152,6 @@ export function EscolherSelos({
             <Button variant="ghost" size="sm" className="-mr-2 shrink-0" />
           }
         >
-          <Sparkle size={14} aria-hidden />
           Escolher selos do perfil
         </DialogTrigger>
       )}

@@ -793,9 +793,13 @@
        estoure é cortado na borda em vez de abrir scroll — `clip` não cria
        contexto de scroll, então position:sticky segue funcionando */
     overflow-x: clip;
+    /* substitui o pull-to-refresh nativo pelo rubber band elástico no topo
+       e no fundo (escolha aprovada na rodada 2) */
+    overscroll-behavior-y: contain;
   }
   html {
     @apply font-sans;
+    overscroll-behavior-y: contain;
   }
   /* seleção de texto em lime cheio — craft de marca barato; a tinta da marca
      mantém contraste AA (~6,4:1) sobre o lime */
@@ -842,6 +846,65 @@
     }
   }
 }
+@layer components {
+  /* Overlays Base UI (DropdownMenu, Select, Popover): transição CSS pura
+     orientada a estado (data-starting-style / data-ending-style), 100% GPU
+     (transform + opacity), origem no gatilho e saída ~22% mais curta que a
+     entrada. Funciona também com keepMounted sem travar em animation-name. */
+  .overlay-motion {
+    transform-origin: var(--transform-origin);
+    transition-property: transform, opacity;
+    transition-duration: var(--ov-dur-in, 180ms);
+    transition-timing-function: var(--ease-g2);
+  }
+  .overlay-motion[data-side="bottom"] {
+    --ov-x: 0px;
+    --ov-y: -6px;
+  }
+  .overlay-motion[data-side="top"] {
+    --ov-x: 0px;
+    --ov-y: 6px;
+  }
+  .overlay-motion[data-side="left"],
+  .overlay-motion[data-side="inline-start"] {
+    --ov-x: 6px;
+    --ov-y: 0px;
+  }
+  .overlay-motion[data-side="right"],
+  .overlay-motion[data-side="inline-end"] {
+    --ov-x: -6px;
+    --ov-y: 0px;
+  }
+  .overlay-motion[data-starting-style],
+  .overlay-motion[data-ending-style] {
+    opacity: 0;
+    transform: translate3d(var(--ov-x, 0px), var(--ov-y, -6px), 0)
+      scale(var(--ov-scale, 0.96));
+  }
+  .overlay-motion[data-ending-style] {
+    transition-duration: var(--ov-dur-out, 140ms);
+    pointer-events: none;
+  }
+
+  /* Collapsible.Panel (exceção documentada spec 028): anima altura via
+     --collapsible-panel-height + opacidade em --ease-g2. */
+  .collapsible-motion {
+    height: var(--collapsible-panel-height);
+    overflow: hidden;
+    transition-property: height, opacity;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-g2);
+  }
+  .collapsible-motion[data-starting-style],
+  .collapsible-motion[data-ending-style] {
+    height: 0;
+    opacity: 0;
+  }
+  .collapsible-motion[data-ending-style] {
+    transition-duration: 160ms;
+  }
+}
+
 /* cover panel of the native document (/materiais/documento and
    /jovem/materiais/documento) — ink with two diffuse lime discs in the top
    right corner (pure radial-gradient, no asset). Echo of the logo's dot:
@@ -967,7 +1030,7 @@
   @media (prefers-reduced-motion: no-preference) {
     @keyframes destaque-card-depth {
       0% {
-        opacity: 0.78;
+        opacity: 0.86;
         transform: scale(0.975);
       }
       18%,
@@ -976,7 +1039,7 @@
         transform: scale(1);
       }
       100% {
-        opacity: 0.78;
+        opacity: 0.86;
         transform: scale(0.975);
       }
     }

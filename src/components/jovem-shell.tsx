@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   CalendarDots,
@@ -29,6 +29,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { Notificacao, Profile } from "@/lib/types";
+import { useRubberBand } from "@/lib/use-rubber-band";
 import { cn } from "@/lib/utils";
 
 /** Lado do jovem (REALIZA-108) — shell próprio, não o AppShell filtrado:
@@ -95,6 +96,8 @@ export function JovemShell({
   const [menuAberto, setMenuAberto] = useState(false);
   // rodapé da sidebar: a pílula "float" da demo se encaixa aqui no desktop
   const [slotDemo, setSlotDemo] = useState<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  useRubberBand(mainRef);
   const visiveis = MOBILE_PRIMEIRO.map((href) => NAV.find((i) => i.href === href)!);
   const menuAtivo = !visiveis.some((i) => ativo(pathname, i.href));
 
@@ -179,7 +182,7 @@ export function JovemShell({
             </p>
           </div>
 
-          <nav aria-label="Navegação principal" className="flex-1 px-3 space-y-1">
+          <nav aria-label="Navegação principal" data-rubber-y-inner="" className="min-h-0 flex-1 overflow-y-auto px-3 space-y-1">
             {NAV.map((item) => {
               const at = ativo(pathname, item.href);
               return (
@@ -248,7 +251,7 @@ export function JovemShell({
 
         {/* coluna de conteúdo */}
         <div className="flex min-w-0 flex-1 flex-col md:ml-56">
-          <main id="conteudo" tabIndex={-1} className="flex-1">
+          <main ref={mainRef} id="conteudo" data-rubber-y="" tabIndex={-1} className="flex-1">
             {/* medida mobile-first que abre um degrau por breakpoint no
                 desktop (mesma régua do AppShell, um degrau abaixo — a
                 jornada do jovem é leitura, não planilha) */}
