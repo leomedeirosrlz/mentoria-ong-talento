@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle,
@@ -28,6 +28,7 @@ import type { Disponibilidade, JovemEspecialista } from "@/lib/types";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
+import { FormSurface } from "@/components/form-surface";
 import {
   Dialog,
   DialogContent,
@@ -35,7 +36,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -153,6 +153,7 @@ export function PedirEspecialistaDialog({
    *  useState do wrapper, a limpeza precisa ser explícita). */
   onEnviado?: () => void;
 }) {
+  const formId = useId();
   const [openInt, setOpenInt] = useState(false);
   const open = openProp ?? openInt;
   const setOpen = onOpenChangeProp ?? setOpenInt;
@@ -241,31 +242,49 @@ export function PedirEspecialistaDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {openProp === undefined && (
-        <DialogTrigger
-          render={
-            trigger ?? (
+    <FormSurface
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        openProp === undefined
+          ? (trigger ?? (
               <Button size="sm">
                 <UserFocus size={16} aria-hidden />
                 Pedir um especialista
               </Button>
-            )
-          }
-        />
-      )}
-      {/* xl: cards de alvo lado a lado + lista de especialistas com avatar —
-          abaixo disso a escolha dirigida ficava apertada */}
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Pedir apoio de um especialista</DialogTitle>
-          <DialogDescription className="leading-relaxed">
-            Especialistas são mentores pra temas pontuais: uma prova, um
-            projeto, uma decisão. Você manda o pedido, a pessoa responde e
-            vocês marcam a sessão juntos.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+            ))
+          : undefined
+      }
+      titulo="Pedir apoio de um especialista"
+      descricao="Especialistas são mentores pra temas pontuais: uma prova, um projeto, uma decisão. Você manda o pedido, a pessoa responde e vocês marcam a sessão juntos."
+      size="xl"
+      confirmarFechar={modo != null && texto.trim().length > 0}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={!podeEnviar || !textoOk || pending}
+            aria-busy={pending}
+          >
+            {pending ? (
+              <CircleNotch size={16} className="animate-spin" aria-hidden />
+            ) : (
+              <CheckCircle size={16} aria-hidden />
+            )}
+            {pending ? "Enviando…" : "Enviar pedido"}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-2">
             <OpcaoAlvo
               selecionado={modo === "dirigido"}
@@ -293,7 +312,7 @@ export function PedirEspecialistaDialog({
           {modo === "dirigido" && (
             <div className="animate-enter space-y-2" style={{ "--i": 0 } as React.CSSProperties}>
               <p className="text-sm font-medium">Quem você quer procurar?</p>
-              <ul className="max-h-[40dvh] space-y-1.5 overflow-y-auto pr-1">
+              <ul className="space-y-1.5">
                 {especialistas.map((e) => {
                   const nome = e.nome_social || e.nome;
                   return (
@@ -444,34 +463,10 @@ export function PedirEspecialistaDialog({
             </div>
           )}
 
-          {/* sticky: a lista de especialistas rola até 40dvh — o envio fica
-              preso no pé do popup */}
-          <DialogFooter sticky>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              disabled={!podeEnviar || !textoOk || pending}
-              aria-busy={pending}
-            >
-              {pending ? (
-                <CircleNotch size={16} className="animate-spin" aria-hidden />
-              ) : (
-                <CheckCircle size={16} aria-hidden />
-              )}
-              {pending ? "Enviando…" : "Enviar pedido"}
-            </Button>
-          </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
+      </FormSurface>
+    );
+  }
 
 // ---------- slot direto na agenda do jovem ----------
 

@@ -45,8 +45,8 @@ export function JovemEspecialistas({
     );
   } else if (contraproposta) {
     acao = (
-      <Acao href="/jovem/especialistas#pedidos" titulo="1 negociação esperando você">
-        Seu pedido está em negociação de horário. Veja a proposta.
+      <Acao href="/jovem/especialistas#pedidos" titulo="1 proposta de horário pra você">
+        Sugeriram um horário pro seu pedido. Veja e responda.
       </Acao>
     );
   } else if (trilha && !trilha.pausada && !trilha.proxima) {

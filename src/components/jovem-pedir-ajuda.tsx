@@ -48,7 +48,7 @@ export function PedirAjudaLinha({
         ? "A equipe está cuidando do seu pedido"
         : "Pedido em aberto";
   const sub = !pedido
-    ? "Precisa de ajuda? Fale com a equipe"
+    ? "Fale direto com a equipe"
     : pedido.andamento == null
       ? "Aguardando a equipe"
       : pedido.assunto?.trim() || null;

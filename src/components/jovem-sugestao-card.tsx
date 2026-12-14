@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CaretRight, Check, Sparkle, X } from "@phosphor-icons/react";
+import { CaretRight, Check, X } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import {
   confirmarSugestaoEspecialista,
@@ -14,14 +14,7 @@ import type { JovemEspecialista, SolicitacaoEspecialista } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EspecialistaSeletor } from "@/components/especialista-seletor";
@@ -41,7 +34,7 @@ function EspecialistaPreview({ e }: { e: JovemEspecialista }) {
     <Link
       href={`/jovem/pessoas/${e.id}`}
       aria-label={`Ver perfil de ${nome}`}
-      className="flex items-start gap-3 rounded-lg border border-border/60 bg-card/60 p-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+      className="-mx-2 flex items-start gap-3 rounded-sm px-2 py-2 outline-none transition-colors hover:bg-[var(--role-mentorado)]/15 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Avatar
         nome={nome}
@@ -97,6 +90,7 @@ export function SugestaoEspecialistaCard({
   s: SolicitacaoEspecialista;
   catalogo: JovemEspecialista[];
 }) {
+  const formId = useId();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const [demanda, setDemanda] = useState(s.demanda ?? "");
@@ -147,126 +141,141 @@ export function SugestaoEspecialistaCard({
     });
   }
 
+  const dirty =
+    demanda !== (s.demanda ?? "") ||
+    objetivo !== (s.motivo ?? "") ||
+    esp !== (s.especialista_desejado_id ?? QUALQUER);
+
   return (
     <div className="rounded-xl border border-[var(--role-mentorado)]/40 bg-[var(--role-mentorado)]/10 p-4">
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--role-mentorado)] text-[var(--destaque-foreground)]"
-        >
-          <Sparkle size={18} weight="fill" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">
-            {autor} sugeriu um especialista pra você
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">
+          {autor} sugeriu um especialista pra você
+        </p>
+        <p className="mt-1 text-sm leading-relaxed break-words text-muted-foreground">
+          {s.demanda}
+        </p>
+        {s.motivo && (
+          <p className="mt-1.5 text-sm leading-relaxed break-words">
+            <span className="font-medium">Objetivo:</span> {s.motivo}
           </p>
-          <p className="mt-1 text-sm leading-relaxed break-words text-muted-foreground">
-            {s.demanda}
-          </p>
-          {s.motivo && (
-            <p className="mt-1.5 text-sm leading-relaxed break-words">
-              <span className="font-medium">Objetivo:</span> {s.motivo}
-            </p>
-          )}
-          {sugerido ? (
-            <div className="mt-1.5">
-              <p className="text-sm font-medium">Pensando em:</p>
-              <div className="mt-1.5">
-                <EspecialistaPreview e={sugerido} />
-              </div>
+        )}
+        {sugerido ? (
+          <div className="mt-3 border-t border-[var(--role-mentorado)]/25 pt-3">
+            <p className="text-sm font-medium">Pensando em:</p>
+            <div className="mt-1">
+              <EspecialistaPreview e={sugerido} />
             </div>
-          ) : s.desejado?.nome ? (
-            // indicado fora do catálogo (inativo/removido): nome sem ficha
-            // inventada — o resto o diálogo resolve na seleção
-            <p className="mt-1.5 text-sm break-words">
-              <span className="font-medium">Pensando em:</span>{" "}
-              {s.desejado.nome}
-            </p>
-          ) : (
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Sem nome ainda: a coordenação conecta você com quem faz
-              sentido pro tema.
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => setOpen(true)} disabled={pending}>
-              <Check size={15} aria-hidden />
-              Quero seguir
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={dispensar}
-              disabled={pending}
-            >
-              <X size={15} aria-hidden />
-              Agora não
-            </Button>
           </div>
-        </div>
+        ) : s.desejado?.nome ? (
+          // indicado fora do catálogo (inativo/removido): nome sem ficha
+          // inventada — o resto o diálogo resolve na seleção
+          <p className="mt-3 border-t border-[var(--role-mentorado)]/25 pt-3 text-sm break-words">
+            <span className="font-medium">Pensando em:</span>{" "}
+            {s.desejado.nome}
+          </p>
+        ) : (
+          <p className="mt-3 border-t border-[var(--role-mentorado)]/25 pt-3 text-sm text-muted-foreground">
+            Sem nome ainda: a coordenação conecta você com quem faz sentido pro
+            tema.
+          </p>
+        )}
+      </div>
+      <div className="mt-4 flex flex-col gap-2 border-t border-[var(--role-mentorado)]/25 pt-3 sm:flex-row sm:items-center">
+        <Button
+          size="sm"
+          onClick={() => setOpen(true)}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          <Check size={15} aria-hidden />
+          Quero seguir
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={dispensar}
+          disabled={pending}
+          className="w-full sm:w-auto"
+        >
+          <X size={15} aria-hidden />
+          Agora não
+        </Button>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="lg">
-          <DialogHeader>
-            <DialogTitle>Confirmar pedido de especialista</DialogTitle>
-            <DialogDescription>
-              A sugestão é do seu mentor, mas a demanda é sua. Ajuste o que
-              quiser antes de enviar.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="sug-demanda">Tema</Label>
-              <Textarea
-                id="sug-demanda"
-                value={demanda}
-                onChange={(e) => setDemanda(e.target.value)}
-                minLength={10}
-                maxLength={1000}
-                rows={3}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sug-objetivo">Objetivo (opcional)</Label>
-              <Textarea
-                id="sug-objetivo"
-                value={objetivo}
-                onChange={(e) => setObjetivo(e.target.value)}
-                maxLength={500}
-                rows={2}
-                placeholder="O que você quer destravar com essa trilha?"
-              />
-            </div>
-            <EspecialistaSeletor
-              idBase="sug-esp"
-              label="Especialista (opcional)"
-              rotuloQualquer="Qualquer especialista disponível"
-              catalogo={catalogo}
-              selecionado={esp === QUALQUER ? null : esp}
-              onSelecionar={(id) => setEsp(id ?? QUALQUER)}
-              linkPerfil={(e) => `/jovem/pessoas/${e.id}`}
-            />
-            {esp === QUALQUER && (
-              <p className="text-xs text-muted-foreground">
-                Sem nome ainda: a coordenação conecta você com quem faz
-                sentido pro tema.
-              </p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
+      <FormSurface
+        open={open}
+        onOpenChange={setOpen}
+        titulo="Confirmar pedido de especialista"
+        descricao="A sugestão é do seu mentor, mas a demanda é sua. Ajuste o que quiser antes de enviar."
+        size="lg"
+        confirmarFechar={dirty}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
               Cancelar
             </Button>
             <Button
-              onClick={confirmar}
+              type="submit"
+              form={formId}
               disabled={pending || demanda.trim().length < 10}
             >
               {pending ? "Enviando…" : "Enviar pedido"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <form
+          id={formId}
+          onSubmit={(e) => {
+            e.preventDefault();
+            confirmar();
+          }}
+          className="space-y-4"
+        >
+          <div className="space-y-2">
+            <Label htmlFor="sug-demanda">Tema</Label>
+            <Textarea
+              id="sug-demanda"
+              value={demanda}
+              onChange={(e) => setDemanda(e.target.value)}
+              minLength={10}
+              maxLength={1000}
+              rows={3}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="sug-objetivo">Objetivo (opcional)</Label>
+            <Textarea
+              id="sug-objetivo"
+              value={objetivo}
+              onChange={(e) => setObjetivo(e.target.value)}
+              maxLength={500}
+              rows={2}
+              placeholder="O que você quer destravar com essa trilha?"
+            />
+          </div>
+          <EspecialistaSeletor
+            idBase="sug-esp"
+            label="Especialista (opcional)"
+            rotuloQualquer="Qualquer especialista disponível"
+            catalogo={catalogo}
+            selecionado={esp === QUALQUER ? null : esp}
+            onSelecionar={(id) => setEsp(id ?? QUALQUER)}
+            linkPerfil={(e) => `/jovem/pessoas/${e.id}`}
+          />
+          {esp === QUALQUER && (
+            <p className="text-xs text-muted-foreground">
+              Sem nome ainda: a coordenação conecta você com quem faz sentido
+              pro tema.
+            </p>
+          )}
+        </form>
+      </FormSurface>
     </div>
   );
 }

@@ -908,20 +908,7 @@ export default async function JovemHome({
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Olá, {primeiroNome}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {duplaEmCurso
-            ? duplaAtual.trilha === "especialista"
-              ? "Seus encontros com o especialista, combinados e próximos passos."
-              : "Seus encontros, combinados e próximos passos, num lugar só."
-            : "Seus encontros, combinados e próximos passos."}
-        </p>
-      </header>
-
-      {/* banners sempre no topo da página, acima do card amarelo principal de encontros */}
+      {/* banners no topo absoluto da home, acima da saudação e do card amarelo de encontros */}
       {resultadoDestaques.itens.length > 0 &&
         (dadosCadastroJovem && resumoCadastroModal ? (
           <HomeDestaquesCadastro
@@ -940,6 +927,12 @@ export default async function JovemHome({
             campanha={campanhaHome ?? undefined}
           />
         ))}
+
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Olá, {primeiroNome}
+        </h1>
+      </header>
 
       {/* card principal amarelo de encontros: fica logo abaixo dos banners */}
       <ProximoEncontro
@@ -1131,8 +1124,7 @@ export default async function JovemHome({
                 ))}
                 {!contatosResumo.length && (
                   <li className="py-3 text-sm text-muted-foreground">
-                    A equipe aparece aqui quando a coordenação conectar seu
-                    cadastro à plataforma.
+                    A equipe aparece aqui assim que seu acesso estiver pronto.
                   </li>
                 )}
               </ul>
@@ -1241,8 +1233,8 @@ export default async function JovemHome({
           <CardContent className="p-0">
             {assinaturas.length === 0 ? (
               <p className="py-3 text-sm text-muted-foreground sm:px-4">
-                Nenhum documento por enquanto. Quando a coordenação emitir o
-                seu termo ou a autorização do responsável, eles chegam aqui.
+                Nenhum documento por enquanto. Quando seu termo ou a
+                autorização estiverem prontos, aparecem aqui.
               </p>
             ) : (
               <>
@@ -1335,8 +1327,8 @@ export default async function JovemHome({
                             <p className="text-sm font-medium">{a.titulo}</p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               {a.status === "revogado"
-                                ? "Este documento foi revogado pela coordenação."
-                                : "O prazo deste link terminou. Peça um novo à coordenação."}
+                                ? "Este documento foi cancelado pela coordenação."
+                                : "Esse link venceu. Peça um novo pra coordenação."}
                             </p>
                           </div>
                           <Badge variant="outline" className="text-muted-foreground">
@@ -1435,9 +1427,9 @@ export default async function JovemHome({
           de ajuda e pelos contatos; perfil nulo = vínculo ainda não feito */}
       {!perfil && (
         <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
-          <span className="font-medium">Seu cadastro está sendo conectado.</span>{" "}
-          A coordenação ainda não vinculou sua conta à ficha de mentorado. Se
-          isso não se resolver em alguns dias, use o “Precisa de ajuda?” acima.
+          <span className="font-medium">Seu acesso ainda está sendo liberado.</span>{" "}
+          A coordenação está ativando seu cadastro. Se demorar alguns dias,
+          toque em “Pedir ajuda” acima.
         </p>
       )}
     </div>

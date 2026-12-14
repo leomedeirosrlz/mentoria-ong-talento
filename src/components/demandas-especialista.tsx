@@ -167,7 +167,7 @@ export function DemandasEspecialista({
               <Input
                 value={busca}
                 onChange={(e) => setBusca(e.currentTarget.value)}
-                placeholder="Buscar por jovem, demanda ou motivo…"
+                placeholder="Buscar por jovem ou assunto…"
                 aria-label="Buscar pedidos"
                 className="pl-8"
               />
@@ -220,8 +220,7 @@ export function DemandasEspecialista({
           </Card>
         ) : emAberto.length > 0 && visiveis.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhum pedido bate com a busca. Limpa o filtro pra ver o mural
-            inteiro.
+            Nenhum pedido com esses filtros. Limpe a busca pra ver todos.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -247,7 +246,7 @@ export function DemandasEspecialista({
                               variant="outline"
                               className="border-[var(--warn)]/60 text-[var(--warn-text)]"
                             >
-                              Direcionada a você
+                              Direcionado a você
                             </Badge>
                           )}
                           {s.origem === "jovem" && (
@@ -272,7 +271,7 @@ export function DemandasEspecialista({
                           sem ações até o refresh tirá-lo do mural */}
                       {tomada ? (
                         <p className="text-sm text-muted-foreground">
-                          Já foi aceita por outro especialista.
+                          Outro especialista já aceitou este pedido.
                         </p>
                       ) : (
                         <SolicitacaoNegociacao

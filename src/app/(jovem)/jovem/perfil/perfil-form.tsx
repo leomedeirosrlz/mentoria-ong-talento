@@ -109,7 +109,7 @@ function DialogoDados({ me }: { me: Profile }) {
         <BotaoLapis label="Editar seus dados" className="-mr-1.5 -my-1.5" />
       }
       titulo="Seus dados"
-      descricao="É daqui que seu mentor e a coordenação falam com você. Cidade e interesses também aparecem pros colegas da turma em Pessoas."
+      descricao="Seu mentor e a coordenação usam esses contatos pra falar com você."
       size="xl"
       confirmarFechar={sujo}
       footer={
@@ -215,7 +215,7 @@ export function DadosSecao({ me }: { me: Profile }) {
             Seus dados
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            É daqui que seu mentor e a coordenação falam com você.
+            Seu mentor e a coordenação usam esses contatos pra falar com você.
           </p>
         </div>
         <DialogoDados me={me} />
@@ -403,7 +403,7 @@ function DialogoFicha({ perfil }: { perfil: JovemPerfil }) {
       onOpenChange={aoMudarAberto}
       trigger={<BotaoLapis label="Editar sua ficha" className="-my-3" />}
       titulo="Sua ficha no programa"
-      descricao="Os campos que contam quem você é no programa. Seu mentor e a coordenação veem a ficha."
+      descricao="Um pouco sobre seus objetivos e o que te trouxe ao programa. Só seu mentor e a coordenação veem."
       size="xl"
       confirmarFechar={sujo}
       footer={
@@ -498,7 +498,7 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
             variant="outline"
             className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
           >
-            não vinculada
+            em ativação
           </Badge>
         )}
         {perfil && <DialogoFicha perfil={perfil} />}
@@ -511,8 +511,8 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
       <div className="pt-4 pb-2 sm:border-t sm:border-border sm:px-6 sm:pt-5 sm:pb-6">
         {!perfil ? (
           <p className="text-sm text-muted-foreground">
-            Sua ficha de mentorado ainda não está vinculada à sua conta. A
-            coordenação faz essa conexão no seu cadastro.
+            A coordenação ainda está ativando sua ficha de mentorado. Assim que
+            ficar pronta, seus dados aparecem aqui.
           </p>
         ) : (
           <>
@@ -544,8 +544,8 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
               />
             </dl>
             <p className="mt-4 text-xs text-muted-foreground">
-              Objetivos, motivação e escolaridade você edita no lápis. O
-              resto da ficha a coordenação mantém.
+              Você pode editar objetivos, motivação e escolaridade. Os outros
+              dados são atualizados pela coordenação.
             </p>
           </>
         )}
@@ -670,13 +670,13 @@ export function ContaSecao({ me, tema }: { me: Profile; tema: Tema }) {
             não do programa */}
         <ContaLinha
           titulo="Aparência"
-          descricao="Tema da interface neste dispositivo."
+          descricao="Aparência do app neste aparelho."
           acao={<TemaToggle tema={tema} />}
           borda
         />
         <ContaLinha
           titulo="Sessão"
-          descricao="Encerra o acesso da sua conta neste dispositivo."
+          descricao="Sai da sua conta neste aparelho."
           acao={
             <SignOutButton
               variant="outline"

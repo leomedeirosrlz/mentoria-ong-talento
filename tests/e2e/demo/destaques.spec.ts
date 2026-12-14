@@ -370,7 +370,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     // a massa demo da Bia traz pedidos vivos: a linha de ajuda vira o
     // andamento do pedido (link pra conversa em #apoio) e o gesto de
     // abrir um novo encolhe pro botão "Pedir ajuda" ao lado — o texto
-    // inteiro "Precisa de ajuda? Fale com a equipe" só existe sem pedido
+    // inteiro "Fale direto com a equipe" só existe sem pedido
     const ajuda = page.getByRole("button", {
       name: "Pedir ajuda",
       exact: true,

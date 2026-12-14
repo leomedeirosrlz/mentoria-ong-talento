@@ -130,7 +130,7 @@ export function JovemParaFazer({
                 className="shrink-0 text-[var(--ok-text)]"
                 aria-hidden
               />
-              Nada pendente por agora. Bom trabalho!
+              Tudo em dia por aqui.
             </p>
           ) : (
             <>

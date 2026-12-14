@@ -189,7 +189,7 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
       page.getByRole("button", { name: "Agendar próximo encontro", exact: true })
     ).toHaveCount(0);
     await expect(
-      page.getByText(/Sessão nova nasce de um pedido aceito/).first()
+      page.getByText(/Quando você aceitar um pedido do jovem ou da coordenação/).first()
     ).toBeVisible();
   });
 
@@ -336,7 +336,7 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
     await page.goto("/");
     await abrirMural(page);
     const card = mural(page).locator("li", { hasText: DEMANDA_ACEITE });
-    await expect(card.getByText("Direcionada a você")).toBeVisible();
+    await expect(card.getByText("Direcionado a você")).toBeVisible();
 
     // pedido staff não traz horário — o aceite abre o picker da própria
     // agenda. Pega o 2º slot livre (o 1º fica pro spec de agenda paralelo).
@@ -435,7 +435,7 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
     await page.goto("/");
     await abrirMural(page);
     const card = mural(page).locator("li", { hasText: DEMANDA_CONTRA });
-    await expect(card.getByText("Direcionada a você")).toBeVisible();
+    await expect(card.getByText("Direcionado a você")).toBeVisible();
     // a contra-proposta não é mais um Select: é a grade de dias do mock v6 —
     // cada horário livre do especialista vira um radio (input sr-only, o
     // <label> pai recebe o clique e ativa a escolha).
@@ -596,7 +596,7 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
     await page.goto("/");
     await abrirMural(page);
     const card = mural(page).locator("li", { hasText: DEMANDA_RECUSA });
-    await expect(card.getByText("Direcionada a você")).toBeVisible();
+    await expect(card.getByText("Direcionado a você")).toBeVisible();
     // a recusa saiu do botão solto pro ⋯ "Ações do pedido" (REALIZA-186,
     // mesmo gesto do demo): o menuitem "Recusar pedido" abre o form inline
     // que pede a justificativa — o botão destrava com ≥3 chars
