@@ -43,6 +43,7 @@ export function JovemAgendarSugestao({
   titulo = "Próximo passo",
   plano,
   retro,
+  variant = "default",
 }: {
   duplaId: string;
   /** Nº pré-selecionado — o próximo livre depois do último realizado. */
@@ -59,6 +60,9 @@ export function JovemAgendarSugestao({
   /** Caminho do "já aconteceu" — o Registrar encontro do header mora
    *  também na fileira de gestos do cartão (530). */
   retro?: ReactNode;
+  /** Permite rebaixar o botão principal pra outline quando outro bloco da
+   *  1ª dobra segura o CTA preenchido. */
+  variant?: "default" | "outline";
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -208,6 +212,8 @@ export function JovemAgendarSugestao({
 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button
+                variant={variant}
+                className={variant === "outline" ? "bg-background" : undefined}
                 disabled={pending}
                 onClick={() => marcar(principal.data, principal.hora, numero)}
               >

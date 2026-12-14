@@ -4,7 +4,14 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { montar, assentar } from "./dom";
 import { JovemParaFazer } from "@/components/jovem-para-fazer";
-import type { PendenciaJovem } from "@/lib/pendencias-jovem";
+import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
+import { sessaoNaJanelaOuEmBreve } from "@/lib/ciclo";
+import {
+  decidirCtaPrimeiraDobra,
+  filtrarPendenciasPromovidasHome,
+  type PendenciaJovem,
+} from "@/lib/pendencias-jovem";
+import type { JovemEncontro } from "@/lib/queries-jovem";
 
 const marcarCombinadoFeitoMock = vi.fn(async (id: string, feito: boolean) => ({ ok: true, id, feito }));
 vi.mock("@/lib/actions", () => ({
@@ -18,10 +25,18 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/components/jovem-avaliacoes", () => ({
-  AvaliarPendenteButton: () => <button type="button">Avaliar</button>,
+  AvaliarPendenteButton: ({ variant = "default" }: { variant?: "default" | "outline" }) => (
+    <button type="button" data-variant={variant} className={variant === "default" ? "bg-primary" : "border-border"}>
+      Avaliar
+    </button>
+  ),
 }));
 vi.mock("@/components/jovem-encontro-acoes", () => ({
-  AconteceuJovem: () => <button type="button">Aconteceu</button>,
+  AconteceuJovem: ({ variant = "default" }: { variant?: "default" | "outline" }) => (
+    <button type="button" data-variant={variant} className={variant === "default" ? "bg-primary" : "border-border"}>
+      Já aconteceu
+    </button>
+  ),
   NaoAconteceuJovem: () => <button type="button">Não aconteceu</button>,
 }));
 vi.mock("@/components/jovem-agendar-dialog", () => ({
@@ -152,5 +167,241 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
     });
     await assentar();
     expect(marcarCombinadoFeitoMock).toHaveBeenCalledWith("c-2", true);
+  });
+});
+
+describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e JovemParaFazer", () => {
+  const agora = new Date("2026-12-06T12:00:00-03:00");
+  const baseEncontro = (dataHora: string): JovemEncontro => ({
+    id: "enc-prox",
+    dupla_id: "d-1",
+    numero: 6,
+    data_hora: dataHora,
+    realizado_em: null,
+    duracao_min: 60,
+    status: "agendado",
+    link: "https://meet.google.com/abc-defg-hij",
+    motivo_reagendamento: null,
+    created_by: null,
+    sessao_id: null,
+  });
+
+  const termoCritico: PendenciaJovem = {
+    id: "doc:termo-1",
+    tipo: "termo",
+    prioridade: 85,
+    titulo: "Assine o termo de participação",
+    destaque: true,
+    acao: { tipo: "assinar", rotulo: "Assinar", href: "/assinar/tok1", alvoId: "termo-1" },
+  };
+
+  const chamadoNaoCritico: PendenciaJovem = {
+    id: "chamado:ch-1",
+    tipo: "chamado",
+    prioridade: 50,
+    titulo: "Marina respondeu seu pedido",
+    destaque: true,
+    acao: { tipo: "abrir_chamado", rotulo: "Ver resposta", href: "/jovem?c=ch-1#apoio", alvoId: "ch-1" },
+  };
+
+  function botoesPreenchidos(alvo: ParentNode) {
+    return [...alvo.querySelectorAll("a, button")].filter((el) =>
+      el.className.includes("bg-primary")
+    );
+  }
+
+  it("sessão começou há 10 min + pendência crítica -> ProximoEncontro fica filled e item vira outline", () => {
+    const proximo = baseEncontro(new Date(agora.getTime() - 10 * 60 * 1000).toISOString());
+    const pendencias = [termoCritico];
+    const cta = decidirCtaPrimeiraDobra({
+      proximoTemCta: true,
+      chamadaNaJanelaOu24h: sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
+      pendenciasVisiveis: pendencias,
+    });
+
+    const m = montar(
+      <div>
+        <ProximoEncontro
+          proximo={proximo}
+          rotulo="6º encontro com Ricardo"
+          hoje="2026-12-06"
+          agora={agora}
+          acaoPrincipal={cta.proximoFilled}
+          agendar={null}
+          linkEditavel={false}
+          emCurso
+          concluida={false}
+          primeiroNome="Bia"
+        />
+        <JovemParaFazer
+          {...baseProps}
+          pendencias={pendencias}
+          acaoPrincipal={cta.paraFazerFilled}
+        />
+      </div>
+    );
+    desmontarAtual = m.desmontar;
+
+    const filled = botoesPreenchidos(m.alvo);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain("Entrar na chamada");
+
+    const assinar = m.alvo.querySelector('a[href="/assinar/tok1"]')!;
+    expect(assinar.className).not.toContain("bg-primary");
+    expect(assinar.className).toContain("border-border");
+  });
+
+  it("sessão em <=24h + pendência crítica -> ProximoEncontro segura o filled e item vira outline", () => {
+    const proximo = baseEncontro(new Date(agora.getTime() + 12 * 3600 * 1000).toISOString());
+    const pendencias = [termoCritico];
+    const cta = decidirCtaPrimeiraDobra({
+      proximoTemCta: true,
+      chamadaNaJanelaOu24h: sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
+      pendenciasVisiveis: pendencias,
+    });
+
+    const m = montar(
+      <div>
+        <ProximoEncontro
+          proximo={proximo}
+          rotulo="6º encontro com Ricardo"
+          hoje="2026-12-06"
+          agora={agora}
+          acaoPrincipal={cta.proximoFilled}
+          agendar={null}
+          linkEditavel={false}
+          emCurso
+          concluida={false}
+          primeiroNome="Bia"
+        />
+        <JovemParaFazer
+          {...baseProps}
+          pendencias={pendencias}
+          acaoPrincipal={cta.paraFazerFilled}
+        />
+      </div>
+    );
+    desmontarAtual = m.desmontar;
+
+    const filled = botoesPreenchidos(m.alvo);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain("Abrir a chamada");
+  });
+
+  it("sessão em >24h + pendência crítica -> JovemParaFazer segura o filled e ProximoEncontro vira outline", () => {
+    const proximo = baseEncontro(new Date(agora.getTime() + 48 * 3600 * 1000).toISOString());
+    const pendencias = [termoCritico];
+    const cta = decidirCtaPrimeiraDobra({
+      proximoTemCta: true,
+      chamadaNaJanelaOu24h: sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
+      pendenciasVisiveis: pendencias,
+    });
+
+    const m = montar(
+      <div>
+        <ProximoEncontro
+          proximo={proximo}
+          rotulo="6º encontro com Ricardo"
+          hoje="2026-12-06"
+          agora={agora}
+          acaoPrincipal={cta.proximoFilled}
+          agendar={null}
+          linkEditavel={false}
+          emCurso
+          concluida={false}
+          primeiroNome="Bia"
+        />
+        <JovemParaFazer
+          {...baseProps}
+          pendencias={pendencias}
+          acaoPrincipal={cta.paraFazerFilled}
+        />
+      </div>
+    );
+    desmontarAtual = m.desmontar;
+
+    const filled = botoesPreenchidos(m.alvo);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain("Assinar");
+
+    const chamada = m.alvo.querySelector('a[href^="https://meet.google.com"]')!;
+    expect(chamada.className).not.toContain("bg-primary");
+    expect(chamada.className).toContain("border-border");
+  });
+
+  it("sessão em >24h + apenas pendência não crítica -> ProximoEncontro segura o filled e item fica outline", () => {
+    const proximo = baseEncontro(new Date(agora.getTime() + 48 * 3600 * 1000).toISOString());
+    const pendencias = [chamadoNaoCritico];
+    const cta = decidirCtaPrimeiraDobra({
+      proximoTemCta: true,
+      chamadaNaJanelaOu24h: sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
+      pendenciasVisiveis: pendencias,
+    });
+
+    const m = montar(
+      <div>
+        <ProximoEncontro
+          proximo={proximo}
+          rotulo="6º encontro com Ricardo"
+          hoje="2026-12-06"
+          agora={agora}
+          acaoPrincipal={cta.proximoFilled}
+          agendar={null}
+          linkEditavel={false}
+          emCurso
+          concluida={false}
+          primeiroNome="Bia"
+        />
+        <JovemParaFazer
+          {...baseProps}
+          pendencias={pendencias}
+          acaoPrincipal={cta.paraFazerFilled}
+        />
+      </div>
+    );
+    desmontarAtual = m.desmontar;
+
+    const filled = botoesPreenchidos(m.alvo);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain("Abrir a chamada");
+  });
+
+  it("preserva dedup de omitirPendenciaIds e herança de destaque com ocultarCombinados", () => {
+    const combinado: PendenciaJovem = {
+      id: "combinado:c-1",
+      tipo: "combinado",
+      prioridade: 80,
+      titulo: "Ler capítulo 3 · até 10/12",
+      destaque: true,
+      acao: { tipo: "marcar_combinado", rotulo: "Marcar feito", alvoId: "c-1" },
+    };
+    const avaliacao: PendenciaJovem = {
+      id: "avaliacoes",
+      tipo: "avaliacao",
+      prioridade: 70,
+      titulo: "1 encontro esperando sua avaliação",
+      acao: { tipo: "avaliar", rotulo: "Avaliar", alvoId: "enc-1" },
+    };
+    const { pendencias } = filtrarPendenciasPromovidasHome(
+      [termoCritico, combinado, avaliacao],
+      ["doc:termo-1"]
+    );
+    expect(pendencias.map((p) => p.id)).toEqual(["combinado:c-1", "avaliacoes"]);
+
+    const m = montar(
+      <JovemParaFazer
+        {...baseProps}
+        pendencias={pendencias}
+        pendentes={[
+          { encontroId: "enc-1", numero: 1, realizado_em: "2026-12-01T19:00:00-03:00", trilha: "dpp" },
+        ]}
+        ocultarCombinados
+        acaoPrincipal
+      />
+    );
+    desmontarAtual = m.desmontar;
+    const filled = botoesPreenchidos(m.alvo);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain("Avaliar");
   });
 });

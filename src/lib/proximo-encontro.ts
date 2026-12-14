@@ -3,11 +3,14 @@ import type { EncontroStatus } from "./types";
 // ---------- o próximo encontro, uma fonte só (QA 25/11) ----------
 // Card, lista, home e ficha derivavam "o que vem a seguir" por réguas
 // diferentes (data vs número), e cada superfície mostrava um encontro.
-// A régua única: agendado/remarcado futuro ordenado pela DATA — é a
-// ordem em que as coisas acontecem de fato; o número só desempata.
+// A régua única: agendado/remarcado futuro (ou em andamento dentro da
+// janela da chamada de +2 h) ordenado pela DATA — é a ordem em que as
+// coisas acontecem de fato; o número só desempata.
 // `adiantado` marca o encontro que furou a fila do cronograma: um
 // número menor segue pendente com data depois dele (ou ainda sem data),
 // então a sequência das datas cruzou a dos números.
+
+export const JANELA_CHAMADA_DEPOIS_MS = 2 * 3600 * 1000;
 
 export type EncontroPrevisto = {
   numero: number | null;
@@ -45,13 +48,16 @@ export function encontrosPrevistos<T extends EncontroPrevisto>(
   }
 ): Previsto<T>[] {
   const agoraMs = agora.getTime();
+  const corteMs = agoraMs - JANELA_CHAMADA_DEPOIS_MS;
   const filaDe = opts?.fila ?? (() => "");
 
+  // Sessão em andamento dentro da janela de +2 h da chamada continua
+  // sendo o próximo encontro até fechar ou vencer a janela.
   const futuros = encontros.filter(
     (e) =>
       ABERTOS.has(e.status) &&
       e.data_hora != null &&
-      instanteDe(e) >= agoraMs
+      instanteDe(e) >= corteMs
   );
 
   // pendência por fila, sob demanda: número sem realizado. O instante é
@@ -73,7 +79,7 @@ export function encontrosPrevistos<T extends EncontroPrevisto>(
       // a row continua valendo como fato/agenda, só não segura a fila.
       if (e.regularizado) continue;
       const inst = ABERTOS.has(e.status) ? instanteDe(e) : Number.NaN;
-      const fut = Number.isFinite(inst) && inst >= agoraMs ? inst : null;
+      const fut = Number.isFinite(inst) && inst >= corteMs ? inst : null;
       const cur = m.get(e.numero);
       if (cur === undefined || (fut != null && (cur == null || fut < cur)))
         m.set(e.numero, fut);

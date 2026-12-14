@@ -66,6 +66,38 @@ describe("o que entra e o que fica de fora", () => {
     );
     expect(lista.map((e) => e.numero)).toEqual([6]);
   });
+
+  it("encontro que começou há 10 min (dentro da janela de +2h) segue como próximo sem quebrar numeração", () => {
+    const dezMinAtras = new Date(AGORA.getTime() - 10 * 60 * 1000).toISOString();
+    const duasHorasAtras = new Date(
+      AGORA.getTime() - 2 * 3600 * 1000
+    ).toISOString();
+    const venceuJanela = new Date(
+      AGORA.getTime() - 2 * 3600 * 1000 - 1
+    ).toISOString();
+
+    const emAndamento = encontrosPrevistos(
+      [
+        enc(4, "2026-11-18T19:00:00-03:00", "realizado"),
+        enc(5, dezMinAtras, "agendado"),
+        enc(6, "2026-12-01T19:00:00-03:00", "agendado"),
+      ],
+      AGORA,
+      { numerosOficiais: () => [4, 5, 6] }
+    );
+    expect(emAndamento.map((e) => e.numero)).toEqual([5, 6]);
+    expect(emAndamento[0]?.adiantado).toBe(false);
+    expect(emAndamento[1]?.adiantado).toBe(false);
+
+    const noLimite = encontrosPrevistos(
+      [
+        enc(5, duasHorasAtras, "remarcado"),
+        enc(6, venceuJanela, "agendado"),
+      ],
+      AGORA
+    );
+    expect(noLimite.map((e) => e.numero)).toEqual([5]);
+  });
 });
 
 describe("adiantado com pendente sem data", () => {
