@@ -29,6 +29,7 @@ interface BotaoShaderProps {
   captureDrag?: boolean;
   disabled?: boolean;
   estatico?: boolean;
+  semHover?: boolean;
 }
 
 const HALO_PX = 16;
@@ -280,6 +281,7 @@ export function BotaoShader({
   captureDrag = false,
   disabled = false,
   estatico = false,
+  semHover = false,
 }: BotaoShaderProps) {
   const reduzirMovimento = useMovimentoReduzido();
   const reduced = estatico || reduzirMovimento;
@@ -513,17 +515,26 @@ export function BotaoShader({
       data-capture-drag={captureDrag ? "true" : undefined}
       data-prisma={estadoPrisma}
       data-borda={!ehCetim ? borda : undefined}
+      data-sem-hover={semHover ? "true" : undefined}
       onClick={onClick}
-      onPointerEnter={(e) => {
-        ptrRef.current.hover = 1;
-        atualizarPtr(e);
-      }}
-      onPointerLeave={() => {
-        ptrRef.current.hover = 0;
-      }}
-      onPointerMove={atualizarPtr}
+      onPointerEnter={
+        semHover
+          ? undefined
+          : (e) => {
+              ptrRef.current.hover = 1;
+              atualizarPtr(e);
+            }
+      }
+      onPointerLeave={
+        semHover
+          ? undefined
+          : () => {
+              ptrRef.current.hover = 0;
+            }
+      }
+      onPointerMove={semHover ? undefined : atualizarPtr}
       onPointerDown={aoPressionar}
-      whileHover={disabled || reduced ? undefined : { scale: 1.015 }}
+      whileHover={disabled || reduced || semHover ? undefined : { scale: 1.015 }}
       whileTap={disabled || reduced ? undefined : { scale: 0.975 }}
       transition={MOLA_BOTAO}
       className={cn(

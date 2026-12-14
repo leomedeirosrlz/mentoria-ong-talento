@@ -106,7 +106,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .prismaBotao:not([data-prisma="vivo"]):hover .prismaHalo {
+  .prismaBotao:not([data-prisma="vivo"]):not([data-sem-hover="true"]):hover .prismaHalo {
     opacity: 1;
   }
 }

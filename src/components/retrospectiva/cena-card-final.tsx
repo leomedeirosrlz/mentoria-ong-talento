@@ -398,7 +398,7 @@ export function CenaCardFinal({
         </AnimatePresence>
         <div className={styles.acoes}>
           <BotaoShader
-            variante="borda" borda="continua" estatico={parado}
+            variante="borda" borda="continua" estatico={parado} semHover
             ariaLabel={`Salvar PNG ${preferencias.formato}`} className={styles.salvar}
             onClick={() => void salvar(false)}
           >

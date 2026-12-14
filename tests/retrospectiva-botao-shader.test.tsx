@@ -3,6 +3,9 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BotaoShader } from "@/components/retrospectiva/botao-shader";
+import { CenaCardFinal } from "@/components/retrospectiva/cena-card-final";
+import { CARTAZ_INICIAL } from "@/components/retrospectiva/cartaz-impresso";
+import { obterDadosRetroDemo } from "@/components/retrospectiva/fixtures-demo";
 import { montar } from "./dom";
 
 let desmontar: (() => void) | undefined;
@@ -132,7 +135,9 @@ function webgl2Falso() {
     texParameteri: vi.fn(),
     texImage2D,
     generateMipmap: vi.fn(),
-    getUniformLocation: vi.fn(() => ({})),
+    getUniformLocation: vi.fn((_prog?: unknown, name?: string) => ({
+      uniform: name ?? "",
+    })),
     uniform1f: vi.fn(),
     uniform1i: vi.fn(),
     uniform2f: vi.fn(),
@@ -183,5 +188,93 @@ describe("BotaoShader com textura em cache", () => {
     } finally {
       globalSolto.Image = imagemOriginal;
     }
+  });
+
+  it("semHover mantém uHover em 0 mesmo após pointerenter/pointermove e marca data-sem-hover", async () => {
+    const { gl } = webgl2Falso();
+    const uHoverLoc = { uniform: "uHover" };
+    gl.getUniformLocation.mockImplementation((_prog?: unknown, name?: string) =>
+      name === "uHover" ? uHoverLoc : { uniform: name ?? "" },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      gl as unknown as RenderingContext,
+    );
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    class ImagemCacheada {
+      complete = true;
+      naturalWidth = 8;
+      naturalHeight = 8;
+      onload = null;
+      onerror = null;
+      src = "";
+    }
+    const globalSolto = globalThis as unknown as { Image: unknown };
+    const imagemOriginal = globalSolto.Image;
+    globalSolto.Image = ImagemCacheada;
+
+    const cwSpy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(148);
+    const chSpy = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(76);
+
+    try {
+      const m = montar(
+        <BotaoShader variante="borda" borda="continua" semHover>
+          Salvar PNG
+        </BotaoShader>,
+      );
+      desmontar = m.desmontar;
+      await act(async () => {});
+
+      const btn = m.alvo.querySelector("button")!;
+      expect(btn.getAttribute("data-sem-hover")).toBe("true");
+
+      act(() => {
+        btn.dispatchEvent(new MouseEvent("pointerenter", { bubbles: true, clientX: 20, clientY: 20 }));
+        btn.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 40, clientY: 20 }));
+      });
+
+      const ultimaRaf = rafCallbacks.at(-1);
+      expect(ultimaRaf).toBeDefined();
+      gl.uniform1f.mockClear();
+      act(() => {
+        ultimaRaf?.(performance.now() + 100);
+      });
+      const chamadasHover = gl.uniform1f.mock.calls.filter(([loc]) => loc === uHoverLoc);
+      expect(chamadasHover.length).toBeGreaterThan(0);
+      for (const [, val] of chamadasHover) {
+        expect(val).toBe(0);
+      }
+    } finally {
+      cwSpy.mockRestore();
+      chSpy.mockRestore();
+      globalSolto.Image = imagemOriginal;
+    }
+  });
+
+  it("CenaCardFinal aplica semHover em Salvar PNG e preserva Compartilhar cartaz", async () => {
+    const m = montar(
+      <CenaCardFinal
+        parado
+        dados={obterDadosRetroDemo("completo")}
+        lembrancaEscolhida={null}
+        onMudarLembranca={() => {}}
+        preferencias={CARTAZ_INICIAL}
+        onAjustar={() => {}}
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+
+    const salvar = m.alvo.querySelector<HTMLButtonElement>('[aria-label^="Salvar PNG"]');
+    const compartilhar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Compartilhar cartaz"]');
+    expect(salvar).not.toBeNull();
+    expect(salvar?.getAttribute("data-sem-hover")).toBe("true");
+    expect(compartilhar).not.toBeNull();
+    expect(compartilhar?.getAttribute("aria-label")).toBe("Compartilhar cartaz");
   });
 });

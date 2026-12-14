@@ -357,13 +357,6 @@
     transform 120ms ease;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .secundario:hover {
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.22);
-  }
-}
-
 .secundario:active {
   transform: scale(0.96);
 }
