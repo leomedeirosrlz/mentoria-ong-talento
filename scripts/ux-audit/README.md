@@ -23,6 +23,7 @@ Parâmetros (também via `node scripts/ux-audit/runner.mjs --…`):
 | `--temas` | `light,dark` | `colorScheme` emulado por célula |
 | `--estado` | `inicial` | Rótulo da fixture (vai pro JSON e pro nome do screenshot) |
 | `--cookie nome=valor` | — | Repetível; fixture de papel/demo por cookie |
+| `--demo-onboarded-mentorado` | — | Atalho: `demo_role=mentorado` + `demo_onboarded_mentorado=1` (home demo da `/jovem` sem a etapa de onboarding) |
 | `--out` | `ux-audit-out/<data>` | Pasta dos screenshots + `resultado.json` |
 | `--commit` | `git rev-parse --short HEAD` | Commit carimbado no JSON |
 

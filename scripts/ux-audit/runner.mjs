@@ -5,9 +5,12 @@
 // < 16px, CTAs preenchidos acima da dobra e erros de console — salvando
 // screenshot por célula e um JSON no schema de src/lib/ux-audit/diff.ts.
 //
-// Uso: node scripts/ux-audit/runner.mjs --url http://127.0.0.1:3099/jovem
+// Uso: node scripts/ux-audit/runner.mjs --url http://127.0.0.1:3217/jovem
 //   --viewports 390,1440 --temas light,dark --estado inicial
 //   --cookie demo_role=mentorado --out ux-audit-out/rodada-1
+// Home demo da /jovem sem onboarding: --demo-onboarded-mentorado
+// (atalho pra demo_role=mentorado + demo_onboarded_mentorado=1).
+// --help lista todas as opções.
 // Fixture/estado da rota demo entram por URL e cookie (nunca hardcoded
 // aqui): quem chama sabe o estado que quer medir. Ver README.md desta
 // pasta. Roda só contra URL local/demo: hosts de produção são recusados.
@@ -20,11 +23,28 @@ import { chromium } from "@playwright/test";
 
 const HOSTS_PRODUCAO = new Set(["mentoria.realiza.vc", "realiza.vc", "www.realiza.vc"]);
 
+const USO = `Uso: node scripts/ux-audit/runner.mjs --url <url> [opções]
+  --viewports 390,1440        larguras em px (padrão: 390,1440)
+  --temas light,dark          colorScheme por célula (padrão: light,dark)
+  --estado <rótulo>           nome da fixture, vai pro JSON/screenshot
+  --cookie nome=valor         cookie da origem alvo (repetível, genérico)
+  --demo-onboarded-mentorado  atalho: demo_role=mentorado +
+                              demo_onboarded_mentorado=1 (home demo sem
+                              a etapa de onboarding da /jovem)
+  --out <pasta>               screenshots + resultado.json
+  --commit <sha>              sha carimbado no JSON (padrão: git HEAD)
+  --help                      esta ajuda`;
+
 function lerArgs(argv) {
   const args = { viewports: "390,1440", temas: "light,dark", estado: "inicial", cookies: [] };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--cookie") args.cookies.push(argv[++i]);
+    if (arg === "--help" || arg === "-h") {
+      console.log(USO);
+      process.exit(0);
+    } else if (arg === "--demo-onboarded-mentorado") {
+      args.cookies.push("demo_role=mentorado", "demo_onboarded_mentorado=1");
+    } else if (arg === "--cookie") args.cookies.push(argv[++i]);
     else if (arg.startsWith("--")) args[arg.slice(2).replace(/-/g, "")] = argv[++i];
   }
   args.viewports = String(args.viewports).split(",").map(Number).filter((n) => n > 0);
