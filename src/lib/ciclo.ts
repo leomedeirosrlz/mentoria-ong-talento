@@ -25,7 +25,11 @@ import type {
 } from "./types";
 import { temPapel } from "./types";
 import { turmaLonga } from "./turma";
-import { encontrosPrevistos, type Previsto } from "./proximo-encontro";
+import {
+  JANELA_CHAMADA_DEPOIS_MS,
+  encontrosPrevistos,
+  type Previsto,
+} from "./proximo-encontro";
 
 export type Semaforo = "ok" | "atencao" | "risco";
 
@@ -3059,7 +3063,8 @@ export function linkSeguro(url: string | null | undefined): string | null {
  *  segue acessível mas discreto — um "Entrar" preenchido o dia inteiro
  *  ensinava a ignorar o botão. Uma régua só pra home, agenda e ficha. */
 const ENTRAR_ANTES_MS = 30 * 60 * 1000;
-const ENTRAR_DEPOIS_MS = 2 * 3600 * 1000;
+const ENTRAR_DEPOIS_MS = JANELA_CHAMADA_DEPOIS_MS;
+const CHAMADA_EM_BREVE_MS = 24 * 3600 * 1000;
 
 export function podeEntrarAgora(
   dataHora: string | null | undefined,
@@ -3070,6 +3075,20 @@ export function podeEntrarAgora(
   if (Number.isNaN(inicio)) return false;
   const a = typeof agora === "number" ? agora : agora.getTime();
   return inicio - ENTRAR_ANTES_MS <= a && a <= inicio + ENTRAR_DEPOIS_MS;
+}
+
+/** Verdadeiro na janela da chamada (-30 min a +2 h) ou quando a sessão
+ *  começa em até 24 h: define quando o card do próximo encontro segura o
+ *  CTA preenchido na 1ª dobra da Home do jovem. */
+export function sessaoNaJanelaOuEmBreve(
+  dataHora: string | null | undefined,
+  agora: number | Date = Date.now()
+): boolean {
+  if (!dataHora) return false;
+  const inicio = new Date(dataHora).getTime();
+  if (Number.isNaN(inicio)) return false;
+  const a = typeof agora === "number" ? agora : agora.getTime();
+  return inicio - CHAMADA_EM_BREVE_MS <= a && a <= inicio + ENTRAR_DEPOIS_MS;
 }
 
 /** Link externo digitado/colado → URL http(s), teto de 300 chars. Sem

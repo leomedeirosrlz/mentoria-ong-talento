@@ -52,10 +52,12 @@ import {
   formatDate,
   formatDateTime,
   formatDiaMes,
+  linkSeguro,
   maxEncontros,
   passoEsp,
   progressoTrilha,
   rotuloEncontro as rotuloDoEncontro,
+  sessaoNaJanelaOuEmBreve,
   toDateStr,
 } from "@/lib/ciclo";
 import { hrefMaterial } from "@/lib/materiais";
@@ -87,8 +89,10 @@ import { getJovemAvaliacoes } from "@/lib/queries-avaliacao";
 import { getChamados, getChamadoDetalhe } from "@/lib/queries-chamados";
 import {
   chamadoPendencia,
+  decidirCtaPrimeiraDobra,
   derivarPendencias,
   filtrarPendenciasPromovidasHome,
+  pendenciaTemAcao,
 } from "@/lib/pendencias-jovem";
 import {
   combinadoDoJovem,
@@ -905,6 +909,27 @@ export default async function JovemHome({
         : `${docsPendentes.length} pendentes`
       : null;
 
+  const ocultarCombinados = duplaEmCurso || encaminhamentos.length > 0;
+  const pendenciasAcionaveisHome = pendenciasHome.filter(
+    (p) =>
+      (!ocultarCombinados || p.tipo !== "combinado") &&
+      pendenciaTemAcao(p, {
+        encontroAtivo: (id) => Boolean(ctxPorEncontro[id]?.ativa),
+        temRetroativo: duplaDppId != null && numerosRetro.length > 0,
+        temAvaliacao: (id) =>
+          avaliacoesPendentes.some((a) => a.encontroId === id),
+      })
+  );
+  const linkProximo = proximo ? linkSeguro(proximo.link) : null;
+  const ctaPrimeiraDobra = decidirCtaPrimeiraDobra({
+    proximoTemCta: Boolean(linkProximo || (!proximo && agendar != null)),
+    chamadaNaJanelaOu24h:
+      proximo != null &&
+      linkProximo != null &&
+      sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
+    pendenciasVisiveis: pendenciasAcionaveisHome,
+  });
+
   return (
     <div className="grid grid-cols-1 gap-5">
       {/* banners no topo absoluto da home, acima da saudação e do card amarelo de encontros */}
@@ -948,6 +973,8 @@ export default async function JovemHome({
             : !temDpp
         }
         hoje={hoje}
+        agora={agora}
+        acaoPrincipal={ctaPrimeiraDobra.proximoFilled}
         agendar={agendar}
         linkEditavel={linkEditavelProximo}
         emCurso={duplaEmCurso}
@@ -961,7 +988,9 @@ export default async function JovemHome({
               semana={semanaJovem}
               perspectiva="jovem"
               superficie="faixa"
-              acaoSecundaria={Boolean(proximo?.link || agendar)}
+              acaoSecundaria={Boolean(
+                proximo?.link || agendar || ctaPrimeiraDobra.paraFazerFilled
+              )}
               outro={
                 (duplaAtual.mentor_nome_social ?? duplaAtual.mentor_nome ?? "")
                   .split(" ")[0] || "seu mentor"
@@ -991,7 +1020,8 @@ export default async function JovemHome({
         retro={{ duplaId: duplaDppId, numeros: numerosRetro }}
         primeiroNome={primeiroNome}
         mediaPorDupla={mediaPorDupla}
-        ocultarCombinados={duplaEmCurso || encaminhamentos.length > 0}
+        ocultarCombinados={ocultarCombinados}
+        acaoPrincipal={ctaPrimeiraDobra.paraFazerFilled}
       />
 
       {/* Combinados — sempre visíveis/abertos com 1 clique logo abaixo de
