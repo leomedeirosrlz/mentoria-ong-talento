@@ -74,6 +74,70 @@ async function visitasPessoais(
   return []; // A página cortada não sustenta uma sequência completa.
 }
 
+/** Contagem crua da atividade pessoal na janela — as mesmas três leituras
+ *  da edição legada (mensagens da Liza, materiais lidos, pageviews da
+ *  superfície jovem), sem LLM nem projeção editorial. Cada fonte degrada
+ *  sozinha: erro/ausência vira null naquele campo, nunca quebra a carga. */
+async function contarAtividadeNaJanela(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  perfil: string,
+  janela: NonNullable<ReturnType<typeof janelaDaAtividade>>,
+): Promise<{
+  visitas: string[];
+  materiais: number | null;
+  mensagensLiza: number | null;
+}> {
+  const [mensagens, materiais, eventos] = await Promise.allSettled([
+    supabase
+      .from("ia_eventos")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", perfil)
+      .eq("canal", "chat")
+      .eq("tool", "mensagem")
+      .eq("ok", true)
+      .gte("created_at", janela.inicio)
+      .lte("created_at", janela.fim),
+    supabase
+      .from("material_leituras")
+      .select("ref", { count: "exact", head: true })
+      .eq("profile_id", perfil)
+      .gte("lido_em", janela.inicio)
+      .lte("lido_em", janela.fim),
+    visitasPessoais(supabase, perfil, janela.visitasDesde, janela.fim),
+  ]);
+  const qtd = (
+    r: PromiseSettledResult<{ error: unknown; count: number | null }>,
+  ) => (r.status === "fulfilled" && !r.value.error ? r.value.count : null);
+  return {
+    visitas: eventos.status === "fulfilled" ? eventos.value : [],
+    materiais: qtd(materiais),
+    mensagensLiza: qtd(mensagens),
+  };
+}
+
+/** Fonte crua de atividade por capítulo da edição agregada (Fatia E/FD-3):
+ *  alimenta os fatos atividade:semanas, atividade:materiais e
+ *  liza:mensagens da engine. Mesmas queries da edição legada, janela do
+ *  capítulo — só existe pro recorte da própria jovem (o pageview é
+ *  filtrado por superfície jovem e não há caminho legado de atividade do
+ *  mentor; a fonte ausente simplesmente não emite fato). Null sem janela. */
+export async function carregarContagemAtividadeRetro(
+  inicio: string | null,
+  fim: string | null,
+): Promise<{
+  visitas: string[];
+  materiais: number | null;
+  mensagensLiza: number | null;
+} | null> {
+  if (await demoRole()) return null;
+  const me = await getMe();
+  if (!me) return null;
+  const janela = janelaDaAtividade(inicio, fim);
+  if (!janela) return null;
+  const supabase = await createClient();
+  return contarAtividadeNaJanela(supabase, me.id, janela);
+}
+
 /** Só é chamado pela edição privada da própria jovem, quando ela a abre. */
 export const carregarAtividadeRetro = cache(
   async (
@@ -92,30 +156,10 @@ export const carregarAtividadeRetro = cache(
     const disponivel = process.env.IA_BOLHA === "1" && providerConfigurado();
     if (!janela) return { ...vazio, liza: bilheteDaLiza(null, disponivel) };
     const supabase = await createClient();
-    const [mensagens, materiais, eventos] = await Promise.allSettled([
-      supabase
-        .from("ia_eventos")
-        .select("id", { count: "exact", head: true })
-        .eq("profile_id", me.id)
-        .eq("canal", "chat")
-        .eq("tool", "mensagem")
-        .eq("ok", true)
-        .gte("created_at", janela.inicio)
-        .lte("created_at", janela.fim),
-      supabase
-        .from("material_leituras")
-        .select("ref", { count: "exact", head: true })
-        .eq("profile_id", me.id)
-        .gte("lido_em", janela.inicio)
-        .lte("lido_em", janela.fim),
-      visitasPessoais(supabase, me.id, janela.visitasDesde, janela.fim),
-    ]);
-    const qtd = (
-      r: PromiseSettledResult<{ error: unknown; count: number | null }>,
-    ) => (r.status === "fulfilled" && !r.value.error ? r.value.count : null);
+    const contagem = await contarAtividadeNaJanela(supabase, me.id, janela);
     const opcoes = fatosDaAtividade(
-      eventos.status === "fulfilled" ? eventos.value : [],
-      qtd(materiais),
+      contagem.visitas,
+      contagem.materiais,
       jornada,
     );
     const id =
@@ -126,7 +170,7 @@ export const carregarAtividadeRetro = cache(
         : null;
     return {
       destaque: escolherFato(opcoes, id),
-      liza: bilheteDaLiza(qtd(mensagens), disponivel),
+      liza: bilheteDaLiza(contagem.mensagensLiza, disponivel),
     };
   },
 );
