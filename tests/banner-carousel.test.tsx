@@ -268,6 +268,49 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
       window.matchMedia = origMatchMedia;
     }
   });
+
+  it("cancela o dragstart nativo sobre <a>/<img> do trilho (mouse drag não vira pointercancel) e preserva o clique sem arraste", async () => {
+    const { itens } = montarDestaques({
+      superficie: "equipe",
+      termoPendente: true,
+      avisos: AVISOS_FIXTURE,
+    });
+    const m = montar(<BannerCarousel itens={itens} />);
+    desmontarAtual = m.desmontar;
+    await act(async () => { await vi.dynamicImportSettled(); });
+
+    const scrollport = m.alvo.querySelector("[data-trilho-destaques]")!;
+    const link = scrollport.querySelector("a")!;
+    expect(link).not.toBeNull();
+
+    // o drag nativo de link/imagem (HTML5) é o que disparava pointercancel
+    // e travava o scrollLeft no arraste com mouse — agora prevenido no scrollport
+    const dragDoLink = new Event("dragstart", { bubbles: true, cancelable: true });
+    act(() => {
+      link.dispatchEvent(dragDoLink);
+    });
+    expect(dragDoLink.defaultPrevented).toBe(true);
+
+    const img = scrollport.querySelector("img");
+    if (img) {
+      const dragDaImg = new Event("dragstart", { bubbles: true, cancelable: true });
+      act(() => {
+        img.dispatchEvent(dragDaImg);
+      });
+      expect(dragDaImg.defaultPrevented).toBe(true);
+    }
+
+    // clique sem arraste segue navegável: nenhum suppress entra em ação
+    // (suppressClickRef só arma após arraste real acima do limiar)
+    let clicou = false;
+    link.addEventListener("click", () => {
+      clicou = true;
+    });
+    act(() => {
+      link.click();
+    });
+    expect(clicou).toBe(true);
+  });
 });
 
 describe("AvisosSection navegável (T063)", () => {

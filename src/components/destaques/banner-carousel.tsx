@@ -293,12 +293,22 @@ export function CarrosselDeSlides<T extends { id: string }>({
         { type: "spring", duration: 0.28, bounce: 0 }
       );
       animIda.then(() => {
-        if (!interactedRef.current && ulRef.current) {
+        const ulAtual = ulRef.current;
+        if (!interactedRef.current && ulAtual) {
           animVolta = animate(
-            ulRef.current,
+            ulAtual,
             { x: 0 },
             { type: "spring", duration: 0.35, bounce: 0 }
           );
+        } else if (ulAtual) {
+          // interação no meio da ida: sem a volta, o translateX(-16px)
+          // congelava no trilho. Limpa o resto do nudge — a menos que o
+          // rubber band esteja no meio do gesto (translate3d é dele; o
+          // próprio rubber gerencia e limpa no touchend)
+          if (!ulAtual.style.transform.includes("translate3d")) {
+            ulAtual.style.transform = "";
+            ulAtual.style.willChange = "";
+          }
         }
       });
     }, NUDGE_ATRASO_MS);
@@ -483,6 +493,7 @@ export function CarrosselDeSlides<T extends { id: string }>({
             ? "Cartazes. Use as setas esquerda e direita para escolher."
             : "Lista de destaques. Use as setas esquerda e direita para navegar."
         }
+        onDragStart={(e) => e.preventDefault()}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={encerrarDrag}
