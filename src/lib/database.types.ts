@@ -12318,6 +12318,10 @@ export type Database = {
         }
         Returns: Json
       }
+      salvar_link_encontro_mentorado: {
+        Args: { p_encontro: string; p_link?: string }
+        Returns: Json
+      }
       set_contato_compartilhado: {
         Args: { p_ligado: boolean }
         Returns: undefined
