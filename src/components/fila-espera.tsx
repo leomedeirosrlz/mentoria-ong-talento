@@ -676,7 +676,7 @@ export function FilaEspera({
                       // re-key no container: trocar o recorte re-anima as
                       // linhas (mesma régua do enter de lista)
                       key={`fila-${qBusca}|${turmaSelEf}`}
-                      className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2"
+                      className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2"
                     >
                       <FilaColuna
                         titulo="Mentorados"
@@ -719,7 +719,7 @@ export function FilaEspera({
                 <div className="space-y-3">
                   <div
                     key={`parear-${qBusca}|${turmaSelEf}`}
-                    className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:grid-cols-2"
+                    className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-2"
                   >
                     <ParearColuna
                       rotulo="Mentorados livres"
@@ -1121,14 +1121,14 @@ function FilaLinha({
   const meta = [resto].filter(Boolean).join(" · ") || null;
   return (
     <li
-      className="animate-enter flex items-center gap-3 py-2"
+      className="animate-enter flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap sm:py-2"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
       <Link
         href={`/pessoas/${p.id}`}
         prefetch={false}
         aria-label={`Abrir perfil de ${p.nome}`}
-        className="group -my-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group -my-1 flex min-w-[12rem] flex-1 basis-48 items-center gap-2.5 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <LinhaConteudo
           nome={p.nome}
@@ -1144,52 +1144,54 @@ function FilaLinha({
           destaqueMeta={espera}
         />
       </Link>
-      {/* "parear" é a ação da linha — rótulo visível, não ícone de canto
-          que só o leitor de tela anunciava */}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={`Parear ${primeiroNome}`}
-        onClick={() => onParear(lado, p.id)}
-        className="shrink-0"
-      >
-        <ArrowsLeftRight size={14} aria-hidden />
-        Parear
-      </Button>
-      <WhatsAppRapido
-        icone
-        destinos={[
-          {
-            rotulo: `Chamar ${primeiroNome} no WhatsApp`,
-            telefone: p.whatsapp,
-            mensagem: msgAguardandoPar(lado, p.nome, euNome ?? undefined),
-            t: "contato",
-          },
-        ]}
-      />
-      {/* ⋯ direto na fila — quem aguarda par é exatamente quem precisa de
-          edição/saída; mesma guarda de exclusão das linhas principais */}
-      {lado === "mentorado"
-        ? (() => {
-            const m = mentoradosPorId.get(p.id);
-            return m ? (
-              <MentoradoActions
-                mentorado={m}
-                temDupla={false}
-                duplaVivaId={null}
-              />
-            ) : null;
-          })()
-        : (() => {
-            const pr = pessoasPorId.get(p.id);
-            return pr ? (
-              <PessoaActions
-                pessoa={pr}
-                podeExcluir={!pr.user_id && !semHistorico.has(p.id)}
-              />
-            ) : null;
-          })()}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        {/* "parear" é a ação da linha — rótulo visível, não ícone de canto
+            que só o leitor de tela anunciava */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`Parear ${primeiroNome}`}
+          onClick={() => onParear(lado, p.id)}
+          className="shrink-0"
+        >
+          <ArrowsLeftRight size={14} aria-hidden />
+          Parear
+        </Button>
+        <WhatsAppRapido
+          icone
+          destinos={[
+            {
+              rotulo: `Chamar ${primeiroNome} no WhatsApp`,
+              telefone: p.whatsapp,
+              mensagem: msgAguardandoPar(lado, p.nome, euNome ?? undefined),
+              t: "contato",
+            },
+          ]}
+        />
+        {/* ⋯ direto na fila — quem aguarda par é exatamente quem precisa de
+            edição/saída; mesma guarda de exclusão das linhas principais */}
+        {lado === "mentorado"
+          ? (() => {
+              const m = mentoradosPorId.get(p.id);
+              return m ? (
+                <MentoradoActions
+                  mentorado={m}
+                  temDupla={false}
+                  duplaVivaId={null}
+                />
+              ) : null;
+            })()
+          : (() => {
+              const pr = pessoasPorId.get(p.id);
+              return pr ? (
+                <PessoaActions
+                  pessoa={pr}
+                  podeExcluir={!pr.user_id && !semHistorico.has(p.id)}
+                />
+              ) : null;
+            })()}
+      </div>
     </li>
   );
 }

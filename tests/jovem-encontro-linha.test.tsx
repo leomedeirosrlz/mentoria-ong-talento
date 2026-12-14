@@ -142,3 +142,41 @@ describe("retroativo criado pelo jovem (0207/530)", () => {
     desmontar();
   });
 });
+
+describe("edição de link em remarcado e trilha especialista", () => {
+  const FUTURO = new Date(Date.now() + 7 * 86_400_000).toISOString();
+
+  it("encontro DPP remarcado futuro mantém 'Editar link da chamada' no ⋯", async () => {
+    const { alvo, desmontar } = montar(
+      <EncontroLinha
+        e={{ ...VENCIDO, data_hora: FUTURO, status: "remarcado" }}
+        futuro
+        agora={Date.now()}
+        duplaAtiva
+        rotulo="3º encontro"
+      />
+    );
+    expect(botoes(alvo)).toContain("Remarcar");
+    const itens = await itensDoMenu(alvo);
+    expect(itens).toContain("Editar link da chamada");
+    expect(itens).toContain("Desmarcar");
+    desmontar();
+  });
+
+  it("trilha especialista futura libera 'Editar link da chamada' no ⋯ sem prometer Remarcar", async () => {
+    const { alvo, desmontar } = montar(
+      <EncontroLinha
+        e={{ ...VENCIDO, data_hora: FUTURO, status: "agendado" }}
+        futuro
+        agora={Date.now()}
+        duplaAtiva
+        trilha="especialista"
+        rotulo="Sessão 3 com Sofia"
+      />
+    );
+    const itens = await itensDoMenu(alvo);
+    expect(itens).toContain("Editar link da chamada");
+    expect(itens).not.toContain("Remarcar");
+    desmontar();
+  });
+});

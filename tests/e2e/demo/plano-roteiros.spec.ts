@@ -34,8 +34,9 @@ test.describe("documentos do plano na demo (521)", () => {
       page.getByRole("heading", { name: "Como vale" })
     ).toBeVisible();
 
-    // a agenda traz a lista — o 6º marcado nasce vigente
+    // a agenda traz os roteiros em disclosure recolhido no card do plano
     await page.goto("/jovem/agenda");
+    await page.getByText(/Roteiros do plano/).click();
     const lista = page.locator("section[aria-label='Roteiros do plano']");
     await expect(lista).toBeVisible({ timeout: 15_000 });
     const link6 = lista.getByRole("link", {

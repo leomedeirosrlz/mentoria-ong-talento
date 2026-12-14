@@ -79,17 +79,18 @@ export function EncontroLinhaAcoes({
 
   const esp = trilha === "especialista";
   const link = linkSeguro(e.link);
-  // agendado futuro = remarcar/desmarcar/editar link (0072). Só status
-  // 'agendado' — é o único que as RPCs movem (remarcado recusaria)
+  // agendado futuro = remarcar/desmarcar/editar link (0072 + trilha esp).
+  // Aceita "agendado" e o legado "remarcado" (paridade com actions.ts).
+  const ehAgendado = e.status === "agendado" || e.status === "remarcado";
   const agendadoFuturo =
-    e.status === "agendado" &&
+    ehAgendado &&
     duplaAtiva &&
     e.data_hora != null &&
     new Date(e.data_hora).getTime() > agora;
   // agendado com o horário vencido vira pendência, não plano — com a dupla
   // viva mora aqui o trio da seção do topo (507)
   const vencido =
-    e.status === "agendado" &&
+    ehAgendado &&
     duplaAtiva &&
     e.data_hora != null &&
     new Date(e.data_hora).getTime() <= agora;
@@ -113,7 +114,7 @@ export function EncontroLinhaAcoes({
   const tem = {
     entrar: naJanela,
     chamada: futuro && link != null && !naJanela,
-    editarLink: agendadoFuturo && !esp,
+    editarLink: agendadoFuturo,
     remarcar: !esp && (agendadoFuturo || vencido),
     corrigir: retroDele,
     desfazer: retroDele,

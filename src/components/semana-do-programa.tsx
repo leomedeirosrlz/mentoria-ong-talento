@@ -2,8 +2,8 @@ import Link from "next/link";
 import { FadeX } from "@/components/fade-x";
 import { GuiaPopover } from "@/components/guia-popover";
 import type { ItemPrograma, TipoItemPrograma } from "@/lib/agenda-coordenacao";
-import { formatDate } from "@/lib/ciclo";
-import { dowCurto, PillTurma, Tag } from "@/components/agenda-partes";
+import { formatDate, partesTurma } from "@/lib/ciclo";
+import { dowCurto, Tag } from "@/components/agenda-partes";
 import { cn } from "@/lib/utils";
 
 // ============================================================
@@ -28,12 +28,6 @@ const ROTULO_TIPO: Record<TipoItemPrograma, string> = {
   encontro: "Encontro",
   formacao: "Formação",
   evento: "Evento",
-};
-
-const TOM_TIPO: Record<TipoItemPrograma, "ok" | "warn" | "info" | "muted"> = {
-  encontro: "ok",
-  formacao: "warn",
-  evento: "info",
 };
 
 function CardPrograma({
@@ -67,7 +61,14 @@ function CardPrograma({
     ? modo === "mentor"
       ? { rotulo: "Como conduzir", texto: item.guia.conduzir }
       : { rotulo: "O que cobre", texto: item.guia.cobre }
-    : null;
+    : item.tema?.instrumentos.length
+      ? {
+          rotulo: modo === "mentor" ? "Como conduzir" : "O que cobre",
+          texto: "",
+        }
+      : null;
+  const turmaInfo = item.turma ? partesTurma(item.turma) : null;
+  const tagsConteudo = item.tema?.instrumentos ?? [];
 
   return (
     <li
@@ -79,27 +80,42 @@ function CardPrograma({
         item.convidado && "border-dashed"
       )}
     >
-      {/* linha de chips: data compacta + tipo + turma + etiqueta do dia */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span
-          className="inline-flex items-baseline gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
-          title={formatDate(`${item.diaKey}T12:00:00`)}
-        >
+      {/* linha tipográfica única: data + hoje/amanhã + turma + tipo */}
+      <p
+        className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground"
+        title={
+          turmaInfo?.ano
+            ? `${formatDate(`${item.diaKey}T12:00:00`)} · ${turmaInfo.nome} · ${turmaInfo.ano}`
+            : formatDate(`${item.diaKey}T12:00:00`)
+        }
+      >
+        <span className="font-semibold capitalize text-foreground tabular-nums">
           {dowCurto(item.diaKey)} {dia.getDate()}
         </span>
-        <Tag tom={TOM_TIPO[item.tipoItem]}>{ROTULO_TIPO[item.tipoItem]}</Tag>
-        {item.turma && <PillTurma turma={item.turma} />}
         {(ehHoje || ehAmanha) && (
-          <Tag tom="warn">{ehHoje ? "Hoje" : "Amanhã"}</Tag>
+          <>
+            <span aria-hidden>·</span>
+            <span className="font-medium text-[var(--warn-text)]">
+              {ehHoje ? "Hoje" : "Amanhã"}
+            </span>
+          </>
         )}
-      </div>
+        {turmaInfo && (
+          <>
+            <span aria-hidden>·</span>
+            <span>{turmaInfo.nome}</span>
+          </>
+        )}
+        <span aria-hidden>·</span>
+        <span>{ROTULO_TIPO[item.tipoItem]}</span>
+      </p>
 
-      <h3 className="mt-2 line-clamp-2 text-sm leading-snug font-semibold">
+      <h3 className="mt-1.5 line-clamp-2 text-sm leading-snug font-semibold">
         {comLinkDia ? (
           <Link
             href={href}
             prefetch={false}
-            className="rounded-sm underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 items-center rounded-sm underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:inline md:pointer-fine:min-h-0"
           >
             {item.titulo}
           </Link>
@@ -121,9 +137,8 @@ function CardPrograma({
         </p>
       )}
 
-      {/* tema da semana: título editorial + fase em uma linha de meta +
-          chips de instrumento (os nomes que o cronograma declara — a fonte
-          é ciclo_eventos, não dicionário nosso) */}
+      {/* tema da semana: título editorial + fase em uma linha de meta;
+          chips de instrumento movidos pro disclosure "O que cobre" */}
       {item.tema && (
         <div className="mt-2">
           <p
@@ -138,27 +153,18 @@ function CardPrograma({
               </span>
             )}
           </p>
-          {item.tema.instrumentos.length > 0 && (
-            <p className="mt-1.5 flex flex-wrap gap-1">
-              {item.tema.instrumentos.map((i) => (
-                <span
-                  key={i}
-                  className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
-                >
-                  {i}
-                </span>
-              ))}
-            </p>
-          )}
         </div>
       )}
 
-      {/* condução em popover: o texto do guia é um parágrafo inteiro e,
-          expandido no card, virava coluna estreita e alta; o card não muda
-          de tamanho. Voz por papel (conduzir × cobre) */}
+      {/* condução/conteúdo em popover: texto do guia + tags no mesmo lugar */}
       {guia && (
         <div className="mt-2 border-t border-border/60 pt-1">
-          <GuiaPopover rotulo={guia.rotulo} texto={guia.texto} titulo={item.titulo} />
+          <GuiaPopover
+            rotulo={guia.rotulo}
+            texto={guia.texto}
+            titulo={item.titulo}
+            tags={tagsConteudo}
+          />
         </div>
       )}
 
@@ -172,7 +178,7 @@ function CardPrograma({
           {item.eventoId && ehHoje && podeChamada && (
             <Link
               href={href}
-              className="ml-auto shrink-0 rounded-sm font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="ml-auto inline-flex min-h-11 shrink-0 items-center rounded-sm font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
             >
               Abrir chamada
             </Link>

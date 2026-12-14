@@ -96,7 +96,7 @@ export function EncontroLinha({
   // Com a dupla viva o trio da seção do topo mora no EncontroLinhaAcoes
   // (507); sem ela fica a pergunta do badge, como status
   const passadoSemDesfecho =
-    e.status === "agendado" &&
+    (e.status === "agendado" || e.status === "remarcado") &&
     e.data_hora != null &&
     new Date(e.data_hora).getTime() <= agora;
   const status =

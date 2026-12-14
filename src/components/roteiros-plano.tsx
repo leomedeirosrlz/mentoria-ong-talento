@@ -16,6 +16,7 @@ export function RoteirosPlano({
   hrefDe,
   podeGerar = false,
   faltantes = [],
+  semCabecalho = false,
 }: {
   roteiros: readonly DuplaPlanoRoteiro[];
   planoVersao: number;
@@ -25,6 +26,8 @@ export function RoteirosPlano({
   podeGerar?: boolean;
   /** números do combinado sem nenhuma row na versão vigente */
   faltantes?: readonly number[];
+  /** omite borda e título internos quando envolvido por um disclosure */
+  semCabecalho?: boolean;
 }) {
   // vigente por número: publicado ou o rascunho mais novo
   const vigente = new Map<number, DuplaPlanoRoteiro>();
@@ -40,9 +43,11 @@ export function RoteirosPlano({
   return (
     <section
       aria-label="Roteiros do plano"
-      className="space-y-2 border-t border-foreground/10 pt-3"
+      className={
+        semCabecalho ? "space-y-2" : "space-y-2 border-t border-foreground/10 pt-3"
+      }
     >
-      <h3 className="text-sm font-semibold">Roteiros do plano</h3>
+      {!semCabecalho && <h3 className="text-sm font-semibold">Roteiros do plano</h3>}
       <ul className="space-y-1 text-sm">
         {linhas.map((r) => {
           const fora = roteiroForaDeVersao(r, { versao: planoVersao });

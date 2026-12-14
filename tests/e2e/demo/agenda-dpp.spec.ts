@@ -48,22 +48,24 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
       abas.getByRole("tab", { name: "Calendário" })
     ).toBeVisible();
 
-    // o grupo de escopo (mockup v6: role=group aria-label="Escopo da agenda")
-    // — um chip por mentorado + Eu + Tudo. O rótulo é compacto com a turma
-    // longa ("Bia · Turma 1"); a turma fora do padrão ("2025/2026", legacy)
-    // passa inteira
-    const escopo = page.getByRole("group", { name: "Escopo da agenda" });
+    // o seletor de escopo (Select compacto "Mostrando: Tudo")
+    // — uma opção por mentorado + Eu + Tudo.
+    const escopo = page.getByRole("combobox", { name: "Escopo da agenda" });
     await expect(escopo).toBeVisible();
+    await escopo.click();
     for (const chip of [
       "Bia · Turma 1",
       "Matheus · Turma 2",
-      // a concluída também tem chip — o escopo da agenda cobre a jornada
+      // a concluída também tem entrada — o escopo da agenda cobre a jornada
       // inteira do mentor, não só o que corre
       "Gustavo · 2025/2026",
       "Eu",
       "Tudo",
     ])
-      await expect(escopo.getByText(chip, { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("option", { name: chip, exact: true })
+      ).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 
   test("sessão de especialista da Ana entra como guest — sem link de entrar", async ({
@@ -98,9 +100,10 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
     await page.goto("/agenda");
 
     // o 2º encontro da dupla do Matheus aconteceu sem registro — a pendência
-    // vira warnrow na Minha agenda e o CTA abre a ficha da dupla no âncora
-    // do registro do encontro (#registrar-<id>, mesmo formato das linhas
-    // retroativas do calendário)
+    // mora na faixa recolhível de pendências anteriores acima de Hoje
+    await page
+      .getByRole("button", { name: /pendências? anteriores?/i })
+      .click();
     await expect(
       page.getByText(/Registro do encontro 2 · Matheus/)
     ).toBeVisible();
@@ -146,12 +149,10 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
       lista.getByText("Formação de mentores").first()
     ).toBeVisible();
 
-    // no chip da dupla o item segue sendo o da própria agenda — turma dela,
+    // no escopo da dupla o item segue sendo o da própria agenda — turma dela,
     // sem a fusão do "tudo"
-    await page
-      .getByRole("group", { name: "Escopo da agenda" })
-      .getByRole("button", { name: "Bia · Turma 1" })
-      .click();
+    await page.getByRole("combobox", { name: "Escopo da agenda" }).click();
+    await page.getByRole("option", { name: "Bia · Turma 1" }).click();
     await expect(
       lista.getByText("Evento oficial do ciclo · Turma 1")
     ).toBeVisible();

@@ -118,6 +118,11 @@ test.describe("demo — combinados do encontro (0157)", () => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/agenda");
 
+    // pendências anteriores moram na faixa compacta recolhível acima de Hoje
+    await page
+      .getByRole("button", { name: /pendências? anteriores?/i })
+      .click();
+
     // uma linha só por dupla — contagem por lado + nº mais antigo, sem
     // texto de item; o aviso usa o nome social (Bia)
     await expect(
