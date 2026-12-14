@@ -31,7 +31,7 @@ import {
   diffMontagens,
   type FilaRetrospectivaItem,
   type MontagemPersistida,
-} from "@/lib/retrospectiva-geracoes";
+} from "@/lib/retrospectiva-geracoes-core";
 import {
   aprovarRetrospectiva,
   omitirConectorRetrospectiva,
