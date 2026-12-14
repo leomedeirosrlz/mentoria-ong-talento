@@ -113,6 +113,7 @@ function Coluna({
   return (
     <div
       ref={ref}
+      data-no-sheet-drag=""
       role="spinbutton"
       tabIndex={disabled ? -1 : 0}
       aria-label={rotulo}

@@ -460,9 +460,14 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
         has: page.locator('input[name="estrelas"][value="2"]'),
       })
       .click();
-    await dialog.locator("label", { hasText: "Preciso de ajuda" }).click();
     await dialog
-      .getByRole("button", { name: "Enviar avaliação" })
+      .getByRole("button", { name: "Pedir ajuda à equipe" })
+      .click();
+    await dialog
+      .locator("label", { hasText: "Preciso de ajuda da equipe" })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Enviar avaliação e pedir ajuda" })
       .click();
     await expect(
       page.getByText(

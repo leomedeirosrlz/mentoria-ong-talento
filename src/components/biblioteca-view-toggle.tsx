@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { List, SquaresFour } from "@phosphor-icons/react";
 import { filterChipCls } from "@/components/ui/filter-chip";
+import { cn } from "@/lib/utils";
 
 // Alternador Cartões/Lista da biblioteca (spec 029): o mesmo controle
 // serve jovem, mentor e coordenação. A preferência é por SUPERFÍCIE e
@@ -123,7 +124,10 @@ export function BibliotecaViewToggle({
           type="button"
           aria-pressed={view === id}
           onClick={() => trocar(id)}
-          className={filterChipCls(view === id)}
+          className={cn(
+            filterChipCls(view === id),
+            "min-w-11 justify-center sm:min-w-0"
+          )}
         >
           <Icone size={15} aria-hidden />
           <span className="sr-only sm:not-sr-only">{rotulo}</span>

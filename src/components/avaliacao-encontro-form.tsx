@@ -5,6 +5,7 @@ import {
   CheckCircle,
   CircleNotch,
   HandHeart,
+  Lifebuoy,
   PaperPlaneRight,
   Star,
 } from "@phosphor-icons/react";
@@ -18,7 +19,7 @@ import {
 } from "@/lib/ciclo";
 import { Button } from "@/components/ui/button";
 import { FadeTroca } from "@/components/ui/etapa";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox, CheckboxLinha } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
@@ -73,6 +74,8 @@ export function AvaliacaoEncontroForm({
 }) {
   const [enviado, setEnviado] = useState(false);
   const [pedidoAjuda, setPedidoAjuda] = useState(false);
+  const [ajudaAberta, setAjudaAberta] = useState(false);
+  const [querAjuda, setQuerAjuda] = useState(false);
   const [estrelas, setEstrelas] = useState(0);
   const [erroEstrelas, setErroEstrelas] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -101,7 +104,7 @@ export function AvaliacaoEncontroForm({
           avancei: String(fd.get("avancei") ?? "") || null,
           temas: fd.getAll("temas").map(String),
           comentario: String(fd.get("comentario") ?? "") || null,
-          pedirApoio: fd.get("pedir_apoio") === "on",
+          pedirApoio: querAjuda || fd.get("pedir_apoio") === "on",
           visivelMentor: fd.get("visivel_mentor") === "on",
         });
         if (r.error) {
@@ -379,25 +382,6 @@ export function AvaliacaoEncontroForm({
               </label>
             )}
 
-            {/* pedido de ajuda — canal de segurança distinto do "preciso
-                de apoio" do mentor: avisa coord + supervisor na hora, e
-                o sucesso já diz quem responde e quando */}
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm transition-colors select-none has-checked:bg-[var(--warn)]/15 sm:px-5">
-              <Checkbox
-                name="pedir_apoio"
-                tom="warn"
-                className="mt-0.5"
-              />
-              <span>
-                <span className="font-medium">Preciso de ajuda</span> · a
-                coordenação e o auxiliar executivo são avisados na hora e falam com
-                você. Pode ser sobre qualquer coisa,{" "}
-                {trilha === "especialista"
-                  ? "inclusive sobre a sessão ou a especialista."
-                  : "inclusive sobre o encontro ou o mentor."}
-              </span>
-            </label>
-
             {/* região estável pro leitor de tela anunciar — mesma régua do
                 form público */}
             <p
@@ -437,8 +421,73 @@ export function AvaliacaoEncontroForm({
               ) : (
                 <PaperPlaneRight size={16} aria-hidden />
               )}
-              {pending ? "Enviando…" : "Enviar avaliação"}
+              {pending
+                ? "Enviando…"
+                : querAjuda
+                  ? "Enviar avaliação e pedir ajuda"
+                  : "Enviar avaliação"}
             </Button>
+
+            {/* pedido de ajuda abaixo do submit em 2 passos calmos: evita
+                clique acidental acima do polegar sem esconder o canal */}
+            <div className="mt-5 border-t border-border/60 pt-4">
+              {!ajudaAberta ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    Aconteceu algo difícil{" "}
+                    {trilha === "especialista"
+                      ? "nesta sessão"
+                      : "neste encontro"}
+                    ?
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-h-11 gap-1.5 text-muted-foreground hover:text-foreground md:pointer-fine:min-h-9"
+                    onClick={() => setAjudaAberta(true)}
+                  >
+                    <Lifebuoy size={16} aria-hidden />
+                    Pedir ajuda à equipe
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-border)]">
+                  <CheckboxLinha
+                    name="pedir_apoio"
+                    tom="warn"
+                    checked={querAjuda}
+                    onCheckedChange={(v) => setQuerAjuda(!!v)}
+                    className="text-sm"
+                  >
+                    <span className="font-medium text-foreground">
+                      Preciso de ajuda da equipe
+                    </span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                      A coordenação e o auxiliar executivo serão avisados assim
+                      que você enviar esta avaliação. Pode ser sobre qualquer
+                      coisa,{" "}
+                      {trilha === "especialista"
+                        ? "inclusive sobre a sessão ou a especialista."
+                        : "inclusive sobre o encontro ou o mentor."}
+                    </span>
+                  </CheckboxLinha>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        setQuerAjuda(false);
+                        setAjudaAberta(false);
+                      }}
+                    >
+                      Cancelar pedido de ajuda
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </form>
         </div>
       )}

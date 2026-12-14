@@ -122,7 +122,7 @@ export function EncontroDisclosure({
       <Collapsible.Trigger className="group flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         {summary}
       </Collapsible.Trigger>
-      <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
+      <Collapsible.Panel className="collapsible-motion [&[hidden]:not([hidden='until-found'])]:hidden">
         {children}
       </Collapsible.Panel>
     </Collapsible.Root>
@@ -214,7 +214,7 @@ export function JovemSecaoRecolhivel({
             documentada do Collapsible) */}
         <Collapsible.Panel
           hiddenUntilFound
-          className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden"
+          className="collapsible-motion [&[hidden]:not([hidden='until-found'])]:hidden"
         >
           {children}
         </Collapsible.Panel>

@@ -145,15 +145,13 @@ export function FormSurface({
       <SheetContent
         side="bottom"
         closeLabel="Fechar"
+        antesDeFechar={() => !confirmarFechar || pedindoConfirmacao}
         // h-auto: a folha cresce com o form e capa em 90dvh pros densos
         // (com teclado aberto 390x420 aproveita melhor a altura útil);
-        // pb-0: o respiro do pé mora no próprio rodapé sticky, zerando o gap.
-        className="h-auto max-h-[90dvh] bg-popover p-4 pb-0 text-popover-foreground"
+        // pt-1.5: a alça interativa mora no SheetContent; pb-0: o respiro
+        // do pé mora no próprio rodapé sticky, zerando o gap.
+        className="h-auto max-h-[90dvh] bg-popover px-4 pt-1.5 pb-0 text-popover-foreground"
       >
-        <div
-          aria-hidden
-          className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-border"
-        />
         <div className="pr-11">
           <SheetTitle>{titulo}</SheetTitle>
           {descricao ? (

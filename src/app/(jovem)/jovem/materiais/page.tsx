@@ -815,6 +815,10 @@ function InstrumentoCard({
     est.chave === "pdm" && !linkavel && !reveravel && !trancada;
   const gesto = linkavel || reveravel || pdmSolto;
 
+  const sub = SUB_ESTACAO[est.chave];
+  const mostrarSub =
+    Boolean(sub) && !est.titulo.toLowerCase().includes(sub.toLowerCase());
+
   const conteudo = (
     <>
       {/* capa: lombada de 56px no mobile, capa desenhada h-24 no desktop */}
@@ -852,9 +856,11 @@ function InstrumentoCard({
       <span className="flex min-w-0 flex-1 flex-col p-3 sm:p-3.5">
         <h3 className="text-sm font-semibold leading-snug tracking-tight">
           {est.titulo}
-          <span className="mt-0.5 block text-xs font-normal text-muted-foreground sm:text-[11px]">
-            {SUB_ESTACAO[est.chave]}
-          </span>
+          {mostrarSub && (
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground sm:text-[11px]">
+              {sub}
+            </span>
+          )}
         </h3>
         <p className="mt-1 hidden line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:block">
           {est.descricao}

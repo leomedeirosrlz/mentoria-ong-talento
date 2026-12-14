@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "@/lib/utils"
+import { useBottomSheetDrag } from "@/lib/sheet-drag"
 import { useFecharNoVoltar } from "@/lib/use-fechar-no-voltar"
 
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,11 @@ import { X } from "@phosphor-icons/react"
  * Esc fecha, backdrop fecha, scroll da página travado — ancorado numa borda
  * em vez de centralizado. Desliza da borda; o guard global de
  * prefers-reduced-motion zera a animação. */
+
+const SheetContext = React.createContext<{
+  aberto: boolean
+  fechar: () => void
+} | null>(null)
 
 function Sheet({
   open,
@@ -25,19 +31,22 @@ function Sheet({
   const internas = React.useRef<DialogPrimitive.Root.Actions | null>(null)
   const acoes = actionsRef ?? internas
   const atual = open ?? aberto
-  useFecharNoVoltar(voltarFecha && atual, () => acoes.current?.close())
+  const fechar = () => acoes.current?.close()
+  useFecharNoVoltar(voltarFecha && atual, fechar)
 
   return (
-    <DialogPrimitive.Root
-      data-slot="sheet"
-      {...props}
-      open={atual}
-      actionsRef={acoes}
-      onOpenChange={(o, detalhes) => {
-        setAberto(o)
-        onOpenChange?.(o, detalhes)
-      }}
-    />
+    <SheetContext.Provider value={{ aberto: atual, fechar }}>
+      <DialogPrimitive.Root
+        data-slot="sheet"
+        {...props}
+        open={atual}
+        actionsRef={acoes}
+        onOpenChange={(o, detalhes) => {
+          setAberto(o)
+          onOpenChange?.(o, detalhes)
+        }}
+      />
+    </SheetContext.Provider>
   )
 }
 
@@ -64,6 +73,11 @@ function SheetContent({
   showCloseButton = true,
   closeLabel = "Fechar menu",
   keepMounted,
+  arrastavel = true,
+  mostrarAlca = true,
+  antesDeFechar,
+  onArrastoMudar,
+  ref,
   ...props
 }: DialogPrimitive.Popup.Props & {
   side?: keyof typeof LADO
@@ -71,7 +85,36 @@ function SheetContent({
   /** Nome acessível do X — "menu" é o caso do kit (nav); sheets de conteúdo
    *  passam "Fechar". */
   closeLabel?: string
+  /** Habilita gesto de arrastar/rolar pra baixo pra fechar em side="bottom". */
+  arrastavel?: boolean
+  /** Exibe a alça visual discreta no topo em side="bottom". */
+  mostrarAlca?: boolean
+  /** Se retornar false, o swipe-to-close faz spring back em vez de tirar o
+   *  sheet da tela e dispara onOpenChange(false) pro host confirmar descarte. */
+  antesDeFechar?: () => boolean
+  /** Notifica início/fim do arrasto (ex.: congelar recalc de teclado na Liza). */
+  onArrastoMudar?: (arrastando: boolean) => void
 } & Pick<DialogPrimitive.Portal.Props, "keepMounted">) {
+  const ctx = React.useContext(SheetContext)
+  const [popupEl, setPopupEl] = React.useState<HTMLDivElement | null>(null)
+  const setPopupRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      setPopupEl(node)
+      if (typeof ref === "function") ref(node)
+      else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node
+    },
+    [ref]
+  )
+
+  const podeArrastar = side === "bottom" && arrastavel
+  const { alcaProps } = useBottomSheetDrag({
+    popupEl,
+    ativo: podeArrastar && (ctx?.aberto ?? true),
+    fechar: () => ctx?.fechar(),
+    antesDeFechar,
+    onArrastoMudar,
+  })
+
   return (
     <DialogPrimitive.Portal keepMounted={keepMounted}>
       {/* sem backdrop-blur: blur animado sobre scrim translúcido pisca
@@ -82,6 +125,7 @@ function SheetContent({
         className="fixed inset-0 z-50 bg-[var(--overlay-forte)] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
       />
       <DialogPrimitive.Popup
+        ref={setPopupRef}
         data-slot="sheet-content"
         className={cn(
           /* will-change aqui é just-in-time de graça: keepMounted deixa o
@@ -93,6 +137,16 @@ function SheetContent({
         )}
         {...props}
       >
+        {podeArrastar && mostrarAlca && (
+          <div
+            data-slot="sheet-handle"
+            aria-hidden
+            {...alcaProps}
+            className="mx-auto grid h-6 w-28 shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing"
+          >
+            <span className="h-1 w-9 rounded-full bg-muted-foreground/30" />
+          </div>
+        )}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
