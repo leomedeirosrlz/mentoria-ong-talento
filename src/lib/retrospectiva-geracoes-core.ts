@@ -143,6 +143,10 @@ export async function persistirRascunhosComRegistrar(
  *  o neutro da biblioteca — nunca buraco na frase — e a origem passa a
  *  registrar o neutro com fallback, pra prévia mostrar o que aconteceu.
  *  Puro: a action valida estado no banco e a RPC audita no ledger. */
+/** Troca o texto de um conector pelo neutro mantendo a frase sem buraco.
+ *  O checklist embutido na montagem NÃO é reavaliado aqui — ele reflete a
+ *  auditoria da geração original; a omissão em si fica registrada no ledger
+ *  de eventos pela RPC de atualização. */
 export function omitirConectorNaMontagem(
   montagem: MontagemPersistida,
   chaveConector: string,

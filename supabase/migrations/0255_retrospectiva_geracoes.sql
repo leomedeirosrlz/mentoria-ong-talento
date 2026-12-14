@@ -135,6 +135,11 @@ begin
   if old.estado = 'publicada' then
     raise exception 'Edição publicada é imutável: monte uma nova versão.';
   end if;
+  -- NEW é null em DELETE: devolver NEW cancelaria silenciosamente a
+  -- remoção de rascunhos/rejeitadas — a trava protege só a publicada
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
   return new;
 end;
 $body$;
@@ -177,6 +182,9 @@ select g.id, g.leitor_profile_id, g.papel_leitura, g.edicao_key, g.versao,
 
 -- leitor final: SOMENTE a publicada dele, do papel dele — rascunho,
 -- revisada e rejeitada não existem neste recorte, por construção.
+-- a view expõe TODAS as publicadas do próprio leitor (uma por versão, e
+-- publicada nunca é alterada nem removida): quem consome seleciona a de
+-- maior versão — como já faz retrospectiva-geracoes.ts/lerPublicadaDoLeitor
 create or replace view public.retrospectiva_publicada_leitor
   with (security_barrier=true) as
 select g.id, g.leitor_profile_id, g.papel_leitura, g.edicao_key, g.versao,
@@ -275,11 +283,15 @@ begin
    order by versao desc
    limit 1;
 
-  -- no-op exato: mesma hash na versão viva mais recente e sem força —
-  -- a edição não mudou, não há o que revisar de novo
+  -- no-op exato: mesma hash na versão mais recente e sem força — a edição
+  -- não mudou, não há o que revisar de novo. 'rejeitada' entra na lista
+  -- porque a engine é determinística: rejeitar um rascunho e deixar a
+  -- mesma hash regenerar faria o batch recriar uma versão bit-idêntica a
+  -- cada rodada — a rejeição precisa vencer até os fatos mudarem de verdade
+  -- (regeneração explícita continua disponível via p_forcar).
   if not p_forcar and v_recente.id is not null
      and v_recente.fontes_hash = p_fontes_hash
-     and v_recente.estado in ('rascunho', 'revisada', 'publicada') then
+     and v_recente.estado in ('rascunho', 'revisada', 'publicada', 'rejeitada') then
     return null;
   end if;
 
