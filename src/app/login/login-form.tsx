@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type Session } from "@supabase/supabase-js";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -848,7 +849,24 @@ export function LoginForm() {
             </div>
           )}
         </FadeTroca>
-        <SiteFooter className="mt-10" />
+        <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+          Ao continuar, você concorda com os{" "}
+          <Link
+            href="/termos"
+            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0"
+          >
+            Termos de Uso
+          </Link>{" "}
+          e a{" "}
+          <Link
+            href="/privacidade"
+            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0"
+          >
+            Política de Privacidade
+          </Link>
+          .
+        </p>
+        <SiteFooter className="mt-6" />
       </div>
     </div>
   );
