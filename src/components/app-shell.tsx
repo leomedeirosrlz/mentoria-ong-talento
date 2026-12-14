@@ -9,6 +9,7 @@ import {
   ChalkboardTeacher,
   ChartLineUp,
   ClipboardText,
+  ClockCounterClockwise,
   FolderOpen,
   Lifebuoy,
   List,
@@ -48,6 +49,9 @@ const NAV = [
   // 0084: a fila de chamados é casa nova da coordenação/auxiliar — badge =
   // chamados sem dono (quem assumir primeiro trata)
   { href: "/chamados", label: "Chamados", curto: "Chamados", icon: Lifebuoy, roles: ["coordenacao", "supervisor"], grupo: "Acompanhar" },
+  // Fatia E3: a fila de revisão das retrospectivas agregadas é exclusiva da
+  // coordenação — quem monta/revisa/publica. Rota dedicada em (app).
+  { href: "/retrospectivas", label: "Retrospectivas", curto: "Retro", icon: ClockCounterClockwise, roles: ["coordenacao"], grupo: "Acompanhar" },
   { href: "/materiais", label: "Materiais", curto: "Materiais", icon: FolderOpen, roles: null, grupo: "Programa" },
   { href: "/formularios", label: "Formulários", curto: "Forms", icon: ListChecks, roles: ["coordenacao"], grupo: "Programa" },
   { href: "/turmas", label: "Turmas", curto: "Turmas", icon: ChalkboardTeacher, roles: ["coordenacao"], grupo: "Programa" },
