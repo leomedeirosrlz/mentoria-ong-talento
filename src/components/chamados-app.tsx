@@ -242,7 +242,7 @@ export function ChamadosApp({
     <section
       aria-label={staff ? "Fila de chamados" : "Seus chamados"}
       className={cn(
-        "min-w-0 pb-20 md:pb-0",
+        "min-w-0 pb-32 md:pb-0",
         staff && emFoco && "hidden lg:block",
         autorNoDetalhe && "hidden"
       )}
@@ -485,7 +485,10 @@ export function ChamadosApp({
       <div className="min-w-0">
         {lista}
         {autorNoDetalhe && (
-          <section aria-label="Detalhe do chamado" className="min-w-0">
+          <section
+            aria-label="Detalhe do chamado"
+            className="min-w-0 sm:pb-28 md:pb-0"
+          >
             {painelDetalhe}
           </section>
         )}
@@ -499,7 +502,10 @@ export function ChamadosApp({
       {lista}
       <section
         aria-label="Detalhe do chamado"
-        className={cn("min-w-0", !emFoco && "hidden lg:block")}
+        className={cn(
+          "min-w-0 sm:pb-28 md:pb-0",
+          !emFoco && "hidden lg:block"
+        )}
       >
         {painelDetalhe ?? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">

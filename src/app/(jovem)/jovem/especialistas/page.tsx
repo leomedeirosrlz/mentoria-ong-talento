@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Sparkle } from "@phosphor-icons/react/dist/ssr";
 import { getMe } from "@/lib/queries";
 
 import {
@@ -266,9 +265,8 @@ export default async function JovemEspecialistasPage() {
       <section aria-labelledby="catalogo-titulo">
         <h2
           id="catalogo-titulo"
-          className="mb-3 flex items-center gap-2 text-base font-semibold"
+          className="mb-3 text-base font-semibold"
         >
-          <Sparkle size={18} className="text-muted-foreground" aria-hidden />
           Quem pode te ajudar
         </h2>
         <CatalogoJovem

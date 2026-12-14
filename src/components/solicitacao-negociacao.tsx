@@ -552,6 +552,14 @@ export function SolicitacaoNegociacao({
       ? (nomeAutor(ultima, s) ?? "a outra parte")
       : null;
 
+  const temMenuEsp = propostas.length < 4 || podeRecusar(s, meuId);
+  const temMenuAutor = Boolean(
+    s.especialista_id && propostas.length < 4 && papel !== "coordenacao"
+  );
+  const ACEITAR_INLINE_CLS =
+    "h-auto min-h-11 min-w-0 shrink whitespace-normal py-1.5 text-left leading-tight md:pointer-fine:h-7 md:pointer-fine:min-h-0 md:pointer-fine:py-0 md:pointer-fine:whitespace-nowrap";
+  const MENU_ICON_CLS = "size-11 shrink-0 md:pointer-fine:size-8";
+
   return (
     <div className="space-y-3">
       {s.slot_proposto && (
@@ -575,11 +583,17 @@ export function SolicitacaoNegociacao({
           {/* a vez do especialista: aceitar o horário na mesa (ou escolher
               um quando o pedido não trouxe) e/ou propor outro */}
           {abrindo !== "recusa" && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+              className={cn(
+                "flex items-center gap-2",
+                s.slot_proposto && temMenuEsp ? "flex-nowrap" : "flex-wrap"
+              )}
+            >
               {s.slot_proposto ? (
                 <Button
                   size="sm"
                   disabled={pendente}
+                  className={cn(temMenuEsp && ACEITAR_INLINE_CLS)}
                   onClick={() =>
                     start(async () => {
                       const r = await aceitarSolicitacao(s.id);
@@ -593,8 +607,8 @@ export function SolicitacaoNegociacao({
                     })
                   }
                 >
-                  <CheckCircle size={15} />
-                  Aceitar {rotuloSlot(s.slot_proposto)}
+                  <CheckCircle size={15} className="shrink-0" />
+                  <span>Aceitar {rotuloSlot(s.slot_proposto)}</span>
                 </Button>
               ) : slots.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
@@ -647,13 +661,13 @@ export function SolicitacaoNegociacao({
               {/* REALIZA-186: propor/recusar saíram dos botões soltos pro
                   ⋯ — o aceitar é a primária da vez. O item "Propor" some no
                   teto da RPC (5ª proposta) como antes; recusar por último */}
-              {(propostas.length < 4 || podeRecusar(s, meuId)) && (
+              {temMenuEsp && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     aria-label={`Ações do pedido de ${nomeDe(s.mentorado) ?? "especialista"}`}
                     className={cn(
                       buttonVariants({ variant: "ghost", size: "icon" }),
-                      "size-11 shrink-0 sm:size-8"
+                      MENU_ICON_CLS
                     )}
                   >
                     <DotsThreeVertical
@@ -728,11 +742,19 @@ export function SolicitacaoNegociacao({
           {/* a vez do autor só existe quando a proposta na mesa é do
               especialista — fora isso é cancelar ou esperar */}
           {abrindo !== "proposta" && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div
+              className={cn(
+                "flex items-center gap-2",
+                autorPodeAceitar && s.slot_proposto && temMenuAutor
+                  ? "flex-nowrap"
+                  : "flex-wrap"
+              )}
+            >
               {autorPodeAceitar && s.slot_proposto && (
                 <Button
                   size="sm"
                   disabled={pendente}
+                  className={cn(temMenuAutor && ACEITAR_INLINE_CLS)}
                   onClick={() => {
                     // 481: o aceite que colide com a agenda dele não grava —
                     // o aviso inline nomeia o choque e a contra-proposta é
@@ -764,8 +786,8 @@ export function SolicitacaoNegociacao({
                     });
                   }}
                 >
-                  <CheckCircle size={15} />
-                  Aceitar {rotuloSlot(s.slot_proposto)}
+                  <CheckCircle size={15} className="shrink-0" />
+                  <span>Aceitar {rotuloSlot(s.slot_proposto)}</span>
                 </Button>
               )}
               {/* REALIZA-186: o aceitar fica visível; propor + cancelar vão
@@ -775,15 +797,13 @@ export function SolicitacaoNegociacao({
                   contra-proposta não tem ramo dela. Quando o ⋯ teria só o
                   cancelar, o botão direto segue (menu de item único é
                   camada morta) */}
-              {s.especialista_id &&
-              propostas.length < 4 &&
-              papel !== "coordenacao" ? (
+              {temMenuAutor ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     aria-label={`Ações do pedido de ${nomeDe(s.mentorado) ?? "especialista"}`}
                     className={cn(
                       buttonVariants({ variant: "ghost", size: "icon" }),
-                      "size-11 shrink-0 sm:size-8"
+                      MENU_ICON_CLS
                     )}
                   >
                     <DotsThreeVertical

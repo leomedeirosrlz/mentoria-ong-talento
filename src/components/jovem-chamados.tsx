@@ -79,7 +79,7 @@ export function JovemChamados({
           “Pedir ajuda” da sua home.
         </p>
       ) : (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-4 divide-y divide-border/60 border-t border-border/60">
           {itens.map((c, i) => (
             <li
               key={c.id}
@@ -95,10 +95,8 @@ export function JovemChamados({
                 prefetch={false}
                 aria-current={cSel === c.id ? "true" : undefined}
                 className={cn(
-                  "block min-h-11 rounded-xl border px-4 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  cSel === c.id
-                    ? "border-foreground/25 bg-muted/70"
-                    : "border-transparent bg-card shadow-[var(--shadow-border)] hover:bg-muted/40"
+                  "-mx-2 block min-h-11 rounded-lg px-2 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:-mx-3 sm:px-3",
+                  cSel === c.id ? "bg-muted/70" : "hover:bg-muted/40"
                 )}
               >
                 <div className="flex items-start gap-2">

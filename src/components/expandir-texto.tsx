@@ -79,7 +79,7 @@ export function ExpandirTexto({
           aria-controls={id}
           onClick={() => setAberto((v) => !v)}
           className={cn(
-            "mt-1 inline-flex min-h-8 cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+            "mt-1 inline-flex min-h-11 cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground md:pointer-fine:min-h-8",
             classNameBotao
           )}
         >
