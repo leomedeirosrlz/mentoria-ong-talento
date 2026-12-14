@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowSquareOut, Sparkle, VideoCamera } from "@phosphor-icons/react/dist/ssr";
+import { ArrowSquareOut, PencilSimple, VideoCamera } from "@phosphor-icons/react/dist/ssr";
 import { EditarLinkDialog } from "@/components/editar-link-dialog";
 import { JovemAgendarDialog } from "@/components/jovem-agendar-dialog";
 import { JovemAgendarSugestao } from "@/components/jovem-agendar-sugestao";
@@ -55,7 +55,7 @@ export function ProximoEncontro({
     comQuem: string;
     sugestoes: SugestoesEncontro | null;
   } | null;
-  /** Mesma regra da agenda: agendado de dupla ativa e DPP pode trocar o link. */
+  /** Encontro agendado ou remarcado de dupla ativa pode trocar o link. */
   linkEditavel: boolean;
   /** Dupla em curso (ativa ou pausada). */
   emCurso: boolean;
@@ -147,10 +147,11 @@ export function ProximoEncontro({
               linkAtual={proximo.link}
               trigger={
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  className="min-h-11 px-0 text-sm font-medium underline underline-offset-4 hover:bg-transparent hover:text-foreground md:pointer-fine:min-h-8"
+                  className="bg-background/80 min-h-11 w-full sm:w-auto md:pointer-fine:min-h-9"
                 >
+                  <PencilSimple size={15} aria-hidden />
                   {proximo.link ? "Trocar link da chamada" : "Adicionar link da chamada"}
                 </Button>
               }
@@ -164,8 +165,7 @@ export function ProximoEncontro({
   if (concluida) {
     return (
       <Casca {...cabecalho} titulo="Sua jornada">
-        <p className="mt-2 flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <Sparkle size={22} weight="fill" aria-hidden />
+        <p className="mt-2 text-xl font-semibold tracking-tight">
           Jornada concluída
         </p>
         <p className="mt-1 text-sm">

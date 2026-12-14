@@ -28,16 +28,20 @@ export function JovemCombinados({
   itens,
   hoje,
   duplaId,
+  limiteAbertos,
 }: {
   itens: JovemEncaminhamento[];
   /** "YYYY-MM-DD" no fuso do programa — vem do server pra hidratar igual. */
   hoje: string;
   /** Dupla em curso (ativa|pausada) — null esconde o "+ Adicionar". */
   duplaId: string | null;
+  /** Limita os itens abertos exibidos inicialmente (expande inline via botão). */
+  limiteAbertos?: number;
 }) {
   const [pending, start] = useTransition();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [formAberto, setFormAberto] = useState(false);
+  const [mostrarTodosAbertos, setMostrarTodosAbertos] = useState(false);
   const [novo, setNovo] = useState("");
   const [prazo, setPrazo] = useState("");
   const router = useRouter();
@@ -196,6 +200,11 @@ export function JovemCombinados({
     });
   const abertos = ordenados.filter((t) => t.status !== "feito");
   const feitos = ordenados.filter((t) => t.status === "feito");
+  const visiveisAbertos =
+    limiteAbertos != null && !mostrarTodosAbertos
+      ? abertos.slice(0, limiteAbertos)
+      : abertos;
+  const restanteAbertos = abertos.length - visiveisAbertos.length;
 
   function renderItem(t: JovemEncaminhamento & { id: string }) {
     const feito = t.status === "feito";
@@ -268,7 +277,22 @@ export function JovemCombinados({
   return (
     <div>
       {abertos.length > 0 ? (
-        <ul className="divide-y divide-border/60">{abertos.map(renderItem)}</ul>
+        <>
+          <ul className="divide-y divide-border/60">
+            {visiveisAbertos.map(renderItem)}
+          </ul>
+          {restanteAbertos > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setMostrarTodosAbertos(true)}
+              className="mt-1 -ml-2 text-muted-foreground hover:text-foreground"
+            >
+              +{restanteAbertos} mais · ver todos
+            </Button>
+          )}
+        </>
       ) : (
         <p className="py-3 text-sm text-muted-foreground">
           {duplaId

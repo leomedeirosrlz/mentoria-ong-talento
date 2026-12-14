@@ -188,23 +188,12 @@ test.describe("mentorado — shell /jovem", () => {
   test("home lista o combinado do jovem e esconde o do mentor", async ({
     page,
   }) => {
-    // a seção nasce recolhida — a âncora abre ao hidratar (mesmo caminho
-    // das pendências do "Para fazer agora")
+    // Meus combinados nasce aberto na home
     await page.goto("/jovem#combinados-titulo");
     const combinados = page.locator(
       'section[aria-labelledby="combinados-titulo"]'
     );
-    // a seção nasce recolhida (hash abre; se o roteador reescrever antes da
-    // hidratação, o trigger é o caminho)
     const itemCombinado = combinados.getByText(COMBINADO_JOVEM);
-    // o hash abre a seção; só clica no trigger se ela estiver FECHADA
-    // (clicar numa seção aberta pelo hash fecha)
-    const gatilhoCombinados = combinados.getByRole("button", {
-      name: /Meus combinados/,
-    });
-    if ((await gatilhoCombinados.getAttribute("aria-expanded")) === "false") {
-      await gatilhoCombinados.click();
-    }
     await expect(itemCombinado).toBeVisible({ timeout: 15_000 });
     await expect(combinados.getByText(COMBINADO_JOVEM)).toBeVisible();
     // o filtro é da view (responsavel='mentorado'): nem no DOM entra
@@ -250,39 +239,22 @@ test.describe("mentorado — shell /jovem", () => {
   test("marcar combinado persiste via RPC marcar_combinado", async ({
     page,
   }) => {
-    // âncora abre a seção recolhida (o reload adiante mantém o hash e
-    // reabre sozinha — prova o caminho que uma pendência usa)
     await page.goto("/jovem#combinados-titulo");
     const combinados = page.locator(
       'section[aria-labelledby="combinados-titulo"]'
     );
     // o input é sr-only — o clique honesto é no label que o embrulha.
-    // Checkbox é controlado: um clique pré-hidratação fica só no DOM e o
-    // React desfaz ao ligar — repete até a action disparar o toast. O
-    // click tem teto: o input desabilita enquanto a action roda
-    // espera a hidratação: clique antes dela é desfeito pelo React
+    // Checkbox é controlado: espera a hidratação antes de marcar
     await expect(combinados.getByText(COMBINADO_JOVEM)).toBeVisible({
       timeout: 15_000,
     });
     // a confirmação é a mudança de estado (o item sai dos abertos e
-    // recolhe em "Ver N feitos"); o toast é passageiro e o refresh pode
-    // recolher a seção junto
-    const reabreCombinados = async () => {
-      const gatilho = combinados.getByRole("button", {
-        name: /Meus combinados/,
-      });
-      if ((await gatilho.getAttribute("aria-expanded")) === "false") {
-        await gatilho.click();
-      }
-    };
+    // recolhe em "Ver N feitos")
     await expect(async () => {
-      // abre antes (o refresh pode recolher), clica se o item está à vista
-      await reabreCombinados();
       const alvo = combinados.locator("label", { hasText: COMBINADO_JOVEM });
       if (await alvo.isVisible().catch(() => false)) {
         await alvo.click({ timeout: 5_000 }).catch(() => {});
       }
-      await reabreCombinados();
       expect(
         await combinados.getByRole("button", { name: /Ver \d+ feito/ }).count()
       ).toBeGreaterThan(0);
@@ -308,14 +280,6 @@ test.describe("mentorado — shell /jovem", () => {
     const recarregados = page.locator(
       'section[aria-labelledby="combinados-titulo"]'
     );
-    // depois do reload a seção pode nascer fechada (hash) — abre antes
-    const gatilhoReload = recarregados.getByRole("button", {
-      name: /Meus combinados/,
-    });
-    await expect(gatilhoReload).toBeVisible({ timeout: 15_000 });
-    if ((await gatilhoReload.getAttribute("aria-expanded")) === "false") {
-      await gatilhoReload.click();
-    }
     const verFeitos = recarregados.getByRole("button", {
       name: /Ver \d+ feito/,
     });

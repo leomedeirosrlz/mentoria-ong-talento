@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   CalendarDots,
@@ -17,7 +18,10 @@ import {
   Star,
   XCircle,
 } from "@phosphor-icons/react";
+import { marcarCombinadoFeito } from "@/lib/actions";
 import { maxEncontros } from "@/lib/ciclo";
+import { demoAtivoClient } from "@/lib/demo/shared";
+import { toast } from "@/lib/toast";
 import type { PendenciaJovem, TipoPendencia } from "@/lib/pendencias-jovem";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import {
@@ -85,6 +89,7 @@ export function JovemParaFazer({
   maxVisiveis = 3,
   mediaPorDupla,
   totalAntesPromocao,
+  ocultarCombinados = false,
 }: {
   pendencias: PendenciaJovem[];
   /** alvoId → row + régua da dupla (só encontros viram gesto na tela). */
@@ -106,13 +111,19 @@ export function JovemParaFazer({
    *  promovido (`pendencias.length === 0 && totalAntesPromocao > 0`), oculta
    *  a seção para não exibir o falso vazio "Nada pendente por agora". */
   totalAntesPromocao?: number;
+  /** Evita repetir combinados abertos quando Meus combinados já está aberto na tela. */
+  ocultarCombinados?: boolean;
 }) {
-  if (pendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
+  const listaPendencias = ocultarCombinados
+    ? pendencias.filter((p) => p.tipo !== "combinado")
+    : pendencias;
+
+  if (listaPendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
     return null;
   }
 
-  const visiveis = pendencias.slice(0, maxVisiveis);
-  const resto = pendencias.slice(maxVisiveis);
+  const visiveis = listaPendencias.slice(0, maxVisiveis);
+  const resto = listaPendencias.slice(maxVisiveis);
   const ctxItem = { encontros, pendentes, retro, primeiroNome, mediaPorDupla };
 
   return (
@@ -122,7 +133,7 @@ export function JovemParaFazer({
       </h2>
       <Card className="animate-enter" style={{ "--i": 1 } as React.CSSProperties}>
         <CardContent className="p-0">
-          {pendencias.length === 0 ? (
+          {listaPendencias.length === 0 ? (
             <p className="flex items-center gap-3 px-5 py-3.5 text-sm text-muted-foreground">
               <CheckCircle
                 size={18}
@@ -281,12 +292,11 @@ function acoesPendencia({
 
     case "combinado":
       return (
-        <Link
-          href={p.acao.href ?? "/jovem#combinados-titulo"}
-          className={buttonVariants({ variant: cheio, size: "sm" })}
-        >
-          Ver combinado
-        </Link>
+        <MarcarCombinadoButton
+          combinadoId={p.acao.alvoId}
+          href={p.acao.href}
+          variant={cheio}
+        />
       );
 
     case "avaliacao": {
@@ -411,5 +421,62 @@ function PendenciaEncontroAcoes({
         onOpenChange={(o) => setDialog(o ? "nao" : null)}
       />
     </>
+  );
+}
+
+function MarcarCombinadoButton({
+  combinadoId,
+  href,
+  variant,
+}: {
+  combinadoId?: string;
+  href?: string;
+  variant: "default" | "outline";
+}) {
+  const [pending, start] = useTransition();
+  const [marcadoDemo, setMarcadoDemo] = useState(false);
+  const [demo] = useState(demoAtivoClient);
+  const router = useRouter();
+
+  if (!combinadoId) {
+    return (
+      <Link
+        href={href ?? "/jovem#combinados-titulo"}
+        className={buttonVariants({ variant, size: "sm" })}
+      >
+        Ver combinado
+      </Link>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size="sm"
+      disabled={pending || marcadoDemo}
+      onClick={() => {
+        if (demo) {
+          setMarcadoDemo(true);
+          toast.success("Combinado marcado como feito.");
+          return;
+        }
+        start(async () => {
+          try {
+            const res = await marcarCombinadoFeito(combinadoId, true);
+            if (res?.error) {
+              toast.error(res.error);
+            } else {
+              toast.success("Combinado marcado como feito.");
+              router.refresh();
+            }
+          } catch {
+            toast.error("Sem conexão. Tente de novo.");
+          }
+        });
+      }}
+    >
+      {marcadoDemo ? "Feito" : pending ? "Salvando…" : "Marcar feito"}
+    </Button>
   );
 }

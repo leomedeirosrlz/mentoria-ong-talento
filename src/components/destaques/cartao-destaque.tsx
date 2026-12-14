@@ -215,8 +215,8 @@ export function CartaoDestaque({
       className={cn(
         "squircle group/card relative flex h-full w-full overflow-hidden rounded-[var(--radius-banner)] bg-[#161a18] text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150",
         modo === "carrossel"
-          ? "min-h-[224px] sm:min-h-[252px]"
-          : "min-h-[196px] sm:min-h-[224px]",
+          ? "min-h-[172px] sm:min-h-[196px]"
+          : "min-h-[156px] sm:min-h-[180px]",
         ativo && "hover:shadow-[var(--shadow-border-hover)]"
       )}
     >
@@ -262,7 +262,7 @@ export function CartaoDestaque({
           />
         ))}
 
-      <div className="relative flex min-w-0 flex-1 flex-col p-5 sm:max-w-[66%] sm:px-8 sm:py-7">
+      <div className="relative flex min-w-0 flex-1 flex-col p-4 sm:max-w-[66%] sm:px-7 sm:py-5">
         <div
           aria-hidden
           className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/80"
@@ -291,20 +291,20 @@ export function CartaoDestaque({
           )}
         </div>
 
-        <h3 className="mt-3 line-clamp-2 shrink-0 text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-white sm:text-[28px]">
+        <h3 className="mt-2 line-clamp-2 shrink-0 text-lg font-semibold leading-snug tracking-[-0.02em] text-balance text-white sm:mt-2.5 sm:text-2xl sm:leading-[1.15]">
           <ContextoBannerAcessivel item={item} />
           {item.titulo}
         </h3>
 
         <p
           data-destaque-corpo=""
-          className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
+          className="mt-1.5 line-clamp-2 text-xs leading-snug text-white/80 sm:mt-2 sm:text-sm sm:leading-relaxed"
         >
           {item.corpo}
         </p>
 
         {(item.acaoPrincipal || item.acaoSecundaria) && (
-          <div className="mt-auto flex shrink-0 flex-wrap items-center gap-3 pt-4">
+          <div className="mt-auto flex shrink-0 flex-wrap items-center gap-3 pt-3">
             {acaoUnica && item.acaoPrincipal ? (
               <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#f6f6e8] px-4.5 text-xs font-semibold text-[#1e2923] shadow-xs transition-colors duration-150 group-hover/card:bg-white sm:text-sm">
                 {item.acaoPrincipal.rotulo}

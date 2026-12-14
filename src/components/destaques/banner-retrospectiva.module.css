@@ -11,8 +11,16 @@
 }
 :global([data-trilho-destaques]):has(.capa) {
   /* O halo cabe na área de rolagem sem deslocar os slides ou seus controles. */
-  margin: -8px -10px;
-  padding: 12px;
+  margin-block: -8px;
+  margin-left: -10px;
+  padding-block: 12px;
+  padding-left: 12px;
+}
+@media (min-width: 640px) {
+  :global([data-trilho-destaques]):has(.capa) {
+    margin-right: -10px;
+    padding-right: 12px;
+  }
 }
 .borda {
   position: absolute;
@@ -44,7 +52,7 @@
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: clamp(224px, 31cqw, 260px);
+  min-height: clamp(180px, 21cqw, 204px);
   height: 100%;
   overflow: hidden;
   border-radius: calc(var(--radius-banner, 1.25rem) - var(--espessura-borda));
@@ -62,7 +70,7 @@
   position: absolute;
   right: 0;
   top: 50%;
-  width: clamp(276px, 49cqw, 447px);
+  width: clamp(160px, 44cqw, 340px);
   aspect-ratio: 1;
   transform: translateY(-50%);
   background: url("/banners/retrospectiva-luz.webp") center / cover no-repeat;
@@ -79,15 +87,15 @@
 .vidro canvas[data-pintado] { opacity: 1; }
 .conteudo {
   position: relative;
-  padding: clamp(20px, 3.2cqw, 34px) clamp(20px, 4.4cqw, 44px);
+  padding: clamp(16px, 2.4cqw, 24px) clamp(18px, 3.6cqw, 36px);
   pointer-events: none;
 }
 .remetente { display: flex; align-items: center; gap: .52rem; color: #e1e7d4; font-size: .82rem; }
 .remetente > span { display: grid; place-items: center; width: 22px; height: 22px; }
 .titulo {
-  margin: clamp(12px, 2cqw, 20px) 0 clamp(18px, 2.4cqw, 25px);
+  margin: 8px 0 12px;
   padding-right: .12em;
-  font: 500 clamp(28px, 5.6cqw, 54px)/1.05 var(--font-sans), sans-serif;
+  font: 500 clamp(22px, 4.4cqw, 40px)/1.05 var(--font-sans), sans-serif;
   letter-spacing: -.052em;
 }
 .titulo em { display: block; font-style: normal; color: #e2f19b; }
@@ -122,21 +130,21 @@
   .capa:hover .cta svg { transform: translate(2px,-2px); }
 }
 @container (max-width: 530px) {
-  .vidro { right: -42px; width: clamp(210px, 56cqw, 292px); top: 45%; }
+  .vidro { right: -28px; width: clamp(160px, 46cqw, 232px); top: 48%; }
   .conteudo { background: linear-gradient(90deg, #101c1b70, #101c1b2a 48%, transparent 64%); }
 }
 @container (max-width: 440px) {
-  .papel { min-height: 240px; }
-  .vidro { right: -22px; top: 44%; width: clamp(180px, 58cqw, 250px); }
-  .titulo { font-size: clamp(28px, 8cqw, 34px); margin-block: 11px 16px; }
+  .papel { min-height: 176px; }
+  .vidro { right: -24px; top: 46%; width: clamp(150px, 44cqw, 194px); }
+  .titulo { font-size: clamp(22px, 6.4cqw, 26px); margin-block: 8px 12px; }
   .titulo span { display: block; }
 }
 @container (max-width: 340px) {
-  .vidro { right: -35px; }
+  .vidro { right: -32px; }
   .conteudo { padding-inline: 16px; }
 }
 @container (max-width: 310px) {
-  .vidro { right: -47px; }
+  .vidro { right: -40px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .vidro canvas, .cta svg { transition: none; }

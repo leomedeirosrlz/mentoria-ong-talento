@@ -284,7 +284,7 @@ function chamadaCtaAdulto(
 }
 
 const SHELL_CARD =
-  "squircle group/card relative flex h-full w-full overflow-hidden rounded-[var(--radius-banner)] bg-[radial-gradient(ellipse_at_84%_50%,hsl(78_36%_22%/0.95)_0%,#17231e_48%,#111918_82%)] p-5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-8 sm:py-7";
+  "squircle group/card relative flex h-full w-full overflow-hidden rounded-[var(--radius-banner)] bg-[radial-gradient(ellipse_at_84%_50%,hsl(78_36%_22%/0.95)_0%,#17231e_48%,#111918_82%)] p-4 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-7 sm:py-5";
 const LINK_COVER =
   "absolute inset-0 z-10 rounded-[var(--radius-banner)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a]";
 
@@ -314,7 +314,7 @@ export function CardCampanhaAdulto({
       <article
         data-campanha-card="adulto"
         data-campanha-fase="inelegivel"
-        className={cn(SHELL_CARD, "min-h-[224px] flex-col sm:min-h-[252px]", className)}
+        className={cn(SHELL_CARD, "min-h-[172px] flex-col sm:min-h-[196px]", className)}
       >
         <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
         <div className="relative flex min-w-0 flex-1 flex-col sm:max-w-[66%]">
@@ -328,17 +328,17 @@ export function CardCampanhaAdulto({
               Participação
             </Badge>
           </div>
-          <h3 className="mt-3 text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-white sm:text-[28px]">
+          <h3 className="mt-2 text-lg font-semibold leading-snug tracking-[-0.02em] text-balance text-white sm:mt-2.5 sm:text-2xl sm:leading-[1.15]">
             Conheça a campanha {resumo.tituloCampanha}
           </h3>
           <p
             data-destaque-corpo=""
-            className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
+            className="mt-1.5 line-clamp-2 text-xs leading-snug text-white/80 sm:mt-2 sm:text-sm sm:leading-relaxed"
           >
             {resumo.motivoInelegivel ??
               "Você acompanha esta edição pela equipe, sem kit individual."}
           </p>
-          <div className="mt-auto pt-4">
+          <div className="mt-auto pt-3">
             <PillCampanha rotulo={rotuloCta} />
           </div>
         </div>
@@ -353,7 +353,7 @@ export function CardCampanhaAdulto({
     <article
       data-campanha-card="adulto"
       data-campanha-fase={resumo.fase}
-      className={cn(SHELL_CARD, "min-h-[224px] sm:min-h-[252px]", className)}
+      className={cn(SHELL_CARD, "min-h-[172px] sm:min-h-[196px]", className)}
     >
       <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
 
@@ -368,18 +368,18 @@ export function CardCampanhaAdulto({
             </span>
           </div>
 
-          <h3 className="mt-3 text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-white sm:text-[28px]">
+          <h3 className="mt-2 text-lg font-semibold leading-snug tracking-[-0.02em] text-balance text-white sm:mt-2.5 sm:text-2xl sm:leading-[1.15]">
             {chamada}
           </h3>
 
           <p
             data-destaque-corpo=""
-            className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
+            className="mt-1.5 line-clamp-2 text-xs leading-snug text-white/80 sm:mt-2 sm:text-sm sm:leading-relaxed"
           >
             {linhaEstadoAdulto(resumo, m)}
           </p>
 
-          <div className="mt-auto pt-4">
+          <div className="mt-auto pt-3">
             <PillCampanha rotulo={rotuloCta} />
           </div>
         </div>
