@@ -89,6 +89,12 @@ function LoginFallback() {
             </div>
             <Skeleton className="h-11 w-full rounded-lg md:h-8" />
           </div>
+          <div className="my-5 flex items-center gap-3">
+            <Skeleton className="h-px flex-1" />
+            <Skeleton className="h-3 w-4" />
+            <Skeleton className="h-px flex-1" />
+          </div>
+          <Skeleton className="h-11 w-full rounded-lg" />
         </div>
         <SiteFooter className="mt-10" />
       </div>

@@ -26,8 +26,10 @@ import {
 } from "@/lib/login-pedido";
 import {
   ehErroInfraSignup,
+  GOOGLE_NAO_LIBERADO,
   INSTAVEL,
   mensagemErro,
+  mensagemErroOauthParam,
   NAO_CADASTRADO,
   pedirAcessoHref,
 } from "@/lib/login-erros";
@@ -47,7 +49,9 @@ export function LoginForm() {
   const [resetEnviando, setResetEnviando] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroOauthDispensado, setErroOauthDispensado] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const alertaErroRef = useRef<HTMLParagraphElement | null>(null);
   const router = useRouter();
   const supabase = useMemo(() => createAuthClient(), []);
@@ -447,17 +451,53 @@ export function LoginForm() {
     }
   }
 
+  const erroParam = params.get("erro");
+  const erroOauthUrl = mensagemErroOauthParam(erroParam);
+  const erroVisivel = erro ?? (erroOauthDispensado === erroParam ? null : erroOauthUrl);
+
+  async function entrarComGoogle() {
+    setGoogleLoading(true);
+    setErro(null);
+    setErroOauthDispensado(erroParam);
+    try {
+      const destino = destinoFinal();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${location.origin}/auth/confirm?next=${encodeURIComponent(destino)}&origem=oauth`,
+        },
+      });
+      if (error) {
+        setErro("Não foi possível iniciar o acesso com o Google. Tente de novo.");
+        setGoogleLoading(false);
+      }
+    } catch {
+      setErro("Sem conexão. Tente de novo.");
+      setGoogleLoading(false);
+    }
+  }
+
+  // se a pessoa voltar pelo histórico (bfcache) após abrir o OAuth, destrava o botão
+  useEffect(() => {
+    const aoMostrar = (e: PageTransitionEvent) => {
+      if (e.persisted) setGoogleLoading(false);
+    };
+    window.addEventListener("pageshow", aoMostrar);
+    return () => window.removeEventListener("pageshow", aoMostrar);
+  }, []);
+
   const mmss = `${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, "0")}`;
   // link expirado/usado chega como ?erro=link-invalido (de /auth/confirm ou
-  // do normalizador de #error=) — merece tela própria, não o form com um aviso
-  const erroLink = params.get("erro") != null;
+  // do normalizador de #error=) — merece tela própria, não o form com um aviso.
+  // Erros ?erro=google* permanecem no formulário para permitir nova tentativa.
+  const erroLink = erroParam != null && !erroParam.startsWith("google");
   const painel = erroLink ? "erro-link" : enviado ? "enviado" : "form";
 
   // erro de autenticação é a saída do submit: sem foco explícito o botão
   // desabilitado devolve document.activeElement pro body e a pessoa perde o fio
   useEffect(() => {
-    if (erro) alertaErroRef.current?.focus();
-  }, [erro, painel]);
+    if (erroVisivel) alertaErroRef.current?.focus();
+  }, [erroVisivel, painel]);
 
   return (
     // flex + m-auto (não place-items-center): com o teclado virtual
@@ -649,6 +689,7 @@ export function LoginForm() {
                         onChange={() => {
                           setModo(id);
                           setErro(null);
+                          setErroOauthDispensado(erroParam);
                         }}
                         className="sr-only"
                       />
@@ -716,17 +757,17 @@ export function LoginForm() {
                   )}
                 </AnimatePresence>
 
-                {erro && (
+                {erroVisivel && (
                   <p
                     ref={alertaErroRef}
                     role="alert"
                     tabIndex={-1}
                     className="text-sm text-destructive outline-none"
                   >
-                    {erro}{" "}
+                    {erroVisivel}{" "}
                     {/* allowlist miss gets a real way out: the mailto carries
                         the typed email in the body so it is not retyped (REALIZA-35) */}
-                    {erro === NAO_CADASTRADO && (
+                    {(erroVisivel === NAO_CADASTRADO || erroVisivel === GOOGLE_NAO_LIBERADO) && (
                       <a
                         href={pedirAcessoHref(email)}
                         className="inline-flex min-h-8 items-center font-medium text-foreground underline underline-offset-2"
@@ -737,7 +778,7 @@ export function LoginForm() {
                   </p>
                 )}
 
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button type="submit" className="min-h-11 w-full" disabled={loading || googleLoading}>
                   {loading
                     ? modo === "link" ? "Enviando…" : "Entrando…"
                     : modo === "link" ? "Receber link de acesso" : "Entrar"}
@@ -783,12 +824,56 @@ export function LoginForm() {
                     </div>
                   ))}
               </form>
+
+              <div className="relative my-5 flex items-center" aria-hidden="true">
+                <span className="w-full border-t border-border" />
+                <span className="bg-card px-3 text-xs text-muted-foreground">ou</span>
+                <span className="w-full border-t border-border" />
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full gap-2.5"
+                disabled={loading || googleLoading}
+                onClick={() => void entrarComGoogle()}
+              >
+                {googleLoading ? (
+                  <CircleNotch size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <GoogleIcon />
+                )}
+                {googleLoading ? "Conectando com o Google…" : "Entrar com Google"}
+              </Button>
             </div>
           )}
         </FadeTroca>
         <SiteFooter className="mt-10" />
       </div>
     </div>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.08.72-2.46 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.26A7.2 7.2 0 0 1 4.9 12c0-.78.14-1.54.38-2.26V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.12Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.78c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78Z"
+      />
+    </svg>
   );
 }
 

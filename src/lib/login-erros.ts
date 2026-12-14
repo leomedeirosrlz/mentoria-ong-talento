@@ -11,6 +11,54 @@ const NAO_CADASTRADO =
 const INSTAVEL =
   "O acesso está instável agora. Tente de novo em alguns minutos. Se persistir, fale com a coordenação.";
 
+const GOOGLE_CANCELADO =
+  "Entrada com Google cancelada. Tente de novo ou use seu e-mail.";
+
+const GOOGLE_NAO_LIBERADO =
+  "Não foi possível entrar com esta conta Google. Confira se este e-mail está cadastrado no programa ou fale com a coordenação.";
+
+const GOOGLE_FALHA =
+  "Não foi possível entrar com o Google. Tente de novo ou use seu e-mail.";
+
+export type ErroOauthParam =
+  | "google-cancelado"
+  | "google-nao-cadastrado"
+  | "google-nao-liberado"
+  | "google";
+
+/** Traduz parâmetros de erro devolvidos pelo Supabase/Google no redirect OAuth
+ *  para um código curto de `?erro=` no `/login`. */
+export function erroOauthDeQuery(
+  error?: string | null,
+  errorDescription?: string | null,
+  errorCode?: string | null
+): ErroOauthParam {
+  const err = (error ?? "").toLowerCase();
+  const texto = `${err} ${(errorCode ?? "").toLowerCase()} ${(errorDescription ?? "").toLowerCase()}`;
+  if (err === "access_denied") return "google-cancelado";
+  if (
+    texto.includes("cadastrados do programa") ||
+    texto.includes("signup_disabled") ||
+    texto.includes("signups not allowed") ||
+    texto.includes("otp_disabled")
+  ) {
+    return "google-nao-cadastrado";
+  }
+  if (texto.includes("database error saving new user")) {
+    return "google-nao-liberado";
+  }
+  return "google";
+}
+
+/** Traduz `?erro=google*` na URL de `/login` para mensagem legível em pt-BR. */
+export function mensagemErroOauthParam(erroParam: string | null): string | null {
+  if (erroParam === "google-cancelado") return GOOGLE_CANCELADO;
+  if (erroParam === "google-nao-cadastrado") return NAO_CADASTRADO;
+  if (erroParam === "google-nao-liberado") return GOOGLE_NAO_LIBERADO;
+  if (erroParam === "google") return GOOGLE_FALHA;
+  return null;
+}
+
 /** "Pedir acesso" path when the email is not on the allowlist: the real
  *  channel today is the coordination mailbox (same one SiteFooter shows).
  *  With the typed address the body ships pre-filled; without it (blocked
@@ -78,4 +126,10 @@ export function mensagemErro(
     : "Não foi possível entrar. Tente de novo em alguns minutos.";
 }
 
-export { NAO_CADASTRADO, INSTAVEL };
+export {
+  NAO_CADASTRADO,
+  INSTAVEL,
+  GOOGLE_CANCELADO,
+  GOOGLE_NAO_LIBERADO,
+  GOOGLE_FALHA,
+};
