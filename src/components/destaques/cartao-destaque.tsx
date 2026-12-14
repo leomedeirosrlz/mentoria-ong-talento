@@ -85,7 +85,7 @@ export function CartaoDestaque({
       <article
         data-destaque-card={item.id}
         data-destaque-modo="faixa"
-        className="group/card relative flex min-h-[84px] w-full items-center gap-3 overflow-hidden rounded-2xl bg-[#161a18] px-5 py-3 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:min-h-[92px] sm:px-6"
+        className="squircle group/card relative flex min-h-[84px] w-full items-center gap-3 overflow-hidden rounded-[var(--radius-banner)] bg-[#161a18] px-5 py-3 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:min-h-[92px] sm:px-6"
       >
         <div
           aria-hidden
@@ -119,13 +119,13 @@ export function CartaoDestaque({
               variant="ghost"
               onClick={() => onAcaoCard?.(acaoId, item)}
               aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-              className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-[var(--radius-banner)] md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             />
           ) : (
             <Link
               href={item.acaoPrincipal.href}
               aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-              className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="absolute inset-0 z-10 rounded-[var(--radius-banner)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             />
           ))}
 
@@ -213,7 +213,7 @@ export function CartaoDestaque({
       data-destaque-modo={modo}
       data-destaque-ativo={ativo ? "true" : "false"}
       className={cn(
-        "group/card relative flex h-full w-full overflow-hidden rounded-2xl bg-[#161a18] text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150",
+        "squircle group/card relative flex h-full w-full overflow-hidden rounded-[var(--radius-banner)] bg-[#161a18] text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150",
         modo === "carrossel"
           ? "min-h-[224px] sm:min-h-[252px]"
           : "min-h-[196px] sm:min-h-[224px]",
@@ -252,13 +252,13 @@ export function CartaoDestaque({
             variant="ghost"
             onClick={() => onAcaoCard?.(acaoId, item)}
             aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-            className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="absolute inset-0 z-10 h-full min-h-11 w-full cursor-pointer rounded-[var(--radius-banner)] md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           />
         ) : (
           <Link
             href={item.acaoPrincipal.href}
             aria-label={`${item.titulo}: ${item.acaoPrincipal.rotulo}`}
-            className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            className="absolute inset-0 z-10 rounded-[var(--radius-banner)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           />
         ))}
 
@@ -361,7 +361,7 @@ export function CartaoDestaque({
           variant="ghost"
           onClick={onFocarCard}
           aria-label={`Ver destaque: ${item.titulo}`}
-          className="absolute inset-0 z-20 h-full w-full rounded-2xl md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="absolute inset-0 z-20 h-full w-full rounded-[var(--radius-banner)] md:h-full bg-transparent p-0 hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
       )}
     </article>

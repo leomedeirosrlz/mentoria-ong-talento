@@ -99,7 +99,7 @@ function IndicadorProgressoMarco({
     return (
       <div
         aria-hidden
-        className="mt-1 flex max-w-[107px] items-center gap-1 sm:max-w-[120px]"
+        className="mt-1 flex w-[min(100%,calc(var(--marco-thumb-h)*4/3))] items-center gap-1"
       >
         {Array.from({ length: progresso.total }, (_, idx) => (
           <span
@@ -118,11 +118,11 @@ function IndicadorProgressoMarco({
   return (
     <div
       aria-hidden
-      className="relative mt-1 h-1 max-w-[107px] overflow-hidden rounded-full bg-muted sm:max-w-[120px]"
+      className="relative mt-1 h-1 w-[min(100%,calc(var(--marco-thumb-h)*4/3))] overflow-hidden rounded-full bg-muted"
     >
       <span
         className={cn(
-          "absolute inset-0 origin-left rounded-full transition-transform duration-300",
+          "trilha-conector-fill absolute inset-0 origin-left rounded-full",
           corAtiva
         )}
         style={{ transform: `scaleX(${fracao})` }}
@@ -182,14 +182,15 @@ export function TrilhaMarcosCampanha({
       : COR_FILL_CONECTOR[conectorTom];
   const interativo = typeof onSelecionar === "function";
 
-  const renderMarco = (marco: MarcoCampanhaItem) => {
+  const renderMarco = (marco: MarcoCampanhaItem, coluna: 1 | 3) => {
     const bloqueado = marco.estado === "bloqueado";
     const selecionado = interativo && marco.id === selecionadoId;
+    const colCls = coluna === 1 ? "col-start-1" : "col-start-3";
     const conteudo = (
       <>
         <div
           className={cn(
-            "relative aspect-[4/3] h-20 max-h-20 max-w-full shrink-0 self-start overflow-hidden rounded-xl bg-muted/40 sm:h-[88px] sm:max-h-24",
+            "trilha-marco-thumb relative aspect-[4/3] max-w-full shrink-0 self-start overflow-hidden bg-muted/40",
             selecionado && corAnelSelecao(tom)
           )}
         >
@@ -235,7 +236,8 @@ export function TrilhaMarcosCampanha({
           aria-pressed={selecionado}
           onClick={() => onSelecionar(marco.id)}
           className={cn(
-            "flex h-full w-full min-w-0 cursor-pointer flex-col items-stretch justify-start gap-2 rounded-xl border p-2 text-left transition-[border-color,background-color] duration-150 ease-snappy outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-3",
+            "trilha-marco-tile row-span-2 grid h-full w-full min-w-0 cursor-pointer grid-rows-subgrid items-start border text-left transition-[border-color,background-color] duration-150 ease-g2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            colCls,
             selecionado
               ? corCardSelecionado(tom)
               : "border-border/70 bg-card hover:border-foreground/25 hover:bg-muted/30"
@@ -251,7 +253,7 @@ export function TrilhaMarcosCampanha({
         key={marco.id}
         data-marco-id={marco.id}
         data-marco-estado={marco.estado}
-        className="flex min-w-0 flex-col gap-1.5"
+        className={cn("row-span-2 grid min-w-0 grid-rows-subgrid items-start", colCls)}
       >
         {conteudo}
       </div>
@@ -264,30 +266,34 @@ export function TrilhaMarcosCampanha({
       role={interativo ? "group" : undefined}
       aria-label={interativo ? "Escolher kit para visualizar" : undefined}
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-stretch gap-1.5 sm:grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)] sm:gap-3",
+        "trilha-marcos grid grid-cols-[minmax(0,1fr)_clamp(1rem,6cqi,3rem)_minmax(0,1fr)] grid-rows-[auto_1fr] items-stretch gap-x-1.5 gap-y-2 sm:gap-x-3",
         className
       )}
     >
-      {renderMarco(marcos[0])}
+      {renderMarco(marcos[0], 1)}
 
       <div
         aria-hidden
-        data-trilha-conector=""
         className={cn(
-          "relative h-0.5 w-full self-start overflow-hidden rounded-full bg-border",
-          interativo ? "mt-12 sm:mt-14" : "mt-10 sm:mt-11"
+          "col-start-2 row-start-1 flex items-center",
+          interativo && "pt-[calc(var(--marco-pad)+1px)]"
         )}
       >
-        <span
-          className={cn(
-            "absolute inset-0 origin-left rounded-full transition-transform duration-150 ease-snappy",
-            corConector
-          )}
-          style={{ transform: `scaleX(${fracao})` }}
-        />
+        <div
+          data-trilha-conector=""
+          className="relative h-0.5 w-full overflow-hidden rounded-full bg-border"
+        >
+          <span
+            className={cn(
+              "trilha-conector-fill absolute inset-0 origin-left rounded-full",
+              corConector
+            )}
+            style={{ transform: `scaleX(${fracao})` }}
+          />
+        </div>
       </div>
 
-      {renderMarco(marcos[1])}
+      {renderMarco(marcos[1], 3)}
     </div>
   );
 }
@@ -319,7 +325,7 @@ export function TrilhaMarcosMiniCampanha({
   return (
     <div
       data-trilha-marcos={tom}
-      className={cn("grid grid-cols-2 gap-3 sm:gap-4", className)}
+      className={cn("trilha-marcos-mini grid grid-cols-2 gap-3 sm:gap-4", className)}
     >
       {marcos.map((marco, idx) => {
         const bloqueado = marco.estado === "bloqueado";
@@ -328,10 +334,10 @@ export function TrilhaMarcosMiniCampanha({
             key={marco.id}
             data-marco-id={marco.id}
             data-marco-estado={marco.estado}
-            className="flex min-w-0 flex-col gap-1"
+            className="flex min-w-0 flex-col gap-1.5"
           >
             <div className="flex items-center gap-2">
-              <div className="relative aspect-[4/3] h-12 max-h-12 shrink-0 overflow-hidden rounded-lg bg-white/10 sm:h-14 sm:max-h-14">
+              <div className="trilha-marco-thumb-mini relative aspect-[4/3] shrink-0 overflow-hidden bg-white/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={marco.imagemSrc}
@@ -353,7 +359,7 @@ export function TrilhaMarcosMiniCampanha({
                 >
                   <span
                     className={cn(
-                      "absolute inset-0 origin-left rounded-full transition-transform duration-300",
+                      "trilha-conector-fill absolute inset-0 origin-left rounded-full",
                       corConector
                     )}
                     style={{ transform: `scaleX(${fracao})` }}

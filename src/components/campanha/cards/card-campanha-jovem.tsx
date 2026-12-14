@@ -319,7 +319,7 @@ function chamadaCtaJovem(
     (m.kitPadraoConcluidoTrilha || m.kitCompletoConcluidoTrilha) &&
     autorizacaoPendente
   ) {
-    return "Finalize a liberação do seu kit";
+    return "Falta a assinatura pra liberar seu kit";
   }
   if (m.kitPadraoConcluidoTrilha) {
     return "Falta pouco pro kit completo";
@@ -328,9 +328,9 @@ function chamadaCtaJovem(
 }
 
 const SHELL_CARD =
-  "group/card relative flex h-full w-full overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_84%_50%,hsl(44_46%_23%/0.92)_0%,#1e1d17_48%,#131513_82%)] p-5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-8 sm:py-7";
+  "squircle group/card relative flex h-full w-full overflow-hidden rounded-[var(--radius-banner)] bg-[radial-gradient(ellipse_at_84%_50%,hsl(44_46%_23%/0.92)_0%,#1e1d17_48%,#131513_82%)] p-5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-8 sm:py-7";
 const LINK_COVER =
-  "absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a]";
+  "absolute inset-0 z-10 rounded-[var(--radius-banner)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a]";
 
 /** Banner da campanha na home do jovem (T029).
  *  Segue a gramática unificada de banners da home: contexto no topo, chamada
@@ -374,7 +374,7 @@ export function CardCampanhaJovem({
             className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
           >
             {resumo.motivoInelegivel ??
-              "Esta edição não está disponível para sua conta."}
+              "Esta edição não está aberta pro seu perfil."}
           </p>
           <div className="mt-auto pt-4">
             <PillCampanha rotulo={rotuloCta} />
@@ -422,7 +422,7 @@ export function CardCampanhaJovem({
           </div>
         </div>
 
-        <div className="hidden rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10 sm:block">
+        <div className="hidden sm:block sm:border-l sm:border-white/10 sm:pl-6">
           <TrilhaMarcosMiniCampanha
             marcos={m.marcos}
             tom="destaque"

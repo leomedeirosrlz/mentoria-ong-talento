@@ -786,7 +786,7 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
 
     expect(m.alvo.textContent).toContain("Banner da campanha");
     expect(
-      m.alvo.querySelector('button[aria-label*="Informe seus horários"]')
+      m.alvo.querySelector('button[aria-label*="Marque seus horários livres"]')
     ).toBeNull();
     expect(document.body.querySelector(MODAL_ROOT_SEL)).toBeNull();
     expect(document.body.querySelector(MODAL_SEL)).toBeNull();

@@ -5,7 +5,7 @@
   width: 100%;
   container-type: inline-size;
   color: #f8f7e9;
-  border-radius: 1rem;
+  border-radius: var(--radius-banner, 1.25rem);
   background: #302935;
   padding: var(--espessura-borda);
 }
@@ -47,7 +47,7 @@
   min-height: clamp(224px, 31cqw, 260px);
   height: 100%;
   overflow: hidden;
-  border-radius: calc(1rem - var(--espessura-borda));
+  border-radius: calc(var(--radius-banner, 1.25rem) - var(--espessura-borda));
   background: radial-gradient(ellipse at 78% 52%, #294336 0%, #122521 43%, #101b1b 77%);
 }
 .papel::before {
@@ -141,4 +141,10 @@
 @media (prefers-reduced-motion: reduce) {
   .vidro canvas, .cta svg { transition: none; }
   .capa .cta svg { transform: none; }
+}
+@supports (corner-shape: squircle) {
+  .capa,
+  .papel {
+    corner-shape: squircle;
+  }
 }

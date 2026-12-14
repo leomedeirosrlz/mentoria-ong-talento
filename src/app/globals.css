@@ -185,6 +185,12 @@
   --chart-4: hsl(304 36% 35%);
   --chart-5: hsl(180 45% 34%);
   --radius: 0.75rem;
+  /* harmonia de raios dos banners da home e da trilha de marcos (BACKLOG dez/2026):
+     --radius-banner unifica CartaoDestaque, BannerRetrospectiva e CardCampanha*;
+     --marco-radius e --marco-pad alimentam o cálculo concêntrico dos thumbs */
+  --radius-banner: 1.25rem;
+  --marco-radius: var(--radius-banner);
+  --marco-pad: clamp(0.5rem, 2.5cqi, 0.75rem);
   --sidebar: hsl(75 8% 96.5%);
   --sidebar-foreground: hsl(0 0% 20%);
   --sidebar-primary: hsl(78 54% 52%);
@@ -353,6 +359,8 @@
 @theme {
   /* easing padrão das micro-interações — entrada rápida, sem overshoot */
   --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  /* easing G2-contínuo — desaceleração orgânica para conectores de progresso e entradas */
+  --ease-g2: cubic-bezier(0.22, 1, 0.36, 1);
   /* shimmer do Skeleton — loading é estado transitório: único loop infinito permitido */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
   /* ping único de atenção do semáforo em risco — dispara uma vez no mount, nunca em loop */
@@ -501,7 +509,7 @@
   }
 }
 .animate-rise {
-  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise 0.5s var(--ease-g2) both;
 }
 
 /* hatch de "tempo bloqueado" (recesso) nas células da agenda — padrão semântico
@@ -978,5 +986,55 @@
       animation-timeline: view(inline);
       animation-range: cover 0% cover 100%;
     }
+  }
+}
+
+/* === Trilha de marcos e harmonia de raios (BACKLOG UI campanha dez/2026) ===
+   Container query em inline-size para padding e altura proporcionais ao thumb,
+   cálculo concêntrico (externo - padding), easing G2-contínuo no conector e
+   corner-shape: squircle progressivo onde suportado. */
+.trilha-marcos {
+  container-type: inline-size;
+  --marco-thumb-h: clamp(4.5rem, 20cqi, 5.5rem);
+  --marco-pad: clamp(0.5rem, 2.5cqi, 0.75rem);
+}
+
+.trilha-marcos-mini {
+  container-type: inline-size;
+  --marco-thumb-mini-h: clamp(3rem, 13cqi, 3.5rem);
+  --marco-pad: clamp(0.5rem, 2.5cqi, 0.75rem);
+}
+
+.trilha-marco-tile {
+  border-radius: var(--marco-radius);
+  padding: var(--marco-pad);
+}
+
+.trilha-marco-thumb {
+  height: var(--marco-thumb-h);
+  border-radius: calc(var(--marco-radius) - var(--marco-pad));
+}
+
+.trilha-marco-thumb-mini {
+  height: var(--marco-thumb-mini-h);
+  border-radius: calc(var(--marco-radius) - var(--marco-pad));
+}
+
+.trilha-conector-fill {
+  transition: transform 320ms var(--ease-g2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trilha-conector-fill {
+    transition: none;
+  }
+}
+
+@supports (corner-shape: squircle) {
+  .squircle,
+  .trilha-marco-tile,
+  .trilha-marco-thumb,
+  .trilha-marco-thumb-mini {
+    corner-shape: squircle;
   }
 }

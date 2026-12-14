@@ -416,7 +416,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     await expect(fazer.locator('a[href^="/assinar/"]')).toHaveCount(0);
     // Sem LembreteDisponibilidade solto duplicado (Bia tem disponibilidade preenchida)
     await expect(
-      page.getByRole("link", { name: /Informe seus horários/ })
+      page.getByRole("link", { name: /Marque seus horários livres/ })
     ).toHaveCount(0);
     // Seções integrais permanecem na página como destino mestre-detalhe
     await expect(
