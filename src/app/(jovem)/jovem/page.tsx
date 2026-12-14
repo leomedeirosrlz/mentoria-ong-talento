@@ -591,13 +591,12 @@ export default async function JovemHome({
     chamadosVivos[0] ??
     null;
 
-  // o lápis "trocar link" do próximo encontro — mesmo recorte da agenda:
-  // agendado de dupla ativa e DPP (a RPC do jovem não escreve na trilha esp)
+  // "trocar link" do próximo encontro: agendado ou remarcado de dupla ativa
+  // (inclusive trilha especialista, conforme liberação aprovada)
   const linkEditavelProximo =
     proximo != null &&
-    proximo.status === "agendado" &&
-    duplas.find((d) => d.id === proximo.dupla_id)?.status === "ativa" &&
-    (trilhaPorDupla.get(proximo.dupla_id) ?? "dpp") !== "especialista";
+    (proximo.status === "agendado" || proximo.status === "remarcado") &&
+    duplas.find((d) => d.id === proximo.dupla_id)?.status === "ativa";
 
   // documentos: pendente com token vencido conta como expirado na UI (a
   // expiração é lazy no banco — quem abre o link carimba, a lista já avisa)
@@ -992,7 +991,39 @@ export default async function JovemHome({
         retro={{ duplaId: duplaDppId, numeros: numerosRetro }}
         primeiroNome={primeiroNome}
         mediaPorDupla={mediaPorDupla}
+        ocultarCombinados={duplaEmCurso || encaminhamentos.length > 0}
       />
+
+      {/* Combinados — sempre visíveis/abertos com 1 clique logo abaixo de
+          ProximoEncontro / JovemParaFazer (limitados a 4 abertos por padrão) */}
+      {(duplaEmCurso || encaminhamentos.length > 0) && (
+        <section aria-labelledby="combinados-titulo" className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2
+              id="combinados-titulo"
+              className="flex scroll-mt-20 items-center gap-2 font-semibold"
+            >
+              <ListChecks size={18} className="text-muted-foreground" aria-hidden />
+              Meus combinados
+            </h2>
+            {resumoCombinados && (
+              <span className="text-xs font-medium text-muted-foreground">
+                {resumoCombinados}
+              </span>
+            )}
+          </div>
+          <Card mobileFlat="section">
+            <CardContent className="px-4 py-0 sm:px-5">
+              <JovemCombinados
+                itens={encaminhamentos}
+                hoje={hoje}
+                duplaId={duplaEmCurso ? (duplaAtual?.id ?? null) : null}
+                limiteAbertos={4}
+              />
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       {/* canal de segurança sempre à mão, sem competir com o encontro: a
           linha é ciente do pedido em curso e leva pra conversa em #apoio */}
@@ -1157,26 +1188,6 @@ export default async function JovemHome({
         )}
         trilha={trilhaResumo}
       />
-
-      {/* Combinados — a lista que o jovem controla, agora recolhida: a
-          pendência que pede gesto já está no Para fazer; o contador fica
-          no header e a âncora #combinados-titulo abre a seção sozinha */}
-      <JovemSecaoRecolhivel
-        ancora="combinados-titulo"
-        titulo="Meus combinados"
-        icone={<ListChecks size={18} className="text-muted-foreground" aria-hidden />}
-        resumo={resumoCombinados}
-      >
-        <Card mobileFlat="section">
-          <CardContent className="px-4 py-0 sm:px-5">
-            <JovemCombinados
-              itens={encaminhamentos}
-              hoje={hoje}
-              duplaId={duplaEmCurso ? (duplaAtual?.id ?? null) : null}
-            />
-          </CardContent>
-        </Card>
-      </JovemSecaoRecolhivel>
 
       {/* Suas avaliações (0071) — as pendentes e as duas últimas respondidas;
           o resto recolhe em "Ver todas as avaliações" dentro do componente.

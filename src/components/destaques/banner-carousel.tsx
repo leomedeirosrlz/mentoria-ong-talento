@@ -30,7 +30,6 @@ import type {
   SuperficieDestaques,
 } from "@/lib/destaques";
 import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
-import { useFadeX } from "@/lib/use-fade-x";
 import { cn } from "@/lib/utils";
 
 const BannerRetrospectiva = dynamic(() =>
@@ -138,7 +137,6 @@ export function CarrosselDeSlides<T extends { id: string }>({
   slides,
   tituloDoItem,
   renderSlide,
-  superficie = "equipe",
   cartazes = false,
   indiceInicial = 0,
   onAtivo,
@@ -157,8 +155,6 @@ export function CarrosselDeSlides<T extends { id: string }>({
   const ulRef = useRef<HTMLUListElement | null>(null);
   const slideRefs = useRef<(HTMLLIElement | null)[]>([]);
   const prefersReducedMotion = useReducedMotion();
-
-  const { ref: fadeRef, maskStyle } = useFadeX<HTMLDivElement>();
 
   const escolhido = useRef(indiceInicial);
   const [activeIndex, setActiveIndex] = useState(indiceInicial);
@@ -213,14 +209,6 @@ export function CarrosselDeSlides<T extends { id: string }>({
   });
 
   const { scrollXProgress } = useScroll({ container: scrollRef });
-
-  const setScrollNode = useCallback(
-    (node: HTMLDivElement | null) => {
-      scrollRef.current = node;
-      fadeRef(node);
-    },
-    [fadeRef]
-  );
 
   const anunciarManual = useCallback(
     (idx: number) => {
@@ -470,9 +458,7 @@ export function CarrosselDeSlides<T extends { id: string }>({
 
   const mostrarContador = !cartazes && slides.length >= 4;
   const slideLargura =
-    superficie === "jovem"
-      ? "w-[calc(100%-28px)] @xl:w-[calc(100%-44px)] @3xl:w-[calc(100%-56px)]"
-      : "w-[calc(100%-28px)] @xl:w-[calc(100%-44px)] @3xl:w-[min(calc(100%-64px),840px)]";
+    "w-[calc(100%-52px)] @xl:w-[calc(100%-64px)] @3xl:w-[min(calc(100%-88px),800px)]";
 
   return (
     <section
@@ -490,14 +476,13 @@ export function CarrosselDeSlides<T extends { id: string }>({
       <div
         id={scrollportId}
         data-trilho-destaques=""
-        ref={setScrollNode}
+        ref={scrollRef}
         tabIndex={0}
         aria-label={
           cartazes
             ? "Cartazes. Use as setas esquerda e direita para escolher."
             : "Lista de destaques. Use as setas esquerda e direita para navegar."
         }
-        style={!cartazes && slides.length >= 4 ? maskStyle : undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={encerrarDrag}
@@ -506,7 +491,7 @@ export function CarrosselDeSlides<T extends { id: string }>({
         onKeyDown={cartazes ? undefined : onKeyDown}
         onScroll={marcarInteracao}
         className={cn(
-          "overflow-x-auto overscroll-x-contain scroll-px-6 px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [touch-action:pan-x_pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          "overflow-x-auto overscroll-x-contain scroll-px-6 pl-0.5 py-1 max-sm:-mr-4 max-sm:pr-4 sm:pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [touch-action:pan-x_pan-y_pinch-zoom] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
           isDragging
             ? "cursor-grabbing select-none snap-none scroll-auto"
             : "cursor-grab snap-x snap-mandatory scroll-smooth"
@@ -514,7 +499,8 @@ export function CarrosselDeSlides<T extends { id: string }>({
       >
         <ul
           ref={ulRef}
-          className="flex items-stretch gap-3 @xl:gap-3.5 @3xl:gap-4"
+          data-rubber-x=""
+          className="flex items-stretch gap-2.5 @xl:gap-3.5 @3xl:gap-4"
         >
           {slides.map((item, i) => (
             <li

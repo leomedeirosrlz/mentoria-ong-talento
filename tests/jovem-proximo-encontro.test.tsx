@@ -81,4 +81,66 @@ describe("ProximoEncontro — link externo da chamada", () => {
     expect(link.querySelectorAll("svg")).toHaveLength(2);
     desmontar();
   });
+
+  it("quando linkEditavel=true (inclusive remarcado), exibe botão secundário com PencilSimple", () => {
+    const foraDaJanela = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const { alvo, desmontar } = montar(
+      <ProximoEncontro
+        proximo={{ ...encontro(foraDaJanela), status: "remarcado" }}
+        rotulo="Sessão 3 com Sofia"
+        sessao
+        hoje="2026-12-06"
+        agendar={null}
+        linkEditavel
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    const btn = [...alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Trocar link da chamada")
+    );
+    expect(btn).toBeDefined();
+    expect(btn?.className).toContain("border-border");
+    expect(btn?.className).toContain("min-h-11");
+    expect(btn?.querySelector("svg")).not.toBeNull();
+    desmontar();
+
+    const semLink = montar(
+      <ProximoEncontro
+        proximo={{ ...encontro(foraDaJanela), link: null }}
+        rotulo="6º encontro com Ricardo"
+        hoje="2026-12-06"
+        agendar={null}
+        linkEditavel
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    const btnAdd = [...semLink.alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Adicionar link da chamada")
+    );
+    expect(btnAdd).toBeDefined();
+    expect(btnAdd?.querySelector("svg")).not.toBeNull();
+    semLink.desmontar();
+  });
+
+  it("jornada concluída não renderiza ícone Sparkle decorativo", () => {
+    const { alvo, desmontar } = montar(
+      <ProximoEncontro
+        proximo={null}
+        rotulo={null}
+        hoje="2026-12-06"
+        agendar={null}
+        linkEditavel={false}
+        emCurso={false}
+        concluida
+        primeiroNome="Bia"
+      />
+    );
+    expect(alvo.textContent).toContain("Jornada concluída");
+    expect(alvo.querySelector("svg")).toBeNull();
+    desmontar();
+  });
 });

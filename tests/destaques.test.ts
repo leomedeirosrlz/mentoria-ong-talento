@@ -1091,9 +1091,36 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
       })
     );
     desmontarAtual = mInfo.desmontar;
-    expect(
-      mInfo.alvo.querySelector('[data-destaque-modo="faixa"]')
-    ).not.toBeNull();
+    expect(mInfo.alvo.querySelector('[data-destaque-modo="faixa"]')).not.toBeNull();
     expect(mInfo.alvo.innerHTML).toContain("bg-[hsl(195_65%_62%)]");
+    mInfo.desmontar();
+    desmontarAtual = null;
+
+    // Banners achatados (Rodada 2): carrossel 172/196px, cheio 156/180px
+    const mCar = montar(
+      createElement(CartaoDestaque, {
+        item: cardCadastro,
+        modo: "carrossel",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mCar.desmontar;
+    expect(
+      mCar.alvo.querySelector('[data-destaque-modo="carrossel"]')?.className
+    ).toContain("min-h-[172px]");
+    mCar.desmontar();
+    desmontarAtual = null;
+
+    const mCheio = montar(
+      createElement(CartaoDestaque, {
+        item: cardCadastro,
+        modo: "cheio",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mCheio.desmontar;
+    expect(
+      mCheio.alvo.querySelector('[data-destaque-modo="cheio"]')?.className
+    ).toContain("min-h-[156px]");
   });
 });

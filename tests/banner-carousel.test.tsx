@@ -139,6 +139,14 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
 
     const scrollport = m.alvo.querySelector('[tabindex="0"]') as HTMLElement;
     expect(scrollport).not.toBeNull();
+    // Rodada 2: bleed mobile sem mask fade-out e data-rubber-x no wrapper interno
+    expect(scrollport.className).toContain("max-sm:-mr-4");
+    expect(scrollport.className).toContain("max-sm:pr-4");
+    expect(scrollport.style.maskImage).toBe("");
+    const ul = scrollport.querySelector("ul[data-rubber-x]");
+    expect(ul).not.toBeNull();
+    expect(ul?.className).toContain("gap-2.5");
+    expect(ul?.querySelector("li")?.className).toContain("w-[calc(100%-52px)]");
 
     act(() => {
       scrollport.dispatchEvent(
