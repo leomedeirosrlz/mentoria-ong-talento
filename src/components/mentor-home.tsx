@@ -557,23 +557,24 @@ export async function MentorHome({
               />
               <MarcoNotifier duplaId={dupla.id} feitos={jornada.feitos} total={jornada.total} />
 
-              {/* "Sua semana" (520): próximo encontro, combinado e o que
-                  fazer agora na MESMA seção — o PlanoBanner separado virou
-                  o bloco do plano aqui dentro. O destaque da marca
-                  (amarelo) segue sendo o próximo passo, não alerta */}
+              {/* "Sua semana" (520): próximo encontro no card amarelo e faixa do
+                  plano separada logo abaixo — mesma hierarquia da Home do Jovem */}
               <section
                 aria-labelledby={`semana-${dupla.id}`}
-                className={cn(
-                  "rounded-lg p-4",
-                  ativa
-                    ? "bg-[var(--destaque-suave)] border border-[var(--destaque-borda)]"
-                    : "bg-muted/50"
-                )}
+                className="space-y-4"
               >
-                <h3 id={`semana-${dupla.id}`} className="text-sm font-semibold">
-                  Sua semana
-                </h3>
-                <div className="mt-2">
+                <div
+                  className={cn(
+                    "rounded-lg p-4",
+                    ativa
+                      ? "bg-[var(--destaque-suave)] border border-[var(--destaque-borda)]"
+                      : "bg-muted/50"
+                  )}
+                >
+                  <h3 id={`semana-${dupla.id}`} className="text-sm font-semibold">
+                    Sua semana
+                  </h3>
+                  <div className="mt-2">
                   {!ativa ? (
                     <p className="font-medium text-muted-foreground">
                       {dupla.status === "pausada"
@@ -775,6 +776,7 @@ export async function MentorHome({
                     </p>
                   )}
                 </div>
+                </div>
                 {semanaPlano && planoVivo && (
                   <SuaSemanaPlano
                     semana={semanaPlano}
@@ -797,6 +799,7 @@ export async function MentorHome({
                     }
                     materiais={materiaisDoPasso}
                     acaoSecundaria={temCtaPrimarioSemana}
+                    superficie="faixa"
                   />
                 )}
               </section>

@@ -43,7 +43,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AcoesMenu } from "@/components/acoes-menu";
+import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
 import {
   SeletorDiaHora,
   ddmm,
@@ -93,6 +93,7 @@ export function PlanoAcordosCard({
   reservaHero,
   combinadoHref,
   whatsappHref,
+  agruparSecundarias = false,
 }: {
   plano: PlanoCombinado;
   /** id da dupla pra revalidar a ficha — o jovem não tem, e não
@@ -126,6 +127,9 @@ export function PlanoAcordosCard({
   combinadoHref?: string;
   /** deep link wa.me com template dinâmico (518) — sem provider */
   whatsappHref?: string | null;
+  /** Na Agenda do Jovem, agrupa ações secundárias (Ler o plano, Avisar por
+   *  WhatsApp, Não serve pra mim) no ⋯ mantendo Confirmar data em 1 clique. */
+  agruparSecundarias?: boolean;
 }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
@@ -490,41 +494,91 @@ export function PlanoAcordosCard({
     ? (sugs.get(passoSeletor.numero) ?? null)
     : null;
 
+  const itensSecundarios: AcaoMenuItem[] = [];
+  if (agruparSecundarias) {
+    if (combinadoHref) {
+      itensSecundarios.push({
+        id: "ler-plano",
+        rotulo: "Ler o plano",
+        icone: (
+          <BookOpenText
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground"
+          />
+        ),
+        onEscolher: () => router.push(combinadoHref),
+      });
+    }
+    if (whatsappHref) {
+      itensSecundarios.push({
+        id: "whatsapp",
+        rotulo: "Avisar por WhatsApp",
+        href: whatsappHref,
+      });
+    }
+    if (
+      aberto &&
+      podeResponder &&
+      contestavel &&
+      (estado === "proposto_staff_falta_meu" ||
+        estado === "ativo_sem_minha_ciencia" ||
+        estado === "ativo")
+    ) {
+      itensSecundarios.push({
+        id: "contestar",
+        rotulo: "Não serve pra mim",
+        icone: (
+          <X aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        ),
+        onEscolher: () => setConfirmandoContestacao(true),
+      });
+    }
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <span className="rounded-full bg-[var(--destaque)]/15 px-2.5 py-0.5 text-xs font-semibold">
-          {statusTexto[plano.status] ?? plano.status}
-        </span>
-        {plano.versao > 1 && (
-          <>
-            <span aria-hidden className="h-3 w-px bg-foreground/15" />
-            <span className="text-xs text-muted-foreground">
-              versão {plano.versao}
-            </span>
-          </>
-        )}
-        {plano.escopo?.ritmo != null && (
-          <>
-            <span aria-hidden className="h-3 w-px bg-foreground/15" />
-            <span className="text-xs text-muted-foreground">
-              {plano.escopo.ritmo === 1
-                ? "1 encontro por semana"
-                : `até ${plano.escopo.ritmo} encontros por semana`}
-            </span>
-          </>
-        )}
-        {janela && (
-          <>
-            <span aria-hidden className="h-3 w-px bg-foreground/15" />
-            <span className="text-xs text-muted-foreground">
-              De {ddmm(janela.inicio)} a {ddmm(janela.fim)}
-            </span>
-          </>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <span className="rounded-full bg-[var(--destaque)]/15 px-2.5 py-0.5 text-xs font-semibold">
+            {statusTexto[plano.status] ?? plano.status}
+          </span>
+          {plano.versao > 1 && (
+            <>
+              <span aria-hidden className="h-3 w-px bg-foreground/15" />
+              <span className="text-xs text-muted-foreground">
+                versão {plano.versao}
+              </span>
+            </>
+          )}
+          {plano.escopo?.ritmo != null && (
+            <>
+              <span aria-hidden className="h-3 w-px bg-foreground/15" />
+              <span className="text-xs text-muted-foreground">
+                {plano.escopo.ritmo === 1
+                  ? "1 encontro por semana"
+                  : `até ${plano.escopo.ritmo} encontros por semana`}
+              </span>
+            </>
+          )}
+          {janela && (
+            <>
+              <span aria-hidden className="h-3 w-px bg-foreground/15" />
+              <span className="text-xs text-muted-foreground">
+                De {ddmm(janela.inicio)} a {ddmm(janela.fim)}
+              </span>
+            </>
+          )}
+        </div>
+        {agruparSecundarias && itensSecundarios.length > 0 && (
+          <AcoesMenu
+            label="Ações do plano"
+            itens={itensSecundarios}
+            className="-mr-1 -mt-1"
+          />
         )}
       </div>
 
-      {(combinadoHref || whatsappHref) && (
+      {!agruparSecundarias && (combinadoHref || whatsappHref) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {combinadoHref && (
             <Link
@@ -813,7 +867,7 @@ export function PlanoAcordosCard({
             <Check aria-hidden />
             Aceitar
           </Button>
-          {contestavel && (
+          {!agruparSecundarias && contestavel && (
             <Button
               size="sm"
               variant="outline"
@@ -832,7 +886,7 @@ export function PlanoAcordosCard({
             <Check aria-hidden />
             Estou ciente
           </Button>
-          {contestavel && (
+          {!agruparSecundarias && contestavel && (
             <Button
               size="sm"
               variant="outline"
@@ -845,7 +899,11 @@ export function PlanoAcordosCard({
           )}
         </div>
       )}
-      {aberto && podeResponder && estado === "ativo" && contestavel && (
+      {!agruparSecundarias &&
+        aberto &&
+        podeResponder &&
+        estado === "ativo" &&
+        contestavel && (
         <div className="space-y-2 pt-1">
           <Button
             size="sm"
