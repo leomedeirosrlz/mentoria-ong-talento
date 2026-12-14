@@ -472,12 +472,12 @@ function JornadaStrip({ jornada }: { jornada: CorpusJornada }) {
           return (
             <li key={f.rotulo} className="flex items-start">
               {i > 0 ? (
-                // mt-[15px] = center of the size-8 dot row, so the link
-                // between phase groups sits on the same line as the
-                // intra-group connectors
+                // mt-[21px] = center of the size-11 dot row (md:pointer-fine
+                // mt-[15px] = size-8), so the link between phase groups
+                // sits on the same line as the intra-group connectors
                 <span
                   aria-hidden
-                  className="mx-2.5 mt-[19px] h-0.5 w-3.5 shrink-0 rounded-full bg-border md:pointer-fine:mt-[15px]"
+                  className="mx-2.5 mt-[21px] h-0.5 w-3.5 shrink-0 rounded-full bg-border md:pointer-fine:mt-[15px]"
                 />
               ) : null}
               <div>
@@ -498,7 +498,7 @@ function JornadaStrip({ jornada }: { jornada: CorpusJornada }) {
                         title={`${p.numero}º encontro · ${p.titulo}`}
                         aria-label={`${p.numero}º encontro · ${p.titulo}`}
                         className={cn(
-                          "grid size-10 shrink-0 place-items-center rounded-full border-2 text-xs font-bold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:size-8",
+                          "grid size-11 shrink-0 place-items-center rounded-full border-2 text-xs font-bold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:size-8",
                           t.dot
                         )}
                       >

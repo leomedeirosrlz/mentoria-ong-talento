@@ -453,7 +453,7 @@ export function InstrumentosPrograma({
           return (
             <article
               key={card.chave}
-              className="relative -mx-2 flex flex-col gap-2 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+              className="relative -mx-2 flex flex-col gap-2 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/40 lg:flex-row lg:items-start lg:justify-between lg:gap-4"
             >
               <Link
                 href={`/materiais/instrumentos/${card.chave}${
@@ -525,9 +525,9 @@ export function InstrumentosPrograma({
               {(trancado && estacao) ||
               ehCoord ||
               (papel === "mentor" && fichasMentor.length > 0) ? (
-                <div className="relative flex shrink-0 flex-wrap items-center gap-2 sm:justify-end sm:pt-0.5">
+                <div className="relative flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[17rem] lg:shrink-0 lg:flex-col lg:items-end lg:pt-0.5">
                   {trancado && estacao && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                       <LockSimple size={12} aria-hidden />
                       {liberaCopia(estacao, grupos)}
                     </span>
@@ -535,7 +535,7 @@ export function InstrumentosPrograma({
                   {/* coordenação fora da janela: o mesmo dado de abertura,
                       sem cadeado — é indicador, o card abre (REALIZA-257) */}
                   {ehCoord && janelaFechada && estacao && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                       <Clock size={12} aria-hidden />
                       {liberaCopia(estacao, grupos, "abre")}
                     </span>
@@ -554,7 +554,7 @@ export function InstrumentosPrograma({
                         // fora da janela não há o que emitir: o índice diz
                         // quando ela abre, não que as duplas já responderam
                         !janelaFechada && (
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground lg:text-right">
                             {temEscopo
                               ? "Nada a enviar agora: as duplas já receberam ou já responderam."
                               : "Sem duplas no escopo ainda."}
@@ -574,7 +574,7 @@ export function InstrumentosPrograma({
                       </Link>
                     ) : (
                       // 360º — a emissão é manual de encerramento, por dupla
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground lg:text-right">
                         A coordenação emite na ficha de cada dupla.
                       </span>
                     )
@@ -607,7 +607,7 @@ export function InstrumentosPrograma({
             em lote — o detalhe (convites, respostas, consolidação) é por
             dupla, então o card aponta pra ficha. Sem stretched link: não
             inventar rota; a ação explícita do rodapé faz o papel. */}
-        <article className="relative -mx-2 flex flex-col gap-2 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/40 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <article className="relative -mx-2 flex flex-col gap-2 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/40 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
           <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start gap-2.5">
             <InstrumentoEmblema instrumento="avaliacao_terceiros" />
@@ -638,7 +638,7 @@ export function InstrumentosPrograma({
           </p>
           </div>
           {(ehCoord || papel === "supervisor" || (papel === "mentor" && duplaSelecionada)) && (
-            <div className="relative flex shrink-0 flex-wrap items-center gap-2 sm:justify-end sm:pt-0.5">
+            <div className="relative flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end lg:pt-0.5">
               {ehCoord || papel === "supervisor" ? (
                 <Link
                   href="/duplas"
