@@ -497,9 +497,13 @@ export function CarrosselDeSlides<T extends { id: string }>({
             : "cursor-grab snap-x snap-mandatory scroll-smooth"
         )}
       >
+        {/* sem data-rubber-x aqui: o scrollport real é o div pai
+            ([data-trilho-destaques]) — marcar o ul fazia o closest() do
+            rubber band mirar um elemento com scrollLeft sempre 0, sequestrando
+            o swipe no meio do carrossel e aplicando translate nos <li> (onde
+            .destaque-slide-depth sobrescreve transform via animation-timeline) */}
         <ul
           ref={ulRef}
-          data-rubber-x=""
           className="flex items-stretch gap-2.5 @xl:gap-3.5 @3xl:gap-4"
         >
           {slides.map((item, i) => (

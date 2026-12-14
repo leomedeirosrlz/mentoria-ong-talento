@@ -11,6 +11,20 @@ import { montar } from "./dom";
    jsdom não tem TouchEvent: os listeners leem só touches/clientX/clientY,
    então um Event comum carregando touches resolve. */
 
+function PaginaCarrossel() {
+  const ref = useRef<HTMLElement>(null);
+  useRubberBand(ref);
+  return (
+    <main ref={ref} data-rubber-y>
+      <div data-trilho-destaques="" data-testid="scrollport">
+        <ul data-testid="trilho-ul">
+          <li data-testid="trilho-li">slide</li>
+        </ul>
+      </div>
+    </main>
+  );
+}
+
 function Pagina({ trilho }: { trilho?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useRubberBand(ref);
@@ -173,6 +187,65 @@ describe("useRubberBand — eixo X delegado no trilho", () => {
 
     toque(filho, "touchend", 130, 100);
     expect(filho.style.transform).toBe("");
+    desmontar();
+  });
+});
+
+describe("useRubberBand — estrutura do BannerCarousel ([data-trilho-destaques] > ul > li)", () => {
+  function montarCarrossel(scrollLeft: number) {
+    const m = montar(<PaginaCarrossel />);
+    const scrollport = m.alvo.querySelector(
+      "[data-testid='scrollport']"
+    ) as HTMLElement;
+    const ul = m.alvo.querySelector("[data-testid='trilho-ul']") as HTMLElement;
+    const li = m.alvo.querySelector("[data-testid='trilho-li']") as HTMLElement;
+    definirPropriedade(scrollport, "scrollWidth", 1000);
+    definirPropriedade(scrollport, "clientWidth", 200);
+    definirPropriedade(scrollport, "scrollLeft", scrollLeft);
+    return { ...m, scrollport, ul, li };
+  }
+
+  it("no início, puxar pra direita aplica translate3d no <ul> inteiro, não no <li>", () => {
+    const { ul, li, desmontar } = montarCarrossel(0);
+
+    toque(li, "touchstart", 100, 100);
+    toque(li, "touchmove", 112, 100); // engate
+    expect(ul.style.transform).toBe("");
+    toque(li, "touchmove", 130, 100);
+
+    expect(ul.style.transform).toMatch(/^translate3d\([1-9]/);
+    expect(li.style.transform).toBe("");
+
+    toque(li, "touchend", 130, 100);
+    expect(ul.style.transform).toBe("");
+    desmontar();
+  });
+
+  it("no meio do carrossel, puxar pra direita NÃO engata nem dá preventDefault — scroll nativo volta em paz", () => {
+    const { ul, li, desmontar } = montarCarrossel(400);
+
+    toque(li, "touchstart", 100, 100);
+    const movimento = toque(li, "touchmove", 125, 100);
+
+    expect(movimento.cancelado).toBe(false);
+    expect(ul.style.transform).toBe("");
+    desmontar();
+  });
+
+  it("no fim, puxar pra esquerda aplica translate3d negativo no <ul> e limpa no touchend", () => {
+    // fim real: scrollLeft = scrollWidth - clientWidth = 800
+    const { ul, li, desmontar } = montarCarrossel(800);
+
+    toque(li, "touchstart", 200, 100);
+    toque(li, "touchmove", 188, 100); // engate (dx negativo no fim)
+    expect(ul.style.transform).toBe("");
+    toque(li, "touchmove", 170, 100);
+
+    expect(ul.style.transform).toMatch(/^translate3d\(-[1-9]/);
+    expect(li.style.transform).toBe("");
+
+    toque(li, "touchend", 170, 100);
+    expect(ul.style.transform).toBe("");
     desmontar();
   });
 });

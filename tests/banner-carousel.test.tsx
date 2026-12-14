@@ -139,12 +139,17 @@ describe("BannerCarousel + HomeDestaques (T017)", () => {
 
     const scrollport = m.alvo.querySelector('[tabindex="0"]') as HTMLElement;
     expect(scrollport).not.toBeNull();
-    // Rodada 2: bleed mobile sem mask fade-out e data-rubber-x no wrapper interno
+    // Rodada 2: bleed mobile sem mask fade-out; o scrollport carrega
+    // [data-trilho-destaques] (é ele quem rola) e o ul interno NÃO pode ter
+    // data-rubber-x — senão o closest() do rubber band mira o elemento errado
+    // (scrollLeft sempre 0) e sequestra o swipe no meio do carrossel
     expect(scrollport.className).toContain("max-sm:-mr-4");
     expect(scrollport.className).toContain("max-sm:pr-4");
     expect(scrollport.style.maskImage).toBe("");
-    const ul = scrollport.querySelector("ul[data-rubber-x]");
+    expect(scrollport.hasAttribute("data-trilho-destaques")).toBe(true);
+    const ul = scrollport.querySelector("ul");
     expect(ul).not.toBeNull();
+    expect(ul?.hasAttribute("data-rubber-x")).toBe(false);
     expect(ul?.className).toContain("gap-2.5");
     expect(ul?.querySelector("li")?.className).toContain("w-[calc(100%-52px)]");
 
