@@ -208,9 +208,13 @@ function ItemCard({ payload }: { payload: CartaoEdicao }) {
 export function EdicaoAgregada({
   cenas,
   sairPara,
+  ocultarFechar = false,
 }: {
   cenas: CenaSpec[];
   sairPara: string;
+  /** Na prévia da fila de revisão a edição aparece embutida numa página
+   *  maior — o botão de fechar da leitura individual não faz sentido lá. */
+  ocultarFechar?: boolean;
 }) {
   const router = useRouter();
   // Quebras de capítulo pré-computadas fora do laço de render — mutar
@@ -235,16 +239,18 @@ export function EdicaoAgregada({
           "radial-gradient(ellipse 78% 36% at 50% -6%, rgba(159, 199, 67, 0.11), transparent 72%)",
       }}
     >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={() => router.push(sairPara)}
-        aria-label="Fechar retrospectiva"
-        className="fixed right-4 top-4 z-20 rounded-full border border-white/15 bg-black/40 text-white/80 backdrop-blur hover:bg-black/60 hover:text-white"
-      >
-        <X size={18} />
-      </Button>
+      {!ocultarFechar && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => router.push(sairPara)}
+          aria-label="Fechar retrospectiva"
+          className="fixed right-4 top-4 z-20 rounded-full border border-white/15 bg-black/40 text-white/80 backdrop-blur hover:bg-black/60 hover:text-white"
+        >
+          <X size={18} />
+        </Button>
+      )}
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-14 sm:px-8">
         {cenas.map((cena) => {
           const novoCapitulo = quebras.has(cena.chave);

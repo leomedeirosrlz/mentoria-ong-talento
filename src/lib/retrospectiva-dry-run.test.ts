@@ -191,6 +191,45 @@ describe("montarRascunhoDryRun", () => {
     expect(JSON.stringify(card)).not.toContain("Bia Secreta");
   });
 
+  it("FE-1: nome de jovem vazado em texto final de conector/copy reprova a privacidade do mentor", () => {
+    // estado de vazamento: a poda falhou e o nome chegou à edição (fixture
+    // costurada à mão — na pipeline saudável o bloco mentor tem
+    // mentoradoNome null). O nome entra no conector de transição via tema
+    // de assunto: é assim que um vazamento real apareceria no texto final
+    const carga = cargaDe(
+      [
+        {
+          duplaId: "d1",
+          dados: {
+            assuntos: [{ id: "x", tema: "Ana Secreta no projeto", encontros: 3 }],
+          },
+        },
+      ],
+      "mentor",
+    );
+    const bloco = carga.edicao.jornadas[0] as { mentoradoNome: string | null };
+    bloco.mentoradoNome = "Ana Secreta";
+    const rascunho = montarRascunhoDryRun(
+      { pessoaId: "m1", papel: "mentor", carga },
+      { geradoEm: GERADO_EM },
+    );
+    const item = rascunho.checklist.find(
+      (entry) => entry.id === "privacidade_papel",
+    );
+    expect(item?.ok).toBe(false);
+    expect(item?.detalhe).toContain("texto final");
+    // e o contraste: a mesma edição sem o vazamento passa limpa
+    const sadia = cargaDe([{ duplaId: "d1" }], "mentor");
+    const rascunhoSadio = montarRascunhoDryRun(
+      { pessoaId: "m1", papel: "mentor", carga: sadia },
+      { geradoEm: GERADO_EM },
+    );
+    expect(
+      rascunhoSadio.checklist.find((entry) => entry.id === "privacidade_papel")
+        ?.ok,
+    ).toBe(true);
+  });
+
   it("detecta primeira pessoa da leitora em texto final", () => {
     // um tema de assunto com "minha" interpola no conector de transição —
     // o checklist precisa apontar a cena, nunca deixar passar (o zero

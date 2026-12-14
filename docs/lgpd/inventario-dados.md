@@ -94,6 +94,7 @@ coord+supervisor.
 | `dupla_intervencoes` (0220) | sugestão de intervenção estruturada (tipo, evidências, motivo ≤300, destino) | Jovem+Adulto (derivado) | baixo | coord + supervisor + mentor da dupla | LI | permanente |
 | `encontro_guia_ajustes` (0220) | ajustes do guia de um encontro (sugestão+justificativa, texto do mentor/Liza) | Jovem (sobre) | potencial | coord + mentor da dupla — jovem fora da policy nesta fatia | C14 † | permanente |
 | `dupla_resumo_ia` (0221) | resumo consolidado por dupla pra Liza: semáforo/motivos/sinais (labels derivados), contagens, interesses do jovem, plano vigente | Jovem+Adulto (derivado) | baixo | ninguém lê direto (sem policy) — `resumo_dupla` recorta por papel: jovem recebe sem `semaforo`/`motivos`/`sinais`/`interno` | LI | regravado a cada mudança de fonte (mantém só o vigente) |
+| `retrospectiva_geracoes` + `retrospectiva_geracao_eventos` (0255) | edição agregada de retrospectiva por leitor: `fatos_snapshot`/`montagem_cenas` (jsonb) derivam de encontros, avaliações, registros e instrumentos já cobertos acima; o recorte mentor é montado já sem nome de jovem. Ledger de revisão com revisor/carimbos | Jovem+Adulto (derivado) | potencial | leitor lê **só `publicada` de si mesmo** (`retrospectiva_publicada_leitor`); fila/histórico coord-only; `publicada` imutável por trigger, ledger append-only | C + C14 † (deriva das fontes consentidas) | permanente (versões históricas preservadas por desenho) |
 
 ## 3. Instrumentos e respostas (coração sensível do programa)
 

@@ -157,8 +157,15 @@ function checklistDaEdicao(input: {
     detalhe: leituras.join(" · ") || "sem capítulos",
   });
 
-  // 4. privacidade por papel — cartão S1: no recorte mentor o payload não
-  // carrega contagem de jornadas nem nome de jovem, por tipagem
+  // 4. privacidade por papel — cartão S1 + FE-1. No recorte mentor o
+  // payload não carrega contagem de jornadas nem nome de jovem, por
+  // tipagem. FE-1: a varredura de nomes cobre TAMBÉM os textos finais de
+  // conector/copy — não só o cartão. Na pipeline saudável a poda zera os
+  // nomes antes da composição e a lista vem vazia; este scan é a defesa
+  // em profundidade para o dia em que uma regressão deixar nome passar
+  // (um tema de assunto, um trecho de copy) — a auditoria reprova em vez
+  // de publicar.
+  const finais = textosFinais(sequencia);
   const card = sequencia.find((cena) => cena.tipo === "card");
   let privacidadeOk = true;
   let privacidadeDetalhe = "cartão dentro da guarda S1";
@@ -173,6 +180,16 @@ function checklistDaEdicao(input: {
     } else if (nomes.some((nome) => serializado.includes(nome))) {
       privacidadeOk = false;
       privacidadeDetalhe = "nome de jovem serializado no cartão do mentor";
+    } else {
+      const vazadas = finais.filter((cena) =>
+        nomes.some((nome) => cena.texto.includes(nome)),
+      );
+      if (vazadas.length > 0) {
+        privacidadeOk = false;
+        privacidadeDetalhe = `nome de jovem em texto final: ${vazadas
+          .map((cena) => cena.chave)
+          .join(",")}`;
+      }
     }
   }
   checklist.push({
@@ -182,7 +199,6 @@ function checklistDaEdicao(input: {
   });
 
   // 5. zero primeira pessoa da leitora nos textos finais interpolados
-  const finais = textosFinais(sequencia);
   const emPrimeiraPessoa = finais.filter((cena) =>
     PRIMEIRA_PESSOA_LEITORA.test(cena.texto),
   );

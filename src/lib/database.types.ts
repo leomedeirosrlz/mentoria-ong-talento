@@ -7734,6 +7734,283 @@ export type Database = {
           },
         ]
       }
+      retrospectiva_geracao_eventos: {
+        Row: {
+          ator_canal: string
+          ator_profile_id: string | null
+          criado_em: string
+          geracao_id: string
+          id: number
+          motivo: string | null
+          payload: Json
+          tipo: string
+        }
+        Insert: {
+          ator_canal: string
+          ator_profile_id?: string | null
+          criado_em?: string
+          geracao_id: string
+          id?: never
+          motivo?: string | null
+          payload?: Json
+          tipo: string
+        }
+        Update: {
+          ator_canal?: string
+          ator_profile_id?: string | null
+          criado_em?: string
+          geracao_id?: string
+          id?: never
+          motivo?: string | null
+          payload?: Json
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_fila_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_geracoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_publicada_leitor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_versoes_coordenacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      retrospectiva_geracoes: {
+        Row: {
+          criado_em: string
+          edicao_key: string
+          estado: string
+          fatos_snapshot: Json
+          fontes_hash: string
+          gerado_em: string
+          id: string
+          leitor_profile_id: string
+          montagem_cenas: Json
+          motivo_rejeicao: string | null
+          papel_leitura: string
+          publicada_em: string | null
+          rejeitada_em: string | null
+          revisada_em: string | null
+          revisor_profile_id: string | null
+          versao: number
+          versao_anterior_id: string | null
+        }
+        Insert: {
+          criado_em?: string
+          edicao_key: string
+          estado?: string
+          fatos_snapshot: Json
+          fontes_hash: string
+          gerado_em: string
+          id?: string
+          leitor_profile_id: string
+          montagem_cenas: Json
+          motivo_rejeicao?: string | null
+          papel_leitura: string
+          publicada_em?: string | null
+          rejeitada_em?: string | null
+          revisada_em?: string | null
+          revisor_profile_id?: string | null
+          versao: number
+          versao_anterior_id?: string | null
+        }
+        Update: {
+          criado_em?: string
+          edicao_key?: string
+          estado?: string
+          fatos_snapshot?: Json
+          fontes_hash?: string
+          gerado_em?: string
+          id?: string
+          leitor_profile_id?: string
+          montagem_cenas?: Json
+          motivo_rejeicao?: string | null
+          papel_leitura?: string
+          publicada_em?: string | null
+          rejeitada_em?: string | null
+          revisada_em?: string | null
+          revisor_profile_id?: string | null
+          versao?: number
+          versao_anterior_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_fila_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_geracoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_publicada_leitor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_versoes_coordenacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       solicitacao_propostas: {
         Row: {
           autor_id: string
@@ -10269,6 +10546,496 @@ export type Database = {
         }
         Relationships: []
       }
+      retrospectiva_eventos_coordenacao: {
+        Row: {
+          ator_canal: string | null
+          ator_profile_id: string | null
+          criado_em: string | null
+          geracao_id: string | null
+          id: number | null
+          motivo: string | null
+          payload: Json | null
+          tipo: string | null
+        }
+        Insert: {
+          ator_canal?: string | null
+          ator_profile_id?: string | null
+          criado_em?: string | null
+          geracao_id?: string | null
+          id?: number | null
+          motivo?: string | null
+          payload?: Json | null
+          tipo?: string | null
+        }
+        Update: {
+          ator_canal?: string | null
+          ator_profile_id?: string | null
+          criado_em?: string | null
+          geracao_id?: string | null
+          id?: number | null
+          motivo?: string | null
+          payload?: Json | null
+          tipo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_ator_profile_id_fkey"
+            columns: ["ator_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_fila_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_geracoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_publicada_leitor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracao_eventos_geracao_id_fkey"
+            columns: ["geracao_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_versoes_coordenacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      retrospectiva_fila_coordenacao: {
+        Row: {
+          criado_em: string | null
+          edicao_key: string | null
+          estado: string | null
+          fatos_snapshot: Json | null
+          fontes_hash: string | null
+          gerado_em: string | null
+          id: string | null
+          leitor_nome: string | null
+          leitor_profile_id: string | null
+          montagem_cenas: Json | null
+          motivo_rejeicao: string | null
+          papel_leitura: string | null
+          revisada_em: string | null
+          revisor_profile_id: string | null
+          versao: number | null
+          versao_anterior_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_fila_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_geracoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_publicada_leitor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_versoes_coordenacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      retrospectiva_publicada_leitor: {
+        Row: {
+          edicao_key: string | null
+          fontes_hash: string | null
+          gerado_em: string | null
+          id: string | null
+          leitor_profile_id: string | null
+          montagem_cenas: Json | null
+          papel_leitura: string | null
+          publicada_em: string | null
+          versao: number | null
+        }
+        Insert: {
+          edicao_key?: string | null
+          fontes_hash?: string | null
+          gerado_em?: string | null
+          id?: string | null
+          leitor_profile_id?: string | null
+          montagem_cenas?: Json | null
+          papel_leitura?: string | null
+          publicada_em?: string | null
+          versao?: number | null
+        }
+        Update: {
+          edicao_key?: string | null
+          fontes_hash?: string | null
+          gerado_em?: string | null
+          id?: string | null
+          leitor_profile_id?: string | null
+          montagem_cenas?: Json | null
+          papel_leitura?: string | null
+          publicada_em?: string | null
+          versao?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      retrospectiva_versoes_coordenacao: {
+        Row: {
+          criado_em: string | null
+          edicao_key: string | null
+          estado: string | null
+          fatos_snapshot: Json | null
+          fontes_hash: string | null
+          gerado_em: string | null
+          id: string | null
+          leitor_profile_id: string | null
+          montagem_cenas: Json | null
+          motivo_rejeicao: string | null
+          papel_leitura: string | null
+          publicada_em: string | null
+          rejeitada_em: string | null
+          revisada_em: string | null
+          revisor_profile_id: string | null
+          versao: number | null
+          versao_anterior_id: string | null
+        }
+        Insert: {
+          criado_em?: string | null
+          edicao_key?: string | null
+          estado?: string | null
+          fatos_snapshot?: Json | null
+          fontes_hash?: string | null
+          gerado_em?: string | null
+          id?: string | null
+          leitor_profile_id?: string | null
+          montagem_cenas?: Json | null
+          motivo_rejeicao?: string | null
+          papel_leitura?: string | null
+          publicada_em?: string | null
+          rejeitada_em?: string | null
+          revisada_em?: string | null
+          revisor_profile_id?: string | null
+          versao?: number | null
+          versao_anterior_id?: string | null
+        }
+        Update: {
+          criado_em?: string | null
+          edicao_key?: string | null
+          estado?: string | null
+          fatos_snapshot?: Json | null
+          fontes_hash?: string | null
+          gerado_em?: string | null
+          id?: string | null
+          leitor_profile_id?: string | null
+          montagem_cenas?: Json | null
+          motivo_rejeicao?: string | null
+          papel_leitura?: string | null
+          publicada_em?: string | null
+          rejeitada_em?: string | null
+          revisada_em?: string | null
+          revisor_profile_id?: string | null
+          versao?: number | null
+          versao_anterior_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_leitor_profile_id_fkey"
+            columns: ["leitor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_revisor_profile_id_fkey"
+            columns: ["revisor_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_fila_coordenacao"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_geracoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_publicada_leitor"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_geracoes_versao_anterior_id_fkey"
+            columns: ["versao_anterior_id"]
+            isOneToOne: false
+            referencedRelation: "retrospectiva_versoes_coordenacao"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       solicitacoes_mural: {
         Row: {
           created_at: string | null
@@ -11499,6 +12266,37 @@ export type Database = {
           p_ua: string
         }
         Returns: boolean
+      }
+      retrospectiva_geracao_atualizar_montagem: {
+        Args: { p_conector_omitido: string; p_id: string; p_montagem: Json }
+        Returns: undefined
+      }
+      retrospectiva_geracao_evento: {
+        Args: {
+          p_geracao: string
+          p_motivo: string
+          p_payload: Json
+          p_tipo: string
+        }
+        Returns: undefined
+      }
+      retrospectiva_geracao_registrar: {
+        Args: {
+          p_edicao_key: string
+          p_fatos: Json
+          p_fontes_hash: string
+          p_forcar?: boolean
+          p_gerado_em: string
+          p_leitor: string
+          p_montagem: Json
+          p_papel: string
+          p_versao: number
+        }
+        Returns: string
+      }
+      retrospectiva_geracao_transicao: {
+        Args: { p_acao: string; p_id: string; p_motivo?: string }
+        Returns: undefined
       }
       revogar_assinatura: { Args: { p_id: string }; Returns: undefined }
       revogar_relatorio_link: { Args: { p_id: string }; Returns: Json }
