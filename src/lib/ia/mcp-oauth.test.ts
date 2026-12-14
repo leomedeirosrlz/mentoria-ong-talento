@@ -44,10 +44,78 @@ describe("issuer e origem", () => {
   });
 
   it("tira a origem da URL da request e monta os metadados do recurso", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     expect(origemDoRequest(`${ORIGEM}/api/mcp?x=1`)).toBe(ORIGEM);
     expect(urlMetadadosRecurso(ORIGEM)).toBe(
       `${ORIGEM}/.well-known/oauth-protected-resource`
     );
+  });
+
+  it("NEXT_PUBLIC_SITE_URL definida e válida vence os headers de proxy (origem canônica do deploy)", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://mentoria.realiza.vc/");
+    const cab = new Headers({
+      host: "localhost:3099",
+      "x-forwarded-host": "interno.example",
+      "x-forwarded-proto": "http",
+    });
+    expect(origemDoRequest("http://localhost:3099/api/mcp", cab)).toBe(
+      "https://mentoria.realiza.vc"
+    );
+  });
+
+  it("sem env, usa x-forwarded-host + x-forwarded-proto atrás do proxy", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    const cab = new Headers({
+      host: "localhost:3099",
+      "x-forwarded-host": "mentoria.realiza.vc",
+      "x-forwarded-proto": "https",
+    });
+    expect(origemDoRequest("http://localhost:3099/api/mcp", cab)).toBe(
+      "https://mentoria.realiza.vc"
+    );
+  });
+
+  it("sem env nem forwarded-host, usa o Host com o proto forwarded", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    const cab = new Headers({
+      host: "mentoria.realiza.vc",
+      "x-forwarded-proto": "https",
+    });
+    expect(origemDoRequest("http://localhost:3099/api/mcp", cab)).toBe(
+      "https://mentoria.realiza.vc"
+    );
+  });
+
+  it("header em lista (proxy em cadeia) fica com o primeiro valor", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    const cab = new Headers({
+      "x-forwarded-host": "mentoria.realiza.vc, interno:3099",
+      "x-forwarded-proto": "https, http",
+    });
+    expect(origemDoRequest("http://localhost:3099/api/mcp", cab)).toBe(
+      "https://mentoria.realiza.vc"
+    );
+  });
+
+  it("env inválida não derruba: cai pros headers de proxy", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "mentoria.realiza.vc");
+    const cab = new Headers({
+      "x-forwarded-host": "mentoria.realiza.vc",
+      "x-forwarded-proto": "https",
+    });
+    expect(origemDoRequest("http://localhost:3099/api/mcp", cab)).toBe(
+      "https://mentoria.realiza.vc"
+    );
+  });
+
+  it("sem env nem headers, fallback é a origin da URL da request", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    expect(origemDoRequest("http://127.0.0.1:3099/api/mcp")).toBe(
+      "http://127.0.0.1:3099"
+    );
+    expect(
+      origemDoRequest("http://127.0.0.1:3099/api/mcp", new Headers())
+    ).toBe("http://127.0.0.1:3099");
   });
 });
 
@@ -78,6 +146,7 @@ describe("corpoMetadadosRecurso / responderMetadadosRecurso", () => {
 
   it("responde 200 JSON com cache público curto, sem sessão", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xyz.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
     const res = responderMetadadosRecurso(
       new Request(`${ORIGEM}/.well-known/oauth-protected-resource`)
     );
@@ -85,6 +154,22 @@ describe("corpoMetadadosRecurso / responderMetadadosRecurso", () => {
     expect(res.headers.get("cache-control")).toContain("max-age=300");
     const corpo = await res.json();
     expect(corpo.resource).toBe(`${ORIGEM}/api/mcp`);
+  });
+
+  it("atrás de proxy, o recurso dos metadados é a origem pública — nunca o localhost interno", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xyz.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    const res = responderMetadadosRecurso(
+      new Request("http://localhost:3099/.well-known/oauth-protected-resource", {
+        headers: {
+          host: "localhost:3099",
+          "x-forwarded-host": "mentoria.realiza.vc",
+          "x-forwarded-proto": "https",
+        },
+      })
+    );
+    const corpo = await res.json();
+    expect(corpo.resource).toBe("https://mentoria.realiza.vc/api/mcp");
   });
 });
 

@@ -91,7 +91,7 @@ export async function POST(req: Request) {
   // é por ele que o cliente MCP descobre o AS (Supabase) e começa o
   // fluxo OAuth. `error="invalid_token"` só quando um token foi
   // apresentado e recusado; sem token, desafio puro.
-  const origem = origemDoRequest(req.url);
+  const origem = origemDoRequest(req.url, req.headers);
   const naoAutorizado = (invalido: boolean, error: string) =>
     NextResponse.json(
       { error },

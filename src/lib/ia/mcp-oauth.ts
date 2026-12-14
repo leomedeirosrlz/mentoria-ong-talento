@@ -25,9 +25,46 @@ export function issuerSupabase(): string {
   return `${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "")}/auth/v1`;
 }
 
-/** Origem pública que atendeu a request — é nela que o recurso mora
- *  (`<origem>/api/mcp`) e é ela que o cliente usa para descobrir o AS. */
-export function origemDoRequest(url: string): string {
+/** Primeiro valor de um header possivelmente em lista (`a, b` dos
+ *  proxies) — atrás do Caddy/Cloudflare o host/proto público vem
+ *  assim, e só o primeiro é o da borda. */
+function primeiroValor(valor: string | null | undefined): string | undefined {
+  return valor?.split(",")[0]?.trim() || undefined;
+}
+
+/** Origem pública canônica que o cliente MCP deve usar — é nela que o
+ *  recurso mora (`<origem>/api/mcp`) e é a partir dela que o cliente
+ *  descobre o AS. Atrás de proxy (next start em localhost + Caddy na
+ *  frente) o `new URL(req.url).origin` mente o host interno, e o
+ *  resource_metadata apontaria pro localhost do servidor. Ordem:
+ *  NEXT_PUBLIC_SITE_URL (canônica do deploy, quando http(s) válida) →
+ *  x-forwarded-host/host + x-forwarded-proto da request → origin da URL. */
+export function origemDoRequest(url: string, cabecalhos?: Headers): string {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (site) {
+    try {
+      const canonica = new URL(site);
+      if (canonica.protocol === "http:" || canonica.protocol === "https:") {
+        return canonica.origin;
+      }
+    } catch {
+      // env inválida não derruba a rota: cai pros headers de proxy
+    }
+  }
+  const host =
+    primeiroValor(cabecalhos?.get("x-forwarded-host")) ??
+    primeiroValor(cabecalhos?.get("host"));
+  if (host) {
+    const proto = primeiroValor(cabecalhos?.get("x-forwarded-proto"));
+    const protoUrl = new URL(url).protocol.replace(/:$/, "");
+    const seguro =
+      proto === "http" || proto === "https"
+        ? proto
+        : protoUrl === "http" || protoUrl === "https"
+          ? protoUrl
+          : "https";
+    return `${seguro}://${host}`;
+  }
   return new URL(url).origin;
 }
 
@@ -86,7 +123,10 @@ export function temPapelMcp(papeis: readonly AppRole[]): boolean {
 /** Handler compartilhado das duas rotas de metadados: estático, sem
  *  sessão, cache curto (a origem muda por deployment, o AS não). */
 export function responderMetadadosRecurso(req: Request) {
-  return NextResponse.json(corpoMetadadosRecurso(origemDoRequest(req.url)), {
-    headers: { "Cache-Control": "public, max-age=300" },
-  });
+  return NextResponse.json(
+    corpoMetadadosRecurso(origemDoRequest(req.url, req.headers)),
+    {
+      headers: { "Cache-Control": "public, max-age=300" },
+    }
+  );
 }
