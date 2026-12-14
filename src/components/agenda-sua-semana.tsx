@@ -15,6 +15,15 @@ import { cn } from "@/lib/utils";
  *  contadores. */
 
 const DOW = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"] as const;
+const DOW_LONGO = [
+  "segunda-feira",
+  "terça-feira",
+  "quarta-feira",
+  "quinta-feira",
+  "sexta-feira",
+  "sábado",
+  "domingo",
+] as const;
 
 /** Rótulo curto por tipo — o que cabe numa célula de ~100px. */
 function rotuloStrip(i: AgendaItem): string {
@@ -71,6 +80,7 @@ export function AgendaSuaSemana({
     return {
       iso,
       dow: DOW[i],
+      dowLongo: DOW_LONGO[i],
       diaNum: Number(iso.slice(8, 10)),
       ehHoje: iso === hoje,
       passado: iso < hoje,
@@ -82,7 +92,7 @@ export function AgendaSuaSemana({
   return (
     <section aria-label="Sua semana" className="space-y-2.5">
       <h2 className="text-base font-semibold">Sua semana</h2>
-      <ol className="grid grid-cols-7 gap-1.5">
+      <ol className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:grid sm:grid-cols-7 sm:gap-1.5 sm:overflow-visible sm:px-0 sm:pb-0">
         {dias.map((d) => {
           // "a agendar" é intenção, não compromisso — fica fora da contagem
           // de "seus" (o próprio rótulo "a agendar" já o declara)
@@ -126,13 +136,13 @@ export function AgendaSuaSemana({
               .filter(Boolean)
               .join(", ") || "livre";
           return (
-            <li key={d.iso} className="min-w-0">
+            <li key={d.iso} className="min-w-14 flex-1 shrink-0 snap-start sm:min-w-0">
               <Link
                 href={`${baseAgenda}aba=calendario&dia=${d.iso}`}
                 prefetch={false}
-                aria-label={`${d.dow} ${d.diaNum}: ${resumo}. Abrir o dia no calendário`}
+                aria-label={`${d.dowLongo} ${d.diaNum}: ${resumo}. Abrir o dia no calendário`}
                 className={cn(
-                  "grid h-full min-h-[68px] content-start justify-items-center gap-0.5 rounded-xl border bg-card px-1 py-2 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[104px] md:px-2 md:py-2.5",
+                  "grid h-full min-h-[76px] content-start justify-items-center gap-0.5 rounded-xl border bg-card px-1.5 py-2 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[104px] md:px-2 md:py-2.5",
                   d.ehHoje && "border-foreground ring-1 ring-foreground/60"
                 )}
               >

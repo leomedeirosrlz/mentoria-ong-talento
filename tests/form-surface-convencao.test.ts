@@ -158,4 +158,41 @@ describe("superfície única por viewport (spec 022)", () => {
     expect(nc.match(/<DialogContent/g)).toBeNull();
     expect(nc).not.toMatch(DENSA_NUNCA_MD);
   });
+
+  it("encerrar-dupla, encerrar-trilha, saida-mentorado e promover-mentor: abrem em FormSurface lg com form associado ao footer", () => {
+    const casos: [string, string, string][] = [
+      ["src/components/encerrar-dupla-dialog.tsx", "EncerrarDuplaDialog", "encerrar-dupla-form"],
+      ["src/components/encerrar-trilha-dialog.tsx", "EncerrarTrilhaDialog", "encerrar-trilha-form"],
+      ["src/components/saida-mentorado-dialog.tsx", "SaidaMentoradoDialog", "saida-mentorado-form"],
+      ["src/components/promover-mentor-dialog.tsx", "PromoverMentorDialog", "promover-mentor-form"],
+    ];
+    for (const [arq, fn, formId] of casos) {
+      const src = ler(arq);
+      const b = bloco(src, fn);
+      expect(b, arq).toContain("<FormSurface");
+      expect(b, arq).toContain('size="lg"');
+      expect(b, arq).toContain(`id="${formId}"`);
+      expect(b, arq).toContain(`form="${formId}"`);
+      expect(src.match(/<DialogContent/g), arq).toBeNull();
+      expect(src, arq).not.toMatch(DENSA_NUNCA_MD);
+    }
+  });
+
+  it("agenda-calendario e chamado-detalhe: registro 2xl e modais de chamado usam FormSurface", () => {
+    const ac = ler("src/components/agenda-calendario.tsx");
+    expect(ac).toContain("<FormSurface");
+    expect(ac).toContain('size="2xl"');
+    expect(ac.match(/<DialogContent/g)).toBeNull();
+    expect(ac).not.toMatch(DENSA_NUNCA_MD);
+
+    const cd = ler("src/components/chamado-detalhe.tsx");
+    const cdBloco = bloco(cd, "ChamadoDetalhe");
+    expect(cdBloco).toContain("<FormSurface");
+    expect(cdBloco).toContain('id="resolver-chamado-form"');
+    expect(cdBloco).toContain('form="resolver-chamado-form"');
+    expect(cdBloco).toContain('id="atribuir-chamado-form"');
+    expect(cdBloco).toContain('form="atribuir-chamado-form"');
+    expect(cd.match(/<DialogContent/g)).toBeNull();
+    expect(cd).not.toMatch(DENSA_NUNCA_MD);
+  });
 });

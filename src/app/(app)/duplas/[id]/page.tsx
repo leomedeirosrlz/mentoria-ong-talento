@@ -1020,7 +1020,7 @@ export default async function DuplaPage({
   if (!ehEsp && sugestaoPendente) {
     pedidos.push(
       <p key="sugestao" className="rounded-lg bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">
-        Sugestão de especialista enviada ao jovem. Aguardando a resposta dele.
+        Sugestão de especialista enviada. Aguardando resposta.
       </p>
     );
   }
@@ -1290,7 +1290,7 @@ export default async function DuplaPage({
               regularizado por resumo ({regularizadosTrilha})
             </span>
             <span>
-              Passos regularizados por resumo não contam como encontros realizados.
+              Encontros fechados por resumo não entram na contagem de realizados.
             </span>
           </div>
         )}
@@ -1402,7 +1402,7 @@ export default async function DuplaPage({
           <p className="mt-2 text-sm text-muted-foreground">
             {dupla.status === "ativa"
               ? operacaoRegularizadaSemCta
-                ? "Sem encontros pendentes de agendamento. Os passos restantes foram regularizados por resumo e não contam como encontros realizados."
+                ? "Nenhum encontro pra agendar. O restante já foi fechado por resumo (sem contar como realizado)."
                 : ehEsp
                   ? "Todas as sessões desta jornada já foram realizadas."
                   : "Todos os encontros desta jornada já foram realizados."
@@ -1601,7 +1601,7 @@ export default async function DuplaPage({
             a nota explica o caminho em vez de deixar a trilha sumir */}
         {!ehEsp && !dupla.cronograma_id && souCoord && (
           <p className="text-xs italic text-muted-foreground">
-            Dupla sem cronograma vinculado: escolha um na edição da dupla.
+            Essa dupla ainda não tem calendário definido. Escolha um em Editar dupla.
           </p>
         )}
         {encontrosVisiveis.concat(futurosComPendencia).map(renderEncontro)}
@@ -1792,7 +1792,7 @@ export default async function DuplaPage({
       )}
       {!temInstrumentosDPP && !vozVisivel && (
         <p className="text-sm text-muted-foreground sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-          Esta trilha não tem instrumentos da jornada DPP.
+          A mentoria especializada não usa os instrumentos da jornada principal.
         </p>
       )}
     </>
@@ -2052,7 +2052,7 @@ export default async function DuplaPage({
             ) && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--warn-text)] sm:text-[11px]">
                 <Warning size={12} aria-hidden />
-                Mentor sem papel de mentor
+                Perfil sem permissão de mentor
                 <span className="font-normal">
                   ·{" "}
                   {temPapel(me, "coordenacao")
