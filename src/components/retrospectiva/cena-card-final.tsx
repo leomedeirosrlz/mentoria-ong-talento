@@ -53,6 +53,32 @@ function baixar(arquivo: File) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1200);
 }
 
+function nomeArquivoCartaz(
+  modelo: ModeloCartaz,
+  formato: PreferenciasCartaz["formato"],
+) {
+  return `realiza-${modelo}-${formato.replace(":", "x")}.png`;
+}
+
+function ehCancelamentoShare(erro: unknown) {
+  return (
+    (erro instanceof Error ||
+      (typeof DOMException !== "undefined" && erro instanceof DOMException)) &&
+    erro.name === "AbortError"
+  );
+}
+
+type CachePng = {
+  modelo: ModeloCartaz;
+  formato: PreferenciasCartaz["formato"];
+  nome: boolean;
+  lembranca: boolean;
+  cor: string | undefined;
+  escolhida: EncontroStory | null;
+  dados: DadosStories;
+  arquivo: File;
+};
+
 function Prova({
   dados,
   lembranca,
@@ -183,12 +209,14 @@ export function CenaCardFinal({
   }, [salvo]);
   const raiz = useRef<HTMLElement>(null);
   const abrir = useRef<HTMLButtonElement>(null);
+  const cachePng = useRef<CachePng | null>(null);
   const modelos = useMemo(() => modelosDaEdicao(dados), [dados]);
   const indice = Math.max(
     0,
     modelos.findIndex((m) => m.id === preferencias.modelo),
   );
   const modelo = modelos[indice];
+  const paletaAtiva = preferencias.cores?.[modelo.id];
   const selecionar = (i: number) => {
     if (modelos[i] && preferencias.modelo !== modelos[i].id)
       onAjustar({ modelo: modelos[i].id });
@@ -210,31 +238,111 @@ export function CenaCardFinal({
     return () => document.removeEventListener("keydown", tecla, true);
   }, [ajustes, fechar]);
 
-  const salvar = async (compartilhar: boolean) => {
-    try {
-      const moldura = prismaDoCartaz();
-      if (!moldura.complete) await moldura.decode();
+  useEffect(() => {
+    let cancelado = false;
+    cachePng.current = null;
+
+    const preparar = () => {
+      if (cancelado) return;
       const canvas = raiz.current?.querySelector<HTMLCanvasElement>(
         `canvas[data-arte="${modelo.id}"][data-pronto="true"]`,
       );
-      if (!canvas) throw new Error("arte");
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/png"),
-      );
-      if (!blob) throw new Error("png");
-      const png = new File(
-        [blob],
-        `realiza-${modelo.id}-${preferencias.formato.replace(":", "x")}.png`,
-        { type: "image/png" },
-      );
-      if (compartilhar && navigator.canShare?.({ files: [png] })) {
-        await navigator.share({ title: modelo.nome, files: [png] });
+      if (!canvas) return;
+      canvas.toBlob((blob) => {
+        if (cancelado || !blob) return;
+        cachePng.current = {
+          modelo: modelo.id,
+          formato: preferencias.formato,
+          nome: preferencias.nome,
+          lembranca: preferencias.lembranca,
+          cor: paletaAtiva,
+          escolhida: lembrancaEscolhida,
+          dados,
+          arquivo: new File(
+            [blob],
+            nomeArquivoCartaz(modelo.id, preferencias.formato),
+            { type: "image/png" },
+          ),
+        };
+      }, "image/png");
+    };
+
+    preparar();
+    const moldura = prismaDoCartaz();
+    if (!moldura.complete) moldura.addEventListener("load", preparar);
+    if (document.fonts?.status === "loading") {
+      void document.fonts.ready.then(preparar);
+    }
+    return () => {
+      cancelado = true;
+      moldura.removeEventListener("load", preparar);
+    };
+  }, [
+    modelo.id,
+    preferencias.formato,
+    preferencias.nome,
+    preferencias.lembranca,
+    paletaAtiva,
+    lembrancaEscolhida,
+    dados,
+  ]);
+
+  const arquivoEmCache = () => {
+    const atual = cachePng.current;
+    if (
+      atual &&
+      atual.modelo === modelo.id &&
+      atual.formato === preferencias.formato &&
+      atual.nome === preferencias.nome &&
+      atual.lembranca === preferencias.lembranca &&
+      atual.cor === paletaAtiva &&
+      atual.escolhida === lembrancaEscolhida &&
+      atual.dados === dados
+    ) {
+      return atual.arquivo;
+    }
+    return null;
+  };
+
+  const gerarPng = async () => {
+    const moldura = prismaDoCartaz();
+    if (!moldura.complete) await moldura.decode();
+    const canvas = raiz.current?.querySelector<HTMLCanvasElement>(
+      `canvas[data-arte="${modelo.id}"][data-pronto="true"]`,
+    );
+    if (!canvas) throw new Error("arte");
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    if (!blob) throw new Error("png");
+    return new File([blob], nomeArquivoCartaz(modelo.id, preferencias.formato), {
+      type: "image/png",
+    });
+  };
+
+  const podeCompartilharArquivo = (png: File) =>
+    typeof navigator.share === "function" &&
+    Boolean(navigator.canShare?.({ files: [png] }));
+
+  const salvar = async (compartilhar: boolean) => {
+    try {
+      const pngCache = compartilhar ? arquivoEmCache() : null;
+      // Mantém navigator.share no mesmo gesto do clique quando o PNG já está em cache.
+      const png = pngCache ?? (await gerarPng());
+      if (compartilhar) {
+        if (podeCompartilharArquivo(png)) {
+          await navigator.share({ title: modelo.nome, files: [png] });
+        } else {
+          baixar(png);
+          setSalvo(modelo.id);
+          toast.info("Compartilhamento não disponível aqui — imagem baixada.");
+        }
       } else {
         baixar(png);
         setSalvo(modelo.id);
       }
     } catch (erro) {
-      if (erro instanceof Error && erro.name === "AbortError") return;
+      if (ehCancelamentoShare(erro)) return;
       toast.error("Não foi possível salvar o cartaz. Tente de novo.");
     }
   };
