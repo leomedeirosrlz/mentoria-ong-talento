@@ -755,7 +755,6 @@ export function AgendaMinha({
         >
           <SelectTrigger
             size="sm"
-            aria-labelledby="agenda-escopo-rotulo"
             aria-label="Escopo da agenda"
             className="w-auto min-w-40 max-w-full bg-card"
           >

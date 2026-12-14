@@ -295,7 +295,7 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
       const raw =
         eixo === "x" ? t.clientX - g.ancora : t.clientY - g.ancora;
       const inverteu =
-        (g.lado === "inicio" && raw <= 0) || (g.lado === "fim" && raw >= 0);
+        (g.lado === "inicio" && raw < 0) || (g.lado === "fim" && raw > 0);
 
       if (inverteu) {
         limparAlvos(g.alvos);
@@ -307,6 +307,17 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
       }
 
       if (e.cancelable) e.preventDefault();
+      // frame do engate: raw === 0 porque a âncora é o próprio ponto do
+      // toque — mantém o gesto cativo (preventDefault acima) sem escrever
+      // transform. Se o dedo voltou exatamente à âncora depois de esticar,
+      // recolhe o que restou em vez de congelar o deslocamento.
+      if (raw === 0) {
+        if (g.offset !== 0) {
+          limparAlvos(g.alvos);
+          g.offset = 0;
+        }
+        return;
+      }
       const max =
         g.modo === "x"
           ? MAX_X

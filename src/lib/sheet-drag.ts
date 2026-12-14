@@ -292,7 +292,13 @@ export function useBottomSheetDrag({
     if (typeof el.getAnimations === "function") {
       el.getAnimations().forEach((a) => a.cancel());
     }
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // PointerEvent sintético (teste/depuração) não tem ponteiro ativo no
+      // navegador — sem capture, o arrasto ainda funciona pelos listeners.
+    }
+
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
