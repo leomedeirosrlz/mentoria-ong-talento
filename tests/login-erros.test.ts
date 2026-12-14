@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ehErroInfraSignup,
+  erroOauthDeQuery,
+  GOOGLE_CANCELADO,
+  GOOGLE_FALHA,
+  GOOGLE_NAO_LIBERADO,
   INSTAVEL,
   mensagemErro,
+  mensagemErroOauthParam,
   NAO_CADASTRADO,
   pedirAcessoHref,
 } from "@/lib/login-erros";
@@ -133,5 +138,27 @@ describe("ehErroInfraSignup — o 500 ambíguo do signup", () => {
   it("outros erros → false", () => {
     expect(ehErroInfraSignup({ message: "invalid login credentials" })).toBe(false);
     expect(ehErroInfraSignup({ code: "over_request_rate_limit", message: "x" })).toBe(false);
+  });
+});
+
+describe("erroOauthDeQuery e mensagemErroOauthParam — erros do retorno OAuth", () => {
+  it("mapeia cancelamento, allowlist, erro de signup e erro genérico", () => {
+    expect(erroOauthDeQuery("access_denied", "User denied access")).toBe("google-cancelado");
+    expect(
+      erroOauthDeQuery("server_error", "Database error saving new user: cadastrados do programa")
+    ).toBe("google-nao-cadastrado");
+    expect(
+      erroOauthDeQuery("server_error", "Database error saving new user")
+    ).toBe("google-nao-liberado");
+    expect(erroOauthDeQuery("server_error", "unexpected")).toBe("google");
+  });
+
+  it("traduz o parâmetro ?erro= para copy em pt-BR", () => {
+    expect(mensagemErroOauthParam("google-cancelado")).toBe(GOOGLE_CANCELADO);
+    expect(mensagemErroOauthParam("google-nao-cadastrado")).toBe(NAO_CADASTRADO);
+    expect(mensagemErroOauthParam("google-nao-liberado")).toBe(GOOGLE_NAO_LIBERADO);
+    expect(mensagemErroOauthParam("google")).toBe(GOOGLE_FALHA);
+    expect(mensagemErroOauthParam("link-invalido")).toBeNull();
+    expect(mensagemErroOauthParam(null)).toBeNull();
   });
 });
