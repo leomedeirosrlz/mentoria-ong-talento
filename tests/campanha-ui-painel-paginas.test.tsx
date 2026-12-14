@@ -421,7 +421,7 @@ describe("PaginaCampanhaAdulto (T042)", () => {
 });
 
 describe("PaginaCampanhaJovem (T043)", () => {
-  it("exibe trilha dinâmica de 70 pontos, 2 kits com progresso 16/12, M-4, endereço do perfil e regra curta de regularizados", () => {
+  it("exibe trilha dinâmica de 70 pontos, 2 kits com progresso da régua dinâmica, M-4, endereço do perfil e regra curta de regularizados", () => {
     const html = renderToStaticMarkup(
       <PaginaCampanhaJovem
         dados={EXEMPLO_PAGINA_JOVEM_70}
@@ -498,6 +498,7 @@ describe("PaginaCampanhaJovem (T043)", () => {
     expect(textoAberto).toContain("A regularização é feita com seu mentor ou com a equipe.");
 
     const progressoMinimo = calcularProgressoKitCompletoJovem({
+      esperados: 17,
       numerosRealizados: [1],
       numerosRegularizados: [2],
     });
@@ -597,6 +598,7 @@ describe("PaginaCampanhaJovem (T043)", () => {
       feedbackEnviado: false,
     } as const;
     const encontros12de16 = {
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12],
     } as const;

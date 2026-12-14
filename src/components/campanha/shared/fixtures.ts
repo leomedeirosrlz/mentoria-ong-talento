@@ -270,6 +270,7 @@ const FATOS_JOVEM_70_PENDENTE = {
 } as const;
 
 const ENCONTROS_JOVEM_70_PENDENTE = {
+  esperados: 17,
   numerosRealizados: [1, 2, 3, 4],
   numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12],
 } as const;
@@ -284,6 +285,7 @@ const FATOS_JOVEM_60_CONQUISTA = {
 } as const;
 
 const ENCONTROS_JOVEM_60_CONQUISTA = {
+  esperados: 17,
   numerosRealizados: [1, 2, 3, 4],
   numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
 } as const;
@@ -507,12 +509,12 @@ export const EXEMPLO_PAGINA_JOVEM_70: PaginaCampanhaJovemVM = {
   ],
   checklistKitCompleto: [
     {
-      chave: "jovem:encontros_16_12",
-      titulo: "Seu caminho até os 16 passos",
+      chave: "jovem:encontros_esperados_menos_um",
+      titulo: `Seu caminho até os ${EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.meta} passos`,
       cumprido: false,
       obrigatorioKit: true,
       acao: { rotulo: "Combinar o plano", href: "/jovem/agenda#plano" },
-      nota: "12 de 16 passos · faltam 4.",
+      nota: `${EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.texto} · faltam ${EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.meta - Math.min(EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.totalQuitados, EXEMPLO_JOVEM_70_PENDENTE.progressoKitCompleto.meta)}.`,
     },
   ],
   checklistParticipacao: [
@@ -568,11 +570,11 @@ export const EXEMPLO_PAGINA_JOVEM_60: PaginaCampanhaJovemVM = {
   ],
   checklistKitCompleto: [
     {
-      chave: "jovem:encontros_16_12",
-      titulo: "Seu caminho até os 16 passos",
+      chave: "jovem:encontros_esperados_menos_um",
+      titulo: `Seu caminho até os ${EXEMPLO_JOVEM_60_CONQUISTA.progressoKitCompleto.meta} passos`,
       cumprido: true,
       obrigatorioKit: true,
-      nota: "16 de 16 · desbloqueado.",
+      nota: `${Math.min(EXEMPLO_JOVEM_60_CONQUISTA.progressoKitCompleto.totalQuitados, EXEMPLO_JOVEM_60_CONQUISTA.progressoKitCompleto.meta)} de ${EXEMPLO_JOVEM_60_CONQUISTA.progressoKitCompleto.meta} · desbloqueado.`,
     },
   ],
   checklistParticipacao: [

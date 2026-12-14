@@ -26,13 +26,13 @@ import {
 import {
   acoesDaTrilha,
   avaliarEsperaKit,
-  calcularProgressoKitCompletoJovem,
   derivarCreditosAdulto,
   derivarCreditosJovem,
   estadoKitCompletoAdulto,
   estadoKitCompletoJovem,
   estadoKitPadraoAdulto,
   estadoKitPadraoJovem,
+  esperadosKitCompletoJovem,
   tetoDaTrilha,
   unirDerivadoLedger,
   type CreditoCampanha,
@@ -58,7 +58,7 @@ import { NOTA_ESTOQUE_PADRAO } from "@/components/campanha/shared/formatadores";
  *  usa o cliente autenticado do request — a RLS e as views security barrier
  *  fazem o recorte de papel; nada aqui usa service role. O overlay
  *  operacional chega pelas queries de dupla (anexarOverlayOperacional) e o
- *  efeito de kit de rematch entra somente na fronteira 16/12 do jovem. */
+ *  efeito de kit de rematch entra somente na régua de encontros do jovem. */
 
 export type SuperficiesCampanha = {
   equipe: boolean;
@@ -554,10 +554,10 @@ export type DadosPaginaJovem = {
   estudio3d: boolean;
 };
 
-/** Tabela de ação do requisito 16/12 do jovem: ele nunca recebe o wizard de
- *  regularização. Só há CTA quando a âncora real da agenda oferece um gesto
+/** Tabela de ação da régua de encontros do jovem: ele nunca recebe o wizard
+ *  de regularização. Só há CTA quando a âncora real da agenda oferece um gesto
  *  dele; pendência de registro/regularização do adulto fica sem CTA. */
-export function acaoPassos16Jovem(input: {
+export function acaoPassosKitCompletoJovem(input: {
   planoStatus: string | null;
   podeCombinarPlano: boolean;
 }): { rotulo: string; href: string } | null {
@@ -616,6 +616,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     jornada,
     recessosJovem,
     planoJovem,
+    cicloEventos,
   ] = await Promise.all([
     getCampanhaParticipanteProprio(),
     getJovemPerfil(),
@@ -628,6 +629,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     getJovemJornada().catch(() => null),
     getJovemRecessos(),
     getJovemPlano().catch(() => null),
+    getCicloEventos().catch(() => []),
   ]);
   const part = (participantes.find((p) => p.campanha_id === campanha.id) ??
     null) as LinhaParticipante | null;
@@ -677,7 +679,13 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     );
     rematchKit.push(...coberturas.flat());
   }
+  const esperados = esperadosKitCompletoJovem({
+    eventos: cicloEventos,
+    duplas,
+    agora,
+  });
   const progresso = progressoKitCompletoJovemDeCoberturas({
+    esperados,
     numerosRealizados,
     numerosRegularizadosOperacionais: overlayOperacional,
     numerosRematchComEfeitoKit: rematchKit,
@@ -698,7 +706,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
     regularizacao: regularizacaoDpp,
     hoje: agora,
   });
-  const acaoPassos16 = acaoPassos16Jovem({
+  const acaoPassosKit = acaoPassosKitCompletoJovem({
     planoStatus: planoJovem?.status ?? null,
     podeCombinarPlano,
   });
@@ -717,6 +725,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
   const kitCompleto = estadoKitCompletoJovem({
     fatos,
     encontros: {
+      esperados,
       numerosRealizados,
       numerosRegularizados: [...overlayOperacional, ...rematchKit],
     },
@@ -756,13 +765,15 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
   const pontosBase = { "jovem:onboarding": 20, "jovem:disponibilidade": 15, "jovem:documento_proprio": 20 };
   const checklistKitPadrao = itensDe(kitPadrao.requisitos, pontosBase);
   const checklistKitCompleto = kitCompleto.requisitos
-    .filter((requisito) => requisito.chave === "jovem:encontros_16_12")
+    .filter((requisito) => requisito.chave === "jovem:encontros_esperados_menos_um")
     .map((requisito) => ({
       chave: requisito.chave,
-      titulo: "Seu caminho até os 16 passos",
+      titulo: progresso.elegivel
+        ? `Seu caminho até ${progresso.meta === 1 ? "1 passo" : `${progresso.meta} passos`}`
+        : "Sua régua de encontros",
       cumprido: requisito.cumprido,
       obrigatorioKit: true,
-      acao: requisito.cumprido ? null : acaoPassos16,
+      acao: requisito.cumprido || !progresso.elegivel ? null : acaoPassosKit,
       nota: requisito.detalhe ?? null,
     }) satisfies ItemChecklistCampanhaVM);
 
@@ -812,10 +823,7 @@ export async function getDadosPaginaCampanhaJovem(): Promise<DadosPaginaJovem | 
       kitPadrao,
       kitCompleto,
       esperaKitCompleto: espera,
-      progressoKitCompleto: progresso ?? calcularProgressoKitCompletoJovem({
-        numerosRealizados: [],
-        numerosRegularizados: [],
-      }),
+      progressoKitCompleto: progresso,
       kitPadraoTravadoEm: part?.kit_padrao_em ?? null,
       kitCompletoTravadoEm: part?.kit_completo_em ?? null,
       revisaoPosTrava:

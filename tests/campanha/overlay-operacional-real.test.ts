@@ -14,7 +14,7 @@ const baseAdulta = {
 };
 
 describe("overlay operacional x efeito de kit pós-D0", () => {
-  it("o mesmo número coberto após o D0 entra no overlay, não move o kit do mentor e conta na regra 16/12 do jovem só pelo helper de campanha", () => {
+  it("o mesmo número coberto após o D0 entra no overlay, não move o kit do mentor e conta na regra régua dinâmica do jovem só pelo helper de campanha", () => {
     const overlay = overlayOperacionalMap([
       {
         dupla_id: "dupla-sucessora",
@@ -50,11 +50,13 @@ describe("overlay operacional x efeito de kit pós-D0", () => {
     expect(kitDepois.requisitos.find((r) => r.chave === "estoque:zerado")?.cumprido).toBe(false);
 
     const semEfeitoKit = progressoKitCompletoJovemDeCoberturas({
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizadosOperacionais: [5, 6],
       numerosRematchComEfeitoKit: [],
     });
     const comEfeitoKit = progressoKitCompletoJovemDeCoberturas({
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizadosOperacionais: [5, 6],
       numerosRematchComEfeitoKit: [7],

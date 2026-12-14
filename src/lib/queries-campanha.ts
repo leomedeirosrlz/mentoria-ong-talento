@@ -178,8 +178,8 @@ export async function getCampanhaAnistiaStatus(
 }
 
 /** Cobertura com efeito de kit. Esta fronteira é separada do overlay
- *  operacional de propósito: somente a regra 16/12 de jovem participante pode
- *  chamar este adaptador; VM de mentor/adulto não recebe estes números. */
+ *  operacional de propósito: somente a régua de encontros do jovem participante
+ *  pode chamar este adaptador; VM de mentor/adulto não recebe estes números. */
 export async function getNumerosRematchKitJovem(input: {
   campanhaId: string;
   profileId: string;
@@ -195,16 +195,18 @@ export async function getNumerosRematchKitJovem(input: {
   return data ?? [];
 }
 
-/** Monta a regra 16/12 do jovem unindo o overlay operacional da própria
+/** Monta a régua de encontros do jovem unindo o overlay operacional da própria
  *  trilha com a cobertura de rematch somente depois que o helper de campanha
  *  autorizou efeito de kit. A separação dos parâmetros impede que cobertura
  *  pós-D0 vire efeito adulto por acidente. */
 export function progressoKitCompletoJovemDeCoberturas(input: {
+  esperados: number;
   numerosRealizados: readonly number[];
   numerosRegularizadosOperacionais: readonly number[];
   numerosRematchComEfeitoKit: readonly number[];
 }): ProgressoKitCompletoJovem {
   return calcularProgressoKitCompletoJovem({
+    esperados: input.esperados,
     numerosRealizados: input.numerosRealizados,
     numerosRegularizados: [
       ...input.numerosRegularizadosOperacionais,

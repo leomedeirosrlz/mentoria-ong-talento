@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  acaoPassos16Jovem,
+  acaoPassosKitCompletoJovem,
   hrefDocumentoProprioJovem,
   getDadosPaginaCampanhaAdulto,
+  getDadosPaginaCampanhaJovem,
   getDadosWizardRegularizacao,
   marcoInferidoDoLedger,
   superficiesDe,
@@ -27,6 +28,7 @@ const servidor = vi.hoisted(() => ({
   participantes: [] as unknown[],
   duplas: [] as unknown[],
   cicloEventos: [] as unknown[],
+  jovemDuplas: [] as unknown[],
   previa: vi.fn(),
   statusAnistia: vi.fn(),
 }));
@@ -66,7 +68,7 @@ vi.mock("@/lib/queries-especialista", () => ({
 
 vi.mock("@/lib/queries-jovem", () => ({
   getJovemPerfil: async () => null,
-  getJovemDuplas: async () => [],
+  getJovemDuplas: async () => servidor.jovemDuplas,
   getJovemEncontros: async () => [],
   getJovemAssinaturas: async () => [],
   getJovemJornada: async () => null,
@@ -84,7 +86,34 @@ vi.mock("@/lib/queries-campanha", () => ({
   getCampanhaAnistiaPrevia: servidor.previa,
   getCampanhaAnistiaStatus: servidor.statusAnistia,
   getNumerosRematchKitJovem: async () => [],
-  progressoKitCompletoJovemDeCoberturas: () => null,
+  progressoKitCompletoJovemDeCoberturas: (input: {
+    esperados: number;
+    numerosRealizados: readonly number[];
+    numerosRegularizadosOperacionais: readonly number[];
+    numerosRematchComEfeitoKit: readonly number[];
+  }) => {
+    const realizados = new Set(input.numerosRealizados);
+    const regularizados = new Set(
+      [...input.numerosRegularizadosOperacionais, ...input.numerosRematchComEfeitoKit]
+        .filter((numero) => !realizados.has(numero))
+    );
+    const considerados = Math.min(regularizados.size, 12);
+    const total = realizados.size + considerados;
+    const meta = Math.max(input.esperados - 1, 1);
+    const elegivel = input.esperados > 0;
+    return {
+      realizados: realizados.size,
+      regularizadosElegiveis: regularizados.size,
+      regularizadosConsiderados: considerados,
+      totalQuitados: total,
+      esperados: elegivel ? input.esperados : 0,
+      meta,
+      elegivel,
+      limiteRegularizados: 12,
+      completo: elegivel && total >= meta,
+      texto: elegivel ? `${Math.min(total, meta)} de ${meta} passos` : "Sem encontros oficiais vencidos ainda",
+    };
+  },
 }));
 
 const duplaDoMentor = () => ({
@@ -118,6 +147,7 @@ beforeEach(() => {
   servidor.participantes = [];
   servidor.duplas = [duplaDoMentor()];
   servidor.cicloEventos = [];
+  servidor.jovemDuplas = [];
   servidor.previa.mockReset();
   servidor.previa.mockResolvedValue({ numeros: [], quantidade: 0, s0: 0 });
   servidor.statusAnistia.mockReset();
@@ -151,6 +181,73 @@ describe("getDadosPaginaCampanhaAdulto — prévias de regularização", () => {
 
     expect(dados?.vm.resumo.fase).toBe("ativa");
     expect(servidor.previa).toHaveBeenCalledWith("dupla-1");
+  });
+});
+
+describe("régua dinâmica do kit completo do jovem", () => {
+  it("calcula esperados pelo calendário oficial vencido e ignora encontro futuro", async () => {
+    servidor.me = {
+      id: "jovem-1",
+      role: "mentorado",
+      papeis: ["mentorado"],
+      onboarded_em: "2026-01-01T12:00:00Z",
+      cadastro_confirmado_em: "2026-01-01T12:00:00Z",
+    };
+    servidor.participantes = [
+      {
+        campanha_id: servidor.campanha.id,
+        trilha: "jovem",
+        kit_padrao_em: null,
+        kit_completo_em: null,
+        kit_completo_pendente_desde: null,
+        em_revisao: false,
+        entrega_status: null,
+        entregue_em: null,
+      },
+    ];
+    servidor.jovemDuplas = [
+      {
+        id: "dupla-jovem-1",
+        status: "ativa",
+        trilha: "dpp",
+        cronograma_id: "cron-1",
+        iniciada_em: "2026-11-01",
+        regularizacao: null,
+      },
+    ];
+    const hoje = new Date();
+    const dataRelativa = (dias: number) => {
+      const data = new Date(hoje);
+      data.setDate(data.getDate() + dias);
+      return data.toISOString().slice(0, 10);
+    };
+    servidor.cicloEventos = [
+      ...Array.from({ length: 13 }, (_, indice) => ({
+        cronograma_id: "cron-1",
+        tipo: "encontro",
+        numero: indice + 1,
+        data: dataRelativa(indice - 20),
+      })),
+      {
+        cronograma_id: "cron-1",
+        tipo: "encontro",
+        numero: 14,
+        data: dataRelativa(1),
+      },
+    ];
+
+    const dados = await getDadosPaginaCampanhaJovem();
+
+    expect(dados?.vm.resumo.progressoKitCompleto).toMatchObject({
+      esperados: 13,
+      meta: 12,
+      elegivel: true,
+    });
+    expect(
+      dados?.vm.resumo.kitCompleto.requisitos.find(
+        (requisito) => requisito.chave === "jovem:encontros_esperados_menos_um"
+      )
+    ).toMatchObject({ titulo: "completar 12 encontros da dupla" });
   });
 });
 
@@ -428,29 +525,29 @@ describe("hrefAnistiaNaFicha", () => {
 });
 
 
-describe("acaoPassos16Jovem", () => {
+describe("acaoPassosKitCompletoJovem", () => {
   it("plano aberto aponta para a âncora real do combinado", () => {
-    expect(acaoPassos16Jovem({ planoStatus: "proposto", podeCombinarPlano: false })).toEqual({
+    expect(acaoPassosKitCompletoJovem({ planoStatus: "proposto", podeCombinarPlano: false })).toEqual({
       rotulo: "Ver plano combinado",
       href: "/jovem/agenda#plano",
     });
   });
 
   it("sem plano, o portão de recuperação da agenda vira CTA de combinar", () => {
-    expect(acaoPassos16Jovem({ planoStatus: null, podeCombinarPlano: true })).toEqual({
+    expect(acaoPassosKitCompletoJovem({ planoStatus: null, podeCombinarPlano: true })).toEqual({
       rotulo: "Combinar o plano",
       href: "/jovem/agenda#plano",
     });
   });
 
   it("plano contestado usa rótulo de ação para recombinar", () => {
-    expect(acaoPassos16Jovem({ planoStatus: "contestado", podeCombinarPlano: false })).toEqual({
+    expect(acaoPassosKitCompletoJovem({ planoStatus: "contestado", podeCombinarPlano: false })).toEqual({
       rotulo: "Combinar novo plano",
       href: "/jovem/agenda#plano",
     });
   });
 
   it("pendência do mentor/equipe não inventa CTA nem link de regularização", () => {
-    expect(acaoPassos16Jovem({ planoStatus: null, podeCombinarPlano: false })).toBeNull();
+    expect(acaoPassosKitCompletoJovem({ planoStatus: null, podeCombinarPlano: false })).toBeNull();
   });
 });
