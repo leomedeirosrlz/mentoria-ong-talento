@@ -228,6 +228,8 @@ export function DashboardCoordenacao({
         {seletorContexto}
       </header>
 
+      {termo}
+
       {contextoTurma}
 
       {!supervisor && (
@@ -343,11 +345,8 @@ export function DashboardCoordenacao({
           )}
 
           {/* "O que precisa de você" (520): plano e recesso pedindo
-              atenção — motivo antes do rótulo, saída na ficha. Logo
-              depois da fila de situação, antes do termo */}
+              atenção — motivo antes do rótulo, saída na ficha */}
           <PrecisaDeVoce itens={precisaVoce.itens} total={precisaVoce.total} />
-
-          {termo}
 
           {/* esta semana: uma linha por turma — o fechamento do encontro com
               a barra fina. "registraram" conta quem entregou o registro */}

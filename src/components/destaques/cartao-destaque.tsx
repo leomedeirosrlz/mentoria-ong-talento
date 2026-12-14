@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowUpRight } from "@phosphor-icons/react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type {
   DestaqueAcaoId,
@@ -85,7 +85,7 @@ export function CartaoDestaque({
       <article
         data-destaque-card={item.id}
         data-destaque-modo="faixa"
-        className="group/card relative flex min-h-[76px] w-full items-center gap-3 overflow-hidden rounded-2xl bg-[#282925] px-4 py-2.5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 sm:min-h-[84px]"
+        className="group/card relative flex min-h-[84px] w-full items-center gap-3 overflow-hidden rounded-2xl bg-[#161a18] px-5 py-3 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:min-h-[92px] sm:px-6"
       >
         <div
           aria-hidden
@@ -154,12 +154,13 @@ export function CartaoDestaque({
         {(item.acaoPrincipal || item.acaoSecundaria) && (
           <div className="relative flex shrink-0 items-center gap-2">
             {acaoUnicaFaixa && item.acaoPrincipal ? (
-              <span className="inline-flex min-h-8 items-center gap-1 rounded-full bg-white px-3 text-xs font-semibold text-[#323232] shadow-xs transition-colors group-hover/card:bg-white/90">
+              <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#f6f6e8] px-4 text-xs font-semibold text-[#1e2923] shadow-xs transition-colors group-hover/card:bg-white sm:text-sm">
                 {item.acaoPrincipal.rotulo}
-                <ArrowRight
-                  size={13}
+                <ArrowUpRight
+                  size={15}
+                  weight="bold"
                   aria-hidden
-                  className="transition-transform duration-150 group-hover/card:translate-x-0.5"
+                  className="transition-transform duration-200 group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5"
                 />
               </span>
             ) : (
@@ -171,21 +172,21 @@ export function CartaoDestaque({
                       variant="outline"
                       size="sm"
                       onClick={() => onAcaoCard?.(acaoId, item)}
-                      className="relative z-10 min-h-11 rounded-full border-transparent bg-white px-3.5 text-xs font-semibold text-[#323232] hover:bg-white/90 hover:text-[#323232] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                      className="relative z-10 min-h-11 rounded-full border-transparent bg-[#f6f6e8] px-4 text-xs font-semibold text-[#1e2923] hover:bg-white hover:text-[#1e2923] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a] sm:min-h-10 sm:text-sm"
                     >
                       {item.acaoPrincipal.rotulo}
-                      <ArrowRight size={13} aria-hidden />
+                      <ArrowUpRight size={15} weight="bold" aria-hidden />
                     </Button>
                   ) : (
                     <Link
                       href={item.acaoPrincipal.href}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "sm" }),
-                        "relative z-10 min-h-11 rounded-full border-transparent bg-white px-3.5 text-xs font-semibold text-[#323232] hover:bg-white/90 hover:text-[#323232] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                        "relative z-10 min-h-11 rounded-full border-transparent bg-[#f6f6e8] px-4 text-xs font-semibold text-[#1e2923] hover:bg-white hover:text-[#1e2923] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a] sm:min-h-10 sm:text-sm"
                       )}
                     >
                       {item.acaoPrincipal.rotulo}
-                      <ArrowRight size={13} aria-hidden />
+                      <ArrowUpRight size={15} weight="bold" aria-hidden />
                     </Link>
                   ))}
                 {item.acaoSecundaria && (
@@ -212,10 +213,10 @@ export function CartaoDestaque({
       data-destaque-modo={modo}
       data-destaque-ativo={ativo ? "true" : "false"}
       className={cn(
-        "group/card relative flex h-full w-full overflow-hidden rounded-2xl bg-[#282925] text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150",
+        "group/card relative flex h-full w-full overflow-hidden rounded-2xl bg-[#161a18] text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150",
         modo === "carrossel"
-          ? "min-h-[172px] sm:min-h-[180px]"
-          : "min-h-[156px] sm:min-h-[168px]",
+          ? "min-h-[224px] sm:min-h-[252px]"
+          : "min-h-[196px] sm:min-h-[224px]",
         ativo && "hover:shadow-[var(--shadow-border-hover)]"
       )}
     >
@@ -261,48 +262,57 @@ export function CartaoDestaque({
           />
         ))}
 
-      <div className="relative flex min-w-0 flex-1 flex-col p-4 sm:max-w-[66%] sm:p-5">
-        {item.metaDireita && (
-          <div className="flex shrink-0 items-center justify-end gap-2">
-            <span className="shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-white/80 sm:text-[11px]">
-              {item.metaDireitaCurta ? (
-                <>
-                  <span className="sm:hidden">{item.metaDireitaCurta}</span>
-                  <span className="hidden sm:inline">{item.metaDireita}</span>
-                </>
-              ) : (
-                item.metaDireita
-              )}
-            </span>
-          </div>
-        )}
-
-        <h3
-          className={cn(
-            "shrink-0 text-base font-semibold leading-snug tracking-tight text-white sm:text-lg",
-            item.metaDireita ? "mt-2" : "mt-0"
-          )}
+      <div className="relative flex min-w-0 flex-1 flex-col p-5 sm:max-w-[66%] sm:px-8 sm:py-7">
+        <div
+          aria-hidden
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/80"
         >
+          <span
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              classeDotChip(item)
+            )}
+          />
+          <span className="font-medium">{item.eyebrow}</span>
+          {item.metaDireita && (
+            <>
+              <span className="text-white/40">·</span>
+              <span className="shrink-0 whitespace-nowrap font-mono text-[11px] tabular-nums text-white/75">
+                {item.metaDireitaCurta ? (
+                  <>
+                    <span className="sm:hidden">{item.metaDireitaCurta}</span>
+                    <span className="hidden sm:inline">{item.metaDireita}</span>
+                  </>
+                ) : (
+                  item.metaDireita
+                )}
+              </span>
+            </>
+          )}
+        </div>
+
+        <h3 className="mt-3 line-clamp-2 shrink-0 text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-white sm:text-[28px]">
           <ContextoBannerAcessivel item={item} />
           {item.titulo}
         </h3>
 
         <p
           data-destaque-corpo=""
-          className="mt-1 line-clamp-2 text-xs leading-relaxed text-white/85 sm:text-sm"
+          className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
         >
           {item.corpo}
         </p>
 
         {(item.acaoPrincipal || item.acaoSecundaria) && (
-          <div className="mt-auto flex shrink-0 flex-wrap items-center gap-3 pt-3">
+          <div className="mt-auto flex shrink-0 flex-wrap items-center gap-3 pt-4">
             {acaoUnica && item.acaoPrincipal ? (
-              <span className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[#323232] shadow-xs transition-colors group-hover/card:bg-white/90 sm:min-h-8">
+              <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#f6f6e8] px-4.5 text-xs font-semibold text-[#1e2923] shadow-xs transition-colors duration-150 group-hover/card:bg-white sm:text-sm">
                 {item.acaoPrincipal.rotulo}
-                <ArrowRight
-                  size={14}
+                <ArrowUpRight
+                  size={16}
+                  weight="bold"
                   aria-hidden
-                  className="transition-transform duration-150 group-hover/card:translate-x-0.5"
+                  className="transition-transform duration-200 group-hover/card:translate-x-0.5 group-hover/card:-translate-y-0.5 group-focus-within/card:translate-x-0.5 group-focus-within/card:-translate-y-0.5"
                 />
               </span>
             ) : (
@@ -314,21 +324,21 @@ export function CartaoDestaque({
                       variant="outline"
                       size="sm"
                       onClick={() => onAcaoCard?.(acaoId, item)}
-                      className="relative z-10 min-h-11 rounded-full border-transparent bg-white px-3.5 text-xs font-semibold text-[#323232] hover:bg-white/90 hover:text-[#323232] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                      className="relative z-10 min-h-11 rounded-full border-transparent bg-[#f6f6e8] px-4.5 text-xs font-semibold text-[#1e2923] hover:bg-white hover:text-[#1e2923] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a] sm:text-sm"
                     >
                       {item.acaoPrincipal.rotulo}
-                      <ArrowRight size={14} aria-hidden />
+                      <ArrowUpRight size={16} weight="bold" aria-hidden />
                     </Button>
                   ) : (
                     <Link
                       href={item.acaoPrincipal.href}
                       className={cn(
                         buttonVariants({ variant: "outline", size: "sm" }),
-                        "relative z-10 min-h-11 rounded-full border-transparent bg-white px-3.5 text-xs font-semibold text-[#323232] hover:bg-white/90 hover:text-[#323232] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+                        "relative z-10 min-h-11 rounded-full border-transparent bg-[#f6f6e8] px-4.5 text-xs font-semibold text-[#1e2923] hover:bg-white hover:text-[#1e2923] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a] sm:text-sm"
                       )}
                     >
                       {item.acaoPrincipal.rotulo}
-                      <ArrowRight size={14} aria-hidden />
+                      <ArrowUpRight size={16} weight="bold" aria-hidden />
                     </Link>
                   ))}
                 {item.acaoSecundaria && (

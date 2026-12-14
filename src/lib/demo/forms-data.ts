@@ -20,6 +20,7 @@
  */
 
 import { getDemoData, supervisionaDuplaDemo } from "./data";
+import { aberturaDaTurma } from "../retrospectiva-conversas";
 import type { AppRole, Dupla } from "../types";
 import type {
   Formulario,
@@ -1443,8 +1444,8 @@ export function demoJovemJornada(role: AppRole): JovemJornadaDados | null {
     formacao: "formacao",
     recesso: "recesso",
   };
-  const cronograma: EventoJornada[] = data.cicloEventos
-    .filter((e) => e.cronograma_id === dupla.cronograma_id)
+  const eventosDaTurma = data.cicloEventos.filter((e) => e.cronograma_id === dupla.cronograma_id);
+  const cronograma: EventoJornada[] = [...eventosDaTurma]
     .sort((a, b) => (a.data ?? "￿").localeCompare(b.data ?? "￿"))
     .map((e) => ({
       numero: e.numero,
@@ -1511,13 +1512,13 @@ export function demoJovemJornada(role: AppRole): JovemJornadaDados | null {
   const realizados = (dupla.encontros ?? [])
     .filter((e) => e.status === "realizado")
     .sort((a, b) => a.numero - b.numero);
+  const desbloqueada = realizados.some(e => e.numero === 16) ||
+    dupla.status === "concluida" || dupla.status === "encerrada";
   const retrospectiva =
     realizados.length > 0
       ? {
-          desbloqueada:
-            realizados.some((e) => e.numero === 16) ||
-            dupla.status === "concluida" ||
-            dupla.status === "encerrada",
+          desbloqueada,
+          inicio_turma: desbloqueada ? aberturaDaTurma(eventosDaTurma) : null,
           encontros: realizados.map((e) => ({
             numero: e.numero,
             data: e.realizado_em ?? e.data_hora,

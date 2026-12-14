@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Mitr, JetBrains_Mono } from "next/font/google";
 import { MotionConfig } from "motion/react";
+import { ProvedorTransicaoRetrospectiva } from "@/components/retrospectiva/transicao-retrospectiva";
 import { Toaster } from "@/components/ui/sonner";
 import { TemaSync } from "@/components/tema-sync";
 import { demoRole } from "@/lib/demo/mode";
@@ -94,7 +95,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <TemaSync />
         {/* reducedMotion="user": o guard CSS de prefers-reduced-motion não cobre
             animação JS — aqui transform/layout viram instantâneos (fades ficam) */}
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <MotionConfig reducedMotion="user">
+          <ProvedorTransicaoRetrospectiva>{children}</ProvedorTransicaoRetrospectiva>
+        </MotionConfig>
         {/* mobileOffset acima da bottom nav (~57px) e do footer do wizard
             (~68px); em demo no desktop o offset descola da pill float */}
         <Toaster

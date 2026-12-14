@@ -29,6 +29,7 @@ import {
   datasOficiaisDe,
   encCorrenteDe,
   estacoesJornada,
+  temStoriesDaJovem,
   momentoRefazerRoda,
   parRoda,
   resumoJornada,
@@ -61,6 +62,7 @@ import {
 } from "@/lib/queries-jovem";
 import { getPdmResumo } from "@/lib/queries-pdm";
 import { dadosRetrospectivaJovem } from "@/lib/retrospectiva";
+import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
 import { RetrospectivaJornada } from "@/components/retrospectiva-jornada";
 import { getConsolidadoTerceirosJovem } from "@/lib/terceiros/queries";
 import { MateriaisLista } from "@/components/materiais-jovem-lista";
@@ -85,7 +87,11 @@ export const metadata: Metadata = { title: "Materiais" };
 // (0071) e o 360º chega por `jornada.avaliacao_360`: os dois não têm
 // item em `instrumentos`.
 
-export default async function JovemMateriais() {
+export default async function JovemMateriais({
+  searchParams,
+}: {
+  searchParams: Promise<{ retrospectiva?: string | string[] }>;
+}) {
   const [
     me,
     jornada,
@@ -366,6 +372,7 @@ export default async function JovemMateriais() {
             dupla.mentor_nome_social ?? dupla.mentor_nome ?? "Seu mentor",
         },
         mentoradoNome: me.nome_social || me.nome,
+        inicioTurma: jornada.retrospectiva?.inicio_turma,
         cronograma: jornada.cronograma,
         encontros: encontrosDpp,
         temas: jornada.retrospectiva?.encontros ?? [],
@@ -394,6 +401,31 @@ export default async function JovemMateriais() {
         desbloqueada: true,
       })
     : null;
+
+  const temStories = temStoriesDaJovem(duplas, encontros);
+  if (retroJovem && temStories && (await searchParams).retrospectiva === "stories") {
+    const [{ EdicaoPrivada }, { carregarAtividadeRetro }, { dadosStoriesDaJovem }] =
+      await Promise.all([
+        import("@/components/retrospectiva/edicao-privada"),
+        import("@/lib/retrospectiva-atividade-carga"),
+        import("@/lib/retrospectiva-stories"),
+      ]);
+    const datas = retroJovem.encontros.flatMap(e => e.data ? [e.data] : []).sort();
+    const fechada = dupla.status === "concluida" || dupla.status === "encerrada";
+    const fim = dupla.encerrada_em ?? (fechada ? datas.at(-1) ?? null : null);
+    const inicio = retroJovem.inicioTurma ?? dupla.iniciada_em ?? datas[0] ?? null;
+    const stories = dadosStoriesDaJovem(
+      retroJovem,
+      encontrosDpp,
+      dupla.turma ? turmaLonga(dupla.turma) : "",
+    );
+    const atividade = await carregarAtividadeRetro(
+      fechada && !fim ? null : inicio,
+      fim,
+      { metas: retroJovem.pdm, areas: stories.roda?.areas },
+    );
+    return <EdicaoPrivada dados={{ ...stories, atividade }} />;
+  }
 
   return (
     <div className="space-y-6">
@@ -568,7 +600,20 @@ export default async function JovemMateriais() {
       {/* REALIZA-359 — a retrospectiva DELA: mesma tela derivada da
           ficha, alimentada só pelo recorte mentee (sem notas do mentor,
           sem a autoavaliação dele — o bloco nem renderiza) */}
-      {retroJovem && <RetrospectivaJornada dados={retroJovem} />}
+      {retroJovem && (
+        <div id="retrospectiva" className="space-y-3">
+          {temStories && (
+            <Link
+              href={CONVITE_RETROSPECTIVA.acaoPrincipal.href}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--brand-lime)] px-5 font-medium text-[var(--brand-ink)]"
+            >
+              Ver minha retrospectiva <CaretRight size={16} aria-hidden />
+            </Link>
+          )}
+          <RetrospectivaJornada dados={retroJovem} />
+        </div>
+      )}
 
       {/* Como as pessoas próximas te veem (0103): a síntese anônima que o
           mentor publica. A coleta ficou fora da plataforma (decisão Leo,

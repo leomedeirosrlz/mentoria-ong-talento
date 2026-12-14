@@ -257,14 +257,41 @@ function linhaEstadoAdulto(
   return `Kit completo: ${resumo.kitCompleto.cumpridos} de ${resumo.kitCompleto.total} passos${falta}`;
 }
 
-const SHELL_CARD =
-  "group/card relative flex h-full w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl bg-[#282925] p-3.5 text-white shadow-[var(--shadow-border)] sm:p-4";
-const LINK_COVER =
-  "absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+/** Chamada principal do banner da campanha: sempre ação (CTA), nunca status. */
+function chamadaCtaAdulto(
+  resumo: ResumoCampanhaAdultoVM,
+  m: MarcosAdultoResultado
+): string {
+  if (resumo.fase === "encerrada") {
+    return "Veja suas conquistas na campanha";
+  }
+  if (
+    resumo.revisaoPosTrava ||
+    m.kitCompletoDesbloqueado ||
+    (resumo.kitCompleto.completo &&
+      (resumo.esperaKitCompleto.estado === "em_espera" ||
+        resumo.esperaKitCompleto.estado === "em_revisao"))
+  ) {
+    return "Acompanhe o seu kit completo";
+  }
+  if (!m.kitPadraoDesbloqueado) {
+    return "Complete os passos e garanta seu kit";
+  }
+  if (resumo.trilha === "mentor_sem_dupla") {
+    return "Confira seu kit padrão da campanha";
+  }
+  return "Falta pouco pro kit completo";
+}
 
-/** Card âncora da campanha na home do mentor/especialista (T028). Banner
- *  editorial mínimo: nome, pontos, trilha de marcos e uma linha de estado;
- *  abre /campanha. */
+const SHELL_CARD =
+  "group/card relative flex h-full w-full overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_84%_50%,hsl(78_36%_22%/0.95)_0%,#17231e_48%,#111918_82%)] p-5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-8 sm:py-7";
+const LINK_COVER =
+  "absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a]";
+
+/** Banner da campanha na home do mentor/especialista (T028).
+ *  Segue a gramática unificada de banners da home: contexto no topo, chamada
+ *  orientada a ação (CTA), apoio curto, pílula CTA à esquerda e vitrine dos
+ *  kits à direita; abre /campanha. */
 export function CardCampanhaAdulto({
   resumo,
   className,
@@ -275,72 +302,96 @@ export function CardCampanhaAdulto({
   if (resumo.fase === "desligada") return null;
 
   const encerrada = resumo.fase === "encerrada";
-  const rotuloCta = encerrada ? "Ver conquistas" : "Ver mais";
-  const ariaCard = `${resumo.tituloCampanha}: abrir a página da campanha`;
+  const rotuloCta = encerrada
+    ? "Ver conquistas"
+    : resumo.fase === "inelegivel"
+      ? "Ver campanha"
+      : "Abrir campanha";
+  const ariaCard = `${resumo.tituloCampanha}: ${rotuloCta.toLowerCase()}`;
 
   if (resumo.fase === "inelegivel") {
     return (
       <article
         data-campanha-card="adulto"
         data-campanha-fase="inelegivel"
-        className={cn(SHELL_CARD, "min-h-[120px]", className)}
+        className={cn(SHELL_CARD, "min-h-[224px] flex-col sm:min-h-[252px]", className)}
       >
         <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold tracking-tight sm:text-base">
-              {resumo.tituloCampanha}
-            </h3>
+        <div className="relative flex min-w-0 flex-1 flex-col sm:max-w-[66%]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--brand-lime)]" />
+            <span className="font-medium">{resumo.tituloCampanha}</span>
             <Badge
               variant="outline"
-              className="border-white/25 bg-white/10 text-white/85"
+              className="border-white/25 bg-white/10 text-[11px] text-white/85"
             >
               Participação
             </Badge>
           </div>
-          <p className="line-clamp-2 text-xs leading-snug text-white/80 sm:text-sm">
+          <h3 className="mt-3 text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-white sm:text-[28px]">
+            Conheça a campanha {resumo.tituloCampanha}
+          </h3>
+          <p
+            data-destaque-corpo=""
+            className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
+          >
             {resumo.motivoInelegivel ??
               "Você acompanha esta edição como apoio da equipe, sem trilha individual de kits."}
           </p>
+          <div className="mt-auto pt-4">
+            <PillCampanha rotulo={rotuloCta} />
+          </div>
         </div>
-        <PillCampanha rotulo={rotuloCta} />
       </article>
     );
   }
 
   const m = montarMarcosAdulto(resumo);
+  const chamada = chamadaCtaAdulto(resumo, m);
 
   return (
     <article
       data-campanha-card="adulto"
       data-campanha-fase={resumo.fase}
-      className={cn(SHELL_CARD, "min-h-[172px] sm:min-h-[180px]", className)}
+      className={cn(SHELL_CARD, "min-h-[224px] sm:min-h-[252px]", className)}
     >
       <Link href={resumo.hrefDetalhes} aria-label={ariaCard} className={LINK_COVER} />
 
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold tracking-tight sm:text-base">
-            {resumo.tituloCampanha}
+      <div className="relative grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.85fr)] sm:items-center sm:gap-6">
+        <div className="flex min-w-0 flex-col">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/80">
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--brand-lime)]" />
+            <span className="font-medium">{resumo.tituloCampanha}</span>
+            <span aria-hidden className="text-white/40">·</span>
+            <span className="font-mono text-[11px] tabular-nums text-white/75">
+              {textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto)}
+            </span>
+          </div>
+
+          <h3 className="mt-3 text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-balance text-white sm:text-[28px]">
+            {chamada}
           </h3>
-          <span className="font-mono text-[11px] tabular-nums text-white/70">
-            {textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto)}
-          </span>
+
+          <p
+            data-destaque-corpo=""
+            className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
+          >
+            {linhaEstadoAdulto(resumo, m)}
+          </p>
+
+          <div className="mt-auto pt-4">
+            <PillCampanha rotulo={rotuloCta} />
+          </div>
         </div>
 
-        <TrilhaMarcosMiniCampanha
-          marcos={m.marcos}
-          tom="lime"
-          conectorFracao={m.conectorFracao}
-          conectorTom={m.conectorTom}
-        />
-      </div>
-
-      <div className="flex items-end justify-between gap-2.5">
-        <p className="min-w-0 text-xs leading-snug text-white/85">
-          {linhaEstadoAdulto(resumo, m)}
-        </p>
-        <PillCampanha rotulo={rotuloCta} />
+        <div className="hidden rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10 sm:block">
+          <TrilhaMarcosMiniCampanha
+            marcos={m.marcos}
+            tom="lime"
+            conectorFracao={m.conectorFracao}
+            conectorTom={m.conectorTom}
+          />
+        </div>
       </div>
     </article>
   );

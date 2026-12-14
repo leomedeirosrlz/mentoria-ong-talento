@@ -31,6 +31,7 @@ export default async function JovemCampanhaPage() {
     return (
       <div className="mx-auto w-full max-w-4xl">
         <PaginaCampanhaJovem
+          demo="persona"
           dados={EXEMPLO_PAGINA_JOVEM_70}
           hrefVoltar="/jovem"
           hrefEndereco="/jovem/perfil#endereco"
