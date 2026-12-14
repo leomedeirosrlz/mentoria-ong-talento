@@ -4,13 +4,22 @@
 // (IA_TOOLS/executarTool) — aqui muda a autenticação (PAT no lugar do
 // cookie) e o envelope (JSON-RPC no lugar de SSE).
 //
-// Auth: `Authorization: Bearer rlz_mcp_…` — a RPC ia_mcp_autorizar
-// resolve sha256 → profile + papéis. Todos os papéis conectam (fase
-// escrita): o gate PAPEIS_MCP cobre o programa inteiro e o allowlist
-// fino mora no `roles` de cada tool.
-// Execução: JWT-impersonado do dono do PAT (clientImpersonado) — a RLS
-// decide o escopo exatamente como no chat; service-role só autentica o
-// token. Tools `escreve` passam pelo envelope pendente_confirmacao (0163):
+// Auth: dois Bearer convivem no mesmo `Authorization`:
+//   · PAT `rlz_mcp_…` — a RPC ia_mcp_autorizar resolve sha256 → profile
+//     + papéis (caminho original, sem regressão);
+//   · access token OAuth 2.1 do Supabase (JWT) — validado com
+//     auth.getClaims(token), perfil resolvido por user_id = sub e os
+//     papéis montados com a mesma lógica da RPC (profile_papeis com
+//     fallback pro role primário). Os clientes MCP modernos (Claude)
+//     conectam por OAuth: o 401 leva WWW-Authenticate apontando pros
+//     metadados do recurso (/.well-known/oauth-protected-resource),
+//     que indicam o issuer do Supabase.
+// Todos os papéis conectam (fase escrita): o gate PAPEIS_MCP cobre o
+// programa inteiro e o allowlist fino mora no `roles` de cada tool.
+// Execução: JWT do dono sob RLS — PAT vira sessão via clientImpersonado,
+// OAuth roda com o próprio access token (clientComTokenUsuario); a RLS
+// decide o escopo exatamente como no chat; service-role só autentica.
+// Tools `escreve` passam pelo envelope pendente_confirmacao (0163):
 // a 1ª chamada devolve prévia sem efeito, a 2ª consome e executa.
 //
 // A rota fica FORA da auth do proxy: o middleware só protege páginas;
@@ -21,9 +30,16 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { ESCRITAS_DOMINIO, executarTool, IA_TOOL_CATALOGO } from "@/lib/ia/tools";
 import { MCP_INSTRUCOES } from "@/lib/ia/mcp-prompt";
-import { PAPEIS_MCP } from "@/lib/ia/mcp-papeis";
 import { consumirLimiteIa } from "@/lib/ia/rate-limit";
-import { clientImpersonado } from "@/lib/ia/impersonar";
+import { clientComTokenUsuario, clientImpersonado } from "@/lib/ia/impersonar";
+import {
+  cabecalhoWwwAuthenticate,
+  ehPatMcp,
+  extrairBearer,
+  origemDoRequest,
+  papeisEfetivos,
+  temPapelMcp,
+} from "@/lib/ia/mcp-oauth";
 import type { AppRole } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -70,39 +86,93 @@ function clientServico() {
 }
 
 export async function POST(req: Request) {
-  // ---- auth: Bearer PAT → profile + papéis (papel no programa) ----
-  const token = /^Bearer\s+(.+)$/.exec(req.headers.get("authorization") ?? "")
-    ?.[1]?.trim();
+  // ---- auth: dois Bearers no mesmo Authorization (PAT ou JWT OAuth) ----
+  // Todo 401 leva WWW-Authenticate apontando pros metadados do recurso —
+  // é por ele que o cliente MCP descobre o AS (Supabase) e começa o
+  // fluxo OAuth. `error="invalid_token"` só quando um token foi
+  // apresentado e recusado; sem token, desafio puro.
+  const origem = origemDoRequest(req.url);
+  const naoAutorizado = (invalido: boolean, error: string) =>
+    NextResponse.json(
+      { error },
+      {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": cabecalhoWwwAuthenticate(origem, { invalido }),
+        },
+      }
+    );
+  const token = extrairBearer(req.headers.get("authorization"));
   if (!token) {
-    return NextResponse.json(
-      { error: "Token ausente — Authorization: Bearer rlz_mcp_…" },
-      { status: 401 }
+    return naoAutorizado(
+      false,
+      "Token ausente — Authorization: Bearer rlz_mcp_… ou JWT OAuth."
     );
   }
   const supabase = clientServico();
-  const { data: authRows } = await supabase.rpc("ia_mcp_autorizar", {
-    p_token: token,
-  });
-  const autorizado = authRows?.[0] as
-    | {
-        profile_id: string;
-        user_id: string | null;
-        papel: AppRole | null;
-        papeis: AppRole[];
-      }
-    | undefined;
-  if (!autorizado) {
-    return NextResponse.json(
-      { error: "Token inválido ou revogado." },
-      { status: 401 }
+
+  // identidade resolvida pros dois caminhos: quem executa as tools é
+  // sempre o dono sob RLS — PAT vira sessão mintada (clientImpersonado),
+  // JWT OAuth roda com o próprio token (clientComTokenUsuario)
+  let userId: string | null = null;
+  // lazy: o client de execução só nasce no tools/call — initialize e
+  // tools/list não pagam mint de sessão nem montam client à toa
+  let resolverClientExec: (() => Promise<unknown>) | null = null;
+  let papeis: AppRole[] = [];
+
+  if (ehPatMcp(token)) {
+    // ---- caminho PAT (original, sem regressão) ----
+    const { data: authRows } = await supabase.rpc("ia_mcp_autorizar", {
+      p_token: token,
+    });
+    const autorizado = authRows?.[0] as
+      | {
+          profile_id: string;
+          user_id: string | null;
+          papel: AppRole | null;
+          papeis: AppRole[];
+        }
+      | undefined;
+    if (!autorizado) {
+      return naoAutorizado(true, "Token inválido ou revogado.");
+    }
+    userId = autorizado.user_id;
+    papeis = papeisEfetivos(autorizado.papel, autorizado.papeis ?? []);
+    const donoId = autorizado.user_id;
+    resolverClientExec =
+      donoId != null ? () => clientImpersonado(donoId) : null;
+  } else {
+    // ---- caminho OAuth (JWT do Supabase) ----
+    // getClaims valida assinatura (JWKS do AS) + exp; sub é o user_id.
+    const { data: claims } = await supabase.auth.getClaims(token);
+    const sub = claims?.claims?.sub;
+    if (!sub) {
+      return naoAutorizado(true, "Token inválido ou expirado.");
+    }
+    // perfil por user_id = sub, via service-role (ainda não sabemos quem
+    // é o dono antes de resolver; a execução NÃO usa este client)
+    const { data: perfil } = await supabase
+      .from("profiles")
+      .select("id, role, ativo")
+      .eq("user_id", sub)
+      .maybeSingle();
+    // pessoa desativada = 401 (paridade com o gate `ativo` da RPC 0159)
+    if (!perfil || !perfil.ativo) {
+      return naoAutorizado(true, "Token inválido ou expirado.");
+    }
+    const { data: vinculos } = await supabase
+      .from("profile_papeis")
+      .select("papel")
+      .eq("profile_id", perfil.id);
+    userId = sub;
+    papeis = papeisEfetivos(
+      perfil.role as AppRole | null,
+      (vinculos ?? []).map((v) => v.papel as AppRole | null)
     );
+    resolverClientExec = () => Promise.resolve(clientComTokenUsuario(token));
   }
-  const papeis: AppRole[] = autorizado.papeis?.length
-    ? autorizado.papeis
-    : autorizado.papel
-      ? [autorizado.papel]
-      : [];
-  if (!papeis.some((p) => PAPEIS_MCP.includes(p))) {
+
+  if (!temPapelMcp(papeis)) {
     return NextResponse.json(
       { error: "O acesso por IA externa ainda não está disponível pro seu papel." },
       { status: 403 }
@@ -151,14 +221,17 @@ export async function POST(req: Request) {
       if (typeof nome !== "string") {
         return rpcErro(id, -32602, "params.name ausente.");
       }
-      // execução com o JWT real do dono do PAT (sdd D1): RLS escopa as
-      // queries — supervisor vê só o supervisionado, como no chat.
-      // Fail-closed: sem sessão mintada a rota não cai de volta pro
-      // service-role (seria o priv-esc que estamos fechando)
-      if (!autorizado.user_id) {
+      // execução com o JWT real do dono (sdd D1): RLS escopa as queries
+      // — supervisor vê só o supervisionado, como no chat. PAT resolve o
+      // client mintando a sessão do dono; OAuth usa o próprio access
+      // token já validado. Fail-closed (ambos): sem client a rota não
+      // cai de volta pro service-role (seria o priv-esc que fechamos).
+      if (!userId) {
         return rpcErro(id, -32000, "Conta sem usuário vinculado.");
       }
-      const clientExec = await clientImpersonado(autorizado.user_id);
+      const clientExec = (await resolverClientExec?.()) as Awaited<
+        ReturnType<typeof clientImpersonado>
+      > | undefined;
       if (!clientExec) {
         return rpcErro(
           id,

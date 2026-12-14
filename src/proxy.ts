@@ -23,5 +23,8 @@ export const config = {
   // do browser precisa chegar no rewrite sem redirect pra /login.
   // /supabase é o proxy same-origin do Supabase local — o rewrite acontece
   // depois do proxy; sem excluir aqui o login seria redirecionado pra /login.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|llms.txt|monitoring(?:/|$)|supabase(?:/|$)|.*opengraph-image.*|.*twitter-image.*|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt)$).*)"],
+  // /.well-known/oauth-protected-resource são os metadados públicos
+  // (RFC 9728) do MCP — cliente sem cookie busca aí o issuer do AS;
+  // com o proxy rodando, o miss de sessão viraria redirect pra /login.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|llms.txt|monitoring(?:/|$)|supabase(?:/|$)|\\.well-known(?:/|$)|.*opengraph-image.*|.*twitter-image.*|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt)$).*)"],
 };
