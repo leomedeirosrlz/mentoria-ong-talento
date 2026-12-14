@@ -20,7 +20,7 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { POST } from "@/app/api/mcp/route";
 import { PAPEIS_MCP } from "@/lib/ia/mcp-papeis";
@@ -91,17 +91,23 @@ const JWT = "eyJhbGciOiJIUzI1NiJ9.payload.sig";
 
 function req(
   body: unknown = { jsonrpc: "2.0", id: 1, method: "initialize" },
-  auth: string | null = `Bearer ${TOKEN}`
+  auth: string | null = `Bearer ${TOKEN}`,
+  extras: Record<string, string> = {}
 ) {
   return new Request("http://app.test/api/mcp", {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...(auth ? { authorization: auth } : {}),
+      ...extras,
     },
     body: JSON.stringify(body),
   });
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 /** Dono do PAT com os papéis que a RPC autorizou. */
 function autorizado(papel: string | null, papeis: string[] | null) {
@@ -144,6 +150,30 @@ describe("/api/mcp — Bearer PAT", () => {
     expect(www).toContain(".well-known/oauth-protected-resource");
     expect(www).not.toContain("invalid_token");
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("atrás de proxy, o 401 aponta o resource_metadata pra origem pública — nunca pro host interno", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
+    const res = await POST(
+      req(undefined, null, {
+        host: "localhost:3099",
+        "x-forwarded-host": "mentoria.realiza.vc",
+        "x-forwarded-proto": "https",
+      })
+    );
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate") ?? "").toContain(
+      'resource_metadata="https://mentoria.realiza.vc/.well-known/oauth-protected-resource"'
+    );
+  });
+
+  it("com NEXT_PUBLIC_SITE_URL, o 401 usa a origem canônica do deploy", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://mentoria.realiza.vc");
+    const res = await POST(req(undefined, null));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate") ?? "").toContain(
+      'resource_metadata="https://mentoria.realiza.vc/.well-known/oauth-protected-resource"'
+    );
   });
 
   it.each(["", "Bearer", "Basic abc", "Bearer   "])(
