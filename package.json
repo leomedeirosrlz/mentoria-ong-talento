@@ -22,6 +22,7 @@
     "supabase:reset:e2e": "node scripts/e2e-supabase-reset.mjs",
     "typecheck": "next typegen && tsc --noEmit",
     "guard": "node scripts/repo-guard.mjs",
+    "ux-audit": "node scripts/ux-audit/runner.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm guard"
   },
   "engines": {
@@ -55,6 +56,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
