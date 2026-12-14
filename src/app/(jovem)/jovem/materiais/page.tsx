@@ -90,7 +90,7 @@ export const metadata: Metadata = { title: "Materiais" };
 export default async function JovemMateriais({
   searchParams,
 }: {
-  searchParams: Promise<{ retrospectiva?: string | string[] }>;
+  searchParams: Promise<{ retrospectiva?: string | string[]; edicao?: string | string[] }>;
 }) {
   const [
     me,
@@ -404,6 +404,24 @@ export default async function JovemMateriais({
 
   const temStories = temStoriesDaJovem(duplas, encontros);
   if (retroJovem && temStories && (await searchParams).retrospectiva === "stories") {
+    // Edição agregada (D6/Fatia D): com `edicao=agregada` na query o caminho
+    // tenta a composição multi-capítulo (carga + copy por capítulo +
+    // conectores v7 + adaptador) antes do legado. A flag segue o mecanismo
+    // de entrada da própria página — searchParam, como `retrospectiva=`
+    // — porque o repo não tem padrão de feature flag; qualquer ausência,
+    // falha ou sequência vazia cai no legado intacto abaixo.
+    if ((await searchParams).edicao === "agregada") {
+      const [{ tentarSequenciaEdicaoAgregadaJovem }, { EdicaoAgregadaPrivada }] =
+        await Promise.all([
+          import("@/lib/retrospectiva-edicao-agregada"),
+          import("@/components/retrospectiva/edicao-agregada"),
+        ]);
+      // null em qualquer ausência/falha — o legado abaixo segue intacto
+      const cenas = await tentarSequenciaEdicaoAgregadaJovem();
+      if (cenas) {
+        return <EdicaoAgregadaPrivada cenas={cenas} />;
+      }
+    }
     const [{ EdicaoPrivada }, { carregarAtividadeRetro }, { dadosStoriesDaJovem }] =
       await Promise.all([
         import("@/components/retrospectiva/edicao-privada"),

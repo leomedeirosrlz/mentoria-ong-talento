@@ -40,6 +40,17 @@ import {
   type PapelRetro,
   type RetroMomento,
 } from "./retrospectiva-momentos";
+import {
+  getDuplaEventosStatus,
+  type DuplaEventoStatusRow,
+} from "./queries-dupla-eventos";
+import { carregarContagemAtividadeRetro } from "./retrospectiva-atividade-carga";
+import type {
+  RetroAtividadeFonte,
+  RetroAvaliacaoFonte,
+} from "./retrospectiva-engine-fatos";
+import { tempoRegistrado } from "./retrospectiva-stories";
+import { turmaLonga } from "./turma";
 import type {
   CicloEvento,
   Dupla,
@@ -63,6 +74,32 @@ export type RetroJornadaCarga = {
   fase: FaseRetrospectiva;
   dados: DadosRetrospectiva;
   momentos: RetroMomento[];
+  /** Transições de status da dupla no ledger 0140, já filtradas para ESTA
+   *  jornada — a fonte do fato de retorno (pausa→retomada) na engine.
+   *  Sob a RLS atual a jovem não lê dupla_eventos: na carga dela a lista
+   *  vem vazia e o fato simplesmente não existe (degradação correta). */
+  eventosDupla?: readonly DuplaEventoStatusRow[];
+  /** FD-3 — fonte completa da engine atravessando a carga. Todos opcionais
+   *  e degradáveis: ausência/falha da fonte significa fato não emitido,
+   *  nunca quebra da carga. São metadados da jornada (como o ledger): a
+   *  composição recria os blocos, então quem monta anexa depois pelo
+   *  duplaId — ver comFontesDeCapitulo. */
+  /** Minutos somados das sessões realizadas da dupla (duracao_min, mesmo
+   *  tempoRegistrado do stories legado — sessão combinada conta uma vez;
+   *  null se alguma sessão ficou sem duração). Alimenta tempo:total e o
+   *  slot horas_de_encontro. */
+  minutosEmDupla?: number | null;
+  /** Contagem crua de atividade da jovem na janela do capítulo (mesmas
+   *  leituras da edição legada). Sem caminho legado pro mentor — ausente
+   *  na carga dele por construção, não por falha. */
+  atividade?: RetroAtividadeFonte | null;
+  /** Detalhe das avaliações da dupla (sentimento/avancei/temas) no recorte
+   *  que o papel já lê — a engine reforça o gate por papel nos fatos. */
+  avaliacoes?: readonly RetroAvaliacaoFonte[];
+  /** Declaração de Visão do PDM — só povoa o recorte da jovem. */
+  visao?: string | null;
+  /** Label da turma da dupla, no formato longo do stories legado. */
+  turma?: string | null;
 };
 
 export type RetroCarga = {
@@ -119,6 +156,80 @@ function jornadasDaEdicao(edicao: EdicaoRetrospectiva): RetroJornadaCarga[] {
     dados: jornada.dados,
     momentos: jornada.momentos,
   }));
+}
+
+/** Anexa o ledger de eventos às jornadas da carga pronta: uma leitura em
+ *  lote por carga, cada jornada recebe SÓ os eventos da própria dupla —
+ *  o fato de retorno de um capítulo nunca lê a transição de outro. Fica
+ *  depois da composição de propósito: comporEdicaoRetrospectiva recria os
+ *  blocos e só os campos da edição atravessam, então o ledger é metadado
+ *  da carga, não da edição. */
+async function comEventosDaDupla(carga: RetroCarga | null): Promise<RetroCarga | null> {
+  if (!carga) return carga;
+  const eventos = await getDuplaEventosStatus(
+    carga.jornadas.map((jornada) => jornada.duplaId),
+  );
+  return {
+    ...carga,
+    jornadas: carga.jornadas.map((jornada) => ({
+      ...jornada,
+      eventosDupla: eventos.filter((evento) => evento.dupla_id === jornada.duplaId),
+    })),
+  };
+}
+
+/** Janela de atividade de um capítulo — mesma leitura da superfície
+ *  legada: começa na turma/início da dupla/primeiro encontro e fecha no
+ *  encerramento (ou no último encontro de uma dupla fechada). Dupla em
+ *  andamento tem fim aberto (= agora, dentro de janelaDaAtividade). Dupla
+ *  fechada sem data nenhuma não sustenta janela — início null, fonte
+ *  ausente, nenhum fato inventado. */
+function janelaAtividadeCapitulo(
+  dupla: {
+    status: DuplaStatus;
+    iniciada_em?: string | null;
+    encerrada_em?: string | null;
+  },
+  dados: DadosRetrospectiva,
+): { inicio: string | null; fim: string | null } {
+  const datas = dados.encontros
+    .flatMap((encontro) => (encontro.data ? [encontro.data] : []))
+    .sort();
+  const fechada =
+    dupla.status === "concluida" ||
+    dupla.status === "encerrada" ||
+    !!dupla.encerrada_em;
+  const fim = dupla.encerrada_em ?? (fechada ? (datas.at(-1) ?? null) : null);
+  const inicio =
+    dados.inicioTurma ?? dupla.iniciada_em ?? datas[0] ?? null;
+  return { inicio: fechada && !fim ? null : inicio, fim };
+}
+
+/** Anexa a fonte completa (FD-3) às jornadas da carga pronta, casando por
+ *  duplaId com os capítulos de origem — mesmo motivo do ledger: a
+ *  composição recria os blocos e só os campos da edição atravessam, então
+ *  minutos/atividade/avaliações/visão/turma são metadado da carga. */
+function comFontesDeCapitulo(
+  carga: RetroCarga | null,
+  capitulos: readonly RetroJornadaCarga[],
+): RetroCarga | null {
+  if (!carga) return carga;
+  const porDupla = new Map(capitulos.map((capitulo) => [capitulo.duplaId, capitulo]));
+  return {
+    ...carga,
+    jornadas: carga.jornadas.map((jornada) => {
+      const fonte = porDupla.get(jornada.duplaId);
+      if (!fonte) return jornada;
+      return {
+        ...jornada,
+        minutosEmDupla: fonte.minutosEmDupla ?? null,
+        atividade: fonte.atividade ?? null,
+        avaliacoes: fonte.avaliacoes ?? [],
+        visao: fonte.visao ?? null,
+        turma: fonte.turma ?? null,
+      };
+    }),
+  };
 }
 
 function cargaDaEdicao(
@@ -230,6 +341,11 @@ async function capituloDppJovem(input: {
   });
 
   if (dados.fase === "zerada") return null;
+  const janelaAtividade = janelaAtividadeCapitulo(dupla, dados);
+  const atividade = await carregarContagemAtividadeRetro(
+    janelaAtividade.inicio,
+    janelaAtividade.fim,
+  ).catch(() => null);
   const origem = origemDaDuplaJovem(dupla);
   return {
     origem,
@@ -242,6 +358,23 @@ async function capituloDppJovem(input: {
       avaliacoes: avaliacoesDaDupla,
       visao: pdm?.visao ?? null,
     }),
+    minutosEmDupla: tempoRegistrado(encontrosDaDupla),
+    atividade,
+    avaliacoes: avaliacoesDaDupla.flatMap((avaliacao) =>
+      avaliacao.encontro?.numero != null
+        ? [
+            {
+              numero: avaliacao.encontro.numero,
+              estrelas: avaliacao.estrelas,
+              temas: avaliacao.temas,
+              sentimento: avaliacao.sentimento,
+              avancei: avaliacao.avancei,
+            },
+          ]
+        : [],
+    ),
+    visao: pdm?.visao ?? null,
+    turma: dupla.turma ? turmaLonga(dupla.turma) : null,
   };
 }
 
@@ -359,6 +492,11 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
       });
 
       if (dadosEsp.fase === "zerada") return null;
+      const janelaEsp = janelaAtividadeCapitulo(duplaEsp, dadosEsp);
+      const atividadeEsp = await carregarContagemAtividadeRetro(
+        janelaEsp.inicio,
+        janelaEsp.fim,
+      ).catch(() => null);
       const origem = origemDaDuplaJovem(duplaEsp);
       return {
         origem,
@@ -371,6 +509,23 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
           avaliacoes: avaliacoesEsp,
           visao: null,
         }),
+        minutosEmDupla: tempoRegistrado(encontrosEsp),
+        atividade: atividadeEsp,
+        avaliacoes: avaliacoesEsp.flatMap((avaliacao) =>
+          avaliacao.encontro?.numero != null
+            ? [
+                {
+                  numero: avaliacao.encontro.numero,
+                  estrelas: avaliacao.estrelas,
+                  temas: avaliacao.temas,
+                  sentimento: avaliacao.sentimento,
+                  avancei: avaliacao.avancei,
+                },
+              ]
+            : [],
+        ),
+        visao: null,
+        turma: duplaEsp.turma ? turmaLonga(duplaEsp.turma) : null,
       };
     }),
   );
@@ -382,7 +537,9 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
     leitorId: me.id,
     papel: "jovem",
   });
-  return cargaDaEdicao(edicao, "jovem");
+  return comEventosDaDupla(
+    comFontesDeCapitulo(cargaDaEdicao(edicao, "jovem"), candidatas),
+  );
 }
 
 async function capituloMentor(input: {
@@ -449,6 +606,8 @@ async function capituloMentor(input: {
       papel: "mentor",
       avaliacoes: [],
     }),
+    minutosEmDupla: tempoRegistrado(dupla.encontros),
+    turma: dupla.turma ? turmaLonga(dupla.turma) : null,
   };
 }
 
@@ -479,7 +638,9 @@ export async function carregarRetroMentor(): Promise<RetroCarga | null> {
     leitorId: me.id,
     papel: "mentor",
   });
-  return cargaDaEdicao(edicao, "mentor");
+  return comEventosDaDupla(
+    comFontesDeCapitulo(cargaDaEdicao(edicao, "mentor"), candidatas),
+  );
 }
 
 /** Recorte legado da ficha — mentor da dupla ou staff que o RLS deixa ler

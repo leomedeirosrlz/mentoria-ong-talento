@@ -104,6 +104,9 @@ export const RETRO_SLOTS_PERMITIDOS = [
   "encontros_realizados",
   "encontros_total",
   "tempo_em_dupla",
+  "horas_de_encontro",
+  "tema_principal",
+  "periodo",
   "combinados_feitos",
   "combinados_total",
   "metas_atingidas",
@@ -359,9 +362,20 @@ export type RetroAvaliacaoFonte = {
   avancei?: string | null;
 };
 
+/** Linha mínima do ledger `dupla_eventos` (0140) para o gatilho de
+ *  retorno: a engine não lê banco — quem carrega (carga/batch) anexa as
+ *  transições da dupla na fonte da jornada. */
+export type RetroEventoDupla = {
+  tipo: string;
+  de: string | null;
+  para: string | null;
+  em: string;
+};
+
 export type RetroJornadaFonte = {
   duplaId: string;
   dados: DadosRetrospectiva;
+  eventosDupla?: readonly RetroEventoDupla[];
   stories?: DadosStories | null;
   atividade?: RetroAtividadeFonte | null;
   atividadeDerivada?: AtividadeRetro | null;
@@ -485,7 +499,7 @@ function contarChaves(valores: readonly (string | null | undefined)[]) {
     .join(",");
 }
 
-function montarFatosJornada(
+export function montarFatosJornada(
   fonte: RetroJornadaFonte,
   papel: RetroPapelLeitura,
 ): { fatos: Record<string, RetroFato>; refs: string[] } {
@@ -783,6 +797,62 @@ function montarFatosJornada(
     );
   }
 
+  // retorno após pausa (gatilho retorno-continuidade da biblioteca v7):
+  // transição para "pausada" seguida de transição posterior para "ativa"
+  // no ledger da MESMA dupla. Pausa em aberto não é retorno; encerrar uma
+  // dupla pausada também não — a retomada é a volta à ativa. Em ciclos
+  // repetidos vale o par mais recente: é o retorno que a edição narra.
+  if (fonte.eventosDupla?.length) {
+    const ordenados = [...fonte.eventosDupla].sort(
+      (a, b) => (dataMs(a.em) ?? 0) - (dataMs(b.em) ?? 0),
+    );
+    let pausadaEm: string | null = null;
+    let par: { pausada_em: string; retomada_em: string } | null = null;
+    for (const evento of ordenados) {
+      if (evento.para === "pausada") {
+        pausadaEm = evento.em;
+      } else if (evento.para === "encerrada" || evento.para === "concluida") {
+        // FB-1: transição terminal mata o ciclo — uma volta à ativa depois
+        // do encerramento pertence a outro ciclo, nunca atravessa o fim.
+        pausadaEm = null;
+      } else if (evento.para === "ativa" && pausadaEm) {
+        par = { pausada_em: pausadaEm, retomada_em: evento.em };
+        pausadaEm = null;
+      }
+    }
+    if (par) {
+      add(fato("pausa:retomada", "retorno", duplaId, papel, par));
+    }
+  }
+
+  // densidade do capítulo (D8): banda derivada SÓ da contagem de
+  // realizados — 1-3, 4-8, 9+. Informação nova para a seleção de variante;
+  // não muda corte, fase nem exibição. Zero realizados segue a régua de
+  // encontros:contagem — fato presente e inelegível, nunca ausente às
+  // escondidas.
+  {
+    const realizadosDensidade = dados.resumo.realizados;
+    const faixa =
+      realizadosDensidade >= 9
+        ? "9+"
+        : realizadosDensidade >= 4
+          ? "4-8"
+          : realizadosDensidade >= 1
+            ? "1-3"
+            : null;
+    add(
+      fato(
+        "densidade:faixa",
+        "densidade",
+        duplaId,
+        papel,
+        { realizados: realizadosDensidade, faixa },
+        realizadosDensidade > 0,
+        "sem_encontro_realizado",
+      ),
+    );
+  }
+
   add(
     fato("identidade:nomes", "identidade", duplaId, papel, {
       primeiro_nome: primeiroNome(dados.resumo.mentoradoNome),
@@ -888,6 +958,113 @@ function montarSlots(
   return Object.fromEntries(
     Object.entries(slots).filter(([, valor]) => valor),
   ) as Record<string, string>;
+}
+
+// ---------- slots por capítulo (biblioteca v7, decisões D1/D2) ----------
+
+function mesAnoDeIso(iso: string | null | undefined): { mes: number; ano: number } | null {
+  if (!iso) return null;
+  const data = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
+  if (!Number.isFinite(data.getTime())) return null;
+  return { mes: data.getUTCMonth(), ano: data.getUTCFullYear() };
+}
+
+const FORMATO_MES = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" });
+
+function nomeMes(mes: number): string {
+  return FORMATO_MES.format(new Date(Date.UTC(2026, mes, 1)));
+}
+
+/** Adjunto de período pronto com preposição (D2): mesmo mês "em {mês} de
+ *  {ano}", mesmo ano "entre {mês} e {mês} de {ano}", anos distintos
+ *  "entre {mês} de {ano} e {mês} de {ano}". Uma ponta só vale como janela
+ *  pontual; sem nenhuma data válida a janela é indisponível. */
+export function formatarPeriodoCapitulo(
+  inicio: string | null | undefined,
+  fim: string | null | undefined,
+): string | null {
+  const a = mesAnoDeIso(inicio);
+  const b = mesAnoDeIso(fim);
+  if (!a && !b) return null;
+  let ini = a ?? b!;
+  let fimv = b ?? a!;
+  if (fimv.ano < ini.ano || (fimv.ano === ini.ano && fimv.mes < ini.mes)) {
+    [ini, fimv] = [fimv, ini];
+  }
+  if (ini.ano === fimv.ano && ini.mes === fimv.mes) {
+    return `em ${nomeMes(ini.mes)} de ${ini.ano}`;
+  }
+  if (ini.ano === fimv.ano) {
+    return `entre ${nomeMes(ini.mes)} e ${nomeMes(fimv.mes)} de ${ini.ano}`;
+  }
+  return `entre ${nomeMes(ini.mes)} de ${ini.ano} e ${nomeMes(fimv.mes)} de ${fimv.ano}`;
+}
+
+/** Resolve os 4 slots da biblioteca v7 NO CONTEXTO de um capítulo da
+ *  edição (D1): o capítulo é o conjunto de jornadas que o compõe — uma na
+ *  composição atual, várias quando um capítulo agregar rematches — e nada
+ *  fora dele entra na conta, então um capítulo nunca lê fato de outro.
+ *  Contrato (D2):
+ *  - encontros_realizados: inteiro cru somado, sem unidade nem plural (a
+ *    concordância é responsabilidade do conector, nota G1 da biblioteca);
+ *  - horas_de_encontro: minutos somados ANTES de formatar pelo tempoLegivel
+ *    (unidade/plural resolvidos), nunca a concatenação de textos por dupla;
+ *  - tema_principal: assunto mais frequente do capítulo pelo agregador
+ *    existente (fatos assunto:*); empate ou zero assuntos => indisponível
+ *    (a chave não é emitida; persona "Mil assuntos" é rótulo de cena, não
+ *    expressão de tema);
+ *  - periodo: adjunto pronto com preposição pela janela do capítulo; sem
+ *    janela válida => indisponível.
+ *  O retorno é o mesmo Record<string,string> dos slots_locais: a seleção
+ *  decide o que fazer com a ausência (G3), este resolvedor não suprime. */
+export function montarSlotsCapitulo(
+  jornadas: readonly RetroJornadaFonte[],
+  papel: RetroPapelLeitura,
+): Record<string, string> {
+  const slots: Record<string, string> = {};
+  let realizados = 0;
+  let temContagem = false;
+  let minutos = 0;
+  let inicio: string | null = null;
+  let fim: string | null = null;
+  const assuntosPorId = new Map<string, { tema: string; encontros: number }>();
+
+  for (const jornada of jornadas) {
+    const { fatos } = montarFatosJornada(jornada, papel);
+    for (const item of Object.values(fatos)) {
+      if (item.ref === "encontros:contagem") {
+        temContagem = true;
+        realizados += Number(item.valores.realizados ?? 0);
+      } else if (item.ref === "tempo:total") {
+        minutos += Number(item.valores.minutos ?? 0);
+      } else if (item.ref === "edicao:periodo") {
+        inicio = menorData(inicio, typeof item.valores.inicio === "string" ? item.valores.inicio : null);
+        fim = maiorData(fim, typeof item.valores.fim === "string" ? item.valores.fim : null);
+      } else if (item.ref.startsWith("assunto:")) {
+        const id = String(item.valores.id ?? "");
+        const tema = typeof item.valores.tema === "string" ? item.valores.tema : "";
+        if (id && tema) {
+          const atual = assuntosPorId.get(id) ?? { tema, encontros: 0 };
+          atual.encontros += Number(item.valores.encontros ?? 0);
+          assuntosPorId.set(id, atual);
+        }
+      }
+    }
+  }
+
+  if (temContagem) slots.encontros_realizados = String(realizados);
+  const legivel = tempoLegivel(minutos);
+  if (legivel) slots.horas_de_encontro = legivel;
+  const ranking = [...assuntosPorId.values()].sort(
+    (a, b) => b.encontros - a.encontros || a.tema.localeCompare(b.tema),
+  );
+  if (ranking.length && ranking[0].encontros > (ranking[1]?.encontros ?? 0)) {
+    slots.tema_principal = ranking[0].tema;
+  }
+  const periodo = formatarPeriodoCapitulo(inicio, fim);
+  if (periodo) slots.periodo = periodo;
+
+  return slots;
 }
 
 function montarJanela(

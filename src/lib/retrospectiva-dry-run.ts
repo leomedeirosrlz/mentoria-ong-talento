@@ -1,0 +1,286 @@
+// Batch dry-run da retrospectiva agregada (Fatia E2): serviço PURO e
+// read-only — nenhuma escrita em banco, nenhuma migration, nenhuma fila.
+// Recebe pares (pessoaId, papel) com as fontes JÁ carregadas pelo caller
+// (banco em staging/seed, fixtures em teste) e devolve um rascunho em
+// memória por edição: edicao_key/fontes_hash como detector de mudança,
+// sequência final com origem biblioteca:{id}, supressões/omissões
+// registradas e checklist auditável item a item.
+//
+// Degradação por construção: uma edição que falha não derruba o lote — o
+// erro fica isolado no resultado dela. Determinismo: mesmos inputs com o
+// mesmo geradoEm produzem o mesmo rascunho, bit a bit (o caller que
+// compara hashes entre rodadas passa geradoEm explícito; o default é o
+// relógio, como na engine).
+
+import type { RetroCarga } from "./retrospectiva-carga";
+import {
+  montarEntradaDaCarga,
+  montarSequenciaDaEdicao,
+  type CenaSpec,
+  type CopyDoCapitulo,
+} from "./retrospectiva-edicao-cenas";
+import type {
+  RetroConectorOmitido,
+  RetroConectorPronto,
+  RetroCenaSuprimida,
+} from "./retrospectiva-conectores";
+import type { RetroOmissao } from "./retrospectiva-engine-copy";
+import type { PapelRetro } from "./retrospectiva-momentos";
+
+export type RetroDryRunPar = {
+  pessoaId: string;
+  papel: PapelRetro;
+  /** Carga completa já montada pelo caller (carregarRetro* no batch real,
+   *  fixture em teste). Null = sem acesso ou sem encontros — vira erro
+   *  isolado auditável, não derruba o lote. */
+  carga: RetroCarga | null;
+};
+
+export type RetroDryRunChecklistItem = {
+  id:
+    | "totais_batem"
+    | "tema_resolvido_ou_pergunta"
+    | "transicoes_presentes"
+    | "privacidade_papel"
+    | "sem_primeira_pessoa_da_leitora"
+    | "sem_fallback_neutro"
+    | "sem_slots_pendentes";
+  ok: boolean;
+  detalhe?: string;
+};
+
+export type RetroDryRunRascunho = {
+  pessoaId: string;
+  papel: PapelRetro;
+  edicao_key: string;
+  fontes_hash: string;
+  geradoEm: string;
+  sequencia: CenaSpec[];
+  conectores: RetroConectorPronto[];
+  omissoesConectores: RetroConectorOmitido[];
+  cenasSuprimidas: RetroCenaSuprimida[];
+  omissoesCopy: RetroOmissao[];
+  copyPorCapitulo: CopyDoCapitulo[];
+  slotsPendentes: string[];
+  checklist: RetroDryRunChecklistItem[];
+};
+
+export type RetroDryRunResultado =
+  | { ok: true; rascunho: RetroDryRunRascunho }
+  | { ok: false; pessoaId: string; papel: PapelRetro; erro: string };
+
+/** Primeira pessoa do LEITOR (minha/meu/mim/comigo) é zero mecânico da
+ *  biblioteca v7 — a voz de primeira pessoa nos textos é sempre a da Liza
+ *  em ato de curadoria, nunca o leitor falando de si. */
+const PRIMEIRA_PESSOA_LEITORA = /\b(minha|minhas|meu|meus|mim|comigo)\b/i;
+
+const SLOT_PENDENTE = /\{[a-z0-9_]+\}/gi;
+const TEM_SLOT_PENDENTE = /\{[a-z0-9_]+\}/i;
+
+function textosFinais(sequencia: readonly CenaSpec[]) {
+  return sequencia.flatMap((cena) => {
+    if (cena.tipo === "conector" || cena.tipo === "copy") {
+      return [{ chave: cena.chave, texto: cena.texto }];
+    }
+    return [];
+  });
+}
+
+function checklistDaEdicao(input: {
+  carga: RetroCarga;
+  sequencia: CenaSpec[];
+  conectores: RetroConectorPronto[];
+}): { checklist: RetroDryRunChecklistItem[]; slotsPendentes: string[] } {
+  const { carga, sequencia, conectores } = input;
+  const checklist: RetroDryRunChecklistItem[] = [];
+  const papel = carga.papel === "mentor" ? "mentor" : "jovem";
+
+  // 1. totais da edição batem com a soma das fontes dos capítulos
+  const somaRealizados = carga.jornadas.reduce(
+    (soma, jornada) => soma + jornada.dados.resumo.realizados,
+    0,
+  );
+  const somaDpp = carga.jornadas
+    .filter((jornada) => jornada.trilha === "dpp")
+    .reduce((soma, jornada) => soma + jornada.dados.resumo.realizados, 0);
+  const somaEsp = somaRealizados - somaDpp;
+  const totais = carga.edicao.totais;
+  const totaisBatem =
+    totais.realizados === somaRealizados &&
+    totais.encontrosDpp === somaDpp &&
+    totais.sessoesEspecialista === somaEsp;
+  checklist.push({
+    id: "totais_batem",
+    ok: totaisBatem,
+    detalhe: totaisBatem
+      ? `${somaRealizados} realizados em ${carga.jornadas.length} capítulo(s)`
+      : `edição ${totais.realizados}/${totais.encontrosDpp}/${totais.sessoesEspecialista} × fontes ${somaRealizados}/${somaDpp}/${somaEsp}`,
+  });
+
+  // 2/3. transição por capítulo: tema resolvido (variante :1) ou
+  // variante-pergunta (:2) — não há terceiro estado saudável
+  const indicesCapitulos = carga.edicao.jornadas.map((_, indice) => indice);
+  const semTransicao: number[] = [];
+  const leituras: string[] = [];
+  let temaCoerente = true;
+  for (const indice of indicesCapitulos) {
+    const transicao = conectores.find(
+      (conector) =>
+        conector.indiceCapitulo === indice &&
+        conector.juncao === "transicao_blocos",
+    );
+    if (!transicao) {
+      semTransicao.push(indice);
+      continue;
+    }
+    if (transicao.variante === 1) {
+      leituras.push(`cap${indice}: tema resolvido`);
+      if (TEM_SLOT_PENDENTE.test(transicao.texto)) {
+        temaCoerente = false;
+        leituras.push(`cap${indice}: variante de tema sem tema interpolado`);
+      }
+    } else {
+      leituras.push(`cap${indice}: variante-pergunta`);
+    }
+  }
+  checklist.push({
+    id: "transicoes_presentes",
+    ok: semTransicao.length === 0,
+    detalhe:
+      semTransicao.length === 0
+        ? `${indicesCapitulos.length} capítulo(s) com transição`
+        : `sem transição nos capítulos ${semTransicao.join(",")}`,
+  });
+  checklist.push({
+    id: "tema_resolvido_ou_pergunta",
+    ok: temaCoerente && semTransicao.length === 0,
+    detalhe: leituras.join(" · ") || "sem capítulos",
+  });
+
+  // 4. privacidade por papel — cartão S1: no recorte mentor o payload não
+  // carrega contagem de jornadas nem nome de jovem, por tipagem
+  const card = sequencia.find((cena) => cena.tipo === "card");
+  let privacidadeOk = true;
+  let privacidadeDetalhe = "cartão dentro da guarda S1";
+  if (card?.tipo === "card" && papel === "mentor") {
+    const serializado = JSON.stringify(card.payload);
+    const nomes = carga.edicao.jornadas
+      .map((bloco) => bloco.mentoradoNome)
+      .filter((nome): nome is string => !!nome);
+    if ("jornadas" in card.payload || card.payload.nome != null) {
+      privacidadeOk = false;
+      privacidadeDetalhe = "cartão do mentor carrega contagem ou nome";
+    } else if (nomes.some((nome) => serializado.includes(nome))) {
+      privacidadeOk = false;
+      privacidadeDetalhe = "nome de jovem serializado no cartão do mentor";
+    }
+  }
+  checklist.push({
+    id: "privacidade_papel",
+    ok: privacidadeOk,
+    detalhe: privacidadeDetalhe,
+  });
+
+  // 5. zero primeira pessoa da leitora nos textos finais interpolados
+  const finais = textosFinais(sequencia);
+  const emPrimeiraPessoa = finais.filter((cena) =>
+    PRIMEIRA_PESSOA_LEITORA.test(cena.texto),
+  );
+  checklist.push({
+    id: "sem_primeira_pessoa_da_leitora",
+    ok: emPrimeiraPessoa.length === 0,
+    detalhe:
+      emPrimeiraPessoa.length === 0
+        ? `${finais.length} textos limpos`
+        : `minha/meu/mim/comigo em ${emPrimeiraPessoa.map((cena) => cena.chave).join(",")}`,
+  });
+
+  // 6. fallback neutro em uso — sinal de auditoria (a junção não achou
+  // variante específica), listado por junção e capítulo
+  const fallbacks = conectores.filter((conector) => conector.fallback);
+  checklist.push({
+    id: "sem_fallback_neutro",
+    ok: fallbacks.length === 0,
+    detalhe:
+      fallbacks.length === 0
+        ? "nenhum fallback neutro"
+        : fallbacks
+            .map((conector) => `cap${conector.indiceCapitulo}:${conector.juncao}`)
+            .join(","),
+  });
+
+  // 7. slots pendentes — resto de interpolação visível em texto final
+  const slotsPendentes = [
+    ...new Set(
+      finais.flatMap((cena) => [
+        ...(cena.texto.match(SLOT_PENDENTE) ?? []),
+      ]),
+    ),
+  ].sort();
+  checklist.push({
+    id: "sem_slots_pendentes",
+    ok: slotsPendentes.length === 0,
+    detalhe:
+      slotsPendentes.length === 0
+        ? "interpolação completa"
+        : slotsPendentes.join(","),
+  });
+
+  return { checklist, slotsPendentes };
+}
+
+/** Monta o rascunho de UMA edição — lança em falha inesperada; quem isola
+ *  o erro por edição é o executarDryRunRetro. */
+export function montarRascunhoDryRun(
+  par: RetroDryRunPar,
+  opcoes: { geradoEm?: string } = {},
+): RetroDryRunRascunho {
+  if (!par.carga) {
+    throw new Error("carga_ausente");
+  }
+  const geradoEm = opcoes.geradoEm ?? new Date().toISOString();
+  const entrada = montarEntradaDaCarga(par.carga, geradoEm);
+  const sequenciaCompleta = montarSequenciaDaEdicao(par.carga);
+  const { checklist, slotsPendentes } = checklistDaEdicao({
+    carga: par.carga,
+    sequencia: sequenciaCompleta.cenas,
+    conectores: sequenciaCompleta.conectores,
+  });
+  return {
+    pessoaId: par.pessoaId,
+    papel: par.papel,
+    edicao_key: entrada.edicao_key,
+    fontes_hash: entrada.fontes_hash,
+    geradoEm,
+    sequencia: sequenciaCompleta.cenas,
+    conectores: sequenciaCompleta.conectores,
+    omissoesConectores: sequenciaCompleta.omissoesConectores,
+    cenasSuprimidas: sequenciaCompleta.cenasSuprimidas,
+    omissoesCopy: sequenciaCompleta.copyPorCapitulo.flatMap(
+      (capitulo) => capitulo.omissoes,
+    ),
+    copyPorCapitulo: sequenciaCompleta.copyPorCapitulo,
+    slotsPendentes,
+    checklist,
+  };
+}
+
+/** Batch read-only sobre a lista de pares: cada edição vira um rascunho
+ *  em memória ou um erro isolado — nunca um throw no lote. */
+export function executarDryRunRetro(
+  pares: readonly RetroDryRunPar[],
+  opcoes: { geradoEm?: string } = {},
+): RetroDryRunResultado[] {
+  return pares.map((par) => {
+    try {
+      return { ok: true as const, rascunho: montarRascunhoDryRun(par, opcoes) };
+    } catch (erro) {
+      return {
+        ok: false as const,
+        pessoaId: par.pessoaId,
+        papel: par.papel,
+        erro: erro instanceof Error ? erro.message : String(erro),
+      };
+    }
+  });
+}
