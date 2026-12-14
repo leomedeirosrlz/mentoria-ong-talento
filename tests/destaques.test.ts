@@ -145,9 +145,10 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
     expect(dispUnica.itens).toHaveLength(1);
     expect(dispUnica.itens[0]).toMatchObject({
       kind: "disponibilidade",
-      titulo: "Informe seus horários",
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
       permiteFaixaUnica: true,
-      acaoPrincipal: { rotulo: "Informar horários", href: "/perfil" },
+      acaoPrincipal: { rotulo: "Marcar horários", href: "/perfil" },
     });
   });
 
@@ -232,6 +233,7 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
       kind: "documentos",
       tom: "warn",
       metaDireita: "+1 pendente",
+      corpo: "Leva poucos minutos e deixa tudo certo.",
       acaoPrincipal: { rotulo: "Assinar termo", href: "/assinar/tok-termo" },
       acaoSecundaria: { rotulo: "Ver todos", href: "/jovem#docs-titulo" },
     });
@@ -272,6 +274,8 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
       kind: "documentos",
       tom: "neutro",
       icone: "hourglass",
+      titulo: "Esse link venceu",
+      corpo: "Peça um novo pra coordenação.",
     });
     if (expirado.itens[0].kind !== "campanha_slot") {
       expect(expirado.itens[0].acaoPrincipal).toBeUndefined();
@@ -593,7 +597,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       eyebrow: "Seu cadastro",
       metaDireita: "Conferir",
       titulo: "Confirme seus dados",
-      corpo: "Revise seus dados e confirme se está tudo certo.",
+      corpo: "Dê uma olhada rápida pra ver se está tudo certo.",
       acaoPrincipal: {
         rotulo: "Conferir dados",
         href: "/jovem/perfil#endereco",
@@ -640,12 +644,62 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       kind: "pendencia_cadastro",
       eyebrow: "Agenda",
       icone: "calendar",
-      titulo: "Informe seus horários",
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
       acaoPrincipal: {
-        rotulo: "Informar horários",
+        rotulo: "Marcar horários",
         href: "/jovem/perfil",
         acaoId: "abrir_modal_cadastro",
       },
+    });
+  });
+
+  it("usa CTAs específicos para lacuna única de foto, bio, WhatsApp e disponibilidade com conferência", () => {
+    const foto = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("foto")],
+      }),
+    });
+    expect(foto.itens[0]).toMatchObject({
+      acaoPrincipal: { rotulo: "Adicionar foto" },
+    });
+
+    const bio = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("bio")],
+      }),
+    });
+    expect(bio.itens[0]).toMatchObject({
+      acaoPrincipal: { rotulo: "Escrever agora" },
+    });
+
+    const whatsapp = montarDestaques({
+      superficie: "equipe",
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("whatsapp")],
+      }),
+    });
+    expect(whatsapp.itens[0]).toMatchObject({
+      acaoPrincipal: { rotulo: "Adicionar WhatsApp" },
+    });
+
+    const dispComConferencia = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("disponibilidade")],
+        precisaConfirmar: true,
+      }),
+    });
+    expect(dispComConferencia.itens[0]).toMatchObject({
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
+      acaoPrincipal: { rotulo: "Marcar horários" },
     });
   });
 

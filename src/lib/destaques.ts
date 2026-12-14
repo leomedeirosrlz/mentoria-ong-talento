@@ -226,8 +226,8 @@ function consolidarDocumentos(
       tom: "neutro",
       eyebrow: "Documentos",
       metaDireita,
-      titulo: "Link expirado",
-      corpo: "Peça um novo link para a coordenação.",
+      titulo: "Esse link venceu",
+      corpo: "Peça um novo pra coordenação.",
       icone: "hourglass",
       acaoSecundaria: {
         rotulo: "Ver documentos",
@@ -275,8 +275,8 @@ function consolidarDocumentos(
         : principal.titulo.trim(),
     corpo:
       extras > 0
-        ? "Assine para liberar sua participação."
-        : "Assine este documento na plataforma.",
+        ? "Leva poucos minutos e deixa tudo certo."
+        : "Leva poucos minutos e você assina por aqui mesmo.",
     icone: "signature",
     acaoPrincipal: {
       rotulo: "Assinar termo",
@@ -346,7 +346,7 @@ function montarCardCadastroDinamico(
       eyebrow: "Seu cadastro",
       metaDireita: "Conferir",
       titulo: "Confirme seus dados",
-      corpo: "Revise seus dados e confirme se está tudo certo.",
+      corpo: "Dê uma olhada rápida pra ver se está tudo certo.",
       icone: "user",
       acaoPrincipal: {
         rotulo: "Conferir dados",
@@ -368,11 +368,11 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "warn",
         eyebrow: "Agenda",
-        titulo: "Informe seus horários",
-        corpo: "Marque seus dias livres para combinar os encontros.",
+        titulo: "Marque seus horários livres",
+        corpo: "Ajuda a combinar os encontros mais fácil.",
         icone: "calendar",
         acaoPrincipal: {
-          rotulo: "Informar horários",
+          rotulo: "Marcar horários",
           href: dispHref,
           acaoId: "abrir_modal_cadastro",
         },
@@ -408,7 +408,7 @@ function montarCardCadastroDinamico(
         corpo: "Informe seu número para receber avisos do programa.",
         icone: "user",
         acaoPrincipal: {
-          rotulo: "Preencher agora",
+          rotulo: "Adicionar WhatsApp",
           href: perfilHref,
           acaoId: "abrir_modal_cadastro",
         },
@@ -422,11 +422,11 @@ function montarCardCadastroDinamico(
         kind: "pendencia_cadastro",
         tom: "warn",
         eyebrow: "Seu cadastro",
-        titulo: "Informe seus horários",
-        corpo: "Marque seus dias livres para combinar os encontros.",
+        titulo: "Marque seus horários livres",
+        corpo: "Ajuda a combinar os encontros mais fácil.",
         icone: "calendar",
         acaoPrincipal: {
-          rotulo: "Preencher agora",
+          rotulo: "Marcar horários",
           href: dispHref,
           acaoId: "abrir_modal_cadastro",
         },
@@ -447,7 +447,7 @@ function montarCardCadastroDinamico(
             : "Ajuda sua dupla a reconhecer você.",
         icone: "user",
         acaoPrincipal: {
-          rotulo: "Preencher agora",
+          rotulo: "Adicionar foto",
           href: perfilHref,
           acaoId: "abrir_modal_cadastro",
         },
@@ -465,7 +465,7 @@ function montarCardCadastroDinamico(
         corpo: "Adicione uma apresentação curta no seu perfil.",
         icone: "user",
         acaoPrincipal: {
-          rotulo: "Preencher agora",
+          rotulo: "Escrever agora",
           href: perfilHref,
           acaoId: "abrir_modal_cadastro",
         },
@@ -652,11 +652,11 @@ export function montarDestaques(
       kind: "disponibilidade",
       tom: "warn",
       eyebrow: "Agenda",
-      titulo: "Informe seus horários",
-      corpo: "Marque seus dias livres para combinar os encontros.",
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
       icone: "calendar",
       acaoPrincipal: {
-        rotulo: "Informar horários",
+        rotulo: "Marcar horários",
         href:
           input.disponibilidadeHref ??
           (input.superficie === "jovem" ? "/jovem/perfil" : "/perfil"),

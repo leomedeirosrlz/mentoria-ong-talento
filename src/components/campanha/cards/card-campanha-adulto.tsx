@@ -248,7 +248,7 @@ function linhaEstadoAdulto(
   }
 
   if (resumo.trilha === "mentor_sem_dupla") {
-    return "Kit padrão desbloqueado. O kit completo depende de liberação pela coordenação.";
+    return "Kit padrão desbloqueado. A coordenação libera o kit completo.";
   }
 
   const falta = resumo.kitCompleto.proximoPasso
@@ -278,15 +278,15 @@ function chamadaCtaAdulto(
     return "Complete os passos e garanta seu kit";
   }
   if (resumo.trilha === "mentor_sem_dupla") {
-    return "Confira seu kit padrão da campanha";
+    return "Confira seu kit padrão";
   }
   return "Falta pouco pro kit completo";
 }
 
 const SHELL_CARD =
-  "group/card relative flex h-full w-full overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_84%_50%,hsl(78_36%_22%/0.95)_0%,#17231e_48%,#111918_82%)] p-5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-8 sm:py-7";
+  "squircle group/card relative flex h-full w-full overflow-hidden rounded-[var(--radius-banner)] bg-[radial-gradient(ellipse_at_84%_50%,hsl(78_36%_22%/0.95)_0%,#17231e_48%,#111918_82%)] p-5 text-white shadow-[var(--shadow-border)] transition-[box-shadow,background-color] duration-150 hover:shadow-[var(--shadow-border-hover)] sm:px-8 sm:py-7";
 const LINK_COVER =
-  "absolute inset-0 z-10 rounded-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a]";
+  "absolute inset-0 z-10 rounded-[var(--radius-banner)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#f5d95a]";
 
 /** Banner da campanha na home do mentor/especialista (T028).
  *  Segue a gramática unificada de banners da home: contexto no topo, chamada
@@ -336,7 +336,7 @@ export function CardCampanhaAdulto({
             className="mt-2 line-clamp-2 text-xs leading-relaxed text-white/80 sm:text-sm"
           >
             {resumo.motivoInelegivel ??
-              "Você acompanha esta edição como apoio da equipe, sem trilha individual de kits."}
+              "Você acompanha esta edição pela equipe, sem kit individual."}
           </p>
           <div className="mt-auto pt-4">
             <PillCampanha rotulo={rotuloCta} />
@@ -384,7 +384,7 @@ export function CardCampanhaAdulto({
           </div>
         </div>
 
-        <div className="hidden rounded-xl bg-white/[0.06] p-3 ring-1 ring-white/10 sm:block">
+        <div className="hidden sm:block sm:border-l sm:border-white/10 sm:pl-6">
           <TrilhaMarcosMiniCampanha
             marcos={m.marcos}
             tom="lime"
