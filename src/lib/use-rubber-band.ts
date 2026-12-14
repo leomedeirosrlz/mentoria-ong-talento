@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { borracha } from "@/lib/sheet-drag";
 
 // Rubber band elástico (60fps na GPU via translate3d):
@@ -17,6 +17,11 @@ import { borracha } from "@/lib/sheet-drag";
 const MAX_Y_PAGINA = 56;
 const MAX_X = 40;
 const MAX_Y_INTERNO = 40;
+// pull-to-refresh: limiar deliberado no gesto bruto (o elástico visual
+// continua suave em ~56-72px — o disparo exige intenção clara, nunca um
+// esticadinha casual no topo). Com refresh ativo o teto sobe p/ caber a pílula.
+const LIMIAR_REFRESH = 140;
+const MAX_Y_PAGINA_REFRESH = 72;
 
 const OVERLAY_ABERTO_SEL =
   '[data-slot="sheet-content"][data-open], [data-slot="dialog-content"][data-open]';
@@ -38,6 +43,22 @@ function alvosDoScroll(scroller: HTMLElement): HTMLElement[] {
 
 function temOverlayAberto(): boolean {
   return Boolean(document.querySelector(OVERLAY_ABERTO_SEL));
+}
+
+/* F5 acidental é pior que F5 a menos: com o foco num campo editável, o
+   puxão no topo nunca arma o refresh — a pessoa pode estar só rolando o
+   form pra reler o que digitou. */
+function campoEditavelFocado(): boolean {
+  const el = document.activeElement;
+  if (!el) return false;
+  if (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
+  ) {
+    return true;
+  }
+  return el instanceof HTMLElement && el.isContentEditable;
 }
 
 function limparAlvos(alvos: HTMLElement[]) {
@@ -128,7 +149,20 @@ function scrollerVerticalInterno(
 /** Ativa rubber band no `<main data-rubber-y>` (topo + fundo) e, por
  *  delegação, em qualquer container `[data-rubber-x]`, `[data-trilho-destaques]`
  *  ou `[data-rubber-y-inner]` da página. */
-export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
+export function useRubberBand(
+  mainRef: RefObject<HTMLElement | null>,
+  opcoes?: {
+    /** callback de refresh (ex.: window.location.reload) — sem ele o
+     *  pull-to-refresh não arma nem mostra indicador. */
+    aoAtualizar?: () => void;
+    /** pílula do indicador controlada por DOM direto (sem setState por frame). */
+    indicador?: RefObject<HTMLElement | null>;
+  }
+) {
+  const opcoesRef = useRef(opcoes);
+  useEffect(() => {
+    opcoesRef.current = opcoes;
+  });
   useEffect(() => {
     if (
       typeof window === "undefined" ||
@@ -152,9 +186,59 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
       ancora: number;
       alvos: HTMLElement[];
       offset: number;
+      ptrOk: boolean;
+      ptrArmado: boolean;
     };
 
     let g: Estado | null = null;
+
+    // ── pull-to-refresh (só y-pagina no topo, e só com aoAtualizar) ──
+    const ptrEl = (): HTMLElement | null =>
+      opcoesRef.current?.indicador?.current ?? null;
+
+    const esconderPtr = () => {
+      const el = ptrEl();
+      if (!el) return;
+      el.style.opacity = "0";
+      delete el.dataset.armado;
+      delete el.dataset.atualizando;
+      const txt = el.querySelector("[data-ptr-text]");
+      if (txt) txt.textContent = "Puxe para atualizar";
+    };
+
+    /* progresso e texto mudam por DOM direto a cada frame — nada de setState
+       a 60fps; as transições discretas (armou/desarmou) é que trocam texto,
+       cor (data-armado) e a vibração de confirmação. */
+    const atualizarPtr = (estado: Estado, raw: number) => {
+      const progresso = Math.min(1, Math.max(0, raw) / LIMIAR_REFRESH);
+      const el = ptrEl();
+      if (el) {
+        el.style.opacity =
+          progresso === 0 ? "0" : String(Math.min(1, progresso * 1.6));
+        const icone = el.querySelector<HTMLElement>("[data-ptr-icon]");
+        if (icone) icone.style.transform = `rotate(${progresso * 360}deg)`;
+      }
+      const armadoAgora = raw >= LIMIAR_REFRESH;
+      if (armadoAgora !== estado.ptrArmado) {
+        estado.ptrArmado = armadoAgora;
+        if (el) {
+          if (armadoAgora) el.dataset.armado = "";
+          else delete el.dataset.armado;
+          const txt = el.querySelector("[data-ptr-text]");
+          if (txt)
+            txt.textContent = armadoAgora
+              ? "Solte para atualizar"
+              : "Puxe para atualizar";
+        }
+        if (armadoAgora) {
+          try {
+            navigator.vibrate?.(10);
+          } catch {
+            // vibrate é cortesia — sem ele o gesto vale do mesmo jeito
+          }
+        }
+      }
+    };
 
     const cancelarAnims = () => {
       for (const a of animsAtivas) a.cancel();
@@ -194,6 +278,8 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
         ancora: 0,
         alvos: [],
         offset: 0,
+        ptrOk: false,
+        ptrArmado: false,
       };
     };
 
@@ -286,6 +372,8 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
             g.lado = noTopo ? "inicio" : "fim";
             g.ancora = t.clientY;
             g.alvos = [mainEl];
+            g.ptrOk =
+              Boolean(opcoesRef.current?.aoAtualizar) && !campoEditavelFocado();
           }
         }
       }
@@ -299,10 +387,13 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
 
       if (inverteu) {
         limparAlvos(g.alvos);
+        if (g.ptrArmado || g.ptrOk) esconderPtr();
         g.offset = 0;
         g.modo = null;
         g.lado = null;
         g.alvos = [];
+        g.ptrOk = false;
+        g.ptrArmado = false;
         return;
       }
 
@@ -323,16 +414,53 @@ export function useRubberBand(mainRef: RefObject<HTMLElement | null>) {
           ? MAX_X
           : g.modo === "y-interno"
             ? MAX_Y_INTERNO
-            : MAX_Y_PAGINA;
+            : g.ptrOk
+              ? MAX_Y_PAGINA_REFRESH
+              : MAX_Y_PAGINA;
       const offset = (raw >= 0 ? 1 : -1) * borracha(Math.abs(raw), max);
       g.offset = offset;
       aplicarTranslate(g.alvos, eixo, offset);
+
+      if (g.modo === "y-pagina" && g.lado === "inicio" && g.ptrOk) {
+        atualizarPtr(g, raw);
+      }
     };
 
     const soltar = () => {
       const fim = g;
       g = null;
       if (!fim || !fim.modo || fim.modo === "nativo") return;
+
+      // soltou ARMADO no topo da página: dispara o refresh uma única vez e
+      // segura a pílula em "Atualizando..." — a navegação desmonta tudo;
+      // o timeout é o plano B se um beforeunload cancelar a saída.
+      if (
+        fim.modo === "y-pagina" &&
+        fim.lado === "inicio" &&
+        fim.ptrOk &&
+        fim.ptrArmado &&
+        opcoesRef.current?.aoAtualizar &&
+        !campoEditavelFocado()
+      ) {
+        const el = ptrEl();
+        if (el) {
+          delete el.dataset.armado;
+          el.dataset.atualizando = "";
+          el.style.opacity = "1";
+          const txt = el.querySelector("[data-ptr-text]");
+          if (txt) txt.textContent = "Atualizando...";
+        }
+        const alvos = fim.alvos;
+        setTimeout(() => {
+          limparAlvos(alvos);
+          esconderPtr();
+        }, 3000);
+        opcoesRef.current.aoAtualizar();
+        return;
+      }
+
+      // soltou desarmado (ou fora do topo): a pílula recolhe com a mola
+      if (fim.ptrOk || fim.ptrArmado) esconderPtr();
       const eixo: "x" | "y" = fim.modo === "x" ? "x" : "y";
       soltarComMola(fim.alvos, eixo, fim.offset, animsAtivas);
     };

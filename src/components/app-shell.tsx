@@ -35,7 +35,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { Notificacao, Profile } from "@/lib/types";
-import { useRubberBand } from "@/lib/use-rubber-band";
+import {
+  PullToRefreshIndicador,
+  usePullToRefresh,
+} from "@/components/pull-to-refresh";
 import { cn } from "@/lib/utils";
 
 /** Seção de trabalho da sidebar. Visão geral fica sem grupo (null); Ajuda
@@ -188,7 +191,7 @@ export function AppShell({
   // rodapé da sidebar: a pílula "float" da demo se encaixa aqui no desktop
   const [slotDemo, setSlotDemo] = useState<HTMLDivElement | null>(null);
   const mainRef = useRef<HTMLElement | null>(null);
-  useRubberBand(mainRef);
+  const indicadorPtrRef = usePullToRefresh(mainRef);
 
   // barra do celular: 4 destinos fixos do papel + Menu (a navegação inteira
   // num painel lateral — o drop-up "Mais" saiu, REALIZA-221)
@@ -314,7 +317,10 @@ export function AppShell({
       {/* coluna de conteúdo: único filho in-flow do flex row no desktop —
           md:ml-56 e flex-1 min-w-0 moram aqui pra main e footer não
           disputarem largura na row; no mobile é um flex-col comum */}
-      <div className="flex min-w-0 flex-1 flex-col md:ml-56">
+      <div className="relative flex min-w-0 flex-1 flex-col md:ml-56">
+        {/* pull-to-refresh: pílula fora do <main> pra não descer junto com o
+            elástico — o gesto estica o conteúdo e ela aparece parada no topo */}
+        <PullToRefreshIndicador indicadorRef={indicadorPtrRef} />
         {/* tabIndex=-1: o skip-link consegue mover o foco pro main, não só rolar;
             flex-1 empurra o footer pro rodapé quando a página é curta */}
         <main ref={mainRef} id="conteudo" data-rubber-y="" tabIndex={-1} className="flex-1">

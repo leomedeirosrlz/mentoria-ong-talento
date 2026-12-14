@@ -25,6 +25,33 @@ function PaginaCarrossel() {
   );
 }
 
+function PaginaComRefresh({
+  aoAtualizar,
+  comInput,
+}: {
+  aoAtualizar: () => void;
+  comInput?: boolean;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const ptrRef = useRef<HTMLDivElement>(null);
+  useRubberBand(ref, { aoAtualizar, indicador: ptrRef });
+  return (
+    <div>
+      <div ref={ptrRef} data-testid="ptr" style={{ opacity: 0 }}>
+        <span data-ptr-icon="">ícone</span>
+        <span data-ptr-text="">Puxe para atualizar</span>
+      </div>
+      <main ref={ref} data-rubber-y>
+        {comInput ? (
+          <input data-testid="campo" aria-label="campo" />
+        ) : (
+          <div data-testid="conteudo">conteúdo</div>
+        )}
+      </main>
+    </div>
+  );
+}
+
 function Pagina({ trilho }: { trilho?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   useRubberBand(ref);
@@ -69,9 +96,15 @@ function animacaoEspionada(el: HTMLElement) {
 const limpezas: (() => void)[] = [];
 
 function definirPropriedade(obj: object, prop: string, valor: number) {
+  // restaura o descriptor original em vez de deletar: scrollY é own
+  // property no jsdom — delete a remove de vez e window.scrollY vira
+  // undefined, matando o engate de topo (undefined <= 1 é false) nos
+  // testes seguintes do arquivo
+  const original = Object.getOwnPropertyDescriptor(obj, prop);
   Object.defineProperty(obj, prop, { value: valor, configurable: true });
   limpezas.push(() => {
-    delete (obj as Record<string, unknown>)[prop];
+    if (original) Object.defineProperty(obj, prop, original);
+    else delete (obj as Record<string, unknown>)[prop];
   });
 }
 
@@ -247,5 +280,138 @@ describe("useRubberBand — estrutura do BannerCarousel ([data-trilho-destaques]
     toque(li, "touchend", 170, 100);
     expect(ul.style.transform).toBe("");
     desmontar();
+  });
+});
+
+describe("useRubberBand — pull-to-refresh no topo da página", () => {
+  function montarRefresh(opts?: { comInput?: boolean }) {
+    const aoAtualizar = vi.fn();
+    const m = montar(
+      <PaginaComRefresh aoAtualizar={aoAtualizar} comInput={opts?.comInput} />
+    );
+    const ptr = m.alvo.querySelector("[data-testid='ptr']") as HTMLElement;
+    const texto = () =>
+      m.alvo.querySelector("[data-ptr-text]")?.textContent ?? "";
+    return { ...m, aoAtualizar, ptr, texto };
+  }
+
+  it("puxão curto (< 140px) faz elástico e solta SEM chamar aoAtualizar", () => {
+    const { alvo, aoAtualizar, ptr, desmontar } = montarRefresh();
+    const conteudo = alvo.querySelector("main > div")!;
+    const main = alvo.querySelector("main")!;
+
+    toque(conteudo, "touchstart", 100, 100);
+    toque(conteudo, "touchmove", 100, 110); // engate
+    toque(conteudo, "touchmove", 100, 150); // raw = 40 < 140
+    expect(main.style.transform).not.toBe("");
+    expect(ptr.textContent).toContain("Puxe para atualizar");
+
+    toque(conteudo, "touchend", 100, 150);
+    expect(aoAtualizar).not.toHaveBeenCalled();
+    expect(ptr.dataset.atualizando).toBeUndefined();
+    desmontar();
+  });
+
+  it("cruza o limiar e volta abaixo antes de soltar: desarma e NÃO chama", () => {
+    const { alvo, aoAtualizar, ptr, texto, desmontar } = montarRefresh();
+    const conteudo = alvo.querySelector("main > div")!;
+
+    toque(conteudo, "touchstart", 100, 100);
+    toque(conteudo, "touchmove", 100, 110); // engate, âncora 110
+    toque(conteudo, "touchmove", 100, 260); // raw = 150 >= 140 → armado
+    expect(texto()).toBe("Solte para atualizar");
+    expect(ptr.dataset.armado).toBeDefined();
+
+    toque(conteudo, "touchmove", 100, 200); // raw = 90 < 140 → desarmou
+    expect(texto()).toBe("Puxe para atualizar");
+    expect(ptr.dataset.armado).toBeUndefined();
+
+    toque(conteudo, "touchend", 100, 200);
+    expect(aoAtualizar).not.toHaveBeenCalled();
+    desmontar();
+  });
+
+  it("puxão além do limiar e soltura chama aoAtualizar exatamente 1 vez e segura 'Atualizando...'", () => {
+    const { alvo, aoAtualizar, ptr, texto, desmontar } = montarRefresh();
+    const conteudo = alvo.querySelector("main > div")!;
+
+    toque(conteudo, "touchstart", 100, 100);
+    toque(conteudo, "touchmove", 100, 110);
+    toque(conteudo, "touchmove", 100, 260); // raw = 150 → armado
+    expect(texto()).toBe("Solte para atualizar");
+
+    toque(conteudo, "touchend", 100, 260);
+    expect(aoAtualizar).toHaveBeenCalledTimes(1);
+    expect(texto()).toBe("Atualizando...");
+    expect(ptr.dataset.atualizando).toBeDefined();
+    expect(ptr.style.opacity).toBe("1");
+    desmontar();
+  });
+
+  it("com input focado o puxão no topo nunca dispara aoAtualizar", () => {
+    const { alvo, aoAtualizar, desmontar } = montarRefresh({ comInput: true });
+    const campo = alvo.querySelector("[data-testid='campo']") as HTMLInputElement;
+    campo.focus();
+    expect(document.activeElement).toBe(campo);
+
+    toque(campo, "touchstart", 100, 100);
+    toque(campo, "touchmove", 100, 110);
+    toque(campo, "touchmove", 100, 270); // raw = 160 — seria armado sem o foco
+    toque(campo, "touchend", 100, 270);
+
+    expect(aoAtualizar).not.toHaveBeenCalled();
+    desmontar();
+  });
+
+  it("puxão no FUNDO da página nunca dispara aoAtualizar", () => {
+    const doc = document.scrollingElement ?? document.documentElement;
+    definirPropriedade(doc, "scrollHeight", 2000);
+    definirPropriedade(window, "scrollY", 1232);
+
+    const { alvo, aoAtualizar, desmontar } = montarRefresh();
+    const conteudo = alvo.querySelector("main > div")!;
+
+    toque(conteudo, "touchstart", 100, 300);
+    toque(conteudo, "touchmove", 100, 290); // engate no fundo
+    toque(conteudo, "touchmove", 100, 130); // raw = -160 — elástico forte
+    toque(conteudo, "touchend", 100, 130);
+
+    expect(aoAtualizar).not.toHaveBeenCalled();
+    desmontar();
+  });
+
+  it("gesto horizontal no trilho nunca dispara aoAtualizar", () => {
+    const aoAtualizar = vi.fn();
+    function TrilhoComRefresh() {
+      const ref = useRef<HTMLElement>(null);
+      const ptrRef = useRef<HTMLDivElement>(null);
+      useRubberBand(ref, { aoAtualizar, indicador: ptrRef });
+      return (
+        <main ref={ref} data-rubber-y>
+          <div ref={ptrRef} style={{ opacity: 0 }}>
+            <span data-ptr-text="">Puxe para atualizar</span>
+          </div>
+          <div data-trilho-destaques="" data-testid="scrollport">
+            <ul data-testid="trilho-ul">
+              <li data-testid="trilho-li">slide</li>
+            </ul>
+          </div>
+        </main>
+      );
+    }
+    const m = montar(<TrilhoComRefresh />);
+    const scrollport = m.alvo.querySelector("[data-testid='scrollport']") as HTMLElement;
+    const li = m.alvo.querySelector("[data-testid='trilho-li']") as HTMLElement;
+    definirPropriedade(scrollport, "scrollWidth", 1000);
+    definirPropriedade(scrollport, "clientWidth", 200);
+    definirPropriedade(scrollport, "scrollLeft", 0);
+
+    toque(li, "touchstart", 100, 100);
+    toque(li, "touchmove", 112, 100);
+    toque(li, "touchmove", 260, 100); // raw horizontal enorme
+    toque(li, "touchend", 260, 100);
+
+    expect(aoAtualizar).not.toHaveBeenCalled();
+    m.desmontar();
   });
 });
