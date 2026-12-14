@@ -136,7 +136,8 @@ export async function loginComSenha(
   // "E-mail" (strict mode violation)
   await page.locator("#email").fill(email);
   await page.locator("#senha").fill(senha);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  // exact: true — o botão "Entrar com Google" também contém "Entrar"
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     // login + redirect do middleware em preview frio passa dos 15s às vezes
     timeout: 30_000,
