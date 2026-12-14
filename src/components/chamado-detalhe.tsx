@@ -67,14 +67,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import { Avatar } from "@/components/avatar";
 import {
   AnexoThumb,
@@ -95,7 +88,7 @@ import {
 
 type Papel = string;
 
-const ITEM_MENU = "min-h-11 px-2.5 md:min-h-8";
+const ITEM_MENU = "min-h-11 px-2.5 md:pointer-fine:min-h-8";
 
 export function ChamadoDetalhe({
   papel,
@@ -216,9 +209,9 @@ export function ChamadoDetalhe({
   ].filter(Boolean);
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-      <header className="border-b border-border px-4 pb-4 pt-3 sm:px-5">
-        <div className="flex min-h-11 items-center gap-2 md:min-h-9">
+    <article className="min-w-0 max-sm:border-t max-sm:border-border sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
+      <header className="border-b border-border pb-4 pt-3 sm:px-5">
+        <div className="flex min-h-11 items-center gap-2 md:pointer-fine:min-h-9">
           <Button
             type="button"
             variant="ghost"
@@ -297,7 +290,7 @@ export function ChamadoDetalhe({
       </header>
 
       {chamado.restrito ? (
-        <p className="flex items-start gap-2 px-4 py-6 text-sm text-muted-foreground sm:px-5">
+        <p className="flex items-start gap-2 py-6 text-sm text-muted-foreground sm:px-5">
           <Lock size={15} aria-hidden className="mt-0.5 shrink-0" />
           Chamados de plataforma ficam só com a coordenação.
         </p>
@@ -313,7 +306,7 @@ export function ChamadoDetalhe({
 
       {/* resolução visível pra todos — a resposta final fecha a conversa */}
       {resolvido && chamado.resolucao_resumo && (
-        <div className="border-t border-border bg-[var(--ok)]/10 px-4 py-3.5 text-sm sm:px-5">
+        <div className="border-t border-border bg-[var(--ok)]/10 px-4 py-3.5 text-sm max-sm:rounded-lg sm:px-5">
           <p className="flex items-center gap-1.5 font-medium text-[var(--ok-text)]">
             <CheckCircle size={15} aria-hidden />
             Resolvido
@@ -340,7 +333,7 @@ export function ChamadoDetalhe({
       )}
       {!staff &&
         (resolvido ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3.5 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3.5 sm:px-5">
             <p className="text-sm text-muted-foreground">
               Ainda precisa de ajuda com isso?
             </p>
@@ -367,62 +360,101 @@ export function ChamadoDetalhe({
           />
         ))}
 
-      <Dialog
+      <FormSurface
         open={resolveOpen}
         onOpenChange={(o) => {
           setResolveOpen(o);
           if (!o) setResumo(""); // fechar (ou resolver) larga o rascunho
         }}
-      >
-        <DialogContent size="md">
-          <DialogHeader>
-            <DialogTitle>Resolver chamado</DialogTitle>
-            <DialogDescription>
-              {autorPrimeiro
-                ? `${autorPrimeiro} recebe este resumo como resposta final.`
-                : "O autor recebe este resumo como resposta final."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="resumo-resolucao">Resumo</Label>
-            <Textarea
-              id="resumo-resolucao"
-              value={resumo}
-              onChange={(e) => setResumo(e.target.value)}
-              rows={3}
-              maxLength={1000}
-              placeholder="Ex.: conversei com o mentor e o encontro foi para quinta."
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setResolveOpen(false)}>
+        titulo="Resolver chamado"
+        descricao={
+          autorPrimeiro
+            ? `${autorPrimeiro} recebe este resumo como resposta final.`
+            : "O autor recebe este resumo como resposta final."
+        }
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setResolveOpen(false)}
+            >
               Cancelar
             </Button>
             <Button
+              type="submit"
+              form="resolver-chamado-form"
               disabled={pending || resumo.trim().length < 2}
-              onClick={() => {
-                acao(() => resolverChamado(chamado.id, resumo), "Chamado resolvido.");
-                setResolveOpen(false);
-              }}
             >
               Marcar como resolvido
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <form
+          id="resolver-chamado-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pending || resumo.trim().length < 2) return;
+            acao(() => resolverChamado(chamado.id, resumo), "Chamado resolvido.");
+            setResolveOpen(false);
+          }}
+          className="space-y-2"
+        >
+          <Label htmlFor="resumo-resolucao">Resumo</Label>
+          <Textarea
+            id="resumo-resolucao"
+            value={resumo}
+            onChange={(e) => setResumo(e.target.value)}
+            rows={3}
+            maxLength={1000}
+            placeholder="Ex.: conversei com o mentor e o encontro foi para quinta."
+          />
+          {resumo.trim().length < 2 && (
+            <p className="text-xs text-muted-foreground">
+              Escreva um resumo curto da solução (mínimo 2 caracteres) para marcar como resolvido.
+            </p>
+          )}
+        </form>
+      </FormSurface>
 
-      <Dialog
+      <FormSurface
         open={atribuirOpen}
         onOpenChange={(o) => {
           setAtribuirOpen(o);
           // abre espelhando o dono real, não uma seleção abandonada
           setPara(chamado.atribuido_a ?? "");
         }}
+        titulo="Atribuir chamado"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAtribuirOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="atribuir-chamado-form"
+              disabled={pending || !para || para === chamado.atribuido_a}
+            >
+              Atribuir
+            </Button>
+          </>
+        }
       >
-        <DialogContent size="md">
-          <DialogHeader>
-            <DialogTitle>Atribuir chamado</DialogTitle>
-          </DialogHeader>
+        <form
+          id="atribuir-chamado-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pending || !para || para === chamado.atribuido_a) return;
+            acao(() => atribuirChamado(chamado.id, para), "Chamado atribuído.");
+            setAtribuirOpen(false);
+          }}
+          className="space-y-2"
+        >
           <Select
             value={para}
             items={Object.fromEntries(equipe.map((p) => [p.id, p.nome_social || p.nome]))}
@@ -439,22 +471,15 @@ export function ChamadoDetalhe({
               ))}
             </SelectContent>
           </Select>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setAtribuirOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={pending || !para || para === chamado.atribuido_a}
-              onClick={() => {
-                acao(() => atribuirChamado(chamado.id, para), "Chamado atribuído.");
-                setAtribuirOpen(false);
-              }}
-            >
-              Atribuir
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {(!para || para === chamado.atribuido_a) && (
+            <p className="text-xs text-muted-foreground">
+              {!para
+                ? "Escolha uma pessoa da equipe para atribuir."
+                : "Essa pessoa já está responsável pelo chamado."}
+            </p>
+          )}
+        </form>
+      </FormSurface>
     </article>
   );
 }
@@ -520,7 +545,7 @@ function Trilha({
   const vazio = !chamado.mensagem && blocos.length === 0;
 
   return (
-    <ol className="space-y-4 px-4 py-4 sm:px-5" aria-label="Conversa">
+    <ol className="space-y-4 py-4 sm:px-5" aria-label="Conversa">
       {/* o pedido que abriu o chamado é a primeira mensagem da conversa */}
       {chamado.mensagem && (
         <li>
@@ -1115,8 +1140,8 @@ function ChamadoComposer({
     // campo não vira crossfade)
     <div
       className={cn(
-        "border-t px-4 py-4 sm:px-5 transition-colors",
-        interno ? "border-[var(--warn)]/40 bg-[var(--warn)]/[0.05]" : "border-border"
+        "border-t py-4 sm:px-5 transition-colors",
+        interno ? "border-[var(--warn)]/40 bg-[var(--warn)]/[0.05] max-sm:rounded-lg max-sm:px-3" : "border-border"
       )}
     >
       <div
@@ -1140,7 +1165,7 @@ function ChamadoComposer({
               setConsulta(null);
             }}
             className={cn(
-              "h-auto min-h-11 min-w-0 rounded-md px-3 md:min-h-7",
+              "h-auto min-h-11 min-w-0 rounded-md px-3 md:pointer-fine:min-h-7",
               modo === v
                 ? "bg-foreground text-background hover:bg-foreground hover:text-background"
                 : "text-muted-foreground"
@@ -1169,7 +1194,7 @@ function ChamadoComposer({
                 size="icon-xs"
                 onClick={() => desmarcar(m.id)}
                 aria-label={`Remover marcação de ${m.nome}`}
-                className="-my-2.5 -mr-1 rounded-full text-muted-foreground md:-my-1"
+                className="-my-2.5 -mr-1 rounded-full text-muted-foreground md:pointer-fine:-my-1"
               >
                 <X aria-hidden />
               </Button>
@@ -1239,7 +1264,7 @@ function ChamadoComposer({
                     onMouseDown={(e) => e.preventDefault()} // clique não tira o foco do campo
                     onClick={() => !desabilitada && marcar(l.pessoa)}
                     className={cn(
-                      "flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1.5 text-sm md:min-h-9",
+                      "flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1.5 text-sm md:pointer-fine:min-h-9",
                       idxSel === ativoOk && idxSel >= 0 && "bg-muted",
                       desabilitada ? "cursor-default opacity-55" : "hover:bg-muted"
                     )}
@@ -1376,7 +1401,7 @@ function AutorComposer({
   }
 
   return (
-    <div className="border-t border-border px-4 py-4 sm:px-5">
+    <div className="border-t border-border py-4 sm:px-5">
       <div className={cn(CAIXA, "border-input")}>
         <Textarea
           value={texto}

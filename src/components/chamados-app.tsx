@@ -260,7 +260,7 @@ export function ChamadosApp({
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar"
             aria-label="Buscar por assunto, pessoa ou número"
-            className="h-11 pl-9 text-base md:h-9 md:text-sm"
+            className="h-11 pl-9 text-base md:pointer-fine:h-9 md:pointer-fine:text-sm"
           />
         </div>
         {staff && (
@@ -270,7 +270,7 @@ export function ChamadosApp({
                 <Button
                   variant="outline"
                   size="icon"
-                  className="relative md:size-9"
+                  className="relative md:pointer-fine:size-9"
                   aria-label={
                     filtrosAtivos
                       ? `Filtros, ${filtrosAtivos} ${filtrosAtivos === 1 ? "ativo" : "ativos"}`
@@ -313,7 +313,7 @@ export function ChamadosApp({
                   </FilterChipRow>
                 </fieldset>
               )}
-              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm md:min-h-8">
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm md:pointer-fine:min-h-8">
                 <span>
                   Mostrar resolvidos{" "}
                   <span className="text-muted-foreground tabular-nums">
@@ -360,7 +360,7 @@ export function ChamadosApp({
               onClick={() => setAba(v)}
               onKeyDown={(e) => teclaAba(e, i)}
               className={cn(
-                "h-auto min-h-11 flex-1 gap-1.5 rounded-md px-2 md:min-h-8",
+                "h-auto min-h-11 flex-1 gap-1.5 rounded-md px-2 md:pointer-fine:min-h-8",
                 aba === v
                   ? "bg-foreground text-background hover:bg-foreground hover:text-background"
                   : "text-muted-foreground"
@@ -384,10 +384,10 @@ export function ChamadosApp({
           por linha em vez de um repaint seco (convenção) */}
       <ul
         key={`${aba}|${fCategoria}|${verResolvidos}|${busca}`}
-        className="space-y-1.5"
+        className="max-sm:divide-y max-sm:divide-border/60 sm:space-y-1.5"
       >
         {filtrados.length === 0 && (
-          <li className="rounded-xl border border-dashed border-border px-5 py-8 text-center text-sm text-muted-foreground">
+          <li className="max-sm:border-t max-sm:border-dashed max-sm:border-border sm:rounded-xl sm:border sm:border-dashed sm:border-border sm:px-5 py-8 text-center text-sm text-muted-foreground">
             {busca.trim()
               ? "Nenhum chamado com essa busca."
               : staff
@@ -423,10 +423,10 @@ export function ChamadosApp({
                 onClick={(e) => abrir(e, c.id)}
                 aria-current={ativo ? "true" : undefined}
                 className={cn(
-                  "block min-w-0 rounded-xl border px-4 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "block min-w-0 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:rounded-xl sm:border sm:px-4",
                   ativo
-                    ? "border-foreground/25 bg-muted/70"
-                    : "border-transparent bg-card shadow-[var(--shadow-border)] hover:bg-muted/40"
+                    ? "max-sm:bg-muted/50 sm:border-foreground/25 sm:bg-muted/70"
+                    : "max-sm:hover:bg-muted/30 sm:border-transparent sm:bg-card sm:shadow-[var(--shadow-border)] sm:hover:bg-muted/40"
                 )}
               >
                 <div className="flex items-start gap-2">
@@ -519,9 +519,9 @@ function DetalheEsqueleto() {
     <div
       aria-busy="true"
       aria-label="Carregando chamado"
-      className="min-w-0 overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]"
+      className="min-w-0 max-sm:border-t max-sm:border-border max-sm:pt-3 sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
     >
-      <div className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
+      <div className="space-y-3 border-b border-border py-4 sm:px-5">
         <div className="flex items-center gap-2">
           <Skeleton className="h-5 w-28 rounded-full" />
           <Skeleton className="ml-auto h-8 w-24" />
@@ -529,7 +529,7 @@ function DetalheEsqueleto() {
         <Skeleton className="h-6 w-3/4" />
         <Skeleton className="h-4 w-1/2" />
       </div>
-      <div className="space-y-5 px-4 py-5 sm:px-5">
+      <div className="space-y-5 py-5 sm:px-5">
         {[0, 1].map((i) => (
           <div key={i} className="space-y-2">
             <div className="flex items-center gap-2">
@@ -541,7 +541,7 @@ function DetalheEsqueleto() {
           </div>
         ))}
       </div>
-      <div className="border-t border-border px-4 py-4 sm:px-5">
+      <div className="border-t border-border py-4 sm:px-5">
         <Skeleton className="h-24 w-full rounded-lg" />
       </div>
     </div>

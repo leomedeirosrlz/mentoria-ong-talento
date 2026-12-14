@@ -21,6 +21,7 @@ import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
 import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
 import { Avatar } from "@/components/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
 import { avatarPublicUrl } from "@/lib/avatar";
 import {
@@ -286,7 +287,7 @@ function LinhaItem({
     >
       <article
         className={cn(
-          "rounded-xl border bg-card px-4 py-3 sm:px-5",
+          "max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:bg-card sm:px-5 sm:py-3",
           // convidado/a_agendar: tracejada é o marcador — "você não
           // participa" é info, não alerta (warn mentia urgência)
           (item.convidado || item.tipo === "a_agendar") && "border-dashed"
@@ -462,7 +463,7 @@ function Secao({
           />
         ))}
         {vazia && avisos.length === 0 && (
-          <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground sm:px-5">
+          <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-5 sm:py-3 text-sm text-muted-foreground">
             {secao.id === "hoje"
               ? "Nada para hoje."
               : secao.id === "amanha"
@@ -512,7 +513,7 @@ function Rail({ agenda }: { agenda: AgendaMinhaDerivada }) {
     semana.pendencias === 0;
   return (
     <aside className="space-y-4 lg:pt-1" aria-label="Resumo da agenda">
-      <section className="rounded-xl border bg-card p-4">
+      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:border sm:bg-card sm:p-4">
         <h2 className="font-semibold">Esta semana</h2>
         <div className="mt-2.5 space-y-2.5 text-xs">
           {nadaNaSemana && (
@@ -576,7 +577,7 @@ function Rail({ agenda }: { agenda: AgendaMinhaDerivada }) {
         </div>
       </section>
 
-      <section className="rounded-xl border bg-card p-4">
+      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:border sm:bg-card sm:p-4">
         <h2 className="font-semibold">Suas duplas</h2>
         <ul className="mt-2.5 space-y-1">
           {duplasRail.map((d) => {
@@ -693,13 +694,15 @@ export function AgendaMinha({
 
   if (duplas.length === 0) {
     return (
-      <div className="rounded-xl bg-card px-5 py-10 text-center shadow-[var(--shadow-border)]">
-        <p className="text-sm text-muted-foreground">
-          Você ainda não está em nenhuma dupla. Quando a coordenação formar
-          uma, seus encontros aparecem aqui, junto com a agenda que seu
-          mentorado tem com os especialistas.
-        </p>
-      </div>
+      <Card mobileFlat="section">
+        <CardContent className="px-5 py-10 text-center">
+          <p className="text-sm text-muted-foreground">
+            Você ainda não está em nenhuma dupla. Quando a coordenação formar
+            uma, seus encontros aparecem aqui, junto com a agenda que seu
+            mentorado tem com os especialistas.
+          </p>
+        </CardContent>
+      </Card>
     );
   }
 

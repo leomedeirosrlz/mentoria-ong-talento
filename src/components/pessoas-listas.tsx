@@ -59,6 +59,7 @@ import { CapacidadeMentorDialog } from "@/components/capacidade-mentor-dialog";
 import { NovaPessoaDialog, NovoMentoradoDialog } from "@/components/pessoas-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
 import { FiltrosButton } from "@/components/ui/filtros-button";
 import {
@@ -1458,7 +1459,8 @@ export function PessoasListas({
           : usaCatalogo
             ? catalogoExibidos.length
             : grupos.length) === 0 && (
-          <div className="flex flex-col items-center gap-1.5 rounded-xl bg-card py-10 text-center shadow-[var(--shadow-border)]">
+          <Card mobileFlat="section">
+            <CardContent className="flex flex-col items-center gap-1.5 py-10 text-center">
             {basePessoas.length === 0 && mentorados.length === 0 ? (
               souCoord ? (
                 <>
@@ -1526,7 +1528,8 @@ export function PessoasListas({
                 )}
               </>
             )}
-          </div>
+            </CardContent>
+          </Card>
         )}
       </div>
 
@@ -1541,7 +1544,7 @@ export function PessoasListas({
           onOpenChange={setForaAberto}
           className="space-y-2"
         >
-          <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0">
+          <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8">
             <h2 className="text-sm font-semibold tabular-nums">
               Fora do programa ({foraExibidos.length}
               {q && totalFora > foraExibidos.length ? ` de ${totalFora}` : ""})
@@ -1589,7 +1592,7 @@ export function PessoasListas({
           onOpenChange={setInativosAberto}
           className="space-y-2"
         >
-          <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0">
+          <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8">
             <h2 className="text-sm font-semibold tabular-nums">
               Inativos ({inativasExibidas.length}
               {q && inativas.length > inativasExibidas.length
@@ -1814,7 +1817,7 @@ function DetalhesTrigger({
   temPendencia: boolean;
 }) {
   return (
-    <Collapsible.Trigger className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8">
+    <Collapsible.Trigger className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8">
       Detalhes
       {temPendencia && (
         <>
@@ -2035,7 +2038,7 @@ function PessoaRow({
     // Card próprio (rodada out/2026): a lista unificada em grade 2 colunas
     // pede célula independente em vez de linha dividida
     <Collapsible.Root
-      className="animate-enter rounded-xl bg-card px-3.5 py-3 shadow-[var(--shadow-border)]"
+      className="animate-enter max-sm:border-t max-sm:border-border/60 max-sm:pt-3 max-sm:pb-1 sm:rounded-xl sm:bg-card sm:px-4 sm:py-3 sm:shadow-[var(--shadow-border)]"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -2446,7 +2449,7 @@ function MentoradoRow({
     // idem PessoaRow — Root do disclosure: trigger no cluster, painel
     // embaixo; card próprio pra grade 2 colunas da lista unificada
     <Collapsible.Root
-      className="animate-enter rounded-xl bg-card px-3.5 py-3 shadow-[var(--shadow-border)]"
+      className="animate-enter max-sm:border-t max-sm:border-border/60 max-sm:pt-3 max-sm:pb-1 sm:rounded-xl sm:bg-card sm:px-4 sm:py-3 sm:shadow-[var(--shadow-border)]"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

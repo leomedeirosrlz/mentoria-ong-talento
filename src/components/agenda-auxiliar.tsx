@@ -191,7 +191,7 @@ export function AgendaAuxiliar({
             )}
 
             {grupos.length === 0 ? (
-              <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+              <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-4 sm:py-3 text-sm text-muted-foreground">
                 Você ainda não supervisiona nenhuma dupla. Quando a coordenação
                 atribuir, elas aparecem aqui por turma.
               </p>
@@ -365,7 +365,7 @@ function CardDuplaAux({
       ? lembreteDaDupla(d, casoLembreteAux(saude), eventos, meuNome, agora)
       : null;
   return (
-    <article className="rounded-xl border bg-card p-4">
+    <article className="max-sm:border-t max-sm:border-border max-sm:pt-4 sm:rounded-xl sm:border sm:bg-card sm:p-4">
       <div className="flex items-center gap-2.5">
         <Avatar
           papel="mentorado"
@@ -499,7 +499,7 @@ function ConsolidadaAux({
         <b>dupla</b>. O número do encontro é sempre “enc. N · turma”.
       </p>
       {dias.length === 0 ? (
-        <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+        <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-4 sm:py-3 text-sm text-muted-foreground">
           Semana vazia por aqui. Nada nas duplas que você supervisiona
           nem no calendário do programa.
         </p>
@@ -560,7 +560,7 @@ function LinhaConsolidada({
     <li>
       <article
         className={cn(
-          "rounded-xl border bg-card px-3.5 py-3",
+          "max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:bg-card sm:px-4 sm:py-3",
           // convidado/a_agendar: tracejada é o único marcador — "só
           // acompanhamento" é info, não alerta (warn mentia urgência)
           (item.convidado || item.tipo === "a_agendar") && "border-dashed"
@@ -606,7 +606,7 @@ function LinhaConsolidada({
                   <Link
                     href={item.href}
                     prefetch={false}
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground sm:min-h-8"
+                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground md:pointer-fine:min-h-8"
                   >
                     Ver ficha ›
                   </Link>

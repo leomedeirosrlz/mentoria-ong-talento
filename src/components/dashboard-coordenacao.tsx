@@ -126,7 +126,7 @@ export function DashboardCoordenacao({
   solicitacoes?: SolicitacaoEspecialista[];
   /** dupla_ids com rito de encerramento aberto (concluídas sem decisão). */
   encerramentos?: ReadonlySet<string>;
-  /** faixa do termo de adesão pendente — entra depois do primeiro bloco de trabalho. */
+  /** faixa do termo de adesão e destaques — entra no topo absoluto, acima da saudação. */
   termo?: ReactNode;
   /** Contexto de turma (REALIZA-73): o seletor vai no header, à direita do
    *  h1; `contextoTurma` é a faixa "Mostrando: …" + o hub de turmas entre
@@ -219,6 +219,8 @@ export function DashboardCoordenacao({
 
   return (
     <div className="space-y-6">
+      {termo}
+
       {/* saudação, igual à home do mentor — o seletor de contexto de
           turma encosta à direita quando a página manda (multi-turma) */}
       <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
@@ -227,8 +229,6 @@ export function DashboardCoordenacao({
         </h1>
         {seletorContexto}
       </header>
-
-      {termo}
 
       {contextoTurma}
 
@@ -325,7 +325,7 @@ export function DashboardCoordenacao({
                       lista (sem os pedidos parados, outro recorte) */}
                   {precisa.length > 5 && (
                     <details className="group/fila">
-                      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 [&::-webkit-details-marker]:hidden">
+                      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
                         Ver mais {precisa.length - 5}
                         <CaretDown
                           aria-hidden
@@ -355,86 +355,92 @@ export function DashboardCoordenacao({
               Esta semana
             </h2>
             {resumos.length === 0 ? (
-              <p className="rounded-xl bg-card px-4 py-3 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-                Nenhum encontro previsto para esta semana.
-              </p>
+              <Card mobileFlat="section">
+                <CardContent className="text-sm text-muted-foreground sm:px-5">
+                  Nenhum encontro previsto para esta semana.
+                </CardContent>
+              </Card>
             ) : (
-              <ul className="space-y-3">
+              <ul className="space-y-4 sm:space-y-3">
                 {resumos.map(({ cronograma, resumo }, i) => {
                   // "sem encontro" desconta quem repôs outro encontro na mesma semana
                   const semEncontro = resumo.naoAconteceram - resumo.reposicao;
                   const rotuloTurma = cronograma ? turmaLonga(cronograma.turma) : "Programa";
                   return (
-                    <li
-                      key={cronograma?.id ?? "todos"}
-                      style={{ "--i": Math.min(i, 10) } as CSSProperties}
-                      className="animate-enter rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)] sm:px-5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <p className="min-w-0 text-sm">
-                          <span className="font-semibold">{rotuloTurma}</span>
-                          <span className="text-muted-foreground">
-                            {" "}· encontro {resumo.evento.numero} ·{" "}
-                          </span>
-                          <span className="font-semibold tabular-nums">
-                            {resumo.comRegistro} de {resumo.total}
-                          </span>{" "}
-                          <span className="text-muted-foreground">registraram</span>
-                        </p>
-                        <div className="flex items-center gap-1">
-                          <Link
-                            href={`/registros?encontro=${resumo.evento.numero}${
-                              // ?turma= do /registros é cronograma_id — o
-                              // resumo já é por cronograma, então o link
-                              // sempre desambigua o encontro N (duas turmas
-                              // podem ter o mesmo número)
-                              cronograma ? `&turma=${cronograma.id}` : ""
-                            }`}
-                            prefetch={false}
-                            className={cn(
-                              buttonVariants({ variant: "link", size: "sm" }),
-                              "group"
-                            )}
-                          >
-                            Ver registros
-                            <ArrowRight
-                              aria-hidden
-                              className="transition-transform group-hover:translate-x-0.5"
-                            />
-                          </Link>
-                          <span className="[&_button]:min-h-11 sm:[&_button]:min-h-8">
-                            <CopiarResumoButton
-                              texto={textoResumoSemana(
-                                resumo,
-                                emRisco,
-                                multiplos && cronograma ? rotuloCronograma(cronograma) : undefined
-                              )}
-                            />
-                          </span>
-                        </div>
-                      </div>
-                      <BarraSegmentada
-                        altura="sm"
-                        legenda
-                        segmentos={[
-                          { valor: resumo.comRegistro, rotulo: "com registro", cls: "bg-[var(--ok)]" },
-                          { valor: resumo.aguardandoRegistro, rotulo: "aguardando registro", cls: "bg-[var(--warn)]" },
-                          { valor: resumo.reposicao, rotulo: "em reposição", cls: "bg-[var(--brand-lime)]" },
-                          { valor: semEncontro, rotulo: "sem encontro", cls: "bg-muted-foreground/40" },
-                        ]}
-                        denominador={resumo.total}
-                        ariaLabel={`${resumo.comRegistro} com registro, ${resumo.aguardandoRegistro} aguardando registro, ${resumo.reposicao} em reposição, ${semEncontro} sem encontro`}
-                        className="mt-2.5"
-                      />
-                      {resumo.reposicao > 0 && (
-                        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <ArrowCounterClockwise size={12} aria-hidden />
-                          {resumo.reposicao} em reposição:{" "}
-                          {resumo.reposicao === 1
-                            ? "encontro de outra semana feito nesta."
-                            : "encontros de outras semanas feitos nesta."}
-                        </p>
-                      )}
+                    <li key={cronograma?.id ?? "todos"}>
+                      <Card
+                        mobileFlat="section"
+                        style={{ "--i": Math.min(i, 10) } as CSSProperties}
+                        className="animate-enter"
+                      >
+                        <CardContent className="sm:px-5">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                            <p className="min-w-0 text-sm">
+                              <span className="font-semibold">{rotuloTurma}</span>
+                              <span className="text-muted-foreground">
+                                {" "}· encontro {resumo.evento.numero} ·{" "}
+                              </span>
+                              <span className="font-semibold tabular-nums">
+                                {resumo.comRegistro} de {resumo.total}
+                              </span>{" "}
+                              <span className="text-muted-foreground">registraram</span>
+                            </p>
+                            <div className="flex items-center gap-1">
+                              <Link
+                                href={`/registros?encontro=${resumo.evento.numero}${
+                                  // ?turma= do /registros é cronograma_id — o
+                                  // resumo já é por cronograma, então o link
+                                  // sempre desambigua o encontro N (duas turmas
+                                  // podem ter o mesmo número)
+                                  cronograma ? `&turma=${cronograma.id}` : ""
+                                }`}
+                                prefetch={false}
+                                className={cn(
+                                  buttonVariants({ variant: "link", size: "sm" }),
+                                  "group"
+                                )}
+                              >
+                                Ver registros
+                                <ArrowRight
+                                  aria-hidden
+                                  className="transition-transform group-hover:translate-x-0.5"
+                                />
+                              </Link>
+                              <span className="[&_button]:min-h-11 md:pointer-fine:[&_button]:min-h-8">
+                                <CopiarResumoButton
+                                  texto={textoResumoSemana(
+                                    resumo,
+                                    emRisco,
+                                    multiplos && cronograma ? rotuloCronograma(cronograma) : undefined
+                                  )}
+                                />
+                              </span>
+                            </div>
+                          </div>
+                          <BarraSegmentada
+                            altura="sm"
+                            legenda
+                            segmentos={[
+                              { valor: resumo.comRegistro, rotulo: "com registro", cls: "bg-[var(--ok)]" },
+                              { valor: resumo.aguardandoRegistro, rotulo: "aguardando registro", cls: "bg-[var(--warn)]" },
+                              { valor: resumo.reposicao, rotulo: "em reposição", cls: "bg-[var(--brand-lime)]" },
+                              { valor: semEncontro, rotulo: "sem encontro", cls: "bg-muted-foreground/40" },
+                            ]}
+                            denominador={resumo.total}
+                            ariaLabel={`${resumo.comRegistro} com registro, ${resumo.aguardandoRegistro} aguardando registro, ${resumo.reposicao} em reposição, ${semEncontro} sem encontro`}
+                            className="mt-2.5"
+                          />
+                          {resumo.reposicao > 0 && (
+                            <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <ArrowCounterClockwise size={12} aria-hidden />
+                              {resumo.reposicao} em reposição:{" "}
+                              {resumo.reposicao === 1
+                                ? "encontro de outra semana feito nesta."
+                                : "encontros de outras semanas feitos nesta."}
+                            </p>
+                          )}
+                        </CardContent>
+                      </Card>
                     </li>
                   );
                 })}
@@ -629,7 +635,7 @@ function montarPrecisa({
       // a mesma régua de lembrete da fila: o caso decisório é registro >
       // limbo > atraso > sem agendamento, e o cap de 48h vem do server. O wrapper
       // leva o alvo a 44px no celular sem mexer no botão compartilhado
-      <div className="[&_button]:min-h-11 md:[&_button]:min-h-8">
+      <div className="[&_button]:min-h-11 md:pointer-fine:[&_button]:min-h-8">
         <DuplaWaAcao
           duplaId={d.id}
           destNome={d.mentor?.nome_social || d.mentor?.nome || "mentor"}
@@ -755,7 +761,7 @@ function pessoaLinha(p: {
 }
 
 const BOTAO_ACAO =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted md:min-h-8 md:px-2.5 md:text-xs";
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted md:pointer-fine:min-h-8 md:px-2.5 md:text-xs";
 
 /** Versão curta do motivo — usada na linha "Em risco" do resumo copiável. */
 function motivoCurto(s: DuplaSaude): string {

@@ -8,15 +8,7 @@ import { registrarEncerramento } from "@/lib/actions-encerramento";
 import { CHECKLIST_ENCERRAMENTO } from "@/lib/encerramento";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import type { Encerramento } from "@/lib/types";
 
 /** Dialog "Registrar encerramento" — o rito de fechamento da dupla DPP (guia:
@@ -66,110 +58,113 @@ export function EncerrarDuplaDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          trigger ?? (
-            <Button variant="outline" size="sm">
-              <FlagCheckered size={15} />
-              Registrar encerramento
-            </Button>
-          )
-        }
-      />
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>Registrar encerramento</DialogTitle>
-          <DialogDescription>
-            {somenteConclusao
-              ? "O último encontro já aconteceu e a dupla concluiu a jornada. Complete o checklist do rito pra registrar o encerramento."
-              : "O fechamento do ciclo do guia: o que foi feito, a decisão da coordenação e o resumo da jornada, gerado na hora pra base do relatório final."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">
-              Checklist do fechamento
-            </legend>
-            {CHECKLIST_ENCERRAMENTO.map((item) => (
-              <label
-                key={item.key}
-                className="flex cursor-pointer items-start gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-sm transition-colors hover:bg-muted/70"
-              >
-                <Checkbox
-                  name={item.key}
-                  // o que já chegou volta marcado — uma resposta 360º que
-                  // entrou pela RPC não pode sumir num resave silencioso
-                  defaultChecked={!!encerramento?.checklist?.[item.key]}
-                  className="mt-0.5"
-                />
-                {item.label}
-              </label>
-            ))}
-          </fieldset>
-
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Decisão</legend>
+    <FormSurface
+      open={open}
+      onOpenChange={setOpen}
+      size="lg"
+      trigger={
+        trigger ?? (
+          <Button variant="outline" size="sm">
+            <FlagCheckered size={15} />
+            Registrar encerramento
+          </Button>
+        )
+      }
+      titulo="Registrar encerramento"
+      descricao={
+        somenteConclusao
+          ? "O último encontro já aconteceu e a dupla concluiu a jornada. Complete o checklist do rito pra registrar o encerramento."
+          : "O fechamento do ciclo do guia: o que foi feito, a decisão da coordenação e o resumo da jornada, gerado na hora pra base do relatório final."
+      }
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="encerrar-dupla-form"
+            disabled={pending}
+          >
+            {pending
+              ? "Registrando…"
+              : tipo === "concluida"
+                ? "Concluir a jornada"
+                : "Encerrar a dupla"}
+          </Button>
+        </>
+      }
+    >
+      <form id="encerrar-dupla-form" onSubmit={submit} className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">
+            Checklist do fechamento
+          </legend>
+          {CHECKLIST_ENCERRAMENTO.map((item) => (
             <label
-              className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors has-checked:border-[var(--ok)]/60 has-checked:bg-[var(--ok)]/5"
+              key={item.key}
+              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-sm transition-colors hover:bg-muted/70"
+            >
+              <Checkbox
+                name={item.key}
+                // o que já chegou volta marcado — uma resposta 360º que
+                // entrou pela RPC não pode sumir num resave silencioso
+                defaultChecked={!!encerramento?.checklist?.[item.key]}
+                className="mt-0.5"
+              />
+              {item.label}
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Decisão</legend>
+          <label
+            className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors has-checked:border-[var(--ok)]/60 has-checked:bg-[var(--ok)]/5"
+          >
+            <input
+              type="radio"
+              name="tipo"
+              value="concluida"
+              checked={tipo === "concluida"}
+              onChange={() => setTipo("concluida")}
+              className="mt-0.5 accent-primary"
+            />
+            <span>
+              <span className="font-medium">Concluir a jornada</span>
+              <span className="block text-xs text-muted-foreground">
+                A dupla percorreu o ciclo até o encontro de encerramento.
+                Checklist completo obrigatório.
+              </span>
+            </span>
+          </label>
+          {!somenteConclusao && (
+            <label
+              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors has-checked:border-[var(--warn)]/60 has-checked:bg-[var(--warn)]/5"
             >
               <input
                 type="radio"
                 name="tipo"
-                value="concluida"
-                checked={tipo === "concluida"}
-                onChange={() => setTipo("concluida")}
+                value="encerrada"
+                checked={tipo === "encerrada"}
+                onChange={() => setTipo("encerrada")}
                 className="mt-0.5 accent-primary"
               />
               <span>
-                <span className="font-medium">Concluir a jornada</span>
+                <span className="font-medium">Encerrar antes do fim</span>
                 <span className="block text-xs text-muted-foreground">
-                  A dupla percorreu o ciclo até o encontro de encerramento.
-                  Checklist completo obrigatório.
+                  A jornada termina antecipada. O que ficou marcado no
+                  checklist entra no registro.
                 </span>
               </span>
             </label>
-            {!somenteConclusao && (
-              <label
-                className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors has-checked:border-[var(--warn)]/60 has-checked:bg-[var(--warn)]/5"
-              >
-                <input
-                  type="radio"
-                  name="tipo"
-                  value="encerrada"
-                  checked={tipo === "encerrada"}
-                  onChange={() => setTipo("encerrada")}
-                  className="mt-0.5 accent-primary"
-                />
-                <span>
-                  <span className="font-medium">Encerrar antes do fim</span>
-                  <span className="block text-xs text-muted-foreground">
-                    A jornada termina antecipada. O que ficou marcado no
-                    checklist entra no registro.
-                  </span>
-                </span>
-              </label>
-            )}
-          </fieldset>
-
-          <DialogFooter sticky>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={pending}>
-              {pending
-                ? "Registrando…"
-                : tipo === "concluida"
-                  ? "Concluir a jornada"
-                  : "Encerrar a dupla"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          )}
+        </fieldset>
+      </form>
+    </FormSurface>
   );
 }
