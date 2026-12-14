@@ -198,7 +198,7 @@ type LinhaSpec = {
 
 function LinhaDupla({ l, children }: { l: LinhaSpec; children?: React.ReactNode }) {
   return (
-    <li className="px-4 py-3 sm:px-5">
+    <li className="py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{l.jovemNome}</p>
@@ -220,7 +220,7 @@ function LinhaDupla({ l, children }: { l: LinhaSpec; children?: React.ReactNode 
         <Link
           href={`/duplas/${l.duplaId}?aba=instrumentos#instrumentos`}
           prefetch={false}
-          className="inline-flex min-h-8 items-center rounded-md text-xs font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center rounded-md text-xs font-medium text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
         >
           Ficha
         </Link>
@@ -559,7 +559,7 @@ export default async function InstrumentoPage({
     <div className="space-y-5">
       <Link
         href="/materiais?aba=instrumentos"
-        className="inline-flex min-h-8 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
       >
         <CaretLeft size={13} aria-hidden />
         Instrumentos
@@ -587,6 +587,7 @@ export default async function InstrumentoPage({
       <FadeX
         tag="nav"
         aria-label="Trocar de instrumento"
+        data-rubber-x=""
         className="-mx-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <ul className="flex items-center gap-1 px-1 pb-1">
@@ -598,7 +599,7 @@ export default async function InstrumentoPage({
                 }`}
                 aria-current={c.chave === chave ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-9",
                   c.chave === chave
                     ? "bg-foreground text-background"
                     : "bg-muted text-muted-foreground hover:text-foreground"
@@ -618,7 +619,7 @@ export default async function InstrumentoPage({
       {secoesSintese.length > 0 && docGuia && (
         <section
           aria-label="Sobre o instrumento"
-          className="rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5"
+          className="border-t border-border/60 pt-4"
           style={instrumentoVars(card.chave)}
         >
           {secoesSintese.map((s, i) => {
@@ -644,7 +645,7 @@ export default async function InstrumentoPage({
             prefetch={false}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "mt-4"
+              "mt-4 min-h-11 md:pointer-fine:min-h-8"
             )}
           >
             <BookOpen size={15} aria-hidden />
@@ -668,11 +669,11 @@ export default async function InstrumentoPage({
 
       <section
         aria-label={`Duplas: ${card.titulo}`}
-        className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]"
+        className="border-t border-border/60"
         style={instrumentoVars(card.chave)}
       >
         {linhasVisiveis.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground sm:px-5">
+          <p className="py-6 text-sm text-muted-foreground">
             Nenhuma dupla no seu escopo pra este instrumento.
           </p>
         ) : (

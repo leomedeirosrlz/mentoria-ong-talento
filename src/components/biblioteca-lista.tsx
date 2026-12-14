@@ -231,10 +231,10 @@ export function Linha({
       </span>
     </>
   );
-  const cls = "flex min-w-0 flex-1 items-center gap-x-3 px-4 py-3 sm:px-5";
+  const cls = "flex min-h-11 min-w-0 flex-1 items-center gap-x-3 px-0 py-3";
   const linkCls = cn(
     cls,
-    "rounded-lg transition-colors hover:bg-muted/50 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    "-mx-2 rounded-lg px-2 transition-colors hover:bg-muted/50 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
   );
   const seta = !ehCoord && !ehDoc && (
     <ArrowSquareOut
@@ -246,7 +246,7 @@ export function Linha({
 
   return (
     <li
-      className="animate-enter flex items-center pr-2 sm:pr-3"
+      className="animate-enter flex items-center gap-2"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
       {href ? (
@@ -389,7 +389,7 @@ export function BibliotecaLista({
         </div>
       </div>
       {visiveis.length === 0 ? (
-        <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
           Nenhum material com “{busca.trim()}”.
         </p>
       ) : (
@@ -410,7 +410,7 @@ export function BibliotecaLista({
                       content, então a região segue nomeada por heading
                       de verdade e o alvo de toque cobre a linha toda */}
                   <h3 id={`${baseId}-${tipo}`} className="text-sm font-semibold">
-                    <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg px-2 -mx-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8">
+                    <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg px-2 -mx-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8">
                       <span className="min-w-0 flex-1">
                         {rotulo}
                         <ContagemTitulo n={itens.length} />
@@ -427,7 +427,7 @@ export function BibliotecaLista({
                     className={`mt-2 ${PAINEL_COLAPSAVEL}`}
                   >
                     {view === "list" ? (
-                      <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-card py-1 shadow-[var(--shadow-border)]">
+                      <ul className="divide-y divide-border/60 border-t border-border/60">
                         {itens.map((m, i) => (
                           <Linha
                             key={m.id}

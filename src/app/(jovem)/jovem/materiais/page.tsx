@@ -588,7 +588,7 @@ export default async function JovemMateriais({
             </span>
           </div>
         )}
-        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-start max-sm:divide-y max-sm:divide-border/60 max-sm:border-t max-sm:border-border/60 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
           {/* ordem do guia: as 4 de construção e as duas de fechamento —
               a recorrente mora no banner/histórico, não aqui. O "Ler o
               guia" é a tira de rodapé dentro da borda do card (486) —
@@ -825,7 +825,7 @@ function InstrumentoCard({
       <span
         aria-hidden
         className={cn(
-          "relative flex w-14 shrink-0 items-center justify-center bg-[var(--ict)] sm:block sm:h-24 sm:w-auto",
+          "relative flex shrink-0 items-center justify-center bg-[var(--ict)] max-sm:mt-3 max-sm:size-10 max-sm:rounded-xl sm:block sm:h-24 sm:w-auto sm:rounded-none",
           trancada && "opacity-75"
         )}
       >
@@ -853,7 +853,7 @@ function InstrumentoCard({
           </span>
         )}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col p-3 sm:p-3.5">
+      <span className="flex min-w-0 flex-1 flex-col py-3 pl-3 pr-0 sm:p-3.5">
         <h3 className="text-sm font-semibold leading-snug tracking-tight">
           {est.titulo}
           {mostrarSub && (
@@ -888,8 +888,8 @@ function InstrumentoCard({
   // opacos e a capa/lombada cobriam o anel — outline sai por cima deles e
   // segue o radius
   const shell = cn(
-    "relative flex min-w-0 flex-col overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]",
-    trancada && "border border-dashed border-border/70",
+    "relative flex min-w-0 flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:shadow-none sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]",
+    trancada && "sm:border sm:border-dashed sm:border-border/70",
     gesto &&
       "hover:outline-2 hover:-outline-offset-2 hover:outline-[var(--ic)]/50 has-[.gesto:focus-visible]:outline-2 has-[.gesto:focus-visible]:-outline-offset-2 has-[.gesto:focus-visible]:outline-ring"
   );
@@ -900,7 +900,7 @@ function InstrumentoCard({
     <Link
       href={guiaHref}
       prefetch={false}
-      className="flex min-h-11 items-center gap-1.5 border-t border-border/60 px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3.5"
+      className="flex min-h-11 items-center gap-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:pl-[52px] max-sm:pr-0 max-sm:pb-2 max-sm:pt-0 sm:border-t sm:border-border/60 sm:px-3.5"
     >
       <BookOpen size={13} aria-hidden />
       Ler o guia
