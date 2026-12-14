@@ -46,7 +46,7 @@ export function SumarioPill({
         variant="outline"
         aria-expanded={aberto}
         onClick={() => setAberto((v) => !v)}
-        className="w-full justify-start gap-2.5 rounded-full bg-card/95 px-4 text-sm font-medium shadow-[var(--shadow-border)] backdrop-blur active:scale-100"
+        className="w-full justify-start gap-2.5 rounded-full bg-card/95 px-4 text-sm font-medium backdrop-blur active:scale-100"
       >
         <ListBullets
           size={16}

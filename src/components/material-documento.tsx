@@ -62,11 +62,11 @@ export function DocumentoHero({
   meta?: ReactNode;
 }) {
   return (
-    <header className="capa-doc relative overflow-hidden rounded-2xl p-6 text-zinc-100 sm:p-7 print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">
+    <header className="capa-doc relative overflow-hidden rounded-xl px-4 py-5 text-zinc-100 sm:rounded-2xl sm:p-7 print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--destaque)] before:mr-2.5 before:inline-block before:h-[3px] before:w-6 before:rounded-full before:bg-[var(--destaque)] before:align-middle before:content-['']">
         {kicker}
       </p>
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight text-balance text-white">
+      <h1 className="mt-3 text-xl font-semibold tracking-tight text-balance text-white sm:text-2xl">
         {titulo}
       </h1>
       <div
@@ -98,7 +98,8 @@ function DocTabela({
       role="region"
       aria-label="Tabela do documento. Role horizontalmente"
       tabIndex={0}
-      className="scroll-fina overflow-x-auto rounded-xl bg-card shadow-[var(--shadow-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-rubber-x=""
+      className="scroll-fina overflow-x-auto border-y border-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:rounded-xl sm:border-0 sm:bg-card sm:shadow-[var(--shadow-border)]"
     >
       <table className="w-full text-sm">
         {/* charcoal thead + zebra + highlighted first column — the guide's
@@ -109,7 +110,7 @@ function DocTabela({
               <th
                 key={j}
                 className={cn(
-                  "px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-100 print:text-foreground",
+                  "px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-100 print:text-foreground sm:px-4",
                   marcacao && j > 0 && "w-28 text-center"
                 )}
                 dangerouslySetInnerHTML={{ __html: h }}
@@ -124,7 +125,7 @@ function DocTabela({
                 <td
                   key={k}
                   className={cn(
-                    "px-4 py-2.5",
+                    "px-3 py-2.5 sm:px-4",
                     k === 0 && "font-medium",
                     marcacao && k > 0 && "text-center"
                   )}
@@ -133,11 +134,13 @@ function DocTabela({
                     // ficha de marcação real — o mentor marca no app; sem
                     // estado persistido, é affordance de leitura (imprime
                     // marcado, diferente do quadrado vazio do PDF)
-                    <input
-                      type="checkbox"
-                      aria-label={`${ln[0].replace(/<[^>]+>/g, "")}, ${b.cabecalho[k].replace(/<[^>]+>/g, "")}`}
-                      className="size-4 cursor-pointer accent-[var(--ring)] print:[-webkit-print-color-adjust:exact]"
-                    />
+                    <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center md:pointer-fine:min-h-0 md:pointer-fine:min-w-0">
+                      <input
+                        type="checkbox"
+                        aria-label={`${ln[0].replace(/<[^>]+>/g, "")}, ${b.cabecalho[k].replace(/<[^>]+>/g, "")}`}
+                        className="size-4 cursor-pointer accent-[var(--ring)] print:[-webkit-print-color-adjust:exact]"
+                      />
+                    </label>
                   ) : (
                     <span dangerouslySetInnerHTML={{ __html: cel }} />
                   )}
@@ -245,7 +248,7 @@ function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
   return (
     <article
       className={cn(
-        "rounded-xl border-l-[6px] bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5",
+        "border-l-4 py-1 pl-3.5 sm:rounded-xl sm:border-l-[6px] sm:bg-card sm:px-5 sm:py-4 sm:shadow-[var(--shadow-border)]",
         encerramento ? "border-[var(--destaque)]" : "border-[var(--brand-lime)]"
       )}
     >
@@ -273,7 +276,7 @@ function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
       {b.tarefa || b.roteiro ? (
         <div className="mt-3.5 space-y-2 border-t border-border/60 pt-3 text-sm">
           {b.tarefa ? (
-            <label className="flex cursor-pointer items-start gap-2">
+            <label className="flex min-h-11 cursor-pointer items-start gap-2 py-1.5 md:pointer-fine:min-h-0 md:pointer-fine:py-0">
               <input
                 type="checkbox"
                 aria-label={`Marcar tarefa como feita: ${b.tarefa.replace(/<[^>]+>/g, "")}`}
@@ -293,7 +296,7 @@ function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
               <Link
                 href={`./${b.roteiro.slug}`}
                 aria-label={`Passo a passo: ${b.roteiro.rotulo}`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-1 text-xs font-semibold text-[var(--warn-text)] transition-colors hover:border-[var(--warn)]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--warn-text)] transition-colors hover:border-[var(--warn)] md:pointer-fine:min-h-7 md:pointer-fine:px-3 md:pointer-fine:py-1"
               >
                 <MapTrifold size={14} aria-hidden />
                 {b.roteiro.rotulo}
@@ -318,7 +321,7 @@ function NumeroCard({
   tom: DocTom;
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-card p-3.5 shadow-[var(--shadow-border)]">
+    <div className="py-3 sm:rounded-xl sm:border sm:border-border/60 sm:bg-card sm:p-3.5 sm:shadow-[var(--shadow-border)]">
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
@@ -357,7 +360,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
     case "subj":
       // stray subject outside a card (linhasDoc wraps every subj — fallback)
       return (
-        <p className="flex items-center gap-2 rounded-lg bg-muted px-4 py-2.5 text-sm">
+        <p className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2.5 text-sm sm:px-4">
           <EnvelopeSimple
             size={16}
             aria-hidden
@@ -373,7 +376,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
       return (
         <div
           className={cn(
-            "flex gap-2.5 rounded-r-xl rounded-l-md border-l-4 px-4 py-3 text-sm leading-relaxed print:shadow-none",
+            "flex gap-2.5 rounded-r-lg rounded-l-sm border-l-4 px-3 py-2.5 text-sm leading-relaxed sm:rounded-r-xl sm:rounded-l-md sm:px-4 sm:py-3 print:shadow-none",
             box
           )}
         >
@@ -390,7 +393,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
       return <NumeroCard b={b} tom={tom} />;
     case "quote":
       return (
-        <blockquote className="rounded-r-xl border-l-4 border-[var(--brand-lime)] bg-card px-4 py-3 shadow-[var(--shadow-border)] print:shadow-none">
+        <blockquote className="border-l-4 border-[var(--brand-lime)] py-1.5 pl-3.5 sm:pl-4 print:shadow-none">
           <Quotes
             size={18}
             weight="fill"
@@ -413,7 +416,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
     case "par":
       return (
         <p
-          className="px-1 text-sm leading-relaxed"
+          className="text-sm leading-relaxed"
           dangerouslySetInnerHTML={{ __html: b.html }}
         />
       );
@@ -423,10 +426,10 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
         // clicável com checkbox — label envolve input+texto e o traçado é
         // o peer-checked, sem JS
         return (
-          <ul className="space-y-2 px-1 text-sm leading-relaxed">
+          <ul className="space-y-1 text-sm leading-relaxed">
             {b.itens.map((it, j) => (
               <li key={j}>
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-1 py-1 hover:bg-muted/60">
+                <label className="flex min-h-11 -mx-1.5 cursor-pointer items-start gap-2.5 rounded-md px-1.5 py-2.5 hover:bg-muted/60 md:pointer-fine:min-h-0 md:pointer-fine:py-1.5">
                   <input
                     type="checkbox"
                     className="peer mt-0.5 size-4 shrink-0 cursor-pointer accent-[var(--ring)]"
@@ -445,7 +448,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
       return (
         <Tag
           className={cn(
-            "space-y-1.5 px-1 pl-6 text-sm leading-relaxed",
+            "space-y-1.5 pl-5 text-sm leading-relaxed",
             // lime markers — the signature of the guide's lists
             b.ordenada === false
               ? "list-disc marker:text-[var(--brand-lime)]"
@@ -460,7 +463,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
     }
     case "pergunta":
       return (
-        <p className="rounded-r-lg rounded-l-md border-l-[3px] border-[var(--brand-lime)] bg-[var(--ok-bg)] px-4 py-2.5 text-sm">
+        <p className="rounded-r-lg border-l-[3px] border-[var(--brand-lime)] bg-[var(--ok-bg)]/70 px-3 py-2 text-sm sm:px-4 sm:py-2.5">
           {b.texto}
         </p>
       );
@@ -472,7 +475,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
 function DocItemView({ item, tom }: { item: DocItem; tom: DocTom }) {
   if (item.kind === "nums") {
     return (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid max-sm:divide-y max-sm:divide-border/60 max-sm:border-t max-sm:border-border/60 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
         {item.itens.map((n) => (
           <NumeroCard key={n.numero} b={n} tom={tom} />
         ))}
@@ -495,8 +498,8 @@ function EmailCard({
   tom: DocTom;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border-l-4 border-[var(--brand-lime)] bg-muted/60 shadow-[var(--shadow-border)] print:shadow-none">
-      <p className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5 text-sm">
+    <div className="border-l-4 border-[var(--brand-lime)] pl-3.5 sm:overflow-hidden sm:rounded-xl sm:bg-muted/40 sm:pl-0 sm:shadow-[var(--shadow-border)] print:shadow-none">
+      <p className="flex items-start gap-2 border-b border-border/60 pb-2.5 pt-0.5 text-sm sm:items-center sm:px-4 sm:py-2.5">
         <EnvelopeSimple
           size={16}
           aria-hidden
@@ -507,7 +510,7 @@ function EmailCard({
           <span className="font-medium">{assunto}</span>
         </span>
       </p>
-      <div className="space-y-2.5 px-4 py-3.5">
+      <div className="space-y-2.5 pb-1 pt-3 sm:px-4 sm:py-3.5">
         {corpo.map((item, i) => (
           <DocItemView key={i} item={item} tom={tom} />
         ))}
@@ -558,10 +561,10 @@ export function MaterialDocumento({
   return (
     // div, não <main>: o landmark vem do shell (AppShell/JovemShell já dão
     // <main id="conteudo">) — <main> aninhado era landmark duplicado
-    <div className="mx-auto max-w-3xl px-4 py-6 print:px-0 lg:max-w-4xl xl:max-w-5xl">
+    <div className="mx-auto w-full max-w-3xl print:px-0 lg:max-w-4xl xl:max-w-5xl">
       <Link
         href={voltar.href}
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground print:hidden"
+        className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 md:pointer-fine:text-xs print:hidden"
       >
         <ArrowLeft size={13} aria-hidden />
         {voltar.rotulo}
