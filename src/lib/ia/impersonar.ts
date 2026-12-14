@@ -58,6 +58,15 @@ function clientComJwt(accessToken: string) {
   );
 }
 
+/** Execução sob um access token que a própria pessoa já apresentou (o
+ *  JWT OAuth do /api/mcp): mesmo padrão do clientComJwt do mint, sem
+ *  mintar sessão nenhuma. O token já foi validado pelo caller
+ *  (auth.getClaims) — aqui ele só vira o Bearer das queries, e a RLS
+ *  decide o escopo como sempre. */
+export function clientComTokenUsuario(accessToken: string) {
+  return clientComJwt(accessToken);
+}
+
 /** Sessão → entrada de cache + client pronto. Devolve null se a sessão
  *  veio sem access token — entrada sem JWT não serve pra nada. O
  *  `refreshAnterior` cobre resposta de refreshSession sem refresh_token
