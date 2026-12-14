@@ -511,7 +511,7 @@ export function FilaEspera({
                   aria-pressed={modo === m}
                   onClick={() => setModo(m)}
                   className={cn(
-                    "h-auto rounded-md px-3 py-1.5 text-sm md:h-auto",
+                    "h-auto min-h-11 rounded-md px-3 py-1.5 text-sm md:h-auto md:pointer-fine:min-h-8",
                     modo === m
                       ? "bg-foreground text-background hover:bg-foreground hover:text-background"
                       : "text-muted-foreground"

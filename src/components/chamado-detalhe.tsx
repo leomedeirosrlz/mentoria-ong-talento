@@ -209,7 +209,12 @@ export function ChamadoDetalhe({
   ].filter(Boolean);
 
   return (
-    <article className="min-w-0 max-sm:border-t max-sm:border-border sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
+    <article
+      className={cn(
+        "min-w-0 max-sm:border-t max-sm:border-border sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]",
+        papel !== "mentorado" && "max-sm:pb-28"
+      )}
+    >
       <header className="border-b border-border pb-4 pt-3 sm:px-5">
         <div className="flex min-h-11 items-center gap-2 md:pointer-fine:min-h-9">
           <Button
