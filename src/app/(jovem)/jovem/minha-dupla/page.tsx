@@ -196,7 +196,7 @@ export default async function MinhaDuplaPage() {
       id: `combinado-${c.id}`,
       titulo: c.descricao?.trim() || "Combinado",
       detalhe: c.prazo
-        ? `até ${formatDiaMes(c.prazo)}${vencido ? ", passou do prazo, vale fazer mesmo assim" : ""}`
+        ? `até ${formatDiaMes(c.prazo)}${vencido ? " · passou do prazo, mas ainda vale fazer" : ""}`
         : "Sem prazo",
       href: "/jovem#combinados-titulo",
       rotulo: "Marcar feito",
@@ -339,7 +339,7 @@ export default async function MinhaDuplaPage() {
           <CardContent className="space-y-4 px-4 py-4">
             {plano ? (
               <div className="rounded-lg bg-muted/50 px-3 py-3">
-                <p className="text-sm font-medium">Plano para ficar em dia · versão {plano.versao}</p>
+                <p className="text-sm font-medium">Pra ficar em dia · proposta {plano.versao}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {leituraPlano === "proposto_staff_falta_meu"
                     ? "Uma proposta espera o seu aceite."
@@ -388,7 +388,7 @@ export default async function MinhaDuplaPage() {
               <p className="text-sm text-muted-foreground">
                 {pdm && pdm.total > 0
                   ? `${pdm.atingidas} de ${pdm.total} ${pdm.total === 1 ? "meta atingida" : "metas atingidas"}.`
-                  : "Seu PDM aparece quando você e seu mentor começarem a construir na jornada."}
+                  : "Seu plano aparece aqui quando você e seu mentor começarem a montar suas metas."}
               </p>
               {pdm && pdm.total > 0 && (
                 <div

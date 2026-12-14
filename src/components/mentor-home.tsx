@@ -125,11 +125,6 @@ export async function MentorHome({
   );
   const ativas = duplasOrdenadas.filter((d) => !finalizada(d));
   const concluidas = duplasOrdenadas.filter(finalizada);
-  // a explicação do fluxo aparece uma vez, enquanto alguma dupla ainda não
-  // tem encontro registrado — repetida em cada card era ruído
-  const algumSemRegistro = ativas.some(
-    (d) => d.status === "ativa" && d.encontros.every((e) => !e.registro)
-  );
 
   // roteiros do plano (020): um batch por plano troca o link do corpus
   // pelo vigente da dupla na disclosure da SuaSemana — só leitura
@@ -154,10 +149,8 @@ export async function MentorHome({
     // gap-8 no lugar de space-y-8 mantém o ritmo vertical idêntico; o grupo
     // do cabeçalho e o empty state cravam col-span-2 pra continuar full-width
     <div className={cn("grid gap-8", duplas.length > 1 && "xl:grid-cols-2")}>
-      {/* cabeçalho + faixa de pendência formam um grupo só: a faixa é linha
-          única de largura total logo abaixo da "Semana do Nº", nunca célula
-          da grade (em xl ela esticava na altura do 1º card) */}
       <div className={cn("min-w-0 space-y-4", duplas.length > 1 && "xl:col-span-2")}>
+        {termo}
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
           {eventoSemana && !soEspecialista && (
@@ -171,15 +164,7 @@ export async function MentorHome({
               </span>
             </p>
           )}
-          {algumSemRegistro && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {soEspecialista
-                ? "Vocês marcam a sessão; depois registram aqui como foi."
-                : "Vocês marcam o encontro; depois registram aqui como foi."}
-            </p>
-          )}
         </header>
-        {termo}
       </div>
 
       {duplas.length === 0 && (
@@ -593,7 +578,7 @@ export async function MentorHome({
                     <p className="font-medium text-muted-foreground">
                       {dupla.status === "pausada"
                         ? "Dupla pausada. A coordenação retoma quando for a hora."
-                        : "Dupla encerrada. Agradecemos pela jornada!"}
+                        : "Dupla encerrada. Os registros continuam aqui."}
                     </p>
                   ) : semRegistro ? (
                     <>
@@ -687,7 +672,7 @@ export async function MentorHome({
                     <>
                       <p className="font-medium">Sem encontros a agendar agora.</p>
                       <p className="text-sm text-muted-foreground mt-0.5">
-                        Os passos restantes foram regularizados por resumo, sem virar encontros realizados.
+                        O restante do período foi fechado por resumo com a coordenação (sem contar como encontro realizado).
                       </p>
                     </>
                   ) : encontroAlvo ? (
@@ -746,8 +731,8 @@ export async function MentorHome({
                     // toda sessão nasce de um pedido aceito (jovem ou staff)
                     // — o dialog daqui criaria a row que a action recusa
                     <p className="font-medium">
-                      Sessão nova nasce de um pedido aceito: do jovem ou da
-                      coordenação.
+                      Quando você aceitar um pedido do jovem ou da coordenação,
+                      a sessão aparece aqui.
                     </p>
                   ) : (
                     <>
@@ -921,7 +906,7 @@ export async function MentorHome({
                 <p className="mt-3 rounded-lg border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-3 py-2 text-sm">
                   {dupla.status === "concluida"
                     ? "Jornada concluída. Foi um ciclo inteiro."
-                    : "Dupla encerrada. Agradecemos pela jornada!"}
+                    : "Dupla encerrada. Os registros continuam aqui."}
                 </p>
               </div>
             );

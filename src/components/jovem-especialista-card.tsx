@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Sparkle, UserCheck } from "@phosphor-icons/react";
+import { Check, UserCheck } from "@phosphor-icons/react";
 import type { JovemEspecialista } from "@/lib/types";
 import type { VarianteCardEsp } from "@/lib/jovem-especialista";
 import { EspecialistaCatalogoCard } from "@/components/especialista-catalogo-card";
@@ -88,8 +88,8 @@ export function JovemEspecialistaCard({
       </p>
     ) : lotado ? (
       <p className="text-xs text-muted-foreground">
-        Você já tem 3 pedidos em aberto, o máximo por ciclo. Espere uma
-        resposta antes de pedir de novo.
+        Você já tem 3 pedidos abertos (limite por ciclo). Assim que um for
+        respondido, dá pra pedir outro.
       </p>
     ) : variante === "sua" ? (
       <Button
@@ -101,7 +101,6 @@ export function JovemEspecialistaCard({
         disabled={travado}
         onClick={() => onSelecionar(e.id)}
       >
-        <Sparkle size={15} aria-hidden />
         Pedir próxima sessão
       </Button>
     ) : variante === "sem_vagas" || variante === "sem_agenda" ? (
@@ -119,7 +118,6 @@ export function JovemEspecialistaCard({
           disabled={travado}
           onClick={() => onSelecionar(null)}
         >
-          <Sparkle size={15} aria-hidden />
           Pedir pro mural
         </Button>
       </>
@@ -148,7 +146,6 @@ export function JovemEspecialistaCard({
           disabled={travado}
           onClick={() => onSelecionar(e.id)}
         >
-          <Sparkle size={15} aria-hidden />
           Continuar pedido com {primeiro}
         </Button>
       </div>
@@ -162,7 +159,6 @@ export function JovemEspecialistaCard({
           disabled={travado}
           onClick={() => onSelecionar(e.id)}
         >
-          <Sparkle size={15} aria-hidden />
           Pedir trilha com {primeiro}
         </Button>
         <Button
@@ -172,7 +168,7 @@ export function JovemEspecialistaCard({
           onClick={onTogglePreferencia}
         >
           <UserCheck size={15} aria-hidden />
-          Prefiro esta pessoa
+          Marcar como preferência
         </Button>
       </div>
     );

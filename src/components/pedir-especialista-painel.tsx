@@ -111,10 +111,10 @@ export function PedirEspecialistaPainel({
     const t = texto.trim();
     if (precisaDemanda) {
       if (t.length < 10) {
-        return "Conta um pouco mais: entre 10 e 1.000 caracteres.";
+        return "Conte um pouco mais (pelo menos 10 caracteres).";
       }
     } else if (t.length > 0 && t.length < 3) {
-      return "O motivo precisa ter entre 3 e 500 caracteres.";
+      return "Escreva um pouco mais sobre o motivo (pelo menos 3 caracteres).";
     }
     return null;
   }
@@ -230,8 +230,8 @@ export function PedirEspecialistaPainel({
                   </p>
                 ) : slots.length === 0 ? (
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    {nome1} não abriu horários livres nas próximas semanas.
-                    Manda o pedido e quem aceita propõe um horário com você.
+                    {nome1} ainda não abriu horários livres. Envie o pedido e{" "}
+                    {nome1} propõe um horário com você.
                   </p>
                 ) : (
                   <>
@@ -250,9 +250,8 @@ export function PedirEspecialistaPainel({
                       ))}
                     </ul>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Toca num horário pra já confirmar o pedido. Sem
-                      escolher, manda o pedido e {nome1} propõe um com
-                      você.
+                      Toque num horário pra já confirmar o pedido. Se preferir,
+                      envie sem horário e {nome1} propõe um com você.
                     </p>
                   </>
                 )}
@@ -286,7 +285,7 @@ export function PedirEspecialistaPainel({
                         setTexto(e.target.value);
                         setErro(null);
                       }}
-                      placeholder="Conta por que você quer esse apoio. O especialista lê isso antes de aceitar."
+                      placeholder="Conte por que você quer esse apoio. O especialista lê isso antes de aceitar."
                       aria-invalid={erro ? true : undefined}
                       aria-describedby={
                         erro ? "pedido-texto-erro" : "pedido-texto-hint"

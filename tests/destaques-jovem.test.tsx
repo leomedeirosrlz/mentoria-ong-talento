@@ -34,7 +34,7 @@ const baseProps = {
 };
 
 describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
-  it("exibe 'Nada pendente por agora. Bom trabalho!' quando o jovem tinha 0 pendências antes da promoção", () => {
+  it("exibe 'Tudo em dia por aqui.' quando o jovem tinha 0 pendências antes da promoção", () => {
     const m = montar(
       <JovemParaFazer
         {...baseProps}
@@ -43,7 +43,7 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
       />
     );
     desmontarAtual = m.desmontar;
-    expect(m.alvo.textContent).toContain("Nada pendente por agora. Bom trabalho!");
+    expect(m.alvo.textContent).toContain("Tudo em dia por aqui.");
   });
 
   it("oculta a seção quando todas as pendências foram promovidas aos destaques", () => {
@@ -56,7 +56,7 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
     );
     desmontarAtual = m.desmontar;
     expect(m.alvo.innerHTML).toBe("");
-    expect(m.alvo.textContent).not.toContain("Nada pendente por agora");
+    expect(m.alvo.textContent).not.toContain("Tudo em dia por aqui");
   });
 
   it("mantém itens restantes quando sobra pelo menos 1 pendência não promovida", () => {

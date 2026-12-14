@@ -643,8 +643,8 @@ export default async function JovemAgenda() {
               <>
                 <p className="text-sm text-muted-foreground">
                   {combinadoPlano.status === "contestado"
-                    ? "O plano anterior não serviu. Uma nova versão pode ser combinada."
-                    : "O plano pra colocar vocês em dia."}
+                    ? "O plano anterior não funcionou. Vocês podem montar outro juntos."
+                    : "Os próximos passos pra colocar os encontros em dia."}
                 </p>
                 <PlanoAcordosCard
                   plano={combinadoPlano}
@@ -689,8 +689,8 @@ export default async function JovemAgenda() {
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">
-                  Atrasaram? Vocês podem combinar um plano pra ficar em
-                  dia. A proposta sai respondendo uma pergunta por vez.
+                  A agenda apertou? Vocês podem montar um plano pra ficar em dia
+                  em poucas perguntas.
                 </p>
                 {duplaDppId != null && (
                   <CombinarPlano duplaId={duplaDppId} lado="mentorado" />
@@ -779,9 +779,9 @@ export default async function JovemAgenda() {
                       <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">
                           {esp.primeiro ?? "Seu especialista"} ainda não
-                          abriu horários livres. Pede por aqui que quem
-                          aceitar propõe um horário com você
-                          {esp.wa ? ", ou chama no WhatsApp" : ""}.
+                          abriu horários livres. Envie o pedido por aqui pra
+                          combinarem um horário
+                          {esp.wa ? ", ou chame no WhatsApp" : ""}.
                         </p>
                         <PedirEspecialistaDialog
                           especialistas={pedidosEsp.catalogo}

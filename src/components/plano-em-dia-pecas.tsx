@@ -227,7 +227,7 @@ export function fraseDoCombinado(
     return {
       tom: "atencao",
       pill: "Plano valendo",
-      texto: `${outro} combinou um plano pra vocês ficarem em dia até ${diaMes(r.ate ?? "")}${r.propostoEm ? `. Você foi avisado em ${diaMes(r.propostoEm.slice(0, 10))}` : ""} Se não servir pra você, dá pra contestar.`,
+      texto: `${outro} montou um plano pra vocês ficarem em dia até ${diaMes(r.ate ?? "")}${r.propostoEm ? ` (enviado em ${diaMes(r.propostoEm.slice(0, 10))})` : ""}. Se não funcionar pra você, dá pra avisar por aqui.`,
       cta: "Ver o plano",
     };
   }

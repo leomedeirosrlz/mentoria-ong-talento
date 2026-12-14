@@ -142,8 +142,8 @@ export function AvisosSection({
                 <Megaphone size={18} aria-hidden />
               </span>
               <p>
-                Nenhum aviso publicado. O primeiro chega a quem você escolher no
-                campo Quem recebe.
+                Nenhum aviso por enquanto. Quando publicar, ele aparece pra
+                quem você escolher.
               </p>
             </CardContent>
           </Card>
@@ -265,7 +265,7 @@ function AvisoAcoes({ aviso }: { aviso: Comunicado }) {
         open={excluindo}
         onOpenChange={setExcluindo}
         titulo={`Excluir "${aviso.titulo}"?`}
-        descricao="O aviso sai da home de todo mundo e as notificações dele são removidas. Para corrigir, publique um novo."
+        descricao="O aviso some do início de todo mundo e das notificações. Pra corrigir, publique um novo."
         sucesso="Aviso excluído."
         onConfirm={() => excluirComunicado(aviso.id)}
       />

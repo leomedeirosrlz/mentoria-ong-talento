@@ -40,7 +40,7 @@ export function MeusChamadosCard({
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {abertos.length
-                  ? `${abertos.length} em andamento. A equipe responde por lá.`
+                  ? `${abertos.length} em aberto. Você acompanha a resposta aqui.`
                   : "Nenhum pedido em andamento."}
               </p>
             </div>

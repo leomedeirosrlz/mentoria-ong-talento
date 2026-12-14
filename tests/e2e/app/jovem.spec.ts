@@ -333,14 +333,14 @@ test.describe("mentorado — shell /jovem", () => {
   }) => {
     await page.goto("/jovem");
     // o botão solto virou a linha discreta de ajuda — sem pedido vivo o
-    // trigger cheio é "Pedir ajuda / Precisa de ajuda? Fale com a equipe";
+    // trigger cheio é "Pedir ajuda / Fale direto com a equipe";
     // com pedido em curso (o teste pode herdar um de runs anteriores) o
     // gesto encolhe no ghost "Pedir ajuda". Os dois abrem o mesmo chamado.
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
       () =>
         page
-          .getByRole("button", { name: /Pedir ajuda|Precisa de ajuda/ })
+          .getByRole("button", { name: /Pedir ajuda|Fale direto com a equipe/ })
           .click(),
       () => dialog.isVisible()
     );

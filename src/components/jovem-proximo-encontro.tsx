@@ -224,7 +224,7 @@ export function ProximoEncontro({
           {sessao ? "Nenhuma sessão marcada" : "Nenhum encontro marcado"}
         </p>
         <p className="mt-1 text-sm">
-          Combinem o próximo pelo papo ou pelo WhatsApp.
+          Combinem a próxima data juntos ou pelo WhatsApp.
         </p>
         <Acoes>
           <Link

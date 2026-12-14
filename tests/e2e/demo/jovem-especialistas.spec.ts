@@ -11,7 +11,7 @@ import { entrarNaDemo, expect, test } from "../helpers";
 //   · cardápio com todos os estados de card (vagas, agenda fechada,
 //     preferência) + rodapé "Falar com a coordenação"
 // A persona mentor_especialista (Sofia) cobre o mural: busca acento-
-// insensível, chips de filtro, "Direcionada a você". A persona coordenacao
+// insensível, chips de filtro, "Direcionado a você". A persona coordenacao
 // cobre o painel somente-leitura de trilhas + "Pedidos parados" (o pedido
 // do Wendel está parado no mural há 6 dias — acima do limiar de 5).
 
@@ -301,7 +301,7 @@ test.describe("mentorado — home, página e ciclo de vida", () => {
     // André — card normal: o gesto de preferência aparece pra quem não é
     // sua especialista nem tem pedido travando
     await expect(
-      catalogo.getByRole("button", { name: "Prefiro esta pessoa" })
+      catalogo.getByRole("button", { name: "Marcar como preferência" })
     ).toBeVisible();
     await expect(
       catalogo.getByRole("button", { name: "Pedir pro mural" }).first()
@@ -335,7 +335,7 @@ test.describe("mentorado — home, página e ciclo de vida", () => {
         .first()
     ).toBeVisible();
     await expect(
-      painel.getByText(/manda o pedido e Sofia propõe um com você/)
+      painel.getByText(/envie sem horário e Sofia propõe um com você/)
     ).toBeVisible();
     await expect(
       painel.getByRole("button", { name: "Enviar pedido" })
@@ -395,7 +395,7 @@ test.describe("especialista — mural com busca e filtros", () => {
     // (a <ul> desmonta — confere o texto, não o container)
     await busca.fill("zzzzqx");
     await expect(
-      secao.getByText(/Nenhum pedido bate com a busca/)
+      secao.getByText(/Nenhum pedido com esses filtros/)
     ).toBeVisible();
     await busca.fill("");
     await expect(lista.getByRole("listitem")).toHaveCount(totalItens);
@@ -415,7 +415,7 @@ test.describe("especialista — mural com busca e filtros", () => {
     // pedido direcionado à Sofia — o Caio pediu ela pelo mentor (o filho
     // direto evita os <li> aninhados da thread de propostas)
     const dirigido = lista.locator("> li", {
-      hasText: "Direcionada a você",
+      hasText: "Direcionado a você",
     });
     await expect(dirigido).toHaveCount(1);
     await expect(
