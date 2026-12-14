@@ -4,12 +4,15 @@ import { sharedOg } from "@/lib/og";
 import {
   ANEXO_I_PARAGRAFOS,
   ANEXO_I_TITULO,
+  CIVIS_EM_BRANCO,
   CLAUSULAS_MENTORANDO,
   CLAUSULAS_TERMO,
   FECHO_MENTORANDO,
   FECHO_TERMO,
   MENTORANDO_TITULO,
   TERMO_TITULO,
+  preambuloMentorando,
+  preambuloTermo,
 } from "@/lib/documentos/texto";
 import { SiteFooter } from "@/components/site-footer";
 import { Logo } from "@/components/logo";
@@ -61,7 +64,7 @@ export default function TermosPage() {
           o vínculo de cada participante, em conjunto com a{" "}
           <Link
             href="/privacidade"
-            className="font-medium text-foreground underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0"
           >
             Política de Privacidade
           </Link>
@@ -83,15 +86,11 @@ export default function TermosPage() {
             </div>
 
             <div className="space-y-3 text-base leading-relaxed text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">
+              <p>{preambuloMentorando(CIVIS_EM_BRANCO)[0]}</p>
               <p>
-                Pelo presente instrumento, de um lado, o{" "}
-                <strong>Instituto Realiza Você</strong>, estabelecido na Rua
-                dos Pinheiros n. 706, Casa 6, andar 2, inscrito no CNPJ/ME sob o
-                nº 53.034.217/0001-89, denominado simplesmente “Realiza.vc”, e, de
-                outro lado, o(a) participante cadastrado(a) no programa,
-                doravante denominado(a) simplesmente “MENTORANDO(A)”, resolvem
-                formalizar a participação no Programa de Mentoria Social do
-                Realiza.vc, mediante as cláusulas e condições a seguir descritas.
+                E, de outro lado, o(a) participante cadastrado(a) no programa,
+                doravante denominado(a) simplesmente “MENTORANDO(A)”,{" "}
+                {preambuloMentorando(CIVIS_EM_BRANCO)[2]}
               </p>
             </div>
 
@@ -129,17 +128,13 @@ export default function TermosPage() {
             </div>
 
             <div className="space-y-3 text-base leading-relaxed text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">
+              <p>{preambuloTermo(CIVIS_EM_BRANCO)[0]}</p>
               <p>
-                Pelo presente instrumento particular e na melhor forma de
-                direito, de um lado, o <strong>Instituto Realiza Você</strong>,
-                estabelecido na Rua dos Pinheiros n. 706 Casa 6 andar 2,
-                inscrita no CNPJ/ME sob o nº 53.034.217/0001-89, denominado
-                simplesmente Realiza.vc, e, de outro lado, o(a) participante
-                voluntário(a) cadastrado(a) na plataforma, doravante denominado(a)
-                simplesmente “VOLUNTÁRIO(A)”, resolvem firmar entre si o
-                presente Termo de Adesão ao Trabalho Voluntário (“Termo”), que se
-                regerá pelas cláusulas seguintes e pelas condições a seguir
-                descritas.
+                E, de outro lado, o(a) participante voluntário(a) cadastrado(a)
+                na plataforma, doravante denominado(a) simplesmente
+                “VOLUNTÁRIO(A)”; RESOLVEM FIRMAR entre si o presente Termo de
+                Adesão ao Trabalho Voluntário (“Termo”), que se regerá pelas
+                cláusulas seguintes e pelas condições a seguir descritas.
               </p>
             </div>
 
@@ -176,7 +171,7 @@ export default function TermosPage() {
               participação no Programa de Mentoria Social, escreva para{" "}
               <a
                 href="mailto:mentoria@realiza.vc"
-                className="font-medium text-foreground underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0"
               >
                 mentoria@realiza.vc
               </a>

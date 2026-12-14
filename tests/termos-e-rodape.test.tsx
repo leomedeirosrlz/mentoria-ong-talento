@@ -62,8 +62,13 @@ import { SiteFooter } from "@/components/site-footer";
 import { LoginForm } from "@/app/login/login-form";
 import {
   ANEXO_I_TITULO,
+  AUTORIZACAO_TITULO,
+  CIVIS_EM_BRANCO,
+  CLAUSULAS_AUTORIZACAO,
   MENTORANDO_TITULO,
   TERMO_TITULO,
+  preambuloMentorando,
+  preambuloTermo,
 } from "@/lib/documentos/texto";
 import { montar } from "./dom";
 
@@ -84,9 +89,29 @@ describe("Página /termos", () => {
     expect(alvo.textContent).toContain(ANEXO_I_TITULO);
     expect(alvo.textContent).not.toContain("___");
 
-    expect(alvo.querySelector('a[href="/privacidade"]')).not.toBeNull();
+    expect(alvo.querySelector('a[href="/privacidade"]')?.className).toContain("min-h-11");
     expect(alvo.querySelector('a[href="/termos"]')).not.toBeNull();
-    expect(alvo.querySelector('a[href="mailto:mentoria@realiza.vc"]')).not.toBeNull();
+    expect(alvo.querySelector('a[href="mailto:mentoria@realiza.vc"]')?.className).toContain("min-h-11");
+    desmontar();
+  });
+
+  it("mantém paridade com os preâmbulos oficiais e omite o rascunho de autorização", () => {
+    const { alvo, desmontar } = montar(<TermosPage />);
+    const texto = alvo.textContent ?? "";
+
+    const preMentorando = preambuloMentorando(CIVIS_EM_BRANCO);
+    const preVoluntario = preambuloTermo(CIVIS_EM_BRANCO);
+    expect(texto).toContain(preMentorando[0]);
+    expect(texto).toContain(preMentorando[2]);
+    expect(texto).toContain(preVoluntario[0]);
+    const resolucaoVoluntario = preVoluntario[1].slice(preVoluntario[1].indexOf("RESOLVEM FIRMAR"));
+    expect(texto).toContain(resolucaoVoluntario);
+
+    expect(texto).not.toContain(AUTORIZACAO_TITULO);
+    for (const [titulo, paragrafos] of CLAUSULAS_AUTORIZACAO) {
+      expect(texto).not.toContain(titulo);
+      for (const p of paragrafos) expect(texto).not.toContain(p);
+    }
     desmontar();
   });
 });

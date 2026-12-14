@@ -143,6 +143,24 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     desmontar();
   });
 
+  it("redireciona para /login?erro=google quando exchangeCodeForSession lança exceção", async () => {
+    auth.exchangeCodeForSession.mockRejectedValue(new Error("network error"));
+
+    const { desmontar } = montar(
+      <ConfirmarAqui
+        code="oauth-code-erro"
+        tokenHash={null}
+        type={null}
+        next="/duplas/123"
+        origemOauth
+      />
+    );
+    await assentar();
+
+    expect(nav.replace).toHaveBeenCalledWith("/login?erro=google&next=%2Fduplas%2F123");
+    desmontar();
+  });
+
   it("sem origemOauth não troca o code no mount e mostra o gesto explícito", async () => {
     const { alvo, desmontar } = montar(
       <ConfirmarAqui
