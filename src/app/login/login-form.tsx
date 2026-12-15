@@ -514,22 +514,22 @@ export function LoginForm() {
           gradiente ink→verde, glow lime que respira, wordmark centralizado e
           a colagem de fotos da turma; no lg+ o LoginHero assume esse papel e
           o form traz a própria marca */}
-      <div className="relative overflow-hidden bg-[linear-gradient(165deg,var(--brand-ink),color-mix(in_srgb,var(--brand-ink)_80%,var(--brand-lime)))] px-6 pb-7 pt-[calc(1.75rem+env(safe-area-inset-top))] text-center lg:hidden">
+      <div className="relative overflow-hidden bg-[linear-gradient(165deg,var(--brand-ink),color-mix(in_srgb,var(--brand-ink)_80%,var(--brand-lime)))] px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] text-center sm:px-6 sm:pb-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))] lg:hidden">
         <motion.div
           aria-hidden
           className="pointer-events-none absolute -top-12 left-1/2 size-72 -translate-x-1/2 rounded-full bg-[var(--brand-lime)]/25 blur-3xl"
           animate={{ scale: [1, 1.15, 1], opacity: [0.55, 0.85, 0.55] }}
           transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
         />
-        <p className="relative text-3xl font-black italic tracking-tight">
+        <p className="relative text-2xl font-black italic tracking-tight sm:text-3xl">
           <span className="text-white">REALIZA</span>
           <span className="text-[var(--role-mentorado)]">.</span>
           <span className="text-[var(--brand-lime)]">VC</span>
         </p>
-        <p className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+        <p className="relative mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60 sm:mt-1.5">
           Programa de Mentoria Social
         </p>
-        <div className="relative mt-4 flex items-end justify-center gap-3">
+        <div className="relative mx-auto mt-2.5 flex max-w-md items-end justify-center gap-2.5 sm:mt-4 sm:gap-3">
           {FOTOS_MOBILE.map((f) => (
             <motion.div
               key={f.fotos[0].src}
@@ -538,13 +538,17 @@ export function LoginForm() {
               transition={{ duration: 0.5, ease: EASE, delay: f.entradaDelay }}
               className={f.cls}
             >
-              <FotoCarrossel fotos={f.fotos} intervalo={f.intervalo} />
+              <FotoCarrossel
+                fotos={f.fotos}
+                intervalo={f.intervalo}
+                imgClassName="rounded-xl object-[50%_22%] sm:rounded-2xl sm:object-center"
+              />
             </motion.div>
           ))}
         </div>
       </div>
 
-      <div className="m-auto w-full max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-6 lg:max-w-md lg:pt-0">
+      <div className="m-auto w-full max-w-sm pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-3 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pt-5 lg:max-w-md lg:pt-0">
         {/* marca já veio no painel/banda — aqui vai o título da ação */}
         <div className="lg:mb-8">
           <h1 className="text-xl font-semibold tracking-tight max-lg:sr-only">Entrar</h1>
@@ -660,7 +664,7 @@ export function LoginForm() {
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-card shadow-[var(--shadow-border)] p-6">
+            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-6">
               {/* segmento concêntrico: raio externo = interno + padding (8+4=12).
                   escolha excludente → radio com legend (não tablist): setas e
                   estado "selecionado" vêm de graça, sem tabpanel nem roving tabindex */}
@@ -704,7 +708,7 @@ export function LoginForm() {
                           className="absolute inset-0 rounded-lg bg-card shadow-[var(--shadow-border)]"
                         />
                       )}
-                      <span className="relative z-10 flex items-center gap-1.5">
+                      <span className="relative z-10 flex items-center gap-1.5 whitespace-nowrap text-[13px] sm:text-sm">
                         <Icon size={16} aria-hidden="true" />
                         {label}
                       </span>
@@ -715,9 +719,9 @@ export function LoginForm() {
 
               <form
                 onSubmit={modo === "link" ? (e) => { e.preventDefault(); void pedirLink(); } : entrarComSenha}
-                className="mt-5 space-y-4"
+                className="mt-3 space-y-2.5 sm:mt-5 sm:space-y-4"
               >
-                <div className="space-y-2">
+                <div className="space-y-1 sm:space-y-2">
                   <Label htmlFor="email">E-mail</Label>
                   <Input
                     id="email"
@@ -744,7 +748,7 @@ export function LoginForm() {
                       transition={T.panel}
                       className="overflow-hidden"
                     >
-                      <div className="space-y-2">
+                      <div className="space-y-1 sm:space-y-2">
                         <Label htmlFor="senha">Senha</Label>
                         <PasswordInput
                           id="senha"
@@ -797,12 +801,12 @@ export function LoginForm() {
                       que não precisa de senha.
                     </p>
                   ) : (
-                    <div className="space-y-1">
+                    <div className="space-y-0 sm:space-y-1">
                       <Button
                         type="button"
                         variant="link"
                         size="sm"
-                        className="w-full"
+                        className="h-auto min-h-11 w-full whitespace-normal px-1 py-1 text-balance leading-snug md:pointer-fine:min-h-7"
                         onClick={() => {
                           setModo("link");
                           setErro(null);
@@ -814,7 +818,7 @@ export function LoginForm() {
                         type="button"
                         variant="link"
                         size="sm"
-                        className="w-full text-muted-foreground"
+                        className="h-auto min-h-11 w-full whitespace-normal px-1 py-1 text-balance leading-snug text-muted-foreground md:pointer-fine:min-h-7"
                         onClick={() => void esqueciSenha()}
                         disabled={resetEnviando}
                       >
@@ -826,7 +830,7 @@ export function LoginForm() {
                   ))}
               </form>
 
-              <div className="relative my-5 flex items-center" aria-hidden="true">
+              <div className="relative my-2.5 flex items-center sm:my-5" aria-hidden="true">
                 <span className="w-full border-t border-border" />
                 <span className="bg-card px-3 text-xs text-muted-foreground">ou</span>
                 <span className="w-full border-t border-border" />
@@ -849,7 +853,7 @@ export function LoginForm() {
             </div>
           )}
         </FadeTroca>
-        <p className="mt-4 text-center text-xs text-muted-foreground">
+        <p className="mt-2.5 text-center text-xs text-muted-foreground sm:mt-4">
           <span className="pointer-events-none block -mb-2.5 leading-5 md:pointer-fine:mb-0">
             Ao continuar, você concorda com os
           </span>{" "}
@@ -874,7 +878,7 @@ export function LoginForm() {
         </p>
         <SiteFooter
           linksLegais={false}
-          className="mt-2 border-t border-border/50 pt-3.5 md:pointer-fine:mt-5 md:pointer-fine:pt-4"
+          className="mt-1 border-t border-border/50 pt-2 sm:mt-2 sm:pt-3.5 md:pointer-fine:mt-5 md:pointer-fine:pt-4"
         />
       </div>
     </div>
@@ -984,9 +988,9 @@ const SLOTS: SlotHero[] = [
 
 /** mesmos pools do painel, reduzidos pra 3 slots no mobile */
 const FOTOS_MOBILE: { cls: string; entradaDelay: number; intervalo: number; fotos: Foto[] }[] = [
-  { cls: "aspect-[4/3] w-[46%] rotate-[-2deg]", entradaDelay: 0.05, intervalo: 6500, fotos: [DUPLA, AULA, GRUPO] },
-  { cls: "aspect-[3/4] w-[27%] rotate-[2.5deg]", entradaDelay: 0.18, intervalo: 8000, fotos: [ALUNA, EDUCADOR, RETRATO] },
-  { cls: "aspect-[3/4] w-[27%] rotate-[-3deg]", entradaDelay: 0.31, intervalo: 7300, fotos: [ATIVIDADE, SELFIE, FORMACAO] },
+  { cls: "relative h-[74px] w-[42%] rotate-[-2deg] sm:h-28 sm:w-[46%]", entradaDelay: 0.05, intervalo: 6500, fotos: [DUPLA, AULA, GRUPO] },
+  { cls: "relative h-[74px] w-[29%] rotate-[2.5deg] sm:h-28 sm:w-[27%]", entradaDelay: 0.18, intervalo: 8000, fotos: [ALUNA, EDUCADOR, RETRATO] },
+  { cls: "relative h-[74px] w-[29%] rotate-[-3deg] sm:h-28 sm:w-[27%]", entradaDelay: 0.31, intervalo: 7300, fotos: [ATIVIDADE, SELFIE, FORMACAO] },
 ];
 
 /** Carrossel de crossfade dentro de um slot da colagem: as fotos ficam
@@ -997,10 +1001,12 @@ function FotoCarrossel({
   fotos,
   intervalo,
   legenda,
+  imgClassName,
 }: {
   fotos: Foto[];
   intervalo: number;
   legenda?: boolean;
+  imgClassName?: string;
 }) {
   const [i, setI] = useState(0);
   const reduzir = useReducedMotion();
@@ -1023,7 +1029,10 @@ function FotoCarrossel({
           animate={{ opacity: n === i ? 1 : 0 }}
           transition={{ duration: 0.9, ease: "easeInOut" }}
           style={{ zIndex: n === i ? 1 : 0 }}
-          className="absolute inset-0 h-full w-full rounded-2xl object-cover shadow-2xl ring-1 ring-white/15"
+          className={cn(
+            "absolute inset-0 h-full w-full rounded-2xl object-cover shadow-2xl ring-1 ring-white/15",
+            imgClassName
+          )}
         />
       ))}
       {legenda && atual.legenda && (
