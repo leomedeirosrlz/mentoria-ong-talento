@@ -13,8 +13,17 @@ import { me } from "./sessao-action";
 import { erroAmigavel } from "./utils";
 import {
   omitirConectorNaMontagem,
+  registrarGeracaoBatch,
   type MontagemPersistida,
 } from "./retrospectiva-geracoes";
+import { DEPS_REAIS_LOTE } from "./jobs-retrospectiva";
+import {
+  codificarCursor,
+  ERRO_CURSOR_INVALIDO,
+  ERRO_SOMENTE_COORDENACAO,
+  executarDisparoFila,
+  lerCursor,
+} from "./retrospectiva-lote-fila";
 
 function erroRpc(error: { message: string; code?: string }): string {
   // P0001 = raise exception do plpgsql — a mensagem pt-BR da RPC é a que
@@ -27,7 +36,12 @@ async function contexto() {
   if (await demoAtivo()) return { error: DEMO_MSG } as const;
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." } as const;
-  return { supabase } as const;
+  // Fail-closed no servidor, além das RPCs: só o papel primário
+  // coordenacao (espelho do my_role() da 0003, ativo incluso) opera a fila.
+  if (eu.role !== "coordenacao" || eu.ativo === false) {
+    return { error: ERRO_SOMENTE_COORDENACAO } as const;
+  }
+  return { supabase, eu } as const;
 }
 
 function revalidarFila() {
@@ -132,4 +146,50 @@ export async function omitirConectorRetrospectiva(
   if (error) return { error: erroRpc(error) } as const;
   revalidarFila();
   return { ok: true } as const;
+}
+
+/** Um chunk do lote F16 disparado pela coordenação, na MESMA lib do job:
+ *  a sessão dela só autoriza e audita — quem lê cada retrospectiva é a
+ *  sessão efêmera do próprio leitor, dentro do runner. O cursor volta
+ *  opaco assinado (nunca o id cru para o browser) e só a resposta o
+ *  carrega; persistir exige confirmação explícita + flag de janela. */
+export async function rodarChunkLoteRetrospectiva(entrada: {
+  modo: "dry-run" | "persistir";
+  confirmado?: boolean;
+  cursorToken?: string | null;
+  limite?: number;
+}) {
+  if (entrada.modo !== "dry-run" && entrada.modo !== "persistir") {
+    return { error: "Modo inválido." } as const;
+  }
+  const cursor = lerCursor(entrada.cursorToken);
+  if (!cursor.ok) return { error: ERRO_CURSOR_INVALIDO } as const;
+  const ctx = await contexto();
+  if ("error" in ctx) return { error: ctx.error } as const;
+
+  const disparo = await executarDisparoFila(
+    {
+      modo: entrada.modo,
+      confirmado: entrada.confirmado === true,
+      cursor: cursor.cursor,
+      limite: entrada.limite,
+    },
+    ctx.eu,
+    { ...DEPS_REAIS_LOTE, registrar: registrarGeracaoBatch() },
+  );
+  if (!disparo.ok) return { error: disparo.error } as const;
+
+  const { resultado } = disparo;
+  if (entrada.modo === "persistir") revalidarFila();
+  return {
+    ok: true as const,
+    resultado: {
+      modo: resultado.modo,
+      contadores: resultado.contadores,
+      cursorToken:
+        resultado.proximoCursor != null
+          ? codificarCursor(resultado.proximoCursor)
+          : null,
+    },
+  };
 }

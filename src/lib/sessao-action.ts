@@ -26,7 +26,7 @@ export async function me(cliente = createClient) {
   const { data: claimsData } = await supabase.auth.getClaims();
   const { data } = await supabase
     .from("profiles")
-    .select("id, role, nome, consent_lgpd_em, profile_papeis(papel)")
+    .select("id, role, nome, ativo, consent_lgpd_em, profile_papeis(papel)")
     .eq("user_id", (claimsData?.claims?.sub as string) ?? "")
     .single();
   return { supabase, me: data ? comPapeis(data) : data };
