@@ -55,7 +55,7 @@ function LoginFallback() {
       </aside>
       {/* banda mobile: mesmo gradiente ink→verde, wordmark real e a
           colagem de 3 fotos em skeleton */}
-      <div className="relative overflow-hidden bg-[linear-gradient(165deg,var(--brand-ink),color-mix(in_srgb,var(--brand-ink)_80%,var(--brand-lime)))] px-6 pb-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-center lg:hidden">
+      <div className="relative overflow-hidden bg-[linear-gradient(165deg,var(--brand-ink),color-mix(in_srgb,var(--brand-ink)_80%,var(--brand-lime)))] px-6 pb-7 pt-[calc(1.75rem+env(safe-area-inset-top))] text-center lg:hidden">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-12 left-1/2 size-72 -translate-x-1/2 rounded-full bg-[var(--brand-lime)]/20 blur-3xl"
@@ -68,7 +68,7 @@ function LoginFallback() {
         <p className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
           Programa de Mentoria Social
         </p>
-        <div className="relative mt-6 flex items-end justify-center gap-3">
+        <div className="relative mt-4 flex items-end justify-center gap-3">
           <Skeleton className="aspect-[4/3] w-[46%] rotate-[-2deg] rounded-2xl bg-white/10" />
           <Skeleton className="aspect-[3/4] w-[27%] rotate-[2.5deg] rounded-2xl bg-white/10" />
           <Skeleton className="aspect-[3/4] w-[27%] rotate-[-3deg] rounded-2xl bg-white/10" />
@@ -97,24 +97,33 @@ function LoginFallback() {
           </div>
           <Skeleton className="h-11 w-full rounded-lg" />
         </div>
-        <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
-          Ao continuar, você concorda com os{" "}
-          <Link
-            href="/termos"
-            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0"
-          >
-            Termos de Uso
-          </Link>{" "}
-          e a{" "}
-          <Link
-            href="/privacidade"
-            className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0"
-          >
-            Política de Privacidade
-          </Link>
-          .
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          <span className="pointer-events-none block -mb-2.5 leading-5 md:pointer-fine:mb-0">
+            Ao continuar, você concorda com os
+          </span>{" "}
+          <span className="inline-flex flex-wrap items-center justify-center gap-x-1">
+            <Link
+              href="/termos"
+              className="inline-flex min-h-11 items-center rounded-sm px-0.5 font-medium text-foreground underline decoration-foreground/60 underline-offset-4 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0 md:pointer-fine:px-0"
+            >
+              Termos de Uso
+            </Link>{" "}
+            <span>e a</span>{" "}
+            <span className="inline-flex items-center">
+              <Link
+                href="/privacidade"
+                className="inline-flex min-h-11 items-center rounded-sm pl-0.5 font-medium text-foreground underline decoration-foreground/60 underline-offset-4 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0 md:pointer-fine:pl-0"
+              >
+                Política de Privacidade
+              </Link>
+              .
+            </span>
+          </span>
         </p>
-        <SiteFooter className="mt-6" />
+        <SiteFooter
+          linksLegais={false}
+          className="mt-2 border-t border-border/50 pt-3.5 md:pointer-fine:mt-5 md:pointer-fine:pt-4"
+        />
       </div>
     </div>
   );

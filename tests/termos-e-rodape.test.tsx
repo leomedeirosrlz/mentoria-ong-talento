@@ -129,10 +129,27 @@ describe("SiteFooter — links de Termos e Privacidade", () => {
     expect(privacidadeLink?.className).toContain("min-h-11");
     desmontar();
   });
+  it("não usa separadores soltos no flex-wrap e omite links legais quando linksLegais=false", () => {
+    const padrao = montar(<SiteFooter tone="light" />);
+    const pontosPadrao = [...padrao.alvo.querySelectorAll("span")].filter(
+      (s) => s.textContent?.trim() === "·"
+    );
+    expect(pontosPadrao).toHaveLength(0);
+    padrao.desmontar();
+
+    const compacto = montar(<SiteFooter tone="light" linksLegais={false} />);
+    expect(compacto.alvo.querySelector('a[href="/termos"]')).toBeNull();
+    expect(compacto.alvo.querySelector('a[href="/privacidade"]')).toBeNull();
+    const mailto = compacto.alvo.querySelector<HTMLAnchorElement>('a[href="mailto:mentoria@realiza.vc"]');
+    expect(mailto?.textContent).toBe("mentoria@realiza.vc");
+    expect(mailto?.className).toContain("min-h-11");
+    expect(compacto.alvo.textContent).toContain("Realiza.vc · Programa de Mentoria Social");
+    compacto.desmontar();
+  });
 });
 
 describe("Rodapé do LoginForm — aviso legal", () => {
-  it("exibe o aviso de concordância com links para /termos e /privacidade", () => {
+  it("exibe o aviso de concordância com exatamente 1 par de links legais e rodapé compacto", () => {
     const { alvo, desmontar } = montar(<LoginForm />);
 
     expect(alvo.textContent).toContain(
@@ -141,8 +158,19 @@ describe("Rodapé do LoginForm — aviso legal", () => {
     const linksTermos = [...alvo.querySelectorAll<HTMLAnchorElement>('a[href="/termos"]')];
     const linksPrivacidade = [...alvo.querySelectorAll<HTMLAnchorElement>('a[href="/privacidade"]')];
 
-    expect(linksTermos.some((a) => a.textContent === "Termos de Uso" && a.className.includes("min-h-11"))).toBe(true);
-    expect(linksPrivacidade.some((a) => a.textContent === "Política de Privacidade" && a.className.includes("min-h-11"))).toBe(true);
+    expect(linksTermos).toHaveLength(1);
+    expect(linksPrivacidade).toHaveLength(1);
+    expect(linksTermos[0]?.textContent).toBe("Termos de Uso");
+    expect(linksTermos[0]?.className).toContain("min-h-11");
+    expect(linksPrivacidade[0]?.textContent).toBe("Política de Privacidade");
+    expect(linksPrivacidade[0]?.className).toContain("min-h-11");
+
+    const footer = alvo.querySelector("footer");
+    expect(footer).not.toBeNull();
+    expect(footer?.querySelector('a[href="/termos"]')).toBeNull();
+    expect(footer?.querySelector('a[href="/privacidade"]')).toBeNull();
+    expect(footer?.querySelector('a[href="mailto:mentoria@realiza.vc"]')?.className).toContain("min-h-11");
+    expect(footer?.textContent).toContain("Realiza.vc · Programa de Mentoria Social");
     desmontar();
   });
 });
