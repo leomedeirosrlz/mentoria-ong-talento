@@ -34,6 +34,7 @@ import {
   type RetroOmissao,
 } from "./retrospectiva-engine-copy";
 import {
+  calcularFontesHash,
   montarEntradaEdicao,
   type RetroCenaId,
   type RetroEntradaEdicao,
@@ -363,21 +364,67 @@ function fonteDaJornadaCarga(
 /** Entrada factual da EDIÇÃO inteira montada da carga — é aqui que
  *  edicao_key/fontes_hash nascem com o leitor real. O dry-run (E2) usa
  *  para o detector de mudança; a copy por capítulo monta entradas menores
- *  por capítulo no caminho dela. Multi-jornada deixa os fatos inelegíveis
- *  por construção da engine — a entrada segue válida como retrato/hash. */
+ *  por capítulo no caminho dela.
+ *
+ *  Multi-jornada: a engine zera a elegibilidade da entrada inteira
+ *  (`multi_jornada_pendente`) — correto para uma narrativa única, mas
+ *  fatal para o snapshot/hash do lote, que viraria constante e nunca
+ *  detectaria encontro novo. Aqui a entrada é composta POR CAPÍTULO
+ *  (uma jornada por chamada, como a copy) e mesclada: fatos elegíveis
+ *  com a origem de cada capítulo, hash recalculado sobre o conjunto.
+ *  Uma jornada só segue o caminho direto, sem mescla. */
 export function montarEntradaDaCarga(
   carga: RetroCarga,
   geradoEm?: string,
 ): RetroEntradaEdicao {
-  return montarEntradaEdicao({
-    profileId: carga.leitorId,
-    leitor: {
-      profile_id: carga.leitorId,
-      papel: carga.papel === "mentor" ? "mentor" : "jovem",
-    },
-    jornadas: carga.jornadas.map(fonteDaJornadaCarga),
-    ...(geradoEm ? { geradoEm } : {}),
+  const leitor = {
+    profile_id: carga.leitorId,
+    papel: (carga.papel === "mentor" ? "mentor" : "jovem") as "mentor" | "jovem",
+  };
+  const fontes = carga.jornadas.map(fonteDaJornadaCarga);
+  if (fontes.length <= 1) {
+    return montarEntradaEdicao({
+      profileId: carga.leitorId,
+      leitor,
+      jornadas: fontes,
+      ...(geradoEm ? { geradoEm } : {}),
+    });
+  }
+  const entradas = fontes.map((fonte) =>
+    montarEntradaEdicao({
+      profileId: carga.leitorId,
+      leitor,
+      jornadas: [fonte],
+      ...(geradoEm ? { geradoEm } : {}),
+    }),
+  );
+  const fatos: RetroEntradaEdicao["fatos"] = {};
+  const slots_locais: Record<string, string> = {};
+  entradas.forEach((entrada, indice) => {
+    for (const [chave, fato] of Object.entries(entrada.fatos)) {
+      let destino = chave;
+      if (fatos[destino] && fatos[destino].dupla_id !== fato.dupla_id) {
+        destino = `${fato.ref}@${fato.dupla_id}`;
+      }
+      let n = 2;
+      while (fatos[destino]) {
+        destino = `${fato.ref}@${fato.dupla_id}:${n}`;
+        n += 1;
+      }
+      fatos[destino] = fato;
+    }
+    for (const [chave, valor] of Object.entries(entrada.slots_locais)) {
+      slots_locais[`${indice}:${chave}`] = valor;
+    }
   });
+  const base = entradas[0];
+  return {
+    ...base,
+    jornadas: entradas.flatMap((entrada) => entrada.jornadas),
+    fatos,
+    slots_locais,
+    fontes_hash: calcularFontesHash(fatos, slots_locais),
+  };
 }
 
 /** Estágio único da carga pronta à sequência renderizável: copy por

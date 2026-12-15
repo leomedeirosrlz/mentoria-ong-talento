@@ -13,6 +13,7 @@
     "test:e2e:app": "playwright test --project=app",
     "schema:check": "node scripts/check-schema-contract.mjs",
     "auxiliares:sync": "node scripts/reatribuir-auxiliares.mjs",
+    "retro:lote": "node scripts/retrospectiva-lote.mjs",
     "audit:identidade": "node scripts/auditoria-identidade-mentorado.mjs",
     "eval:ia": "node scripts/eval-ia.mjs",
     "eval:ia:live": "node scripts/eval-ia.mjs --live",
