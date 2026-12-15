@@ -419,9 +419,14 @@ export function BotaoShader({
     let hy = 0.5;
     let hov = 0;
     let desenhou = -Infinity;
+    let visivel = true;
 
     const frame = (agora: number) => {
       if (disposed) return;
+      if (!visivel) {
+        rafId = 0;
+        return;
+      }
       if (
         !mapaPronto ||
         !wCss ||
@@ -467,6 +472,30 @@ export function BotaoShader({
       rafId = requestAnimationFrame(frame);
     };
 
+    const agendar = () => {
+      if (!disposed && visivel && !rafId) {
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          const intersecta = entries.some((entry) => entry.isIntersecting);
+          visivel = intersecta;
+          if (intersecta) {
+            agendar();
+          } else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { threshold: 0.01 },
+      );
+      io.observe(canvas);
+    }
+
     rafId = requestAnimationFrame(frame);
 
     const onLost = (e: Event) => {
@@ -478,7 +507,8 @@ export function BotaoShader({
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      io?.disconnect();
       ro.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       if (mapa) {
@@ -488,6 +518,7 @@ export function BotaoShader({
       if (textura) gl.deleteTexture(textura);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(program);
+      gl.getExtension?.("WEBGL_lose_context")?.loseContext();
     };
   }, [reduced, fallbackCss, ehCetim]);
 
@@ -521,6 +552,7 @@ export function BotaoShader({
         semHover
           ? undefined
           : (e) => {
+              if (e.pointerType === "touch") return;
               ptrRef.current.hover = 1;
               atualizarPtr(e);
             }
@@ -528,11 +560,19 @@ export function BotaoShader({
       onPointerLeave={
         semHover
           ? undefined
-          : () => {
+          : (e) => {
+              if (e.pointerType === "touch") return;
               ptrRef.current.hover = 0;
             }
       }
-      onPointerMove={semHover ? undefined : atualizarPtr}
+      onPointerMove={
+        semHover
+          ? undefined
+          : (e) => {
+              if (e.pointerType === "touch") return;
+              atualizarPtr(e);
+            }
+      }
       onPointerDown={aoPressionar}
       whileHover={disabled || reduced || semHover ? undefined : { scale: 1.015 }}
       whileTap={disabled || reduced ? undefined : { scale: 0.975 }}

@@ -9,7 +9,8 @@ import { INTERVALO_AREA_RODA } from "./relogio-da-edicao";
 import { useBatida } from "./use-batida";
 
 interface CenaRodaVidaProps {
-  dados: DadosStories;
+  dados?: DadosStories;
+  roda?: DadosStories["roda"];
   parado: boolean;
 }
 
@@ -45,8 +46,8 @@ function pathPoligono(
  * Os eixos permanecem parados enquanto o contorno volta suavemente para a entrega inicial.
  * Suporta segurar no desenho (press & hold) ou clicar diretamente nas datas para acessibilidade.
  */
-export function CenaRodaVida({ dados, parado }: CenaRodaVidaProps) {
-  const roda = dados.roda;
+export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProps) {
+  const roda = rodaProp !== undefined ? rodaProp : dados?.roda;
   const ponteiro = useRef<number | null>(null);
   const [segurandoInicial, setSegurandoInicial] = useState(false);
   const [fixadoInicial, setFixadoInicial] = useState(false);

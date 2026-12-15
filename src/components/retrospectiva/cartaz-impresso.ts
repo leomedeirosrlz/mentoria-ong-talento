@@ -5,15 +5,18 @@ import { tracoDoPerfil } from "./emblemas";
 import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 
 const { lima, amarelo, tinta, papel } = MARCA;
-const PALETAS = {
+export const PALETAS_CARTAZ = {
   lima: { nome: "Lima", papel: lima, banho: "#c8dd70", luz: amarelo, tinta, acento: "#28331c" },
   sol: { nome: "Amarelo", papel: amarelo, banho: "#d8ae25", luz: "#fff1a8", tinta, acento: "#344420" },
   folha: { nome: "Papel", papel, banho: "#d4dfad", luz: lima, tinta, acento: "#486225" },
   petroleo: { nome: "Petróleo", papel: "#183639", banho: "#37756f", luz: lima, tinta: papel, acento: "#d5e8a6" },
   mata: { nome: "Mata", papel: "#283121", banho: "#778e3f", luz: amarelo, tinta: papel, acento: amarelo },
 } as const;
-type Paleta = keyof typeof PALETAS;
-const ORDEM: Paleta[] = ["lima", "sol", "folha", "petroleo", "mata"];
+const PALETAS = PALETAS_CARTAZ;
+export type PaletaCartaz = keyof typeof PALETAS;
+type Paleta = PaletaCartaz;
+export const ORDEM_PALETAS_CARTAZ: PaletaCartaz[] = ["lima", "sol", "folha", "petroleo", "mata"];
+const ORDEM = ORDEM_PALETAS_CARTAZ;
 const MODELOS = {
   resumo: { nome: "Minha jornada em dupla", paleta: "lima", matriz: "capa" },
   tempo: { nome: "Nosso tempo", paleta: "sol", matriz: "arte_final" },
@@ -86,9 +89,13 @@ function textura(ctx: CanvasRenderingContext2D) {
   }
 }
 
-function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz, cores: ReturnType<typeof tintaDoCartaz>) {
+export function desenharFundoMatriz(
+  ctx: CanvasRenderingContext2D,
+  h: number,
+  matriz: MatrizVidro,
+  cores: (typeof PALETAS)[Paleta],
+) {
   const { papel, banho, luz } = cores;
-  const { matriz } = MODELOS[modelo];
   ctx.fillStyle = papel;
   ctx.fillRect(0, 0, 540, h);
   ctx.save();
@@ -117,7 +124,11 @@ function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz, c
   textura(ctx);
 }
 
-function linhas(ctx: CanvasRenderingContext2D, frase: string, max: number) {
+function fundo(ctx: CanvasRenderingContext2D, h: number, modelo: ModeloCartaz, cores: ReturnType<typeof tintaDoCartaz>) {
+  desenharFundoMatriz(ctx, h, MODELOS[modelo].matriz, cores);
+}
+
+export function quebrarLinhasCartaz(ctx: CanvasRenderingContext2D, frase: string, max: number) {
   const lista: string[] = [];
   for (const palavra of frase.trim().split(/\s+/)) {
     const i = lista.length - 1;
@@ -127,6 +138,7 @@ function linhas(ctx: CanvasRenderingContext2D, frase: string, max: number) {
   }
   return lista;
 }
+const linhas = quebrarLinhasCartaz;
 
 let prisma: HTMLImageElement | undefined;
 export function prismaDoCartaz() {
@@ -138,7 +150,7 @@ export function prismaDoCartaz() {
 }
 
 // Mesmo recorte do border-image do banner: cantos de 60px, impressos a 30px.
-function imprimirPrisma(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+export function imprimirPrisma(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
   const sx = [0, 60, img.naturalWidth - 60, img.naturalWidth];
   const sy = [0, 60, img.naturalHeight - 60, img.naturalHeight];
   const dx = [0, 30, w - 30, w];

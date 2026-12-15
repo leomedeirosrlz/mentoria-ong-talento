@@ -277,4 +277,88 @@ describe("BotaoShader com textura em cache", () => {
     expect(compartilhar).not.toBeNull();
     expect(compartilhar?.getAttribute("aria-label")).toBe("Compartilhar cartaz");
   });
+
+  it("pausa RAF fora da viewport via IntersectionObserver e reage a hover no desktop", async () => {
+    const { gl } = webgl2Falso();
+    const uHoverLoc = { uniform: "uHover" };
+    gl.getUniformLocation.mockImplementation((_prog?: unknown, name?: string) =>
+      name === "uHover" ? uHoverLoc : { uniform: name ?? "" },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      gl as unknown as RenderingContext,
+    );
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+
+    let ioCallback: IntersectionObserverCallback | null = null;
+    class FakeIO {
+      constructor(cb: IntersectionObserverCallback) {
+        ioCallback = cb;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    const ioOriginal = globalThis.IntersectionObserver;
+    (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = FakeIO;
+
+    class ImagemCacheada {
+      complete = true;
+      naturalWidth = 8;
+      naturalHeight = 8;
+      onload = null;
+      onerror = null;
+      src = "";
+    }
+    const globalSolto = globalThis as unknown as { Image: unknown };
+    const imagemOriginal = globalSolto.Image;
+    globalSolto.Image = ImagemCacheada;
+
+    const cwSpy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(148);
+    const chSpy = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(76);
+
+    try {
+      const m = montar(
+        <BotaoShader variante="borda" borda="continua">
+          Salvar PNG
+        </BotaoShader>,
+      );
+      desmontar = m.desmontar;
+      await act(async () => {});
+
+      const btn = m.alvo.querySelector("button")!;
+      expect(btn.getAttribute("data-sem-hover")).toBeNull();
+
+      // Hover desktop (mouse) eleva uHover > 0
+      act(() => {
+        const enter = new MouseEvent("pointerover", { bubbles: true, clientX: 30, clientY: 20 });
+        Object.defineProperty(enter, "pointerType", { value: "mouse" });
+        btn.dispatchEvent(enter);
+      });
+      gl.uniform1f.mockClear();
+      act(() => {
+        rafCallbacks.at(-1)?.(performance.now() + 100);
+      });
+      const hoverDesktop = gl.uniform1f.mock.calls.find(([loc]) => loc === uHoverLoc)?.[1];
+      expect(hoverDesktop).toBeGreaterThan(0);
+
+      // Sair da viewport cancela RAF
+      act(() => {
+        ioCallback?.(
+          [{ isIntersecting: false } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      });
+      expect(cancelSpy).toHaveBeenCalled();
+    } finally {
+      cwSpy.mockRestore();
+      chSpy.mockRestore();
+      globalSolto.Image = imagemOriginal;
+      (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = ioOriginal;
+    }
+  });
 });

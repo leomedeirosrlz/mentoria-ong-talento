@@ -28,6 +28,7 @@ export const ENTRADAS = {
   selo_postal: { ms: 2100, banho: [0.08, -0.23, 10, 1.1], luz: [-0.26, 0.02, -3, 0.97] },
   fotograma: { ms: 2200, banho: [-0.07, -0.28, -3, 1.08], luz: [0.04, 0.25, 5, 1.09] },
   moldura: { ms: 2200, banho: [-0.05, -0.1, -4, 1.19], luz: [0.09, 0.14, 5, 1.22] },
+  travessia: { ms: 2200, banho: [-0.18, -0.14, -6, 1.08], luz: [0.20, 0.14, 7, 1.10] },
 } as const satisfies Record<MatrizVidro, Entrada>;
 
 export function suave(t: number) {

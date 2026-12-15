@@ -1,0 +1,343 @@
+.cena {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: max(68px, 10dvh) clamp(20px, 5vw, 64px) max(24px, 5dvh);
+  color: var(--retro-texto);
+}
+
+.miolo {
+  display: flex;
+  width: min(100%, 40rem);
+  max-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 2.8dvh, 26px);
+  text-align: center;
+}
+
+.mioloEsquerda {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font: 500 clamp(0.75rem, 2.2vw, 0.875rem)/1.3 var(--font-jbmono), monospace;
+  color: var(--retro-tinta);
+}
+
+.tituloGrande {
+  max-width: 16ch;
+  font-size: clamp(2.2rem, min(9.5vw, 7.6dvh), 4.5rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.tituloMedio {
+  max-width: 22ch;
+  font-size: clamp(1.65rem, min(6.5vw, 5.2dvh), 2.9rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.tituloGrande em,
+.tituloMedio em {
+  display: block;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--retro-tinta);
+}
+
+.fala {
+  max-width: 42ch;
+  font-size: clamp(1rem, min(3.8vw, 2.5dvh), 1.32rem);
+  line-height: 1.44;
+  text-wrap: pretty;
+  opacity: 0.92;
+}
+
+.conectorInline {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 36rem;
+  padding-top: clamp(10px, 2dvh, 18px);
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: left;
+}
+
+.lizaMini {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.conectorTexto {
+  font-size: clamp(0.98rem, 3.4vw, 1.24rem);
+  line-height: 1.38;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+
+/* Lista rolável localmente dentro do palco sem conflitar com swipe/wheel */
+.listaScroll {
+  width: 100%;
+  max-height: min(36dvh, 19rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding-right: 4px;
+  text-align: left;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 28%, transparent) transparent;
+}
+
+.trilhaLista {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.trilhaItem {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.trilhaData {
+  min-width: 4.4rem;
+  font: 500 0.78rem/1.3 var(--font-jbmono), monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--retro-tinta);
+}
+
+.trilhaTema {
+  font-size: clamp(0.9rem, 3vw, 1rem);
+  line-height: 1.35;
+  opacity: 0.92;
+}
+
+/* Métricas e comparativos (Sentimentos, Competências, Plano) */
+.placarLinha {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 12px 28px;
+}
+
+.metricaBloco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.metricaNumero {
+  font-size: clamp(3.4rem, min(16vw, 12dvh), 6.2rem);
+  font-weight: 600;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.metricaUnidade {
+  font: 500 0.85rem/1.3 var(--font-jbmono), monospace;
+  color: var(--retro-tinta);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 34rem;
+}
+
+.chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--retro-tinta) 42%, transparent);
+  background: color-mix(in srgb, var(--retro-tinta) 14%, transparent);
+  font-size: clamp(0.85rem, 2.8vw, 0.95rem);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* Competências: barras comparativas início -> fim */
+.barrasComp {
+  display: grid;
+  width: min(100%, 30rem);
+  gap: 16px;
+  text-align: left;
+}
+
+.linhaComp {
+  display: grid;
+  gap: 6px;
+}
+
+.cabecaComp {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.valorComp {
+  font: 600 0.95rem/1 var(--font-jbmono), monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--retro-tinta);
+}
+
+.trilhoComp {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.preenchimentoComp {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--retro-tinta);
+  transform-origin: left;
+}
+
+.preenchimentoInicio {
+  background: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.deltaDestaque {
+  font: 500 clamp(0.92rem, 3vw, 1.06rem)/1.35 var(--font-jbmono), monospace;
+  color: var(--retro-tinta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Registros editoriais (mentor/staff) */
+.registrosLista {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.registroItem {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.registroItem:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.registroMeta {
+  font: 500 0.76rem/1.2 var(--font-jbmono), monospace;
+  color: var(--retro-tinta);
+}
+
+.registroTexto {
+  font-size: clamp(0.95rem, 3.2vw, 1.12rem);
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+/* Plano + Declaração de Visão */
+.visaoBloco {
+  width: 100%;
+  max-width: 34rem;
+  padding: clamp(14px, 2.5dvh, 22px) 0;
+  border-top: 1px solid color-mix(in srgb, var(--retro-tinta) 34%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--retro-tinta) 34%, transparent);
+  text-align: left;
+}
+
+.visaoRotulo {
+  margin-bottom: 6px;
+  font: 500 0.76rem/1.2 var(--font-jbmono), monospace;
+  color: var(--retro-tinta);
+}
+
+.visaoTexto {
+  font-size: clamp(1.02rem, 3.5vw, 1.28rem);
+  line-height: 1.45;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+
+.metasLista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.metaItem {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: clamp(0.9rem, 3vw, 1rem);
+  line-height: 1.38;
+}
+
+.metaPonto {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--retro-tinta);
+  transform: translateY(-2px);
+}
+
+/* Roda fallback (quando só 1 ponta existe e há deltas) */
+.deltasLista {
+  display: grid;
+  width: min(100%, 28rem);
+  gap: 10px;
+}
+
+.deltaLinha {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  font-size: clamp(0.98rem, 3.3vw, 1.15rem);
+}
+
+.deltaNota {
+  font: 600 0.95rem/1.2 var(--font-jbmono), monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--retro-tinta);
+}
+
+@media (max-height: 620px) {
+  .cena {
+    padding-top: 56px;
+    padding-bottom: 16px;
+  }
+  .listaScroll {
+    max-height: 28dvh;
+  }
+}

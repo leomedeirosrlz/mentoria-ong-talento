@@ -17,6 +17,10 @@ interface ContadorFlipProps {
   /** Rótulo fixo ao lado ou abaixo (ex: "horas em dupla") */
   unidade?: string;
   medida?: "hora" | "minuto";
+  /** Símbolo central no mostrador analógico (padrão: "h" ou "min") */
+  simboloMostrador?: string;
+  /** Rótulo acessível do grupo do contador */
+  ariaLabel?: string;
   /** Duração aproximada do suspense em ms (padrão ~2200ms) */
   duracaoMs?: number;
   /** Inicia a contagem ao montar ou quando ativo=true */
@@ -89,9 +93,10 @@ const GRADUACOES = Array.from({ length: 31 }, (_, i) => (
     stroke={i % 5 === 0 ? "#555b46" : "#91957f"} strokeWidth={i % 5 === 0 ? 1.6 : .8} />
 ));
 
-function Mostrador({ fracao, minutos, marcos, total, proximoMarco, rever }: {
+function Mostrador({ fracao, minutos, simbolo, marcos, total, proximoMarco, rever }: {
   fracao: number;
   minutos: boolean;
+  simbolo?: string;
   marcos?: readonly number[];
   total: number;
   proximoMarco?: number;
@@ -104,7 +109,7 @@ function Mostrador({ fracao, minutos, marcos, total, proximoMarco, rever }: {
         {GRADUACOES}
         {marcos?.map(marco => <circle key={marco} cx="50" cy="23" r="1.7" fill="#657d34"
           transform={`rotate(${-132 + 264 * marco / total} 50 50)`} />)}
-        <text x="50" y="78" textAnchor="middle" fill="#575f49" fontSize="10">{minutos ? "min" : "h"}</text>
+        <text x="50" y="78" textAnchor="middle" fill="#575f49" fontSize="10">{simbolo ?? (minutos ? "min" : "h")}</text>
         <g className={styles.agulha} style={{ transform: `rotate(${-132 + 264 * fracao}deg)` }}>
           <path d="M49 13.5Q50 11 51 14l1.4 37-1 10.5h-2.8l-1-10.5Z" fill="#34452a" />
           <path d="M50 15v40" stroke="#8e9b68" strokeWidth="1" />
@@ -133,6 +138,8 @@ export function ContadorFlip({
   parado = false,
   unidade,
   medida,
+  simboloMostrador,
+  ariaLabel,
   duracaoMs = 2200,
   ativo = true,
   onConcluir,
@@ -232,7 +239,7 @@ export function ContadorFlip({
     <div
       role="group"
       data-valor={estado.atual}
-      aria-label="Contador do tempo em dupla"
+      aria-label={ariaLabel ?? "Contador do tempo em dupla"}
       className={cn(
         "flex flex-col items-center",
         className,
@@ -241,7 +248,7 @@ export function ContadorFlip({
       <div className={styles.caixa} data-parado={parado || undefined}
         style={{ "--casas": casas, "--virada": `${estado.duracaoStepMs}ms` } as CSSProperties}>
         <Mostrador fracao={valor > 0 ? estado.atual / valor : 1}
-          minutos={medida === "minuto"} marcos={marcos} total={valor} proximoMarco={proximoMarco} rever={rever} />
+          minutos={medida === "minuto"} simbolo={simboloMostrador} marcos={marcos} total={valor} proximoMarco={proximoMarco} rever={rever} />
         <div className={styles.registro} role="img"
           aria-label={`${estado.concluido ? estado.atual : valor} ${(estado.concluido ? legenda : unidade) ?? ""}`.trim()}>
           {Array.from({ length: casas }, (_, i) => (

@@ -130,6 +130,7 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
       ) {
         return;
       }
+      if (document.querySelector("dialog[open]")) return;
       if (!item || pendente) return;
       const tecla = evento.key.toLowerCase();
       if (tecla === "arrowright" || tecla === "n") {

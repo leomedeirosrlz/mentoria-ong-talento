@@ -74,6 +74,9 @@
 .barra[data-atual="true"] {
   box-shadow: 0 0 8px color-mix(in srgb, currentColor 28%, transparent);
 }
+.barra[data-inicio-capitulo="true"] {
+  margin-left: 6px;
+}
 .barra::after {
   content: "";
   display: block;

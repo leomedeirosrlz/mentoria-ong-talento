@@ -419,7 +419,7 @@ export default async function JovemMateriais({
       // null em qualquer ausência/falha — o legado abaixo segue intacto
       const cenas = await tentarSequenciaEdicaoAgregadaJovem();
       if (cenas) {
-        return <EdicaoAgregadaPrivada cenas={cenas} />;
+        return <EdicaoAgregadaPrivada cenas={cenas} seed={me.id} />;
       }
     }
     const [{ EdicaoPrivada }, { carregarAtividadeRetro }, { dadosStoriesDaJovem }] =
