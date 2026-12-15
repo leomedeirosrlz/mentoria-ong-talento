@@ -8,8 +8,6 @@ import { JovemParaFazer } from "@/components/jovem-para-fazer";
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { sessaoNaJanelaOuEmBreve } from "@/lib/ciclo";
 import {
-  ADIAR_PENDENCIA_MS,
-  ADIAR_PENDENCIA_STORAGE_KEY,
   decidirCtaPrimeiraDobra,
   filtrarPendenciasPromovidasHome,
   type PendenciaJovem,
@@ -54,7 +52,6 @@ let desmontarAtual: (() => void) | null = null;
 afterEach(() => {
   desmontarAtual?.();
   desmontarAtual = null;
-  window.localStorage.removeItem(ADIAR_PENDENCIA_STORAGE_KEY);
 });
 
 const baseProps = {
@@ -455,8 +452,6 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
           {...baseProps}
           pendencias={pendencias}
           acaoPrincipal={cta.paraFazerFilled}
-          permitirAdiar
-          agoraMs={agora.getTime()}
         />
       </div>
     );
@@ -468,8 +463,7 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
     expect(m.alvo.textContent).toContain("Sem link da chamada ainda.");
   });
 
-  it("Agora não em JovemParaFazer baixa destaque da avaliação por 24h neste aparelho sem esconder o item e expira após 24h", async () => {
-    const t0 = agora.getTime();
+  it("sem controles cosméticos: nenhum Agora não/Voltar destaque e o destaque do motor fica preenchido", () => {
     const avaliacao: PendenciaJovem = {
       id: "avaliacoes",
       tipo: "avaliacao",
@@ -489,83 +483,26 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
         pendencias={[avaliacao, chamadoNaoCritico]}
         pendentes={pendentes}
         acaoPrincipal
-        permitirAdiar
-        agoraMs={t0}
       />
     );
     desmontarAtual = m.desmontar;
 
-    // Antes do adiamento: Avaliar é primário, Agora não visível com telemetria
     expect(botoesPreenchidos(m.alvo).map((b) => b.textContent?.trim())).toEqual(["Avaliar"]);
-    const btnAgoraNao = [...m.alvo.querySelectorAll("button")].find(
-      (b) => b.textContent?.trim() === "Agora não"
-    );
-    expect(btnAgoraNao).toBeDefined();
-    expect(btnAgoraNao?.getAttribute("data-telemetry-alvo")).toBe("jovem-cta-adiar:avaliacao");
+    const textos = [...m.alvo.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(textos).not.toContain("Agora não");
+    expect(textos).not.toContain("Voltar destaque");
+    expect(m.alvo.textContent).not.toContain("Destaque adiado");
     expect(
       m.alvo.querySelector('[data-telemetry-alvo="jovem-cta-fazer:avaliacao:primario"]')
     ).not.toBeNull();
-
-    // Clica Agora não: destaque cai para outline, item CONTINUA na lista com rótulo de aparelho
-    act(() => {
-      btnAgoraNao!.click();
-    });
-    await assentar();
-
-    expect(botoesPreenchidos(m.alvo)).toHaveLength(0);
-    expect(m.alvo.textContent).toContain("6 sessões esperando sua avaliação");
-    expect(m.alvo.textContent).toContain("Destaque adiado por 24h neste aparelho");
-    expect(
-      m.alvo.querySelector('[data-telemetry-alvo="jovem-cta-fazer:avaliacao:secundario"]')
-    ).not.toBeNull();
-    expect(window.localStorage.getItem(ADIAR_PENDENCIA_STORAGE_KEY)).toContain("avaliacoes");
-
-    // Clicar Voltar destaque restaura o botão lima
-    const btnVoltar = [...m.alvo.querySelectorAll("button")].find(
-      (b) => b.textContent?.trim() === "Voltar destaque"
-    );
-    expect(btnVoltar).toBeDefined();
-    act(() => {
-      btnVoltar!.click();
-    });
-    await assentar();
-    expect(botoesPreenchidos(m.alvo).map((b) => b.textContent?.trim())).toEqual(["Avaliar"]);
-
-    // Adia de novo e simula passagem exata de 24h: expira e destaque volta sozinho
-    const btnAgoraNao2 = [...m.alvo.querySelectorAll("button")].find(
-      (b) => b.textContent?.trim() === "Agora não"
-    );
-    act(() => {
-      btnAgoraNao2!.click();
-    });
-    await assentar();
-    m.desmontar();
-
-    const mDepois24h = montar(
-      <JovemParaFazer
-        {...baseProps}
-        pendencias={[avaliacao, chamadoNaoCritico]}
-        pendentes={pendentes}
-        acaoPrincipal
-        permitirAdiar
-        agoraMs={t0 + ADIAR_PENDENCIA_MS}
-      />
-    );
-    desmontarAtual = mDepois24h.desmontar;
-    expect(botoesPreenchidos(mDepois24h.alvo).map((b) => b.textContent?.trim())).toEqual([
-      "Avaliar",
-    ]);
-    expect(mDepois24h.alvo.textContent).not.toContain("Destaque adiado por 24h neste aparelho");
   });
 
-  it("itens críticos não adiáveis (termo) nunca exibem Agora não", () => {
+  it("termo crítico exibe só a ação real, sem Agora não", () => {
     const m = montar(
       <JovemParaFazer
         {...baseProps}
         pendencias={[termoCritico]}
         acaoPrincipal
-        permitirAdiar
-        agoraMs={agora.getTime()}
       />
     );
     desmontarAtual = m.desmontar;

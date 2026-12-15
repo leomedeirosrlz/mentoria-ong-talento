@@ -80,10 +80,16 @@ const CASOS: [
     "Muitos pedidos de uma vez. Tente de novo em alguns minutos.",
   ],
   [
-    "desconhecido no modo link",
+    "fetch não chegou ao GoTrue (link) vira instável, não erro de e-mail",
     { message: "fetch failed" },
     "link",
-    "Não foi possível enviar o link. Confira o e-mail ou tente de novo em alguns minutos.",
+    "O acesso está instável agora. Tente de novo em alguns minutos. Se persistir, fale com a coordenação.",
+  ],
+  [
+    "fetch não chegou ao GoTrue (senha) vira instável, não erro de credencial",
+    { message: "Failed to fetch" },
+    "senha",
+    "O acesso está instável agora. Tente de novo em alguns minutos. Se persistir, fale com a coordenação.",
   ],
   [
     "desconhecido no modo senha",

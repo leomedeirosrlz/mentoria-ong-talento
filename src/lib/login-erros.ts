@@ -121,6 +121,16 @@ export function mensagemErro(
   if (texto.includes("database error saving new user")) {
     return INSTAVEL;
   }
+  // fetch nem chegou ao GoTrue (rede/CORS/proxy): não é credencial errada
+  // nem e-mail inválido — texto honesto de instabilidade, sem mascarar
+  if (
+    texto.includes("failed to fetch") ||
+    texto.includes("fetch failed") ||
+    texto.includes("fetcherror") ||
+    texto.includes("network")
+  ) {
+    return INSTAVEL;
+  }
   return modo === "link"
     ? "Não foi possível enviar o link. Confira o e-mail ou tente de novo em alguns minutos."
     : "Não foi possível entrar. Tente de novo em alguns minutos.";

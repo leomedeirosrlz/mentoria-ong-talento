@@ -86,7 +86,21 @@ const remotePatterns: NonNullable<NextConfig["images"]>["remotePatterns"] = [
 // Proxy same-origin pro Supabase local: o browser chama /supabase no host da
 // aplicação e o Next repassa pro 127.0.0.1:54321. Evita o CORS inválido do
 // Kong (`*` + `Allow-Credentials: true`) sem expor a porta 54321 ao celular.
-const supabaseProxyTarget = process.env.SUPABASE_PROXY_TARGET;
+// URL loopback vira alvo do proxy mesmo sem SUPABASE_PROXY_TARGET: é a
+// mesma régua do supabaseUrl() no browser (client.ts) — preview por
+// tailnet/rede chamaria o localhost do aparelho do usuário e o login
+// morreria em fetch antes de chegar no GoTrue.
+const supabaseLoopback = (() => {
+  try {
+    const host = new URL(supabaseUrl ?? "").hostname;
+    return host === "127.0.0.1" || host === "localhost" || host === "::1";
+  } catch {
+    return false;
+  }
+})();
+const supabaseProxyTarget =
+  process.env.SUPABASE_PROXY_TARGET ||
+  (supabaseLoopback ? supabaseUrl : undefined);
 
 // Version skew no self-host: cliente de build antigo precisa cair em hard
 // navigation em vez de chamar asset/action inexistente. O fallback aleatório
