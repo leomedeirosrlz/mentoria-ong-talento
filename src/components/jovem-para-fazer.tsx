@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
@@ -23,7 +23,16 @@ import { maxEncontros } from "@/lib/ciclo";
 import { demoAtivoClient } from "@/lib/demo/shared";
 import { toast } from "@/lib/toast";
 import {
+  ADIAR_PENDENCIA_STORAGE_KEY,
+  ehPendenciaAdiavel,
+  escolherIdEmDestaqueParaFazer,
+  lerAdiamentosStorage,
+  limparAdiamentosExpirados,
+  pendenciaEstaAdiada,
   pendenciaTemAcao,
+  registrarAdiamento,
+  removerAdiamento,
+  type MapaAdiamentosPendencia,
   type PendenciaJovem,
   type TipoPendencia,
 } from "@/lib/pendencias-jovem";
@@ -77,6 +86,58 @@ const ICONE: Record<
   chamado: { Icone: HandHeart, cls: "bg-muted text-muted-foreground" },
 };
 
+const EVENTO_ADIAMENTOS = "realiza:jovem:pendencias-adiadas:change";
+const SNAPSHOT_VAZIO = "{}";
+
+function agoraAtualMs(override?: number): number {
+  return override ?? Date.now();
+}
+
+function subscribeAdiamentos(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === ADIAR_PENDENCIA_STORAGE_KEY) onChange();
+  };
+  window.addEventListener(EVENTO_ADIAMENTOS, onChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(EVENTO_ADIAMENTOS, onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getAdiamentosSnapshot(): string {
+  if (typeof window === "undefined") return SNAPSHOT_VAZIO;
+  try {
+    return (
+      window.localStorage.getItem(ADIAR_PENDENCIA_STORAGE_KEY) ?? SNAPSHOT_VAZIO
+    );
+  } catch {
+    return SNAPSHOT_VAZIO;
+  }
+}
+
+function getAdiamentosServerSnapshot(): string {
+  return SNAPSHOT_VAZIO;
+}
+
+function salvarAdiamentosStorage(mapa: MapaAdiamentosPendencia) {
+  if (typeof window === "undefined") return;
+  try {
+    if (Object.keys(mapa).length === 0) {
+      window.localStorage.removeItem(ADIAR_PENDENCIA_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(
+        ADIAR_PENDENCIA_STORAGE_KEY,
+        JSON.stringify(mapa)
+      );
+    }
+  } catch {
+    // storage indisponível (ex.: aba privada restrita): degrada sem quebrar
+  }
+  window.dispatchEvent(new Event(EVENTO_ADIAMENTOS));
+}
+
 /** Lista única de pendências do jovem (REALIZA-493): a ordem vem pronta do
  *  motor (`derivarPendencias`) — 3 à vista e o resto em "e mais N". O
  *  primeiro item (destaque do motor) ganha a única ação preenchida; os
@@ -95,6 +156,9 @@ export function JovemParaFazer({
   totalAntesPromocao,
   ocultarCombinados = false,
   acaoPrincipal = true,
+  permitirAdiar = false,
+  agoraInicialMs,
+  agoraMs,
 }: {
   pendencias: PendenciaJovem[];
   /** alvoId → row + régua da dupla (só encontros viram gesto na tela). */
@@ -121,7 +185,24 @@ export function JovemParaFazer({
   /** Permite rebaixar o 1º item para outline quando o card do próximo encontro
    *  segura o CTA preenchido na 1ª dobra. */
   acaoPrincipal?: boolean;
+  /** Na Home, permite adiar o destaque preenchido de itens adiáveis por 24h
+   *  neste aparelho (localStorage), sem nunca remover o item da lista. */
+  permitirAdiar?: boolean;
+  /** Instante inicial vindo do servidor (alinha SSR e hidratação). */
+  agoraInicialMs?: number;
+  /** Override determinístico (testes) para leitura/gravação da expiração de 24h. */
+  agoraMs?: number;
 }) {
+  const adiadosRaw = useSyncExternalStore(
+    subscribeAdiamentos,
+    getAdiamentosSnapshot,
+    getAdiamentosServerSnapshot
+  );
+  const [agoraCliente, setAgoraCliente] = useState<number>(() =>
+    agoraMs ?? agoraInicialMs ?? agoraAtualMs()
+  );
+  const agoraRef = agoraMs ?? agoraCliente;
+
   const listaPendencias = ocultarCombinados
     ? pendencias.filter((p) => p.tipo !== "combinado")
     : pendencias;
@@ -130,21 +211,42 @@ export function JovemParaFazer({
     return null;
   }
 
+  const adiadosValidos: MapaAdiamentosPendencia = permitirAdiar
+    ? limparAdiamentosExpirados(lerAdiamentosStorage(adiadosRaw), agoraRef)
+    : {};
+
+  const adiarItem = (pendenciaId: string) => {
+    const agoraAcao = agoraAtualMs(agoraMs);
+    if (agoraMs == null) setAgoraCliente(agoraAcao);
+    const proximo = registrarAdiamento(adiadosValidos, pendenciaId, agoraAcao);
+    salvarAdiamentosStorage(proximo);
+    toast.info("Destaque adiado por 24h neste aparelho.");
+  };
+
+  function voltarDestaqueItem(pendenciaId: string) {
+    const proximo = removerAdiamento(adiadosValidos, pendenciaId);
+    salvarAdiamentosStorage(proximo);
+  }
+
   const visiveis = listaPendencias.slice(0, maxVisiveis);
   const resto = listaPendencias.slice(maxVisiveis);
-  const ctxItem = { encontros, pendentes, retro, primeiroNome, mediaPorDupla };
-  const idEmDestaque = (() => {
-    if (!acaoPrincipal) return null;
-    const comDestaque = listaPendencias.find(
-      (p) => p.destaque && pendenciaTemBotao(p, encontros, pendentes, retro)
-    );
-    if (comDestaque) return comDestaque.id;
-    return (
-      listaPendencias.find((p) =>
-        pendenciaTemBotao(p, encontros, pendentes, retro)
-      )?.id ?? null
-    );
-  })();
+  const ctxItem = {
+    encontros,
+    pendentes,
+    retro,
+    primeiroNome,
+    mediaPorDupla,
+    permitirAdiar,
+    onAdiar: adiarItem,
+    onVoltarDestaque: voltarDestaqueItem,
+  };
+  const idEmDestaque = escolherIdEmDestaqueParaFazer({
+    pendencias: listaPendencias,
+    acaoPrincipal,
+    adiados: adiadosValidos,
+    agoraMs: agoraRef,
+    temBotao: (p) => pendenciaTemBotao(p, encontros, pendentes, retro),
+  });
 
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -171,6 +273,11 @@ export function JovemParaFazer({
                     key={p.id}
                     p={p}
                     emDestaque={p.id === idEmDestaque}
+                    adiada={
+                      permitirAdiar &&
+                      ehPendenciaAdiavel(p) &&
+                      pendenciaEstaAdiada(p.id, adiadosValidos, agoraRef)
+                    }
                     {...ctxItem}
                   />
                 ))}
@@ -192,6 +299,11 @@ export function JovemParaFazer({
                           key={p.id}
                           p={p}
                           emDestaque={p.id === idEmDestaque}
+                          adiada={
+                            permitirAdiar &&
+                            ehPendenciaAdiavel(p) &&
+                            pendenciaEstaAdiada(p.id, adiadosValidos, agoraRef)
+                          }
                           {...ctxItem}
                         />
                       ))}
@@ -223,6 +335,10 @@ function pendenciaTemBotao(
 function PendenciaItem({
   p,
   emDestaque,
+  adiada,
+  permitirAdiar,
+  onAdiar,
+  onVoltarDestaque,
   encontros,
   pendentes,
   retro,
@@ -231,6 +347,10 @@ function PendenciaItem({
 }: {
   p: PendenciaJovem;
   emDestaque: boolean;
+  adiada: boolean;
+  permitirAdiar: boolean;
+  onAdiar: (id: string) => void;
+  onVoltarDestaque: (id: string) => void;
   encontros: Record<string, EncontroCtx>;
   pendentes: AvaliacaoPendente[];
   retro: { duplaId: string | null; numeros: number[] };
@@ -247,6 +367,7 @@ function PendenciaItem({
     primeiroNome,
     mediaPorDupla,
   });
+  const podeAdiar = permitirAdiar && emDestaque && ehPendenciaAdiavel(p);
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
       <span
@@ -263,10 +384,43 @@ function PendenciaItem({
         {p.contexto && (
           <p className="mt-0.5 text-xs text-muted-foreground">{p.contexto}</p>
         )}
+        {adiada && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Destaque adiado por 24h neste aparelho
+          </p>
+        )}
       </div>
       {acoes && (
         <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-          {acoes}
+          {podeAdiar && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-telemetry-alvo={`jovem-cta-adiar:${p.tipo}`}
+              className="min-h-11 text-muted-foreground hover:text-foreground md:pointer-fine:min-h-8"
+              onClick={() => onAdiar(p.id)}
+            >
+              Agora não
+            </Button>
+          )}
+          {adiada && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-11 text-muted-foreground hover:text-foreground md:pointer-fine:min-h-8"
+              onClick={() => onVoltarDestaque(p.id)}
+            >
+              Voltar destaque
+            </Button>
+          )}
+          <span
+            className="inline-flex flex-wrap items-center gap-2"
+            data-telemetry-alvo={`jovem-cta-fazer:${p.tipo}:${emDestaque ? "primario" : "secundario"}`}
+          >
+            {acoes}
+          </span>
         </div>
       )}
     </li>

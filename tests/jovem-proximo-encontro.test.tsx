@@ -86,10 +86,10 @@ describe("ProximoEncontro — link externo da chamada", () => {
   });
 
   it("sem botão full-width de link: menu no topo direito abre EditarLinkDialog e lista Ver na agenda", async () => {
-    const foraDaJanela = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const distante = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
     const { alvo, desmontar } = montar(
       <ProximoEncontro
-        proximo={{ ...encontro(foraDaJanela), status: "remarcado" }}
+        proximo={{ ...encontro(distante), status: "remarcado" }}
         rotulo="Sessão 3 com Sofia"
         sessao
         hoje="2026-12-06"
@@ -141,10 +141,10 @@ describe("ProximoEncontro — link externo da chamada", () => {
     expect(input?.value).toBe("https://meet.google.com/abc-defg-hij");
     desmontar();
 
-    // Sem link + linkEditavel=true: "Ver na agenda" é o CTA visível e só "Adicionar link" entra no menu
+    // Sem link + distante (>24h) + linkEditavel=true: "Ver na agenda" é o CTA visível e só "Adicionar link" entra no menu
     const semLink = montar(
       <ProximoEncontro
-        proximo={{ ...encontro(foraDaJanela), link: null }}
+        proximo={{ ...encontro(distante), link: null }}
         rotulo="6º encontro com Ricardo"
         hoje="2026-12-06"
         agendar={null}
@@ -187,7 +187,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     // Sem link + linkEditavel=false: sem ações secundárias, menu não renderiza
     const semOpcoes = montar(
       <ProximoEncontro
-        proximo={{ ...encontro(foraDaJanela), link: null }}
+        proximo={{ ...encontro(distante), link: null }}
         rotulo="6º encontro com Ricardo"
         hoje="2026-12-06"
         agendar={null}
@@ -300,5 +300,166 @@ describe("ProximoEncontro — link externo da chamada", () => {
     expect(btnMarcar?.className).not.toContain("bg-primary");
     expect(btnMarcar?.className).toContain("border-border");
     comSugestao.desmontar();
+  });
+
+  it("adapta título, copy e telemetria nos 3 níveis temporais (janela_aberta, em_breve hoje/amanhã, distante)", () => {
+    const agoraManha = new Date("2026-12-06T10:00:00-03:00");
+
+    // 1) janela_aberta antes de começar (-15 min)
+    const quase = montar(
+      <ProximoEncontro
+        proximo={encontro("2026-12-06T10:15:00-03:00")}
+        rotulo="6º encontro com Ricardo"
+        hoje="2026-12-06"
+        agora={agoraManha}
+        agendar={null}
+        linkEditavel={false}
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(quase.alvo.querySelector("#proximo-titulo")?.textContent).toBe("Encontro agora");
+    expect(quase.alvo.textContent).toContain("hoje, 10h15");
+    expect(quase.alvo.textContent).toContain("começa em breve");
+    expect(
+      quase.alvo.querySelector('[data-slot="proximo-encontro-card"]')?.className
+    ).toContain("border-[var(--destaque)]");
+    const linkJanela = linkComTexto(quase.alvo, "Entrar na chamada");
+    expect(linkJanela.getAttribute("data-telemetry-alvo")).toBe("jovem-cta-proximo:janela_aberta");
+    expect(linkJanela.className).toContain("md:pointer-fine:h-10");
+    quase.desmontar();
+
+    // 2) em_breve hoje (+6h)
+    const hojeMaisTarde = montar(
+      <ProximoEncontro
+        proximo={encontro("2026-12-06T16:00:00-03:00")}
+        rotulo="6º encontro com Ricardo"
+        hoje="2026-12-06"
+        agora={agoraManha}
+        agendar={null}
+        linkEditavel={false}
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(hojeMaisTarde.alvo.querySelector("#proximo-titulo")?.textContent).toBe("Encontro hoje");
+    expect(hojeMaisTarde.alvo.textContent).toContain("hoje, 16h");
+    expect(
+      linkComTexto(hojeMaisTarde.alvo, "Abrir a chamada").getAttribute("data-telemetry-alvo")
+    ).toBe("jovem-cta-proximo:em_breve");
+    hojeMaisTarde.desmontar();
+
+    // 3) em_breve amanhã (virada de dia America/Sao_Paulo: 22h -> 10h do dia seguinte)
+    const agoraNoite = new Date("2026-12-06T22:00:00-03:00");
+    const amanha = montar(
+      <ProximoEncontro
+        proximo={encontro("2026-12-07T10:00:00-03:00")}
+        rotulo="Sessão 3 com Sofia"
+        sessao
+        hoje="2026-12-06"
+        agora={agoraNoite}
+        agendar={null}
+        linkEditavel={false}
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(amanha.alvo.querySelector("#proximo-titulo")?.textContent).toBe("Sessão amanhã");
+    expect(amanha.alvo.textContent).toContain("amanhã, 10h");
+    amanha.desmontar();
+
+    // 4) distante (+72h)
+    const distante = montar(
+      <ProximoEncontro
+        proximo={encontro("2026-12-09T10:00:00-03:00")}
+        rotulo="Sessão 3 com Sofia"
+        sessao
+        hoje="2026-12-06"
+        agora={agoraManha}
+        agendar={null}
+        linkEditavel={false}
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(distante.alvo.querySelector("#proximo-titulo")?.textContent).toBe("Sua próxima sessão");
+    expect(
+      linkComTexto(distante.alvo, "Abrir a chamada").getAttribute("data-telemetry-alvo")
+    ).toBe("jovem-cta-proximo:distante");
+    distante.desmontar();
+  });
+
+  it("risco de link (<=24h sem link válido): sinaliza e promove Adicionar link como único CTA quando editável", async () => {
+    const agora = new Date("2026-12-06T10:00:00-03:00");
+    const em6h = "2026-12-06T16:00:00-03:00";
+
+    // linkEditavel=true e link inválido ("javascript:...") tratado como sem link
+    const editavel = montar(
+      <ProximoEncontro
+        proximo={{ ...encontro(em6h), link: "javascript:alert(1)" }}
+        rotulo="6º encontro com Ricardo"
+        hoje="2026-12-06"
+        agora={agora}
+        agendar={null}
+        linkEditavel
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(editavel.alvo.textContent).toContain("Sem link da chamada ainda.");
+    const btnAdicionar = [...editavel.alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Adicionar link da chamada")
+    );
+    expect(btnAdicionar).toBeDefined();
+    expect(btnAdicionar?.className).toContain("bg-primary");
+    expect(btnAdicionar?.getAttribute("data-telemetry-alvo")).toBe(
+      "jovem-cta-proximo:sem_link_urgente"
+    );
+
+    // No menu ⋮ fica apenas "Ver na agenda" (sem duplicar "Adicionar link")
+    const gatilho = editavel.alvo.querySelector<HTMLButtonElement>(
+      'button[aria-label="Opções do encontro"]'
+    );
+    expect(gatilho).not.toBeNull();
+    act(() => clicar(gatilho!));
+    await assentar();
+    const popup = document.querySelector('[data-slot="dropdown-menu-content"]');
+    const itens = [...popup!.querySelectorAll('[role="menuitem"]')];
+    expect(itens.map((i) => i.textContent?.trim())).toEqual(["Ver na agenda"]);
+
+    // Clicar no CTA promovido abre o mesmo EditarLinkDialog
+    act(() => clicar(btnAdicionar!));
+    await assentar();
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("Editar link da chamada");
+    editavel.desmontar();
+
+    // linkEditavel=false: exibe o aviso e mantém "Ver na agenda" sem prometer edição
+    const naoEditavel = montar(
+      <ProximoEncontro
+        proximo={{ ...encontro(em6h), link: null }}
+        rotulo="6º encontro com Ricardo"
+        hoje="2026-12-06"
+        agora={agora}
+        agendar={null}
+        linkEditavel={false}
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(naoEditavel.alvo.textContent).toContain("Sem link da chamada ainda.");
+    expect(
+      [...naoEditavel.alvo.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Adicionar link da chamada")
+      )
+    ).toBeUndefined();
+    linkComTexto(naoEditavel.alvo, "Ver na agenda");
+    naoEditavel.desmontar();
   });
 });

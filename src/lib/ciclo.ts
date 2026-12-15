@@ -3091,6 +3091,43 @@ export function sessaoNaJanelaOuEmBreve(
   return inicio - CHAMADA_EM_BREVE_MS <= a && a <= inicio + ENTRAR_DEPOIS_MS;
 }
 
+export type NivelTemporalSessao =
+  | "janela_aberta"
+  | "em_breve"
+  | "distante"
+  | "passou";
+
+/** Classificação determinística da distância até a próxima sessão:
+ *  - `janela_aberta`: -30 min até +2 h (hora de entrar na chamada)
+ *  - `em_breve`: > 30 min e <= 24 h (hoje/amanhã — chamada ganha destaque)
+ *  - `distante`: > 24 h (calmo; cede destaque a pendência crítica)
+ *  - `passou`: > +2 h (já saiu da janela; desfecho mora em JovemParaFazer) */
+export function nivelTemporalSessao(
+  dataHora: string | null | undefined,
+  agora: number | Date = Date.now()
+): NivelTemporalSessao | null {
+  if (!dataHora) return null;
+  const inicio = new Date(dataHora).getTime();
+  if (Number.isNaN(inicio)) return null;
+  const a = typeof agora === "number" ? agora : agora.getTime();
+  if (a > inicio + ENTRAR_DEPOIS_MS) return "passou";
+  if (a >= inicio - ENTRAR_ANTES_MS) return "janela_aberta";
+  if (a >= inicio - CHAMADA_EM_BREVE_MS) return "em_breve";
+  return "distante";
+}
+
+/** Verdadeiro quando o horário agendado já chegou e a sessão segue na janela (+2 h). */
+export function sessaoEmAndamento(
+  dataHora: string | null | undefined,
+  agora: number | Date = Date.now()
+): boolean {
+  if (!dataHora) return false;
+  const inicio = new Date(dataHora).getTime();
+  if (Number.isNaN(inicio)) return false;
+  const a = typeof agora === "number" ? agora : agora.getTime();
+  return inicio <= a && a <= inicio + ENTRAR_DEPOIS_MS;
+}
+
 /** Link externo digitado/colado → URL http(s), teto de 300 chars. Sem
  *  scheme ganha https://; o que não virar URL com domínio volta null —
  *  mesma régua do normLinkedin do import (aqui sem acoplar ao módulo de

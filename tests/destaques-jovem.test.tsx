@@ -8,6 +8,8 @@ import { JovemParaFazer } from "@/components/jovem-para-fazer";
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { sessaoNaJanelaOuEmBreve } from "@/lib/ciclo";
 import {
+  ADIAR_PENDENCIA_MS,
+  ADIAR_PENDENCIA_STORAGE_KEY,
   decidirCtaPrimeiraDobra,
   filtrarPendenciasPromovidasHome,
   type PendenciaJovem,
@@ -52,6 +54,7 @@ let desmontarAtual: (() => void) | null = null;
 afterEach(() => {
   desmontarAtual?.();
   desmontarAtual = null;
+  window.localStorage.removeItem(ADIAR_PENDENCIA_STORAGE_KEY);
 });
 
 const baseProps = {
@@ -420,5 +423,157 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
     expect(idxDestaquesCadastro).toBeGreaterThan(idxH1);
     expect(idxBanner).toBeGreaterThan(idxH1);
     expect(idxProximo).toBeGreaterThan(idxBanner);
+  });
+
+  it("risco de link <=24h editável segura único botão lima no ProximoEncontro e rebaixa JovemParaFazer", () => {
+    const proximoSemLink = {
+      ...baseEncontro(new Date(agora.getTime() + 6 * 3600 * 1000).toISOString()),
+      link: null,
+    };
+    const pendencias = [termoCritico];
+    const cta = decidirCtaPrimeiraDobra({
+      proximoTemCta: true,
+      chamadaNaJanelaOu24h: sessaoNaJanelaOuEmBreve(proximoSemLink.data_hora, agora),
+      pendenciasVisiveis: pendencias,
+    });
+
+    const m = montar(
+      <div>
+        <ProximoEncontro
+          proximo={proximoSemLink}
+          rotulo="6º encontro com Ricardo"
+          hoje="2026-12-06"
+          agora={agora}
+          acaoPrincipal={cta.proximoFilled}
+          agendar={null}
+          linkEditavel
+          emCurso
+          concluida={false}
+          primeiroNome="Bia"
+        />
+        <JovemParaFazer
+          {...baseProps}
+          pendencias={pendencias}
+          acaoPrincipal={cta.paraFazerFilled}
+          permitirAdiar
+          agoraMs={agora.getTime()}
+        />
+      </div>
+    );
+    desmontarAtual = m.desmontar;
+
+    const filled = botoesPreenchidos(m.alvo);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].textContent).toContain("Adicionar link da chamada");
+    expect(m.alvo.textContent).toContain("Sem link da chamada ainda.");
+  });
+
+  it("Agora não em JovemParaFazer baixa destaque da avaliação por 24h neste aparelho sem esconder o item e expira após 24h", async () => {
+    const t0 = agora.getTime();
+    const avaliacao: PendenciaJovem = {
+      id: "avaliacoes",
+      tipo: "avaliacao",
+      prioridade: 70,
+      titulo: "6 sessões esperando sua avaliação",
+      contexto: "1 min cada",
+      destaque: true,
+      acao: { tipo: "avaliar", rotulo: "Avaliar em sequência", alvoId: "enc-1" },
+    };
+    const pendentes = [
+      { encontroId: "enc-1", numero: 1, realizado_em: "2026-12-01T19:00:00-03:00", trilha: "dpp" },
+    ];
+
+    const m = montar(
+      <JovemParaFazer
+        {...baseProps}
+        pendencias={[avaliacao, chamadoNaoCritico]}
+        pendentes={pendentes}
+        acaoPrincipal
+        permitirAdiar
+        agoraMs={t0}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    // Antes do adiamento: Avaliar é primário, Agora não visível com telemetria
+    expect(botoesPreenchidos(m.alvo).map((b) => b.textContent?.trim())).toEqual(["Avaliar"]);
+    const btnAgoraNao = [...m.alvo.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Agora não"
+    );
+    expect(btnAgoraNao).toBeDefined();
+    expect(btnAgoraNao?.getAttribute("data-telemetry-alvo")).toBe("jovem-cta-adiar:avaliacao");
+    expect(
+      m.alvo.querySelector('[data-telemetry-alvo="jovem-cta-fazer:avaliacao:primario"]')
+    ).not.toBeNull();
+
+    // Clica Agora não: destaque cai para outline, item CONTINUA na lista com rótulo de aparelho
+    act(() => {
+      btnAgoraNao!.click();
+    });
+    await assentar();
+
+    expect(botoesPreenchidos(m.alvo)).toHaveLength(0);
+    expect(m.alvo.textContent).toContain("6 sessões esperando sua avaliação");
+    expect(m.alvo.textContent).toContain("Destaque adiado por 24h neste aparelho");
+    expect(
+      m.alvo.querySelector('[data-telemetry-alvo="jovem-cta-fazer:avaliacao:secundario"]')
+    ).not.toBeNull();
+    expect(window.localStorage.getItem(ADIAR_PENDENCIA_STORAGE_KEY)).toContain("avaliacoes");
+
+    // Clicar Voltar destaque restaura o botão lima
+    const btnVoltar = [...m.alvo.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Voltar destaque"
+    );
+    expect(btnVoltar).toBeDefined();
+    act(() => {
+      btnVoltar!.click();
+    });
+    await assentar();
+    expect(botoesPreenchidos(m.alvo).map((b) => b.textContent?.trim())).toEqual(["Avaliar"]);
+
+    // Adia de novo e simula passagem exata de 24h: expira e destaque volta sozinho
+    const btnAgoraNao2 = [...m.alvo.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Agora não"
+    );
+    act(() => {
+      btnAgoraNao2!.click();
+    });
+    await assentar();
+    m.desmontar();
+
+    const mDepois24h = montar(
+      <JovemParaFazer
+        {...baseProps}
+        pendencias={[avaliacao, chamadoNaoCritico]}
+        pendentes={pendentes}
+        acaoPrincipal
+        permitirAdiar
+        agoraMs={t0 + ADIAR_PENDENCIA_MS}
+      />
+    );
+    desmontarAtual = mDepois24h.desmontar;
+    expect(botoesPreenchidos(mDepois24h.alvo).map((b) => b.textContent?.trim())).toEqual([
+      "Avaliar",
+    ]);
+    expect(mDepois24h.alvo.textContent).not.toContain("Destaque adiado por 24h neste aparelho");
+  });
+
+  it("itens críticos não adiáveis (termo) nunca exibem Agora não", () => {
+    const m = montar(
+      <JovemParaFazer
+        {...baseProps}
+        pendencias={[termoCritico]}
+        acaoPrincipal
+        permitirAdiar
+        agoraMs={agora.getTime()}
+      />
+    );
+    desmontarAtual = m.desmontar;
+
+    expect(botoesPreenchidos(m.alvo).map((b) => b.textContent?.trim())).toEqual(["Assinar"]);
+    const btnAgoraNao = [...m.alvo.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Agora não"
+    );
+    expect(btnAgoraNao).toBeUndefined();
   });
 });
