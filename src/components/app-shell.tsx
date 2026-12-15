@@ -242,10 +242,15 @@ export function AppShell({
 
       {/* top bar — só mobile; min-h + safe-area: com viewportFit=cover o
           sticky top-0 ficaria sob o notch em standalone */}
-      <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur md:hidden">
-        <div className="flex min-w-0 items-center gap-3">
-          {/* convenção logo→home; min-h-11 garante os 44px de toque */}
-          <Link href="/" className="flex min-h-11 shrink-0 items-center">
+      <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] md:hidden">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {/* convenção logo→home; min-h-11 garante os 44px de toque. Abaixo de
+              400px o PNG desce para h-4 (~118px) pra pílula Demo e o sino nunca
+              colidirem em 360px (inclusive com scrollbar clássica) */}
+          <Link
+            href="/"
+            className="flex min-h-11 shrink-0 items-center [&_img]:h-4 min-[400px]:[&_img]:h-5"
+          >
             <Logo size="sm" />
           </Link>
           {demo ?? (
@@ -254,7 +259,7 @@ export function AppShell({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <NotificacoesBell side="bottom" align="end" />
           <Link
             href="/perfil"

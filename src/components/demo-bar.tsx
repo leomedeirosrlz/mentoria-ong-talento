@@ -96,22 +96,8 @@ export function DemoBar({
 
   const rotulo = `Demo · ${papelLabelComposto({ role: papel, papeis: papeis?.[papel] })}`;
 
-  const trigger = (
-    /* tinta, não lima: na sidebar a pill fica perto do item ativo e lima é
-       reservado à ação/navegação ativa; o frasco em amarelo marca "demo" */
-    <PopoverTrigger
-      aria-label={
-        dock
-          ? `Modo demonstração · ${papelLabelComposto({ role: papel, papeis: papeis?.[papel] })}. Abrir controles`
-          : "Controles da demonstração"
-      }
-      className={cn(
-        "flex items-center rounded-full bg-[var(--brand-ink)] font-semibold text-white ring-1 ring-foreground/10 outline-none transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-[var(--brand-lime)] focus-visible:ring-offset-2 active:scale-[0.97]",
-        dock && "min-h-11 gap-1.5 px-3 text-xs",
-        naSidebar && "min-h-11 w-full gap-2 px-3 text-sm",
-        !dock && !naSidebar && "gap-2 px-4 py-2.5 text-sm shadow-lg"
-      )}
-    >
+  const conteudo = (
+    <>
       {/* o popover fecha no clique, então o "trabalhando" mora na pill — sem
           ele a troca de papel parece não pegar enquanto a action+redirect roda */}
       {pending ? (
@@ -119,10 +105,15 @@ export function DemoBar({
       ) : (
         <Flask size={dock ? 14 : 15} weight="fill" className="shrink-0 text-[var(--destaque)]" aria-hidden />
       )}
-      {/* nowrap: no header mobile o flex espremeria a pill em 2 linhas; na
-          sidebar o rótulo trunca e o título completo fica no tooltip */}
+      {/* nowrap: no header mobile o flex espremeria a pill em 2 linhas; em
+          viewports <=344px (ex.: 320px) só o ícone + seta ficam visíveis e o
+          aria-label mantém o nome completo; na sidebar trunca com tooltip */}
       <span
-        className={cn("whitespace-nowrap", naSidebar && "min-w-0 flex-1 truncate text-left")}
+        className={cn(
+          "whitespace-nowrap",
+          dock && "max-[344px]:sr-only",
+          naSidebar && "min-w-0 flex-1 truncate text-left"
+        )}
         title={naSidebar ? rotulo : undefined}
       >
         {dock ? "Demo" : rotulo}
@@ -132,7 +123,7 @@ export function DemoBar({
           size={12}
           weight="bold"
           aria-hidden
-          className={cn("transition-transform duration-200", aberto && "rotate-180")}
+          className={cn("shrink-0 transition-transform duration-200", aberto && "rotate-180")}
         />
       ) : (
         <CaretUp
@@ -142,6 +133,33 @@ export function DemoBar({
           className={cn("shrink-0 transition-transform duration-200", aberto && "rotate-180")}
         />
       )}
+    </>
+  );
+
+  const trigger = dock ? (
+    /* dock mobile: botão mantém área de toque >=44px (min-h-11 min-w-11)
+       enquanto a pílula visual fica em h-8, alinhada ao logo e ao avatar e
+       compacta o bastante pra não invadir o sino em 360px */
+    <PopoverTrigger
+      aria-label={`Modo demonstração · ${papelLabelComposto({ role: papel, papeis: papeis?.[papel] })}. Abrir controles`}
+      className="group inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full outline-none"
+    >
+      <span className="flex h-8 items-center gap-1 rounded-full bg-[var(--brand-ink)] px-2.5 text-xs font-semibold text-white ring-1 ring-foreground/10 transition-transform group-hover:scale-[1.03] group-focus-visible:ring-2 group-focus-visible:ring-[var(--brand-lime)] group-focus-visible:ring-offset-2 group-active:scale-[0.97] sm:gap-1.5 sm:px-3">
+        {conteudo}
+      </span>
+    </PopoverTrigger>
+  ) : (
+    /* tinta, não lima: na sidebar a pill fica perto do item ativo e lima é
+       reservado à ação/navegação ativa; o frasco em amarelo marca "demo" */
+    <PopoverTrigger
+      aria-label="Controles da demonstração"
+      className={cn(
+        "flex items-center rounded-full bg-[var(--brand-ink)] font-semibold text-white ring-1 ring-foreground/10 outline-none transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-[var(--brand-lime)] focus-visible:ring-offset-2 active:scale-[0.97]",
+        naSidebar && "min-h-11 w-full gap-2 px-3 text-sm",
+        !naSidebar && "gap-2 px-4 py-2.5 text-sm shadow-lg"
+      )}
+    >
+      {conteudo}
     </PopoverTrigger>
   );
 

@@ -137,11 +137,11 @@ export function JovemShell({
             anatomia do AppShell do mentor (rodada 1125b, item 22). O Sair
             saiu daqui: a 320px o quarteto avatar+sino+sair+pill da demo
             não cabia; a saída mora no Menu, logo abaixo do bloco de perfil */}
-        <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur md:hidden">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] md:hidden">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/jovem"
-              className="flex min-h-11 shrink-0 items-center"
+              className="flex min-h-11 shrink-0 items-center [&_img]:h-4 min-[400px]:[&_img]:h-5"
               aria-label="Início"
             >
               <Logo size="sm" />
@@ -155,7 +155,7 @@ export function JovemShell({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <NotificacoesBell side="bottom" align="end" />
             <Link
               href="/jovem/perfil"
