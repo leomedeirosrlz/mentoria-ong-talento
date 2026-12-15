@@ -1034,8 +1034,6 @@ export default async function JovemHome({
         mediaPorDupla={mediaPorDupla}
         ocultarCombinados={ocultarCombinados}
         acaoPrincipal={ctaPrimeiraDobra.paraFazerFilled}
-        permitirAdiar
-        agoraInicialMs={agora.getTime()}
       />
 
       {/* Combinados — sempre visíveis/abertos com 1 clique logo abaixo de

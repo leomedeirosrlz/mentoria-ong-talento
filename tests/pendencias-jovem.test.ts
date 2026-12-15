@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  ADIAR_PENDENCIA_MS,
   chamadoPendencia,
   decidirCtaPrimeiraDobra,
   derivarPendencias,
-  ehPendenciaAdiavel,
   ehPendenciaCritica,
-  escolherIdEmDestaqueParaFazer,
-  lerAdiamentosStorage,
-  limparAdiamentosExpirados,
-  pendenciaEstaAdiada,
   pendenciaTemAcao,
-  registrarAdiamento,
-  removerAdiamento,
   type AvaliacaoPendencia,
   type AvisoPendencia,
   type ChamadoPendencia,
@@ -631,110 +623,5 @@ describe("decidirCtaPrimeiraDobra — CTA único na 1ª dobra", () => {
         temAvaliacao: () => true,
       })
     ).toBe(true);
-  });
-});
-
-describe("dispensa temporária ('Agora não' — 24h neste aparelho)", () => {
-  const t0 = new Date("2026-12-06T12:00:00-03:00").getTime();
-
-  it("permite adiar apenas sugestões/pendências não bloqueantes; nunca obrigações críticas", () => {
-    expect(ehPendenciaAdiavel({ tipo: "avaliacao" })).toBe(true);
-    expect(ehPendenciaAdiavel({ tipo: "especialista" })).toBe(true);
-    expect(ehPendenciaAdiavel({ tipo: "aviso" })).toBe(true);
-    expect(ehPendenciaAdiavel({ tipo: "chamado" })).toBe(true);
-
-    expect(ehPendenciaAdiavel({ tipo: "encontro_sem_desfecho" })).toBe(false);
-    expect(ehPendenciaAdiavel({ tipo: "registro_retroativo" })).toBe(false);
-    expect(ehPendenciaAdiavel({ tipo: "termo" })).toBe(false);
-    expect(ehPendenciaAdiavel({ tipo: "combinado" })).toBe(false);
-  });
-
-  it("expira exatamente após 24h e limpa entradas vencidas sem lançar em JSON inválido", () => {
-    const mapa = registrarAdiamento({}, "avaliacoes", t0);
-    expect(pendenciaEstaAdiada("avaliacoes", mapa, t0 + ADIAR_PENDENCIA_MS - 1)).toBe(true);
-    expect(pendenciaEstaAdiada("avaliacoes", mapa, t0 + ADIAR_PENDENCIA_MS)).toBe(false);
-
-    expect(limparAdiamentosExpirados(mapa, t0 + ADIAR_PENDENCIA_MS)).toEqual({});
-    expect(removerAdiamento(mapa, "avaliacoes")).toEqual({});
-
-    expect(lerAdiamentosStorage(null)).toEqual({});
-    expect(lerAdiamentosStorage("not-json")).toEqual({});
-    expect(lerAdiamentosStorage('["x"]')).toEqual({});
-    expect(
-      lerAdiamentosStorage('{"avaliacoes":12345,"lixo":"abc","nan":null}')
-    ).toEqual({ avaliacoes: 12345 });
-  });
-
-  it("escolherIdEmDestaqueParaFazer baixa destaque da avaliação adiada sem esconder nem promover item não crítico", () => {
-    const avaliacao: PendenciaJovem = {
-      id: "avaliacoes",
-      tipo: "avaliacao",
-      prioridade: 70,
-      titulo: "6 sessões esperando sua avaliação",
-      destaque: true,
-      acao: { tipo: "avaliar", rotulo: "Avaliar", alvoId: "e-1" },
-    };
-    const chamado: PendenciaJovem = {
-      id: "chamado:c1",
-      tipo: "chamado",
-      prioridade: 50,
-      titulo: "Marina respondeu seu pedido",
-      acao: { tipo: "abrir_chamado", rotulo: "Ver resposta", href: "/jovem?c=c1#apoio" },
-    };
-    const termo: PendenciaJovem = {
-      id: "doc:t1",
-      tipo: "termo",
-      prioridade: 85,
-      titulo: "Assine o termo de participação",
-      acao: { tipo: "assinar", rotulo: "Assinar", href: "/assinar/tok" },
-    };
-
-    const adiados = registrarAdiamento({}, "avaliacoes", t0);
-
-    // Sem outra pendência crítica: retorna null (calma visual, sem pular para chamado)
-    expect(
-      escolherIdEmDestaqueParaFazer({
-        pendencias: [avaliacao, chamado],
-        acaoPrincipal: true,
-        adiados,
-        agoraMs: t0 + 1000,
-        temBotao: () => true,
-      })
-    ).toBeNull();
-
-    // Com outra crítica não adiada: transfere o destaque para ela
-    expect(
-      escolherIdEmDestaqueParaFazer({
-        pendencias: [avaliacao, termo, chamado],
-        acaoPrincipal: true,
-        adiados,
-        agoraMs: t0 + 1000,
-        temBotao: () => true,
-      })
-    ).toBe("doc:t1");
-
-    // Após 24h: expiração devolve destaque automaticamente para avaliacoes
-    expect(
-      escolherIdEmDestaqueParaFazer({
-        pendencias: [avaliacao, chamado],
-        acaoPrincipal: true,
-        adiados,
-        agoraMs: t0 + ADIAR_PENDENCIA_MS,
-        temBotao: () => true,
-      })
-    ).toBe("avaliacoes");
-
-    // Item crítico não adiável nunca perde destaque mesmo se injetado no mapa
-    const termoDestaque: PendenciaJovem = { ...termo, destaque: true };
-    const mapaForcado = registrarAdiamento({}, "doc:t1", t0);
-    expect(
-      escolherIdEmDestaqueParaFazer({
-        pendencias: [termoDestaque],
-        acaoPrincipal: true,
-        adiados: mapaForcado,
-        agoraMs: t0 + 1000,
-        temBotao: () => true,
-      })
-    ).toBe("doc:t1");
   });
 });
