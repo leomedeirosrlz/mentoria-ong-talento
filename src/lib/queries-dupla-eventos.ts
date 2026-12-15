@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { demoRole } from "./demo/mode";
 
@@ -20,11 +21,14 @@ export type DuplaEventoStatusRow = {
  *  lead, não desta fatia). */
 export async function getDuplaEventosStatus(
   duplaIds: readonly string[],
+  cliente?: SupabaseClient,
 ): Promise<DuplaEventoStatusRow[]> {
   if (!duplaIds.length) return [];
-  const demo = await demoRole();
-  if (demo) return [];
-  const supabase = await createClient();
+  if (!cliente) {
+    const demo = await demoRole();
+    if (demo) return [];
+  }
+  const supabase = cliente ?? (await createClient());
   const { data, error } = await supabase
     .from("dupla_eventos")
     .select("dupla_id, tipo, de, para, em")

@@ -37,6 +37,11 @@ export type JobContext = {
   confirm: boolean;
   /** Marco de corte da campanha (031): backfill nunca reescreve dias antes dele. */
   d0Dia?: string;
+  /** Params do lote da retrospectiva (manual, via rota dedicada ou
+   *  ?job= no tick): modo/cursor/limite são ignorados pelos demais jobs. */
+  modo?: string;
+  cursor?: string | null;
+  limite?: number;
   /** Alias explícito do corte operacional quando o chamador não fala em D0. */
   protegerAntesDeDia?: string;
 };
@@ -102,9 +107,23 @@ export function paramsDoTick(
       };
     }
   }
+  const modo = sp.get("modo") ?? undefined;
+  const cursor = sp.get("cursor");
+  const limiteRaw = sp.get("limite");
+  const limite =
+    limiteRaw != null && Number.isFinite(Number.parseInt(limiteRaw, 10))
+      ? Number.parseInt(limiteRaw, 10)
+      : undefined;
   return {
     ok: true,
-    ctx: { hoje, ...(desde ? { desde } : {}), confirm },
+    ctx: {
+      hoje,
+      ...(desde ? { desde } : {}),
+      confirm,
+      ...(modo ? { modo } : {}),
+      ...(cursor != null ? { cursor } : {}),
+      ...(limite != null ? { limite } : {}),
+    },
   };
 }
 

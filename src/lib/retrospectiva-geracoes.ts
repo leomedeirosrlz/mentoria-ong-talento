@@ -39,15 +39,11 @@ export type {
   ResultadoPersistencia,
 } from "./retrospectiva-geracoes-core";
 
-/** Batch real: registra rascunhos via RPC com o client service_role — o
- *  papel do batch no banco. A construção do universo de leitores é do job
- *  (F16); aqui entram os pares já montados. */
-export async function persistirRascunhosRetrospectiva(
-  pares: readonly RetroDryRunPar[],
-  opcoes?: { geradoEm?: string },
-): Promise<ResultadoPersistencia[]> {
+/** Registrar do batch: a MESMA porta de escrita do persistir abaixo,
+ *  exposta para o job do lote reusar sem duplicar a chamada da RPC. */
+export function registrarGeracaoBatch(): RegistrarGeracao {
   const admin = createAdminClient();
-  const registrar: RegistrarGeracao = async (entrada) => {
+  return async (entrada) => {
     const { data, error } = await admin.rpc("retrospectiva_geracao_registrar", {
       p_leitor: entrada.leitor,
       p_papel: entrada.papel,
@@ -62,7 +58,16 @@ export async function persistirRascunhosRetrospectiva(
     if (error) return { erro: error.message };
     return { id: (data as string | null) ?? null };
   };
-  return persistirRascunhosComRegistrar(pares, registrar, opcoes);
+}
+
+/** Batch real: registra rascunhos via RPC com o client service_role — o
+ *  papel do batch no banco. A construção do universo de leitores é do job
+ *  (F16); aqui entram os pares já montados. */
+export async function persistirRascunhosRetrospectiva(
+  pares: readonly RetroDryRunPar[],
+  opcoes?: { geradoEm?: string },
+): Promise<ResultadoPersistencia[]> {
+  return persistirRascunhosComRegistrar(pares, registrarGeracaoBatch(), opcoes);
 }
 
 // ============================================================================

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { demoRole } from "./demo/mode";
@@ -170,10 +171,12 @@ const JOVEM_AVALIACAO_COLS = `
  *  (branch mentorado → exists jovem_duplas) escopa às duplas dele; o
  *  histórico (dupla concluída) também vem. */
 export const getJovemAvaliacoes = cache(
-  async (): Promise<JovemAvaliacao[]> => {
-    const demo = await demoRole();
-    if (demo) return demoJovemAvaliacoes(demo);
-    const supabase = await createClient();
+  async (cliente?: SupabaseClient): Promise<JovemAvaliacao[]> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoJovemAvaliacoes(demo);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase
       .from("avaliacoes_encontro")
       .select(JOVEM_AVALIACAO_COLS)
@@ -223,10 +226,15 @@ export type AvaliacaoMediaDpp = {
 };
 
 export const getAvaliacaoMediaDpp = cache(
-  async (duplaId: string): Promise<AvaliacaoMediaDpp | null> => {
-    const demo = await demoRole();
-    if (demo) return demoMediaDpp(demo, duplaId);
-    const supabase = await createClient();
+  async (
+    duplaId: string,
+    cliente?: SupabaseClient
+  ): Promise<AvaliacaoMediaDpp | null> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoMediaDpp(demo, duplaId);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase.rpc("avaliacao_media_dpp", {
       p_dupla_id: duplaId,
     });
