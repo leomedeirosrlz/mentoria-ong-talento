@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { montar, assentar } from "./dom";
@@ -403,5 +404,21 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
     const filled = botoesPreenchidos(m.alvo);
     expect(filled).toHaveLength(1);
     expect(filled[0].textContent).toContain("Avaliar");
+  });
+
+  it("home /jovem mantém único h1 de saudação no topo, antes dos destaques e do ProximoEncontro", () => {
+    const fonte = readFileSync("src/app/(jovem)/jovem/page.tsx", "utf8");
+    const h1Matches = fonte.match(/<h1\b/g) ?? [];
+    expect(h1Matches).toHaveLength(1);
+
+    const idxH1 = fonte.indexOf("<h1");
+    const idxDestaquesCadastro = fonte.indexOf("<HomeDestaquesCadastro");
+    const idxBanner = fonte.indexOf("<BannerCarousel");
+    const idxProximo = fonte.indexOf("<ProximoEncontro");
+
+    expect(idxH1).toBeGreaterThan(-1);
+    expect(idxDestaquesCadastro).toBeGreaterThan(idxH1);
+    expect(idxBanner).toBeGreaterThan(idxH1);
+    expect(idxProximo).toBeGreaterThan(idxBanner);
   });
 });

@@ -932,7 +932,13 @@ export default async function JovemHome({
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      {/* banners no topo absoluto da home, acima da saudação e do card amarelo de encontros */}
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Olá, {primeiroNome}
+        </h1>
+      </header>
+
+      {/* destaques abaixo da saudação e acima do card do próximo encontro */}
       {resultadoDestaques.itens.length > 0 &&
         (dadosCadastroJovem && resumoCadastroModal ? (
           <HomeDestaquesCadastro
@@ -952,13 +958,7 @@ export default async function JovemHome({
           />
         ))}
 
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Olá, {primeiroNome}
-        </h1>
-      </header>
-
-      {/* card principal amarelo de encontros: fica logo abaixo dos banners */}
+      {/* card principal amarelo de encontros: fica logo abaixo dos destaques */}
       <ProximoEncontro
         proximo={proximo}
         adiantado={
