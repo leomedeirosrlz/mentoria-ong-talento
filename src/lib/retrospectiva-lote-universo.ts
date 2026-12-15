@@ -64,16 +64,43 @@ export async function montarUniversoElegivel(
     .in("role", ["mentorado", "mentor_dpp", "mentor_especialista"]);
   if (ePerfis) throw new Error(`universo: falha ao listar perfis (${ePerfis.message})`);
 
+  // duplas.mentorado_id aponta para mentorados.id (FK de 0001), NUNCA para
+  // profiles.id: o jovem entra pelo vínculo mentorados.profile_id -> profiles.
+  // Sem vínculo resolvido, o jovem não tem jornada (gate fecha) — comparar
+  // mentorado_id com o profile.id excluiria todo jovem e, por coincidência
+  // de ids, poderia incluir a jornada de outro mentorado.
+  const idsJovens = (perfis ?? [])
+    .filter((p) => p.role === "mentorado")
+    .map((p) => p.id);
+  const mentoradoIdPorProfile = new Map<string, string>();
+  if (idsJovens.length > 0) {
+    const { data: mentorados, error: eMentorados } = await admin
+      .from("mentorados")
+      .select("id, profile_id")
+      .in("profile_id", idsJovens);
+    if (eMentorados)
+      throw new Error(`universo: falha ao listar mentorados (${eMentorados.message})`);
+    for (const m of mentorados ?? []) {
+      if (m.profile_id) mentoradoIdPorProfile.set(m.profile_id, m.id);
+    }
+  }
+
   const universo: PessoaElegivelLote[] = [];
   for (const perfil of perfis ?? []) {
     const papel = perfil.role === "mentorado" ? "jovem" : "mentor";
     const coluna = papel === "jovem" ? "mentorado_id" : "mentor_id";
-    const { data: duplas, error: eDuplas } = await admin
-      .from("duplas")
-      .select(
-        "trilha, status, iniciada_em, encerrada_em, encontros(numero, status)",
-      )
-      .eq(coluna, perfil.id);
+    const chaveDupla =
+      papel === "jovem"
+        ? mentoradoIdPorProfile.get(perfil.id)
+        : perfil.id;
+    const { data: duplas, error: eDuplas } = chaveDupla
+      ? await admin
+          .from("duplas")
+          .select(
+            "trilha, status, iniciada_em, encerrada_em, encontros(numero, status)",
+          )
+          .eq(coluna, chaveDupla)
+      : { data: [], error: null };
     if (eDuplas) throw new Error(`universo: falha ao listar duplas (${eDuplas.message})`);
     const jornadas: JornadaGateRetrospectiva[] = (duplas ?? []).map((d) => ({
       trilha: d.trilha,
