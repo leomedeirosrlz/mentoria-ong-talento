@@ -56,10 +56,6 @@ const NAV = [
   // Fatia E3: a fila de revisão das retrospectivas agregadas é exclusiva da
   // coordenação — quem monta/revisa/publica. Rota dedicada em (app).
   { href: "/retrospectivas", label: "Retrospectivas", curto: "Retro", icon: ClockCounterClockwise, roles: ["coordenacao"], grupo: "Acompanhar" },
-  // Retrospectiva agregada do próprio mentor (todas as duplas como
-  // capítulos): a página só renderiza após a primeira publicação
-  // revisada — sem publicar, volta pra home sem nada visível.
-  { href: "/minha-retrospectiva", label: "Minha retrospectiva", curto: "Retro", icon: ClockCounterClockwise, roles: ["mentor_dpp", "mentor_especialista"], grupo: "Acompanhar" },
   { href: "/materiais", label: "Materiais", curto: "Materiais", icon: FolderOpen, roles: null, grupo: "Programa" },
   { href: "/formularios", label: "Formulários", curto: "Forms", icon: ListChecks, roles: ["coordenacao"], grupo: "Programa" },
   { href: "/turmas", label: "Turmas", curto: "Turmas", icon: ChalkboardTeacher, roles: ["coordenacao"], grupo: "Programa" },
