@@ -54,6 +54,7 @@ import {
   formatDiaMes,
   linkSeguro,
   maxEncontros,
+  nivelTemporalSessao,
   passoEsp,
   progressoTrilha,
   rotuloEncontro as rotuloDoEncontro,
@@ -921,11 +922,22 @@ export default async function JovemHome({
       })
   );
   const linkProximo = proximo ? linkSeguro(proximo.link) : null;
+  const nivelProximo = proximo
+    ? nivelTemporalSessao(proximo.data_hora, agora)
+    : null;
+  const riscoLinkProximo = Boolean(
+    proximo &&
+      !linkProximo &&
+      linkEditavelProximo &&
+      (nivelProximo === "em_breve" || nivelProximo === "janela_aberta")
+  );
   const ctaPrimeiraDobra = decidirCtaPrimeiraDobra({
-    proximoTemCta: Boolean(linkProximo || (!proximo && agendar != null)),
+    proximoTemCta: Boolean(
+      linkProximo || riscoLinkProximo || (!proximo && agendar != null)
+    ),
     chamadaNaJanelaOu24h:
       proximo != null &&
-      linkProximo != null &&
+      (linkProximo != null || riscoLinkProximo) &&
       sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
     pendenciasVisiveis: pendenciasAcionaveisHome,
   });
@@ -1022,6 +1034,8 @@ export default async function JovemHome({
         mediaPorDupla={mediaPorDupla}
         ocultarCombinados={ocultarCombinados}
         acaoPrincipal={ctaPrimeiraDobra.paraFazerFilled}
+        permitirAdiar
+        agoraInicialMs={agora.getTime()}
       />
 
       {/* Combinados — sempre visíveis/abertos com 1 clique logo abaixo de

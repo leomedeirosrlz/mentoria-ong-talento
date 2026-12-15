@@ -1,18 +1,27 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowSquareOut, VideoCamera } from "@phosphor-icons/react/dist/ssr";
+import {
+  ArrowSquareOut,
+  LinkSimple,
+  VideoCamera,
+  WarningCircle,
+} from "@phosphor-icons/react/dist/ssr";
+import { EditarLinkDialog } from "@/components/editar-link-dialog";
 import { ProximoEncontroMenu } from "@/components/jovem-proximo-encontro-menu";
 import { JovemAgendarDialog } from "@/components/jovem-agendar-dialog";
 import { JovemAgendarSugestao } from "@/components/jovem-agendar-sugestao";
 import type { SugestoesEncontro } from "@/lib/sugestoes-encontro-server";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
+  diffDias,
   formatDiaHora,
   formatDiaMes,
   formatDiaSemana,
   linkSeguro,
-  podeEntrarAgora,
+  nivelTemporalSessao,
+  sessaoEmAndamento,
   toDateStr,
+  type NivelTemporalSessao,
 } from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { cn } from "@/lib/utils";
@@ -75,25 +84,42 @@ export function ProximoEncontro({
   plano?: React.ReactNode;
 }) {
   const link = proximo ? linkSeguro(proximo.link) : null;
-  const eHoje =
-    proximo?.data_hora != null &&
-    toDateStr(new Date(proximo.data_hora)) === hoje;
+  const nivel: NivelTemporalSessao | null = proximo
+    ? nivelTemporalSessao(proximo.data_hora, agora)
+    : null;
+  const diffDia =
+    proximo?.data_hora != null
+      ? diffDias(toDateStr(new Date(proximo.data_hora)), hoje)
+      : null;
 
   const cabecalho = { style: { "--i": 0 } as CSSProperties };
 
   if (proximo) {
-    const quando = quandoCurto(proximo.data_hora!, eHoje);
+    const quando = quandoCurto(proximo.data_hora!, diffDia);
     const remarcado = proximo.status === "remarcado" ? " · remarcado" : "";
+    const janelaAberta = nivel === "janela_aberta";
+    const iminente = janelaAberta || nivel === "em_breve";
+    const riscoLink = !link && iminente;
+    const riscoLinkEditavel = riscoLink && linkEditavel;
+    const estadoJanela = janelaAberta
+      ? sessaoEmAndamento(proximo.data_hora, agora)
+        ? " · em andamento"
+        : " · começa em breve"
+      : "";
+    const tituloCard = tituloProximo(sessao, nivel, diffDia);
+    const agendaHref = `/jovem/agenda#encontro-${proximo.id}`;
+
     return (
       <Casca
         {...cabecalho}
-        titulo={sessao ? "Sua próxima sessão" : "Seu próximo encontro"}
+        titulo={tituloCard}
+        destaqueJanela={janelaAberta}
         acaoTopo={
           <ProximoEncontroMenu
             encontroId={proximo.id}
             linkAtual={proximo.link}
-            linkEditavel={linkEditavel}
-            agendaHref={link ? `/jovem/agenda#encontro-${proximo.id}` : null}
+            linkEditavel={linkEditavel && !riscoLinkEditavel}
+            agendaHref={link || riscoLinkEditavel ? agendaHref : null}
           />
         }
         plano={plano}
@@ -103,6 +129,9 @@ export function ProximoEncontro({
         </p>
         <p className="mt-1 text-sm">
           {quando}
+          {estadoJanela && (
+            <span className="font-medium text-foreground">{estadoJanela}</span>
+          )}
           {remarcado}
           {adiantado && (
             <span className="font-medium text-muted-foreground">
@@ -110,22 +139,29 @@ export function ProximoEncontro({
             </span>
           )}
         </p>
+        {riscoLink && (
+          <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-[var(--warn-text)]">
+            <WarningCircle size={16} weight="fill" className="shrink-0" aria-hidden />
+            Sem link da chamada ainda.
+          </p>
+        )}
         <Acoes>
-          {/* QW5: "Entrar" preenchido na janela da chamada (30 min antes →
-              2 h depois). Fora dela ou quando uma pendência crítica segura o
-              destaque da dobra, o botão desce para outline sem sumir. */}
-          {link && podeEntrarAgora(proximo.data_hora, agora) ? (
+          {/* QW5 + 3 níveis temporais: "Entrar" na janela (-30 min → +2 h),
+              "Abrir" em <=24h ou distante, e "Adicionar link" promovido como
+              único CTA visível quando falta link a <=24h (sem segundo botão). */}
+          {link && janelaAberta ? (
             <a
               href={link}
               target="_blank"
               rel="noopener noreferrer"
+              data-telemetry-alvo="jovem-cta-proximo:janela_aberta"
               className={cn(
                 buttonVariants({
                   variant: acaoPrincipal ? "default" : "outline",
                   size: "lg",
                 }),
                 !acaoPrincipal && "bg-background",
-                "h-12 w-full sm:h-10 sm:w-auto"
+                "h-12 w-full sm:w-auto md:pointer-fine:h-10"
               )}
             >
               <VideoCamera size={18} aria-hidden />
@@ -138,13 +174,18 @@ export function ProximoEncontro({
               href={link}
               target="_blank"
               rel="noopener noreferrer"
+              data-telemetry-alvo={
+                nivel === "em_breve"
+                  ? "jovem-cta-proximo:em_breve"
+                  : "jovem-cta-proximo:distante"
+              }
               className={cn(
                 buttonVariants({
                   variant: acaoPrincipal ? "default" : "outline",
                   size: "lg",
                 }),
                 !acaoPrincipal && "bg-background",
-                "h-12 w-full sm:h-10 sm:w-auto"
+                "h-12 w-full sm:w-auto md:pointer-fine:h-10"
               )}
             >
               <VideoCamera size={18} aria-hidden />
@@ -152,12 +193,33 @@ export function ProximoEncontro({
               <ArrowSquareOut size={16} aria-hidden />
               <span className="sr-only"> (abre em nova aba)</span>
             </a>
+          ) : riscoLinkEditavel ? (
+            <EditarLinkDialog
+              encontroId={proximo.id}
+              linkAtual={proximo.link}
+              trigger={
+                <Button
+                  type="button"
+                  variant={acaoPrincipal ? "default" : "outline"}
+                  size="lg"
+                  data-telemetry-alvo="jovem-cta-proximo:sem_link_urgente"
+                  className={cn(
+                    !acaoPrincipal && "bg-background",
+                    "h-12 w-full sm:w-auto md:pointer-fine:h-10"
+                  )}
+                >
+                  <LinkSimple size={18} aria-hidden />
+                  Adicionar link da chamada
+                </Button>
+              }
+            />
           ) : (
             <Link
-              href={`/jovem/agenda#encontro-${proximo.id}`}
+              href={agendaHref}
+              data-telemetry-alvo="jovem-cta-proximo:agenda"
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
-                "h-12 w-full bg-background sm:h-10 sm:w-auto"
+                "h-12 w-full bg-background sm:w-auto md:pointer-fine:h-10"
               )}
             >
               Ver na agenda
@@ -213,8 +275,9 @@ export function ProximoEncontro({
               <Button
                 variant={acaoPrincipal ? "default" : "outline"}
                 size="lg"
+                data-telemetry-alvo="jovem-cta-proximo:agendar"
                 className={cn(
-                  "w-full sm:w-auto",
+                  "h-12 w-full sm:w-auto md:pointer-fine:h-10",
                   !acaoPrincipal && "bg-background"
                 )}
               >
@@ -271,12 +334,15 @@ function Casca({
   titulo,
   style,
   acaoTopo,
+  destaqueJanela = false,
   plano,
   children,
 }: {
   titulo: string;
   style: CSSProperties;
   acaoTopo?: React.ReactNode;
+  /** Borda mais viva na janela da chamada (-30 min..+2 h), sem trocar de lugar. */
+  destaqueJanela?: boolean;
   /** o combinado (520 / Proposta C): faixa própria logo abaixo da caixa do
    *  próximo encontro, dentro da mesma seção mas fora do card amarelo */
   plano?: React.ReactNode;
@@ -290,7 +356,12 @@ function Casca({
     >
       <div
         data-slot="proximo-encontro-card"
-        className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6"
+        className={cn(
+          "rounded-xl border bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6",
+          destaqueJanela
+            ? "border-[var(--destaque)]"
+            : "border-[var(--destaque-borda)]"
+        )}
       >
         <div className="flex items-start justify-between gap-2">
           <h2
@@ -316,15 +387,31 @@ function Acoes({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** "hoje, 19h" no dia; "terça, 27/10, 19h" nos demais. Hora cheia sem minutos. */
-function quandoCurto(iso: string, eHoje: boolean): string {
+function tituloProximo(
+  sessao: boolean,
+  nivel: NivelTemporalSessao | null,
+  diffDia: number | null
+): string {
+  if (nivel === "janela_aberta") {
+    return sessao ? "Sessão agora" : "Encontro agora";
+  }
+  if (nivel === "em_breve") {
+    if (diffDia === 0) return sessao ? "Sessão hoje" : "Encontro hoje";
+    if (diffDia === 1) return sessao ? "Sessão amanhã" : "Encontro amanhã";
+  }
+  return sessao ? "Sua próxima sessão" : "Seu próximo encontro";
+}
+
+/** "hoje, 19h" no dia; "amanhã, 10h" no dia seguinte; "terça, 27/10, 19h" nos demais. */
+function quandoCurto(iso: string, diffDia: number | null): string {
   const hora =
     formatDiaHora(iso)
       .split("às ")[1]
       ?.trim()
       .replace(/:00$/, "h")
       .replace(":", "h") ?? "";
-  if (eHoje) return `hoje, ${hora}`;
+  if (diffDia === 0) return `hoje, ${hora}`;
+  if (diffDia === 1) return `amanhã, ${hora}`;
   const dia = formatDiaSemana(iso).replace("-feira", "");
   return [dia, formatDiaMes(iso).slice(0, 5), hora].filter(Boolean).join(", ");
 }
