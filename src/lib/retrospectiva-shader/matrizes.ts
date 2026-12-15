@@ -65,6 +65,12 @@ export const MATRIZES = {
     luz: "M-12 87Q5 78 23 86T56 87L56 90Q39 96 22 89T-12 90Z M-12 94Q5 85 23 93T56 94L56 96Q39 103 22 96T-12 97Z M73 -7L110 -12L114 10L78 16Z",
     pivo: [0.85, 0.12], movimento: [0.034, 0.014, 0.035, 0.015],
   },
+  travessia: {
+    // Duas lâminas oblíquas afastadas por uma fenda diagonal limpa para virada de capítulo.
+    banho: "M-20 -20H46L14 120H-20Z M86 -20H120V120H54Z",
+    luz: "M40 -20H48L18 120H10Z M84 -20H92L60 120H52Z",
+    pivo: [0.50, 0.50], movimento: [0.024, 0.016, 0.032, 0.012],
+  },
 } as const;
 
 export type MatrizVidro = keyof typeof MATRIZES;

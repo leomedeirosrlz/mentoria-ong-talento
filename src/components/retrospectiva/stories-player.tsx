@@ -67,6 +67,7 @@ const NOMES: Record<EtapaRetroId, string> = {
   roda: "Roda da Vida",
   escolha: "A lembrança que fica",
   card: "Seu cartaz",
+  virada_capitulo: "Próximo capítulo",
 };
 function alvoProprio(alvo: EventTarget | null) {
   return alvo instanceof Element && Boolean(alvo.closest(ALVO_PROPRIO));
@@ -182,6 +183,14 @@ export function StoriesPlayer({
   const definirShader = useCallback((instancia: InstanciaRetroShader | null) => {
     shader.current = instancia;
   }, []);
+
+  useEffect(() => {
+    return arraste.on("change", (valor) => {
+      if (!parado && shader.current) {
+        shader.current.atualizarDeslocamento(valor / 120);
+      }
+    });
+  }, [arraste, parado]);
 
   useEffect(() => {
     const el = palco.current;
@@ -380,6 +389,16 @@ export function StoriesPlayer({
     )
       return;
     if (!alvoProprio(e.target)) {
+      if (!parado && fundoAtivo && shader.current) {
+        const m = medidaPalco.current;
+        if (m.width > 0 && m.height > 0) {
+          shader.current.dispararRipple(
+            (e.clientX - m.left) / m.width,
+            (e.clientY - m.top) / m.height,
+            0.72,
+          );
+        }
+      }
       window.clearTimeout(esperaPressao.current);
       esperaPressao.current = window.setTimeout(() => setSegurando(true), 220);
     }

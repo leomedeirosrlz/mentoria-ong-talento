@@ -19,12 +19,14 @@ export function IntroAbertura({
   revisita,
   parado,
   onFaseChange,
+  papel = "jovem",
 }: {
   nome: string;
   comecando: boolean;
   revisita: boolean;
   parado: boolean;
   onFaseChange: (fase: FaseAbertura) => void;
+  papel?: "jovem" | "mentor";
 }) {
   const imediato = parado || revisita;
   const batida = useBatida(BATIDAS, imediato);
@@ -114,7 +116,11 @@ export function IntroAbertura({
           {!visivel && (
             <motion.div className={styles.impressao} style={{ opacity: marca, filter: foco, scale: escalaMarca }}>
               <span className={styles.marca} role="img" aria-label="Realiza.vc" />
-              <span className={styles.legendaMarca}>Sua retrospectiva de mentoria</span>
+              <span className={styles.legendaMarca}>
+                {papel === "mentor"
+                  ? "Sua retrospectiva como mentor"
+                  : "Sua retrospectiva de mentoria"}
+              </span>
             </motion.div>
           )}
           <div className={styles.origem} ref={origem} aria-hidden>
@@ -153,16 +159,30 @@ export function IntroAbertura({
           )}
         </div>
         <div className={styles.palavras}>
-          <p className={styles.edicao}>Retrospectiva da mentoria</p>
+          <p className={styles.edicao}>
+            {papel === "mentor"
+              ? "Retrospectiva da prática"
+              : "Retrospectiva da mentoria"}
+          </p>
           <h1 className={styles.pergunta}>
             <LinhaRevelada visivel={visivel} atraso={0.06} parado={imediato}>
-              {comecando
-                ? (nome ? `${nome}, lembra do seu` : "Lembra do seu")
-                : (nome ? `${nome}, guardei algumas` : "Guardei algumas")}
+              {papel === "mentor"
+                ? comecando
+                  ? "O começo da sua"
+                  : "Guardei o retrato da sua"
+                : comecando
+                  ? (nome ? `${nome}, lembra do seu` : "Lembra do seu")
+                  : (nome ? `${nome}, guardei algumas` : "Guardei algumas")}
             </LinhaRevelada>
             <em>
               <LinhaRevelada visivel={visivel} atraso={0.24} parado={imediato}>
-                {comecando ? "primeiro encontro?" : "lembranças pra você."}
+                {papel === "mentor"
+                  ? comecando
+                    ? "prática como mentor."
+                    : "prática como mentor."
+                  : comecando
+                    ? "primeiro encontro?"
+                    : "lembranças pra você."}
               </LinhaRevelada>
             </em>
           </h1>

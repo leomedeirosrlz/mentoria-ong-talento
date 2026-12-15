@@ -24,5 +24,5 @@ export default async function MinhaRetrospectivaMentorPage() {
   const { EdicaoAgregadaPrivada } = await import(
     "@/components/retrospectiva/edicao-agregada"
   );
-  return <EdicaoAgregadaPrivada cenas={cenas} sairPara="/" />;
+  return <EdicaoAgregadaPrivada cenas={cenas} sairPara="/" seed={me.id} />;
 }

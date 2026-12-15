@@ -27,6 +27,7 @@ export function ritmoDaCena(
     roda: 5200 + (areasDaRoda > 1 ? areasDaRoda * INTERVALO_AREA_RODA : 0),
     escolha: 5200,
     card: 4600,
+    virada_capitulo: 5400,
   };
   return duracoes[etapa];
 }
