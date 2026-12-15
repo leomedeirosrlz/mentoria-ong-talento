@@ -263,7 +263,10 @@ describe("carregarRetroJovem", () => {
     expect(antiga.dados.encontros[0].tema).toBeNull();
     // a RPC de instrumentos foi chamada só para a dupla fora da jovem_jornada
     expect(mocks.getInstrumentosDaDupla).toHaveBeenCalledTimes(1);
-    expect(mocks.getInstrumentosDaDupla).toHaveBeenCalledWith("dpp-antiga");
+    expect(mocks.getInstrumentosDaDupla).toHaveBeenCalledWith(
+      "dpp-antiga",
+      undefined,
+    );
   });
 
   it("retorna null quando não há nenhum encontro realizado", async () => {
@@ -328,6 +331,7 @@ describe("carregarRetroJovem", () => {
     expect(mocks.getDuplaEventosStatus).toHaveBeenCalledTimes(1);
     expect(mocks.getDuplaEventosStatus).toHaveBeenCalledWith(
       expect.arrayContaining(["dpp-antiga", "dpp-atual"]),
+      undefined,
     );
     const antiga = retro!.jornadas.find((j) => j.duplaId === "dpp-antiga")!;
     const atual = retro!.jornadas.find((j) => j.duplaId === "dpp-atual")!;

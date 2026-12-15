@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { eventosDoCronograma, passosDaTrilha } from "./ciclo";
 import { resumoAvaliacaoJovem } from "./avaliacao-agregado";
 import type { FormularioCampo } from "./forms/schema";
@@ -7,6 +8,7 @@ import {
   getDupla,
   getEspecialistaEventos,
   getMe,
+  getMeComCliente,
   getMinhasDuplas,
 } from "./queries";
 import { getAvaliacaoMediaDpp, getJovemAvaliacoes } from "./queries-avaliacao";
@@ -102,6 +104,11 @@ export type RetroJornadaCarga = {
   turma?: string | null;
 };
 
+/** Client injetado pelo caller (lote batch): quando presente, toda leitura
+ *  da carga roda sob a RLS desse client — nunca na sessão do request. Sem
+ *  ele, o comportamento das páginas fica intacto (sessão via cookie). */
+export type RetroCargaOpcoes = { cliente?: SupabaseClient };
+
 export type RetroCarga = {
   leitorId: string;
   papel: PapelRetro;
@@ -164,10 +171,14 @@ function jornadasDaEdicao(edicao: EdicaoRetrospectiva): RetroJornadaCarga[] {
  *  depois da composição de propósito: comporEdicaoRetrospectiva recria os
  *  blocos e só os campos da edição atravessam, então o ledger é metadado
  *  da carga, não da edição. */
-async function comEventosDaDupla(carga: RetroCarga | null): Promise<RetroCarga | null> {
+async function comEventosDaDupla(
+  carga: RetroCarga | null,
+  cliente?: SupabaseClient,
+): Promise<RetroCarga | null> {
   if (!carga) return carga;
   const eventos = await getDuplaEventosStatus(
     carga.jornadas.map((jornada) => jornada.duplaId),
+    cliente,
   );
   return {
     ...carga,
@@ -250,6 +261,7 @@ function cargaDaEdicao(
 }
 
 async function capituloDppJovem(input: {
+  cliente?: SupabaseClient;
   dupla: JovemDuplaValida;
   jornada: JovemJornadaDados | null;
   eventos: CicloEvento[];
@@ -259,6 +271,7 @@ async function capituloDppJovem(input: {
   mentoradoNome: string;
 }): Promise<RetroJornadaCarga | null> {
   const {
+    cliente,
     dupla,
     jornada,
     eventos,
@@ -285,11 +298,11 @@ async function capituloDppJovem(input: {
       : cronogramaOficial;
 
   const [pdm, pdmResumo, instrumentosDiretos] = await Promise.all([
-    getPdmDaDupla(dupla.id).catch(() => null),
-    getPdmResumo(dupla.id).catch(() => null),
+    getPdmDaDupla(dupla.id, cliente).catch(() => null),
+    getPdmResumo(dupla.id, cliente).catch(() => null),
     ehDuplaDaRpc
       ? Promise.resolve(null)
-      : getInstrumentosDaDupla(dupla.id).catch(() => []),
+      : getInstrumentosDaDupla(dupla.id, cliente).catch(() => []),
   ]);
   const instrumentos = ehDuplaDaRpc
     ? (jornada?.instrumentos ?? []).map((instrumento) => ({
@@ -345,6 +358,7 @@ async function capituloDppJovem(input: {
   const atividade = await carregarContagemAtividadeRetro(
     janelaAtividade.inicio,
     janelaAtividade.fim,
+    cliente,
   ).catch(() => null);
   const origem = origemDaDuplaJovem(dupla);
   return {
@@ -382,7 +396,10 @@ async function capituloDppJovem(input: {
  *  `jovem_duplas` (rematch anterior + corrente) e as trilhas especialista.
  *  A RPC `jovem_jornada` continua sendo fonte rica só da DPP corrente; as
  *  demais usam calendário oficial + as próprias views/RPCs já escopadas. */
-export async function carregarRetroJovem(): Promise<RetroCarga | null> {
+export async function carregarRetroJovem(
+  opcoes: RetroCargaOpcoes = {},
+): Promise<RetroCarga | null> {
+  const cliente = opcoes.cliente;
   const [
     me,
     jornada,
@@ -393,14 +410,14 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
     trilhaEsp,
     eventos,
   ] = await Promise.all([
-    getMe(),
-    getJovemJornada().catch(() => null),
-    getJovemEncontros(),
-    getJovemAvaliacoes(),
-    getJovemDuplas(),
-    getJovemEncaminhamentos(),
-    getJovemTrilhaEsp(),
-    getCicloEventos().catch(() => []),
+    cliente ? getMeComCliente(cliente) : getMe(),
+    getJovemJornada(cliente).catch(() => null),
+    getJovemEncontros(cliente),
+    getJovemAvaliacoes(cliente),
+    getJovemDuplas(cliente),
+    getJovemEncaminhamentos(cliente),
+    getJovemTrilhaEsp(cliente),
+    getCicloEventos(cliente).catch(() => []),
   ]);
   if (!me) return null;
 
@@ -418,6 +435,7 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
   const capitulosDpp = await Promise.all(
     duplasDpp.map((dupla) =>
       capituloDppJovem({
+        cliente,
         dupla,
         jornada,
         eventos,
@@ -496,6 +514,7 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
       const atividadeEsp = await carregarContagemAtividadeRetro(
         janelaEsp.inicio,
         janelaEsp.fim,
+        cliente,
       ).catch(() => null);
       const origem = origemDaDuplaJovem(duplaEsp);
       return {
@@ -539,22 +558,24 @@ export async function carregarRetroJovem(): Promise<RetroCarga | null> {
   });
   return comEventosDaDupla(
     comFontesDeCapitulo(cargaDaEdicao(edicao, "jovem"), candidatas),
+    cliente,
   );
 }
 
 async function capituloMentor(input: {
+  cliente?: SupabaseClient;
   dupla: Dupla;
   eventos: CicloEvento[];
   especialistaEventos: Awaited<ReturnType<typeof getEspecialistaEventos>>;
 }): Promise<RetroJornadaCarga | null> {
-  const { dupla, eventos, especialistaEventos } = input;
+  const { cliente, dupla, eventos, especialistaEventos } = input;
   const ehEsp = dupla.trilha === "especialista";
   const [encerramento, instrumentos, mediaJovem, pdmResumo] = await Promise.all(
     [
-      getEncerramentoDaDupla(dupla.id),
-      getInstrumentosDaDupla(dupla.id),
-      !ehEsp ? getAvaliacaoMediaDpp(dupla.id) : Promise.resolve(null),
-      !ehEsp ? getPdmResumo(dupla.id).catch(() => null) : Promise.resolve(null),
+      getEncerramentoDaDupla(dupla.id, cliente),
+      getInstrumentosDaDupla(dupla.id, cliente),
+      !ehEsp ? getAvaliacaoMediaDpp(dupla.id, cliente) : Promise.resolve(null),
+      !ehEsp ? getPdmResumo(dupla.id, cliente).catch(() => null) : Promise.resolve(null),
     ],
   );
 
@@ -614,12 +635,15 @@ async function capituloMentor(input: {
 /** O recorte agregado do mentor — todas as duplas em que ele é o mentor,
  *  cada uma como capítulo estável. Duplas que ele só supervisiona não entram:
  *  a retrospectiva é da prática dele como mentor, não do escopo de staff. */
-export async function carregarRetroMentor(): Promise<RetroCarga | null> {
+export async function carregarRetroMentor(
+  opcoes: RetroCargaOpcoes = {},
+): Promise<RetroCarga | null> {
+  const cliente = opcoes.cliente;
   const [me, duplas, eventos, especialistaEventos] = await Promise.all([
-    getMe(),
-    getMinhasDuplas(),
-    getCicloEventos().catch(() => []),
-    getEspecialistaEventos().catch(() => []),
+    cliente ? getMeComCliente(cliente) : getMe(),
+    getMinhasDuplas(cliente),
+    getCicloEventos(cliente).catch(() => []),
+    getEspecialistaEventos(cliente).catch(() => []),
   ]);
   if (!me) return null;
 
@@ -628,7 +652,7 @@ export async function carregarRetroMentor(): Promise<RetroCarga | null> {
     .sort(porInicio);
   const capitulos = await Promise.all(
     proprias.map((dupla) =>
-      capituloMentor({ dupla, eventos, especialistaEventos }),
+      capituloMentor({ cliente, dupla, eventos, especialistaEventos }),
     ),
   );
   const candidatas = capitulos.filter(
@@ -640,6 +664,7 @@ export async function carregarRetroMentor(): Promise<RetroCarga | null> {
   });
   return comEventosDaDupla(
     comFontesDeCapitulo(cargaDaEdicao(edicao, "mentor"), candidatas),
+    cliente,
   );
 }
 

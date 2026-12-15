@@ -16,6 +16,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type Entrada = {
   client: SupabaseClient;
+  /** access token cru da sessão — só para revogar a sessão efêmera ao fim
+   *  do uso; nunca logar nem persistir além da entrada em memória */
+  accessToken: string;
   /** refresh da sessão mintada — o GoTrue rotaciona a cada refreshSession,
    *  então o cache sempre guarda o mais recente */
   refreshToken: string;
@@ -82,6 +85,7 @@ function entradaDaSessao(
   if (!sessao.access_token) return null;
   return {
     client: clientComJwt(sessao.access_token),
+    accessToken: sessao.access_token,
     refreshToken: sessao.refresh_token ?? refreshAnterior ?? "",
     expiraEm: (sessao.expires_at ?? 0) * 1000,
   };
@@ -147,4 +151,38 @@ export async function clientImpersonado(
   if (!entrada) return null;
   cache.set(userId, entrada);
   return entrada.client;
+}
+
+/** Sessão efêmera de um usuário só para o escopo de `fn` — lote batch
+ *  (autorizado pelo usuário do programa para montar a própria
+ *  retrospectiva da pessoa). Diferente de `clientImpersonado`: semear o
+ *  `cache`, sem guardar refresh_token para reuso, sem renovar. Ao fim de
+ *  `fn` (sucesso ou erro) a sessão mintada é revogada via
+ *  `auth.admin.signOut(jwt, "local")` na versão instalada do supabase-js;
+ *  se a revogação falhar, a sessão simplesmente expira no TTL — ela nunca
+ *  é reutilizada. `fn` não deve reter o client após retornar.
+ *  Fail-closed: mint falhou → Error("sessao_efemera: mint falhou") sem
+ *  chamar `fn` (o caller trata como erro isolado daquele leitor). */
+export async function comSessaoEfemera<T>(
+  userId: string,
+  fn: (cliente: SupabaseClient) => Promise<T>,
+): Promise<T> {
+  const entrada = await mintar(userId);
+  if (!entrada) throw new Error("sessao_efemera: mint falhou");
+  try {
+    return await fn(entrada.client);
+  } finally {
+    try {
+      const { error } = await clientAdmin().auth.admin.signOut(
+        entrada.accessToken,
+        "local",
+      );
+      if (error) console.error("comSessaoEfemera signOut:", error.message);
+    } catch (e) {
+      console.error(
+        "comSessaoEfemera signOut:",
+        e instanceof Error ? e.message : "erro desconhecido",
+      );
+    }
+  }
 }

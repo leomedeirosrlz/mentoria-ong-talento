@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { demoRole } from "../demo/mode";
@@ -356,10 +357,15 @@ export type InstrumentoDupla = {
  *  SQL; aqui só degradamos: erro → [] (a seção não aparece, mas a ficha
  *  continua abrindo). */
 export const getInstrumentosDaDupla = cache(
-  async (duplaId: string): Promise<InstrumentoDupla[]> => {
-    const demo = await demoRole();
-    if (demo) return demoInstrumentosDaDupla(demo, duplaId);
-    const supabase = await createClient();
+  async (
+    duplaId: string,
+    cliente?: SupabaseClient
+  ): Promise<InstrumentoDupla[]> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoInstrumentosDaDupla(demo, duplaId);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase.rpc("instrumentos_da_dupla", {
       p_dupla_id: duplaId,
     });

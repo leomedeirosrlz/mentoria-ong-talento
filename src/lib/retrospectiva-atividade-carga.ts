@@ -3,7 +3,8 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { demoRole } from "./demo/mode";
 import { chamarModelo, providerConfigurado } from "./ia/provider";
-import { getMe } from "./queries";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getMe, getMeComCliente } from "./queries";
 import { createClient } from "./supabase/server";
 import {
   bilheteDaLiza,
@@ -124,17 +125,18 @@ async function contarAtividadeNaJanela(
 export async function carregarContagemAtividadeRetro(
   inicio: string | null,
   fim: string | null,
+  cliente?: SupabaseClient,
 ): Promise<{
   visitas: string[];
   materiais: number | null;
   mensagensLiza: number | null;
 } | null> {
-  if (await demoRole()) return null;
-  const me = await getMe();
+  if (!cliente && (await demoRole())) return null;
+  const me = cliente ? await getMeComCliente(cliente) : await getMe();
   if (!me) return null;
   const janela = janelaDaAtividade(inicio, fim);
   if (!janela) return null;
-  const supabase = await createClient();
+  const supabase = cliente ?? (await createClient());
   return contarAtividadeNaJanela(supabase, me.id, janela);
 }
 

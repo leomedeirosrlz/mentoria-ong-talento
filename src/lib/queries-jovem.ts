@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { comparaNome } from "./ciclo";
 import { anexarOverlayOperacional } from "./queries-campanha";
@@ -75,10 +76,13 @@ export const getJovemPerfil = cache(async (): Promise<JovemPerfil | null> => {
 
 /** Duplas do jovem (view jovem_duplas) — normalmente 0-1 ativa; o histórico
  *  (concluida/encerrada) também vem, pra agenda e home saberem distinguir. */
-export const getJovemDuplas = cache(async (): Promise<JovemDupla[]> => {
-  const demo = await demoRole();
-  if (demo) return demoJovemDuplas(demo);
-  const supabase = await createClient();
+export const getJovemDuplas = cache(
+  async (cliente?: SupabaseClient): Promise<JovemDupla[]> => {
+  if (!cliente) {
+    const demo = await demoRole();
+    if (demo) return demoJovemDuplas(demo);
+  }
+  const supabase = cliente ?? (await createClient());
   const { data, error } = await supabase
     .from("jovem_duplas")
     .select("*")
@@ -88,7 +92,7 @@ export const getJovemDuplas = cache(async (): Promise<JovemDupla[]> => {
     return [];
   }
   const duplas = (data ?? []).filter((d): d is JovemDupla & { id: string } => d.id != null);
-  return anexarOverlayOperacional(duplas);
+  return anexarOverlayOperacional(duplas, supabase);
 });
 
 /** Adultos alcançáveis (view jovem_contatos): mentor + supervisor das
@@ -197,10 +201,12 @@ export const getJovemPessoa = cache(
  *  comprometeu a fazer entre um encontro e outro. Escrita só via RPC
  *  marcar_combinado; aqui é leitura ordenada (pendente com prazo primeiro). */
 export const getJovemEncaminhamentos = cache(
-  async (): Promise<JovemEncaminhamento[]> => {
-    const demo = await demoRole();
-    if (demo) return demoJovemEncaminhamentos(demo);
-    const supabase = await createClient();
+  async (cliente?: SupabaseClient): Promise<JovemEncaminhamento[]> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoJovemEncaminhamentos(demo);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase
       .from("jovem_encaminhamentos")
       .select("*")
@@ -268,10 +274,13 @@ const JOVEM_ENCONTRO_COLS =
 
 /** Todos os encontros das duplas do jovem — a RLS (0068) já escopa às duplas
  *  dele via exists(jovem_duplas). Ordenação cronológica pra home e agenda. */
-export const getJovemEncontros = cache(async (): Promise<JovemEncontro[]> => {
-  const demo = await demoRole();
-  if (demo) return demoJovemEncontros(demo);
-  const supabase = await createClient();
+export const getJovemEncontros = cache(
+  async (cliente?: SupabaseClient): Promise<JovemEncontro[]> => {
+  if (!cliente) {
+    const demo = await demoRole();
+    if (demo) return demoJovemEncontros(demo);
+  }
+  const supabase = cliente ?? (await createClient());
   const { data, error } = await supabase
     .from("encontros")
     .select(JOVEM_ENCONTRO_COLS)
@@ -433,13 +442,17 @@ export const getDevolutivas = cache(
 /** Os 5 passos do guia da trilha de especialista, projetados pro jovem pela
  *  view definer 0088 (a tabela base não abre pro papel mentorado — 0065). */
 export const getJovemTrilhaEsp = cache(
-  async (): Promise<{ numero: number; titulo: string; foco: string | null }[]> => {
-    const demo = await demoRole();
-    if (demo) {
-      if (demo !== "mentorado") return [];
-      return demoTrilhaEsp();
+  async (
+    cliente?: SupabaseClient
+  ): Promise<{ numero: number; titulo: string; foco: string | null }[]> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) {
+        if (demo !== "mentorado") return [];
+        return demoTrilhaEsp();
+      }
     }
-    const supabase = await createClient();
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase
       .from("jovem_trilha_esp")
       .select("numero, titulo, foco")
@@ -461,10 +474,12 @@ export const getJovemTrilhaEsp = cache(
  *  lê a própria jornada. Null (sem dupla DPP, erro de RPC) → a página cai
  *  na biblioteca plana, que é o fallback do plano. */
 export const getJovemJornada = cache(
-  async (): Promise<JovemJornadaDados | null> => {
-    const demo = await demoRole();
-    if (demo) return demoJovemJornada(demo);
-    const supabase = await createClient();
+  async (cliente?: SupabaseClient): Promise<JovemJornadaDados | null> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoJovemJornada(demo);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase.rpc("jovem_jornada");
     if (error) {
       console.error("getJovemJornada:", error);

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import {
   calcularProgressoKitCompletoJovem,
@@ -67,11 +68,12 @@ export function aplicarOverlayOperacional<T extends ComRegularizacao>(
  *  A RPC em lote filtra no banco as duplas fora do papel chamador — inclusive
  *  supervisão, que recebe só números/d0 das duplas supervisionadas. */
 async function buscarOverlayOperacional(
-  duplaIds: readonly string[]
+  duplaIds: readonly string[],
+  cliente?: SupabaseClient
 ): Promise<Map<string, OverlayOperacionalCampanha>> {
   const ids = [...new Set(duplaIds)].filter(Boolean).sort();
   if (ids.length === 0) return new Map();
-  const supabase = await createClient();
+  const supabase = cliente ?? (await createClient());
   const { data, error } = await supabase.rpc("anistia_cobertura", {
     p_duplas: ids,
   });
@@ -83,11 +85,12 @@ async function buscarOverlayOperacional(
  *  domínio. Falha da leitura propaga: omitir o overlay faria a operação
  *  parecer mais atrasada do que está. */
 export async function anexarOverlayOperacional<T extends ComRegularizacao>(
-  duplas: readonly T[]
+  duplas: readonly T[],
+  cliente?: SupabaseClient
 ): Promise<T[]> {
   return aplicarOverlayOperacional(
     duplas,
-    await buscarOverlayOperacional(duplas.map((dupla) => dupla.id))
+    await buscarOverlayOperacional(duplas.map((dupla) => dupla.id), cliente)
   );
 }
 

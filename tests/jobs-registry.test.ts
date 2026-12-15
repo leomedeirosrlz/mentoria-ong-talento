@@ -54,6 +54,9 @@ describe("rotas de cron", () => {
       // para disparo manual explícito (?job=campanha_d0), nunca no run completo
       "campanha_creditos",
       "campanha_d0",
+      // lote F16 da retrospectiva: registrado para disparo manual
+      // (?job=retrospectiva_rascunhos / rota dedicada), nunca no run diário
+      "retrospectiva_rascunhos",
     ]);
   });
 });
