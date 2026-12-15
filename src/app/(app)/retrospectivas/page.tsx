@@ -6,6 +6,7 @@ import {
   lerVersaoPublicadaDaEdicao,
 } from "@/lib/retrospectiva-geracoes";
 import { FilaRevisaoRetrospectivas } from "@/components/retrospectiva/fila-revisao";
+import { LoteDisparoRetrospectiva } from "@/components/retrospectiva/lote-disparo";
 
 export const metadata: Metadata = { title: "Revisão de retrospectivas" };
 
@@ -38,6 +39,7 @@ export default async function RetrospectivasRevisaoPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
+      <LoteDisparoRetrospectiva />
       <FilaRevisaoRetrospectivas itens={itens} />
     </div>
   );
