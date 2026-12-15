@@ -9,9 +9,14 @@ import { cn } from "@/lib/utils";
 export function SiteFooter({
   className,
   tone = "light",
+  linksLegais = true,
 }: {
   className?: string;
   tone?: "light" | "ink";
+  /** No /login os links de Termos e Privacidade já ficam no aviso de
+   *  consentimento logo acima do rodapé — omitir aqui evita duplicar 4 links
+   *  legais na mesma dobra. Nas demais páginas públicas o padrão mantém o par. */
+  linksLegais?: boolean;
 }) {
   if (tone === "ink") {
     return (
@@ -66,24 +71,49 @@ export function SiteFooter({
     );
   }
 
+  const linkLightCls =
+    "inline-flex min-h-11 md:pointer-fine:min-h-8 items-center rounded-sm text-muted-foreground underline decoration-muted-foreground/45 underline-offset-4 outline-none transition-colors hover:text-foreground hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
+
+  if (!linksLegais) {
+    return (
+      <footer className={className}>
+        <div className="flex flex-col items-center text-center text-xs text-muted-foreground lg:flex-row lg:justify-center lg:gap-x-2">
+          <span className="pointer-events-none -mb-2 leading-5 lg:pointer-events-auto lg:mb-0">
+            Realiza.vc · Programa de Mentoria Social
+          </span>
+          <span aria-hidden className="hidden text-muted-foreground/45 lg:inline">
+            ·
+          </span>
+          <a href="mailto:mentoria@realiza.vc" className={linkLightCls}>
+            mentoria@realiza.vc
+          </a>
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className={className}>
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-        <span>Realiza.vc · Programa de Mentoria Social</span>
-        <span aria-hidden className="text-border">·</span>
-        {/* min-h-11 mobile/tablet / min-h-8 desktop com ponteiro fino: os
-            links text-xs ficavam abaixo até do mínimo AA (24px) */}
-        <Link href="/termos" className="inline-flex min-h-11 md:pointer-fine:min-h-8 items-center rounded-sm underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-          Termos de uso
-        </Link>
-        <span aria-hidden className="text-border">·</span>
-        <Link href="/privacidade" className="inline-flex min-h-11 md:pointer-fine:min-h-8 items-center rounded-sm underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-          Privacidade e LGPD
-        </Link>
-        <span aria-hidden className="text-border">·</span>
-        <a href="mailto:mentoria@realiza.vc" className="inline-flex min-h-11 md:pointer-fine:min-h-8 items-center rounded-sm underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-          mentoria@realiza.vc
-        </a>
+      <div className="flex flex-col items-center text-center text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-4 sm:gap-y-1">
+        <span className="pointer-events-none -mb-1.5 leading-5 sm:pointer-events-auto sm:mb-0">
+          Realiza.vc · Programa de Mentoria Social
+        </span>
+        <nav
+          aria-label="Rodapé"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0"
+        >
+          {/* min-h-11 mobile/tablet / min-h-8 desktop com ponteiro fino: os
+              links text-xs ficavam abaixo até do mínimo AA (24px) */}
+          <Link href="/termos" className={linkLightCls}>
+            Termos de uso
+          </Link>
+          <Link href="/privacidade" className={linkLightCls}>
+            Privacidade e LGPD
+          </Link>
+          <a href="mailto:mentoria@realiza.vc" className={linkLightCls}>
+            mentoria@realiza.vc
+          </a>
+        </nav>
       </div>
     </footer>
   );
