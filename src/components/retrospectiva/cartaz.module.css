@@ -41,6 +41,20 @@
   }
 }
 
+/* No modo imersivo da fila, o palco divide a viewport com as barras de revisão */
+:global([data-revisao-imersiva="true"]) .palco {
+  --altura-arte: min(44dvh, 380px);
+  gap: 4px;
+  padding: 50px 0 8px;
+}
+
+@media (min-width: 768px) {
+  :global([data-revisao-imersiva="true"]) .palco {
+    --altura-arte: min(56dvh, 520px);
+    padding: 54px 0 12px;
+  }
+}
+
 .titulo {
   margin: 0;
   font-size: clamp(1.12rem, 2.8vw, 1.55rem);
