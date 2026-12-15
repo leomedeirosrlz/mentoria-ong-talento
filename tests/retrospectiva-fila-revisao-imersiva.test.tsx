@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { obterCenasAgregadasDemo } from "@/components/retrospectiva/fixtures-demo";
@@ -292,5 +294,22 @@ describe("modo de revisão imersivo na fila", () => {
     });
     await assentar();
     expect(mocks.rejeitar).toHaveBeenCalledWith("item-2", "Ajustar texto de abertura");
+  });
+
+  it("mantém hit area mínima de 44px para Modo leitura e indicadores do cartaz em qualquer viewport", () => {
+    const dir = path.resolve(process.cwd(), "src/components/retrospectiva");
+    const edicaoCss = readFileSync(path.join(dir, "edicao.module.css"), "utf8");
+    const cartazCss = readFileSync(path.join(dir, "cartaz.module.css"), "utf8");
+
+    const blocoUtilitario = edicaoCss.match(/\.utilitario\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(blocoUtilitario).toContain("width: 44px");
+    expect(blocoUtilitario).toContain("height: 44px");
+    expect(blocoUtilitario).toContain("min-width: 44px");
+    expect(blocoUtilitario).toContain("min-height: 44px");
+
+    const blocoIndicador = cartazCss.match(/\.galeria\s+\[role="group"\]\s+button\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(blocoIndicador).toContain("min-width: 44px");
+    expect(blocoIndicador).toContain("height: 44px");
+    expect(blocoIndicador).toContain("min-height: 44px");
   });
 });
