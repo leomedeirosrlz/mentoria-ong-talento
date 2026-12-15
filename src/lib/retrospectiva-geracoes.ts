@@ -20,6 +20,11 @@ import {
   type RegistrarGeracao,
   type ResultadoPersistencia,
 } from "./retrospectiva-geracoes-core";
+import {
+  consolidarUltimaVersaoPorEdicao,
+  type EstadoItemFila,
+  type VersaoCoordenacaoBruta,
+} from "./retrospectiva-fila-progresso";
 import type { RetroDryRunPar } from "./retrospectiva-dry-run";
 import type { Json } from "./database.types";
 
@@ -74,24 +79,91 @@ export async function persistirRascunhosRetrospectiva(
 // Leituras por papel
 // ============================================================================
 
-/** Fila única mista da coordenação: rascunho+revisada de jovem e mentor
- *  juntos. A view já trava o papel no banco; aqui só ordenamos — alertas
- *  (checklist reprovado) primeiro, como manda o C3. */
+/** Fila única mista da coordenação: última versão de cada edição (rascunho,
+ *  revisada, publicada e rejeitada) para preservar o progresso real da sessão
+ *  após decisões e recarregamentos. As views já travam o papel no banco;
+ *  alertas (checklist reprovado) vêm primeiro em ordem determinística. */
 export async function lerFilaRetrospectivas(): Promise<FilaRetrospectivaItem[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("retrospectiva_fila_coordenacao")
+    .from("retrospectiva_versoes_coordenacao")
     .select(
-      "id, leitor_profile_id, papel_leitura, edicao_key, versao, fontes_hash, fatos_snapshot, montagem_cenas, estado, gerado_em, criado_em, leitor_nome",
+      "id, leitor_profile_id, papel_leitura, edicao_key, versao, fontes_hash, fatos_snapshot, montagem_cenas, estado, motivo_rejeicao, gerado_em, criado_em",
     )
-    .order("criado_em", { ascending: true });
-  if (error || !data) return [];
-  const itens = data as unknown as FilaRetrospectivaItem[];
-  const alertas = (item: FilaRetrospectivaItem) => {
-    const montagem = item.montagem_cenas as { checklist?: { ok: boolean }[] };
-    return (montagem?.checklist ?? []).filter((entry) => !entry.ok).length;
-  };
-  return itens.sort((a, b) => alertas(b) - alertas(a));
+    .order("versao", { ascending: false });
+  if (error || !data || data.length === 0) return [];
+
+  const brutas: VersaoCoordenacaoBruta[] = [];
+  for (const row of data) {
+    if (
+      !row.id ||
+      !row.leitor_profile_id ||
+      !row.edicao_key ||
+      row.versao == null ||
+      !row.fontes_hash ||
+      !row.fatos_snapshot ||
+      !row.montagem_cenas ||
+      !row.gerado_em ||
+      !row.criado_em ||
+      (row.papel_leitura !== "jovem" && row.papel_leitura !== "mentor") ||
+      (row.estado !== "rascunho" &&
+        row.estado !== "revisada" &&
+        row.estado !== "publicada" &&
+        row.estado !== "rejeitada")
+    ) {
+      continue;
+    }
+    brutas.push({
+      id: row.id,
+      leitor_profile_id: row.leitor_profile_id,
+      papel_leitura: row.papel_leitura,
+      edicao_key: row.edicao_key,
+      versao: row.versao,
+      fontes_hash: row.fontes_hash,
+      fatos_snapshot: row.fatos_snapshot,
+      montagem_cenas: row.montagem_cenas,
+      estado: row.estado as EstadoItemFila,
+      motivo_rejeicao: row.motivo_rejeicao ?? null,
+      gerado_em: row.gerado_em,
+      criado_em: row.criado_em,
+    });
+  }
+
+  const consolidadas = consolidarUltimaVersaoPorEdicao(brutas);
+  if (consolidadas.length === 0) return [];
+
+  const profileIds = Array.from(
+    new Set(consolidadas.map((item) => item.leitor_profile_id)),
+  );
+  const geracaoIds = consolidadas.map((item) => item.id);
+
+  const [{ data: perfis }, { data: eventosOmissao }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, nome, nome_social")
+      .in("id", profileIds),
+    supabase
+      .from("retrospectiva_eventos_coordenacao")
+      .select("geracao_id")
+      .eq("tipo", "omissao_conector")
+      .in("geracao_id", geracaoIds),
+  ]);
+
+  const nomesPorId = new Map<string, string>();
+  for (const perfil of perfis ?? []) {
+    const nome = perfil.nome_social || perfil.nome;
+    if (perfil.id && nome) nomesPorId.set(perfil.id, nome);
+  }
+  const omitidas = new Set<string>();
+  for (const ev of eventosOmissao ?? []) {
+    if (ev.geracao_id) omitidas.add(ev.geracao_id);
+  }
+
+  return consolidadas.map((item) => ({
+    ...item,
+    leitor_nome: nomesPorId.get(item.leitor_profile_id) ?? null,
+    conectorOmitido: omitidas.has(item.id),
+  }));
 }
 
 /** Versões anteriores da mesma edição — o diff da fila compara contra a

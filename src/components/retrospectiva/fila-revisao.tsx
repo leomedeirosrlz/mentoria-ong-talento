@@ -1,37 +1,52 @@
 "use client";
 
-// Fila rápida de revisão da coordenação (F15/C3): uma edição por vez,
-// prévia fiel no mesmo renderer da entrega, contador x/y, alertas do
-// checklist do dry-run sempre visíveis e o ciclo inteiro por teclado —
-// a fila foi desenhada pra revisar dezenas de edições sem tirar a mão
-// do teclado, não pra passear de mouse.
+// Fila rápida de revisão da coordenação (F15/C3): uma edição por vez no
+// preview linear rápido ou no modo imersivo completo (StoriesPlayerAgregado),
+// contador de sessão persistido por estado real, alertas do checklist do
+// dry-run e ciclo completo por teclado.
 //
-// Atalhos: A aprova · P publica · R rejeita (abre o motivo) · O abre a
-// lista de conectores pra omitir · G regenera · →/N próxima · ← anterior.
-// Letras mortas enquanto o campo de motivo está focado.
+// Atalhos na fila (modo linear):
+//   A aprova · P publica · R rejeita (abre motivo) · O omite conector ·
+//   G regenera · →/N próxima · ← anterior · Shift+N próxima pendente · I modo imersivo.
+// Atalhos no modo imersivo (sem conflito com cenas):
+//   ←/↑/PageUp cena anterior · →/↓/PageDown/Espaço/Enter próxima cena ·
+//   [ ou Shift+← item anterior · ] ou Shift+→ próximo item ·
+//   Shift+N próximo pendente · A/P/R/O/G ações · Esc volta à fila no mesmo item.
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
-  ArrowRight,
   ArrowLeft,
+  ArrowRight,
+  ArrowsOutSimple,
   Check,
+  CheckCircle,
+  CircleDashed,
   Eye,
+  FastForward,
   PaperPlaneTilt,
   Scissors,
   WarningOctagon,
   X,
+  XCircle,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { EdicaoAgregada } from "@/components/retrospectiva/edicao-agregada";
+import { RevisaoImersivaDialog } from "@/components/retrospectiva/revisao-imersiva";
 import type { CenaSpec } from "@/lib/retrospectiva-edicao-cenas";
 import {
   diffMontagens,
-  type FilaRetrospectivaItem,
   type MontagemPersistida,
 } from "@/lib/retrospectiva-geracoes-core";
+import {
+  indiceInicialDaFila,
+  indiceProximaPendente,
+  resumoProgressoFila,
+  rotuloEstadoItem,
+  type ItemFilaRevisao,
+} from "@/lib/retrospectiva-fila-progresso";
 import {
   aprovarRetrospectiva,
   omitirConectorRetrospectiva,
@@ -41,14 +56,6 @@ import {
 } from "@/lib/actions-retrospectiva-fila";
 import type { Json } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-
-type ItemFila = FilaRetrospectivaItem & {
-  publicadaAnterior: {
-    versao: number;
-    montagem_cenas: Json;
-    fontes_hash: string;
-  } | null;
-};
 
 const ROTULOS_CHECKLIST: Record<string, string> = {
   totais_batem: "Totais batem com a fonte",
@@ -77,21 +84,87 @@ function diffContraPublicada(
   return diffMontagens(atual, anterior);
 }
 
-export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
+function sincronizarUrlRevisao(itemId: string | null, imersivo: boolean) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (itemId) url.searchParams.set("item", itemId);
+  else url.searchParams.delete("item");
+  if (imersivo && itemId) url.searchParams.set("modo", "imersivo");
+  else url.searchParams.delete("modo");
+  const destino = `${url.pathname}${url.search}${url.hash}`;
+  const atual = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (destino !== atual) {
+    window.history.replaceState(null, "", destino);
+  }
+}
+
+export function FilaRevisaoRetrospectivas({
+  itens,
+  itemInicial = null,
+  modoInicial = false,
+}: {
+  itens: ItemFilaRevisao[];
+  itemInicial?: string | null;
+  modoInicial?: boolean;
+}) {
   const router = useRouter();
-  const [indice, setIndice] = useState(0);
+  const [itemSelecionadoId, setItemSelecionadoId] = useState<string | null>(() => {
+    const idx = indiceInicialDaFila(itens, itemInicial);
+    return itens[idx]?.id ?? null;
+  });
+  const [imersivo, setImersivo] = useState(
+    () => Boolean(modoInicial && itens.length > 0),
+  );
   const [motivoAberto, setMotivoAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [omitirAberto, setOmitirAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 
-  const item = itens[Math.min(indice, itens.length - 1)];
+  const indice = useMemo(() => {
+    if (itens.length === 0) return 0;
+    if (itemSelecionadoId) {
+      const encontrado = itens.findIndex((entry) => entry.id === itemSelecionadoId);
+      if (encontrado >= 0) return encontrado;
+    }
+    return indiceInicialDaFila(itens, itemInicial);
+  }, [itemInicial, itemSelecionadoId, itens]);
+
+  const item = itens[indice];
   const montagem = item ? montagemDe(item.montagem_cenas) : null;
+  const resumo = useMemo(
+    () => resumoProgressoFila(itens, indice),
+    [indice, itens],
+  );
+  const proximaPendenteIdx = useMemo(
+    () => indiceProximaPendente(itens, indice),
+    [indice, itens],
+  );
+
+  useEffect(() => {
+    sincronizarUrlRevisao(item?.id ?? null, imersivo);
+  }, [imersivo, item?.id]);
+
+  const selecionarIndice = useCallback(
+    (novoIndice: number) => {
+      const alvo = itens[novoIndice];
+      if (!alvo) return;
+      setItemSelecionadoId(alvo.id);
+      setMotivoAberto(false);
+      setMotivo("");
+      setOmitirAberto(false);
+      setErro(null);
+    },
+    [itens],
+  );
 
   const executar = useCallback(
-    (acao: () => Promise<{ ok?: true; error?: string }>) => {
+    (
+      acao: () => Promise<{ ok?: true; error?: string }>,
+      opcoes?: { avancarParaPendente?: boolean },
+    ) => {
       setErro(null);
+      const idAtual = item?.id;
       iniciar(async () => {
         const resultado = await acao();
         if ("error" in resultado && resultado.error) {
@@ -101,59 +174,96 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
         setMotivoAberto(false);
         setMotivo("");
         setOmitirAberto(false);
+        if (opcoes?.avancarParaPendente && idAtual) {
+          const proximoIdx = indiceProximaPendente(itens, indice, idAtual);
+          if (proximoIdx !== null && itens[proximoIdx]) {
+            setItemSelecionadoId(itens[proximoIdx].id);
+            sincronizarUrlRevisao(itens[proximoIdx].id, imersivo);
+          }
+        }
         router.refresh();
       });
     },
-    [iniciar, router],
+    [imersivo, indice, iniciar, item?.id, itens, router],
   );
 
   const proxima = useCallback(() => {
-    setIndice((atual) => Math.min(atual + 1, itens.length - 1));
-    setMotivoAberto(false);
-    setOmitirAberto(false);
-  }, [itens.length]);
+    if (indice < itens.length - 1) selecionarIndice(indice + 1);
+  }, [indice, itens.length, selecionarIndice]);
 
   const anteriorItem = useCallback(() => {
-    setIndice((atual) => Math.max(atual - 1, 0));
-    setMotivoAberto(false);
-    setOmitirAberto(false);
-  }, []);
+    if (indice > 0) selecionarIndice(indice - 1);
+  }, [indice, selecionarIndice]);
+
+  const irProximaPendente = useCallback(() => {
+    if (proximaPendenteIdx !== null) selecionarIndice(proximaPendenteIdx);
+  }, [proximaPendenteIdx, selecionarIndice]);
 
   useEffect(() => {
+    if (imersivo) return;
     function aoTeclar(evento: KeyboardEvent) {
       const alvo = evento.target as HTMLElement | null;
       if (
         alvo &&
         (alvo.tagName === "INPUT" ||
           alvo.tagName === "TEXTAREA" ||
+          alvo.tagName === "SELECT" ||
           alvo.isContentEditable)
       ) {
         return;
       }
       if (document.querySelector("dialog[open]")) return;
       if (!item || pendente) return;
+      if (evento.ctrlKey || evento.metaKey || evento.altKey) return;
       const tecla = evento.key.toLowerCase();
+      if (evento.shiftKey && tecla === "n") {
+        evento.preventDefault();
+        irProximaPendente();
+        return;
+      }
+      if (evento.shiftKey) return;
+
       if (tecla === "arrowright" || tecla === "n") {
         evento.preventDefault();
         proxima();
       } else if (tecla === "arrowleft") {
         evento.preventDefault();
         anteriorItem();
+      } else if (tecla === "i") {
+        evento.preventDefault();
+        setImersivo(true);
       } else if (tecla === "a" && item.estado === "rascunho") {
-        executar(() => aprovarRetrospectiva(item.id));
+        executar(() => aprovarRetrospectiva(item.id), {
+          avancarParaPendente: true,
+        });
       } else if (tecla === "p" && item.estado === "revisada") {
-        executar(() => publicarRetrospectiva(item.id));
-      } else if (tecla === "r") {
-        setMotivoAberto(true);
+        executar(() => publicarRetrospectiva(item.id), {
+          avancarParaPendente: true,
+        });
+      } else if (
+        tecla === "r" &&
+        (item.estado === "rascunho" || item.estado === "revisada")
+      ) {
+        setMotivoAberto((aberto) => !aberto);
       } else if (tecla === "g" && item.estado === "rascunho") {
-        executar(() => regenerarRetrospectiva(item.id));
+        executar(() => regenerarRetrospectiva(item.id), {
+          avancarParaPendente: true,
+        });
       } else if (tecla === "o" && item.estado === "rascunho") {
         setOmitirAberto((aberto) => !aberto);
       }
     }
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [item, pendente, proxima, anteriorItem, executar]);
+  }, [
+    anteriorItem,
+    executar,
+    imersivo,
+    irProximaPendente,
+    item,
+    pendente,
+    proxima,
+  ]);
 
   const alertas = useMemo(
     () => (montagem?.checklist ?? []).filter((entrada) => !entrada.ok),
@@ -188,28 +298,82 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
     );
   }
 
+  const statusAtual = rotuloEstadoItem(item.estado);
+  const percentualConcluido =
+    resumo.total > 0 ? Math.round((resumo.decididas / resumo.total) * 100) : 0;
+
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Revisão de retrospectivas
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {indice + 1}/{itens.length} · {item.leitor_nome ?? "Leitor"} ·{" "}
-            {item.papel_leitura === "jovem" ? "edição da jovem" : "edição do mentor"} ·
-            versão {item.versao} ·{" "}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className="font-mono font-medium tabular-nums text-foreground">
+              {resumo.posicao} de {resumo.total}
+            </span>
+            <span>·</span>
+            <span className="font-medium text-foreground">
+              {item.leitor_nome ?? "Leitor"}
+            </span>
+            <span>·</span>
+            <span>
+              {item.papel_leitura === "jovem"
+                ? "edição da jovem"
+                : "edição do mentor"}
+            </span>
+            <span>·</span>
+            <span className="tabular-nums">versão {item.versao}</span>
+            <span>·</span>
             <span
+              data-estado-item={item.estado}
               className={cn(
-                "font-medium",
-                item.estado === "revisada" ? "text-primary" : "text-amber-600",
+                "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+                item.estado === "rascunho" &&
+                  "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+                item.estado === "revisada" &&
+                  "bg-primary/15 text-primary",
+                item.estado === "publicada" &&
+                  "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                item.estado === "rejeitada" &&
+                  "bg-destructive/15 text-destructive",
               )}
             >
-              {item.estado === "revisada" ? "revisada" : "rascunho"}
+              {statusAtual.rotulo}
             </span>
+            {item.conectorOmitido && (
+              <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                Conector omitido
+              </span>
+            )}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            onClick={() => setImersivo(true)}
+            disabled={pendente}
+            className="min-h-11"
+          >
+            <ArrowsOutSimple size={16} className="mr-1.5" />
+            Modo imersivo
+            <kbd className="ml-1.5 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">
+              I
+            </kbd>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={irProximaPendente}
+            disabled={proximaPendenteIdx === null || pendente}
+            aria-label="Próxima pendente"
+            className="min-h-11"
+          >
+            <FastForward size={16} className="mr-1.5" />
+            Próx. pendente
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -217,6 +381,7 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
             onClick={anteriorItem}
             disabled={indice === 0 || pendente}
             aria-label="Edição anterior"
+            className="min-h-11 min-w-11"
           >
             <ArrowLeft size={16} />
           </Button>
@@ -227,11 +392,115 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
             onClick={proxima}
             disabled={indice >= itens.length - 1 || pendente}
             aria-label="Próxima edição"
+            className="min-h-11 min-w-11"
           >
             <ArrowRight size={16} />
           </Button>
         </div>
       </header>
+
+      {/* Progresso persistido da sessão de revisão */}
+      <section
+        aria-label="Progresso da revisão"
+        className="rounded-2xl border border-border bg-card p-3 sm:p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <p className="font-medium tabular-nums">
+            {resumo.pendentes === 0
+              ? `Sessão concluída · ${resumo.decididas} de ${resumo.total} decidida(s)`
+              : `${resumo.pendentes} pendente${resumo.pendentes === 1 ? "" : "s"} · ${resumo.decididas} de ${resumo.total} decidida(s)`}
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+            {resumo.aprovadas > 0 && (
+              <span className="text-primary">{resumo.aprovadas} aprovada(s)</span>
+            )}
+            {resumo.publicadas > 0 && (
+              <span className="text-emerald-700 dark:text-emerald-300">
+                {resumo.publicadas} publicada(s)
+              </span>
+            )}
+            {resumo.rejeitadas > 0 && (
+              <span className="text-destructive">
+                {resumo.rejeitadas} rejeitada(s)
+              </span>
+            )}
+            {resumo.comConectorOmitido > 0 && (
+              <span>{resumo.comConectorOmitido} com conector omitido</span>
+            )}
+          </div>
+        </div>
+
+        <div
+          className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-label="Progresso da sessão de revisão"
+          aria-valuemin={0}
+          aria-valuemax={resumo.total}
+          aria-valuenow={resumo.decididas}
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${percentualConcluido}%` }}
+          />
+        </div>
+
+        <div
+          className="mt-3 flex gap-1.5 overflow-x-auto pb-1"
+          role="list"
+          aria-label="Edições na fila"
+        >
+          {itens.map((entry, idx) => {
+            const st = rotuloEstadoItem(entry.estado);
+            const atual = idx === indice;
+            return (
+              <Button
+                key={entry.id}
+                type="button"
+                variant="outline"
+                size={null}
+                role="listitem"
+                onClick={() => selecionarIndice(idx)}
+                aria-current={atual ? "true" : undefined}
+                data-fila-item-estado={entry.estado}
+                data-fila-item-feito={st.feito ? "true" : "false"}
+                className={cn(
+                  "min-h-11 h-auto shrink-0 gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium",
+                  atual
+                    ? "border-primary bg-primary/10 text-foreground hover:bg-primary/15"
+                    : "border-border bg-background/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                )}
+              >
+                {entry.estado === "revisada" || entry.estado === "publicada" ? (
+                  <CheckCircle
+                    size={14}
+                    weight="fill"
+                    className="shrink-0 text-primary"
+                  />
+                ) : entry.estado === "rejeitada" ? (
+                  <XCircle
+                    size={14}
+                    weight="fill"
+                    className="shrink-0 text-destructive"
+                  />
+                ) : (
+                  <CircleDashed
+                    size={14}
+                    className="shrink-0 text-amber-600 dark:text-amber-400"
+                  />
+                )}
+                <span className="font-mono tabular-nums">{idx + 1}.</span>
+                <span className="max-w-36 truncate">
+                  {entry.leitor_nome ?? "Leitor"}
+                </span>
+                <span className="text-[11px] opacity-75">
+                  ({entry.papel_leitura === "jovem" ? "jovem" : "mentor"} ·{" "}
+                  {st.rotulo.toLowerCase()})
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      </section>
 
       {alertas.length > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
@@ -258,6 +527,12 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
         </p>
       )}
 
+      {item.estado === "rejeitada" && item.motivo_rejeicao && (
+        <p className="rounded-xl border border-destructive/35 bg-destructive/8 px-3 py-2 text-sm text-foreground">
+          <strong>Motivo da rejeição:</strong> {item.motivo_rejeicao}
+        </p>
+      )}
+
       {erro && (
         <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {erro}
@@ -281,11 +556,26 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
               Ações da revisão
             </p>
             <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setImersivo(true)}
+                disabled={pendente}
+                className="min-h-11"
+              >
+                <ArrowsOutSimple size={16} className="mr-1.5" /> Assistir no modo imersivo{" "}
+                <kbd className="ml-1.5 rounded bg-muted px-1 text-[10px]">I</kbd>
+              </Button>
               {item.estado === "rascunho" && (
                 <Button
                   type="button"
-                  onClick={() => executar(() => aprovarRetrospectiva(item.id))}
+                  onClick={() =>
+                    executar(() => aprovarRetrospectiva(item.id), {
+                      avancarParaPendente: true,
+                    })
+                  }
                   disabled={pendente}
+                  className="min-h-11"
                 >
                   <Check size={16} className="mr-1.5" /> Aprovar{" "}
                   <kbd className="ml-1.5 rounded bg-white/20 px-1 text-[10px]">A</kbd>
@@ -294,22 +584,30 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
               {item.estado === "revisada" && (
                 <Button
                   type="button"
-                  onClick={() => executar(() => publicarRetrospectiva(item.id))}
+                  onClick={() =>
+                    executar(() => publicarRetrospectiva(item.id), {
+                      avancarParaPendente: true,
+                    })
+                  }
                   disabled={pendente}
+                  className="min-h-11"
                 >
                   <PaperPlaneTilt size={16} className="mr-1.5" /> Publicar{" "}
                   <kbd className="ml-1.5 rounded bg-white/20 px-1 text-[10px]">P</kbd>
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setMotivoAberto((aberto) => !aberto)}
-                disabled={pendente}
-              >
-                <X size={16} className="mr-1.5" /> Rejeitar{" "}
-                <kbd className="ml-1.5 rounded bg-muted px-1 text-[10px]">R</kbd>
-              </Button>
+              {(item.estado === "rascunho" || item.estado === "revisada") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setMotivoAberto((aberto) => !aberto)}
+                  disabled={pendente}
+                  className="min-h-11"
+                >
+                  <X size={16} className="mr-1.5" /> Rejeitar{" "}
+                  <kbd className="ml-1.5 rounded bg-muted px-1 text-[10px]">R</kbd>
+                </Button>
+              )}
               {item.estado === "rascunho" && (
                 <>
                   <Button
@@ -317,6 +615,7 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
                     variant="outline"
                     onClick={() => setOmitirAberto((aberto) => !aberto)}
                     disabled={pendente}
+                    className="min-h-11"
                   >
                     <Scissors size={16} className="mr-1.5" /> Omitir conector{" "}
                     <kbd className="ml-1.5 rounded bg-muted px-1 text-[10px]">O</kbd>
@@ -324,8 +623,13 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => executar(() => regenerarRetrospectiva(item.id))}
+                    onClick={() =>
+                      executar(() => regenerarRetrospectiva(item.id), {
+                        avancarParaPendente: true,
+                      })
+                    }
                     disabled={pendente}
+                    className="min-h-11"
                   >
                     <ArrowCounterClockwise size={16} className="mr-1.5" /> Regenerar{" "}
                     <kbd className="ml-1.5 rounded bg-muted px-1 text-[10px]">G</kbd>
@@ -337,6 +641,7 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
                 variant="ghost"
                 onClick={proxima}
                 disabled={indice >= itens.length - 1 || pendente}
+                className="min-h-11"
               >
                 <Eye size={16} className="mr-1.5" /> Próxima{" "}
                 <kbd className="ml-1.5 rounded bg-muted px-1 text-[10px]">→</kbd>
@@ -344,38 +649,41 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
             </div>
           </div>
 
-          {motivoAberto && (
-            <form
-              className="rounded-2xl border border-border bg-card p-4"
-              onSubmit={(evento) => {
-                evento.preventDefault();
-                executar(() => rejeitarRetrospectiva(item.id, motivo));
-              }}
-            >
-              <label
-                htmlFor="motivo-rejeicao"
-                className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+          {motivoAberto &&
+            (item.estado === "rascunho" || item.estado === "revisada") && (
+              <form
+                className="rounded-2xl border border-border bg-card p-4"
+                onSubmit={(evento) => {
+                  evento.preventDefault();
+                  executar(() => rejeitarRetrospectiva(item.id, motivo), {
+                    avancarParaPendente: true,
+                  });
+                }}
               >
-                Motivo da rejeição
-              </label>
-              <Textarea
-                id="motivo-rejeicao"
-                value={motivo}
-                onChange={(evento) => setMotivo(evento.target.value)}
-                rows={3}
-                autoFocus
-                placeholder="O que precisa mudar nesta edição?"
-              />
-              <Button
-                type="submit"
-                variant="destructive"
-                className="mt-2 w-full"
-                disabled={pendente || motivo.trim().length < 3}
-              >
-                Confirmar rejeição
-              </Button>
-            </form>
-          )}
+                <label
+                  htmlFor="motivo-rejeicao"
+                  className="mb-2 block text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                >
+                  Motivo da rejeição
+                </label>
+                <Textarea
+                  id="motivo-rejeicao"
+                  value={motivo}
+                  onChange={(evento) => setMotivo(evento.target.value)}
+                  rows={3}
+                  autoFocus
+                  placeholder="O que precisa mudar nesta edição?"
+                />
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  className="mt-2 min-h-11 w-full"
+                  disabled={pendente || motivo.trim().length < 3}
+                >
+                  Confirmar rejeição
+                </Button>
+              </form>
+            )}
 
           {omitirAberto && item.estado === "rascunho" && (
             <div className="rounded-2xl border border-border bg-card p-4">
@@ -395,7 +703,7 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
                     onClick={() =>
                       executar(() => omitirConectorRetrospectiva(item.id, cena.chave))
                     }
-                    className="h-auto flex-col items-start gap-0 px-2.5 py-1.5 text-left text-xs font-normal whitespace-normal"
+                    className="min-h-11 h-auto flex-col items-start gap-0 px-2.5 py-1.5 text-left text-xs font-normal whitespace-normal"
                   >
                     <span className="font-medium">
                       capítulo {cena.indiceCapitulo + 1} · {cena.juncao}
@@ -410,6 +718,51 @@ export function FilaRevisaoRetrospectivas({ itens }: { itens: ItemFila[] }) {
           )}
         </aside>
       </div>
+
+      {imersivo && (
+        <RevisaoImersivaDialog
+          item={item}
+          montagem={montagem}
+          indice={indice}
+          resumo={resumo}
+          alertas={alertas}
+          rotulosChecklist={ROTULOS_CHECKLIST}
+          diff={diff}
+          conectores={conectoresDaEdicao}
+          pendente={pendente}
+          erro={erro}
+          temAnterior={indice > 0}
+          temProxima={indice < itens.length - 1}
+          temProximaPendente={proximaPendenteIdx !== null}
+          onFechar={() => setImersivo(false)}
+          onAnterior={anteriorItem}
+          onProxima={proxima}
+          onProximaPendente={irProximaPendente}
+          onAprovar={() =>
+            executar(() => aprovarRetrospectiva(item.id), {
+              avancarParaPendente: true,
+            })
+          }
+          onPublicar={() =>
+            executar(() => publicarRetrospectiva(item.id), {
+              avancarParaPendente: true,
+            })
+          }
+          onRejeitar={(texto) =>
+            executar(() => rejeitarRetrospectiva(item.id, texto), {
+              avancarParaPendente: true,
+            })
+          }
+          onOmitirConector={(chave) =>
+            executar(() => omitirConectorRetrospectiva(item.id, chave))
+          }
+          onRegenerar={() =>
+            executar(() => regenerarRetrospectiva(item.id), {
+              avancarParaPendente: true,
+            })
+          }
+        />
+      )}
     </div>
   );
 }

@@ -150,6 +150,8 @@ export function StoriesPlayerAgregado({
   seed = "realiza-agregada",
   ocultarFechar = false,
   embutido = false,
+  onFechar,
+  className,
 }: {
   cenas: CenaSpec[];
   forcarBackend?: RetroBackend | "auto";
@@ -159,6 +161,9 @@ export function StoriesPlayerAgregado({
   ocultarFechar?: boolean;
   /** Embutido numa tela maior (ex. fila de revisão): desliga atalhos globais de teclado. */
   embutido?: boolean;
+  /** Callback explícito de saída (usado pelo modo imersivo da fila de revisão). */
+  onFechar?: () => void;
+  className?: string;
 }) {
   const router = useRouter();
   const transicao = useTransicaoRetrospectiva();
@@ -386,11 +391,13 @@ export function StoriesPlayerAgregado({
       if (e.key === "Escape") {
         e.preventDefault();
         if (leitura) trocarLeitura(false);
+        else if (onFechar) onFechar();
         else if (transicao) transicao.fecharRetrospectiva(sairPara);
         else router.push(destinoSaida);
         return;
       }
       if (leitura) return;
+      if (e.shiftKey && e.key !== " ") return;
       const controleComSetas =
         e.target instanceof Element &&
         e.target.closest(
@@ -418,6 +425,7 @@ export function StoriesPlayerAgregado({
     embutido,
     ir,
     leitura,
+    onFechar,
     router,
     sairPara,
     temDialogo,
@@ -565,6 +573,7 @@ export function StoriesPlayerAgregado({
       tabIndex={-1}
       aria-label="Minha retrospectiva"
       data-pausado={segurando || pausaManual || leitura || undefined}
+      data-leitura={leitura ? "true" : undefined}
       data-modo-retro="agregada"
       data-papel-retro={tela.papel}
       initial={{ opacity: parado ? 1 : 0, backgroundColor: paleta.papel }}
@@ -579,7 +588,7 @@ export function StoriesPlayerAgregado({
         },
         backgroundColor: { duration: parado ? 0 : 0.46, ease: CURVA },
       }}
-      className={`${styles.palco} ${leitura ? styles.leitura : ""} outline-none`}
+      className={`${styles.palco} ${leitura ? styles.leitura : ""} outline-none ${className ?? ""}`}
       style={
         {
           "--retro-texto": paleta.texto,
@@ -688,29 +697,41 @@ export function StoriesPlayerAgregado({
             >
               <BookOpen size={18} />
             </Button>
-            {!ocultarFechar && (
-              <Link
-                href={destinoSaida}
-                className={styles.utilitario}
-                aria-label="Fechar"
-                onClick={(e) => {
-                  if (
-                    !transicao ||
-                    e.metaKey ||
-                    e.ctrlKey ||
-                    e.shiftKey ||
-                    e.altKey ||
-                    e.button !== 0
-                  ) {
-                    return;
-                  }
-                  e.preventDefault();
-                  transicao.fecharRetrospectiva(sairPara);
-                }}
-              >
-                <X size={18} />
-              </Link>
-            )}
+            {!ocultarFechar &&
+              (onFechar ? (
+                <Button
+                  variant={null}
+                  size={null}
+                  type="button"
+                  className={styles.utilitario}
+                  onClick={onFechar}
+                  aria-label="Fechar"
+                >
+                  <X size={18} />
+                </Button>
+              ) : (
+                <Link
+                  href={destinoSaida}
+                  className={styles.utilitario}
+                  aria-label="Fechar"
+                  onClick={(e) => {
+                    if (
+                      !transicao ||
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey ||
+                      e.altKey ||
+                      e.button !== 0
+                    ) {
+                      return;
+                    }
+                    e.preventDefault();
+                    transicao.fecharRetrospectiva(sairPara);
+                  }}
+                >
+                  <X size={18} />
+                </Link>
+              ))}
           </div>
         </header>
 
