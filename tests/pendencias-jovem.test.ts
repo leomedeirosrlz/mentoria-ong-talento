@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   chamadoPendencia,
+  decidirCtaPrimeiraDobra,
   derivarPendencias,
+  ehPendenciaCritica,
+  pendenciaTemAcao,
   type AvaliacaoPendencia,
   type AvisoPendencia,
   type ChamadoPendencia,
@@ -539,5 +542,86 @@ describe("derivarPendencias — ordenação e robustez", () => {
     );
     expect(lista).toHaveLength(2);
     expect(new Set(lista.map((p) => p.id)).size).toBe(lista.length);
+  });
+});
+
+describe("decidirCtaPrimeiraDobra — CTA único na 1ª dobra", () => {
+  it("reconhece apenas pendências críticas esperadas", () => {
+    expect(ehPendenciaCritica({ tipo: "encontro_sem_desfecho" })).toBe(true);
+    expect(ehPendenciaCritica({ tipo: "registro_retroativo" })).toBe(true);
+    expect(ehPendenciaCritica({ tipo: "termo" })).toBe(true);
+    expect(ehPendenciaCritica({ tipo: "avaliacao" })).toBe(true);
+    expect(ehPendenciaCritica({ tipo: "chamado" })).toBe(false);
+    expect(ehPendenciaCritica({ tipo: "especialista" })).toBe(false);
+    expect(ehPendenciaCritica({ tipo: "aviso" })).toBe(false);
+    expect(ehPendenciaCritica({ tipo: "combinado" })).toBe(false);
+  });
+
+  it("dentro da janela ou <=24h, ProximoEncontro segura o filled mesmo com pendência crítica", () => {
+    expect(
+      decidirCtaPrimeiraDobra({
+        proximoTemCta: true,
+        chamadaNaJanelaOu24h: true,
+        pendenciasVisiveis: [{ tipo: "encontro_sem_desfecho" }, { tipo: "termo" }],
+      })
+    ).toEqual({ proximoFilled: true, paraFazerFilled: false });
+  });
+
+  it("fora de <=24h, pendência crítica segura o filled em JovemParaFazer", () => {
+    for (const tipo of [
+      "encontro_sem_desfecho",
+      "registro_retroativo",
+      "termo",
+      "avaliacao",
+    ] as const) {
+      expect(
+        decidirCtaPrimeiraDobra({
+          proximoTemCta: true,
+          chamadaNaJanelaOu24h: false,
+          pendenciasVisiveis: [{ tipo }],
+        })
+      ).toEqual({ proximoFilled: false, paraFazerFilled: true });
+    }
+  });
+
+  it("fora de <=24h sem pendência crítica, ProximoEncontro segura o filled (ou JovemParaFazer se sem CTA)", () => {
+    expect(
+      decidirCtaPrimeiraDobra({
+        proximoTemCta: true,
+        chamadaNaJanelaOu24h: false,
+        pendenciasVisiveis: [{ tipo: "chamado" }],
+      })
+    ).toEqual({ proximoFilled: true, paraFazerFilled: false });
+
+    expect(
+      decidirCtaPrimeiraDobra({
+        proximoTemCta: false,
+        chamadaNaJanelaOu24h: false,
+        pendenciasVisiveis: [{ tipo: "chamado" }],
+      })
+    ).toEqual({ proximoFilled: false, paraFazerFilled: true });
+  });
+
+  it("pendenciaTemAcao filtra itens sem botão acionável", () => {
+    const lista = derivarPendencias(
+      entrada({
+        documentos: [{ id: "d-sem-tok", status: "pendente", token: null }],
+        chamados: [{ id: "c1", andamento: "resposta", assunto: "Ajuda" }],
+      })
+    );
+    expect(
+      pendenciaTemAcao(lista[0], {
+        encontroAtivo: () => true,
+        temRetroativo: true,
+        temAvaliacao: () => true,
+      })
+    ).toBe(false);
+    expect(
+      pendenciaTemAcao(lista[1], {
+        encontroAtivo: () => true,
+        temRetroativo: true,
+        temAvaliacao: () => true,
+      })
+    ).toBe(true);
   });
 });

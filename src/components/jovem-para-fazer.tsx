@@ -22,7 +22,11 @@ import { marcarCombinadoFeito } from "@/lib/actions";
 import { maxEncontros } from "@/lib/ciclo";
 import { demoAtivoClient } from "@/lib/demo/shared";
 import { toast } from "@/lib/toast";
-import type { PendenciaJovem, TipoPendencia } from "@/lib/pendencias-jovem";
+import {
+  pendenciaTemAcao,
+  type PendenciaJovem,
+  type TipoPendencia,
+} from "@/lib/pendencias-jovem";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import {
   AvaliarPendenteButton,
@@ -90,6 +94,7 @@ export function JovemParaFazer({
   mediaPorDupla,
   totalAntesPromocao,
   ocultarCombinados = false,
+  acaoPrincipal = true,
 }: {
   pendencias: PendenciaJovem[];
   /** alvoId → row + régua da dupla (só encontros viram gesto na tela). */
@@ -113,6 +118,9 @@ export function JovemParaFazer({
   totalAntesPromocao?: number;
   /** Evita repetir combinados abertos quando Meus combinados já está aberto na tela. */
   ocultarCombinados?: boolean;
+  /** Permite rebaixar o 1º item para outline quando o card do próximo encontro
+   *  segura o CTA preenchido na 1ª dobra. */
+  acaoPrincipal?: boolean;
 }) {
   const listaPendencias = ocultarCombinados
     ? pendencias.filter((p) => p.tipo !== "combinado")
@@ -125,6 +133,18 @@ export function JovemParaFazer({
   const visiveis = listaPendencias.slice(0, maxVisiveis);
   const resto = listaPendencias.slice(maxVisiveis);
   const ctxItem = { encontros, pendentes, retro, primeiroNome, mediaPorDupla };
+  const idEmDestaque = (() => {
+    if (!acaoPrincipal) return null;
+    const comDestaque = listaPendencias.find(
+      (p) => p.destaque && pendenciaTemBotao(p, encontros, pendentes, retro)
+    );
+    if (comDestaque) return comDestaque.id;
+    return (
+      listaPendencias.find((p) =>
+        pendenciaTemBotao(p, encontros, pendentes, retro)
+      )?.id ?? null
+    );
+  })();
 
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -147,7 +167,12 @@ export function JovemParaFazer({
             <>
               <ul className="divide-y divide-border/60">
                 {visiveis.map((p) => (
-                  <PendenciaItem key={p.id} p={p} {...ctxItem} />
+                  <PendenciaItem
+                    key={p.id}
+                    p={p}
+                    emDestaque={p.id === idEmDestaque}
+                    {...ctxItem}
+                  />
                 ))}
               </ul>
               {resto.length > 0 && (
@@ -163,7 +188,12 @@ export function JovemParaFazer({
                   <Collapsible.Panel>
                     <ul className="divide-y divide-border/60 border-t border-border/60">
                       {resto.map((p) => (
-                        <PendenciaItem key={p.id} p={p} {...ctxItem} />
+                        <PendenciaItem
+                          key={p.id}
+                          p={p}
+                          emDestaque={p.id === idEmDestaque}
+                          {...ctxItem}
+                        />
                       ))}
                     </ul>
                   </Collapsible.Panel>
@@ -177,8 +207,22 @@ export function JovemParaFazer({
   );
 }
 
+function pendenciaTemBotao(
+  p: PendenciaJovem,
+  encontros: Record<string, EncontroCtx>,
+  pendentes: AvaliacaoPendente[],
+  retro: { duplaId: string | null; numeros: number[] }
+): boolean {
+  return pendenciaTemAcao(p, {
+    encontroAtivo: (id) => Boolean(encontros[id]?.ativa),
+    temRetroativo: retro.duplaId != null && retro.numeros.length > 0,
+    temAvaliacao: (id) => pendentes.some((a) => a.encontroId === id),
+  });
+}
+
 function PendenciaItem({
   p,
+  emDestaque,
   encontros,
   pendentes,
   retro,
@@ -186,6 +230,7 @@ function PendenciaItem({
   mediaPorDupla,
 }: {
   p: PendenciaJovem;
+  emDestaque: boolean;
   encontros: Record<string, EncontroCtx>;
   pendentes: AvaliacaoPendente[];
   retro: { duplaId: string | null; numeros: number[] };
@@ -193,7 +238,15 @@ function PendenciaItem({
   mediaPorDupla?: ReadonlyMap<string, boolean>;
 }) {
   const { Icone, cls } = ICONE[p.tipo];
-  const acoes = acoesPendencia({ p, encontros, pendentes, retro, primeiroNome, mediaPorDupla });
+  const acoes = acoesPendencia({
+    p,
+    emDestaque,
+    encontros,
+    pendentes,
+    retro,
+    primeiroNome,
+    mediaPorDupla,
+  });
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
       <span
@@ -224,6 +277,7 @@ function PendenciaItem({
  *  única variante preenchida; os demais gestos ficam em outline/ghost. */
 function acoesPendencia({
   p,
+  emDestaque,
   encontros,
   pendentes,
   retro,
@@ -231,13 +285,14 @@ function acoesPendencia({
   mediaPorDupla,
 }: {
   p: PendenciaJovem;
+  emDestaque: boolean;
   encontros: Record<string, EncontroCtx>;
   pendentes: AvaliacaoPendente[];
   retro: { duplaId: string | null; numeros: number[] };
   primeiroNome: string;
   mediaPorDupla?: ReadonlyMap<string, boolean>;
 }) {
-  const cheio = p.destaque ? "default" : "outline";
+  const cheio = emDestaque ? "default" : "outline";
 
   switch (p.tipo) {
     case "encontro_sem_desfecho": {

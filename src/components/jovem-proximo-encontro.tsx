@@ -27,6 +27,8 @@ export function ProximoEncontro({
   rotulo,
   sessao = false,
   hoje,
+  agora,
+  acaoPrincipal = true,
   agendar,
   linkEditavel,
   emCurso,
@@ -34,7 +36,7 @@ export function ProximoEncontro({
   primeiroNome,
   plano,
 }: {
-  /** Próximo encontro agendado/remarcado com data futura; null = nenhum. */
+  /** Próximo encontro agendado/remarcado com data futura ou em andamento; null = nenhum. */
   proximo: JovemEncontro | null;
   /** A data cruzou o número (QA 25/11): o encontro foi marcado antes de
    *  um passo menor ainda pendente — a tag explica a ordem. */
@@ -46,6 +48,11 @@ export function ProximoEncontro({
   sessao?: boolean;
   /** "YYYY-MM-DD" no fuso do programa. */
   hoje: string;
+  /** Instante de referência opcional (SSR/testes) para avaliar a janela. */
+  agora?: number | Date;
+  /** Se true (padrão), o CTA principal deste card fica preenchido (lima);
+   *  se false, desce para outline quando a 1ª dobra prioriza uma pendência. */
+  acaoPrincipal?: boolean;
   /** DPP ativa com um nº livre: o cartão sugere o dia/hora (481); sem
    *  sugestão viável, cai no formulário antigo. */
   agendar: {
@@ -96,17 +103,20 @@ export function ProximoEncontro({
           )}
         </p>
         <Acoes>
-          {/* QW5: "Entrar" preenchido só na janela da chamada (30 min
-              antes → 2 h depois). Fora dela o link segue à mão — mas é a
-              ação primária mesmo assim (QA 25/11): cor de marca, o
-              provedor no rótulo e ícone de externo */}
-          {link && podeEntrarAgora(proximo.data_hora) ? (
+          {/* QW5: "Entrar" preenchido na janela da chamada (30 min antes →
+              2 h depois). Fora dela ou quando uma pendência crítica segura o
+              destaque da dobra, o botão desce para outline sem sumir. */}
+          {link && podeEntrarAgora(proximo.data_hora, agora) ? (
             <a
               href={link}
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                buttonVariants({ size: "lg" }),
+                buttonVariants({
+                  variant: acaoPrincipal ? "default" : "outline",
+                  size: "lg",
+                }),
+                !acaoPrincipal && "bg-background",
                 "h-12 w-full sm:h-10 sm:w-auto"
               )}
             >
@@ -121,7 +131,11 @@ export function ProximoEncontro({
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                buttonVariants({ size: "lg" }),
+                buttonVariants({
+                  variant: acaoPrincipal ? "default" : "outline",
+                  size: "lg",
+                }),
+                !acaoPrincipal && "bg-background",
                 "h-12 w-full sm:h-10 sm:w-auto"
               )}
             >
@@ -188,6 +202,7 @@ export function ProximoEncontro({
           sugestoes={agendar.sugestoes}
           titulo="Seu próximo encontro"
           plano={plano}
+          variant={acaoPrincipal ? "default" : "outline"}
         />
       );
     }
@@ -203,7 +218,14 @@ export function ProximoEncontro({
             numero={agendar.numero}
             atual={null}
             trigger={
-              <Button size="lg" className="w-full sm:w-auto">
+              <Button
+                variant={acaoPrincipal ? "default" : "outline"}
+                size="lg"
+                className={cn(
+                  "w-full sm:w-auto",
+                  !acaoPrincipal && "bg-background"
+                )}
+              >
                 Agendar o {agendar.numero}º encontro
               </Button>
             }

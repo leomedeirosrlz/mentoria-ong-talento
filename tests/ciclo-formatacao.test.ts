@@ -26,6 +26,7 @@ import {
   papelLabel,
   parseDisponibilidade,
   podeEntrarAgora,
+  sessaoNaJanelaOuEmBreve,
   podeSupervisionar,
   registroTardio,
   slotCompativel,
@@ -611,5 +612,19 @@ describe("podeEntrarAgora (QW5)", () => {
     expect(podeEntrarAgora(null)).toBe(false);
     expect(podeEntrarAgora(undefined)).toBe(false);
     expect(podeEntrarAgora("não é data")).toBe(false);
+  });
+});
+
+describe("sessaoNaJanelaOuEmBreve", () => {
+  const inicio = "2025-11-17T19:00:00-03:00";
+
+  it("cobre de 24h antes até +2h depois (America/Sao_Paulo)", () => {
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-16T19:00:00-03:00"))).toBe(true);
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-17T19:10:00-03:00"))).toBe(true);
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-17T21:00:00-03:00"))).toBe(true);
+
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-16T18:59:59-03:00"))).toBe(false);
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-17T21:00:01-03:00"))).toBe(false);
+    expect(sessaoNaJanelaOuEmBreve(null)).toBe(false);
   });
 });
