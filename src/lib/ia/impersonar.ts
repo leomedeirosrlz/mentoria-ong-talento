@@ -170,6 +170,17 @@ export async function comSessaoEfemera<T>(
   const entrada = await mintar(userId);
   if (!entrada) throw new Error("sessao_efemera: mint falhou");
   try {
+    // O cliente mintado carrega o JWT só no header global; os loaders
+    // resolvem o dono via auth.getClaims() sem argumento, que lê a sessão
+    // local do client — sem setSession ela volta null e toda carga vira
+    // null. Registra a sessão mintada em memória (persist desligado) antes
+    // de fn; se o registro falhar, as queries RLS seguem pelo header.
+    await entrada.client.auth
+      .setSession({
+        access_token: entrada.accessToken,
+        refresh_token: entrada.refreshToken,
+      })
+      .catch(() => {});
     return await fn(entrada.client);
   } finally {
     try {
