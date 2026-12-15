@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => {
     data: { user: { email: "pessoa@exemplo.test" } },
     error: null,
   }));
+  const setSession = vi.fn(async () => ({ data: {}, error: null }));
   const createClient = vi.fn((url: string, key: string, opts?: unknown) => {
     if (key === "service-role-test") {
       return {
@@ -42,11 +43,12 @@ const mocks = vi.hoisted(() => {
       __headers: headers,
       auth: {
         verifyOtp,
+        setSession,
         refreshSession: vi.fn(async () => ({ data: {}, error: null })),
       },
     };
   });
-  return { createClient, getUserById, generateLink, verifyOtp, signOut };
+  return { createClient, getUserById, generateLink, verifyOtp, signOut, setSession };
 });
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: mocks.createClient }));
@@ -88,6 +90,13 @@ describe("comSessaoEfemera", () => {
     expect(new Set(tokens).size).toBe(2);
     expect(mocks.signOut).toHaveBeenCalledWith(tokens[0], "local");
     expect(mocks.signOut).toHaveBeenCalledWith(tokens[1], "local");
+    // a sessão mintada é registrada no cliente antes de fn — sem isso o
+    // getClaims() sem argumento dos loaders volta null e a carga zera
+    expect(mocks.setSession).toHaveBeenCalledTimes(2);
+    const pares = mocks.setSession.mock.calls.map((c) => (c as unknown[])[0] as { access_token: string; refresh_token: string });
+    expect(pares[0].access_token).toBe(tokens[0]);
+    expect(pares[0].refresh_token).toContain("refresh-");
+    expect(pares[1].access_token).toBe(tokens[1]);
   });
 
   it("mint falhou: fail-closed sem chamar fn e sem revogar nada", async () => {
