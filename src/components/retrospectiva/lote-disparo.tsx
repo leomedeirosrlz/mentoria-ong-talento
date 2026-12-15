@@ -9,6 +9,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle, Play } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { rodarChunkLoteRetrospectiva } from "@/lib/actions-retrospectiva-fila";
 import type { ContadoresChunkRetrospectiva } from "@/lib/jobs-retrospectiva";
 
@@ -119,12 +120,11 @@ export function LoteDisparoRetrospectiva() {
             : "Rodar lote dry-run"}
         </Button>
         <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          <input
-            type="checkbox"
-            className="size-4"
+          <Checkbox
             checked={confirmado}
-            onChange={(e) => setConfirmado(e.target.checked)}
+            onCheckedChange={(v) => setConfirmado(v)}
             disabled={pendente}
+            aria-label="Confirmo gerar os rascunhos deste trecho"
           />
           Confirmo gerar os rascunhos deste trecho
         </label>

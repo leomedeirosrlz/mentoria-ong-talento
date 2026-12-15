@@ -79,10 +79,9 @@ describe("LoteDisparoRetrospectiva", () => {
     const gerar = () => botoes(m.alvo).find((b) => b.textContent.includes("Gerar rascunhos"))!;
     expect(gerar().disabled).toBe(true);
 
-    const caixa = m.alvo.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    await act(async () => {
-      caixa.click();
-    });
+    const caixa = m.alvo.querySelector('[data-slot="checkbox"]') as HTMLElement;
+    expect(caixa).toBeTruthy();
+    await act(async () => clicar(caixa));
     expect(gerar().disabled).toBe(false);
 
     await act(async () => clicar(gerar()));
@@ -103,10 +102,9 @@ describe("LoteDisparoRetrospectiva", () => {
     const m = montar(<LoteDisparoRetrospectiva />);
     desmontar = m.desmontar;
 
-    const caixa = m.alvo.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    await act(async () => {
-      caixa.click();
-    });
+    const caixa = m.alvo.querySelector('[data-slot="checkbox"]') as HTMLElement;
+    expect(caixa).toBeTruthy();
+    await act(async () => clicar(caixa));
     const gerar = botoes(m.alvo).find((b) => b.textContent.includes("Gerar rascunhos"))!;
     await act(async () => clicar(gerar!));
 
