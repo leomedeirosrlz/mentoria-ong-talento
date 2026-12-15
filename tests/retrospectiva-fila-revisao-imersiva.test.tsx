@@ -1,0 +1,296 @@
+// @vitest-environment jsdom
+
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { obterCenasAgregadasDemo } from "@/components/retrospectiva/fixtures-demo";
+import { FilaRevisaoRetrospectivas } from "@/components/retrospectiva/fila-revisao";
+import {
+  consolidarUltimaVersaoPorEdicao,
+  indiceInicialDaFila,
+  indiceProximaPendente,
+  resumoProgressoFila,
+  type ItemFilaRevisao,
+  type VersaoCoordenacaoBruta,
+} from "@/lib/retrospectiva-fila-progresso";
+import type { Json } from "@/lib/database.types";
+import type { InstanciaRetroShader } from "@/lib/retrospectiva-shader/engine";
+import { assentar, clicar, digitar, montar, submeter } from "./dom";
+
+const mocks = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  push: vi.fn(),
+  aprovar: vi.fn(async () => ({ ok: true as const })),
+  publicar: vi.fn(async () => ({ ok: true as const })),
+  rejeitar: vi.fn(async () => ({ ok: true as const })),
+  omitir: vi.fn(async () => ({ ok: true as const })),
+  regenerar: vi.fn(async () => ({ ok: true as const })),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    refresh: mocks.refresh,
+    push: mocks.push,
+  }),
+}));
+
+vi.mock("@/lib/actions-retrospectiva-fila", () => ({
+  aprovarRetrospectiva: mocks.aprovar,
+  publicarRetrospectiva: mocks.publicar,
+  rejeitarRetrospectiva: mocks.rejeitar,
+  omitirConectorRetrospectiva: mocks.omitir,
+  regenerarRetrospectiva: mocks.regenerar,
+}));
+
+const shaderMock: InstanciaRetroShader = {
+  atualizarPonteiro: vi.fn(),
+  atualizarDeslocamento: vi.fn(),
+  dispararRipple: vi.fn(),
+  atualizarCena: vi.fn(),
+  atualizarProgressoCena: vi.fn(),
+  definirAtivo: vi.fn(),
+  definirTempoFixo: vi.fn(),
+  capturarFrame: vi.fn(async () => null),
+  lerEstado: vi.fn(() => ({
+    backend: "poster" as const,
+    nivel: "T0" as const,
+    fpsEstimado: 60,
+    p95Ms: 4,
+  })),
+  dispose: vi.fn(),
+};
+
+vi.mock("@/components/retrospectiva/shader-canvas", () => ({
+  RetroShaderCanvas: ({
+    onInstancia,
+  }: {
+    onInstancia?: (i: InstanciaRetroShader | null) => void;
+  }) => {
+    onInstancia?.(shaderMock);
+    return null;
+  },
+}));
+
+function montarJsonDeCenas(modo: "agregado-jovem" | "agregado-mentor"): Json {
+  const sequencia = obterCenasAgregadasDemo(modo);
+  return {
+    sequencia,
+    conectores: [],
+    omissoesConectores: [],
+    cenasSuprimidas: [],
+    omissoesCopy: [],
+    copyPorCapitulo: [],
+    checklist: [],
+    slotsPendentes: [],
+  } as unknown as Json;
+}
+
+function itemFila(
+  parcial: Partial<ItemFilaRevisao> & {
+    id: string;
+    papel_leitura: "jovem" | "mentor";
+  },
+): ItemFilaRevisao {
+  const modo =
+    parcial.papel_leitura === "mentor" ? "agregado-mentor" : "agregado-jovem";
+  return {
+    versao: 1,
+    montagem_cenas: montarJsonDeCenas(modo),
+    estado: "rascunho",
+    motivo_rejeicao: null,
+    conectorOmitido: false,
+    gerado_em: "2026-12-15T16:00:00Z",
+    criado_em: "2026-12-15T16:00:00Z",
+    leitor_nome:
+      parcial.papel_leitura === "mentor" ? "Mentor Teste" : "Jovem Teste",
+    publicadaAnterior: null,
+    ...parcial,
+  };
+}
+
+let desmontar: (() => void) | undefined;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", "/retrospectivas");
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    };
+  }
+});
+
+afterEach(() => {
+  desmontar?.();
+  desmontar = undefined;
+});
+
+describe("progresso persistido da fila de revisão", () => {
+  it("consolida última versão por edição e mantém ordem determinística após decisão", () => {
+    const base: Omit<VersaoCoordenacaoBruta, "id" | "versao" | "estado" | "criado_em"> = {
+      leitor_profile_id: "prof-1",
+      papel_leitura: "mentor",
+      edicao_key: "ed-1",
+      fontes_hash: "h1",
+      fatos_snapshot: {} as Json,
+      montagem_cenas: { checklist: [{ id: "c1", ok: true }] } as unknown as Json,
+      motivo_rejeicao: null,
+      gerado_em: "2026-12-15T16:00:00Z",
+    };
+    const lista = consolidarUltimaVersaoPorEdicao([
+      { ...base, id: "g-1-v1", versao: 1, estado: "rejeitada", criado_em: "2026-12-15T16:00:00Z" },
+      { ...base, id: "g-1-v2", versao: 2, estado: "revisada", criado_em: "2026-12-15T16:10:00Z" },
+      {
+        ...base,
+        id: "g-2-v1",
+        leitor_profile_id: "prof-2",
+        papel_leitura: "jovem",
+        edicao_key: "ed-2",
+        versao: 1,
+        estado: "rascunho",
+        criado_em: "2026-12-15T16:05:00Z",
+        montagem_cenas: { checklist: [{ id: "c1", ok: false }] } as unknown as Json,
+      },
+    ]);
+
+    expect(lista.map((x) => x.id)).toEqual(["g-2-v1", "g-1-v2"]);
+    expect(lista[1].estado).toBe("revisada");
+  });
+
+  it("calcula resumo, próxima pendente pulando decididos e posição inicial", () => {
+    const itens = [
+      itemFila({ id: "a", papel_leitura: "mentor", estado: "revisada" }),
+      itemFila({ id: "b", papel_leitura: "jovem", estado: "rejeitada" }),
+      itemFila({ id: "c", papel_leitura: "jovem", estado: "rascunho", conectorOmitido: true }),
+      itemFila({ id: "d", papel_leitura: "mentor", estado: "publicada" }),
+    ];
+
+    expect(resumoProgressoFila(itens, 0)).toEqual({
+      total: 4,
+      posicao: 1,
+      pendentes: 1,
+      aprovadas: 1,
+      publicadas: 1,
+      rejeitadas: 1,
+      decididas: 3,
+      comConectorOmitido: 1,
+    });
+    expect(indiceProximaPendente(itens, 0)).toBe(2);
+    expect(indiceProximaPendente(itens, 2)).toBeNull();
+    expect(indiceInicialDaFila(itens, "b")).toBe(1);
+    expect(indiceInicialDaFila(itens, null)).toBe(2);
+  });
+});
+
+describe("modo de revisão imersivo na fila", () => {
+  it("abre o StoriesPlayerAgregado, navega cenas sem conflito e alterna itens sem sair do modo", async () => {
+    const itens = [
+      itemFila({ id: "item-mentor", papel_leitura: "mentor", leitor_nome: "QA Mentor" }),
+      itemFila({ id: "item-jovem", papel_leitura: "jovem", leitor_nome: "QA Jovem" }),
+    ];
+    const m = montar(<FilaRevisaoRetrospectivas itens={itens} />);
+    desmontar = m.desmontar;
+
+    const abrirBtn = Array.from(m.alvo.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Modo imersivo"),
+    );
+    expect(abrirBtn).toBeTruthy();
+    await act(async () => {
+      clicar(abrirBtn!);
+    });
+    await assentar();
+
+    const dialogo = m.alvo.querySelector("dialog[open]") as HTMLDialogElement | null;
+    expect(dialogo).toBeTruthy();
+    expect(dialogo?.textContent).toContain("1 de 2");
+    expect(dialogo?.textContent).toContain("QA Mentor");
+    expect(window.location.search).toContain("modo=imersivo");
+    expect(window.location.search).toContain("item=item-mentor");
+
+    const barraCenaInicial = () =>
+      dialogo?.querySelector('[role="progressbar"][aria-label="Progresso da retrospectiva"]');
+    expect(barraCenaInicial()?.getAttribute("aria-valuenow")).toBe("1");
+
+    // ArrowRight simples avança a CENA do player e NÃO troca item nem dispara ação
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await assentar();
+    expect(barraCenaInicial()?.getAttribute("aria-valuenow")).toBe("2");
+    expect(dialogo?.textContent).toContain("1 de 2");
+    expect(mocks.aprovar).not.toHaveBeenCalled();
+    expect(mocks.rejeitar).not.toHaveBeenCalled();
+
+    // Shift+ArrowRight (ou ']') troca para o PRÓXIMO item e reinicia o player limpo na cena 1
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }),
+      );
+    });
+    await assentar();
+    expect(dialogo?.textContent).toContain("2 de 2");
+    expect(dialogo?.textContent).toContain("QA Jovem");
+    expect(barraCenaInicial()?.getAttribute("aria-valuenow")).toBe("1");
+
+    // Voltar à fila cai exatamente no item selecionado (item-jovem)
+    const sairBtn = dialogo?.querySelector('button[aria-label="Voltar à fila"]');
+    expect(sairBtn).toBeTruthy();
+    await act(async () => {
+      clicar(sairBtn!);
+    });
+    await assentar();
+    expect(m.alvo.querySelector("dialog[open]")).toBeNull();
+    expect(m.alvo.textContent).toContain("2 de 2");
+    expect(m.alvo.textContent).toContain("QA Jovem");
+    expect(window.location.search).toBe("?item=item-jovem");
+  });
+
+  it("aprovar dentro do modo imersivo avança para a próxima pendente e rejeitar exige motivo", async () => {
+    const itens = [
+      itemFila({ id: "item-1", papel_leitura: "mentor", leitor_nome: "Mentor Um" }),
+      itemFila({ id: "item-2", papel_leitura: "jovem", leitor_nome: "Jovem Dois" }),
+    ];
+    const m = montar(<FilaRevisaoRetrospectivas itens={itens} modoInicial />);
+    desmontar = m.desmontar;
+    await assentar();
+
+    const dialogo = m.alvo.querySelector("dialog[open]") as HTMLDialogElement;
+    const aprovarBtn = Array.from(dialogo.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Aprovar"),
+    );
+    await act(async () => {
+      clicar(aprovarBtn!);
+    });
+    await assentar();
+
+    expect(mocks.aprovar).toHaveBeenCalledWith("item-1");
+    expect(mocks.refresh).toHaveBeenCalled();
+    expect(dialogo.textContent).toContain("2 de 2");
+    expect(dialogo.textContent).toContain("Jovem Dois");
+
+    // Rejeitar exige abrir motivo e preencher >= 3 chars
+    const rejeitarBtn = Array.from(dialogo.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Rejeitar"),
+    );
+    await act(async () => {
+      clicar(rejeitarBtn!);
+    });
+    await assentar();
+    expect(mocks.rejeitar).not.toHaveBeenCalled();
+
+    const textarea = dialogo.querySelector("#motivo-rejeicao-imersivo") as HTMLTextAreaElement;
+    const form = textarea.closest("form")!;
+    await act(async () => {
+      digitar(textarea, "Ajustar texto de abertura");
+    });
+    await act(async () => {
+      submeter(form);
+    });
+    await assentar();
+    expect(mocks.rejeitar).toHaveBeenCalledWith("item-2", "Ajustar texto de abertura");
+  });
+});

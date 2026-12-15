@@ -211,7 +211,9 @@ export type FilaRetrospectivaItem = {
   fontes_hash: string;
   fatos_snapshot: Json;
   montagem_cenas: Json;
-  estado: "rascunho" | "revisada";
+  estado: "rascunho" | "revisada" | "publicada" | "rejeitada";
+  motivo_rejeicao?: string | null;
+  conectorOmitido?: boolean;
   gerado_em: string;
   criado_em: string;
   leitor_nome: string | null;
