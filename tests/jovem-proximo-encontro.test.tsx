@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -18,7 +19,7 @@ import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { encontrosPrevistos } from "@/lib/proximo-encontro";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { perfilDeEncontros } from "@/lib/sugestoes-encontro";
-import { montar } from "./dom";
+import { assentar, clicar, clicarItem, montar } from "./dom";
 
 function encontro(dataHora: string): JovemEncontro {
   return {
@@ -84,7 +85,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     desmontar();
   });
 
-  it("quando linkEditavel=true (inclusive remarcado), exibe botão secundário com PencilSimple", () => {
+  it("sem botão full-width de link: menu no topo direito abre EditarLinkDialog e lista Ver na agenda", async () => {
     const foraDaJanela = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
     const { alvo, desmontar } = montar(
       <ProximoEncontro
@@ -99,15 +100,48 @@ describe("ProximoEncontro — link externo da chamada", () => {
         primeiroNome="Bia"
       />
     );
-    const btn = [...alvo.querySelectorAll("button")].find((b) =>
+
+    // Sem botão full-width solto nas ações do card
+    const botaoSolto = [...alvo.querySelectorAll("button")].find((b) =>
       b.textContent?.includes("Trocar link da chamada")
     );
-    expect(btn).toBeDefined();
-    expect(btn?.className).toContain("border-border");
-    expect(btn?.className).toContain("min-h-11");
-    expect(btn?.querySelector("svg")).not.toBeNull();
+    expect(botaoSolto).toBeUndefined();
+
+    // Gatilho de 3 pontinhos no cabeçalho do card (mesma linha do título #proximo-titulo)
+    const titulo = alvo.querySelector("#proximo-titulo");
+    const gatilho = titulo?.parentElement?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Opções do encontro"]'
+    );
+    expect(gatilho).toBeDefined();
+    expect(gatilho).not.toBeNull();
+    expect(gatilho?.className).toContain("size-11");
+
+    act(() => clicar(gatilho!));
+    await assentar();
+
+    const popup = document.querySelector('[data-slot="dropdown-menu-content"]');
+    expect(popup).not.toBeNull();
+    const itens = [...popup!.querySelectorAll('[role="menuitem"]')];
+    expect(itens.map((i) => i.textContent?.trim())).toEqual([
+      "Trocar link da chamada",
+      "Ver na agenda",
+    ]);
+
+    const itemAgenda = itens[1] as HTMLAnchorElement;
+    expect(itemAgenda.getAttribute("href")).toBe("/jovem/agenda#encontro-enc-1");
+
+    // Acionar o item de link abre o mesmo EditarLinkDialog com linkAtual preenchido
+    act(() => clicarItem(itens[0]));
+    await assentar();
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain("Editar link da chamada");
+    const input = dialog?.querySelector<HTMLInputElement>('input[name="link"]');
+    expect(input?.value).toBe("https://meet.google.com/abc-defg-hij");
     desmontar();
 
+    // Sem link + linkEditavel=true: "Ver na agenda" é o CTA visível e só "Adicionar link" entra no menu
     const semLink = montar(
       <ProximoEncontro
         proximo={{ ...encontro(foraDaJanela), link: null }}
@@ -120,12 +154,53 @@ describe("ProximoEncontro — link externo da chamada", () => {
         primeiroNome="Bia"
       />
     );
-    const btnAdd = [...semLink.alvo.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Adicionar link da chamada")
+    expect(
+      [...semLink.alvo.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Adicionar link da chamada")
+      )
+    ).toBeUndefined();
+    const gatilhoSemLink = semLink.alvo.querySelector<HTMLButtonElement>(
+      'button[aria-label="Opções do encontro"]'
     );
-    expect(btnAdd).toBeDefined();
-    expect(btnAdd?.querySelector("svg")).not.toBeNull();
+    expect(gatilhoSemLink).not.toBeNull();
+    act(() => clicar(gatilhoSemLink!));
+    await assentar();
+
+    const popupSemLink = document.querySelector(
+      '[data-slot="dropdown-menu-content"]'
+    );
+    const itensSemLink = [
+      ...popupSemLink!.querySelectorAll('[role="menuitem"]'),
+    ];
+    expect(itensSemLink.map((i) => i.textContent?.trim())).toEqual([
+      "Adicionar link da chamada",
+    ]);
+    act(() => clicarItem(itensSemLink[0]));
+    await assentar();
+    const dialogAdd = document.querySelector('[role="dialog"]');
+    expect(dialogAdd?.textContent).toContain("Editar link da chamada");
+    expect(
+      dialogAdd?.querySelector<HTMLInputElement>('input[name="link"]')?.value
+    ).toBe("");
     semLink.desmontar();
+
+    // Sem link + linkEditavel=false: sem ações secundárias, menu não renderiza
+    const semOpcoes = montar(
+      <ProximoEncontro
+        proximo={{ ...encontro(foraDaJanela), link: null }}
+        rotulo="6º encontro com Ricardo"
+        hoje="2026-12-06"
+        agendar={null}
+        linkEditavel={false}
+        emCurso
+        concluida={false}
+        primeiroNome="Bia"
+      />
+    );
+    expect(
+      semOpcoes.alvo.querySelector('button[aria-label="Opções do encontro"]')
+    ).toBeNull();
+    semOpcoes.desmontar();
   });
 
   it("jornada concluída não renderiza ícone Sparkle decorativo", () => {

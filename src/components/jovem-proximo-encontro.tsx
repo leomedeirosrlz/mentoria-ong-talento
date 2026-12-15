@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowSquareOut, PencilSimple, VideoCamera } from "@phosphor-icons/react/dist/ssr";
-import { EditarLinkDialog } from "@/components/editar-link-dialog";
+import { ArrowSquareOut, VideoCamera } from "@phosphor-icons/react/dist/ssr";
+import { ProximoEncontroMenu } from "@/components/jovem-proximo-encontro-menu";
 import { JovemAgendarDialog } from "@/components/jovem-agendar-dialog";
 import { JovemAgendarSugestao } from "@/components/jovem-agendar-sugestao";
 import type { SugestoesEncontro } from "@/lib/sugestoes-encontro-server";
@@ -88,6 +88,14 @@ export function ProximoEncontro({
       <Casca
         {...cabecalho}
         titulo={sessao ? "Sua próxima sessão" : "Seu próximo encontro"}
+        acaoTopo={
+          <ProximoEncontroMenu
+            encontroId={proximo.id}
+            linkAtual={proximo.link}
+            linkEditavel={linkEditavel}
+            agendaHref={link ? `/jovem/agenda#encontro-${proximo.id}` : null}
+          />
+        }
         plano={plano}
       >
         <p className="mt-1.5 text-xl font-semibold tracking-tight text-balance">
@@ -154,22 +162,6 @@ export function ProximoEncontro({
             >
               Ver na agenda
             </Link>
-          )}
-          {linkEditavel && (
-            <EditarLinkDialog
-              encontroId={proximo.id}
-              linkAtual={proximo.link}
-              trigger={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="bg-background/80 min-h-11 w-full sm:w-auto md:pointer-fine:min-h-9"
-                >
-                  <PencilSimple size={15} aria-hidden />
-                  {proximo.link ? "Trocar link da chamada" : "Adicionar link da chamada"}
-                </Button>
-              }
-            />
           )}
         </Acoes>
       </Casca>
@@ -278,11 +270,13 @@ export function ProximoEncontro({
 function Casca({
   titulo,
   style,
+  acaoTopo,
   plano,
   children,
 }: {
   titulo: string;
   style: CSSProperties;
+  acaoTopo?: React.ReactNode;
   /** o combinado (520 / Proposta C): faixa própria logo abaixo da caixa do
    *  próximo encontro, dentro da mesma seção mas fora do card amarelo */
   plano?: React.ReactNode;
@@ -298,12 +292,15 @@ function Casca({
         data-slot="proximo-encontro-card"
         className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6"
       >
-        <h2
-          id="proximo-titulo"
-          className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs"
-        >
-          {titulo}
-        </h2>
+        <div className="flex items-start justify-between gap-2">
+          <h2
+            id="proximo-titulo"
+            className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs"
+          >
+            {titulo}
+          </h2>
+          {acaoTopo}
+        </div>
         {children}
       </div>
       {plano}
