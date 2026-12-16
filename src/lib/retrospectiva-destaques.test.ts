@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DadosRetrospectiva } from "./retrospectiva";
-import { conversasDaDupla } from "./retrospectiva-conversas";
+import { conversasDaDupla, fraseDoApelido } from "./retrospectiva-conversas";
+import type { RetroMomento } from "./retrospectiva-momentos";
 import {
   destaquesDoCapitulo,
   horasDaEdicao,
@@ -177,5 +178,48 @@ describe("horas da edição: soma honesta, com escopo", () => {
       escopo: "programa",
     });
     expect(horasDaEdicao([cap("dpp", null)])).toBeNull();
+  });
+});
+
+describe("casos de borda da revisão", () => {
+  it("um encontro com dois assuntos não abre a tela de assuntos", () => {
+    const base = dados(1);
+    const encontros = [{ ...base.encontros[0], tema: "Currículo e estudos para o Enem" }];
+    const d = destaquesDoCapitulo({
+      dados: { ...base, encontros, conversas: conversasDaDupla(encontros) },
+      minutosEmDupla: 60,
+    });
+    expect(base.encontros).toHaveLength(1);
+    expect(tipos(d)).toEqual(["horas"]);
+  });
+
+  it("as horas de uma etapa só saem da fala quando entram na soma da edição", () => {
+    const etapa = (minutos: number | null) =>
+      [
+        { tipo: "numeros", realizados: 4, total: 4, duracao: null, sessao: false },
+        ...(minutos == null
+          ? []
+          : [{ tipo: "horas", minutos, encontros: 4, sessao: false }]),
+      ] as RetroMomento[];
+    const comHoras = etapa(300);
+    const semHoras = etapa(null);
+    // Rematch: a segunda dupla sem duração tira a mentoria da soma.
+    expect(fatosCobertosPorDestaques(comHoras, [comHoras, semHoras]).horas).toBe(false);
+    expect(fatosCobertosPorDestaques(comHoras, [comHoras, etapa(200)]).horas).toBe(true);
+    expect(fatosCobertosPorDestaques(comHoras).horas).toBe(true);
+  });
+
+  it("no mentor, a frase do apelido fala de quem ele acompanhou", () => {
+    const persona = conversasDaDupla([
+      { numero: 1, tema: "Projeto de vida" },
+      { numero: 2, tema: "Autoconhecimento" },
+    ]).persona!;
+    expect(persona.id).toBe("pessoal");
+    expect(fraseDoApelido(persona, "jovem")).toBe(persona.frase);
+    const doMentor = fraseDoApelido(persona, "mentor");
+    expect(doMentor).not.toMatch(/pra você|sua vida/);
+    expect(doMentor).toContain("quem você acompanhou");
+    // Apelido revisado mantém a frase como veio.
+    expect(fraseDoApelido({ id: "pessoal", frase: "Outra frase" }, "mentor")).toBe("Outra frase");
   });
 });

@@ -14,6 +14,7 @@ import type { RetroMomento } from "@/lib/retrospectiva-momentos";
 import { duracaoTexto } from "@/lib/retrospectiva-momentos";
 import { medidaDeTempo } from "@/lib/retrospectiva-stories";
 import { leituraDasCompetencias } from "@/lib/retrospectiva-competencias";
+import { fraseDoApelido } from "@/lib/retrospectiva-conversas";
 import { formatarPeriodoCartaz, tituloCartaz } from "./cartaz-agregado";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 
@@ -78,10 +79,12 @@ function MomentoLinear({
   item,
   numeroCapitulo,
   totalCapitulos,
+  papel,
 }: {
   item: CenaSpecMomento;
   numeroCapitulo: number;
   totalCapitulos: number;
+  papel: "jovem" | "mentor";
 }) {
   const momento = item.momento;
   switch (momento.tipo) {
@@ -371,7 +374,7 @@ function MomentoLinear({
         <div className="space-y-1.5">
           <p className="font-mono text-xs text-[#c7e08a]">O apelido de vocês</p>
           <p className="text-2xl font-medium tracking-tight text-[#FAF8F0]">{momento.nome}</p>
-          <p className="text-sm leading-relaxed text-white/80">{momento.frase}</p>
+          <p className="text-sm leading-relaxed text-white/80">{fraseDoApelido(momento, papel)}</p>
         </div>
       );
     case "final":
@@ -469,6 +472,8 @@ export function ModoLinearAgregado({
 }) {
   const router = useRouter();
   const parado = useMovimentoReduzido();
+  const papel =
+    cenas.find((c): c is Extract<CenaSpec, { tipo: "card" }> => c.tipo === "card")?.payload.papel ?? "jovem";
 
   const capitulos = new Map<number, number>();
   const quebras = new Set<string>();
@@ -539,6 +544,7 @@ export function ModoLinearAgregado({
                     item={cena}
                     numeroCapitulo={numeroCapitulo}
                     totalCapitulos={totalCapitulos}
+                    papel={papel}
                   />
                 );
               case "conector":

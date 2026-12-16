@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { TelaAgregada } from "@/lib/retrospectiva-agregada-telas";
+import { fraseDoApelido } from "@/lib/retrospectiva-conversas";
 import { ApelidoDaDupla } from "./cenas-conversas";
 import { ExplorarAssuntos, type EncontroExplorar } from "./explorar-assuntos";
 import styles from "./narrativa.module.css";
@@ -62,7 +63,7 @@ export function CenaPersonaAgregada({
   const fase = useBatida(FRASE, parado);
   return (
     <section aria-label={tela.tituloAcessivel} className={styles.centro}>
-      <ApelidoDaDupla persona={tela.persona} fraseVisivel={fase >= 1} parado={parado} />
+      <ApelidoDaDupla persona={{ ...tela.persona, frase: fraseDoApelido(tela.persona, tela.papel) }} fraseVisivel={fase >= 1} parado={parado} />
     </section>
   );
 }

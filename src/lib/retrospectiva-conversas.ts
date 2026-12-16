@@ -54,6 +54,20 @@ const CATEGORIAS = [
   },
 ] as const;
 
+const FRASE_PESSOAL = CATEGORIAS.find((c) => c.id === "pessoal")!.frase;
+
+/** A frase do apelido fala com a jovem ("pra você", "sua vida"). Na história
+ *  do mentor a vida em questão é a de quem ele acompanhou. Apelido revisado
+ *  ou de modelo mantém a frase como veio. */
+export function fraseDoApelido(
+  persona: { id: string; frase: string },
+  papel: "jovem" | "mentor",
+): string {
+  if (papel === "mentor" && persona.id === "pessoal" && persona.frase === FRASE_PESSOAL)
+    return "Vocês falaram bastante sobre o que é importante e sobre os planos de vida de quem você acompanhou.";
+  return persona.frase;
+}
+
 export type AssuntoRetro = { id: string; tema: string; encontros: number; numeros: number[] };
 export type PersonaRetro = { id: string; nome: string; frase: string };
 export type ConversasRetro = {

@@ -98,3 +98,40 @@ describe("A retrospectiva de uma pessoa", () => {
     });
   });
 });
+
+describe("revisão: primeiro dia e ordem dos assuntos", () => {
+  it("data e tema do primeiro dia vêm do mesmo encontro do capítulo", async () => {
+    const { primeiroDiaDoCapitulo } = await import("@/lib/retrospectiva-agregada-telas");
+    const encontros = [
+      { numero: 2, data: "2026-03-24", tema: "Currículo" },
+      { numero: 1, data: "2026-03-10T13:00:00-03:00", tema: " Planos e expectativas " },
+    ];
+    // A sessão especialista de 05/03 é o dia mais cedo da edição, mas não é deste capítulo.
+    expect(primeiroDiaDoCapitulo("2026-03-05", encontros, "2026-03-01")).toEqual({
+      primeiraData: "2026-03-10",
+      primeiroTema: "Planos e expectativas",
+      inicioTurma: "2026-03-01",
+    });
+    expect(primeiroDiaDoCapitulo(null, encontros, "2026-03-01")).toEqual({
+      primeiraData: null,
+      primeiroTema: null,
+      inicioTurma: null,
+    });
+    // Sem data no capítulo, a tela usa a da edição e não arrisca um tema.
+    expect(
+      primeiroDiaDoCapitulo("2026-03-05", [{ numero: 1, data: null, tema: "X" }], null),
+    ).toEqual({ primeiraData: "2026-03-05", primeiroTema: null, inicioTurma: null });
+  });
+
+  it("assuntos e apelido seguem as contagens mesmo quando só a segunda dupla tem assuntos", () => {
+    const telas = agruparCenasEmTelas(obterCenasAgregadasDemo("agregado-jovem"));
+    // Leva os assuntos e o apelido para o fim do segundo capítulo, depois dos combinados.
+    const moveis = telas.filter((t) => t.tipo === "assuntos" || t.tipo === "persona");
+    const resto = telas.filter((t) => !moveis.includes(t));
+    const card = resto.pop()!;
+    const embaralhadas = [...resto, ...moveis, card];
+    const ordem = historiasPessoais(embaralhadas).map((t) => t.tipo);
+    const horas = ordem.indexOf("horas");
+    expect(ordem.slice(horas, horas + 3)).toEqual(["horas", "assuntos", "persona"]);
+  });
+});

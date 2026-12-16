@@ -498,7 +498,10 @@ export function montarSequenciaDaEdicao(
     const slots = montarSlotsCapitulo(capitulo.jornadas, papel);
     const ancoras = selecao.conectores.filter(c => c.indiceCapitulo === i);
     const retomada = ancoras.some(c => c.bibliotecaId.endsWith(":retorno-continuidade:1"));
-    const cobertos = fatosCobertosPorDestaques(edicao.jornadas[i].momentos);
+    const cobertos = fatosCobertosPorDestaques(
+      edicao.jornadas[i].momentos,
+      edicao.jornadas.map((b) => b.momentos),
+    );
     const tema = !temaCoberto &&
       ancoras.some(c => c.juncao === "transicao_blocos" && c.variante === 1)
       ? slots.tema_principal : undefined;

@@ -21,6 +21,7 @@ import {
 } from "./retrospectiva-stories";
 import type { Trilha } from "./types";
 import { leituraDasCompetencias } from "./retrospectiva-competencias";
+import { diaCivil } from "./retrospectiva-roteiro";
 
 export type PapelAgregado = "jovem" | "mentor";
 
@@ -459,6 +460,31 @@ function tempoDaResposta(tela: TelaAgregada): number {
 /** Agrupador puro de `CenaSpec[]` em `TelaAgregada[]`.
  *  Preserva todas as chaves de origem sem perder fatos nem renderizar blocos vazios,
  *  reduzindo 20–38 `CenaSpec` multi-capítulo para ~8–14 telas narrativas fluidas. */
+/** Data e tema do primeiro dia vêm do mesmo encontro: o mais cedo do
+ *  capítulo. A data da edição só vale quando o capítulo não sabe a dele, e
+ *  aí a tela não arrisca um tema. Sem data, não há primeiro dia. */
+export function primeiroDiaDoCapitulo(
+  dataDaEdicao: string | null,
+  encontros: readonly { numero: number; data: string | null; tema: string | null }[],
+  inicioTurma: string | null,
+): { primeiraData: string | null; primeiroTema: string | null; inicioTurma: string | null } {
+  if (!dataDaEdicao)
+    return { primeiraData: null, primeiroTema: null, inicioTurma: null };
+  const datados = encontros
+    .flatMap((e) => {
+      const dia = diaCivil(e.data);
+      return dia ? [{ ...e, dia }] : [];
+    })
+    .sort((a, b) => a.dia.localeCompare(b.dia) || a.numero - b.numero);
+  const primeiro = datados[0];
+  const primeiraData = primeiro?.dia ?? dataDaEdicao;
+  return {
+    primeiraData,
+    primeiroTema: primeiro ? primeiro.tema?.trim() || null : null,
+    inicioTurma,
+  };
+}
+
 export function agruparCenasEmTelas(
   cenas: readonly CenaSpec[],
 ): TelaAgregada[] {
@@ -666,12 +692,11 @@ export function agruparCenasEmTelas(
         capa: capaCena.momento,
         conector: conectorAbertura,
         copies: copiesAbertura,
-        primeiroTema: trilhaCena?.momento.encontros[0]?.tema?.trim() || null,
-        primeiraData: ehVirada ? null : primeiraData,
-        inicioTurma:
-          ehVirada || !primeiraData
-            ? null
-            : (capaCena.momento.inicioTurma ?? null),
+        ...primeiroDiaDoCapitulo(
+          ehVirada ? null : primeiraData,
+          trilhaCena?.momento.encontros ?? [],
+          capaCena.momento.inicioTurma ?? null,
+        ),
         nomeLeitor,
       });
     }

@@ -207,6 +207,23 @@ function juntarContagens(telas: TelaAgregada[]): TelaAgregada[] {
     );
     resultado.splice(alvo >= 0 ? alvo + 1 : horas, 0, tela);
   }
+  // Assuntos e apelido vêm logo depois das contagens (FR-004), mesmo quando
+  // só a segunda dupla tem assuntos e a primeira já contou outras coisas.
+  let fim = Math.max(
+    resultado.findIndex((t) => t.tipo === "horas"),
+    resultado.findIndex((t) => t.etapa === "sessoes"),
+    ancoraDaMentoria(),
+  );
+  if (fim >= 0)
+    for (const tipo of ["assuntos", "persona"] as const) {
+      const de = resultado.findIndex((t) => t.tipo === tipo);
+      if (de < 0) continue;
+      if (de > fim + 1) {
+        const [tela] = resultado.splice(de, 1);
+        resultado.splice(fim + 1, 0, tela);
+      }
+      fim = resultado.findIndex((t) => t.tipo === tipo);
+    }
   return resultado;
 }
 

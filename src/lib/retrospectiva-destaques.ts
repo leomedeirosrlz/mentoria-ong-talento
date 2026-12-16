@@ -55,11 +55,14 @@ export function destaquesDoCapitulo(fonte: FonteDestaques): DestaquesDoCapitulo 
       .map((a) => ({ ...a, encontros: a.numeros.length }))
       .filter((a) => a.encontros > 0)
       .sort((a, b) => b.encontros - a.encontros);
+    const citados = [...new Set(lista.flatMap((a) => a.numeros))].sort((a, b) => a - b);
+    // Dois assuntos num encontro só ainda é um encontro: a tela precisa de
+    // pelo menos dois encontros para ter o que mostrar (SC-001).
     const sustenta =
-      lista.length >= 2 ||
-      (lista[0]?.encontros ?? 0) >= LIMIARES_DESTAQUES.encontrosPorAssunto;
+      citados.length >= LIMIARES_DESTAQUES.encontrosPorAssunto &&
+      (lista.length >= 2 ||
+        (lista[0]?.encontros ?? 0) >= LIMIARES_DESTAQUES.encontrosPorAssunto);
     if (sustenta) {
-      const citados = [...new Set(lista.flatMap((a) => a.numeros))].sort((a, b) => a - b);
       momentos.push({
         tipo: "assuntos",
         lista: lista.map(({ id, tema, encontros, numeros }) => ({
@@ -124,9 +127,18 @@ export function aplicarDestaquesNaEdicao(
 
 /** Os fatos que cada destaque já mostra numa tela própria: a fala da Liza
  *  sobre o mesmo fato sai do roteiro (cada fato alimenta uma tela só). */
-export function fatosCobertosPorDestaques(momentos: readonly RetroMomento[]) {
+export function fatosCobertosPorDestaques(
+  momentos: readonly RetroMomento[],
+  /** Momentos de todos os capítulos: as horas de uma etapa só saem da fala
+   *  quando entram na soma da edição, que é a tela que a pessoa vê. */
+  edicao?: readonly (readonly RetroMomento[])[],
+) {
+  const capitulo = capituloDeHoras(momentos);
+  const naSoma = edicao
+    ? trilhasComHorasCompletas(edicao.map(capituloDeHoras)).includes(capitulo.trilha)
+    : true;
   return {
-    horas: momentos.some((m) => m.tipo === "horas"),
+    horas: naSoma && momentos.some((m) => m.tipo === "horas"),
     tema: momentos.some((m) => m.tipo === "assuntos" || m.tipo === "persona"),
   };
 }
@@ -137,18 +149,39 @@ export type HorasDaEdicao = { minutos: number; encontros: number; escopo: Escopo
 /** Soma as horas da edição sem estimar: uma trilha só entra quando todos os
  *  capítulos dela com encontros têm a duração registrada. O escopo diz de
  *  que conversas é a soma; "programa" quando todas entraram. */
-export function horasDaEdicao(
-  capitulos: readonly {
-    trilha: "dpp" | "especialista";
-    realizados: number;
-    horas: { minutos: number; encontros: number } | null;
-  }[],
-): HorasDaEdicao | null {
+type CapituloHoras = {
+  trilha: "dpp" | "especialista";
+  realizados: number;
+  horas: { minutos: number; encontros: number } | null;
+};
+
+/** As trilhas em que todo capítulo com encontros tem a duração registrada. */
+export function trilhasComHorasCompletas(capitulos: readonly CapituloHoras[]) {
   const comEncontros = capitulos.filter((c) => c.realizados > 0);
-  const completas = (["dpp", "especialista"] as const).filter((trilha) => {
+  return (["dpp", "especialista"] as const).filter((trilha) => {
     const daTrilha = comEncontros.filter((c) => c.trilha === trilha);
     return daTrilha.length > 0 && daTrilha.every((c) => c.horas);
   });
+}
+
+/** O mesmo recorte que a tela agregada usa, lido dos momentos de um capítulo. */
+export function capituloDeHoras(momentos: readonly RetroMomento[]): CapituloHoras {
+  let trilha: CapituloHoras["trilha"] = "dpp";
+  let realizados: number | null = null;
+  let encontrosDaTrilha = 0;
+  let horas: CapituloHoras["horas"] = null;
+  for (const m of momentos) {
+    if (m.tipo === "capa" && m.trilha === "especialista") trilha = "especialista";
+    if (m.tipo === "numeros") realizados = m.realizados;
+    if (m.tipo === "trilha") encontrosDaTrilha = m.encontros.length;
+    if (m.tipo === "horas") horas = { minutos: m.minutos, encontros: m.encontros };
+  }
+  return { trilha, realizados: realizados ?? encontrosDaTrilha, horas };
+}
+
+export function horasDaEdicao(capitulos: readonly CapituloHoras[]): HorasDaEdicao | null {
+  const comEncontros = capitulos.filter((c) => c.realizados > 0);
+  const completas = trilhasComHorasCompletas(capitulos);
   if (!completas.length) return null;
   const somadas = comEncontros.filter((c) => completas.includes(c.trilha));
   const minutos = somadas.reduce((n, c) => n + (c.horas?.minutos ?? 0), 0);
