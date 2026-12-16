@@ -90,7 +90,7 @@ async function comResumoDasNotas(
   carregarNotas?: CarregadorNotasPessoa,
 ): Promise<readonly RetroDryRunPar[]> {
   if (process.env.RETROSPECTIVA_NOTAS_IA !== "1" || !carregarNotas) return pares;
-  const { gerarResumosDasNotas } = await import("./retrospectiva-notas-ia");
+  const { gerarResumosDasNotas } = await import("./retrospectiva-notas-ia-server");
   const saida: RetroDryRunPar[] = [];
   for (const par of pares) {
     if (par.papel !== "mentor" || !par.carga) {

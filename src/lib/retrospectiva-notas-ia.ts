@@ -14,10 +14,11 @@
 //     de publicar. Qualquer falha deixa a tela de registros como estava (só o
 //     que o mentor escreveu à mão fora das notas), sem texto interno.
 //
-// O provider carrega por import dinâmico: a leitura viva reusa só os tipos e
-// o aplicador e não deve puxar o cliente do modelo.
+// Este módulo é puro (tipos, higiene, prompt, validador e aplicador) porque
+// a fila de revisão, que é client component, chega nele pelo dry-run. A
+// chamada ao modelo e a leitura das notas ficam em
+// retrospectiva-notas-ia-server.ts, carregado só pelo lote.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MsgChat } from "./ia/provider";
 import type { RetroCarga } from "./retrospectiva-carga";
 import type { RetroMomento } from "./retrospectiva-momentos";
@@ -49,12 +50,6 @@ export type NotasDaDupla = {
   nomes: string[];
   encontros: NotaEncontroIa[];
 };
-
-export async function notasIaLigado(): Promise<boolean> {
-  if (process.env.RETROSPECTIVA_NOTAS_IA !== "1") return false;
-  const { providerConfigurado } = await import("./ia/provider");
-  return providerConfigurado();
-}
 
 // ---------- higiene do texto que vai ao modelo ----------
 
@@ -226,99 +221,6 @@ export function resumosValidos(
       trechos: [{ rotulo: titulo, texto: resumo }],
     })),
   };
-}
-
-// ---------- chamada ----------
-
-function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const prazo = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
-  });
-  return Promise.race([promessa, prazo]).finally(() => clearTimeout(timer));
-}
-
-async function resumirDupla(notas: NotasDaDupla): Promise<MomentoRegistros | null> {
-  const encontros = encontrosDoPrompt(notas);
-  if (encontros.length < MIN_RESUMOS) return null;
-  try {
-    const { chamarModelo } = await import("./ia/provider");
-    const resposta = await comPrazo(
-      chamarModelo(montarPromptNotas(encontros, notas.sessao), undefined, {
-        papeis: [],
-        tools: [],
-        esforco: "baixo",
-        maxTokens: 900,
-        timeoutMs: TIMEOUT_NOTAS_MS,
-      }),
-      TIMEOUT_NOTAS_MS + 500,
-    );
-    if (!resposta || !resposta.ok || resposta.truncado) return null;
-    return resumosValidos(
-      resposta.mensagem.content,
-      notas,
-      encontros.map((e) => e.numero),
-    );
-  } catch {
-    return null;
-  }
-}
-
-/** Resumos por dupla do mentor (chave duplaId). Null quando a flag está
- *  desligada, a carga não é de mentor ou nenhuma dupla rendeu resumo. */
-export async function gerarResumosDasNotas(
-  carga: RetroCarga,
-  notas: readonly NotasDaDupla[],
-): Promise<Record<string, MomentoRegistros> | null> {
-  if (carga.papel !== "mentor" || !(await notasIaLigado())) return null;
-  const capitulos = new Set(carga.edicao.jornadas.map((b) => b.duplaId));
-  const saida: Record<string, MomentoRegistros> = {};
-  for (const dupla of notas) {
-    if (!capitulos.has(dupla.duplaId)) continue;
-    const resumo = await resumirDupla(dupla);
-    if (resumo) saida[dupla.duplaId] = resumo;
-  }
-  return Object.keys(saida).length ? saida : null;
-}
-
-// ---------- carga das notas (lote) ----------
-
-/** Lê as notas das duplas em que o leitor é o mentor, sob a sessão efêmera
- *  dele (a RLS já devolve só o que ele escreveu ou pode ler). */
-export async function carregarNotasDoMentor(
-  cliente: SupabaseClient,
-): Promise<NotasDaDupla[]> {
-  const { getMeComCliente, getMinhasDuplas } = await import("./queries");
-  const [me, duplas] = await Promise.all([
-    getMeComCliente(cliente),
-    getMinhasDuplas(cliente),
-  ]);
-  if (!me) return [];
-  return duplas
-    .filter((dupla) => dupla.mentor?.id === me.id)
-    .map((dupla) => ({
-      duplaId: dupla.id,
-      sessao: dupla.trilha === "especialista",
-      nomes: [
-        dupla.mentorado?.nome,
-        dupla.mentorado?.nome_social,
-        dupla.mentor?.nome,
-        dupla.mentor?.nome_social,
-      ].filter((nome): nome is string => !!nome?.trim()),
-      encontros: dupla.encontros
-        .filter((e) => e.status === "realizado" && e.registro)
-        .sort((a, b) => a.numero - b.numero)
-        .map((e) => ({
-          numero: e.numero,
-          tema: e.registro?.tema ?? null,
-          reflexoes: e.registro?.reflexoes ?? null,
-          observacoes: e.registro?.observacoes ?? null,
-          proximoPassoDetalhe:
-            e.registro?.proximo_passo === "outro"
-              ? (e.registro?.proximo_passo_detalhe ?? null)
-              : null,
-        })),
-    }));
 }
 
 // ---------- aplicação na edição ----------

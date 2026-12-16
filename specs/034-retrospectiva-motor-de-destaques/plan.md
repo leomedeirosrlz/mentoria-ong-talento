@@ -36,7 +36,8 @@ src/lib/retrospectiva-agregada-telas.ts  # telas novas, perguntas, durações, c
 src/lib/retrospectiva-individual.ts      # soma, junção e escolha na história pessoal
 src/lib/retrospectiva-apelido-ia.ts      # apelido por modelo (lote, flag)
 src/lib/retrospectiva-edicao-agregada.ts # reaplicação viva do apelido e do resumo publicados
-src/lib/retrospectiva-notas-ia.ts        # resumo das notas internas do mentor (lote, flag)
+src/lib/retrospectiva-notas-ia.ts        # resumo das notas do mentor: prompt, validador e aplicador (puro)
+src/lib/retrospectiva-notas-ia-server.ts # flag, chamada ao modelo e leitura das notas (só o lote)
 src/components/retrospectiva/*           # cenas reaproveitadas, cartaz de horas, modo leitura
 ```
 

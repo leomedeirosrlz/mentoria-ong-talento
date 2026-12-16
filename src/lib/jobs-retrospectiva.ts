@@ -173,7 +173,7 @@ export async function carregarNotasPessoaReal(
     .eq("id", pessoa.pessoaId)
     .maybeSingle();
   if (error || !perfil?.user_id) return null;
-  const { carregarNotasDoMentor } = await import("./retrospectiva-notas-ia");
+  const { carregarNotasDoMentor } = await import("./retrospectiva-notas-ia-server");
   return comSessaoEfemera(perfil.user_id, (cliente) =>
     carregarNotasDoMentor(cliente),
   );
