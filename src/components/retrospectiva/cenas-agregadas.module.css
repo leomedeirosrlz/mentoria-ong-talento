@@ -281,8 +281,10 @@
 
 .estrelas {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: min(3vw, 1rem);
+  gap: 14px min(3vw, 1rem);
+  max-width: min(100%, 22rem);
   margin-top: 2dvh;
 }
 .estrelas button {

@@ -115,7 +115,9 @@ export function CenaSentimentosTemas({
             <h2 className={styles.valor}>
               <NumeroVivo valor={tela.totalAvaliacoes} parado={parado} />
             </h2>
-            <p className={styles.lembrete}>avaliações</p>
+            <p className={styles.lembrete}>
+              {tela.totalAvaliacoes === 1 ? "avaliação" : "avaliações"}
+            </p>
           </>
         ) : avancei && avancei.sim > 0 ? (
           <>
@@ -133,7 +135,9 @@ export function CenaSentimentosTemas({
               <LinhaRevelada atraso={0.52} parado={parado}>
                 {avancei.de === 1
                   ? "encontro avaliado terminou com você sentindo que avançou."
-                  : "encontros avaliados terminaram com você sentindo que avançou."}
+                  : avancei.sim === 1
+                    ? "encontros avaliados terminou com você sentindo que avançou."
+                    : "encontros avaliados terminaram com você sentindo que avançou."}
               </LinhaRevelada>
             </p>
           </>

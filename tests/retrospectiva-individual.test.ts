@@ -127,7 +127,7 @@ describe("revisão: primeiro dia e ordem dos assuntos", () => {
     const telas = agruparCenasEmTelas(obterCenasAgregadasDemo("agregado-jovem"));
     // Leva os assuntos e o apelido para o fim do segundo capítulo, depois dos combinados.
     const moveis = telas.filter((t) => t.tipo === "assuntos" || t.tipo === "persona");
-    const resto = telas.filter((t) => !moveis.includes(t));
+    const resto = telas.filter((t) => t.tipo !== "assuntos" && t.tipo !== "persona");
     const card = resto.pop()!;
     const embaralhadas = [...resto, ...moveis, card];
     const ordem = historiasPessoais(embaralhadas).map((t) => t.tipo);

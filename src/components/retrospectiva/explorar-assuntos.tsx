@@ -28,7 +28,9 @@ export function encontroParaExplorar(e: EncontroStory): EncontroExplorar {
 }
 
 // Cada assunto ganha uma cor da casa, na ordem da lista (o que mais apareceu primeiro).
-const CORES = ["#FFD531", "#6DC6C6", "#F3AD42", "#A0C644", "#4CA9C2", "#91C868"] as const;
+// Vizinhos alternam quente e frio, para dois assuntos seguidos não se
+// confundirem pela cor.
+const CORES = ["#FFD531", "#4CA9C2", "#A0C644", "#F3AD42", "#6DC6C6", "#91C868"] as const;
 export function corDoAssunto(indice: number) {
   return CORES[Math.max(0, indice) % CORES.length];
 }

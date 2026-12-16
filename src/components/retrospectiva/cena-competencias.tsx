@@ -22,6 +22,8 @@ import styles from "./cena-competencias.module.css";
 
 const C = 160;
 const ANEL_FORA = { de: 114, ate: 142 };
+// O que cresceu sai mais longe do centro: a diferença não fica só na cor.
+const ANEL_CRESCEU = { de: 114, ate: 152 };
 const ANEL_DENTRO = { de: 80, ate: 106 };
 const TOQUE = { de: 66, ate: 156 };
 const FOLGA = 0.035;
@@ -197,14 +199,14 @@ function RodaDasCompetencias({
                   strokeWidth={1}
                 />
                 <motion.path
-                  d={fatia(i, itens.length, ANEL_FORA)}
+                  d={fatia(i, itens.length, m === "cresceu" ? ANEL_CRESCEU : ANEL_FORA)}
                   initial={parado ? false : { opacity: 0, scale: 0.9 }}
                   animate={{
                     opacity: mostrandoComeco ? 0.38 : 1,
                     scale: ligado && !parado ? 1.04 : 1,
                     fill: COR_AGORA[m],
                   }}
-                  style={{ transformOrigin: `${C}px ${C}px` }}
+                  style={{ transformBox: "view-box", transformOrigin: `${C}px ${C}px` }}
                   transition={{ duration: parado ? 0 : 0.45, delay: ligado ? 0 : atraso + 0.3, ease: CURVA }}
                   stroke={item.fim ? (ligado ? "#FAF8F0" : "none") : "rgba(250, 248, 240, 0.34)"}
                   strokeDasharray={item.fim ? undefined : "3 3"}

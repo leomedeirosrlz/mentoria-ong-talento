@@ -53,6 +53,22 @@ describe("CenaSentimentosTemas, ramo avancei", () => {
     desmontar();
   });
 
+  it("concorda no singular quando só um de vários avançou", () => {
+    const { container, desmontar } = render({ sim: 1, de: 5 });
+    expect(container.querySelector(".sr-only")?.textContent).toBe("1 de 5");
+    expect(container.textContent).toContain("encontros avaliados terminou");
+    expect(container.textContent).not.toContain("terminaram");
+    desmontar();
+  });
+
+  it("diz avaliação no singular quando o total é um", () => {
+    const tela = { ...telaComAvancei({ sim: 1, de: 1 }), totalAvaliacoes: 1 };
+    const { alvo, desmontar } = montar(<CenaSentimentosTemas tela={tela} parado />);
+    expect(alvo.textContent).toContain("avaliação");
+    expect(alvo.textContent).not.toContain("avaliações");
+    desmontar();
+  });
+
   it("com muitas avaliações vira barra segmentada densa", () => {
     const { container, marcas, cheias, desmontar } = render({ sim: 30, de: 42 });
     expect(marcas).toHaveLength(42);

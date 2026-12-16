@@ -29,7 +29,7 @@
   --angulo: -3deg;
   --x: -2%;
   position: relative;
-  min-height: min(11.4dvh, 6.3rem);
+  min-height: max(44px, min(11.4dvh, 6.3rem));
   display: grid;
   align-items: stretch;
   grid-template-columns: 24% 1fr;

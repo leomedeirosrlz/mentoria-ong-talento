@@ -303,4 +303,59 @@ describe("CenaRodaVida e mancheteDaRoda", () => {
       expect(areaAtiva(alvo)?.textContent).toBe("Carreira");
     });
   });
+  describe("roda com muitas áreas", () => {
+    const ROTULOS = [
+      "Carreira", "Finanças", "Saúde física", "Saúde mental", "Família",
+      "Relacionamento amoroso", "Amizades", "Estudos", "Lazer", "Espiritualidade",
+      "Contribuição social", "Moradia", "Autoconhecimento", "Criatividade",
+      "Equilíbrio entre trabalho e vida pessoal", "Propósito",
+    ];
+    const areas: AreaRodaStory[] = ROTULOS.map((rotulo, i) => ({
+      id: `a${i}`,
+      rotulo,
+      inicial: 3 + (i % 4),
+      formal: i === 4 ? 9 : 4 + (i % 4),
+    }));
+
+    it("troca os rótulos em volta por fatias tocáveis acima de 8 áreas", () => {
+      const alvo = montarCena(
+        <CenaRodaVida
+          roda={{ dataInicial: "Início", dataFormal: "Atual", areas }}
+          parado
+        />,
+      );
+
+      expect(alvo.querySelectorAll("[data-rebobinando] button")).toHaveLength(0);
+      const fatias = alvo.querySelectorAll('svg [role="button"]');
+      expect(fatias).toHaveLength(16);
+      expect(alvo.querySelector('svg[role="group"]')).not.toBeNull();
+
+      const familia = Array.from(fatias).find(
+        (f) => f.getAttribute("aria-label") === "Família. De 3 para 9.",
+      )!;
+      expect(familia.getAttribute("aria-pressed")).toBe("true");
+      expect(familia.getAttribute("tabindex")).toBe("0");
+
+      const longa = Array.from(fatias).find((f) =>
+        f.getAttribute("aria-label")?.startsWith("Equilíbrio entre trabalho"),
+      )!;
+      act(() => clicar(longa));
+      expect(longa.getAttribute("aria-pressed")).toBe("true");
+      expect(familia.getAttribute("aria-pressed")).toBe("false");
+      expect(alvo.querySelector('[aria-live="polite"]')?.textContent).toBe(
+        "Equilíbrio entre trabalho e vida pessoal. De 5 para 6.",
+      );
+    });
+
+    it("mantém os rótulos em volta com até 8 áreas", () => {
+      const alvo = montarCena(
+        <CenaRodaVida
+          roda={{ dataInicial: "Início", dataFormal: "Atual", areas: areas.slice(0, 8) }}
+          parado
+        />,
+      );
+      expect(alvo.querySelectorAll("[data-rebobinando] button")).toHaveLength(8);
+      expect(alvo.querySelectorAll('svg [role="button"]')).toHaveLength(0);
+    });
+  });
 });

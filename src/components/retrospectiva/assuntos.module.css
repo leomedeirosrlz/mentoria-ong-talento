@@ -21,7 +21,7 @@
   transition: opacity .32s;
 }
 .explorar[data-tema-aberto="true"]::before { opacity: 1; }
-.painel { width: 100%; min-width: 0; min-height: 0; max-height: 100cqh; display: flex; flex-direction: column; }
+.painel { width: 100%; min-width: 0; min-height: 0; max-height: 100cqh; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #98ae80 transparent; }
 .chamada, .titulo {
   font-weight: 500;
   letter-spacing: -.052em;
@@ -86,10 +86,10 @@
 .mapa[data-realce] .pastilha[data-acesa] { transform: translateY(-2px); box-shadow: 0 0 12px color-mix(in srgb, var(--cor) 45%, transparent); }
 .pastilha[data-sem-assunto] { background: transparent; border: 1px dashed #d0e6be66; opacity: 1; }
 @keyframes pousar { from { opacity: 0; transform: translateY(-8px) scale(.6); } }
-.periodo { font-size: clamp(.66rem,2.3vw,.8rem); color: #cddcc0; letter-spacing: .01em; }
+.periodo { font-size: clamp(.75rem,2.3vw,.8rem); color: #cddcc0; letter-spacing: .01em; }
 .nome { display: inline-block; width: fit-content; }
 .linha .nome { font-size: clamp(1.04rem,min(4.7vw,4dvh),1.87rem); letter-spacing: -.035em; line-height: 1.13; }
-.linha small { font-size: clamp(.71rem,2.5vw,.88rem); color: #e1ead8; font-weight: 400; white-space: nowrap; }
+.linha small { font-size: clamp(.75rem,2.5vw,.88rem); color: #e1ead8; font-weight: 400; white-space: nowrap; }
 .linha svg, .voltar svg { color: var(--retro-tinta); }
 .painel .voltar { min-height: 44px; align-self: flex-start; padding: 0 .2rem; gap: .5rem; color: #e0efca; font-size: .85rem; }
 .titulo { margin: clamp(7px,1.9dvh,20px) 0 0; color: var(--cor, var(--retro-tinta)); font-size: clamp(2.5rem,min(11vw,9dvh),5rem); }

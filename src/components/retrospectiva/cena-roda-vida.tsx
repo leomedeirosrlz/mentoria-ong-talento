@@ -55,6 +55,23 @@ const VB_H = 312;
 const CX = 188;
 const CY = 156;
 const RAIO_MAX = 84;
+// Acima disso os rótulos em volta do círculo se sobrepõem num celular, então a
+// fatia inteira vira o alvo do toque e o nome aparece só no cartão de leitura.
+export const MAX_ROTULOS_EM_VOLTA = 8;
+const RAIO_TOQUE = RAIO_MAX + 28;
+
+function fatiaDeToque(indice: number, total: number): string {
+  const passo = (Math.PI * 2) / total;
+  const a0 = -Math.PI / 2 + (indice - 0.5) * passo;
+  const a1 = a0 + passo;
+  const f = (n: number) => n.toFixed(2);
+  const x0 = CX + Math.cos(a0) * RAIO_TOQUE;
+  const y0 = CY + Math.sin(a0) * RAIO_TOQUE;
+  const x1 = CX + Math.cos(a1) * RAIO_TOQUE;
+  const y1 = CY + Math.sin(a1) * RAIO_TOQUE;
+  const grande = passo > Math.PI ? 1 : 0;
+  return `M ${CX} ${CY} L ${f(x0)} ${f(y0)} A ${RAIO_TOQUE} ${RAIO_TOQUE} 0 ${grande} 1 ${f(x1)} ${f(y1)} Z`;
+}
 
 function pontoPolar(indice: number, total: number, nota: number) {
   const ang = -Math.PI / 2 + (indice / total) * Math.PI * 2;
@@ -91,6 +108,7 @@ export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProp
   const [fixadoInicial, setFixadoInicial] = useState(false);
   const [escolha, escolher] = useState<string | null>(null);
   const quantidade = roda?.areas.length ?? 0;
+  const densa = quantidade > MAX_ROTULOS_EM_VOLTA;
   const pausas = useMemo(
     () => Array<number>(quantidade > 1 ? quantidade : 0).fill(INTERVALO_AREA_RODA),
     [quantidade],
@@ -241,7 +259,8 @@ export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProp
           if (
             !e.isPrimary ||
             e.button !== 0 ||
-            (e.target instanceof Element && e.target.closest("button"))
+            (e.target instanceof Element &&
+              e.target.closest('button, [role="button"]'))
           )
             return;
           ponteiro.current = e.pointerId;
@@ -270,7 +289,7 @@ export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProp
         <svg
           viewBox="0 0 376 312"
           className="block h-full w-full overflow-visible"
-          role="img"
+          role={densa ? "group" : "img"}
           aria-label={`Roda da Vida comparando ${roda.dataInicial} e ${roda.dataFormal}, com destaque em ${exibindoInicial ? roda.dataInicial : roda.dataFormal}`}
         >
           {/* Anéis guia sólidos para não competir com o contorno tracejado */}
@@ -418,10 +437,34 @@ export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProp
             strokeOpacity={0.85}
             strokeWidth={1.4}
           />
+
+          {densa &&
+            roda.areas.map((a, i) => (
+              <path
+                key={`toque-${a.id}`}
+                d={fatiaDeToque(i, quantidade)}
+                fill="transparent"
+                role="button"
+                tabIndex={0}
+                aria-pressed={a.id === areaAtiva.id}
+                aria-label={`${a.rotulo}. De ${a.inicial} para ${a.formal}.`}
+                data-no-story-tap="true"
+                className={styles.alvo}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  escolher(a.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  escolher(a.id);
+                }}
+              />
+            ))}
         </svg>
 
         {/* Rótulos tocáveis ao redor do círculo, ancorados fora da linha externa */}
-        {roda.areas.map((a, i) => {
+        {!densa && roda.areas.map((a, i) => {
           const ang = -Math.PI / 2 + (i / quantidade) * Math.PI * 2;
           const cos = Math.cos(ang);
           const sin = Math.sin(ang);
@@ -474,7 +517,7 @@ export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProp
                 maxWidth: maxWidthPct,
               }}
               className={cn(
-                "absolute min-h-11 min-w-11 px-1 inline-flex rounded-md font-sans text-[clamp(0.8125rem,3.4vw,0.9375rem)] leading-[1.15] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD531]",
+                "absolute min-h-11 min-w-11 px-1 inline-flex rounded-md break-words hyphens-auto font-sans text-[clamp(0.8125rem,3.4vw,0.9375rem)] leading-[1.15] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFD531]",
                 ancoragem,
                 ativa
                   ? cn(
@@ -550,7 +593,10 @@ export function CenaRodaVida({ dados, roda: rodaProp, parado }: CenaRodaVidaProp
           </AnimatePresence>
         </div>
         <p className="max-w-[34ch] text-[clamp(0.8125rem,3.4vw,0.9375rem)] leading-snug text-[#FAF8F0]/88 text-balance">
-          Toque numa área pra comparar as notas. Segure a roda pra ver só o início.
+          {densa
+            ? "Toque numa fatia da roda pra comparar as notas."
+            : "Toque numa área pra comparar as notas."}{" "}
+          Segure a roda pra ver a primeira avaliação.
         </p>
       </div>
     </section>
