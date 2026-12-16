@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   me: vi.fn(),
   executarDisparoFila: vi.fn(),
   rpc: vi.fn(),
+  avisar: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -12,6 +13,9 @@ vi.mock("@/lib/demo/mode", () => ({ demoAtivo: vi.fn(async () => false) }));
 vi.mock("@/lib/retrospectiva-geracoes", () => ({
   omitirConectorNaMontagem: vi.fn(() => null),
   registrarGeracaoBatch: vi.fn(() => async () => ({ id: "ger-1" })),
+}));
+vi.mock("@/lib/retrospectiva-aviso-email", () => ({
+  avisarRetrospectivaPublicada: mocks.avisar,
 }));
 vi.mock("@/lib/jobs-retrospectiva", () => ({
   DEPS_REAIS_LOTE: {
@@ -35,6 +39,8 @@ vi.mock("@/lib/retrospectiva-lote-fila", () => ({
 
 import {
   aprovarRetrospectiva,
+  publicarRetrospectiva,
+  rejeitarRetrospectiva,
   rodarChunkLoteRetrospectiva,
 } from "@/lib/actions-retrospectiva-fila";
 
@@ -47,6 +53,7 @@ function sessaoComo(eu: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.rpc.mockResolvedValue({ error: null });
+  mocks.avisar.mockResolvedValue({ status: "enviado" });
   mocks.executarDisparoFila.mockResolvedValue({
     ok: true,
     resultado: {
@@ -138,5 +145,51 @@ describe("guarda da fila nas server actions", () => {
       error: "Cursor do lote inválido ou expirado — recomece o lote.",
     });
     expect(mocks.executarDisparoFila).not.toHaveBeenCalled();
+  });
+});
+
+describe("e-mail de retrospectiva pronta na publicação", () => {
+  it("publicar aceito pelo banco avisa a pessoa, depois da RPC", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    await expect(publicarRetrospectiva(ID)).resolves.toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenCalledWith("retrospectiva_geracao_transicao", {
+      p_id: ID,
+      p_acao: "publicar",
+    });
+    expect(mocks.avisar).toHaveBeenCalledTimes(1);
+    expect(mocks.avisar).toHaveBeenCalledWith(expect.objectContaining({ rpc: mocks.rpc }), ID);
+    expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.avisar.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("publicação recusada pelo banco não manda e-mail", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    mocks.rpc.mockResolvedValue({
+      error: { code: "P0001", message: "Só se publica uma edição revisada." },
+    });
+    await expect(publicarRetrospectiva(ID)).resolves.toEqual({
+      error: "Só se publica uma edição revisada.",
+    });
+    expect(mocks.avisar).not.toHaveBeenCalled();
+  });
+
+  it("falha do e-mail não desfaz a publicação", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    mocks.avisar.mockResolvedValue({ status: "falhou", motivo: "E-mail não configurado no servidor." });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(publicarRetrospectiva(ID)).resolves.toEqual({ ok: true });
+    erro.mockRestore();
+  });
+
+  it("aprovar e rejeitar nunca mandam e-mail; demo e outro papel nem chegam à RPC", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    await aprovarRetrospectiva(ID);
+    await rejeitarRetrospectiva(ID, "motivo válido");
+    expect(mocks.avisar).not.toHaveBeenCalled();
+
+    sessaoComo({ id: "mentor-1", role: "mentor_dpp", ativo: true });
+    await publicarRetrospectiva(ID);
+    expect(mocks.avisar).not.toHaveBeenCalled();
   });
 });

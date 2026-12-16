@@ -17,6 +17,7 @@ import {
   type MontagemPersistida,
 } from "./retrospectiva-geracoes";
 import { DEPS_REAIS_LOTE } from "./jobs-retrospectiva";
+import { avisarRetrospectivaPublicada } from "./retrospectiva-aviso-email";
 import {
   codificarCursor,
   ERRO_CURSOR_INVALIDO,
@@ -65,6 +66,14 @@ async function transicionar(
     ...(motivo != null ? { p_motivo: motivo } : {}),
   });
   if (error) return { error: erroRpc(error) } as const;
+  if (acao === "publicar") {
+    // depois da RPC, nunca antes: só a publicação que o banco aceitou
+    // vira convite. A falha do e-mail não desfaz a publicação.
+    const aviso = await avisarRetrospectivaPublicada(ctx.supabase, id);
+    if (aviso.status === "falhou") {
+      console.error("publicarRetrospectiva: e-mail não saiu:", aviso.motivo);
+    }
+  }
   revalidarFila();
   return { ok: true } as const;
 }
@@ -75,7 +84,8 @@ export async function aprovarRetrospectiva(id: string) {
 }
 
 /** Publicar: revisada → publicada. Só depois da aprovação — o leitor passa
- *  a ver esta versão na superfície dele. Tecla P na fila. */
+ *  a ver esta versão na superfície dele e, na primeira publicada da
+ *  edição, recebe o e-mail de retrospectiva pronta. Tecla P na fila. */
 export async function publicarRetrospectiva(id: string) {
   return transicionar(id, "publicar");
 }
