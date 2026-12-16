@@ -21,6 +21,7 @@ Quem mexe no repo sem contexto precisa de duas coisas: saber **qual regra não p
 | Cron: 503 sem env, 401 bearer errado, idempotência por ledger | `tests/saude-snapshots.test.ts`, `tests/digest-semanal.test.ts`, `tests/whatsapp-lembretes.test.ts` |
 | Digest configurável: row ausente/inválida = comportamento legado; `desligado` não monta nem loga; quinzenal deduplica por janela de 14d; destinatários = união dedup papéis+pessoas+e-mails; `digest_config` RLS coord-only | `tests/digest-semanal.test.ts` + `tests/e2e/app/relatorios.spec.ts` (papel negado via REST) |
 | Handoff do login (nonce, cooldown, tombstone) | `tests/login-pedido.test.ts`, `tests/login-erros.test.ts` |
+| Proxy same-origin do Supabase e nome do cookie de sessão seguem a mesma régua (flag ou URL loopback) | `tests/supabase-config.test.ts` |
 | Escrita valida em camada única | `tests/escritas.test.ts` |
 | Action com `after()` não revalida, não pede refresh e não escreve cookies; o CSV responde antes do matching | `tests/actions-sem-after.test.ts`, `tests/importacao-after.test.ts` |
 | E-mail travado não desfaz chamado/registro nem impede o snapshot; matching incompleto mantém o hash pendente | `tests/chamados-perf.test.ts`, `tests/registro-timeout.test.ts`, `tests/matching-prazo.test.ts` |
