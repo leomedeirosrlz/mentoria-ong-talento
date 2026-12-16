@@ -51,7 +51,7 @@ import type {
   RetroAtividadeFonte,
   RetroAvaliacaoFonte,
 } from "./retrospectiva-engine-fatos";
-import { tempoRegistrado } from "./retrospectiva-stories";
+import { conversasRegistradas, tempoRegistrado } from "./retrospectiva-stories";
 import { turmaLonga } from "./turma";
 import type {
   CicloEvento,
@@ -91,6 +91,9 @@ export type RetroJornadaCarga = {
    *  null se alguma sessão ficou sem duração). Alimenta tempo:total e o
    *  slot horas_de_encontro. */
   minutosEmDupla?: number | null;
+  /** Conversas realizadas com a sessão combinada contada uma vez: a soma de
+   *  minutos é delas, não dos encontros do cronograma. */
+  conversasEmDupla?: number | null;
   /** Contagem crua de atividade da jovem na janela do capítulo (mesmas
    *  leituras da edição legada). Sem caminho legado pro mentor — ausente
    *  na carga dele por construção, não por falha. */
@@ -234,6 +237,7 @@ function comFontesDeCapitulo(
       return {
         ...jornada,
         minutosEmDupla: fonte.minutosEmDupla ?? null,
+        conversasEmDupla: fonte.conversasEmDupla ?? null,
         atividade: fonte.atividade ?? null,
         avaliacoes: fonte.avaliacoes ?? [],
         visao: fonte.visao ?? null,
@@ -373,6 +377,7 @@ async function capituloDppJovem(input: {
       visao: pdm?.visao ?? null,
     }),
     minutosEmDupla: tempoRegistrado(encontrosDaDupla),
+    conversasEmDupla: conversasRegistradas(encontrosDaDupla),
     atividade,
     avaliacoes: avaliacoesDaDupla.flatMap((avaliacao) =>
       avaliacao.encontro?.numero != null
@@ -529,6 +534,7 @@ export async function carregarRetroJovem(
           visao: null,
         }),
         minutosEmDupla: tempoRegistrado(encontrosEsp),
+        conversasEmDupla: conversasRegistradas(encontrosEsp),
         atividade: atividadeEsp,
         avaliacoes: avaliacoesEsp.flatMap((avaliacao) =>
           avaliacao.encontro?.numero != null
@@ -630,6 +636,7 @@ async function capituloMentor(input: {
       avaliacoes: [],
     }),
     minutosEmDupla: tempoRegistrado(dupla.encontros),
+    conversasEmDupla: conversasRegistradas(dupla.encontros),
     turma: dupla.turma ? turmaLonga(dupla.turma) : null,
   };
 }

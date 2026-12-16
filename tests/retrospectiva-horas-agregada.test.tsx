@@ -51,6 +51,15 @@ describe("CenaHorasAgregada", () => {
     expect(t).not.toContain("E quanto tempo deu?");
   });
 
+  it("com sessão combinada, diz de quantas conversas vem a soma", () => {
+    const t = texto(tela({ escopo: "mentoria", minutos: 435, conversas: 10 }));
+    expect(t).toContain("Foram 10 conversas: algumas valeram por dois encontros.");
+  });
+
+  it("sem sessão combinada, não fala de conversas", () => {
+    expect(texto(tela({ escopo: "mentoria", conversas: 14 }))).not.toContain("Foram");
+  });
+
   it("mentor no escopo especialista diz que deu as sessões", () => {
     const t = texto(
       tela({ papel: "mentor", escopo: "especialista", minutos: 1380 }),

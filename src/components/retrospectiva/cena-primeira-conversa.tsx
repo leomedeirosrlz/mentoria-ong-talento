@@ -40,9 +40,10 @@ function Folhinha({
 }) {
   const dias = useMemo(() => {
     if (!fim) return [];
-    if (!inicio || inicio >= fim || parado) return [fim];
+    if (!inicio || inicio.getTime() === fim.getTime() || parado) return [fim];
+    // A primeira conversa pode vir antes da turma: a folhinha volta os dias.
     const total = Math.round((fim.getTime() - inicio.getTime()) / DIA);
-    const passos = Math.min(8, total);
+    const passos = Math.min(8, Math.abs(total));
     return Array.from({ length: passos + 1 }, (_, i) =>
       new Date(inicio.getTime() + Math.round((i * total) / passos) * DIA));
   }, [inicio, fim, parado]);
@@ -90,7 +91,7 @@ function Folhinha({
       <span className={styles.mes} aria-hidden>de {meses[0] === meses.at(-1) ? meses[0] : <motion.span>{mesVisivel}</motion.span>}</span>
       {/* Sem movimento a folhinha não rola do começo da turma até o dia: a
           data da turma vira uma linha parada, para a história não perdê-la. */}
-      {parado && inicio && fim && inicio < fim && (
+      {parado && inicio && fim && inicio.getTime() !== fim.getTime() && (
         <p className="mt-3 text-[clamp(1.05rem,3.8vw,1.25rem)] font-medium">
           A turma começou em {rotulo(inicio)}.
         </p>
@@ -121,8 +122,13 @@ export function CenaPrimeiroDia({
   const inicio = useMemo(() => diaCivil(inicioTurma), [inicioTurma]);
   const fim = useMemo(() => diaCivil(primeiro.dataIso), [primeiro.dataIso]);
   // No mesmo dia da turma a folhinha não rola, mas a história é a mesma:
-  // a turma começou, e a primeira conversa foi nesse dia.
-  const calendario = Boolean(inicio && fim && inicio <= fim);
+  // a turma começou, e a primeira conversa foi nesse dia. Quando a dupla
+  // conversou antes da turma abrir, a folhinha volta até o dia.
+  // Mais de um mês antes da turma, a dupla veio de outra edição: a data da
+  // turma não conta a história dela.
+  const calendario = Boolean(
+    inicio && fim && inicio.getTime() - fim.getTime() <= 30 * DIA,
+  );
   const batida = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
   const saiu = !calendario || batida > 0;
   const chegou = !calendario || batida > 1;
@@ -161,7 +167,7 @@ export function CenaPrimeiroDia({
           </LegendaMovel>
         </p>
         <Folhinha
-          inicio={inicio} fim={fim} chegou={chegou} parado={parado}
+          inicio={calendario ? inicio : null} fim={fim} chegou={chegou} parado={parado}
           ausente={primeiro.ausente ?? ""}
         />
         <div className={`mt-[clamp(1.6rem,5dvh,3.2rem)] max-w-sm sm:max-w-md ${rodape ? "min-h-[3.3rem]" : "min-h-[4.7rem]"}`}>

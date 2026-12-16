@@ -38,6 +38,8 @@ export interface DadosStories {
   encontrosTotal: number;
   encontrosRealizados: number;
   minutosEmDupla: number | null;
+  /** Conversas por trás dos minutos (sessão combinada conta uma vez). */
+  conversasEmDupla?: number | null;
   atividade: AtividadeRetro;
   /** Lista dos encontros realizados com data e tema reais do registro */
   encontros: EncontroStory[];
@@ -106,6 +108,16 @@ export function tempoRegistrado(encontros: readonly Sessao[]) {
     : null;
 }
 
+/** Quantas conversas de verdade houve: sessão combinada (dois encontros do
+ *  cronograma numa conversa só) conta uma vez, como em tempoRegistrado. */
+export function conversasRegistradas(encontros: readonly Sessao[]) {
+  const sessoes = new Set<string>();
+  for (const e of encontros) {
+    if (e.status === "realizado") sessoes.add(e.sessao_id ?? e.id);
+  }
+  return sessoes.size;
+}
+
 function civil(iso: string | null | undefined) {
   if (!iso) return null;
   const d = new Date(iso.length === 10 ? iso + "T12:00:00Z" : iso);
@@ -168,6 +180,7 @@ export function dadosStoriesDaJovem(
     encontrosTotal: dados.resumo.total,
     encontrosRealizados: dados.resumo.realizados,
     minutosEmDupla: tempoRegistrado(sessoes),
+    conversasEmDupla: conversasRegistradas(sessoes),
     encontros,
     conversas: dados.conversas ?? { assuntos: [], persona: null },
     combinados: dados.combinados.flatMap((c, i) =>

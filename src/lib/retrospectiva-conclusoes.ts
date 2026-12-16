@@ -42,6 +42,10 @@ export function conclusaoDoPrimeiroDia({
 }): string | null {
   // A trilha especialista não tem turma: a sessão é marcada à parte.
   if (sessao) return null;
+  const turma = diaUtc(inicioTurma);
+  const primeiro = diaUtc(primeiraData);
+  if (turma != null && primeiro != null && primeiro < turma)
+    return "Vocês começaram antes mesmo da turma. Que vontade de começar!";
   const dias = diasAteOPrimeiroEncontro(inicioTurma, primeiraData);
   if (dias == null) return null;
   if (dias === 0) return "Vocês começaram no mesmo dia da turma. Sem perder tempo!";
@@ -74,6 +78,24 @@ export function conclusaoDasHoras(minutos: number, escopo?: EscopoDasHoras): str
   if (horas < 25) return `Um dia inteiro de ${de}!`;
   if (horas < 48) return `Mais de um dia inteiro de ${de}!`;
   return `Mais de dois dias inteiros de ${de}!`;
+}
+
+/** Quando a sessão combinada junta dois encontros numa conversa, a soma de
+ *  horas é das conversas, e a tela diz isso para o número bater com a
+ *  contagem de encontros. Null quando os dois números são iguais. */
+export function detalheDasConversas({
+  conversas,
+  encontros,
+  sessao = false,
+}: {
+  conversas: number | null | undefined;
+  encontros: number;
+  sessao?: boolean;
+}): string | null {
+  if (!conversas || conversas <= 0 || conversas >= encontros) return null;
+  const unidade = sessao ? "sessão" : "conversa";
+  if (conversas === 1) return `Foi uma ${unidade} só, que valeu por ${encontros} encontros.`;
+  return `Foram ${conversas} ${sessao ? "sessões" : "conversas"}: algumas valeram por dois encontros.`;
 }
 
 /** O que o relógio diz ao passar por cada marco da contagem. */

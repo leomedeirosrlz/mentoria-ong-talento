@@ -20,6 +20,7 @@ import { useBatida } from "./use-batida";
 import {
   FRASES_DOS_MARCOS,
   conclusaoDasHoras,
+  detalheDasConversas,
   type EscopoDasHoras,
 } from "@/lib/retrospectiva-conclusoes";
 import styles from "./narrativa.module.css";
@@ -78,6 +79,7 @@ function ColunaDeHoras({
   parado,
   sufixo,
   fecho,
+  detalhe = null,
 }: {
   estado: Contagem;
   unidade: string;
@@ -87,6 +89,9 @@ function ColunaDeHoras({
   sufixo: string;
   /** O que o relógio diz quando a contagem termina. */
   fecho: string;
+  /** Linha que chega com o fecho: de quantas conversas é a soma, quando a
+   *  sessão combinada faz o número diferir dos encontros. */
+  detalhe?: string | null;
 }) {
   const { tempo, total, horas, marcos, contagem, setContagem, final, marco, corTexto } = estado;
   if (!tempo) return null;
@@ -112,6 +117,15 @@ function ColunaDeHoras({
           parado={parado}
         />
       </p>
+      {detalhe && (
+        <p
+          aria-hidden={!final}
+          className="mt-2 max-w-xs text-[clamp(1rem,3.7vw,1.12rem)] font-medium leading-snug text-balance"
+          style={{ visibility: final ? "visible" : "hidden" }}
+        >
+          {detalhe}
+        </p>
+      )}
       {marcos.length > 0 && (
         <p className="mt-1 text-sm font-medium opacity-90" style={{ visibility: contagem.pronta ? "visible" : "hidden" }}>
           Toque no relógio pra rever a contagem.
@@ -128,6 +142,7 @@ export function CenaTempoDeConversa({
   sufixo,
   rotulo,
   escopo,
+  detalhe = null,
   parado,
 }: {
   minutos: number;
@@ -136,6 +151,8 @@ export function CenaTempoDeConversa({
   rotulo: string;
   /** Dá a palavra do fecho: "meio dia de mentoria", "de conversa". */
   escopo?: EscopoDasHoras;
+  /** De quantas conversas é a soma, quando difere dos encontros. */
+  detalhe?: string | null;
   parado: boolean;
 }) {
   const estado = useContagemDeHoras(minutos, parado, true);
@@ -152,6 +169,7 @@ export function CenaTempoDeConversa({
         parado={parado}
         sufixo={sufixo}
         fecho={conclusaoDasHoras(minutos, escopo)}
+        detalhe={detalhe}
       />
     </section>
   );
@@ -202,6 +220,10 @@ export function CenaEncontrosHoras({
             parado={parado}
             sufixo="em dupla"
             fecho={conclusaoDasHoras(dados.minutosEmDupla ?? 0, "mentoria")}
+            detalhe={detalheDasConversas({
+              conversas: dados.conversasEmDupla,
+              encontros: dados.encontrosRealizados,
+            })}
             cabecalho={
               <p className={styles.legenda}>
                 {numeroEncontros(false)} {encontro}. E quanto tempo deu?

@@ -386,6 +386,7 @@ function fonteDaJornadaCarga(
     dados: jornada.dados,
     eventosDupla: jornada.eventosDupla,
     minutosEmDupla: jornada.minutosEmDupla ?? null,
+    conversasEmDupla: jornada.conversasEmDupla ?? null,
     atividade: jornada.atividade ?? null,
     avaliacoes: jornada.avaliacoes ?? [],
     visao: jornada.visao ?? null,

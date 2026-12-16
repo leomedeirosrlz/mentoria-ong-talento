@@ -93,6 +93,15 @@ describe("Histórias em duas batidas", () => {
     expect(curados[0].numero).toBe(1);
     expect(curados.at(-1)!.numero).toBe(13);
 
+    // Uma nota por encontro: o segundo encontro não some da pilha.
+    const dez = curarRegistros(
+      Array.from({ length: 10 }, (_, i) => ({
+        numero: i + 1,
+        trechos: [{ rotulo: "O que rolou", texto: `Conversa ${i + 1}` }],
+      })),
+    );
+    expect(dez.map((e) => e.numero)).toEqual([1, 2, 4, 6, 7, 10]);
+
     const longo = curarRegistros([
       { numero: 1, trechos: [{ rotulo: "x", texto: "Uma frase comprida. ".repeat(30) }] },
     ]);

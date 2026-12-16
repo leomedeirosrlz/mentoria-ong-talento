@@ -103,6 +103,17 @@ describe("motor de destaques: cada destaque nasce quando os dados sustentam", ()
     });
   });
 
+  it("as horas dizem de quantas conversas vêm quando a sessão combinada junta encontros", () => {
+    const d = destaquesDoCapitulo({ dados: dados(14), minutosEmDupla: 435, conversasEmDupla: 10 });
+    expect(d.momentos.find((m) => m.tipo === "horas")).toMatchObject({
+      minutos: 435,
+      encontros: 14,
+      conversas: 10,
+    });
+    const sem = destaquesDoCapitulo({ dados: dados(4), minutosEmDupla: 200 });
+    expect(sem.momentos.find((m) => m.tipo === "horas")).not.toHaveProperty("conversas");
+  });
+
   it("sem duração registrada, não há horas: nunca estimamos", () => {
     const d = destaquesDoCapitulo({ dados: dados(6), minutosEmDupla: null });
     expect(tipos(d)).not.toContain("horas");
@@ -118,7 +129,7 @@ describe("motor de destaques: cada destaque nasce quando os dados sustentam", ()
     expect(d.inicioTurma).toBeNull();
   });
 
-  it("o início da turma conta quando vem antes do primeiro encontro ou no mesmo dia", () => {
+  it("o início da turma conta antes do primeiro encontro, no mesmo dia ou até um mês depois", () => {
     expect(
       destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-02-20" }) })
         .inicioTurma,
@@ -128,8 +139,14 @@ describe("motor de destaques: cada destaque nasce quando os dados sustentam", ()
       destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-03-02" }) })
         .inicioTurma,
     ).toBe("2026-03-02");
+    // A dupla conversou antes da turma abrir: "começaram antes mesmo da turma".
     expect(
       destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-03-03" }) })
+        .inicioTurma,
+    ).toBe("2026-03-03");
+    // Mais de um mês depois, a turma é de outra edição.
+    expect(
+      destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-05-02" }) })
         .inicioTurma,
     ).toBeNull();
     expect(

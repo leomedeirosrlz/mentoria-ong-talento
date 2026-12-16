@@ -119,6 +119,15 @@ describe("capa do primeiro dia", () => {
     expect(texto()).toContain("mesmo dia da turma");
   });
 
+  it("conversa antes da turma abrir: mostra a turma e diz que começaram antes", () => {
+    montada = montar(
+      <CenaCapaCapitulo tela={capa({ inicioTurma: "2026-02-17" })} parado />,
+    );
+    expect(texto()).toContain("A turma começou em 17 de fevereiro.");
+    expect(texto()).toContain("A primeira conversa de vocês foi em");
+    expect(texto()).toContain("antes mesmo da turma");
+  });
+
   it("o círculo do dia fica fora da janela que recorta a rolagem", () => {
     montada = montar(
       <CenaCapaCapitulo tela={capa({ inicioTurma: "2026-02-02" })} parado />,

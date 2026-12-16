@@ -1,6 +1,7 @@
 "use client";
 
 import type { TelaAgregada } from "@/lib/retrospectiva-agregada-telas";
+import { detalheDasConversas } from "@/lib/retrospectiva-conclusoes";
 import { CenaTempoDeConversa } from "./cena-encontros-horas";
 
 type TelaHoras = Extract<TelaAgregada, { tipo: "horas" }>;
@@ -26,6 +27,11 @@ export function CenaHorasAgregada({
       sufixo={sufixoDasHoras(tela)}
       rotulo={tela.tituloAcessivel}
       escopo={tela.escopo}
+      detalhe={detalheDasConversas({
+        conversas: tela.conversas,
+        encontros: tela.encontros,
+        sessao: tela.escopo === "especialista",
+      })}
       parado={parado}
     />
   );
