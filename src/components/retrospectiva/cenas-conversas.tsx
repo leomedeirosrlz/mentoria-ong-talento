@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
 import type {
   ConversasRetro,
   PersonaRetro,
 } from "@/lib/retrospectiva-conversas";
 import type { EncontroStory } from "@/lib/retrospectiva-stories";
 import { assuntoParaExplorar, encontroParaExplorar, ExplorarAssuntos } from "./explorar-assuntos";
-import { tracoDoPerfil } from "./emblemas";
+import { camadasDoEmblema } from "./emblemas";
 import styles from "./narrativa.module.css";
 import {
   LinhaRevelada,
@@ -151,21 +151,7 @@ export function ApelidoDaDupla({
 }) {
   return (
     <div className={styles.coluna}>
-      <svg
-        aria-hidden
-        className={`${styles.emblema} ${parado ? "" : styles.selo}`}
-        viewBox="0 0 96 96"
-        fill="none"
-      >
-        <path
-          d={tracoDoPerfil(persona.id)}
-          pathLength="1"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <EmblemaDoApelido id={persona.id} parado={parado} />
       <p className={styles.legenda}>O apelido de vocês</p>
       <h2 className={styles.titulo}>
         <em>
@@ -180,6 +166,46 @@ export function ApelidoDaDupla({
         </LinhaRevelada>
       </p>
     </div>
+  );
+}
+
+/** O emblema em papel recortado; o grão é o mesmo das artes dos encontros. */
+export function EmblemaDoApelido({ id, parado }: { id: string; parado: boolean }) {
+  const grao = useId();
+  return (
+    <svg
+      aria-hidden
+      data-emblema={id}
+      className={`${styles.emblema} ${parado ? "" : styles.selo}`}
+      viewBox="0 0 96 96"
+      fill="none"
+    >
+      <defs>
+        <pattern id={grao} width="96" height="96" patternUnits="userSpaceOnUse">
+          <image href="/demo/retrospectiva-grao.png" width="96" height="96" />
+        </pattern>
+      </defs>
+      {camadasDoEmblema(id).map((camada, i) =>
+        camada.traco ? (
+          <path
+            key={i}
+            d={camada.d}
+            stroke={camada.cor}
+            strokeWidth={camada.traco}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity={camada.opacidade}
+          />
+        ) : (
+          <g key={i} opacity={camada.opacidade}>
+            <path d={camada.d} fill={camada.cor} />
+            {camada.grao && (
+              <path d={camada.d} fill={`url(#${grao})`} className={styles.graoEmblema} />
+            )}
+          </g>
+        ),
+      )}
+    </svg>
   );
 }
 

@@ -85,17 +85,26 @@
 .entradaDados:not([data-parado]) :where(section > h2, h1) {
   animation: comporLinha .68s .19s cubic-bezier(.18,.79,.22,1) both;
 }
-.selo path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: gravarSelo .96s .14s cubic-bezier(.24,.65,.16,1) backwards;
+/* O papel pousa como o avião: cai inclinado, assenta e balança uma vez. */
+.selo {
+  transform-origin: 50% 70%;
+  animation: pousarSelo .9s .14s cubic-bezier(.24,.65,.16,1) backwards;
 }
-@keyframes gravarSelo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pousarSelo {
+  0% { opacity: 0; transform: translateY(14%) rotate(-9deg) scale(.72); }
+  55% { opacity: 1; transform: translateY(-3%) rotate(3deg) scale(1.04); }
+  100% { opacity: 1; transform: none; }
+}
 .emblema {
-  width: clamp(58px, 13dvh, 112px);
+  width: clamp(72px, 16dvh, 136px);
   height: auto;
   margin-bottom: clamp(8px, 2dvh, 20px);
-  color: var(--retro-tinta);
+  overflow: visible;
+  filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--retro-papel) 35%, rgb(0 0 0 / .18)));
+}
+.graoEmblema {
+  opacity: 0.1;
+  mix-blend-mode: multiply;
 }
 .descricao {
   max-width: 29em;
@@ -116,7 +125,7 @@
     opacity: 1;
     transform: none;
   }
-  .recorte[data-visivel="true"] > .impressao, .selo path, .entradaDados :where(section > h2, h1) {
+  .recorte[data-visivel="true"] > .impressao, .selo, .entradaDados :where(section > h2, h1) {
     animation: none;
   }
 }

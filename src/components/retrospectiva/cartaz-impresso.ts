@@ -1,7 +1,7 @@
 import { MATRIZES, type MatrizVidro } from "@/lib/retrospectiva-shader/matrizes";
 import { MARCA } from "./arte-edicao";
 import { desenharCirculoCanetaCanvas } from "./circulo-caneta";
-import { tracoDoPerfil } from "./emblemas";
+import { desenharEmblemaCanvas } from "./emblemas";
 import { medidaDeTempo, type EncontroStory, type DadosStories } from "@/lib/retrospectiva-stories";
 
 const { lima, amarelo, tinta, papel } = MARCA;
@@ -532,11 +532,7 @@ export function imprimirCartaz(
     ctx.save();
     ctx.translate(meio - lado / 2, h * 0.155);
     ctx.scale(lado / 96, lado / 96);
-    ctx.strokeStyle = acento;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.lineWidth = 2.5;
-    ctx.stroke(new Path2D(tracoDoPerfil(perfil.id)));
+    desenharEmblemaCanvas(ctx, perfil.id);
     ctx.restore();
     ctx.textAlign = "center";
     pequena("O PERFIL DA NOSSA DUPLA", meio, h * 0.456);
