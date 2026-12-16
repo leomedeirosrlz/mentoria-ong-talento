@@ -161,11 +161,28 @@ export function CenaRegistrosEditorial({
   tela: Extract<TelaAgregada, { tipo: "registros" }>;
   parado: boolean;
 }) {
-  const notas = tela.registros.encontros.flatMap((e) => e.trechos);
+  const resumo = tela.registros.origem === "resumo-notas";
+  const notas = tela.registros.encontros.flatMap((e) =>
+    e.trechos.map((trecho) => ({ ...trecho, numero: e.numero })),
+  );
   const [indice, selecionar] = useState(0);
   if (!notas.length) return null;
   const nota = notas[indice % notas.length];
-  const recorte = (
+  // O resumo foi escrito a partir das notas, não copiado delas: sai sem
+  // aspas, com o título e o encontro de onde veio.
+  const recorte = resumo ? (
+    <span
+      className={styles.recorte}
+      key={indice}
+      data-longo={nota.texto.length > 115 || undefined}
+    >
+      <span className={styles.recorteRotulo}>
+        {tela.registros.sessao ? "Sessão" : "Encontro"} {nota.numero}
+      </span>
+      <span className={styles.recorteTitulo}>{nota.rotulo}</span>
+      {nota.texto}
+    </span>
+  ) : (
     <span
       className={styles.recorte}
       key={indice}

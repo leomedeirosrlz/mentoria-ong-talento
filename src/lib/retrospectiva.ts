@@ -124,10 +124,26 @@ type DuplaParaRetro = Omit<
       observacoes?: string | null;
       dificuldade?: Dificuldade | null;
       proximo_passo?: ProximoPasso | null;
+      proximo_passo_detalhe?: string | null;
       precisa_apoio?: boolean;
     }) | null;
   })[];
 };
+
+/** O formulário do registro já abre em "continuar", e o autosave trata esse
+ *  valor como vazio: ele não diz nada sobre o encontro e não vira trecho.
+ *  "Outro" só vale com o que o mentor escreveu no detalhe. */
+export function textoDoProximoPasso(
+  registro:
+    | { proximo_passo?: ProximoPasso | null; proximo_passo_detalhe?: string | null }
+    | null
+    | undefined,
+): string | null {
+  const passo = registro?.proximo_passo;
+  if (!passo || passo === "continuar") return null;
+  if (passo === "outro") return registro?.proximo_passo_detalhe?.trim() || null;
+  return PROXIMO_PASSO_LABEL[passo] ?? passo;
+}
 
 /** Minimal delivery shape — satisfied by both InstrumentoEntrega
  *  (instrumentos_da_dupla) and EntregaJornada (jovem_jornada). */
@@ -247,12 +263,8 @@ export function dadosRetrospectiva(input: {
           texto: r.atividades.join(" · "),
         });
       }
-      if (r?.proximo_passo) {
-        trechos.push({
-          rotulo: "Próximo passo",
-          texto: PROXIMO_PASSO_LABEL[r.proximo_passo] ?? r.proximo_passo,
-        });
-      }
+      const proximo = textoDoProximoPasso(r);
+      if (proximo) trechos.push({ rotulo: "Próximo passo", texto: proximo });
       if (input.comNotasInternas && r) {
         if (r.reflexoes) {
           trechos.push({ rotulo: "Reflexões", texto: r.reflexoes });

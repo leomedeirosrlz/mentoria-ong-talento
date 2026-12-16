@@ -32,3 +32,12 @@
 
 - [x] T015 Mapa de regressão e índice de specs — `docs/regression-map.md`, `specs/README.md`
 - [x] T016 DoD completo e varredura visual da demo (jovem, mentor e breve, em 390 e 1280)
+
+## Fase 5: US6 (P1), bug de registros e resumo das notas
+
+- [x] T017 [US6] Próximo passo padrão fora e "outro" com detalhe — `src/lib/retrospectiva.ts` — `retrospectiva.test.ts`
+- [x] T018 [US6] Recorte do mentor sem Roda da Vida e sem atividade da lista fixa — `src/lib/retrospectiva-edicao.ts` — `retrospectiva-recorte-mentor.test.ts`
+- [x] T019 [US6] Registros numa tela só, curados — `src/lib/retrospectiva-paginas.ts`, `cenas-agregadas.tsx` — `tests/retrospectiva-paginas.test.ts`
+- [x] T020 [US6] Resumo das notas por modelo no lote, com flag, validador e hash própria — `src/lib/retrospectiva-notas-ia.ts`, `retrospectiva-lote.ts`, `retrospectiva-dry-run.ts`, `jobs-retrospectiva.ts` — `retrospectiva-notas-ia.test.ts`
+- [x] T021 [US6] Reaplicação viva só a partir da publicada — `src/lib/retrospectiva-edicao-agregada.ts` — mesmo teste
+

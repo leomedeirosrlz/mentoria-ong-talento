@@ -6,7 +6,12 @@ import {
   duracaoDaTelaAgregada,
   tempoDaPergunta,
 } from "@/lib/retrospectiva-agregada-telas";
-import { dividirTexto, paginarTelas } from "@/lib/retrospectiva-paginas";
+import {
+  MAX_ANOTACOES_REGISTROS,
+  curarRegistros,
+  dividirTexto,
+  paginarTelas,
+} from "@/lib/retrospectiva-paginas";
 import { lerRoteiroSalvo } from "@/lib/retrospectiva-roteiro";
 
 describe("Histórias em duas batidas", () => {
@@ -71,4 +76,40 @@ describe("Histórias em duas batidas", () => {
     expect(leitura).toContain("4 horas de conversa");
     expect(JSON.stringify(sequencia)).toContain("terça");
   });
+  it("registros cabem numa tela só, sem repetir texto", () => {
+    const encontros = Array.from({ length: 13 }, (_, i) => ({
+      numero: i + 1,
+      trechos: [
+        { rotulo: "Próximo passo", texto: "Reforçar o conteúdo/atividade" },
+        { rotulo: "O que rolou", texto: `Montamos a etapa ${i + 1} do portfólio` },
+      ],
+    }));
+    const curados = curarRegistros(encontros);
+    const textos = curados.flatMap((e) => e.trechos.map((t) => t.texto));
+    expect(textos).toHaveLength(MAX_ANOTACOES_REGISTROS);
+    expect(new Set(textos).size).toBe(textos.length);
+    expect(textos.filter((t) => t.startsWith("Reforçar"))).toHaveLength(1);
+    // começo e fim da jornada ficam na pilha
+    expect(curados[0].numero).toBe(1);
+    expect(curados.at(-1)!.numero).toBe(13);
+
+    const longo = curarRegistros([
+      { numero: 1, trechos: [{ rotulo: "x", texto: "Uma frase comprida. ".repeat(30) }] },
+    ]);
+    expect(longo[0].trechos[0].texto.length).toBeLessThanOrEqual(221);
+    expect(longo[0].trechos[0].texto.endsWith("…")).toBe(true);
+
+    const [tela] = agruparCenasEmTelas(obterCenasAgregadasDemo("agregado-mentor")).filter(
+      (t) => t.tipo === "registros",
+    );
+    expect(tela).toBeDefined();
+    const varias = {
+      ...tela,
+      registros: { sessao: false, encontros },
+    } as typeof tela;
+    const paginas = paginarTelas([varias]);
+    expect(paginas).toHaveLength(1);
+    expect(perguntaDaTela(paginas[0]).join(" ")).not.toMatch(/o que mais/i);
+  });
 });
+

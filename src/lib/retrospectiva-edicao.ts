@@ -4,6 +4,7 @@ import {
   type PapelRetro,
   type RetroMomento,
 } from "./retrospectiva-momentos";
+import { ATIVIDADES_ENCONTRO } from "./ciclo";
 import type { DuplaStatus, Trilha } from "./types";
 
 // Domínio puro da edição multi-jornada (F5): regra de significância
@@ -199,10 +200,26 @@ const ROTULOS_NOTAS_INTERNAS = new Set([
   "Apoio",
 ]);
 
+const ATIVIDADES_DA_LISTA = new Set<string>(ATIVIDADES_ENCONTRO);
+
+/** "O que rolou" junta as opções marcadas no registro. As da lista fixa são
+ *  rótulos do formulário, não palavras do mentor: só a atividade escrita à
+ *  mão continua na tela "Que palavras você deixou no papel?". */
+function palavrasDoMentor(trecho: { rotulo: string; texto: string }) {
+  if (trecho.rotulo !== "O que rolou") return trecho;
+  const proprias = trecho.texto
+    .split(" · ")
+    .map((parte) => parte.trim())
+    .filter((parte) => parte && !ATIVIDADES_DA_LISTA.has(parte));
+  return proprias.length ? { ...trecho, texto: proprias.join(" · ") } : null;
+}
+
 /** Poda defensiva dos momentos no recorte do mentor. O loader já carrega sem
  *  notas internas; este filtro cobre o contrato mesmo quando o caller passou
  *  `momentos` prontos — nome de jovem some sempre e trechos internos não
- *  atravessam por acidente. */
+ *  atravessam por acidente. A Roda da Vida é instrumento da jovem e não entra
+ *  na edição do mentor. O resumo revisado das notas já passou pela fila e
+ *  atravessa como está. */
 export function podarMomentosDoRecorteMentor(
   momentos: RetroMomento[],
 ): RetroMomento[] {
@@ -210,11 +227,15 @@ export function podarMomentosDoRecorteMentor(
     if (momento.tipo === "capa" || momento.tipo === "final") {
       return [{ ...momento, jovem: null }];
     }
+    if (momento.tipo === "roda") return [];
     if (momento.tipo === "registros") {
+      if (momento.origem === "resumo-notas") return [momento];
       const encontros = momento.encontros.flatMap((encontro) => {
-        const trechos = encontro.trechos.filter(
-          (trecho) => !ROTULOS_NOTAS_INTERNAS.has(trecho.rotulo),
-        );
+        const trechos = encontro.trechos.flatMap((trecho) => {
+          if (ROTULOS_NOTAS_INTERNAS.has(trecho.rotulo)) return [];
+          const proprio = palavrasDoMentor(trecho);
+          return proprio ? [proprio] : [];
+        });
         return trechos.length ? [{ ...encontro, trechos }] : [];
       });
       return encontros.length ? [{ ...momento, encontros }] : [];
@@ -231,6 +252,9 @@ export function podarDadosDoRecorteMentor(
 ): DadosRetrospectiva {
   return {
     ...dados,
+    // A Roda da Vida é da jovem: sem ela aqui, nem tela nem fala da Liza
+    // sobre a roda chegam ao mentor.
+    roda: null,
     resumo: {
       ...dados.resumo,
       mentoradoNome: ROTULO_JOVEM_RECORTE_MENTOR,

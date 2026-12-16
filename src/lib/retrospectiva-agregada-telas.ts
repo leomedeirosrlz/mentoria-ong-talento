@@ -268,8 +268,8 @@ export function perguntaDaTela(t: TelaAgregada): [string, string] {
             ? ["Que nota você deu", "às conversas?"]
             : ["Que tema você", "mais mencionou?"];
     case "registros":
-      return t.pagina && t.pagina.atual > 1
-        ? ["E o que mais", "você anotou?"]
+      return t.registros.origem === "resumo-notas"
+        ? ["O que você", "anotou pelo caminho?"]
         : ["Que palavras", "você deixou no papel?"];
     case "competencias":
       return ["E você,", "como se avaliou?"];

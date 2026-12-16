@@ -210,6 +210,21 @@
   background: #ffe578c9;
   rotate: 5deg;
 }
+.recorteRotulo {
+  display: block;
+  margin-bottom: 0.35em;
+  font-size: 0.62em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3f694c;
+}
+.recorteTitulo {
+  display: block;
+  margin-bottom: 0.4em;
+  font-weight: 700;
+  line-height: 1.15;
+}
 .recorte[data-longo] {
   font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.36rem);
 }

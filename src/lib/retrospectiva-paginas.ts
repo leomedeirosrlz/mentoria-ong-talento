@@ -54,6 +54,43 @@ function distribuir<T>(
   return paginas;
 }
 
+/** Quantas anotações cabem na pilha da tela de registros. */
+export const MAX_ANOTACOES_REGISTROS = 6;
+const LIMITE_ANOTACAO = 220;
+
+type EncontroRegistros = Extract<TelaAgregada, { tipo: "registros" }>["registros"]["encontros"][number];
+
+/** Escolhe o que a pilha mostra: texto repetido aparece uma vez, anotação
+ *  longa é aparada na frase e, com mais anotações do que a pilha comporta,
+ *  as escolhidas se espalham do começo ao fim da jornada. */
+export function curarRegistros(encontros: readonly EncontroRegistros[]): EncontroRegistros[] {
+  const vistos = new Set<string>();
+  const notas = encontros.flatMap((e) =>
+    e.trechos.flatMap((trecho) => {
+      const chave = trecho.texto.trim().toLocaleLowerCase("pt-BR").replace(/\s+/g, " ");
+      if (!chave || vistos.has(chave)) return [];
+      vistos.add(chave);
+      const [inicio, ...resto] = dividirTexto(trecho.texto, LIMITE_ANOTACAO);
+      const texto = resto.length ? inicio.replace(/[.,;:!?]+$/, "") + "…" : inicio;
+      return [{ numero: e.numero, trecho: { ...trecho, texto } }];
+    }),
+  );
+  const escolhidas =
+    notas.length <= MAX_ANOTACOES_REGISTROS
+      ? notas
+      : Array.from(
+          { length: MAX_ANOTACOES_REGISTROS },
+          (_, i) => notas[Math.round((i * (notas.length - 1)) / (MAX_ANOTACOES_REGISTROS - 1))],
+        );
+  const saida: EncontroRegistros[] = [];
+  for (const { numero, trecho } of escolhidas) {
+    const ultimo = saida.at(-1);
+    if (ultimo?.numero === numero) ultimo.trechos.push(trecho);
+    else saida.push({ numero, trechos: [trecho] });
+  }
+  return saida;
+}
+
 function partesDaTela(t: TelaAgregada): TelaAgregada[] {
   if (t.tipo === "numeros_trilha" && t.trilhaMomento) {
     const trilha = t.trilhaMomento;
@@ -76,20 +113,9 @@ function partesDaTela(t: TelaAgregada): TelaAgregada[] {
     }));
   }
   if (t.tipo === "registros") {
-    const trechos = t.registros.encontros.flatMap((e) =>
-      e.trechos.flatMap((nota) =>
-        dividirTexto(nota.texto, 222).map((texto) => ({
-          numero: e.numero,
-          trechos: [{ ...nota, texto }],
-        })),
-      ),
-    );
-    return distribuir(
-      trechos,
-      (e) => 2 + Math.ceil(e.trechos[0].texto.length / 25),
-      13,
-      2,
-    ).map((encontros) => ({ ...t, registros: { ...t.registros, encontros } }));
+    // Uma tela só: o cartão já folheia as anotações por toque. Paginar
+    // repetia a pergunta "E o que mais você anotou?" a cada dois trechos.
+    return [{ ...t, registros: { ...t.registros, encontros: curarRegistros(t.registros.encontros) } }];
   }
   if (t.tipo === "plano") {
     const plano = t.plano;

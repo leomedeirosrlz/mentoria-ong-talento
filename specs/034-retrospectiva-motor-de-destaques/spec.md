@@ -59,6 +59,18 @@ Continua as specs 032 e 033 (entregues), sem reescrevê-las.
 
 1. **Dado** o mentor com capítulo na trilha especialista, **então** a pergunta, a contagem, o card e o cartaz dizem que ele deu as sessões "como especialista".
 
+### US6: registros do mentor sem repetição e resumo das notas internas (P1)
+
+Bug visto com dados de produção (16/dez): a edição de um mentor com 13 encontros repetia a tela "E o que mais você anotou?" onze vezes, quase toda com "Continuar o acompanhamento normalmente", o valor que o formulário do registro já traz marcado. A mesma edição mostrava a Roda da Vida da jovem.
+
+- **Cenários:**
+  1. **Dado** um registro com o próximo passo padrão ("continuar"), **então** ele não vira trecho. "Outro" só vira trecho com o detalhe que o mentor escreveu.
+  2. **Dado** a edição do mentor, **então** a tela "Que palavras você deixou no papel?" só cita o que ele escreveu à mão: atividade da lista fixa do formulário não é citação.
+  3. **Dado** qualquer quantidade de trechos, **então** os registros ocupam uma única tela, sem texto repetido e com até seis anotações espalhadas do começo ao fim da jornada. A pergunta "E o que mais você anotou?" deixa de existir.
+  4. **Dado** a edição do mentor, **então** a Roda da Vida não aparece (nem tela nem fala da Liza): o instrumento é da jovem.
+  5. **Dado** o lote com `RETROSPECTIVA_NOTAS_IA=1`, **quando** o rascunho do mentor é montado, **então** o modelo recebe as notas internas dele por encontro e devolve de dois a cinco títulos com resumo. O que passar no validador vira a tela "O que você anotou pelo caminho?", que a coordenação revisa antes de publicar.
+  6. **Dado** uma versão publicada com esse resumo, **quando** a leitura viva recalcula a edição, **então** o resumo revisado volta enquanto o capítulo for da mesma dupla. A leitura viva nunca lê nota interna nem chama o modelo.
+
 ## Casos de borda
 
 - Edição só com trilha especialista: sem primeiro dia de turma, sem apelido. Horas só se todas as sessões tiverem duração.
@@ -66,6 +78,9 @@ Continua as specs 032 e 033 (entregues), sem reescrevê-las.
 - Dados parciais (`periodo.parcial`): a tela do primeiro dia não aparece (regra da 032).
 - Edição salva antes desta spec: a leitura viva recalcula a partir da carga. A base publicada continua válida.
 - Modelo indisponível, lento ou com resposta inválida: apelido de regra e omissão registrada.
+- Resumo das notas com falha, fora do formato ou com menos de dois itens válidos: a tela de registros fica com o que o mentor escreveu à mão (ou some), sem nenhum texto interno.
+- Encontro novo depois da publicação do resumo: a tela continua com o resumo revisado até a próxima revisão.
+- Dupla encerrada com um encontro só: fica fora da edição pelo corte de dois encontros (decisão do Thiago, 16/dez).
 
 ## Requisitos funcionais
 
@@ -75,12 +90,16 @@ Continua as specs 032 e 033 (entregues), sem reescrevê-las.
 - **FR-004:** a história pessoal DEVE seguir esta ordem: abertura, primeiro dia, encontros, tempo, sessões, horas, assuntos, apelido, sentimentos e o restante.
 - **FR-005:** o apelido por modelo DEVE ficar desligado por padrão, rodar só no lote e passar pela fila de revisão. Só a versão publicada pode reaplicá-lo na leitura viva.
 - **FR-006:** a demonstração DEVE produzir os destaques pelas mesmas funções, a partir de dados fictícios.
+- **FR-007:** o próximo passo padrão ("continuar") NÃO DEVE virar trecho de registro; "outro" só com detalhe.
+- **FR-008:** a edição do mentor NÃO DEVE mostrar a Roda da Vida nem citar atividade da lista fixa como palavra dele.
+- **FR-009:** os registros DEVEM caber numa tela, sem paginação e sem texto repetido.
+- **FR-010:** o resumo das notas internas por modelo DEVE ficar desligado por padrão (`RETROSPECTIVA_NOTAS_IA`), rodar só no lote, só para o mentor e só com as notas dele, passar pelo validador e pela fila de revisão. Só a versão publicada pode reaplicá-lo na leitura viva.
 
 ## Requisitos não funcionais
 
 - **RLS:** sem mudança. As leituras já são da sessão do leitor; a coordenação revisa pela fila existente.
 - **Auth:** sem rota nova.
-- **LGPD:** nenhum dado pessoal novo. A chamada ao modelo recebe só identificadores de categoria e contagens, sem nome, data ou texto livre.
+- **LGPD:** o apelido recebe só identificadores de categoria e contagens, sem nome, data ou texto livre. O resumo das notas (US6) é a exceção autorizada pelo Thiago em 16/dez: recebe tema, reflexões, observações e o detalhe do próximo passo "outro" das duplas do próprio mentor, com nomes da dupla, e-mails, telefones, links e números longos trocados por marcadores antes do envio. Dificuldade, pedido de apoio, avaliação da jovem, datas e cadastro não entram. A resposta recusa nome, contato, número longo e assunto sensível (saúde, família, dinheiro, religião, sexualidade, situação legal, violência). As notas ficam só em memória no lote: não entram na carga, no snapshot nem na montagem; só o resumo validado é gravado.
 - **Demo:** `/demo/minha-retrospectiva?modo=agregado-jovem|agregado-mentor|breve-jovem`.
 - **A11y:** os assuntos são botões com foco gerenciado. O balão da Liza é texto. Com movimento reduzido, tudo aparece de imediato.
 

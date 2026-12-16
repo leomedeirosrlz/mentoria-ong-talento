@@ -27,6 +27,10 @@ import { CONECTOR_FALLBACK_NEUTRO } from "./retrospectiva-biblioteca-v7";
 import { lerRoteiroSalvo } from "./retrospectiva-roteiro";
 import { lerPublicadaDoLeitor } from "./retrospectiva-geracoes";
 import { apelidoValido } from "./retrospectiva-apelido-ia";
+import {
+  cargaComRegistrosResumidos,
+  resumosDaMontagemPublicada,
+} from "./retrospectiva-notas-ia";
 
 /** Sequência persistida da publicada mais alta do leitor, validada por
  *  shape mínimo — o jsonb é opaco e uma montagem truncada não pode virar
@@ -142,7 +146,17 @@ async function tentarSequenciaAgregada(
 
     // Pós-destrave: composição recalculada ao vivo dos dados atuais —
     // encontro novo e capítulo novo entram sem republicar.
-    const carga = await carregar().catch(() => null);
+    const cargaViva = await carregar().catch(() => null);
+    // O resumo das notas do mentor só volta da versão publicada (revisada
+    // pela coordenação); a leitura viva nunca lê nota interna nem chama o
+    // modelo.
+    const carga =
+      cargaViva && papel === "mentor"
+        ? cargaComRegistrosResumidos(
+            cargaViva,
+            resumosDaMontagemPublicada(publicada.montagem_cenas),
+          )
+        : cargaViva;
     if (carga) {
       const sequencia = montarSequenciaDaEdicao(carga);
       // o cartão sempre existe quando a edição é válida — sequência

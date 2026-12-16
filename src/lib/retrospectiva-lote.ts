@@ -26,6 +26,7 @@ import {
 } from "./retrospectiva-geracoes-core";
 import type { PapelRetro } from "./retrospectiva-momentos";
 import type { RetroCarga } from "./retrospectiva-carga";
+import type { NotasDaDupla } from "./retrospectiva-notas-ia";
 
 export interface PessoaElegivelLote {
   pessoaId: string;
@@ -75,6 +76,36 @@ async function comApelidoDoModelo(
   return saida;
 }
 
+/** Notas internas do mentor, carregadas sob a sessão dele só quando a flag
+ *  das notas está ligada. Ficam neste passo: o par recebe só o resumo. */
+export type CarregadorNotasPessoa = (
+  pessoa: PessoaElegivelLote,
+) => Promise<readonly NotasDaDupla[] | null>;
+
+/** Passo assíncrono dos resumos das notas do mentor. Desligado por padrão;
+ *  o módulo (e o provider) só carregam com a flag. Falha de uma pessoa
+ *  nunca derruba o lote: o par segue sem resumo. */
+async function comResumoDasNotas(
+  pares: readonly RetroDryRunPar[],
+  carregarNotas?: CarregadorNotasPessoa,
+): Promise<readonly RetroDryRunPar[]> {
+  if (process.env.RETROSPECTIVA_NOTAS_IA !== "1" || !carregarNotas) return pares;
+  const { gerarResumosDasNotas } = await import("./retrospectiva-notas-ia");
+  const saida: RetroDryRunPar[] = [];
+  for (const par of pares) {
+    if (par.papel !== "mentor" || !par.carga) {
+      saida.push(par);
+      continue;
+    }
+    const carga = par.carga;
+    const resumos = await carregarNotas({ pessoaId: par.pessoaId, papel: par.papel })
+      .then((notas) => (notas?.length ? gerarResumosDasNotas(carga, notas) : null))
+      .catch(() => null);
+    saida.push(resumos ? { ...par, registrosResumidos: resumos } : par);
+  }
+  return saida;
+}
+
 export interface ResultadoLoteRetrospectiva {
   modo: "dry-run" | "persistido";
   total: number;
@@ -93,9 +124,13 @@ export async function executarLoteRetrospectiva(
     persistir?: boolean;
     registrar?: RegistrarGeracao;
     geradoEm?: string;
+    carregarNotas?: CarregadorNotasPessoa;
   } = {},
 ): Promise<ResultadoLoteRetrospectiva> {
-  const paresComCopy = await comApelidoDoModelo(pares);
+  const paresComCopy = await comResumoDasNotas(
+    await comApelidoDoModelo(pares),
+    opcoes.carregarNotas,
+  );
   const dryRun = executarDryRunRetro(paresComCopy, { geradoEm: opcoes.geradoEm });
   if (!opcoes.persistir) {
     return { modo: "dry-run", total: pares.length, dryRun, persistencia: null };

@@ -290,7 +290,7 @@ describe("dadosRetrospectiva — conteúdo e recorte", () => {
     tema: "Metas SMART",
     avaliacao: "boa" as const,
     atividades: ["Revisão de metas", "Mapa de submetas"],
-    proximo_passo: "continuar" as const,
+    proximo_passo: "reforcar" as const,
     reflexoes: "Ela floresceu quando a meta ficou dela.",
     dificuldade: "organizacao" as const,
     observacoes: "Família passando por aperto financeiro.",
@@ -336,6 +336,26 @@ describe("dadosRetrospectiva — conteúdo e recorte", () => {
     expect(rotulos).not.toContain("Observações");
     expect(rotulos).not.toContain("Apoio");
     expect(rotulos).not.toContain("Dificuldade");
+  });
+
+  it("próximo passo padrão some e 'outro' usa o detalhe que o mentor escreveu", () => {
+    const passos = (registro: Record<string, unknown>) =>
+      dadosRetrospectiva({
+        ...baseRetro({ comNotasInternas: false }),
+        dupla: duplaBase({
+          status: "concluida",
+          encontros: [enc(1, { ...registroCompleto, ...registro })],
+        }),
+      }).encontros[0].trechos.filter((t) => t.rotulo === "Próximo passo");
+    // o formulário abre em "continuar": não é escolha, é o valor de fábrica
+    expect(passos({ proximo_passo: "continuar" })).toEqual([]);
+    expect(passos({ proximo_passo: "outro", proximo_passo_detalhe: "  " })).toEqual([]);
+    expect(
+      passos({ proximo_passo: "outro", proximo_passo_detalhe: "Simular a entrevista do estágio" }),
+    ).toEqual([{ rotulo: "Próximo passo", texto: "Simular a entrevista do estágio" }]);
+    expect(passos({ proximo_passo: "reforcar" })).toEqual([
+      { rotulo: "Próximo passo", texto: "Reforçar o conteúdo/atividade" },
+    ]);
   });
 
   it("combinados: ordenação por encontro, e a linha da jovem sem colunas", () => {

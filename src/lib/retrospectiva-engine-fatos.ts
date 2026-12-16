@@ -24,6 +24,10 @@ import type { Trilha } from "./types";
 // montou para o papel leitor. Trechos de registro, checklist do mentor,
 // observações, reflexões, anamnese e pedido de apoio ficam fora por
 // construção — nenhum fato abaixo consome `trechos` nem `checklist`.
+// Exceção fora deste contrato (spec 034, US6): com RETROSPECTIVA_NOTAS_IA=1
+// o lote manda ao modelo as notas internas do próprio mentor, higienizadas,
+// para títulos e resumos revisados (retrospectiva-notas-ia.ts). Elas não
+// passam por aqui, não viram fato e não entram no snapshot nem na hash.
 
 export type RetroPapelLeitura =
   | "jovem"

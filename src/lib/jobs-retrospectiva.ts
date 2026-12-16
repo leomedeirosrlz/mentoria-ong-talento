@@ -25,8 +25,10 @@ import {
 import {
   executarLoteRetrospectiva,
   montarParesDoUniverso,
+  type CarregadorNotasPessoa,
   type PessoaElegivelLote,
 } from "./retrospectiva-lote";
+import type { NotasDaDupla } from "./retrospectiva-notas-ia";
 import {
   normalizarLimiteChunk,
   montarUniversoElegivel,
@@ -64,6 +66,9 @@ export interface DependenciasChunkRetrospectiva {
     pessoa: PessoaElegivelLote,
   ) => Promise<RetroCarga | null>;
   registrar?: RegistrarGeracao;
+  /** Notas internas do mentor para o resumo por modelo (só com
+   *  RETROSPECTIVA_NOTAS_IA=1; o lote nem chama sem a flag). */
+  carregarNotasPessoa?: CarregadorNotasPessoa;
 }
 
 const CONTADORES_ZERADOS: ContadoresChunkRetrospectiva = {
@@ -122,6 +127,7 @@ export async function executarChunkRetrospectiva(
     persistir: opcoes.modo === "persistir",
     registrar: deps.registrar,
     geradoEm: opcoes.geradoEm,
+    carregarNotas: deps.carregarNotasPessoa,
   });
   contadores.rascunhosOk = resultado.dryRun.filter((d) => d.ok).length;
   for (const r of resultado.persistencia ?? []) {
@@ -154,12 +160,32 @@ export async function carregarCargaPessoaReal(
   );
 }
 
+/** Notas do mentor sob a sessão efêmera dele, descartada ao fim da leitura.
+ *  Só mentor: a jovem não tem notas internas no recorte dela. */
+export async function carregarNotasPessoaReal(
+  pessoa: PessoaElegivelLote,
+  admin: SupabaseClient = createAdminClient(),
+): Promise<readonly NotasDaDupla[] | null> {
+  if (pessoa.papel !== "mentor") return null;
+  const { data: perfil, error } = await admin
+    .from("profiles")
+    .select("user_id")
+    .eq("id", pessoa.pessoaId)
+    .maybeSingle();
+  if (error || !perfil?.user_id) return null;
+  const { carregarNotasDoMentor } = await import("./retrospectiva-notas-ia");
+  return comSessaoEfemera(perfil.user_id, (cliente) =>
+    carregarNotasDoMentor(cliente),
+  );
+}
+
 export const ERRO_PERSISTIR_RECUSADO =
   "persistir recusado: exige confirm=1 e RETROSPECTIVA_LOTE_PERSISTIR=1 no deploy";
 
 export const DEPS_REAIS_LOTE: DependenciasChunkRetrospectiva = {
   montarUniverso: () => montarUniversoElegivel(),
   carregarCargaPessoa: (p) => carregarCargaPessoaReal(p),
+  carregarNotasPessoa: (p) => carregarNotasPessoaReal(p),
 };
 
 /** Núcleo pelo contexto do tick: gate de persistência + chunk completo

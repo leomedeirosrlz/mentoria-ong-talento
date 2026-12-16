@@ -309,16 +309,19 @@ function instrumentosDemo(mentor: boolean): RetroMomento[] {
           pctAvanceiSim: null,
         },
         {
+          // Como sai do lote com RETROSPECTIVA_NOTAS_IA=1 depois da revisão:
+          // título e resumo escritos a partir das notas internas.
           tipo: "registros",
           sessao: false,
+          origem: "resumo-notas",
           encontros: [
             {
               numero: 4,
               trechos: [
                 {
-                  rotulo: "Ponto de virada",
+                  rotulo: "Metas mais curtas",
                   texto:
-                    "Quando trocamos a pauta longa por duas metas semanais curtas, a autonomia destravou.",
+                    "Vocês trocaram a pauta longa por duas metas semanais curtas, e a autonomia destravou.",
                 },
               ],
             },
@@ -326,9 +329,9 @@ function instrumentosDemo(mentor: boolean): RetroMomento[] {
               numero: 8,
               trechos: [
                 {
-                  rotulo: "Prática",
+                  rotulo: "Ensaio em voz alta",
                   texto:
-                    "O ensaio em voz alta tirou o peso da entrevista e trouxe segurança concreta para o próximo passo.",
+                    "O ensaio em voz alta tirou o peso da entrevista e deu mais segurança para o próximo passo.",
                 },
               ],
             },

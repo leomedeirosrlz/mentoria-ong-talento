@@ -26,6 +26,11 @@ import type {
 } from "./retrospectiva-conectores";
 import type { RetroOmissao } from "./retrospectiva-engine-copy";
 import type { PapelRetro } from "./retrospectiva-momentos";
+import { sha256Canonico } from "./retrospectiva-engine-fatos";
+import {
+  cargaComRegistrosResumidos,
+  type MomentoRegistros,
+} from "./retrospectiva-notas-ia";
 
 export type RetroDryRunPar = {
   pessoaId: string;
@@ -37,6 +42,10 @@ export type RetroDryRunPar = {
   /** Envelope raw da copy do modelo por capítulo (apelido da dupla),
    *  preenchido só pelo lote com a flag ligada; ausente = só regra. */
   copyRaw?: readonly string[];
+  /** Resumos das notas internas do mentor por dupla, já validados, que o
+   *  lote preencheu com RETROSPECTIVA_NOTAS_IA=1. As notas em si nunca
+   *  chegam ao par: só o que passou no validador. */
+  registrosResumidos?: Readonly<Record<string, MomentoRegistros>>;
 };
 
 export type RetroDryRunChecklistItem = {
@@ -267,6 +276,19 @@ export function checklistDaEdicao(input: {
   return { checklist, slotsPendentes };
 }
 
+/** Com resumo das notas, o hash ganha as duplas resumidas: ligar a flag
+ *  depois de um rascunho só de regra abre versão nova na fila, e rodar de
+ *  novo com o mesmo conjunto continua sendo no-op (o texto do modelo varia,
+ *  o que a coordenação já revisou não). */
+function hashComResumos(
+  base: string,
+  resumos: RetroDryRunPar["registrosResumidos"],
+): string {
+  const duplas = Object.keys(resumos ?? {}).sort();
+  if (!duplas.length) return base;
+  return sha256Canonico({ base, notas_ia: 1, duplas }).slice(0, 24);
+}
+
 /** Monta o rascunho de UMA edição — lança em falha inesperada; quem isola
  *  o erro por edição é o executarDryRunRetro. */
 export function montarRascunhoDryRun(
@@ -278,8 +300,13 @@ export function montarRascunhoDryRun(
   }
   const geradoEm = opcoes.geradoEm ?? new Date().toISOString();
   const entrada = montarEntradaDaCarga(par.carga, geradoEm);
+  // Os resumos trocam só a tela de registros; fatos e hash saem da carga.
+  const cargaDaSequencia = cargaComRegistrosResumidos(
+    par.carga,
+    par.registrosResumidos,
+  );
   // O raw do lote é só o apelido: as outras cenas não viram omissões.
-  const sequenciaCompleta = montarSequenciaDaEdicao(par.carga, {
+  const sequenciaCompleta = montarSequenciaDaEdicao(cargaDaSequencia, {
     rawPorCapitulo: par.copyRaw,
     cenaIds: par.copyRaw ? ["perfil"] : undefined,
   });
@@ -292,7 +319,7 @@ export function montarRascunhoDryRun(
     pessoaId: par.pessoaId,
     papel: par.papel,
     edicao_key: entrada.edicao_key,
-    fontes_hash: entrada.fontes_hash,
+    fontes_hash: hashComResumos(entrada.fontes_hash, par.registrosResumidos),
     geradoEm,
     sequencia: sequenciaCompleta.cenas,
     conectores: sequenciaCompleta.conectores,

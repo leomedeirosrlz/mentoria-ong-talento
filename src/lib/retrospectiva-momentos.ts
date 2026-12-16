@@ -88,6 +88,10 @@ export type RetroMomento =
       tipo: "registros";
       sessao: boolean;
       encontros: { numero: number; trechos: { rotulo: string; texto: string }[] }[];
+      /** "resumo-notas": títulos e resumos que o modelo escreveu a partir das
+       *  notas internas do mentor, no lote, e que a coordenação revisou.
+       *  Ausente: trechos copiados do registro. */
+      origem?: "resumo-notas";
     }
   | {
       tipo: "competencias";

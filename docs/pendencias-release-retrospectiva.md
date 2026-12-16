@@ -60,6 +60,12 @@ Depois de aplicada, o passo de código é gravar o log em `avisarRetrospectivaPu
 Os checks da Vercel marcam "Account is blocked" na `main`, no #238 e no #239. Isso não vem do código da branch,
 mas pode impedir o deploy de produção depois do merge. Resolver na conta da Vercel antes da janela do release.
 
+## 4. Flags do lote (desligadas por padrão)
+
+- `RETROSPECTIVA_APELIDO_IA=1`: apelido da dupla por modelo.
+- `RETROSPECTIVA_NOTAS_IA=1`: títulos e resumos das notas internas do mentor por modelo (autorizado pelo Thiago em 16/dez). Lê as notas de cada mentor sob a sessão dele e manda ao provedor já sem nomes e contatos; só o resumo validado vai para o rascunho, que a coordenação revisa antes de publicar.
+- As duas exigem provedor configurado (`IA_API_BASE`, `IA_API_KEY`, `IA_MODEL`). Ligue em staging primeiro e rode o lote em dry-run antes de persistir.
+
 ## Checklist do release
 
 - [ ] 0254, 0255 e 0256 aplicadas no staging (conferir o ledger)

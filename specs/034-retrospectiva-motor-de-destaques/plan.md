@@ -18,7 +18,7 @@
 | A2 RLS | Sem leitura nova. Tudo vem da carga sob a sessão do leitor. | `retrospectiva-carga.ts` sem mudança de query |
 | A3 domínio | O motor é puro. A soma de horas e as regras de escolha ficam em `src/lib`. | testes de domínio |
 | A4 rota pública | Não se aplica. | |
-| A5 LGPD | Sem dado novo. O modelo recebe só ids de categoria e contagens. | teste sobre a string do prompt |
+| A5 LGPD | Apelido: só ids de categoria e contagens. Resumo das notas (US6): notas do próprio mentor, higienizadas, autorizado pelo Thiago; só o resumo validado e revisado é gravado. | testes sobre a string do prompt e sobre a montagem |
 | A6 UI | Kit e Tailwind/CSS modules já usados no player. Copy sem travessão. Botões com foco gerenciado. | eslint + testes de render |
 | A7 demo | As fixtures passam pelas mesmas funções da produção. | `fixtures-demo.ts` |
 | A8 gates | tsc, eslint, vitest e guard. | DoD |
@@ -35,7 +35,8 @@ src/lib/retrospectiva-roteiro.ts         # destaques não mudam a escolha do fec
 src/lib/retrospectiva-agregada-telas.ts  # telas novas, perguntas, durações, cartão.horas
 src/lib/retrospectiva-individual.ts      # soma, junção e escolha na história pessoal
 src/lib/retrospectiva-apelido-ia.ts      # apelido por modelo (lote, flag)
-src/lib/retrospectiva-edicao-agregada.ts # reaplicação viva do apelido publicado
+src/lib/retrospectiva-edicao-agregada.ts # reaplicação viva do apelido e do resumo publicados
+src/lib/retrospectiva-notas-ia.ts        # resumo das notas internas do mentor (lote, flag)
 src/components/retrospectiva/*           # cenas reaproveitadas, cartaz de horas, modo leitura
 ```
 
@@ -73,6 +74,17 @@ Sem operação nova. A coordenação continua revisando pela fila existente.
    - Para ligar: a flag `=1` e um provedor configurado. O lote só persiste com `RETROSPECTIVA_LOTE_PERSISTIR=1` e `confirm=1`.
    - Cada pessoa pode esperar até 2,5 s pelo modelo. Reduza o `limite` do lote ao ligar.
    - O `fontes_hash` não inclui o apelido. Uma edição já gerada só ganha o apelido do modelo quando as fontes mudam ou quando a revisão rejeita o rascunho e ele é gerado de novo.
+
+5. A flag `RETROSPECTIVA_NOTAS_IA` também fica desligada por padrão e exige provedor configurado.
+   - Com ela, o job lê as notas de cada mentor sob a sessão efêmera dele (`carregarNotasPessoaReal`) e chama o modelo uma vez por dupla, com até 12 s de prazo. Reduza o `limite` do lote ao ligar.
+   - O `fontes_hash` ganha as duplas que receberam resumo. Ligar a flag depois de um rascunho só de regra abre uma versão nova na fila; rodar de novo com o mesmo conjunto é no-op, então o texto que a coordenação revisou não muda sozinho.
+
+## Resumo das notas do mentor (US6)
+
+- **Entrada:** por encontro realizado com nota escrita, tema, reflexões, observações e o detalhe do próximo passo "outro". Cada nota é aparada em 600 caracteres; nomes da dupla, e-mails, telefones, links e números longos viram marcadores. No máximo os 24 encontros mais recentes.
+- **Saída:** JSON com de dois a cinco `{numero, titulo, resumo}`. O validador descarta item com número fora do prompt, repetido, título acima de 40 ou resumo acima de 170 caracteres, nome, contato, número longo, travessão, aspas, emoji, primeira pessoa do leitor ou assunto sensível. Com menos de dois válidos, nada.
+- **Onde fica:** um momento `registros` com `origem: "resumo-notas"` no rascunho, no lugar dos trechos. A tela pergunta "O que você anotou pelo caminho?" e mostra título, encontro e resumo, sem aspas. A fala da Liza muda para "Resumi alguns desses momentos pra você."
+- **Leitura viva:** `resumosDaMontagemPublicada` lê só a versão publicada e devolve o resumo por dupla; `cargaComRegistrosResumidos` o coloca antes da montagem da sequência.
 
 ## Validação da copy do apelido
 
