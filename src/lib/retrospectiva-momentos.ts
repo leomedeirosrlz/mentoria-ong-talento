@@ -18,6 +18,7 @@ export type DeltaRoda = { id: string; label: string; de: number; para: number };
 export type RetroMomento =
   | {
       tipo: "capa";
+      datasParciais?: boolean;
       /** null no recorte do mentor — a edição dele nunca nomeia a jovem. */
       jovem: string | null;
       mentor: string;
@@ -26,6 +27,9 @@ export type RetroMomento =
       fim: string | null;
       fase: FaseRetrospectiva;
       emAndamento: boolean;
+      /** Marco "Início" do cronograma da turma, quando vem antes do primeiro
+       *  encontro (spec 033). Só o motor de destaques preenche. */
+      inicioTurma?: string | null;
     }
   | {
       tipo: "numeros";
@@ -56,6 +60,8 @@ export type RetroMomento =
       /** chave do SENTIMENTO_AVALIACAO mais citado — nunca no recorte mentor */
       sentimentoTop: string | null;
       pctAvanceiSim: number | null;
+      /** Contagem crua por trás do percentual. Edições salvas antes não têm. */
+      avancei?: { sim: number; de: number } | null;
     }
   | {
       tipo: "roda";
@@ -87,6 +93,28 @@ export type RetroMomento =
       jaFacoBemInicio: number | null;
       jaFacoBemFim: number | null;
       total: number;
+    }
+  // Destaques (spec 034): derivados pelo motor em retrospectiva-destaques.ts.
+  | {
+      tipo: "horas";
+      /** Soma de duracao_min; só existe quando toda sessão tem duração. */
+      minutos: number;
+      encontros: number;
+      sessao: boolean;
+    }
+  | {
+      tipo: "assuntos";
+      lista: { id: string; tema: string; encontros: number; numeros: number[] }[];
+      /** Os encontros citados na lista, para abrir cada assunto. */
+      encontros: { numero: number; data: string | null; tema: string | null }[];
+    }
+  | {
+      tipo: "persona";
+      id: string;
+      nome: string;
+      frase: string;
+      /** "modelo" só quando a copy revisada do apelido foi reaplicada. */
+      origem: "regra" | "modelo";
     }
   | {
       tipo: "final";
@@ -127,6 +155,7 @@ export function duracaoJornada(
 
 /** "8 meses" / "6 semanas" — o recorte que lê natural numa frase. */
 export function duracaoTexto(d: Duracao): string {
+  if (d.dias < 7) return d.dias === 1 ? "1 dia" : `${d.dias} dias`;
   if (d.meses >= 2) return `${d.meses} meses`;
   return d.semanas === 1 ? "1 semana" : `${d.semanas} semanas`;
 }
@@ -258,6 +287,12 @@ export function momentosRetrospectiva(
               comAvancei.length) *
               100
           )
+        : null,
+      avancei: comAvancei.length
+        ? {
+            sim: comAvancei.filter((a) => a.avancei === "sim").length,
+            de: comAvancei.length,
+          }
         : null,
     };
     // pro mentor sem média liberada não há o que contar — o momento some

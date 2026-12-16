@@ -106,10 +106,8 @@
   min-width: 44px;
   min-height: 44px;
   place-items: center;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-  background-color: color-mix(in srgb, currentColor 8%, transparent);
-  backdrop-filter: blur(8px);
+  border-radius: 6px;
+  background-color: transparent;
   color: inherit;
   opacity: 0.85;
   transition:
@@ -140,7 +138,9 @@
 :global(html):has(.palco) {
   scrollbar-gutter: auto;
 }
-.cabecalho[data-formando="true"]:not(:focus-within) .utilitario {
+.cabecalho[data-formando="true"] {
+  visibility: hidden;
+  transition: none;
   opacity: 0;
   pointer-events: none;
 }
@@ -157,3 +157,32 @@
 }
 
 .palco[data-pausado="true"] * { animation-play-state: paused !important; }
+
+/* Quem navega em pausa ainda precisa ler a próxima página inteira. */
+.palco[data-modo-retro="agregada"][data-pausado="true"] [data-sem-movimento] * {
+  animation: none !important;
+}
+
+/* A página que desliza é transparente. O grão fica na tinta do palco. */
+.palco[data-modo-retro="agregada"] .fundoTinta::after {
+  opacity: .16;
+}
+.palco[data-modo-retro="agregada"] [data-tela-tipo]:not([data-tela-tipo="card"]) {
+  text-shadow: 0 1px 9px color-mix(in srgb, var(--retro-papel) 55%, transparent);
+}
+.palco[data-modo-retro="agregada"] [data-preludio] h2 {
+  font-size: clamp(2rem, min(10.4vw, 8.4dvh), 5.6rem);
+  overflow-wrap: anywhere;
+  max-width: min(17ch, 100%);
+  font-weight: 600;
+}
+.palco[data-modo-retro="agregada"] [data-preludio] em {
+  margin-top: .04em;
+  line-height: 1.12;
+}
+@media (prefers-reduced-motion: reduce) { .cabecalho { transition: none; } }
+
+.palco[data-modo-retro="agregada"] [data-preludio] :is(h2,em) {
+  letter-spacing: 0;
+  line-height: 1.12;
+}

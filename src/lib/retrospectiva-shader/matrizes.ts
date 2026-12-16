@@ -71,13 +71,25 @@ export const MATRIZES = {
     luz: "M40 -20H48L18 120H10Z M84 -20H92L60 120H52Z",
     pivo: [0.50, 0.50], movimento: [0.024, 0.016, 0.032, 0.012],
   },
+  horizonte: {
+    // Um arco nascendo na quina inferior, raios leves e uma linha de horizonte. O centro fica livre para o envelope.
+    banho: "M44 100A42 42 0 0 1 128 100Z M-18 92Q12 87 34 90V125H-18Z",
+    luz: "M109.7 54.8L116.3 41.3L113.6 40.0L107.0 53.5Z M92.8 49.4L94.4 34.5L91.4 34.2L89.8 49.1Z M75.1 50.2L71.5 35.6L68.6 36.3L72.2 50.9Z M58.7 56.9L50.3 44.4L47.8 46.1L56.2 58.6Z M45.6 68.8L33.5 60.0L31.7 62.4L43.9 71.2Z M37.4 84.5L23.0 80.4L22.1 83.2L36.6 87.4Z M-18 95Q12 90 34 93L34 95.5Q12 92.5 -18 97.5Z",
+    pivo: [0.86, 1.0], movimento: [0.014, 0.02, 0.09, 0.016],
+  },
+  constelacao: {
+    // Estrelas de cinco pontas nos cantos, ligadas por traços finos. O centro fica livre para a fileira de estrelas da cena.
+    banho: "M15.6 7.1L16.7 13.4L22.9 14.7L17.3 17.8L17.9 24.1L13.3 19.7L7.5 22.3L10.3 16.5L6.1 11.8L12.3 12.6Z M77 3.1L79.1 6.7L83.3 6.2L80.5 9.4L82.3 13.2L78.4 11.5L75.4 14.4L75.8 10.2L72.1 8.2L76.2 7.2Z M95.4 54.6L95.5 61.7L102 64.3L95.3 66.6L94.8 73.6L90.6 67.9L83.7 69.6L87.8 63.9L84.1 57.8L90.8 60Z M23.4 81L25.5 85.5L30.4 85.3L26.9 88.7L28.6 93.3L24.3 90.9L20.4 94L21.3 89.1L17.2 86.4L22.1 85.8Z",
+    luz: "M14 16.3L78 9.3L78 8.7L14 15.7Z M77.7 9.1L91.7 64.1L92.3 63.9L78.3 8.9Z M91.9 63.7L23.9 87.7L24.1 88.3L92.1 64.3Z M-13.8 40.3L14.2 16.3L13.8 15.7L-14.2 39.7Z M52 88.5L52.9 90.8L55.3 90.9L53.4 92.5L54.1 94.8L52 93.5L49.9 94.8L50.6 92.5L48.7 90.9L51.1 90.8Z M40 -5L40.7 -3L42.9 -2.9L41.2 -1.6L41.8 0.4L40 -0.7L38.2 0.4L38.8 -1.6L37.1 -2.9L39.3 -3Z",
+    pivo: [0.5, 0.5], movimento: [0.012, 0.016, 0.05, 0.02],
+  },
 } as const;
 
 export type MatrizVidro = keyof typeof MATRIZES;
 export const ORDEM_MATRIZES = Object.keys(MATRIZES) as MatrizVidro[];
 
 // A margem permite deslocar a chapa sem esticar o último texel no campo visível.
-export const GRADE_ATLAS = [6, 2] as const;
+export const GRADE_ATLAS = [7, 2] as const;
 export const MARGEM_ATLAS = 0.22;
 export const LADO_CHAPA = 320;
 

@@ -12,7 +12,8 @@ import type {
 } from "@/lib/retrospectiva-edicao-cenas";
 import type { RetroMomento } from "@/lib/retrospectiva-momentos";
 import { duracaoTexto } from "@/lib/retrospectiva-momentos";
-import { formatarPeriodoCartaz } from "./cartaz-agregado";
+import { medidaDeTempo } from "@/lib/retrospectiva-stories";
+import { formatarPeriodoCartaz, tituloCartaz } from "./cartaz-agregado";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 
 function dataCurta(iso: string | null | undefined): string | null {
@@ -52,19 +53,17 @@ function MomentoCapaLinear({
   const titulo =
     momento.jovem
       ? `${trilha} com ${momento.mentor}`
-      : totalCapitulos > 1
-        ? `Capítulo ${numeroCapitulo} · ${trilha}`
-        : trilha;
+      : momento.trilha === "especialista" ? trilha : "Sua prática na mentoria";
 
   return (
-    <header className="space-y-1.5 border-b border-white/12 pb-5">
+    <header className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[#c7e08a]">
         {totalCapitulos > 1 && (
           <span>
             Capítulo {numeroCapitulo} de {totalCapitulos}
           </span>
         )}
-        {periodo && <span>{periodo}</span>}
+        {periodo && <span>{momento.datasParciais && "Datas conhecidas · "}{periodo}</span>}
         {momento.emAndamento && <span>Em andamento</span>}
       </div>
       <h2 className="text-2xl font-medium tracking-tight text-[#FAF8F0]">
@@ -100,24 +99,35 @@ function MomentoLinear({
             {momento.realizados}
           </span>
           <span className="text-sm text-white/75">
-            de {momento.total} {momento.sessao ? "sessões" : "encontros"}
+            {momento.total > momento.realizados && `de ${momento.total} `}
+            {momento.sessao ? (momento.total === 1 ? "sessão" : "sessões") : (momento.total === 1 ? "encontro" : "encontros")}
             {momento.duracao ? ` · ${duracaoTexto(momento.duracao)}` : ""}
           </span>
         </div>
       );
     case "trilha":
       if (!momento.encontros.length) return null;
+      if (!momento.encontros.some(e => e.tema)) {
+        const datas = momento.encontros.flatMap(e => e.data ? [e.data] : []);
+        if (!datas.length) return null;
+        return (
+          <ol aria-label="Dias de conversa" className="flex flex-wrap gap-2">
+            {datas.map((data, i) => (
+              <li key={i} className="border-b border-[#c7e08a]/40 py-2 font-mono text-sm text-[#c7e08a]">
+                <time dateTime={data}>{dataCurta(data)}</time>
+              </li>
+            ))}
+          </ol>
+        );
+      }
       return (
-        <ol className="divide-y divide-white/10 border-t border-white/10">
-          {momento.encontros.map((encontro) => (
+        <ol aria-label="Conversas com tema" className="divide-y divide-white/10 border-t border-white/10">
+          {momento.encontros.filter(e => e.tema?.trim()).map((encontro) => (
             <li key={encontro.numero} className="flex gap-3 py-2 text-sm">
-              <span className="w-16 shrink-0 font-mono text-xs tabular-nums text-[#c7e08a]">
+              <span className="w-20 shrink-0 font-mono text-xs tabular-nums text-[#c7e08a]">
                 {dataCurta(encontro.data) ?? `#${encontro.numero}`}
               </span>
-              <span className="text-white/85">
-                {encontro.tema ??
-                  `${momento.sessao ? "Sessão" : "Encontro"} ${encontro.numero}`}
-              </span>
+              <span className="text-white/85">{encontro.tema}</span>
             </li>
           ))}
         </ol>
@@ -183,7 +193,7 @@ function MomentoLinear({
               {momento.temasTop.map((tema) => (
                 <li
                   key={tema}
-                  className="rounded-full border border-[#a0c644]/35 bg-[#a0c644]/12 px-3 py-1 text-xs font-medium text-[#e5f1c3]"
+                  className="border-b border-[#a0c644]/35 py-1 text-xs font-medium text-[#e5f1c3]"
                 >
                   {tema}
                 </li>
@@ -307,14 +317,49 @@ function MomentoLinear({
           )}
         </div>
       );
-    case "final":
+    case "horas": {
+      const medida = medidaDeTempo(momento.minutos);
+      if (!medida) return null;
       return (
-        <p className="text-sm text-white/60">
-          {momento.emAndamento
-            ? "Este capítulo continua."
-            : "Este capítulo se encerrou por aqui."}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-4xl font-semibold tabular-nums text-[#a0c644]">
+            {medida.valor}
+          </span>
+          <span className="text-sm text-white/75">
+            {medida.legenda}
+            {` · ${momento.encontros} ${momento.sessao ? (momento.encontros === 1 ? "sessão" : "sessões") : (momento.encontros === 1 ? "encontro" : "encontros")}`}
+          </span>
+        </div>
       );
+    }
+    case "assuntos":
+      if (!momento.lista.length) return null;
+      return (
+        <div className="space-y-2">
+          <p className="font-mono text-xs text-[#c7e08a]">Os assuntos das conversas</p>
+          <ul className="divide-y divide-white/10 border-t border-white/10">
+            {momento.lista.map((assunto) => (
+              <li key={assunto.id} className="flex items-baseline justify-between gap-4 py-2 text-sm">
+                <span className="text-white/85">{assunto.tema}</span>
+                <span className="shrink-0 font-mono text-xs tabular-nums text-[#c7e08a]">
+                  {assunto.encontros} {assunto.encontros === 1 ? "encontro" : "encontros"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    case "persona":
+      return (
+        <div className="space-y-1.5">
+          <p className="font-mono text-xs text-[#c7e08a]">O apelido de vocês</p>
+          <p className="text-2xl font-medium tracking-tight text-[#FAF8F0]">{momento.nome}</p>
+          <p className="text-sm leading-relaxed text-white/80">{momento.frase}</p>
+        </div>
+      );
+    case "final":
+      // O fecho já vem da narrativa. O estado fica na capa do capítulo.
+      return null;
   }
 }
 
@@ -365,7 +410,7 @@ function CardLinear({
   return (
     <footer className="space-y-3 border-t border-[#a0c644]/35 pt-6 text-center">
       <p className="font-mono text-xs text-[#c7e08a]">
-        {payload.papel === "mentor" ? "Cartaz da sua prática" : "Cartaz da edição"}
+        {tituloCartaz(payload)}
       </p>
       <p className="text-4xl font-semibold tabular-nums text-[#FAF8F0]">
         {payload.realizados}
@@ -381,7 +426,7 @@ function CardLinear({
             type="button"
             variant="outline"
             onClick={onVerCartazes}
-            className="min-h-11 rounded-full border-[#a0c644]/50 bg-[#a0c644]/15 px-5 text-sm font-medium text-[#FAF8F0] hover:bg-[#a0c644]/25"
+            className="min-h-11 rounded-md border-[#a0c644]/50 bg-[#a0c644]/15 px-5 text-sm font-medium text-[#FAF8F0] hover:bg-[#a0c644]/25"
           >
             <Cards size={17} className="mr-2" aria-hidden />
             Abrir cartazes para salvar PNG
@@ -435,7 +480,7 @@ export function ModoLinearAgregado({
               type="button"
               variant="ghost"
               onClick={onVoltarStories}
-              className="min-h-11 gap-2 rounded-full px-3 text-sm text-[#FAF8F0] hover:bg-white/10"
+              className="min-h-11 gap-2 rounded-md px-3 text-sm text-[#FAF8F0] hover:bg-white/10"
             >
               <ArrowLeft size={16} aria-hidden />
               Voltar aos stories
@@ -463,6 +508,7 @@ export function ModoLinearAgregado({
       )}
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-5 py-10 sm:px-8">
         {cenas.map((cena) => {
+          if (cena.tipo === "momento" && cena.tipoMomento === "final") return null;
           const novoCapitulo = quebras.has(cena.chave);
           const numeroCapitulo =
             cena.indiceCapitulo != null

@@ -36,6 +36,9 @@ const HALO_PX = 16;
 // O prisma herda o relógio do banner sem aceleração extra: na cápsula a frente
 // de luz percorre o perímetro menor em movimento calmo, sem correr.
 const PRISMA_TIME_SCALE = 1.0;
+// Cada pressão solta uma onda no material; cliques seguidos se sobrepõem em até 4 anéis.
+const ONDAS_MAX = 4;
+const ONDA_DURACAO_MS = 850;
 
 const VS_CETIM = `#version 300 es
 precision highp float;
@@ -158,6 +161,10 @@ uniform float uBordaMod;
 uniform float uHover;
 uniform float uPress;
 uniform sampler2D uIluminacao;
+uniform vec4 uOnda0; // x, y em px a partir do centro, progresso 0..1 e flag de onda ativa
+uniform vec4 uOnda1;
+uniform vec4 uOnda2;
+uniform vec4 uOnda3;
 
 in vec2 vPonto;
 flat in vec3 vRelogios;
@@ -175,6 +182,20 @@ float hash21(vec2 p) {
 
 ${GLSL_PRISMA_OPTICA}
 
+// Anel que sai do ponto tocado. crista = fio de luz na frente da onda;
+// desvio = deslocamento assinado do espectro (a frente "dobra" o material).
+void anelOnda(vec4 o, vec2 p, vec2 metade, inout float crista, inout float desvio) {
+  if (o.w < .5) return;
+  float t = o.z;
+  float raio = (1. - pow(1. - t, 3.)) * length(abs(o.xy) + metade);
+  float x = length(p - o.xy) - raio;
+  float vida = pow(1. - t, 1.7) * smoothstep(0., .05, t);
+  float largo = 6. + 10. * t;
+  float fino = 1.5 + 1.6 * t;
+  crista += exp(-.5 * x * x / (fino * fino)) * vida;
+  desvio += -x / largo * exp(-.5 * x * x / (largo * largo)) * vida;
+}
+
 void main() {
   vec2 metade = uCaixa.xy * .5 - uCaixa.z - .8;
   float raio = min(uCaixa.w - .8, min(metade.x, metade.y));
@@ -189,9 +210,20 @@ void main() {
   vec3 centro = mix(vec3(.075, .105, .092), vec3(.132, .172, .138), 1. - yNorm);
   float grao = (hash21(floor(vPonto + uCaixa.xy * .5)) - .5) * .081;
 
+  float crista = 0.;
+  float desvio = 0.;
+  if (uOnda0.w + uOnda1.w + uOnda2.w + uOnda3.w > .5) {
+    anelOnda(uOnda0, vPonto, metade, crista, desvio);
+    anelOnda(uOnda1, vPonto, metade, crista, desvio);
+    anelOnda(uOnda2, vPonto, metade, crista, desvio);
+    anelOnda(uOnda3, vPonto, metade, crista, desvio);
+    crista = min(crista, 1.2);
+  }
+  vec3 brilhoOnda = vec3(.98, .95, .84) * crista * .27;
+
   // O miolo escuro da cápsula dispensa amostragem do mapa de espectro.
   if (d < -9.5) {
-    vec3 face = clamp(centro + vec3(grao * .12), 0., 1.);
+    vec3 face = clamp(centro + brilhoOnda + vec3(grao * .12), 0., 1.);
     fragColor = vec4(face * dentro, dentro);
     return;
   }
@@ -222,6 +254,7 @@ void main() {
   vec3 onda = 4. * a + vFaseOptica;
   vec3 dobra = 7. * a - .63 * vFaseOptica;
   angulo += .080 * sin(onda) + .035 * sin(dobra);
+  angulo += desvio * vec3(.78, 1., 1.22) * .46;
   vec3 foco = inversesqrt(max(vec3(.26), abs(1. + .32 * cos(onda) + .245 * cos(dobra))));
   vec3 u = angulo / (2. * PI);
   float fresnel = .044 + .956 * pow(1. - clamp(dot(-incidente, normal), 0., 1.), 5.);
@@ -229,7 +262,7 @@ void main() {
   vec3 refletido = luzIncidente(uIluminacao, u + .021 + .014 * faceta, vRelogios + .012, .65);
   vec3 espectro = (.94 + .19 * foco) * direto + (.15 + .37 * fresnel) * refletido;
   float ganho = mix(.28 + .95 * arcoToque, 1. + .75 * arcoToque, uBordaMod);
-  espectro *= ganho;
+  espectro *= ganho * (1. + 1.2 * crista);
 
   vec3 energia = vec3(
     dot(espectro, vec3(.976, .020, .004)),
@@ -245,6 +278,7 @@ void main() {
   float pico = max(linear.r, max(linear.g, linear.b));
   float halo = (.50 * exp(-foraDoFio / 2.7) + .32 * exp(-.5 * foraDoFio * foraDoFio / 32.))
              * (.25 + .75 * pico) * smoothstep(-1.8, -.45, d) * (1. - smoothstep(7., uCaixa.z + .8, foraDoFio));
+  halo *= 1. + 1.1 * min(crista, 1.);
   halo *= mix(.22 + .78 * clamp(arcoToque, 0., 1.), .72 + .55 * clamp(arcoToque, 0., 1.), uBordaMod);
 
   // No perímetro curto da cápsula o mip da difusão dispara e o halo vira uma
@@ -253,7 +287,7 @@ void main() {
   vec3 luzDifusa = paraTela(1. - exp(-1.28 * ganho * luzIncidente(uIluminacao, u, vRelogios, difusao)));
 
   float beira = exp(-max(0., -d) / 4.5) * smoothstep(-10., -1., d);
-  centro += linear * beira * (.20 + .26 * arcoToque) + grao * (.12 + .65 * beira);
+  centro += linear * beira * (.20 + .26 * arcoToque) + grao * (.12 + .65 * beira) + brilhoOnda;
 
   float prismaA = fio + (1. - fio) * halo;
   vec3 prismaRgb = tinta * fio + luzDifusa * (1. - fio) * halo;
@@ -292,6 +326,9 @@ export function BotaoShader({
 
   const ptrRef = useRef({ x: 0.5, y: 0.5, hover: 0, press: 0 });
   const bordaRef = useRef(borda);
+  const ondasRef = useRef(
+    Array.from({ length: ONDAS_MAX }, () => ({ x: 0.5, y: 0.5, t0: -Infinity })),
+  );
 
   useEffect(() => {
     bordaRef.current = borda;
@@ -382,6 +419,9 @@ export function BotaoShader({
     const uBordaMod = gl.getUniformLocation(program, "uBordaMod");
     const uHover = gl.getUniformLocation(program, "uHover");
     const uPress = gl.getUniformLocation(program, "uPress");
+    const uOndas = ehCetim
+      ? []
+      : Array.from({ length: ONDAS_MAX }, (_, i) => gl.getUniformLocation(program, `uOnda${i}`));
 
     if (!ehCetim) {
       gl.useProgram(program);
@@ -389,6 +429,7 @@ export function BotaoShader({
       gl.uniform1i(uIluminacao, 0);
     }
 
+    let raioBorda = 0;
     let wCss = 0;
     let hCss = 0;
     let wPx = 0;
@@ -402,6 +443,12 @@ export function BotaoShader({
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       wCss = largura;
       hCss = altura;
+      // A borda desenhada segue os cantos do botão, inclusive no cartaz.
+      const raio = canvas.parentElement
+        ? getComputedStyle(canvas.parentElement).borderTopLeftRadius
+        : "";
+      const maximo = Math.max(1, (hCss - 2 * HALO_PX) * 0.5);
+      raioBorda = raio.endsWith("px") ? Math.min(maximo, parseFloat(raio)) : maximo;
       wPx = Math.max(48, Math.round(largura * dpr));
       hPx = Math.max(36, Math.round(altura * dpr));
       if (canvas.width !== wPx || canvas.height !== hPx) {
@@ -427,11 +474,13 @@ export function BotaoShader({
         rafId = 0;
         return;
       }
+      // Com onda no ar o botão sobe a 60 fps; sem ela volta ao ritmo calmo de 30.
+      const ondaNoAr = !ehCetim && ondasRef.current.some((o) => agora - o.t0 < ONDA_DURACAO_MS);
       if (
         !mapaPronto ||
         !wCss ||
         !hCss ||
-        agora - desenhou < 1000 / 30 - 1 ||
+        agora - desenhou < (ondaNoAr ? 1000 / 60 : 1000 / 30) - 1 ||
         document.hidden
       ) {
         rafId = requestAnimationFrame(frame);
@@ -454,8 +503,20 @@ export function BotaoShader({
       } else {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, textura);
-        const raioCapsula = Math.max(1, (hCss - 2 * HALO_PX) * 0.5);
-        gl.uniform4f(uCaixa, wCss, hCss, HALO_PX, raioCapsula);
+        gl.uniform4f(uCaixa, wCss, hCss, HALO_PX, raioBorda);
+        const larguraUtil = Math.max(1, wCss - 2 * HALO_PX);
+        const alturaUtil = Math.max(1, hCss - 2 * HALO_PX);
+        ondasRef.current.forEach((o, i) => {
+          const idade = Math.max(0, agora - o.t0);
+          const ativa = idade < ONDA_DURACAO_MS;
+          gl.uniform4f(
+            uOndas[i],
+            (o.x - 0.5) * larguraUtil,
+            (o.y - 0.5) * alturaUtil,
+            ativa ? idade / ONDA_DURACAO_MS : 1,
+            ativa ? 1 : 0,
+          );
+        });
       }
       gl.uniform2f(uPtr, hx, hy);
       const t = (agora - inicio) * 0.001;
@@ -518,7 +579,12 @@ export function BotaoShader({
       if (textura) gl.deleteTexture(textura);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(program);
-      gl.getExtension?.("WEBGL_lose_context")?.loseContext();
+      // Só libera o contexto se o canvas saiu do DOM: o Strict Mode (e qualquer
+      // nova execução do efeito) reaproveita o mesmo canvas, e um contexto perdido
+      // não compila mais nada.
+      setTimeout(() => {
+        if (!canvas.isConnected) gl.getExtension?.("WEBGL_lose_context")?.loseContext();
+      }, 0);
     };
   }, [reduced, fallbackCss, ehCetim]);
 
@@ -529,9 +595,20 @@ export function BotaoShader({
     ptrRef.current.y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
   };
 
+  // Reaproveita a onda mais antiga: as recentes seguem seu curso sem reiniciar.
+  const soltarOnda = (x: number, y: number) => {
+    const ondas = ondasRef.current;
+    let alvo = ondas[0];
+    for (const o of ondas) if (o.t0 < alvo.t0) alvo = o;
+    alvo.x = x;
+    alvo.y = y;
+    alvo.t0 = performance.now();
+  };
+
   const aoPressionar = (e: PointerEvent<HTMLButtonElement>) => {
     atualizarPtr(e);
     ptrRef.current.press = 1;
+    soltarOnda(ptrRef.current.x, ptrRef.current.y);
     onRipple?.(e.clientX, e.clientY, 0.9);
   };
 
@@ -574,6 +651,9 @@ export function BotaoShader({
             }
       }
       onPointerDown={aoPressionar}
+      onKeyDown={(e) => {
+        if ((e.key === "Enter" || e.key === " ") && !e.repeat) soltarOnda(0.5, 0.5);
+      }}
       whileHover={disabled || reduced || semHover ? undefined : { scale: 1.015 }}
       whileTap={disabled || reduced ? undefined : { scale: 0.975 }}
       transition={MOLA_BOTAO}

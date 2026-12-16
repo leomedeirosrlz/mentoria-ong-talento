@@ -1,0 +1,32 @@
+.cena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.6dvh, 16px);
+  width: 100%;
+  height: 100%;
+  padding: max(68px, 9dvh) 12px max(20px, 3.5dvh);
+  text-align: center;
+  color: #FAF8F0;
+}
+
+.palcoRoda {
+  position: relative;
+  width: min(100%, calc(45dvh * 376 / 312), 29rem);
+  aspect-ratio: 376 / 312;
+  touch-action: none;
+  cursor: pointer;
+}
+
+@media (max-height: 540px) {
+  .cena {
+    padding-top: max(52px, 7dvh);
+    padding-bottom: max(12px, 2.5dvh);
+    gap: 6px;
+  }
+
+  .palcoRoda {
+    width: min(100%, calc(40dvh * 376 / 312), 24rem);
+  }
+}

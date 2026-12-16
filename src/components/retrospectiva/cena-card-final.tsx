@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
 import {
   imprimirCartaz,
+  garantirFonteMarca,
   prismaDoCartaz,
   modelosDaEdicao,
   tintaDoCartaz,
@@ -158,6 +159,9 @@ function Prova({
       ref.current.dataset.pronto = String(ok);
     };
     desenhar();
+    void garantirFonteMarca().then((recemCarregada) => {
+      if (recemCarregada && presente) desenhar();
+    });
     const prisma = prismaDoCartaz();
     if (!prisma.complete) prisma.addEventListener("load", desenhar);
     if (document.fonts?.status === "loading")
@@ -268,6 +272,9 @@ export function CenaCardFinal({
     };
 
     preparar();
+    void garantirFonteMarca().then((recemCarregada) => {
+      if (recemCarregada && !cancelado) preparar();
+    });
     const moldura = prismaDoCartaz();
     if (!moldura.complete) moldura.addEventListener("load", preparar);
     if (document.fonts?.status === "loading") {

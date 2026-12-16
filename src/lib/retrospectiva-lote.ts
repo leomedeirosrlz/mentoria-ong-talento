@@ -57,6 +57,24 @@ export async function montarParesDoUniverso(
   return pares;
 }
 
+/** Passo assíncrono do apelido por modelo, antes de montar os rascunhos.
+ *  Desligado por padrão; o módulo (e o provider) só carregam com a flag.
+ *  Falha de uma pessoa nunca derruba o lote: o par segue só com regra. */
+async function comApelidoDoModelo(
+  pares: readonly RetroDryRunPar[],
+): Promise<readonly RetroDryRunPar[]> {
+  if (process.env.RETROSPECTIVA_APELIDO_IA !== "1") return pares;
+  const { gerarRawApelidosDaCarga } = await import("./retrospectiva-apelido-ia");
+  const saida: RetroDryRunPar[] = [];
+  for (const par of pares) {
+    const copyRaw = par.carga
+      ? await gerarRawApelidosDaCarga(par.carga).catch(() => null)
+      : null;
+    saida.push(copyRaw ? { ...par, copyRaw } : par);
+  }
+  return saida;
+}
+
 export interface ResultadoLoteRetrospectiva {
   modo: "dry-run" | "persistido";
   total: number;
@@ -77,7 +95,8 @@ export async function executarLoteRetrospectiva(
     geradoEm?: string;
   } = {},
 ): Promise<ResultadoLoteRetrospectiva> {
-  const dryRun = executarDryRunRetro(pares, { geradoEm: opcoes.geradoEm });
+  const paresComCopy = await comApelidoDoModelo(pares);
+  const dryRun = executarDryRunRetro(paresComCopy, { geradoEm: opcoes.geradoEm });
   if (!opcoes.persistir) {
     return { modo: "dry-run", total: pares.length, dryRun, persistencia: null };
   }
@@ -87,7 +106,7 @@ export async function executarLoteRetrospectiva(
     );
   }
   const persistencia = await persistirRascunhosComRegistrar(
-    pares,
+    paresComCopy,
     opcoes.registrar,
     { geradoEm: opcoes.geradoEm },
   );

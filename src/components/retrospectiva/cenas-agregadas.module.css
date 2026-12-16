@@ -4,144 +4,260 @@
   width: 100%;
   height: 100%;
   place-items: center;
-  padding: max(68px, 10dvh) clamp(20px, 5vw, 64px) max(24px, 5dvh);
+  padding: max(68px, 10dvh) clamp(16px, 5vw, 64px) max(22px, 5dvh);
   color: var(--retro-texto);
 }
 
 .miolo {
   display: flex;
   width: min(100%, 40rem);
-  max-height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-direction: column;
   align-items: center;
-  gap: clamp(14px, 2.8dvh, 26px);
+  gap: clamp(12px, 2.5dvh, 24px);
   text-align: center;
 }
 
-.mioloEsquerda {
-  align-items: flex-start;
-  text-align: left;
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  font: 500 clamp(0.75rem, 2.2vw, 0.875rem)/1.3 var(--font-jbmono), monospace;
-  color: var(--retro-tinta);
-}
-
-.tituloGrande {
-  max-width: 16ch;
-  font-size: clamp(2.2rem, min(9.5vw, 7.6dvh), 4.5rem);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-}
-
 .tituloMedio {
-  max-width: 22ch;
-  font-size: clamp(1.65rem, min(6.5vw, 5.2dvh), 2.9rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  max-width: min(22ch, 100%);
+  font-size: clamp(1.6rem, min(6.5vw, 5.2dvh), 2.95rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0;
   text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
-.tituloGrande em,
 .tituloMedio em {
   display: block;
+  margin-top: 0.08em;
   font-style: normal;
   font-weight: 400;
   color: var(--retro-tinta);
 }
 
 .fala {
-  max-width: 42ch;
-  font-size: clamp(1rem, min(3.8vw, 2.5dvh), 1.32rem);
+  max-width: min(40ch, 100%);
+  font-size: clamp(0.98rem, min(3.7vw, 2.45dvh), 1.32rem);
   line-height: 1.44;
   text-wrap: pretty;
   opacity: 0.92;
 }
 
-.conectorInline {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  max-width: 36rem;
-  padding-top: clamp(10px, 2dvh, 18px);
-  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  text-align: left;
+.abre,
+.valor {
+  max-width: 100%;
+  font-size: min(14vw, 11dvh, 6.5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-wrap: balance;
 }
-
-.lizaMini {
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  pointer-events: none;
+.valor {
+  color: var(--retro-tinta);
+  font-size: min(28vw, 20dvh, 11rem);
 }
-
-.conectorTexto {
-  font-size: clamp(0.98rem, 3.4vw, 1.24rem);
-  line-height: 1.38;
-  font-weight: 500;
-  text-wrap: pretty;
+.lembrete {
+  max-width: 24ch;
+  font-size: clamp(1.1rem, min(5.65vw, 4dvh), 2rem);
+  letter-spacing: 0;
+  text-wrap: balance;
+  line-height: 1.24;
 }
-
-/* Lista rolável localmente dentro do palco sem conflitar com swipe/wheel */
-.listaScroll {
-  width: 100%;
-  max-height: min(36dvh, 19rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  padding-right: 4px;
-  text-align: left;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, currentColor 28%, transparent) transparent;
-}
-
-.trilhaLista {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-}
-
-.trilhaItem {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px;
+.fracao {
+  display: inline-flex;
   align-items: baseline;
-  padding: 10px 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  gap: 0.18em;
 }
-
-.trilhaData {
-  min-width: 4.4rem;
-  font: 500 0.78rem/1.3 var(--font-jbmono), monospace;
-  font-variant-numeric: tabular-nums;
+.fracao small {
+  font-size: 0.36em;
+  font-weight: 600;
+  opacity: 0.86;
+}
+.rotulo {
+  font-size: clamp(0.95rem, min(4vw, 2.6dvh), 1.2rem);
+  font-weight: 500;
   color: var(--retro-tinta);
 }
-
-.trilhaTema {
-  font-size: clamp(0.9rem, 3vw, 1rem);
-  line-height: 1.35;
-  opacity: 0.92;
+.afirmacao {
+  max-width: min(14ch, 100%);
+  font-size: clamp(2.1rem, min(10vw, 7dvh), 4.6rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+/* O recado das metas fala com a pessoa: mais leve que o número, na tinta. */
+.recadoMetas {
+  max-width: 26ch;
+  color: var(--retro-tinta);
+  font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.45rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.afirmacao[data-tema] {
+  max-width: min(18ch, 100%);
+  font-size: clamp(1.8rem, min(8.2vw, 5.8dvh), 3.6rem);
+}
+.retrato {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: min(100%, 34rem);
+  min-width: 0;
+  gap: min(2.5dvh, 1.6rem);
+  text-align: center;
 }
 
-/* Métricas e comparativos (Sentimentos, Competências, Plano) */
-.placarLinha {
+.cabeca {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  align-items: baseline;
-  gap: 12px 28px;
+  flex-direction: column;
+  gap: min(1dvh, 10px);
+}
+.objeto {
+  display: block;
+  width: min(63vw, 34dvh, 20rem);
+  transform: rotate(-4deg);
+}
+.total {
+  display: grid;
+  justify-items: center;
+  font-size: min(10vw, 6.5dvh, 4rem);
+  line-height: 1.12;
+  letter-spacing: 0;
+  font-weight: 600;
+  gap: min(1dvh, 10px);
+}
+.total strong {
+  font-size: min(41vw, 23dvh, 14rem);
+  line-height: 1.06;
+  letter-spacing: 0.055em;
+  white-space: nowrap;
+}
+.total strong[data-longo] {
+  font-size: min(29vw, 18dvh, 10rem);
+}
+.retrato[data-lista] {
+  gap: min(3dvh, 1.9rem);
+}
+.retrato[data-lista] .cabeca {
+  flex-direction: row;
+  gap: min(9vw, 4rem);
+}
+.retrato[data-lista] .objeto {
+  width: min(36vw, 18dvh, 10.5rem);
+}
+.retrato[data-lista] .total {
+  font-size: min(6.5vw, 4.6dvh, 2.3rem);
+  gap: 0;
+}
+.retrato[data-lista] .total strong {
+  font-size: min(22vw, 12.8dvh, 7.4rem);
+}
+.retrato[data-lista] .total strong[data-longo] {
+  font-size: min(14vw, 9dvh, 5rem);
+}
+.dica {
+  display: block;
+  font-size: clamp(0.86rem, 3.7vw, 1.05rem);
+  line-height: 1.22;
+  color: var(--retro-texto);
+  text-wrap: balance;
+  opacity: 0.86;
+}
+.pilha {
+  display: grid;
+  justify-items: center;
+  gap: 5dvh;
+  cursor: pointer;
+}
+.recorte {
+  display: block;
+  background:
+    linear-gradient(#fffae4cc, #fff5d6d9),
+    url("/demo/retrospectiva-grao.png") #fff5d6;
+  text-shadow: none;
+  color: #18362b;
+  font-size: clamp(1.08rem, min(5.7vw, 3.9dvh), 1.85rem);
+  line-height: 1.22;
+  font-weight: 500;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  text-align: left;
+}
+.recorte {
+  width: min(78vw, 32rem);
+  padding: 2.25em 1.1em;
+  box-shadow:
+    0.2rem 0.3rem #cee18a,
+    0.5rem 0.65rem #f5c642,
+    0 1.2rem 3rem #0004;
+  transform: rotate(-3deg);
+}
+.recorte::before {
+  content: "";
+  position: absolute;
+  top: -0.65em;
+  left: 29%;
+  width: 42%;
+  height: 1.4em;
+  background: #ffe578c9;
+  rotate: 5deg;
+}
+.recorte[data-longo] {
+  font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.36rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-tela-tipo]:not([data-sem-movimento])) .recorte {
+    animation: virar 0.53s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@keyframes virar {
+  from {
+    opacity: 0;
+    transform: translateX(20%) rotate(11deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .objeto {
+    transition: none !important;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .retrato {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+  }
+  .retrato[data-lista] {
+    grid-template-columns: 30% 1fr;
+    width: min(96%, 52rem);
+  }
+  .retrato[data-lista] .cabeca {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .retrato:not([data-lista]) {
+    display: flex;
+  }
+  .retrato:not([data-lista]) .cabeca {
+    flex-direction: row;
+    gap: 3rem;
+  }
+  .recorte,
+  .recorte[data-longo] {
+    font-size: min(3.8dvh, 1rem);
+  }
 }
 
 .metricaBloco {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -149,34 +265,18 @@
 }
 
 .metricaNumero {
-  font-size: clamp(3.4rem, min(16vw, 12dvh), 6.2rem);
-  font-weight: 600;
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  font-size: clamp(3.5rem, min(17vw, 12.5dvh), 6.5rem);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .metricaUnidade {
-  font: 500 0.85rem/1.3 var(--font-jbmono), monospace;
+  font:
+    500 0.84rem/1.3 var(--font-jbmono),
+    monospace;
   color: var(--retro-tinta);
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  max-width: 34rem;
-}
-
-.chip {
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--retro-tinta) 42%, transparent);
-  background: color-mix(in srgb, var(--retro-tinta) 14%, transparent);
-  font-size: clamp(0.85rem, 2.8vw, 0.95rem);
-  font-weight: 500;
-  line-height: 1.2;
 }
 
 /* Competências: barras comparativas início -> fim */
@@ -201,7 +301,9 @@
 }
 
 .valorComp {
-  font: 600 0.95rem/1 var(--font-jbmono), monospace;
+  font:
+    600 0.95rem/1 var(--font-jbmono),
+    monospace;
   font-variant-numeric: tabular-nums;
   color: var(--retro-tinta);
 }
@@ -211,7 +313,6 @@
   width: 100%;
   height: 10px;
   overflow: hidden;
-  border-radius: 999px;
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
@@ -227,88 +328,72 @@
 }
 
 .deltaDestaque {
-  font: 500 clamp(0.92rem, 3vw, 1.06rem)/1.35 var(--font-jbmono), monospace;
+  font:
+    500 clamp(0.86rem, 2.9vw, 1rem)/1.3 var(--font-jbmono),
+    monospace;
   color: var(--retro-tinta);
   font-variant-numeric: tabular-nums;
 }
 
-/* Registros editoriais (mentor/staff) */
-.registrosLista {
+.estrelas {
   display: flex;
-  flex-direction: column;
-  gap: 18px;
+  justify-content: center;
+  gap: min(3vw, 1rem);
+  margin-top: 2dvh;
 }
-
-.registroItem {
-  display: grid;
-  gap: 6px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+.estrelas button {
+  position: relative;
+  width: clamp(44px, min(14vw, 9dvh), 4.6rem);
+  aspect-ratio: 1;
+  cursor: pointer;
+  color: #ffe885;
+  opacity: 0.5;
+  rotate: -9deg;
+  transition:
+    scale 0.3s,
+    opacity 0.2s,
+    rotate 0.35s;
 }
-
-.registroItem:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+.estrelas button[data-alcancada] {
+  opacity: 1;
 }
-
-.registroMeta {
-  font: 500 0.76rem/1.2 var(--font-jbmono), monospace;
-  color: var(--retro-tinta);
+.estrelas button:nth-child(even) {
+  rotate: 9deg;
 }
-
-.registroTexto {
-  font-size: clamp(0.95rem, 3.2vw, 1.12rem);
-  line-height: 1.48;
-  text-wrap: pretty;
+/* A seleção é um sublinhado: o brilho da estrela é só de meta alcançada. */
+.estrelas button[aria-pressed="true"] {
+  scale: 1.12;
+  rotate: 0deg;
 }
-
-/* Plano + Declaração de Visão */
-.visaoBloco {
+.estrelas button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  bottom: -9px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--retro-texto);
+}
+.estrelas button svg {
   width: 100%;
-  max-width: 34rem;
-  padding: clamp(14px, 2.5dvh, 22px) 0;
-  border-top: 1px solid color-mix(in srgb, var(--retro-tinta) 34%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--retro-tinta) 34%, transparent);
-  text-align: left;
+  height: 100%;
+  overflow: visible;
+}
+.metaEscolhida {
+  margin-top: 1.8dvh;
+  min-height: 13dvh;
+  font-size: clamp(1rem, min(5.6vw, 3.8dvh), 1.7rem);
+  line-height: 1.15;
+  max-width: min(100%, 28ch);
+  text-wrap: balance;
 }
 
-.visaoRotulo {
-  margin-bottom: 6px;
-  font: 500 0.76rem/1.2 var(--font-jbmono), monospace;
-  color: var(--retro-tinta);
+@media (prefers-reduced-motion: reduce) {
+  .estrelas button {
+    transition: none;
+  }
 }
-
-.visaoTexto {
-  font-size: clamp(1.02rem, 3.5vw, 1.28rem);
-  line-height: 1.45;
-  font-weight: 400;
-  text-wrap: pretty;
-}
-
-.metasLista {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-}
-
-.metaItem {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: clamp(0.9rem, 3vw, 1rem);
-  line-height: 1.38;
-}
-
-.metaPonto {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 999px;
-  background: var(--retro-tinta);
-  transform: translateY(-2px);
-}
-
 /* Roda fallback (quando só 1 ponta existe e há deltas) */
 .deltasLista {
   display: grid;
@@ -327,7 +412,9 @@
 }
 
 .deltaNota {
-  font: 600 0.95rem/1.2 var(--font-jbmono), monospace;
+  font:
+    600 0.95rem/1.2 var(--font-jbmono),
+    monospace;
   font-variant-numeric: tabular-nums;
   color: var(--retro-tinta);
 }
@@ -337,7 +424,89 @@
     padding-top: 56px;
     padding-bottom: 16px;
   }
-  .listaScroll {
-    max-height: 28dvh;
+  .miolo {
+    gap: 10px;
   }
+}
+
+/* A chamada vem antes dos dados. Os blocos ocupam seu espaço desde o início. */
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-tela-tipo]:not([data-sem-movimento]))
+    .miolo
+    > :is(.estrelas, .barrasComp, .fala) {
+    animation: entrarBloco 440ms 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  :global([data-tela-tipo]:not([data-sem-movimento])) .miolo > .fala {
+    animation-delay: 520ms;
+  }
+}
+
+@keyframes entrarBloco {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.recado.recado h2 {
+  max-width: 21ch;
+  font-size: clamp(1.5rem, min(8vw, 5.4dvh), 3.6rem);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.pilha,
+.objeto {
+  white-space: normal;
+  border: none;
+  border-radius: 0;
+}
+.objeto.objeto svg {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+.pilha {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Fecho: a Liza de frente, sem moldura de carta, para não repetir o recado. */
+.fecho {
+  display: flex;
+  width: min(100%, 34rem);
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2dvh, 20px);
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.fechoLiza {
+  width: clamp(84px, min(26vw, 15dvh), 128px);
+  aspect-ratio: 1;
+}
+.fechoAssinatura {
+  font-size: clamp(0.9rem, min(3.8vw, 2.4dvh), 1.05rem);
+  font-weight: 500;
+  color: var(--retro-tinta);
+}
+.fechoContexto {
+  max-width: 30ch;
+  font-size: clamp(1.02rem, min(4.6vw, 3dvh), 1.45rem);
+  line-height: 1.35;
+  text-wrap: pretty;
+  opacity: 0.88;
+}
+.fechoPergunta {
+  max-width: 19ch;
+  font-size: clamp(1.7rem, min(8.4vw, 5.6dvh), 3.4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
 }

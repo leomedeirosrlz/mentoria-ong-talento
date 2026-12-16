@@ -29,6 +29,8 @@ export const ENTRADAS = {
   fotograma: { ms: 2200, banho: [-0.07, -0.28, -3, 1.08], luz: [0.04, 0.25, 5, 1.09] },
   moldura: { ms: 2200, banho: [-0.05, -0.1, -4, 1.19], luz: [0.09, 0.14, 5, 1.22] },
   travessia: { ms: 2200, banho: [-0.18, -0.14, -6, 1.08], luz: [0.20, 0.14, 7, 1.10] },
+  constelacao: { ms: 2300, banho: [-0.14, -0.18, -7, 1.12], luz: [0.16, 0.14, 9, 1.08] },
+  horizonte: { ms: 2300, banho: [0.12, 0.22, 8, 0.9], luz: [-0.1, 0.2, -10, 1.1] },
 } as const satisfies Record<MatrizVidro, Entrada>;
 
 export function suave(t: number) {

@@ -479,7 +479,7 @@ describe("FD-3 — fonte completa atravessa a carga até os fatos", () => {
     mocks.getJovemTrilhaEsp.mockResolvedValue([]);
   }
 
-  it("minutos das sessões resolvem horas_de_encontro no caminho de superfície — completo:1 sai da degradação", async () => {
+  it("minutos das sessões resolvem horas_de_encontro no caminho de superfície uma única vez", async () => {
     capituloJovemCompleto();
     const retro = await carregarRetroJovem();
     expect(retro).not.toBeNull();
@@ -487,16 +487,14 @@ describe("FD-3 — fonte completa atravessa a carga até os fatos", () => {
     expect(retro!.jornadas[0].minutosEmDupla).toBe(240);
     expect(retro!.jornadas[0].turma).toBe("2026.1");
 
-    // aceite: montarSlotsCapitulo resolve {{horas_de_encontro}} no caminho
-    // de superfície — o corpo do capítulo vira capitulo-completo:1 com as
-    // horas interpoladas, não a variante degradada
-    const { conectores } = montarSequenciaDaEdicao(retro!);
-    const corpo = conectores.find(
-      (c) => c.juncao === "corpo" && c.indiceCapitulo === 0,
-    );
-    expect(corpo?.bibliotecaId).toBe("biblioteca:jovem:capitulo-completo:1");
-    expect(corpo?.texto).toBe("Tudo isso deu 4 horas de conversa.");
-    expect(corpo?.texto).not.toContain("{{");
+    // aceite (spec 034): os minutos viram o destaque de horas do capítulo
+    // e a fala de tempo da Liza sai, sem texto técnico nem duplicação.
+    const { conectores, cenas } = montarSequenciaDaEdicao(retro!);
+    expect(
+      cenas.filter((c) => c.tipo === "momento" && c.momento.tipo === "horas"),
+    ).toMatchObject([{ indiceCapitulo: 0, momento: { minutos: 240 } }]);
+    expect(conectores.some((c) => c.texto.includes("4 horas"))).toBe(false);
+    expect(conectores.some((c) => c.texto.includes("{{"))).toBe(false);
 
     // e o fato tempo:total chega à entrada factual da edição
     const entrada = montarEntradaDaCarga(retro!, "2026-03-01T12:00:00Z");
@@ -539,7 +537,7 @@ describe("FD-3 — fonte completa atravessa a carga até os fatos", () => {
     expect(avaliacao?.valores.pct_avancei_sim).toBe(50);
   });
 
-  it("degradação: sessão sem duração não emite tempo:total e corpo cai na variante sem horas", async () => {
+  it("degradação: sessão sem duração não emite tempo:total e omite a fala de duração", async () => {
     capituloJovemCompleto();
     // uma sessão sem duracao_min derruba o total pela régua do legado —
     // nunca se inventa 60min
@@ -567,7 +565,8 @@ describe("FD-3 — fonte completa atravessa a carga até os fatos", () => {
     const corpo = conectores.find(
       (c) => c.juncao === "corpo" && c.indiceCapitulo === 0,
     );
-    expect(corpo?.bibliotecaId).toBe("biblioteca:jovem:capitulo-completo:2");
+    expect(corpo).toBeUndefined();
+    expect(conectores.map(c => c.texto).join(" ")).not.toMatch(/\d+ (horas?|minutos?)/);
   });
 
   it("sessão combinada conta uma vez só — mesmo sessao_id não dobra minutos", async () => {
@@ -630,9 +629,13 @@ describe("FD-3 — fonte completa atravessa a carga até os fatos", () => {
     expect(retro!.jornadas[0].minutosEmDupla).toBe(150);
     expect(retro!.jornadas[0].atividade ?? null).toBeNull();
     expect(retro!.jornadas[0].turma).toBe("2026.1");
-    // e as horas resolvem no caminho do mentor também
-    const { conectores } = montarSequenciaDaEdicao(retro!);
-    const corpo = conectores.find((c) => c.juncao === "corpo");
-    expect(corpo?.texto).not.toContain("{{");
+    // e as horas viram destaque no caminho do mentor também
+    const { conectores, cenas } = montarSequenciaDaEdicao(retro!);
+    const falas = conectores.map(c => c.texto).join(" ");
+    expect(
+      cenas.find((c) => c.tipo === "momento" && c.momento.tipo === "horas"),
+    ).toMatchObject({ momento: { minutos: 150 } });
+    expect(falas).not.toMatch(/2 horas e 30 minutos/);
+    expect(falas).not.toContain("{{");
   });
 });

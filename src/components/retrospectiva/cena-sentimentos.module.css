@@ -1,0 +1,65 @@
+/* Uma marca por encontro avaliado. Cada marca guarda o próprio preenchimento
+   (escala contínua escrita pelo relógio da cena), então a onda não acende nem
+   apaga: ela sobe. Passando de 12 marcas, elas afinam e viram uma barra
+   segmentada; passando de 60, a barra fica contínua. */
+.marcas {
+  display: flex;
+  width: min(100%, 22rem);
+  height: clamp(2.6rem, 8dvh, 3.6rem);
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--retro-tinta);
+}
+
+.marcas[data-denso] {
+  height: clamp(1.6rem, 4.6dvh, 2.2rem);
+  gap: 2px;
+}
+
+.marcas[data-continuo] {
+  gap: 0;
+}
+
+.marca {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 0;
+  max-width: 2.2rem;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 38%, transparent);
+}
+
+.marcas[data-denso] .marca {
+  max-width: none;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 38%, transparent);
+}
+
+.marcas[data-continuo] .marca {
+  border-radius: 0;
+  box-shadow: none;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.marcas[data-continuo] .marca:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.marcas[data-continuo] .marca:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.preenche {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  border-radius: inherit;
+  transform: scaleY(var(--cheia, 0));
+  transform-origin: 50% 100%;
+}
+
+.marca[data-cheia] .preenche {
+  --cheia: 1;
+}

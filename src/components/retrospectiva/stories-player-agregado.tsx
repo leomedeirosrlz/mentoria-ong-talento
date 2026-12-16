@@ -12,6 +12,8 @@ import {
   type WheelEvent,
 } from "react";
 import Link from "next/link";
+import { ABERTURA } from "@/lib/retrospectiva-shader/formacao";
+import { historiasPessoais } from "@/lib/retrospectiva-individual";
 import { useRouter } from "next/navigation";
 import {
   animate,
@@ -30,6 +32,10 @@ import type { CenaSpec } from "@/lib/retrospectiva-edicao-cenas";
 import {
   agruparCenasEmTelas,
   duracaoDaTelaAgregada,
+  perguntaDaTela,
+  SAUDACAO_ABERTURA_MS,
+  saudacaoDaAbertura,
+  tempoDaPergunta,
   type TelaAgregada,
 } from "@/lib/retrospectiva-agregada-telas";
 import {
@@ -44,13 +50,18 @@ import {
   CenaCompetencias,
   CenaConectorLiza,
   CenaFechoCapitulo,
-  CenaNumerosTrilha,
-  CenaPlanoVisao,
+  CenaPlanoMetas,
   CenaRegistrosEditorial,
   CenaRodaAgregada,
-  CenaSentimentosTemas,
 } from "./cenas-agregadas";
+import { CenaSentimentosTemas } from "./cena-sentimentos";
 import { Preludio } from "./cenas-conversas";
+import { CenaNumerosTrilha, CenaTempoJuntos } from "./cena-encontros";
+import { CenaHorasAgregada } from "./cena-horas-agregada";
+import {
+  CenaAssuntosAgregada,
+  CenaPersonaAgregada,
+} from "./cena-assuntos-agregada";
 import { IntroAbertura, type FaseAbertura } from "./intro-abertura";
 import { ModoLinearAgregado } from "./modo-linear-agregado";
 import { useReproduzirCena } from "./relogio-da-edicao";
@@ -86,6 +97,7 @@ function PaginaAgregada({
     <motion.div
       data-story={tela.etapa}
       data-tela-tipo={tela.tipo}
+      data-sem-movimento={parado || undefined}
       data-capitulo={tela.indiceCapitulo ?? undefined}
       inert={!presente}
       aria-hidden={!presente}
@@ -102,26 +114,32 @@ function PaginaAgregada({
       variants={{
         entrada: (dir: number = 1) => ({
           opacity: parado ? 1 : 0,
-          y: parado ? 0 : dir * 24,
-          scale: parado ? 1 : 0.985,
+          y: parado ? 0 : dir * (tela.tipo === "capa_capitulo" ? 22 : 12),
         }),
         leitura: {
           opacity: 1,
           y: 0,
-          scale: 1,
           transition: {
-            duration: parado ? 0 : 0.36,
-            delay: parado ? 0 : 0.05,
-            ease: CURVA,
+            // O fundo continua em movimento durante a passagem de uma fala à outra.
+            // A nova linha entra quando a anterior já saiu do campo de leitura.
+            opacity: {
+              delay: parado ? 0 : 0.16,
+              duration: parado ? 0 : 0.27,
+              ease: CURVA,
+            },
+            y: {
+              delay: parado ? 0 : 0.14,
+              duration: parado ? 0 : 0.45,
+              ease: CURVA,
+            },
           },
         },
         saida: (dir: number = 1) => ({
           opacity: 0,
-          y: parado ? 0 : dir * -18,
-          scale: parado ? 1 : 0.985,
+          y: parado ? 0 : dir * -12,
           transition: {
-            duration: parado ? 0 : 0.22,
-            ease: [0.4, 0, 1, 1],
+            duration: parado ? 0 : 0.17,
+            ease: [0.45, 0, 0.7, 1],
           },
         }),
       }}
@@ -140,6 +158,8 @@ interface Gesto {
   y: number;
   inicio: number;
   eixo: "x" | "y" | null;
+  toque: boolean;
+  abriuNaPergunta: boolean;
 }
 
 export function StoriesPlayerAgregado({
@@ -181,7 +201,10 @@ export function StoriesPlayerAgregado({
   const rolagem = useRef({ ultima: -Infinity, total: 0, consumida: false });
   const ultimaTroca = useRef(-Infinity);
 
-  const telas = useMemo(() => agruparCenasEmTelas(cenas), [cenas]);
+  const telas = useMemo(
+    () => historiasPessoais(agruparCenasEmTelas(cenas)),
+    [cenas],
+  );
 
   const indiceInicial = useMemo(() => {
     if (!telaInicial || !telas.length) return 0;
@@ -214,18 +237,12 @@ export function StoriesPlayerAgregado({
     sinalizarPalcoPronto?.();
   }, [sinalizarPalcoPronto]);
 
-  const definirShader = useCallback((instancia: InstanciaRetroShader | null) => {
-    shader.current = instancia;
-  }, []);
-
-  // B2: propaga deslocamento vertical do arraste imperativamente para o shader (zero re-render)
-  useEffect(() => {
-    return arraste.on("change", (valor) => {
-      if (!parado && shader.current) {
-        shader.current.atualizarDeslocamento(valor / 120);
-      }
-    });
-  }, [arraste, parado]);
+  const definirShader = useCallback(
+    (instancia: InstanciaRetroShader | null) => {
+      shader.current = instancia;
+    },
+    [],
+  );
 
   useEffect(() => {
     const el = palco.current;
@@ -271,7 +288,12 @@ export function StoriesPlayerAgregado({
     () => ({ id: tela?.id ?? "vazio", tempo: motionValue(0) }),
     [tela?.id],
   );
-  const duracao = tela ? duracaoDaTelaAgregada(tela) : 4000;
+  const duracao = useMemo(
+    () => (tela ? duracaoDaTelaAgregada(tela) : 4000),
+    [tela],
+  );
+  const [inicio, fecho] = tela ? perguntaDaTela(tela) : ["", ""];
+  const espera = tela ? tempoDaPergunta(tela) : 0;
   const fracao = useTransform(relogio.tempo, [0, duracao], [0, 1]);
 
   const paleta = useMemo(
@@ -300,9 +322,26 @@ export function StoriesPlayerAgregado({
 
   const emRegistro = tela?.tipo === "abertura" && fase !== "convite";
 
+  const horaDaResposta =
+    tela?.tipo === "abertura"
+      ? jaAbriu || emRegistro
+        ? 0
+        : ABERTURA.revelar + SAUDACAO_ABERTURA_MS + espera
+      : espera;
   const ir = useCallback(
     (delta: number) => {
       if (!telas.length) return;
+      // Avançar no suspense entrega a resposta em vez de pular o fato.
+      if (
+        delta > 0 &&
+        !parado &&
+        relogio.tempo.get() < horaDaResposta &&
+        !pausaManual
+      ) {
+        relogio.tempo.set(horaDaResposta + 1);
+        ultimaTroca.current = performance.now();
+        return;
+      }
       const proximo = Math.max(0, Math.min(telas.length - 1, indice + delta));
       const agora = performance.now();
       if (
@@ -312,13 +351,14 @@ export function StoriesPlayerAgregado({
         return;
       }
       ultimaTroca.current = agora;
+      setSegurando(false);
       setDirecao(delta < 0 ? -1 : 1);
       if (telas[indice]?.tipo === "abertura") setJaAbriu(true);
       if (telas[proximo]?.tipo === "abertura") setFase("convite");
       setIndice(proximo);
       palco.current?.focus({ preventScroll: true });
     },
-    [indice, parado, telas],
+    [indice, parado, telas, relogio, horaDaResposta, pausaManual],
   );
 
   const avancar = useCallback(() => ir(1), [ir]);
@@ -444,10 +484,13 @@ export function StoriesPlayerAgregado({
     }
     if (
       e.target instanceof Element &&
-      e.target.closest('[data-scroll-local], [role="listbox"], details[open]')
+      e.target.closest('[role="listbox"], details[open]')
     ) {
       return;
     }
+    const lista =
+      e.target instanceof Element && e.target.closest("[data-scroll-local]");
+    if (lista && lista.scrollHeight > lista.clientHeight + 1) return;
     const r = rolagem.current;
     const agora = performance.now();
     if (agora - r.ultima > 200 || Math.sign(r.total) !== Math.sign(e.deltaY)) {
@@ -476,7 +519,12 @@ export function StoriesPlayerAgregado({
     ) {
       return;
     }
-    if (!alvoProprio(e.target)) {
+    if (e.target instanceof Element) {
+      const lista = e.target.closest("[data-scroll-local]");
+      if (lista && lista.scrollHeight > lista.clientHeight + 1) return;
+    }
+    const livre = !alvoProprio(e.target);
+    if (livre) {
       dispararRipplePalco(e.clientX, e.clientY, 0.72);
       window.clearTimeout(esperaPressao.current);
       esperaPressao.current = window.setTimeout(() => setSegurando(true), 220);
@@ -487,11 +535,19 @@ export function StoriesPlayerAgregado({
       y: e.clientY,
       inicio: performance.now(),
       eixo: null,
+      toque: livre && !emRegistro && !expandindoTransicao,
+      abriuNaPergunta: !parado && relogio.tempo.get() < horaDaResposta,
     };
   };
 
   const mover = (e: PointerEvent<HTMLElement>) => {
-    if (!parado && fundoAtivo && shader.current) {
+    if (
+      e.pointerType === "mouse" &&
+      !e.buttons &&
+      !parado &&
+      fundoAtivo &&
+      shader.current
+    ) {
       let m = medidaPalco.current;
       if (m.width <= 0 || m.height <= 0) {
         const r = e.currentTarget.getBoundingClientRect();
@@ -550,6 +606,28 @@ export function StoriesPlayerAgregado({
           Math.abs(dy) / Math.max(1, performance.now() - g.inicio) > 0.35))
     ) {
       ir(dy < 0 ? 1 : -1);
+    }
+    // O toque pertence à cena em que começou. Segurar pausa, arrastar
+    // navega e um toque que atravessa a revelação não pula a resposta.
+    if (
+      !cancelar &&
+      !leitura &&
+      !temDialogo() &&
+      g.toque &&
+      !g.eixo &&
+      !alvoProprio(e.target) &&
+      !suprimirClique.current &&
+      performance.now() - g.inicio < 220
+    ) {
+      const { left, width } = e.currentTarget.getBoundingClientRect();
+      const voltar = g.x < left + width / 2;
+      if (
+        voltar ||
+        !g.abriuNaPergunta ||
+        relogio.tempo.get() < horaDaResposta
+      ) {
+        ir(voltar ? -1 : 1);
+      }
     }
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -650,6 +728,8 @@ export function StoriesPlayerAgregado({
         <header
           className={styles.cabecalho}
           data-formando={emRegistro}
+          inert={emRegistro}
+          aria-hidden={emRegistro}
           data-no-story-tap="true"
         >
           <div
@@ -662,19 +742,12 @@ export function StoriesPlayerAgregado({
             aria-valuetext={`${indice + 1} de ${telas.length}: ${tela.tituloAcessivel}`}
           >
             {telas.map((item, i) => {
-              const anterior = i > 0 ? telas[i - 1] : null;
-              const inicioCapitulo =
-                i > 0 &&
-                item.indiceCapitulo != null &&
-                anterior?.indiceCapitulo != null &&
-                item.indiceCapitulo !== anterior.indiceCapitulo;
               return (
                 <span
                   key={item.id}
                   className={styles.barra}
                   data-lida={i < indice}
                   data-atual={i === indice || undefined}
-                  data-inicio-capitulo={inicioCapitulo || undefined}
                 >
                   {i === indice && (
                     <motion.i
@@ -785,7 +858,7 @@ export function StoriesPlayerAgregado({
               key={tela.id}
               tela={tela}
               paleta={paleta}
-              parado={parado}
+              parado={parado || pausaManual}
               direcao={direcao}
             >
               <TempoDaCena.Provider value={relogio.tempo}>
@@ -796,61 +869,72 @@ export function StoriesPlayerAgregado({
                     nome={tela.nome ?? ""}
                     comecando={tela.comecando}
                     papel={tela.papel}
+                    convite={[inicio, fecho]}
+                    saudacao={saudacaoDaAbertura(tela.saudacao)}
                     onFaseChange={setFase}
                   />
                 )}
-                {tela.tipo === "capa_capitulo" && (
-                  <CenaCapaCapitulo tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "numeros_trilha" && (
-                  <CenaNumerosTrilha tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "conector_liza" && (
-                  <CenaConectorLiza tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "sentimentos" && (
-                  <CenaSentimentosTemas tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "registros" && (
-                  <CenaRegistrosEditorial tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "competencias" && (
-                  <CenaCompetencias tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "roda" && (
+                {tela.tipo !== "abertura" && (
                   <Preludio
-                    inicio="Lembra da primeira"
-                    fecho="Roda da Vida?"
+                    inicio={inicio}
+                    fecho={fecho}
+                    espera={espera}
                     parado={parado}
                   >
-                    <CenaRodaAgregada tela={tela} parado={parado} />
-                  </Preludio>
-                )}
-                {tela.tipo === "plano" && (
-                  <CenaPlanoVisao tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "combinados" && (
-                  <CenaCombinadosAgregado
-                    tela={tela}
-                    parado={parado}
-                    onContinuar={sairDaPilha}
-                  />
-                )}
-                {tela.tipo === "fecho_capitulo" && (
-                  <CenaFechoCapitulo tela={tela} parado={parado} />
-                )}
-                {tela.tipo === "card" && (
-                  <Preludio
-                    inicio="Tem cartaz pra guardar"
-                    fecho="ou mandar pra alguém."
-                    parado={parado}
-                  >
-                    <CenaCardFinalAgregado
-                      parado={parado}
-                      payload={tela.payload}
-                      destaques={tela.destaques}
-                      onRipple={dispararRipplePalco}
-                    />
+                    {tela.tipo === "capa_capitulo" && (
+                      <CenaCapaCapitulo tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "numeros_trilha" && (
+                      <CenaNumerosTrilha tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "tempo_juntos" && (
+                      <CenaTempoJuntos tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "horas" && (
+                      <CenaHorasAgregada tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "conector_liza" && (
+                      <CenaConectorLiza tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "assuntos" && (
+                      <CenaAssuntosAgregada tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "persona" && (
+                      <CenaPersonaAgregada tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "sentimentos" && (
+                      <CenaSentimentosTemas tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "registros" && (
+                      <CenaRegistrosEditorial tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "competencias" && (
+                      <CenaCompetencias tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "roda" && (
+                      <CenaRodaAgregada tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "plano" && (
+                      <CenaPlanoMetas tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "combinados" && (
+                      <CenaCombinadosAgregado
+                        tela={tela}
+                        parado={parado}
+                        onContinuar={sairDaPilha}
+                      />
+                    )}
+                    {tela.tipo === "fecho_capitulo" && (
+                      <CenaFechoCapitulo tela={tela} parado={parado} />
+                    )}
+                    {tela.tipo === "card" && (
+                      <CenaCardFinalAgregado
+                        parado={parado}
+                        payload={tela.payload}
+                        destaques={tela.destaques}
+                        onRipple={dispararRipplePalco}
+                      />
+                    )}
                   </Preludio>
                 )}
               </TempoDaCena.Provider>

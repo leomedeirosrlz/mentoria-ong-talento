@@ -9,12 +9,11 @@ import {
   useRef,
   useState,
   type PointerEvent,
-  type Ref,
 } from "react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { ArrowLeft, ArrowUp, Check, Circle, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowUp, Check, Circle } from "@phosphor-icons/react";
 import type { CombinadoStory } from "@/lib/retrospectiva-stories";
-import { Button } from "@/components/ui/button";
+import { dividirTexto } from "@/lib/retrospectiva-paginas";
 import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { LinhaRevelada } from "./texto-em-cena";
 import { useBatida } from "./use-batida";
@@ -51,12 +50,10 @@ function Papel({
   item,
   indice,
   total,
-  textoRef,
 }: {
-  item: CombinadoStory;
+  item: CombinadoStory & { parte: number; partes: number };
   indice: number;
   total: number;
-  textoRef?: Ref<HTMLParagraphElement>;
 }) {
   const feito = item.status === "feito";
   return (
@@ -67,13 +64,13 @@ function Papel({
           {feito ? "Cumprido" : "Em aberto"}
         </span>
         <span>
+          {item.partes > 1 && `p. ${item.parte}/${item.partes} · `}
           {String(indice + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
         </span>
       </div>
       <p
-        ref={textoRef}
         className={styles.tituloPapel}
-        data-longo={item.titulo.length > 70 || undefined}
+        data-longo={item.titulo.length > 45 || undefined}
       >
         {item.titulo}
       </p>
@@ -92,27 +89,27 @@ function chamada(quantidade: number, feito: boolean) {
     : `${quantidade} combinados seguem em aberto.`;
 }
 
-export function CenaCombinados({ itens, parado, onContinuar }: {
+export function CenaCombinados({ itens, parado, onContinuar, individual }: {
+  individual?: {feitos:number;total:number};
   itens: CombinadoStory[];
   parado: boolean;
   onContinuar: () => void;
 }) {
-  const notas = useMemo(
-    () => [
+  // Uma nota longa continua na próxima folha sem virar outro combinado.
+  const ordenados = useMemo(() => [
       ...itens.filter((i) => i.status === "feito"),
       ...itens.filter((i) => i.status === "em_aberto"),
-    ],
-    [itens],
-  );
-  const quantidadeFeita = useMemo(() => notas.filter((n) => n.status === "feito").length, [notas]);
+    ], [itens]);
+  const notas = useMemo(() => ordenados.flatMap((item, numero) => {
+    const partes = dividirTexto(item.titulo, 78);
+    return partes.map((titulo,i) => ({ ...item, numero, titulo, parte: i+1, partes: partes.length }));
+  }), [ordenados]);
+  const quantidadeFeita = ordenados.filter((n) => n.status === "feito").length;
   const [indice, setIndice] = useState(0);
   const pilhaRef = useRef<HTMLDivElement>(null);
-  const textoPapel = useRef<HTMLParagraphElement>(null);
-  const [cortou, setCortou] = useState(false);
   const [sentido, setSentido] = useState<Sentido>(1);
   const arrasto = useRef<Arrasto | null>(null);
   const animacao = useRef<ReturnType<typeof animate<number>> | null>(null);
-  const dialogo = useRef<HTMLDialogElement>(null);
   const progresso = useMotionValue(0);
   const dobra = useTransform(progresso, curvaDaFolha);
   const frente = useTransform(dobra, (curva) => curva.frente);
@@ -161,25 +158,6 @@ export function CenaCombinados({ itens, parado, onContinuar }: {
   const ultimo = indice === notas.length - 1;
   const podeFolhear = useCallback((d: Sentido, eixo: "x" | "y") =>
     Boolean(notas[indice + d]) || (ultimo && d === 1 && eixo === "y"), [indice, notas, ultimo]);
-  useLayoutEffect(() => {
-    const texto = textoPapel.current;
-    if (!texto || sentido === -1) return;
-    const medir = () => {
-      // A descendente da Mitr passa da caixa de linha mesmo em títulos que cabem.
-      // Compare a altura diagramada com e sem o limite antes da próxima pintura.
-      const visivel = texto.clientHeight;
-      texto.classList.add(styles.medirPapel);
-      const inteiro = texto.clientHeight;
-      texto.classList.remove(styles.medirPapel);
-      setCortou(inteiro > visivel + 1);
-    };
-    medir();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(medir);
-    observer.observe(texto);
-    return () => observer.disconnect();
-  }, [atual, sentido]);
-
   const acomodar = useCallback(
     (direcao: Sentido, trocar: boolean) => {
       const origem = direcao === 1 ? 0 : 1;
@@ -276,7 +254,7 @@ export function CenaCombinados({ itens, parado, onContinuar }: {
       <div className={styles.estante}>
         <h2 className={styles.chamada} key={feito ? "feito" : "aberto"}>
           <LinhaRevelada parado={parado}>
-            {chamada(feito ? quantidadeFeita : notas.length - quantidadeFeita, feito)}
+            {individual ? feito ? individual.feitos === 1 ? "Você cumpriu um combinado." : `Você cumpriu ${individual.feitos} combinados.` : "O que você quer retomar?" : chamada(feito ? quantidadeFeita : ordenados.length - quantidadeFeita, feito)}
           </LinhaRevelada>
         </h2>
         <div
@@ -315,7 +293,7 @@ export function CenaCombinados({ itens, parado, onContinuar }: {
               className={styles.segunda}
               style={{ rotate: anguloDaPilha, y: alturaDaPilha }}
             >
-              <Papel item={notas[porBaixo]} indice={porBaixo} total={notas.length} />
+              <Papel item={notas[porBaixo]} indice={notas[porBaixo].numero} total={ordenados.length} />
             </motion.div>
           )}
           <motion.div aria-hidden className={styles.sombraSolta} style={{ opacity: parado ? 0 : sombra }} />
@@ -325,7 +303,7 @@ export function CenaCombinados({ itens, parado, onContinuar }: {
             style={{ transform: parado ? "none" : voo }}
           >
             <div className={styles.frente} style={{ clipPath: `url(#${recorte})` }}>
-              <Papel item={notas[topo]} indice={topo} total={notas.length} textoRef={textoPapel} />
+              <Papel item={notas[topo]} indice={notas[topo].numero} total={ordenados.length} />
             </div>
             <svg className={styles.dobra} viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
               <defs>
@@ -358,39 +336,17 @@ export function CenaCombinados({ itens, parado, onContinuar }: {
           </motion.div>
         </div>
         <p id={`leitura-${trilho}`} aria-live="polite" aria-atomic="true" className="sr-only">
-          Combinado {indice + 1} de {notas.length}. {atual.titulo}.{" "}
+          Combinado {atual.numero + 1} de {ordenados.length}. {atual.titulo}.{" "}
           {feito ? "Cumprido." : "Em aberto."}
         </p>
         <div className={styles.legendaPilha} id={`dica-${trilho}`}>
           {!feito && <p>Dá para retomar no seu tempo.</p>}
-          {cortou && (
-            <Button variant={null} size={null} onClick={() => dialogo.current?.showModal()}>
-              Ler combinado inteiro
-            </Button>
-          )}
           <small data-visivel={fase > 0}>
             {ultimo ? <ArrowUp aria-hidden /> : <ArrowLeft aria-hidden />}
             {ultimo ? "Deslize pra cima pra continuar" : "Arraste o papel pra virar"}
           </small>
         </div>
       </div>
-      <dialog
-        aria-label="Combinado completo"
-        ref={dialogo}
-        className={styles.dialogo}
-        data-scroll-local
-        data-no-story-tap="true"
-      >
-        <Button
-          variant={null}
-          size={null}
-          aria-label="Fechar combinado"
-          onClick={() => dialogo.current?.close()}
-        >
-          <X size={21} />
-        </Button>
-        <p>{atual.titulo}</p>
-      </dialog>
     </section>
   );
 }

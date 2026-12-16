@@ -22,11 +22,17 @@ import { Button } from "@/components/ui/button";
 import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
 import type { CartaoEdicao } from "@/lib/retrospectiva-edicao-cenas";
 import type { DestaquesCartaoAgregado } from "@/lib/retrospectiva-agregada-telas";
-import { prismaDoCartaz } from "./cartaz-impresso";
+import {
+  garantirFonteMarca,
+  prismaDoCartaz,
+  ORDEM_PALETAS_CARTAZ,
+  PALETAS_CARTAZ,
+} from "./cartaz-impresso";
 import {
   CARTAZ_AGREGADO_INICIAL,
   imprimirCartazAgregado,
   modelosDoCartazAgregado,
+  textosDasHoras,
   tintaDoCartazAgregado,
   trocarTintaAgregada,
   type ModeloCartazAgregado,
@@ -116,11 +122,16 @@ function ProvaAgregada({
         return payload.papel === "jovem"
           ? destaques.temasDestaque.slice(0, 3).join(", ")
           : "";
+      case "horas": {
+        if (!destaques.horas) return "";
+        const t = textosDasHoras(destaques.horas, payload.papel);
+        return `${t.numero} ${t.unidade} de conversa ${t.escopo}`;
+      }
       case "travessia":
         return `${payload.realizados} ${payload.sessoesEspecialista > 0 && payload.encontrosDpp === 0 ? "sessões" : "conversas"}`;
       case "jornada":
         return payload.encontrosDpp > 0 && payload.sessoesEspecialista > 0
-          ? `${payload.encontrosDpp} encontros e ${payload.sessoesEspecialista} sessões`
+          ? `${payload.encontrosDpp} ${payload.encontrosDpp === 1 ? "encontro" : "encontros"} de mentoria e ${payload.sessoesEspecialista} ${payload.sessoesEspecialista === 1 ? "sessão" : "sessões"} ${payload.papel === "mentor" ? "como" : "com"} especialista`
           : `${payload.realizados} ${payload.sessoesEspecialista > 0 ? "sessões realizadas" : "encontros realizados"}`;
     }
   };
@@ -162,6 +173,9 @@ function ProvaAgregada({
       ref.current.dataset.pronto = String(ok);
     };
     desenhar();
+    void garantirFonteMarca().then((recemCarregada) => {
+      if (recemCarregada) desenhar();
+    });
     const prisma = prismaDoCartaz();
     if (!prisma.complete) prisma.addEventListener("load", desenhar);
     if (document.fonts?.status === "loading") {
@@ -218,6 +232,9 @@ export function CenaCardFinalAgregado({
   const [preferencias, setPreferencias] = useState<PreferenciasCartazAgregado>(
     () => ({
       ...CARTAZ_AGREGADO_INICIAL,
+      modelo:
+        modelosDoCartazAgregado(payload, destaques)[0]?.id ??
+        CARTAZ_AGREGADO_INICIAL.modelo,
       nome: payload.papel === "jovem" && Boolean(payload.nome),
     }),
   );
@@ -251,7 +268,7 @@ export function CenaCardFinalAgregado({
   }, []);
 
   const selecionar = (i: number) => {
-    if (modelos[i] && preferencias.modelo !== modelos[i].id) {
+    if (modelos[i] && modelo.id !== modelos[i].id) {
       ajustar({ modelo: modelos[i].id });
     }
   };
@@ -303,6 +320,9 @@ export function CenaCardFinalAgregado({
     };
 
     preparar();
+    void garantirFonteMarca().then((recemCarregada) => {
+      if (recemCarregada && !cancelado) preparar();
+    });
     const moldura = prismaDoCartaz();
     if (!moldura.complete) moldura.addEventListener("load", preparar);
     if (document.fonts?.status === "loading") {
@@ -398,6 +418,9 @@ export function CenaCardFinalAgregado({
       <h2 className={styles.titulo}>Escolha seu cartaz</h2>
       <div className={styles.galeria} data-no-story-tap="true">
         <CarrosselDeSlides
+          // O carrossel guarda o slide ativo internamente e só lê `indiceInicial`
+          // no mount: a chave remonta quando a lista de modelos muda de tamanho.
+          key={modelos.map((m) => m.id).join(",")}
           cartazes
           slides={modelos}
           tituloDoItem={tituloDoModelo}
@@ -427,9 +450,22 @@ export function CenaCardFinalAgregado({
           )}
         />
       </div>
-      <p className={styles.dica}>Toque no cartaz para mudar a cor.</p>
+      <div role="group" aria-label="Cor do cartaz" className={styles.amostras} data-no-story-tap="true">
+        {ORDEM_PALETAS_CARTAZ.map((cor) => (
+          <Button key={cor} variant={null} size={null} type="button"
+            aria-label={PALETAS_CARTAZ[cor].nome}
+            aria-pressed={tintaDoCartazAgregado(modelo.id, payload.papel, preferencias.cores) === PALETAS_CARTAZ[cor]}
+            onClick={() => {
+              ajustar({cores: {...preferencias.cores, [modelo.id]: cor}});
+              setSalvo(null);
+            }}
+          >
+            <span style={{backgroundColor: PALETAS_CARTAZ[cor].papel}} />
+          </Button>
+        ))}
+      </div>
       <footer className={styles.rodape} data-no-story-tap="true">
-        <p className={styles.legenda} aria-live="polite">
+        <p className="sr-only" aria-live="polite">
           {modelo.nome} ·{" "}
           {tintaDoCartazAgregado(modelo.id, payload.papel, preferencias.cores).nome}
           <span>

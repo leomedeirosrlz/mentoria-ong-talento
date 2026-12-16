@@ -1,12 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type {
   ConversasRetro,
   PersonaRetro,
 } from "@/lib/retrospectiva-conversas";
 import type { EncontroStory } from "@/lib/retrospectiva-stories";
-import { ExplorarAssuntos } from "./explorar-assuntos";
+import { assuntoParaExplorar, encontroParaExplorar, ExplorarAssuntos } from "./explorar-assuntos";
 import { tracoDoPerfil } from "./emblemas";
 import styles from "./narrativa.module.css";
 import {
@@ -23,19 +23,22 @@ const PERFIL = [2800, 1850] as const;
 
 export function Preludio({
   inicio,
+  espera,
   fecho,
   parado,
   children,
 }: {
   inicio: string;
+  espera?: number;
   fecho: string;
   parado: boolean;
   children: ReactNode;
 }) {
-  const fase = useBatida(RESPIRO, parado);
+  const pausas = useMemo(() => espera ? [espera] : RESPIRO, [espera]);
+  const fase = useBatida(pausas, parado);
   if (parado) {
     return (
-      <div className={styles.entradaDados} data-parado="true">
+      <div className={styles.entradaDados} data-resposta="true" data-parado="true">
         {children}
       </div>
     );
@@ -57,7 +60,7 @@ export function Preludio({
           </h2>
         </div>
       ) : (
-        <div className={styles.entradaDados}>{children}</div>
+        <div className={styles.entradaDados} data-resposta="true">{children}</div>
       )}
     </TrocaDeBatida>
   );
@@ -99,6 +102,8 @@ export function CenaAssuntos({
 }) {
   const fase = useBatida(ASSUNTOS, parado);
   const n = conversas.assuntos.length;
+  const assuntosGenericos = useMemo(() => conversas.assuntos.map(assuntoParaExplorar), [conversas.assuntos]);
+  const encontrosGenericos = useMemo(() => encontros.map(encontroParaExplorar), [encontros]);
   return (
     <section aria-label="Os assuntos da dupla" className={styles.centro}>
       <TrocaDeBatida passo={fase} parado={parado}>
@@ -128,10 +133,53 @@ export function CenaAssuntos({
             )}
           </h2>
         ) : (
-          <ExplorarAssuntos assuntos={conversas.assuntos} encontros={encontros} parado={parado} />
+          <ExplorarAssuntos assuntos={assuntosGenericos} encontros={encontrosGenericos} parado={parado} />
         )}
       </TrocaDeBatida>
     </section>
+  );
+}
+
+export function ApelidoDaDupla({
+  persona,
+  fraseVisivel,
+  parado,
+}: {
+  persona: Pick<PersonaRetro, "id" | "nome" | "frase">;
+  fraseVisivel: boolean;
+  parado: boolean;
+}) {
+  return (
+    <div className={styles.coluna}>
+      <svg
+        aria-hidden
+        className={`${styles.emblema} ${parado ? "" : styles.selo}`}
+        viewBox="0 0 96 96"
+        fill="none"
+      >
+        <path
+          d={tracoDoPerfil(persona.id)}
+          pathLength="1"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <p className={styles.legenda}>O apelido de vocês</p>
+      <h2 className={styles.titulo}>
+        <em>
+          <LinhaRevelada atraso={0.48} parado={parado}>
+            {persona.nome}
+          </LinhaRevelada>
+        </em>
+      </h2>
+      <p className={styles.descricao}>
+        <LinhaRevelada visivel={fraseVisivel} parado={parado}>
+          {persona.frase}
+        </LinhaRevelada>
+      </p>
+    </div>
   );
 }
 
@@ -159,36 +207,7 @@ export function CenaPerfil({
             </em>
           </h2>
         ) : (
-          <div className={styles.coluna}>
-            <svg
-              aria-hidden
-              className={`${styles.emblema} ${parado ? "" : styles.selo}`}
-              viewBox="0 0 96 96"
-              fill="none"
-            >
-              <path
-                d={tracoDoPerfil(persona.id)}
-                pathLength="1"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <p className={styles.legenda}>O apelido de vocês</p>
-            <h2 className={styles.titulo}>
-              <em>
-                <LinhaRevelada atraso={0.48} parado={parado}>
-                  {persona.nome}
-                </LinhaRevelada>
-              </em>
-            </h2>
-            <p className={styles.descricao}>
-              <LinhaRevelada visivel={fase >= 2} parado={parado}>
-                {persona.frase}
-              </LinhaRevelada>
-            </p>
-          </div>
+          <ApelidoDaDupla persona={persona} fraseVisivel={fase >= 2} parado={parado} />
         )}
       </TrocaDeBatida>
     </section>

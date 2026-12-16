@@ -1,4 +1,10 @@
 import type { EtapaAgregadaId } from "@/components/retrospectiva/arte-edicao";
+import {
+  horasDaEdicao,
+  type EscopoHoras,
+  type HorasDaEdicao,
+} from "./retrospectiva-destaques";
+import { duracaoTempoJuntosMs } from "@/components/retrospectiva/calendario-dados";
 import { ABERTURA } from "@/lib/retrospectiva-shader/formacao";
 import type {
   CartaoEdicao,
@@ -7,8 +13,12 @@ import type {
   CenaSpecCopy,
   CenaSpecMomento,
 } from "./retrospectiva-edicao-cenas";
-import type { RetroMomento } from "./retrospectiva-momentos";
-import type { AreaRodaStory } from "./retrospectiva-stories";
+import type { Duracao, RetroMomento } from "./retrospectiva-momentos";
+import {
+  marcosDoTempo,
+  medidaDeTempo,
+  type AreaRodaStory,
+} from "./retrospectiva-stories";
 import type { Trilha } from "./types";
 
 export type PapelAgregado = "jovem" | "mentor";
@@ -21,6 +31,8 @@ export type MomentoDe<T extends RetroMomento["tipo"]> = Extract<
 /** Complementos opcionais e S1-safe para o carrossel do cartaz agregado.
  *  Guarda S1 no tipo: sem contagem de duplas/jornadas e sem nomes de jovens. */
 export type DestaquesCartaoAgregado = {
+  /** Spec 034: horas de conversa da edição, só quando a soma é honesta. */
+  horas: HorasDaEdicao | null;
   combinadosFeitos: number;
   /** Somente preenchido para papel === "jovem"; no mentor sempre vazio. */
   temasDestaque: string[];
@@ -30,6 +42,7 @@ export type DestaquesCartaoAgregado = {
 };
 
 type TelaBase = {
+  pagina?: { atual: number; total: number };
   id: string;
   etapa: EtapaAgregadaId;
   indiceCapitulo: number | null;
@@ -43,6 +56,9 @@ export type TelaAgregada =
   | (TelaBase & {
       tipo: "abertura";
       nome: string | null;
+      /** Primeiro nome de quem lê, para a Liza cumprimentar antes do convite.
+       *  No recorte do mentor é o nome dele, nunca o da jovem. */
+      saudacao: string | null;
       comecando: boolean;
       totalCapitulos: number;
       rotuloFase: string | null;
@@ -55,12 +71,48 @@ export type TelaAgregada =
       capa: MomentoDe<"capa">;
       conector: CenaSpecConector | null;
       copies: CenaSpecCopy[];
+      /** Marco "Início" da turma, quando vem antes do primeiro encontro. */
+      inicioTurma: string | null;
+      /** Tema registrado no primeiro encontro do capítulo, quando houver. */
+      primeiroTema?: string | null;
+      /** Dia do primeiro encontro da edição, só na capa de estreia e só quando
+       *  o período é conhecido: a cena pergunta pelo primeiro dia e mostra a data. */
+      primeiraData?: string | null;
+      /** Nome do leitor jovem; o mentor fica sem nome, como no resto da edição. */
+      nomeLeitor?: string | null;
     })
   | (TelaBase & {
       tipo: "numeros_trilha";
+      destaque?: "total" | "assuntos";
       numeros: MomentoDe<"numeros"> | null;
       trilhaMomento: MomentoDe<"trilha"> | null;
       copies: CenaSpecCopy[];
+    })
+  | (TelaBase & {
+      tipo: "horas";
+      minutos: number;
+      encontros: number;
+      /** De que conversas é a soma: a tela diz, nunca supõe. */
+      escopo: EscopoHoras;
+    })
+  | (TelaBase & {
+      tipo: "assuntos";
+      /** Cada assunto aponta para os encontros pela chave "capítulo:número". */
+      lista: { id: string; tema: string; encontros: number; chaves: string[] }[];
+      encontros: { chave: string; numero: number; data: string | null; tema: string | null }[];
+    })
+  | (TelaBase & {
+      tipo: "persona";
+      persona: MomentoDe<"persona">;
+    })
+  | (TelaBase & {
+      tipo: "tempo_juntos";
+      /** Primeiro e último encontro da mentoria, em dia civil (AAAA-MM-DD). */
+      inicio: string;
+      fim: string;
+      /** Dias civis de todos os encontros da mentoria, em ordem. */
+      datas: string[];
+      duracao: Duracao;
     })
   | (TelaBase & {
       tipo: "conector_liza";
@@ -69,6 +121,7 @@ export type TelaAgregada =
     })
   | (TelaBase & {
       tipo: "sentimentos";
+      totalAvaliacoes?: number;
       sentimentos: MomentoDe<"sentimentos"> | null;
       copies: CenaSpecCopy[];
     })
@@ -88,6 +141,8 @@ export type TelaAgregada =
   | (TelaBase & {
       tipo: "plano";
       plano: MomentoDe<"plano">;
+      /** A mentoria segue: o recado das metas pode falar em tempo pela frente. */
+      emAndamento: boolean;
     })
   | (TelaBase & {
       tipo: "combinados";
@@ -137,35 +192,261 @@ export function momentoRodaParaAreas(
   return areas;
 }
 
-/** Calcula a duração de leitura/coreografia de cada tela agregada para a barra de progresso. */
+// A barra acompanha a leitura. O avanço continua nas mãos da pessoa.
+// Reservamos a entrada e uma pausa entre frases além de 300 ms por palavra.
+export const INTERVALO_AREA_RODA = 2900;
+
+function leitura(textos: (string | undefined | null)[]) {
+  return textos.reduce((ms, texto) => {
+    if (!texto?.trim()) return ms;
+    const palavras = texto.trim().split(/\s+/u).length;
+    const pausas = texto.match(/[.!?…](?:\s|$)/gu)?.length ?? 0;
+    return ms + palavras * 300 + pausas * 240;
+  }, 0);
+}
+
+// Cada pergunta prepara só o que a própria tela consegue responder e puxa o
+// fio da anterior: primeiro dia, quanto, sobre o quê, como se sentiu, o que
+// mudou, o que ficou. A segunda linha chega depois da primeira.
+export function perguntaDaTela(t: TelaAgregada): [string, string] {
+  const mentor = t.papel === "mentor";
+  switch (t.tipo) {
+    case "abertura":
+      return ["Vamos relembrar", "como tudo começou?"];
+    case "capa_capitulo":
+      if (t.primeiraData)
+        return [
+          t.nomeLeitor ? `${t.nomeLeitor}, lembra do seu` : "Lembra do seu",
+          "primeiro dia aqui?",
+        ];
+      if (t.trilha === "especialista")
+        return mentor
+          ? ["O que você mostrou", "de perto?"]
+          : ["O que você viu", "de perto?"];
+      return mentor
+        ? ["O que você", "ofereceu primeiro?"]
+        : ["O que você trouxe", "pra primeira conversa?"];
+    case "numeros_trilha":
+      if (t.destaque === "assuntos")
+        return ["Nos encontros de mentoria,", "quais assuntos apareceram?"];
+      // Na edição do mentor, a trilha especialista são as sessões que ele deu.
+      if (t.trilha === "especialista")
+        return mentor
+          ? ["Como especialista,", "quantas sessões você deu?"]
+          : ["Além da mentoria,", "quantas sessões com especialistas?"];
+      return ["De lá pra cá,", "quantos encontros?"];
+    case "tempo_juntos":
+      return ["E quanto tempo", "isso durou?"];
+    // O escopo diz de que conversas é a soma; a abertura muda para não
+    // repetir a palavra da pergunta anterior (sessões, assuntos).
+    case "horas":
+      return t.escopo === "programa"
+        ? ["Somando tudo,", "quantas horas de conversa?"]
+        : t.escopo === "mentoria"
+          ? ["Só na mentoria,", "quantas horas de conversa?"]
+          : ["Nessas sessões,", "quantas horas de conversa?"];
+    case "assuntos":
+      return ["Nos encontros de mentoria,", "quais assuntos apareceram?"];
+    // Única pergunta que nomeia a dupla: o apelido é da dupla, não da pessoa.
+    case "persona":
+      return ["Se sua dupla", "tivesse um apelido?"];
+    case "conector_liza":
+      return t.conectores[0]?.juncao === "corpo"
+        ? ["Quanto tempo você", "dedicou a essa etapa?"]
+        : ["Teve um assunto", "que sempre voltava?"];
+    case "sentimentos":
+      if (t.totalAvaliacoes != null)
+        return ["Quantas avaliações", mentor ? "você recebeu?" : "você fez?"];
+      if (mentor) return ["Como avaliaram", "sua mentoria?"];
+      return t.sentimentos?.pctAvanceiSim != null
+        ? ["No fim de cada conversa,", "você sentiu que avançou?"]
+        : t.sentimentos?.sentimentoTop
+          ? ["Como você saía", "das conversas?"]
+          : t.sentimentos?.media != null
+            ? ["Que nota você deu", "às conversas?"]
+            : ["Que tema você", "mais mencionou?"];
+    case "registros":
+      return t.pagina && t.pagina.atual > 1
+        ? ["E o que mais", "você anotou?"]
+        : ["Que palavras", "você deixou no papel?"];
+    case "competencias":
+      return ["E você,", "como se avaliou?"];
+    case "roda":
+      return ["E na sua Roda da Vida,", "o que mudou?"];
+    case "plano":
+      // Meta é do plano de desenvolvimento; combinado é o passo acertado
+      // em cada encontro. As duas perguntas dizem de onde vem o número.
+      return mentor
+        ? ["E as metas", "do plano?"]
+        : ["Das metas que você traçou,", "quantas saíram do papel?"];
+    case "combinados":
+      return ["Encontro a encontro,", "o que ficou combinado?"];
+    case "fecho_capitulo":
+      if (/^\d+ (horas?|minutos?)/.test(t.conector?.texto ?? ""))
+        return ["Quanto tempo você", "dedicou às conversas?"];
+      return ["Posso te deixar", "uma última pergunta?"];
+    case "card":
+      return ["Que lembrança", "você quer levar?"];
+  }
+}
+
+/** Recado das metas pela proporção alcançada: parabeniza quando a maior parte
+ *  saiu do papel e deseja boa sorte quando ainda falta. "Ainda há tempo" só
+ *  vale enquanto a mentoria segue; encerrada, o plano continua com a pessoa.
+ *  Ao mentor não cabe parabéns pelas metas de outra pessoa. */
+export function recadoDasMetas({
+  atingidas,
+  total,
+  papel,
+  emAndamento,
+}: {
+  atingidas: number;
+  total: number;
+  papel: PapelAgregado;
+  emAndamento: boolean;
+}): string | null {
+  if (total <= 0) return null;
+  const proporcao = Math.min(1, Math.max(0, atingidas) / total);
+  if (papel === "mentor")
+    return proporcao >= 0.6
+      ? "Boa parte do plano saiu do papel com o seu apoio."
+      : null;
+  if (proporcao >= 1) return "Todas! Parabéns, você foi até o fim do plano.";
+  if (proporcao >= 0.6)
+    return "Parabéns! A maior parte do seu plano já saiu do papel.";
+  if (proporcao > 0)
+    return emAndamento
+      ? "Cada meta alcançada conta. Ainda há tempo pras próximas, boa sorte!"
+      : "Cada meta alcançada conta, e as próximas seguem com você. Boa sorte!";
+  return emAndamento
+    ? "Ainda há tempo pra tirar as metas do papel. Boa sorte!"
+    : "As metas seguem com você. Boa sorte nos próximos passos!";
+}
+
+// A segunda linha da pergunta entra 0,64 s depois da primeira; o resto é o
+// tempo de lê-la, mais curto que o de uma frase de resposta. A abertura não
+// tem pergunta e resposta: a frase de convite é a cena inteira.
+export function tempoDaPergunta(t: TelaAgregada) {
+  if (t.tipo === "abertura") return 0;
+  const palavras = perguntaDaTela(t)
+    .join(" ")
+    .trim()
+    .split(/\s+/u).length;
+  return Math.max(1500, 650 + palavras * 190);
+}
+
+/** O contador gira 1,35 s por trecho e para 2,2 s em cada marco que
+ *  atravessa (até três). O relógio da tela para na duração, então ela cobre
+ *  a contagem inteira e a leitura do recado final, na medida da soma. */
+export function duracaoDasHoras(minutos: number): number {
+  const marcos = marcosDoTempo(medidaDeTempo(minutos)?.horas ?? 0).length;
+  return 600 + 1350 * (marcos + 1) + 2200 * marcos + 2600;
+}
+
+/** A Liza pousa e diz "Oi, Bia!" antes do convite: a frase espera o cumprimento. */
+export const SAUDACAO_ABERTURA_MS = 1400;
+
+export function saudacaoDaAbertura(nome: string | null): string {
+  return nome ? `Oi, ${nome}!` : "Oi!";
+}
+
+function primeiroNome(nome: string | null | undefined): string | null {
+  const primeiro = nome?.trim().split(/\s+/u)[0];
+  return primeiro || null;
+}
+
 export function duracaoDaTelaAgregada(tela: TelaAgregada): number {
+  const espera = tempoDaPergunta(tela);
+  if (tela.tipo === "abertura")
+    return ABERTURA.revelar + SAUDACAO_ABERTURA_MS + 3400;
+  return espera + tempoDaResposta(tela);
+}
+
+function tempoDaResposta(tela: TelaAgregada): number {
+  const extra = "copies" in tela ? leitura(tela.copies.map((c) => c.texto)) : 0;
   switch (tela.tipo) {
     case "abertura":
-      return ABERTURA.fim;
+      return 3800;
     case "capa_capitulo":
-      return tela.ehVirada ? 5400 : 5200;
-    case "numeros_trilha":
-      return tela.numeros ? 7200 : 6400;
+      if (tela.primeiraData) {
+        // Animação do primeiro dia (turma, rolagem, círculo, tema) e a leitura.
+        const fala = tela.conector?.texto.trim() ?? "";
+        const tema = tela.primeiroTema?.trim();
+        return (
+          (tela.inicioTurma ? 5300 : 1450) +
+          1100 +
+          leitura([tema, fala.endsWith("?") && tema ? null : fala])
+        );
+      }
+      return Math.max(
+        5200,
+        (tela.ehVirada ? 3100 : 2600) + leitura([tela.conector?.texto]) + extra,
+      );
+    case "numeros_trilha": {
+      // A exploração é livre. A barra mede a revelação e a primeira lembrança.
+      const tema = tela.trilhaMomento?.encontros.find((e) => e.tema)?.tema;
+      return 6300 + (tela.destaque === "assuntos" ? leitura([tema]) : 0);
+    }
+    case "tempo_juntos":
+      return duracaoTempoJuntosMs(tela.inicio, tela.fim);
+    case "horas":
+      return duracaoDasHoras(tela.minutos);
+    case "assuntos":
+      // A lista pede leitura; abrir um assunto pausa a história.
+      return Math.max(6400, 3000 + 900 * tela.lista.length);
+    case "persona":
+      return Math.max(
+        6000,
+        3300 + leitura([tela.persona.nome, tela.persona.frase]),
+      );
     case "conector_liza":
-      return tela.conectores.length > 1 ? 8200 : 6200;
+      return Math.max(
+        5200,
+        1800 + leitura(tela.conectores.map((c) => c.texto)),
+      );
     case "sentimentos":
-      return 6800;
-    case "registros":
-      return 7600;
+      return 5800 + leitura(tela.sentimentos?.temasTop ?? []) + extra;
+    case "registros": {
+      const notas = tela.registros.encontros.flatMap((e) => e.trechos);
+      return Math.max(
+        6500,
+        2000 +
+          550 * notas.length +
+          leitura(notas.flatMap((t) => [t.rotulo, t.texto])),
+      );
+    }
     case "competencias":
-      return 6400;
+      return 6800;
     case "roda": {
       const areas = momentoRodaParaAreas(tela.roda).length;
-      return 5200 + (areas > 1 ? Math.min(areas, 8) * 1800 : 0);
+      return 2600 + (areas > 1 ? areas * INTERVALO_AREA_RODA : 0) + extra;
     }
     case "plano":
-      return 6800;
+      return Math.max(
+        6400,
+        3300 +
+          leitura([
+            ...tela.plano.lista.map((m) => m.titulo),
+            recadoDasMetas({
+              atingidas: tela.plano.atingidas,
+              total: tela.plano.total,
+              papel: tela.papel,
+              emAndamento: tela.emAndamento,
+            }),
+          ]),
+      );
     case "combinados":
-      return 5200;
+      return Math.max(
+        5200,
+        2500 +
+          tela.combinados.lista.length * 650 +
+          leitura(tela.combinados.lista) +
+          extra,
+      );
     case "fecho_capitulo":
-      return 6000;
+      return Math.max(5800, 2300 + leitura([tela.conector?.texto]) + extra);
     case "card":
-      return 4800;
+      return 6000;
   }
 }
 
@@ -205,6 +486,7 @@ export function agruparCenasEmTelas(
   let metasTotal = 0;
   const temasSet = new Set<string>();
   let primeiraDataIso: string | null = cardCena?.payload.periodo.inicio ?? null;
+  const horasCapitulos: Parameters<typeof horasDaEdicao>[0][number][] = [];
 
   // Tela 0: Abertura geral da edição (1ª pessoa da pessoa)
   const primeiraCapa = capitulosOrdenados.length
@@ -220,6 +502,11 @@ export function agruparCenasEmTelas(
       ? primeiraCapa.momento.trilha
       : "dpp";
 
+  // Período parcial não diz qual foi o primeiro dia: a capa não pergunta por ele.
+  const primeiraData = cardCena?.payload.periodo.parcial
+    ? null
+    : (cardCena?.payload.periodo.inicio ?? null);
+
   telas.push({
     id: "tela:abertura",
     tipo: "abertura",
@@ -230,12 +517,22 @@ export function agruparCenasEmTelas(
     tituloAcessivel: "Abertura da retrospectiva",
     chavesOrigem: [],
     nome: nomeLeitor,
+    saudacao: primeiroNome(
+      papel === "mentor"
+        ? primeiraCapa?.momento.tipo === "capa"
+          ? primeiraCapa.momento.mentor
+          : null
+        : nomeLeitor,
+    ),
     comecando: (cardCena?.payload.realizados ?? 0) <= 1,
     totalCapitulos,
     rotuloFase: cardCena?.payload.rotuloFase ?? null,
   });
 
-  for (const [posicaoCapitulo, indiceCapitulo] of capitulosOrdenados.entries()) {
+  for (const [
+    posicaoCapitulo,
+    indiceCapitulo,
+  ] of capitulosOrdenados.entries()) {
     const lista = porCapitulo.get(indiceCapitulo) ?? [];
     const momentos = lista.filter(
       (c): c is CenaSpecMomento => c.tipo === "momento",
@@ -264,6 +561,31 @@ export function agruparCenasEmTelas(
     const planoCena = acharMomento("plano");
     const combinadosCena = acharMomento("combinados");
     const finalCena = acharMomento("final");
+    const horasCena = acharMomento("horas");
+    const assuntosCena = acharMomento("assuntos");
+    const personaCena = acharMomento("persona");
+    // O apelido revisado vem como copy "perfil" presa ao fato da persona.
+    const copiaApelido = personaCena
+      ? (copies.find(
+          (c) =>
+            c.cenaId === "perfil" &&
+            c.fatoOrigem === `persona:${personaCena.momento.id}`,
+        ) ?? null)
+      : null;
+
+    horasCapitulos.push({
+      trilha,
+      realizados:
+        numerosCena?.momento.realizados ??
+        trilhaCena?.momento.encontros.length ??
+        0,
+      horas: horasCena
+        ? {
+            minutos: horasCena.momento.minutos,
+            encontros: horasCena.momento.encontros,
+          }
+        : null,
+    });
 
     // Coleta destaques S1-safe para o cartaz agregado
     if (combinadosCena) {
@@ -296,12 +618,14 @@ export function agruparCenasEmTelas(
     );
     const copiesNumeros = copies.filter(
       (c) =>
-        (c.cenaId === "primeira_conversa" && Boolean(numerosCena || trilhaCena)) ||
+        (c.cenaId === "primeira_conversa" &&
+          Boolean(numerosCena || trilhaCena)) ||
         c.cenaId === "intervalo" ||
         c.cenaId === "encontros_horas",
     );
     const copiesSentimentos = copies.filter(
-      (c) => c.cenaId === "assuntos" || c.cenaId === "perfil",
+      (c) =>
+        (c.cenaId === "assuntos" || c.cenaId === "perfil") && c !== copiaApelido,
     );
     const copiesRoda = copies.filter((c) => c.cenaId === "roda");
     const copiesCombinados = copies.filter((c) => c.cenaId === "combinados");
@@ -336,6 +660,13 @@ export function agruparCenasEmTelas(
         capa: capaCena.momento,
         conector: conectorAbertura,
         copies: copiesAbertura,
+        primeiroTema: trilhaCena?.momento.encontros[0]?.tema?.trim() || null,
+        primeiraData: ehVirada ? null : primeiraData,
+        inicioTurma:
+          ehVirada || !primeiraData
+            ? null
+            : (capaCena.momento.inicioTurma ?? null),
+        nomeLeitor,
       });
     }
 
@@ -355,12 +686,29 @@ export function agruparCenasEmTelas(
         papel,
         tituloAcessivel:
           trilha === "especialista"
-            ? "Sessões e ritmo da trilha"
-            : "Encontros e ritmo da jornada",
+            ? "Sessões da trilha"
+            : "Encontros da mentoria",
         chavesOrigem: chaves,
         numeros: numerosCena?.momento ?? null,
         trilhaMomento: trilhaCena?.momento ?? null,
         copies: copiesNumeros,
+      });
+    }
+
+    // 2b. Horas de conversa (spec 034): só com a duração de todas as sessões.
+    if (horasCena) {
+      telas.push({
+        id: `tela:cap-${indiceCapitulo}:horas`,
+        tipo: "horas",
+        etapa: "horas",
+        indiceCapitulo,
+        trilha,
+        papel,
+        tituloAcessivel: "Horas de conversa",
+        chavesOrigem: [horasCena.chave],
+        minutos: horasCena.momento.minutos,
+        encontros: horasCena.momento.encontros,
+        escopo: trilha === "especialista" ? "especialista" : "mentoria",
       });
     }
 
@@ -380,6 +728,49 @@ export function agruparCenasEmTelas(
       });
     }
 
+    // 3b. Assuntos que se abrem e apelido da dupla (spec 034).
+    if (assuntosCena) {
+      const chave = (numero: number) => `${indiceCapitulo}:${numero}`;
+      telas.push({
+        id: `tela:cap-${indiceCapitulo}:assuntos`,
+        tipo: "assuntos",
+        etapa: "assuntos",
+        indiceCapitulo,
+        trilha,
+        papel,
+        tituloAcessivel: "Os assuntos das conversas",
+        chavesOrigem: [assuntosCena.chave],
+        lista: assuntosCena.momento.lista.map((a) => ({
+          id: a.id,
+          tema: a.tema,
+          encontros: a.encontros,
+          chaves: a.numeros.map(chave),
+        })),
+        encontros: assuntosCena.momento.encontros.map((e) => ({
+          ...e,
+          chave: chave(e.numero),
+        })),
+      });
+    }
+    if (personaCena) {
+      telas.push({
+        id: `tela:cap-${indiceCapitulo}:persona`,
+        tipo: "persona",
+        etapa: "persona",
+        indiceCapitulo,
+        trilha,
+        papel,
+        tituloAcessivel: "O apelido da dupla",
+        chavesOrigem: [
+          personaCena.chave,
+          ...(copiaApelido ? [copiaApelido.chave] : []),
+        ],
+        persona: copiaApelido
+          ? { ...personaCena.momento, nome: copiaApelido.texto, origem: "modelo" }
+          : personaCena.momento,
+      });
+    }
+
     // 4. Sentimentos, temas e avaliação
     const temSentimentosUtil =
       sentimentosCena != null &&
@@ -389,20 +780,27 @@ export function agruparCenasEmTelas(
         sentimentosCena.momento.pctAvanceiSim != null);
     if (temSentimentosUtil || copiesSentimentos.length > 0) {
       const chaves = [
-        ...(temSentimentosUtil && sentimentosCena ? [sentimentosCena.chave] : []),
+        ...(temSentimentosUtil && sentimentosCena
+          ? [sentimentosCena.chave]
+          : []),
         ...copiesSentimentos.map((c) => c.chave),
       ];
       telas.push({
         id: `tela:cap-${indiceCapitulo}:sentimentos`,
         tipo: "sentimentos",
-        etapa: "assuntos",
+        etapa: "sentimentos",
         indiceCapitulo,
         trilha,
         papel,
         tituloAcessivel:
-          papel === "mentor" ? "Como os encontros foram recebidos" : "Temas e sentimentos",
+          papel === "mentor"
+            ? "Como os encontros foram recebidos"
+            : "Temas e sentimentos",
         chavesOrigem: chaves,
-        sentimentos: temSentimentosUtil && sentimentosCena ? sentimentosCena.momento : null,
+        sentimentos:
+          temSentimentosUtil && sentimentosCena
+            ? sentimentosCena.momento
+            : null,
         copies: copiesSentimentos,
       });
     }
@@ -466,11 +864,9 @@ export function agruparCenasEmTelas(
       });
     }
 
-    // 8. Plano de Desenvolvimento e Declaração de Visão
-    const temPlano =
-      planoCena != null &&
-      (planoCena.momento.total > 0 || Boolean(planoCena.momento.visao));
-    if (temPlano && planoCena) {
+    // 8. Metas do Plano de Desenvolvimento. A Declaração de Visão é pessoal
+    // demais para uma história feita para circular: fica fora da edição.
+    if (planoCena && planoCena.momento.total > 0) {
       telas.push({
         id: `tela:cap-${indiceCapitulo}:plano`,
         tipo: "plano",
@@ -478,12 +874,14 @@ export function agruparCenasEmTelas(
         indiceCapitulo,
         trilha,
         papel,
-        tituloAcessivel: planoCena.momento.visao
-          ? "Plano e Declaração de Visão"
-          : "Metas do plano",
+        tituloAcessivel: "Metas do plano",
         chavesOrigem: [planoCena.chave],
         plano: planoCena.momento,
+        emAndamento: finalCena?.momento.emAndamento ?? false,
       });
+    } else if (planoCena && telas.length > inicioTelasCapitulo) {
+      // Só a visão, sem metas: a chave fica registrada sem criar tela.
+      telas[telas.length - 1].chavesOrigem.push(planoCena.chave);
     }
 
     // 9. Combinados
@@ -520,7 +918,7 @@ export function agruparCenasEmTelas(
       telas.push({
         id: `tela:cap-${indiceCapitulo}:fecho`,
         tipo: "fecho_capitulo",
-        etapa: "liza",
+        etapa: "fecho",
         indiceCapitulo,
         trilha,
         papel,
@@ -550,6 +948,7 @@ export function agruparCenasEmTelas(
       chavesOrigem: [cardCena.chave],
       payload: cardCena.payload,
       destaques: {
+        horas: horasDaEdicao(horasCapitulos),
         combinadosFeitos,
         temasDestaque: papel === "jovem" ? [...temasSet].slice(0, 4) : [],
         primeiraDataIso,

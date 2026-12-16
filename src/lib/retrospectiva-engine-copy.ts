@@ -425,6 +425,21 @@ export function interpolarTextoRetro(
  *  interpolado. As regras seguem a ordem da seção 4.4; a anti-vazamento da
  *  decisão 3 trata conteúdo interno e valores locais sem âncora, não nomes,
  *  temas, metas ou combinados permitidos. */
+export const APELIDO_MAX_CARACTERES = 24;
+export const APELIDO_MAX_PALAVRAS = 3;
+
+/** Nome curto: até três palavras só de letras (hífen permitido). */
+export function temFormaDeApelido(texto: string) {
+  const limpo = texto.trim();
+  const palavras = limpo.split(/\s+/u);
+  return (
+    limpo.length > 0 &&
+    limpo.length <= APELIDO_MAX_CARACTERES &&
+    palavras.length <= APELIDO_MAX_PALAVRAS &&
+    palavras.every((p) => /^\p{L}+(?:-\p{L}+)*$/u.test(p))
+  );
+}
+
 export function validarCenaRetro(
   cena: RetroCenaGerada,
   entrada: RetroEntradaEdicao,
@@ -499,16 +514,23 @@ export function validarCenaRetro(
   if (vazaConteudoInterno(cena.texto, opcoes.textosInternos ?? [])) {
     return { ok: false, motivo: "vazamento_interno" };
   }
-  const termosLivres = termosSemAncora(cena.texto, fato);
-  if (termosLivres.length) {
-    return {
-      ok: false,
-      motivo: "texto_sem_ancora",
-      detalhe: termosLivres.join(","),
-    };
-  }
-  if (usaValorLocalSemAncora(cena.texto, fato, entrada.slots_locais)) {
-    return { ok: false, motivo: "texto_sem_ancora" };
+  // Spec 034: o apelido é um nome curto criado sobre o assunto dominante, e
+  // as palavras dele não vêm do fato. Com forma de apelido, a âncora é o fato
+  // da persona; frase (como o fallback) segue ancorada no vocabulário.
+  const apelido =
+    cena.cena_id === "perfil" && fato.tipo === "persona" && temFormaDeApelido(cena.texto);
+  if (!apelido) {
+    const termosLivres = termosSemAncora(cena.texto, fato);
+    if (termosLivres.length) {
+      return {
+        ok: false,
+        motivo: "texto_sem_ancora",
+        detalhe: termosLivres.join(","),
+      };
+    }
+    if (usaValorLocalSemAncora(cena.texto, fato, entrada.slots_locais)) {
+      return { ok: false, motivo: "texto_sem_ancora" };
+    }
   }
 
   const interpolado = interpolarTextoRetro(cena.texto, entrada.slots_locais);

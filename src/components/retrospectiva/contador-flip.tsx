@@ -17,6 +17,8 @@ interface ContadorFlipProps {
   /** Rótulo fixo ao lado ou abaixo (ex: "horas em dupla") */
   unidade?: string;
   medida?: "hora" | "minuto";
+  /** O que segue a medida enquanto conta ("2 horas em dupla"). */
+  sufixoContando?: string;
   /** Símbolo central no mostrador analógico (padrão: "h" ou "min") */
   simboloMostrador?: string;
   /** Rótulo acessível do grupo do contador */
@@ -138,6 +140,7 @@ export function ContadorFlip({
   parado = false,
   unidade,
   medida,
+  sufixoContando = "em dupla",
   simboloMostrador,
   ariaLabel,
   duracaoMs = 2200,
@@ -225,7 +228,7 @@ export function ContadorFlip({
   const strAnterior = String(estado.anterior).padStart(casas, "0");
   const legenda = !medida || estado.atual === valor
     ? unidade
-    : `${medida}${estado.atual === 1 ? "" : "s"} em dupla`;
+    : `${medida}${estado.atual === 1 ? "" : "s"} ${sufixoContando}`;
   const proximoMarco = estado.concluido && marcos?.length
     ? marcos.find(marco => marco > estado.atual) ?? (estado.atual === valor ? marcos[0] : valor)
     : undefined;

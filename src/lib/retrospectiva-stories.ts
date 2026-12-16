@@ -51,6 +51,14 @@ export interface DadosStories {
   } | null;
 }
 
+/** Horas redondas que o relógio celebra ao passar (tarde, meio dia, dia, dois dias). */
+export const HORAS_DOS_MARCOS = [4, 12, 24, 48] as const;
+
+/** Os marcos que a contagem atravessa antes do total, no máximo três. */
+export function marcosDoTempo(total: number): number[] {
+  return HORAS_DOS_MARCOS.filter((horas) => horas < total).slice(-3);
+}
+
 export function medidaDeTempo(minutos: number | null) {
   if (minutos == null || minutos <= 0) return null;
   const horas = Math.floor(minutos / 60);

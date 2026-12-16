@@ -357,7 +357,6 @@ export function selecionarConectoresRetro(
 ): RetroResultadoConectores {
   const conectores: RetroConectorPronto[] = [];
   const omissoes: RetroConectorOmitido[] = [];
-  const cenasSuprimidas: RetroCenaSuprimida[] = [];
   const { papel } = entrada;
 
   entrada.capitulos.forEach((capitulo, posicao) => {
@@ -473,10 +472,18 @@ export function selecionarConectoresRetro(
     }
   });
 
+  const cenasSuprimidas = deduplicarCenas(conectores, entrada.cenas);
+  return { conectores, omissoes, cenasSuprimidas };
+}
+
+export function deduplicarCenas(
+  conectores: readonly RetroConectorPronto[],
+  cenas: readonly RetroCenaDedup[] = [],
+): RetroCenaSuprimida[] {
+  const cenasSuprimidas: RetroCenaSuprimida[] = [];
   // C2: conector×cena — texto normalizado igual suprime a ocorrência da
   // CENA (o conector fica). Comparação na edição inteira: um verbatim é
   // verbatim em qualquer capítulo.
-  const cenas = entrada.cenas ?? [];
   if (cenas.length) {
     const vistos = new Set<string>();
     for (const conector of conectores) {
@@ -505,7 +512,7 @@ export function selecionarConectoresRetro(
     }
   }
 
-  return { conectores, omissoes, cenasSuprimidas };
+  return cenasSuprimidas;
 }
 
 export { BIBLIOTECA_CONECTORES_V7 };

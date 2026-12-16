@@ -4,6 +4,7 @@ import type { DadosRetrospectiva } from "./retrospectiva";
 import { comporEdicaoRetrospectiva } from "./retrospectiva-edicao";
 import type { RetroCarga } from "./retrospectiva-carga";
 import {
+  checklistDaEdicao,
   executarDryRunRetro,
   montarRascunhoDryRun,
 } from "./retrospectiva-dry-run";
@@ -135,10 +136,15 @@ describe("montarRascunhoDryRun", () => {
     expect(
       rascunho.conectores.every((c) => c.origem.startsWith("biblioteca:")),
     ).toBe(true);
-    // horas resolvidas no corpo — completo:1 com 5 horas
-    const corpo = rascunho.conectores.find((c) => c.juncao === "corpo");
-    expect(corpo?.bibliotecaId).toBe("biblioteca:jovem:capitulo-completo:1");
-    expect(corpo?.texto).toBe("Tudo isso deu 5 horas de conversa.");
+    // Spec 034: as horas ganham tela própria e saem da fala da Liza.
+    expect(
+      rascunho.sequencia.find(
+        (c) => c.tipo === "momento" && c.momento.tipo === "horas",
+      ),
+    ).toMatchObject({ momento: { minutos: 300 } });
+    expect(rascunho.conectores.some((c) => c.texto.includes("5 horas"))).toBe(
+      false,
+    );
 
     for (const item of rascunho.checklist) {
       expect(item.ok, `${item.id}: ${item.detalhe}`).toBe(true);
@@ -153,7 +159,18 @@ describe("montarRascunhoDryRun", () => {
     ).toContain("tema resolvido");
   });
 
-  it("capítulo fino e multi-capítulo: checklist registra variante-pergunta onde não há tema", () => {
+  it("não aprova a transição só porque a capa existe", () => {
+    const carga = cargaDe([{ duplaId: "d1" }, { duplaId: "d2" }, { duplaId: "d3" }]);
+    const r = montarRascunhoDryRun({ pessoaId: "p1", papel: "jovem", carga });
+    expect(r.checklist.find(i => i.id === "transicoes_presentes")?.ok).toBe(true);
+    const sequencia = r.sequencia.filter(c => c.chave !== "conector:2:abertura");
+    const { checklist } = checklistDaEdicao({ carga, sequencia, conectores: r.conectores });
+    expect(checklist.find(i => i.id === "transicoes_presentes")).toMatchObject({
+      ok: false, detalhe: "sem transição nos capítulos 3",
+    });
+  });
+
+  it("capítulo fino e multi-capítulo: checklist registra sem chamada de tema onde não há tema", () => {
     const carga = cargaDe([
       { duplaId: "d1", dados: { realizados: 2, assuntos: [] } },
       { duplaId: "d2", dados: { realizados: 3 } },
@@ -166,7 +183,7 @@ describe("montarRascunhoDryRun", () => {
       (item) => item.id === "tema_resolvido_ou_pergunta",
     );
     expect(tema?.ok).toBe(true);
-    expect(tema?.detalhe).toContain("cap0: variante-pergunta");
+    expect(tema?.detalhe).toContain("cap0: sem chamada de tema");
     expect(tema?.detalhe).toContain("cap1: tema resolvido");
   });
 

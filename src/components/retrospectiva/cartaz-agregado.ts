@@ -3,16 +3,28 @@ import type { CartaoEdicao } from "@/lib/retrospectiva-edicao-cenas";
 import type { DestaquesCartaoAgregado } from "@/lib/retrospectiva-agregada-telas";
 import {
   desenharFundoMatriz,
+  desenharMarcaRealiza,
   imprimirPrisma,
+  larguraDaMarcaRealiza,
+  marcaPrecisaDePlaca,
   ORDEM_PALETAS_CARTAZ,
   PALETAS_CARTAZ,
   prismaDoCartaz,
   quebrarLinhasCartaz,
   type PaletaCartaz,
 } from "./cartaz-impresso";
+import {
+  aplicarGraoEditorial,
+  desenharAviaoEditorial,
+  desenharBaloesEditorial,
+  desenharFolhaDobradaCombinados,
+  desenharLaminasTravessia,
+  desenharNumeroEditorial,
+  tonsDaIlustracao,
+} from "./ilustracao-cartaz-papel";
 
 // Cartaz impresso da edição agregada (S1-safe):
-// - Zero menção a "em dupla", contagem de duplas/jornadas ou sinal de rematch.
+// - Zero menção a "em dupla", "vocês", contagem de duplas/jornadas ou sinal de rematch.
 // - No recorte mentor, `payload.nome` é null por tipagem e nunca há nome de jovem
 //   nem temas privados da jovem em nenhum modelo desenhado.
 
@@ -45,6 +57,13 @@ const MODELOS_AGREGADOS = {
     paletaMentor: "petroleo" as PaletaCartaz,
     matriz: "afinidade" as MatrizVidro,
   },
+  horas: {
+    nomeJovem: "Horas de conversa",
+    nomeMentor: "Horas de conversa",
+    paletaJovem: "sol" as PaletaCartaz,
+    paletaMentor: "petroleo" as PaletaCartaz,
+    matriz: "arte_final" as MatrizVidro,
+  },
 } as const;
 
 export type ModeloCartazAgregado = keyof typeof MODELOS_AGREGADOS;
@@ -72,12 +91,20 @@ function paletaPadrao(
     : MODELOS_AGREGADOS[modelo].paletaJovem;
 }
 
+function nomePaleta(
+  modelo: ModeloCartazAgregado,
+  papel: CartaoEdicao["papel"],
+  cores?: PreferenciasCartazAgregado["cores"],
+): PaletaCartaz {
+  return cores?.[modelo] ?? paletaPadrao(modelo, papel);
+}
+
 export function tintaDoCartazAgregado(
   modelo: ModeloCartazAgregado,
   papel: CartaoEdicao["papel"],
   cores?: PreferenciasCartazAgregado["cores"],
 ) {
-  return PALETAS_CARTAZ[cores?.[modelo] ?? paletaPadrao(modelo, papel)];
+  return PALETAS_CARTAZ[nomePaleta(modelo, papel, cores)];
 }
 
 export function trocarTintaAgregada(
@@ -97,11 +124,13 @@ export function modelosDoCartazAgregado(
   payload: CartaoEdicao,
   destaques: DestaquesCartaoAgregado,
 ): Array<{ id: ModeloCartazAgregado; nome: string }> {
-  const ids: ModeloCartazAgregado[] = ["jornada", "travessia"];
+  const ids: ModeloCartazAgregado[] = [];
+  ids.push("jornada", "travessia");
   if (destaques.combinadosFeitos > 0) ids.push("combinados");
   if (payload.papel === "jovem" && destaques.temasDestaque.length > 0) {
     ids.push("temas");
   }
+  if (destaques.horas) ids.push("horas");
   return ids.map((id) => ({
     id,
     nome:
@@ -109,6 +138,35 @@ export function modelosDoCartazAgregado(
         ? MODELOS_AGREGADOS[id].nomeMentor
         : MODELOS_AGREGADOS[id].nomeJovem,
   }));
+}
+
+/** Só número e rótulo, igual para jovem e mentor: nada que identifique a dupla (S1). */
+export function textosDasHoras(
+  horas: NonNullable<DestaquesCartaoAgregado["horas"]>,
+  papel: CartaoEdicao["papel"],
+) {
+  const h = Math.floor(horas.minutos / 60);
+  const sobra = horas.minutos % 60;
+  const minutos = (n: number) => `${n} ${n === 1 ? "minuto" : "minutos"}`;
+  const escopo =
+    horas.escopo === "mentoria"
+      ? "na mentoria"
+      : horas.escopo === "especialista"
+        ? papel === "mentor"
+          ? "como especialista"
+          : "com especialistas"
+        : "no programa";
+  return {
+    numero: h || horas.minutos,
+    unidade: h
+      ? `${h === 1 ? "hora" : "horas"}${sobra ? ` e ${minutos(sobra)}` : ""}`
+      : horas.minutos === 1
+        ? "minuto"
+        : "minutos",
+    escopo,
+    minutoDoRelogio: sobra,
+    horaDoRelogio: h % 12,
+  };
 }
 
 function formatarMesAno(iso: string | null | undefined): string | null {
@@ -127,22 +185,43 @@ export function formatarPeriodoCartaz(
 ): string {
   const a = formatarMesAno(periodo.inicio);
   const b = formatarMesAno(periodo.fim);
-  if (a && b && a !== b) return `${a} a ${b}`;
-  return a ?? b ?? "Realiza.vc";
+  const faixa = a && b && a !== b ? `${a} a ${b}` : (a ?? b);
+  if (!faixa) return "Realiza.vc";
+  return periodo.parcial ? `Datas conhecidas · ${faixa}` : faixa;
 }
 
-function legendaContagem(payload: CartaoEdicao): string {
-  const dpp = payload.encontrosDpp;
-  const esp = payload.sessoesEspecialista;
-  if (dpp > 0 && esp > 0) {
-    return `${dpp} ${dpp === 1 ? "encontro" : "encontros"} e ${esp} ${esp === 1 ? "sessão" : "sessões"}`;
+export function tituloCartaz(payload: CartaoEdicao): string {
+  if (payload.sessoesEspecialista && payload.encontrosDpp)
+    return "Da mentoria à prática";
+  if (payload.sessoesEspecialista) return "Sua trilha especialista";
+  return payload.papel === "mentor"
+    ? "Sua prática na mentoria"
+    : "Sua história na mentoria";
+}
+
+function lerFontesCanvas(): { sans: string; mono: string } {
+  if (typeof document === "undefined") {
+    return {
+      sans: '"Mitr", system-ui, sans-serif',
+      mono: '"JetBrains Mono", ui-monospace, monospace',
+    };
   }
-  if (esp > 0) {
-    return payload.realizados === 1 ? "sessão realizada" : "sessões realizadas";
-  }
-  return payload.realizados === 1
-    ? "encontro realizado"
-    : "encontros realizados";
+  const raiz = getComputedStyle(document.documentElement);
+  const sansVar =
+    raiz.getPropertyValue("--font-sans").trim() ||
+    raiz.fontFamily ||
+    '"Mitr", system-ui, sans-serif';
+  const monoVar =
+    raiz.getPropertyValue("--font-jbmono").trim() ||
+    '"JetBrains Mono", ui-monospace, monospace';
+  return {
+    sans: sansVar.includes("Mitr")
+      ? sansVar
+      : `${sansVar}, "Mitr", system-ui, sans-serif`,
+    mono: monoVar.includes("JetBrains")
+      ? monoVar
+      : `${monoVar}, "JetBrains Mono", ui-monospace, monospace`,
+  };
 }
 
 /** O canvas selecionado é tanto a prova na tela quanto a fonte do PNG.
@@ -158,12 +237,15 @@ export function imprimirCartazAgregado(
   const ctx = canvas.getContext("2d");
   if (!ctx) return false;
 
+  const jovem = payload.papel === "jovem";
   const id = escolha.modelo;
-  const cores = tintaDoCartazAgregado(id, payload.papel, escolha.cores);
+  const paletaId = nomePaleta(id, payload.papel, escolha.cores);
+  const cores = PALETAS_CARTAZ[paletaId];
+  const tons = tonsDaIlustracao(cores.papel, paletaId);
   const quadrado = escolha.formato === "1:1";
   const w = 540;
   const h = quadrado ? 540 : 960;
-  const margem = 38;
+  const margem = 40;
 
   canvas.width = Math.round(w * escala);
   canvas.height = Math.round(h * escala);
@@ -174,200 +256,210 @@ export function imprimirCartazAgregado(
   ctx.roundRect(12, 12, w - 24, h - 24, 16);
   ctx.clip();
 
-  desenharFundoMatriz(ctx, h, MODELOS_AGREGADOS[id].matriz, cores);
-
-  const fontes =
-    typeof document !== "undefined"
-      ? getComputedStyle(document.documentElement)
-      : null;
-  const sans = fontes?.fontFamily || "system-ui, sans-serif";
-  const mono =
-    fontes?.getPropertyValue("--font-jbmono").trim() ||
-    "ui-monospace, monospace";
-  const acento = cores.acento;
-  const x = margem;
+  // Base cromática com matriz suave + grão orgânico em toda a superfície (inclusive centro).
+  const intensidadeLuz =
+    id === "jornada" ? 0.22 : id === "travessia" ? 0.42 : 0.34;
+  desenharFundoMatriz(
+    ctx,
+    h,
+    MODELOS_AGREGADOS[id].matriz,
+    cores,
+    intensidadeLuz,
+  );
+  const { sans } = lerFontesCanvas();
+  const escuro = paletaId === "mata" || paletaId === "petroleo";
+  const sol = escuro
+    ? tons.amarelo
+    : paletaId === "sol"
+      ? tons.creme
+      : "#ffcb28";
+  const contraste = escuro ? "#102928" : "#22453e";
   const meio = w / 2;
   const largura = w - margem * 2;
-
-  function texto(
-    s: string,
-    px: number,
-    py: number,
-    fonte: string,
-    cor: string = cores.tinta,
-    max = largura,
-  ) {
-    if (!ctx) return;
-    ctx.font = fonte;
-    ctx.fillStyle = cor;
-    ctx.fillText(s, px, py, max);
-  }
-
-  function pequena(s: string, px: number, py: number, max = largura) {
-    texto(s, px, py, `500 ${quadrado ? 14 : 17}px ${mono}`, cores.tinta, max);
-  }
-
-  function paragrafo(
-    s: string,
-    centroY: number,
-    tam: number,
-    max: number,
-    leve = false,
-  ) {
-    if (!ctx) return;
-    let partes: string[] = [];
-    let tamanho = tam;
-    for (; tamanho >= 14; tamanho -= 2) {
-      ctx.font = `${leve ? "400" : "500"} ${tamanho}px ${sans}`;
-      partes = quebrarLinhasCartaz(ctx, s, max);
-      if (partes.length * tamanho * 1.05 <= h * 0.205) break;
-    }
-    ctx.textAlign = "center";
-    partes.forEach((l, i) =>
-      texto(
-        l,
-        meio,
-        centroY + (i - (partes.length - 1) / 2) * tamanho * 1.08,
-        ctx.font,
-        cores.tinta,
-        max,
-      ),
-    );
-    ctx.textAlign = "left";
-  }
-
-  function regra(y: number) {
-    if (!ctx) return;
-    ctx.save();
-    ctx.strokeStyle = cores.tinta;
-    ctx.globalAlpha = 0.41;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(w - x, y);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Cabeçalho do cartaz — S1: nome só existe e só aparece para jovem
-  texto("Realiza.vc", x, quadrado ? 37 : 55, `600 20px ${sans}`);
-  if (payload.papel === "jovem" && escolha.nome && payload.nome) {
-    ctx.textAlign = "right";
-    pequena(payload.nome, w - x, quadrado ? 36 : 54, 235);
-    ctx.textAlign = "left";
-  }
-
   const misto = payload.encontrosDpp > 0 && payload.sessoesEspecialista > 0;
-  const subtituloFase =
-    payload.rotuloFase ??
-    (payload.fase === "completa" ? "Ciclo concluído" : "Jornada em andamento");
+  const especialista = payload.sessoesEspecialista > 0 && !misto;
 
+  // Mede antes de imprimir para nunca comprimir os glifos na horizontal.
+  function linha(
+    frase: string,
+    x: number,
+    y: number,
+    tam: number,
+    max = largura,
+    peso = 600,
+    cor: string = cores.tinta,
+    alinhamento: CanvasTextAlign = "center",
+  ) {
+    if (!ctx) return;
+    ctx.font = `${peso} ${tam}px ${sans}`;
+    const ajustado = Math.min(
+      tam,
+      (tam * max) / Math.max(1, ctx.measureText(frase).width),
+    );
+    ctx.font = `${peso} ${ajustado}px ${sans}`;
+    ctx.textAlign = alinhamento;
+    ctx.fillStyle = cor;
+    ctx.fillText(frase, x, y);
+  }
+  function numero(n: number, x: number, y: number, tam: number, max = largura) {
+    if (!ctx) return;
+    desenharNumeroEditorial(ctx, String(n), x, y, tam, sans, cores.tinta, {
+      alinhar: "center",
+      trackingEm: 0.038,
+      larguraMax: max,
+    });
+  }
+  function brilho(x: number, y: number, r: number, cor: string) {
+    if (!ctx) return;
+    ctx.fillStyle = cor;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x + 2, y - 2, x + r * 0.8, y);
+    ctx.quadraticCurveTo(x + 2, y + 2, x, y + r);
+    ctx.quadraticCurveTo(x - 2, y + 2, x - r * 0.8, y);
+    ctx.quadraticCurveTo(x - 2, y - 2, x, y - r);
+    ctx.fill();
+  }
+  // Roseta de papel recortado. O desenho continua atrás da ilustração.
+  function selo(x: number, y: number, r: number, cor: string) {
+    if (!ctx) return;
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = (i * Math.PI) / 24;
+      const raio = i % 2 ? r * 0.84 : r;
+      const px = x + Math.cos(a) * raio,
+        py = y + Math.sin(a) * raio;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.fillStyle = cor;
+    ctx.fill();
+  }
+  const q = quadrado;
+  function disco(x: number, y: number, r: number, cor: string) {
+    if (!ctx) return;
+    ctx.beginPath();
+    for (let i = 0; i <= 64; i++) {
+      const a = (i * Math.PI) / 32;
+      if (i === 0) ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      else ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    ctx.fillStyle = cor;
+    ctx.fill();
+  }
   if (id === "jornada") {
-    const linha1 =
-      payload.papel === "mentor" ? "Minha prática" : "Minha jornada";
-    const linha2 = payload.papel === "mentor" ? "como mentor." : "no Realiza.";
-
-    texto(linha1, x, h * 0.233, `600 ${quadrado ? 52 : 74}px ${sans}`);
-    texto(linha2, x, h * 0.348, `400 ${quadrado ? 64 : 92}px ${sans}`, acento);
-
+    const y = q ? 236 : 428;
+    selo(254, y, q ? 107 : 193, escuro ? sol : contraste);
+    brilho(q ? 122 : 55, y - 83, q ? 17 : 25, cores.tinta);
+    brilho(q ? 403 : 477, y + 42, q ? 21 : 24, cores.tinta);
+    brilho(q ? 424 : 442, y + 71, 10, cores.acento);
+    desenharAviaoEditorial(ctx, tons, {
+      cx: q ? 286 : 288,
+      cy: y + 3,
+      escala: q ? 1.07 : 1.85,
+      anguloGraus: -7,
+    });
+    linha(
+      jovem ? "Minha jornada" : "Minha prática",
+      meio,
+      q ? 72 : 133,
+      q ? 48 : 63,
+    );
+    linha(
+      especialista ? "na trilha especialista" : "na mentoria",
+      meio,
+      q ? 111 : 200,
+      q ? 34 : 54,
+      largura,
+      400,
+      cores.acento,
+    );
     if (misto) {
-      const colunas: Array<[number, string]> = [
+      // Encontros de mentoria e sessões com especialista são unidades diferentes:
+      // ficam lado a lado, cada uma com o seu rótulo, e nunca somadas.
+      const yNum = q ? 398 : 748;
+      const colunas: Array<[number, number, string, string]> = [
         [
           payload.encontrosDpp,
+          142,
           payload.encontrosDpp === 1 ? "encontro" : "encontros",
+          "de mentoria",
         ],
         [
           payload.sessoesEspecialista,
+          398,
           payload.sessoesEspecialista === 1 ? "sessão" : "sessões",
+          payload.papel === "mentor" ? "como especialista" : "com especialista",
         ],
       ];
-      for (const [i, [valor, unidade]] of colunas.entries()) {
-        const coluna = x + i * 235;
-        texto(
-          String(valor),
-          coluna,
-          h * 0.525,
-          `600 ${quadrado ? 66 : 94}px ${sans}`,
-          cores.tinta,
-          210,
+      ctx.save();
+      ctx.strokeStyle = cores.acento;
+      ctx.globalAlpha = 0.4;
+      ctx.lineWidth = q ? 1.5 : 2;
+      ctx.beginPath();
+      ctx.moveTo(meio, yNum - (q ? 58 : 96));
+      ctx.lineTo(meio, yNum + (q ? 62 : 104));
+      ctx.stroke();
+      ctx.restore();
+      for (const [valor, x, unidade, complemento] of colunas) {
+        numero(valor, x, yNum, q ? 78 : 128, 206);
+        linha(unidade, x, yNum + (q ? 28 : 42), q ? 24 : 32, 206, 600);
+        linha(
+          complemento,
+          x,
+          yNum + (q ? 51 : 76),
+          q ? 19 : 25,
+          206,
+          400,
+          cores.acento,
         );
-        pequena(unidade, coluna, h * 0.525 + (quadrado ? 22 : 32), 210);
       }
     } else {
-      texto(
-        String(payload.realizados),
-        x,
-        h * 0.53,
-        `600 ${quadrado ? 76 : 112}px ${sans}`,
-        cores.tinta,
-        240,
-      );
-      pequena(
-        legendaContagem(payload),
-        x,
-        h * 0.53 + (quadrado ? 24 : 34),
+      numero(payload.realizados, meio, q ? 415 : 755, q ? 90 : 150);
+      linha(
+        especialista
+          ? payload.realizados === 1
+            ? "sessão"
+            : "sessões"
+          : payload.realizados === 1
+            ? "encontro"
+            : "encontros",
+        meio,
+        q ? 447 : 807,
+        q ? 30 : 45,
         largura,
+        500,
       );
-    }
-
-    regra(h * 0.625);
-
-    if (payload.papel === "jovem" && destaques.temasDestaque.length > 0) {
-      pequena("TEMAS EM DESTAQUE", x, h * 0.695);
-      texto(
-        destaques.temasDestaque.slice(0, 2).join(" · "),
-        x,
-        h * 0.76,
-        `500 ${quadrado ? 26 : 38}px ${sans}`,
-        acento,
-      );
-    } else if (destaques.combinadosFeitos > 0) {
-      pequena("DA CONVERSA PARA A PRÁTICA", x, h * 0.695);
-      texto(
-        destaques.combinadosFeitos === 1
-          ? "1 combinado cumprido"
-          : `${destaques.combinadosFeitos} combinados cumpridos`,
-        x,
-        h * 0.76,
-        `500 ${quadrado ? 26 : 38}px ${sans}`,
-        acento,
-      );
-    } else {
-      pequena("MOMENTO DA EDIÇÃO", x, h * 0.695);
-      texto(
-        subtituloFase,
-        x,
-        h * 0.76,
-        `500 ${quadrado ? 26 : 38}px ${sans}`,
-        acento,
-      );
-    }
-
-    if (destaques.metasTotal > 0 && destaques.metasAtingidas > 0) {
-      pequena(
-        `${destaques.metasAtingidas} DE ${destaques.metasTotal} METAS DO PLANO`,
-        x,
-        h * 0.855,
-      );
-    } else {
-      pequena(subtituloFase.toUpperCase(), x, h * 0.855);
     }
   } else if (id === "travessia") {
-    ctx.textAlign = "center";
-    pequena(
-      payload.papel === "mentor"
-        ? "RETROSPECTIVA DE MENTORIA"
-        : "MINHA RETROSPECTIVA",
+    desenharLaminasTravessia(ctx, tons, w, h, q);
+    const y = q ? 244 : 435;
+    // Uma onda para cada lado do número, como duas vozes.
+    for (const lado of [-1, 1]) {
+      ctx.strokeStyle = cores.acento;
+      ctx.lineCap = "round";
+      [12, 24, 47, 27, 16].forEach((comprimento, i) => {
+        const x = meio + lado * (183 + i * 17);
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(x, y - comprimento);
+        ctx.lineTo(x, y + comprimento);
+        ctx.stroke();
+      });
+    }
+    linha(jovem ? "Abri espaço" : "Fiz tempo", meio, q ? 78 : 141, q ? 47 : 69);
+    linha(
+      jovem ? "pra aprender." : "pra escutar.",
       meio,
-      h * 0.26,
+      q ? 132 : 217,
+      q ? 46 : 66,
+      largura,
+      400,
+      cores.acento,
     );
-    texto(
-      String(payload.realizados),
-      meio,
-      h * 0.545,
-      `600 ${quadrado ? 148 : 210}px ${sans}`,
-    );
-    texto(
-      payload.sessoesEspecialista > 0 && payload.encontrosDpp === 0
+    numero(payload.realizados, meio, y + (q ? 63 : 96), q ? 169 : 248, 334);
+    linha(
+      especialista
         ? payload.realizados === 1
           ? "sessão"
           : "sessões"
@@ -375,78 +467,190 @@ export function imprimirCartazAgregado(
           ? "conversa"
           : "conversas",
       meio,
-      h * 0.655,
-      `400 ${quadrado ? 44 : 60}px ${sans}`,
-      acento,
+      q ? 375 : 638,
+      q ? 55 : 78,
+      largura,
+      600,
     );
-    paragrafo(subtituloFase, h * 0.79, quadrado ? 20 : 28, 400, true);
-    ctx.textAlign = "left";
+    linha(
+      especialista
+        ? "na trilha especialista"
+        : misto
+          ? "na mentoria e na trilha especialista"
+          : "na mentoria",
+      meio,
+      q ? 423 : 713,
+      q ? 31 : 46,
+      largura,
+      400,
+      cores.acento,
+    );
   } else if (id === "combinados") {
+    const y = q ? 247 : 422;
+    selo(373, y, q ? 98 : 142, sol);
+    desenharFolhaDobradaCombinados(ctx, tons, {
+      x: q ? 308 : 272,
+      y: y - (q ? 79 : 113),
+      largura: q ? 134 : 191,
+      altura: q ? 160 : 228,
+      escala: q ? 0.75 : 1,
+    });
+    brilho(q ? 253 : 215, y - (q ? 48 : 88), 21, cores.acento);
     const n = destaques.combinadosFeitos;
-    pequena("DA CONVERSA PARA A PRÁTICA", x, h * 0.235);
-    texto(
-      String(n),
-      x,
-      h * 0.61,
-      `600 ${quadrado ? 162 : 226}px ${sans}`,
-      cores.tinta,
-      278,
+    linha("Da conversa", meio, q ? 71 : 155, q ? 43 : 64);
+    linha(
+      "à prática.",
+      meio,
+      q ? 118 : 230,
+      q ? 44 : 71,
+      largura,
+      400,
+      cores.acento,
     );
-    ctx.strokeStyle = acento;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = quadrado ? 12 : 15;
-    ctx.beginPath();
-    ctx.moveTo(318, h * 0.52);
-    ctx.quadraticCurveTo(337, h * 0.54, 352, h * 0.565);
-    ctx.quadraticCurveTo(393, h * 0.48, 461, h * 0.383);
-    ctx.stroke();
-    texto(
+    numero(n, 134, y + (q ? 55 : 86), q ? 145 : 211, 173);
+    linha(
       n === 1 ? "combinado" : "combinados",
-      x,
-      h * 0.737,
-      `400 ${quadrado ? 53 : 71}px ${sans}`,
-      acento,
+      meio,
+      q ? 396 : 687,
+      q ? 56 : 78,
+      largura,
     );
-    texto(
+    linha(
       n === 1 ? "que saiu do papel." : "que saíram do papel.",
-      x,
-      h * 0.826,
-      `500 ${quadrado ? 31 : 42}px ${sans}`,
+      meio,
+      q ? 441 : 759,
+      q ? 33 : 44,
+      largura,
+      400,
+      cores.acento,
     );
-  } else if (id === "temas" && payload.papel === "jovem") {
-    texto(
-      "O que moveu.",
-      x,
-      h * 0.29,
-      `400 ${quadrado ? 64 : 80}px ${sans}`,
-      acento,
+  } else if (id === "horas" && destaques.horas) {
+    const t = textosDasHoras(destaques.horas, payload.papel);
+    const y = q ? 236 : 428;
+    const rSelo = q ? 107 : 193;
+    const rFace = rSelo * 0.76;
+    selo(meio, y, rSelo, escuro ? sol : contraste);
+    brilho(q ? 122 : 62, y - rSelo * 0.43, q ? 17 : 25, cores.tinta);
+    brilho(q ? 420 : 472, y + rSelo * 0.35, q ? 19 : 24, cores.acento);
+    disco(meio, y, rFace, cores.papel);
+    ctx.save();
+    ctx.strokeStyle = cores.tinta;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const de = rFace * (i % 3 ? 0.84 : 0.76);
+      ctx.lineWidth = i % 3 ? rFace * 0.03 : rFace * 0.055;
+      ctx.beginPath();
+      ctx.moveTo(meio + Math.sin(a) * de, y - Math.cos(a) * de);
+      ctx.lineTo(meio + Math.sin(a) * rFace * 0.92, y - Math.cos(a) * rFace * 0.92);
+      ctx.stroke();
+    }
+    // Os ponteiros marcam as horas e os minutos da soma, não a hora do dia.
+    const aMin = (t.minutoDoRelogio / 60) * Math.PI * 2;
+    const aHora = ((t.horaDoRelogio + t.minutoDoRelogio / 60) / 12) * Math.PI * 2;
+    for (const [angulo, comp, larg, cor] of [
+      [aHora, rFace * 0.5, rFace * 0.085, cores.tinta],
+      [aMin, rFace * 0.72, rFace * 0.055, cores.acento],
+    ] as const) {
+      ctx.strokeStyle = cor;
+      ctx.lineWidth = larg;
+      ctx.beginPath();
+      ctx.moveTo(meio, y);
+      ctx.lineTo(meio + Math.sin(angulo) * comp, y - Math.cos(angulo) * comp);
+      ctx.stroke();
+    }
+    ctx.restore();
+    disco(meio, y, rFace * 0.07, cores.tinta);
+    linha("Horas de conversa", meio, q ? 72 : 133, q ? 44 : 58);
+    linha(t.escopo, meio, q ? 111 : 200, q ? 34 : 54, largura, 400, cores.acento);
+    numero(t.numero, meio, q ? 415 : 755, q ? 90 : 150);
+    linha(t.unidade, meio, q ? 447 : 807, q ? 30 : 45, largura, 500);
+  } else if (id === "temas" && jovem) {
+    const y = q ? 107 : 188;
+    selo(403, y, q ? 77 : 106, contraste);
+    desenharBaloesEditorial(ctx, tons, {
+      cx: 400,
+      cy: y,
+      escala: q ? 0.76 : 0.89,
+    });
+    linha(
+      "O que me",
+      margem,
+      y - 6,
+      q ? 46 : 54,
+      229,
+      500,
+      cores.tinta,
+      "left",
     );
-    pequena("TEMAS DAS MINHAS CONVERSAS", x, h * 0.368);
-    destaques.temasDestaque.slice(0, 3).forEach((tema, i) => {
-      const y = h * (0.49 + i * 0.14);
-      regra(y - (quadrado ? 26 : 42));
-      texto(
-        tema,
-        x,
-        y + 4,
-        `500 ${quadrado ? 26 : 34}px ${sans}`,
-        cores.tinta,
-        largura,
-      );
+    linha(
+      "moveu",
+      margem,
+      y + (q ? 51 : 73),
+      q ? 64 : 77,
+      234,
+      600,
+      cores.acento,
+      "left",
+    );
+    const temas = destaques.temasDestaque.slice(0, 3);
+    temas.forEach((tema, i) => {
+      const y = (q ? 325 : 562) + (i - (temas.length - 1) / 2) * (q ? 85 : 151);
+      selo(74, y, q ? 25 : 32, i === 1 ? tons.lima : tons.amarelo);
+      linha(String(i + 1), 74, y + 9, 25, 38, 600, tons.escuro);
+      let tamanho = q ? 34 : 46;
+      let linhas: string[];
+      do {
+        ctx.font = `500 ${tamanho}px ${sans}`;
+        linhas = quebrarLinhasCartaz(ctx, tema, 376);
+        if (linhas.length <= 2) break;
+        tamanho -= 2;
+      } while (tamanho > 14);
+      linhas
+        .slice(0, 2)
+        .forEach((parte, j) =>
+          linha(
+            parte,
+            117,
+            y + tamanho * (0.34 + j * 1.12 - (linhas.length > 1 ? 0.56 : 0)),
+            tamanho,
+            376,
+            500,
+            cores.tinta,
+            "left",
+          ),
+        );
     });
   }
-
-  regra(h * 0.918);
-  pequena(formatarPeriodoCartaz(payload.periodo), x, h * 0.963, 295);
-  ctx.textAlign = "right";
-  pequena(
-    payload.papel === "mentor" ? "Mentoria" : "Realiza.vc",
-    w - x,
-    h * 0.963,
-    145,
-  );
-  ctx.textAlign = "left";
+  // Assinatura única. Nunca imprime nomes ou temas de jovens no recorte mentor.
+  const nome = jovem && escolha.nome && payload.nome;
+  const anoA = formatarMesAno(payload.periodo.inicio)?.slice(-4);
+  const anoB = formatarMesAno(payload.periodo.fim)?.slice(-4);
+  const ano = anoA === anoB && anoA && !payload.periodo.parcial ? anoA : "";
+  const assinatura = [nome, ano].filter(Boolean).join("  /  ");
+  const base = h - (q ? 39 : 60);
+  const tamMarca = 24;
+  const larguraMarca = larguraDaMarcaRealiza(ctx, tamMarca);
+  desenharMarcaRealiza(ctx, {
+    x: assinatura ? margem : meio,
+    y: base,
+    tamanho: tamMarca,
+    alinhamento: assinatura ? "left" : "center",
+    corTexto: cores.tinta,
+    placa: marcaPrecisaDePlaca(paletaId),
+  });
+  if (assinatura)
+    linha(
+      assinatura,
+      w - margem,
+      base,
+      23,
+      Math.min(273, largura - larguraMarca - 40),
+      400,
+      cores.tinta,
+      "right",
+    );
+  aplicarGraoEditorial(ctx, w, h, 0.12);
   ctx.restore();
 
   const moldura = prismaDoCartaz();

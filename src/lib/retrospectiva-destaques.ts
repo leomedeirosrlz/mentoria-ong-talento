@@ -1,0 +1,162 @@
+import type { DadosRetrospectiva } from "./retrospectiva";
+import type { EdicaoRetrospectiva } from "./retrospectiva-edicao";
+import type { RetroMomento } from "./retrospectiva-momentos";
+import { diaCivil } from "./retrospectiva-roteiro";
+
+// Spec 034: motor de destaques da edição agregada. Cada destaque nasce de
+// um fato que a carga do leitor já trouxe sob a RLS dele e só existe quando
+// os dados sustentam a tela. Abaixo do limiar, não há tela nem placeholder.
+// Puro e determinístico: a leitura viva recalcula a cada visita.
+
+export const LIMIARES_DESTAQUES = {
+  /** Horas só com a duração de todas as sessões do capítulo registrada. */
+  minutosHoras: 1,
+  /** Um assunto só vira destaque com dois encontros, ou com dois assuntos. */
+  encontrosPorAssunto: 2,
+} as const;
+
+/** Tipos de momento que só o motor produz. */
+export const TIPOS_DESTAQUE = ["horas", "assuntos", "persona"] as const;
+export type TipoDestaque = (typeof TIPOS_DESTAQUE)[number];
+
+export type FonteDestaques = {
+  dados: DadosRetrospectiva;
+  /** Soma de duracao_min das sessões; null quando alguma não tem duração. */
+  minutosEmDupla?: number | null;
+};
+
+export type DestaquesDoCapitulo = {
+  inicioTurma: string | null;
+  momentos: Extract<RetroMomento, { tipo: TipoDestaque }>[];
+};
+
+export function destaquesDoCapitulo(fonte: FonteDestaques): DestaquesDoCapitulo {
+  const { dados } = fonte;
+  const sessao = dados.resumo.trilha === "especialista";
+  const encontros = dados.encontros;
+  const realizados = Math.max(dados.resumo.realizados, encontros.length);
+  const momentos: DestaquesDoCapitulo["momentos"] = [];
+
+  const minutos = fonte.minutosEmDupla;
+  if (
+    minutos != null &&
+    Number.isFinite(minutos) &&
+    minutos >= LIMIARES_DESTAQUES.minutosHoras &&
+    realizados > 0
+  )
+    momentos.push({ tipo: "horas", minutos: Math.round(minutos), encontros: realizados, sessao });
+
+  // Assuntos e apelido falam da dupla de mentoria; a trilha especialista
+  // é uma conversa de área, com outra pessoa a cada sessão.
+  if (!sessao) {
+    const porNumero = new Map(encontros.map((e) => [e.numero, e]));
+    const lista = (dados.conversas?.assuntos ?? [])
+      .map((a) => ({ ...a, numeros: a.numeros.filter((n) => porNumero.has(n)) }))
+      .map((a) => ({ ...a, encontros: a.numeros.length }))
+      .filter((a) => a.encontros > 0)
+      .sort((a, b) => b.encontros - a.encontros);
+    const sustenta =
+      lista.length >= 2 ||
+      (lista[0]?.encontros ?? 0) >= LIMIARES_DESTAQUES.encontrosPorAssunto;
+    if (sustenta) {
+      const citados = [...new Set(lista.flatMap((a) => a.numeros))].sort((a, b) => a - b);
+      momentos.push({
+        tipo: "assuntos",
+        lista: lista.map(({ id, tema, encontros, numeros }) => ({
+          id,
+          tema,
+          encontros,
+          numeros: [...numeros].sort((a, b) => a - b),
+        })),
+        encontros: citados.map((numero) => {
+          const e = porNumero.get(numero)!;
+          return { numero, data: diaCivil(e.data), tema: e.tema?.trim() || null };
+        }),
+      });
+      const persona = dados.conversas?.persona;
+      if (persona)
+        momentos.push({ tipo: "persona", ...persona, origem: "regra" });
+    }
+  }
+
+  return { inicioTurma: sessao ? null : inicioDaTurma(dados), momentos };
+}
+
+/** O início da turma só conta a história quando vem antes do primeiro encontro. */
+function inicioDaTurma(dados: DadosRetrospectiva): string | null {
+  const turma = diaCivil(dados.inicioTurma ?? null);
+  const primeiro = dados.encontros
+    .flatMap((e) => {
+      const dia = diaCivil(e.data);
+      return dia ? [dia] : [];
+    })
+    .sort()[0];
+  return turma && primeiro && turma < primeiro ? turma : null;
+}
+
+/** Aplica os destaques a cada capítulo da edição. Idempotente: destaques
+ *  anteriores do mesmo tipo são substituídos, nunca duplicados. */
+export function aplicarDestaquesNaEdicao(
+  edicao: EdicaoRetrospectiva,
+  fontes: readonly (FonteDestaques & { duplaId: string })[],
+): EdicaoRetrospectiva {
+  const ehDestaque = (m: RetroMomento) =>
+    (TIPOS_DESTAQUE as readonly string[]).includes(m.tipo);
+  return {
+    ...edicao,
+    jornadas: edicao.jornadas.map((bloco) => {
+      const fonte = fontes.find((f) => f.duplaId === bloco.duplaId) ?? {
+        dados: bloco.dados,
+      };
+      const { inicioTurma, momentos } = destaquesDoCapitulo(fonte);
+      return {
+        ...bloco,
+        momentos: [
+          ...bloco.momentos
+            .filter((m) => !ehDestaque(m))
+            .map((m) => (m.tipo === "capa" ? { ...m, inicioTurma } : m)),
+          ...momentos,
+        ],
+      };
+    }),
+  };
+}
+
+/** Os fatos que cada destaque já mostra numa tela própria: a fala da Liza
+ *  sobre o mesmo fato sai do roteiro (cada fato alimenta uma tela só). */
+export function fatosCobertosPorDestaques(momentos: readonly RetroMomento[]) {
+  return {
+    horas: momentos.some((m) => m.tipo === "horas"),
+    tema: momentos.some((m) => m.tipo === "assuntos" || m.tipo === "persona"),
+  };
+}
+
+export type EscopoHoras = "mentoria" | "especialista" | "programa";
+export type HorasDaEdicao = { minutos: number; encontros: number; escopo: EscopoHoras };
+
+/** Soma as horas da edição sem estimar: uma trilha só entra quando todos os
+ *  capítulos dela com encontros têm a duração registrada. O escopo diz de
+ *  que conversas é a soma; "programa" quando todas entraram. */
+export function horasDaEdicao(
+  capitulos: readonly {
+    trilha: "dpp" | "especialista";
+    realizados: number;
+    horas: { minutos: number; encontros: number } | null;
+  }[],
+): HorasDaEdicao | null {
+  const comEncontros = capitulos.filter((c) => c.realizados > 0);
+  const completas = (["dpp", "especialista"] as const).filter((trilha) => {
+    const daTrilha = comEncontros.filter((c) => c.trilha === trilha);
+    return daTrilha.length > 0 && daTrilha.every((c) => c.horas);
+  });
+  if (!completas.length) return null;
+  const somadas = comEncontros.filter((c) => completas.includes(c.trilha));
+  const minutos = somadas.reduce((n, c) => n + (c.horas?.minutos ?? 0), 0);
+  if (minutos < 1) return null;
+  const todas = somadas.length === comEncontros.length;
+  return {
+    minutos,
+    encontros: somadas.reduce((n, c) => n + (c.horas?.encontros ?? 0), 0),
+    escopo: todas ? "programa" : completas[0] === "dpp" ? "mentoria" : "especialista",
+  };
+}

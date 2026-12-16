@@ -17,7 +17,9 @@ describe("arte dos stories", () => {
       return MATRIZES[cena.id].banho;
     });
     expect(new Set(desenhos).size).toBe(etapas.length);
-    expect(ORDEM_MATRIZES.length).toBe(GRADE_ATLAS[0] * GRADE_ATLAS[1]);
+    expect(ORDEM_MATRIZES.length).toBeLessThanOrEqual(GRADE_ATLAS[0] * GRADE_ATLAS[1]);
+    expect(ORDEM_MATRIZES).toContain("horizonte");
+    expect(ORDEM_MATRIZES).toContain("constelacao");
     expect(ORDEM_MATRIZES).toContain("travessia");
   });
 

@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+import type { DadosRetrospectiva } from "./retrospectiva";
+import { conversasDaDupla } from "./retrospectiva-conversas";
+import {
+  destaquesDoCapitulo,
+  horasDaEdicao,
+  fatosCobertosPorDestaques,
+} from "./retrospectiva-destaques";
+
+const TEMAS = [
+  "Currículo",
+  "Vagas de estágio",
+  "Rotina de estudos",
+  "Simulação de entrevista",
+  "Projeto de vida",
+  "Primeiro emprego",
+  "Portfólio",
+  "Estudos para o Enem",
+  "Entrevista de emprego",
+  "Carreira em tecnologia",
+  "Família e escolhas",
+  "Currículo revisado",
+  "Vagas abertas",
+  "Próximos passos",
+];
+
+function dados(
+  n: number,
+  opts: { trilha?: "dpp" | "especialista"; inicioTurma?: string | null } = {},
+): DadosRetrospectiva {
+  const encontros = Array.from({ length: n }, (_, i) => ({
+    numero: i + 1,
+    data: `2026-0${3 + Math.floor(i / 4)}-${String(2 + (i % 4) * 7).padStart(2, "0")}`,
+    tema: TEMAS[i] ?? null,
+    avaliacao: null,
+    trechos: [],
+  }));
+  return {
+    fase: "completa",
+    encontros,
+    desbloqueada: true,
+    inicioTurma: opts.inicioTurma ?? null,
+    conversas: conversasDaDupla(encontros),
+    resumo: {
+      mentorNome: "Rafael",
+      mentoradoNome: "Bia",
+      trilha: opts.trilha ?? "dpp",
+      status: "concluida",
+      inicio: encontros[0]?.data ?? null,
+      fim: encontros.at(-1)?.data ?? null,
+      realizados: n,
+      total: 16,
+      esperados: n,
+      mediaAvaliacao: null,
+      ultimosRegistros: [],
+      combinadosFeitos: 0,
+      combinadosTotal: 0,
+      pdm: null,
+      avaliacaoJovem: null,
+    },
+    combinados: [],
+    roda: null,
+    checklist: null,
+    pdm: null,
+    starSeries: null,
+  } as DadosRetrospectiva;
+}
+
+const tipos = (d: ReturnType<typeof destaquesDoCapitulo>) =>
+  d.momentos.map((m) => m.tipo);
+
+describe("motor de destaques: cada destaque nasce quando os dados sustentam", () => {
+  it("um encontro: só as horas, sem assunto nem apelido", () => {
+    const d = destaquesDoCapitulo({ dados: dados(1), minutosEmDupla: 60 });
+    expect(tipos(d)).toEqual(["horas"]);
+  });
+
+  it("três encontros: assuntos aparecem quando há dois temas ou um repetido", () => {
+    const d = destaquesDoCapitulo({ dados: dados(3), minutosEmDupla: 180 });
+    expect(tipos(d)).toEqual(["horas", "assuntos", "persona"]);
+    const assuntos = d.momentos.find((m) => m.tipo === "assuntos");
+    expect(assuntos?.tipo === "assuntos" && assuntos.lista[0]).toMatchObject({
+      id: "carreira",
+      encontros: 2,
+      numeros: [1, 2],
+    });
+  });
+
+  it("catorze encontros: lista completa, encontros citados e apelido de regra", () => {
+    const d = destaquesDoCapitulo({ dados: dados(14), minutosEmDupla: 840 });
+    const assuntos = d.momentos.find((m) => m.tipo === "assuntos");
+    if (assuntos?.tipo !== "assuntos") throw new Error("sem assuntos");
+    expect(assuntos.lista.map((a) => a.id)).toContain("estudos");
+    // Todo número citado tem data e tema para abrir o assunto.
+    const citados = new Set(assuntos.lista.flatMap((a) => a.numeros));
+    expect(assuntos.encontros.map((e) => e.numero)).toEqual(
+      [...citados].sort((a, b) => a - b),
+    );
+    expect(d.momentos.find((m) => m.tipo === "persona")).toMatchObject({
+      nome: "Abre-caminhos",
+      origem: "regra",
+    });
+  });
+
+  it("sem duração registrada, não há horas: nunca estimamos", () => {
+    const d = destaquesDoCapitulo({ dados: dados(6), minutosEmDupla: null });
+    expect(tipos(d)).not.toContain("horas");
+  });
+
+  it("trilha especialista: horas sim; assuntos, apelido e turma não", () => {
+    const d = destaquesDoCapitulo({
+      dados: dados(4, { trilha: "especialista", inicioTurma: "2026-02-02" }),
+      minutosEmDupla: 200,
+    });
+    expect(tipos(d)).toEqual(["horas"]);
+    expect(d.momentos[0]).toMatchObject({ sessao: true });
+    expect(d.inicioTurma).toBeNull();
+  });
+
+  it("o início da turma só conta quando vem antes do primeiro encontro", () => {
+    expect(
+      destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-02-20" }) })
+        .inicioTurma,
+    ).toBe("2026-02-20");
+    expect(
+      destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-03-02" }) })
+        .inicioTurma,
+    ).toBeNull();
+    expect(
+      destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "não é data" }) })
+        .inicioTurma,
+    ).toBeNull();
+  });
+
+  it("cada fato alimenta uma tela: horas e tema cobertos saem da fala", () => {
+    const d = destaquesDoCapitulo({ dados: dados(3), minutosEmDupla: 180 });
+    expect(fatosCobertosPorDestaques(d.momentos)).toEqual({
+      horas: true,
+      tema: true,
+    });
+    expect(fatosCobertosPorDestaques([])).toEqual({ horas: false, tema: false });
+  });
+});
+
+describe("horas da edição: soma honesta, com escopo", () => {
+  const cap = (
+    trilha: "dpp" | "especialista",
+    minutos: number | null,
+    realizados = 4,
+  ) => ({
+    trilha,
+    realizados,
+    horas: minutos == null ? null : { minutos, encontros: realizados },
+  });
+
+  it("todas as etapas com duração: soma o programa", () => {
+    expect(horasDaEdicao([cap("dpp", 540), cap("especialista", 230)])).toEqual({
+      minutos: 770,
+      encontros: 8,
+      escopo: "programa",
+    });
+  });
+
+  it("uma etapa sem duração tira a trilha inteira da soma", () => {
+    expect(
+      horasDaEdicao([cap("dpp", 540), cap("dpp", null), cap("especialista", 230)]),
+    ).toEqual({ minutos: 230, encontros: 4, escopo: "especialista" });
+    expect(horasDaEdicao([cap("dpp", 540), cap("especialista", null)])).toEqual({
+      minutos: 540,
+      encontros: 4,
+      escopo: "mentoria",
+    });
+  });
+
+  it("etapa sem encontros não bloqueia; nenhuma duração não gera horas", () => {
+    expect(horasDaEdicao([cap("dpp", 300), cap("dpp", null, 0)])).toMatchObject({
+      escopo: "programa",
+    });
+    expect(horasDaEdicao([cap("dpp", null)])).toBeNull();
+  });
+});

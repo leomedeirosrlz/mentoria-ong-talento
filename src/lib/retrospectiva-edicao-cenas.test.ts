@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { lerRoteiroSalvo } from "./retrospectiva-roteiro";
+import { agruparCenasEmTelas } from "./retrospectiva-agregada-telas";
 import type { DadosRetrospectiva } from "./retrospectiva";
 import {
   comporEdicaoRetrospectiva,
@@ -155,13 +157,16 @@ describe("adaptador edição -> CenaSpec", () => {
 
     expect(ordem[0]).toBe("momento:capa");
     expect(ordem[1]).toBe("conector:abertura");
-    const posCorpo = ordem.indexOf("conector:corpo");
+    const posHoras = ordem.indexOf("momento:horas");
     const posTransicao = ordem.indexOf("conector:transicao_blocos");
     const posFecho = ordem.indexOf("conector:fecho");
     const posFinal = ordem.indexOf("momento:final");
-    // J4 colado nos totais, J3 depois dele, J5 antes do fechamento do capítulo
-    expect(posCorpo).toBeGreaterThan(-1);
-    expect(posTransicao).toBeGreaterThan(posCorpo);
+    // Spec 034: as horas viram destaque colado nos totais e a fala de tempo
+    // da Liza (J4) sai, porque cada fato alimenta uma tela só. J3 vem
+    // depois, J5 antes do fechamento do capítulo.
+    expect(posHoras).toBe(ordem.indexOf("momento:trilha") + 1);
+    expect(ordem).not.toContain("conector:corpo");
+    expect(posTransicao).toBeGreaterThan(posHoras);
     expect(posFecho).toBeGreaterThan(posTransicao);
     expect(posFinal).toBeGreaterThan(posFecho);
     // um conector por junção
@@ -189,9 +194,33 @@ describe("adaptador edição -> CenaSpec", () => {
         cena.juncao === "abertura",
     );
     expect(abertura2?.tipo === "conector" && abertura2.bibliotecaId).toBe(
-      "biblioteca:jovem:transicao-capitulos-rematch:1",
+      "biblioteca:jovem:roteiro-virada:1",
     );
   });
+
+  for (const papel of ["jovem", "mentor"] as const) {
+    for (const trilha of ["dpp", "especialista"] as const) {
+      it(`abre cada capítulo de ${papel} em ${trilha}, inclusive na v7`, () => {
+        const carga = cargaDe(Array.from({ length: 8 }, (_, i) => ({
+          duplaId: "d" + i, trilha, dados: { realizados: 2, assuntos: [] },
+        })), papel);
+        const { cenas, copyPorCapitulo, omissoesConectores } = montarSequenciaDaEdicao(carga);
+        expect(omissoesConectores.some(c => c.juncao === "abertura")).toBe(false);
+        const antiga = cenas.map(c => c.tipo === "conector" && c.juncao === "abertura"
+          ? { ...c, bibliotecaId: `biblioteca:${papel}:transicao-capitulos-rematch:1`, texto: "Antiga" }
+          : c);
+        const restaurada = lerRoteiroSalvo({ sequencia: antiga, copyPorCapitulo });
+        for (const lista of [cenas, restaurada]) {
+          const capas = agruparCenasEmTelas(lista).filter(t => t.tipo === "capa_capitulo");
+          expect(capas).toHaveLength(8);
+          const textos = capas.map(t => t.conector?.texto);
+          expect(textos.every(t => t && t !== "Antiga")).toBe(true);
+          expect(new Set(textos).size).toBe(capas.length);
+          expect(lista.filter(c => c.tipo === "conector" && c.juncao === "fecho")).toHaveLength(1);
+        }
+      });
+    }
+  }
 
   it("origem biblioteca:{id} e junção viajam como metadado no item conector", () => {
     const carga = cargaDe([{ duplaId: "d1" }]);
@@ -219,15 +248,14 @@ describe("adaptador edição -> CenaSpec", () => {
     // sem horas: corpo cai em completo:2 "Uma conversa puxou a outra.";
     // força uma cena de copy com o mesmo texto para o dedup morder
     const capitulo0 = copyPorCapitulo[0];
-    const alvo = capitulo0.cenas[0] ?? {
+    const alvo = {
       cena_id: "intervalo" as const,
       texto: "Uma conversa puxou a outra.",
       fato_origem: "encontros:contagem",
       confianca: "alta" as const,
-      origem: "fallback" as const,
+      origem: "modelo" as const,
     };
-    alvo.texto = "Uma conversa puxou a outra.";
-    if (!capitulo0.cenas.includes(alvo)) capitulo0.cenas.push(alvo);
+    capitulo0.cenas.push(alvo);
     const conectores = selecionarConectoresRetro({
       papel: "jovem",
       capitulos,
@@ -239,6 +267,9 @@ describe("adaptador edição -> CenaSpec", () => {
       })),
     });
     expect(conectores.cenasSuprimidas.length).toBeGreaterThan(0);
+    const controle = adaptarEdicaoParaCenas(edicao, copyPorCapitulo,
+      { ...conectores, cenasSuprimidas: [] }, "jovem");
+    expect(controle.some(c => c.tipo === "copy" && c.texto === alvo.texto)).toBe(true);
     const sequencia = adaptarEdicaoParaCenas(edicao, copyPorCapitulo, conectores, "jovem");
     const copiesComVerbatim = sequencia.filter(
       (cena) => cena.tipo === "copy" && cena.texto === "Uma conversa puxou a outra.",
@@ -282,6 +313,23 @@ describe("adaptador edição -> CenaSpec", () => {
         (cena) => cena.tipo === "conector" && cena.juncao === "fecho",
       ),
     ).toBe(true);
+  });
+
+  it("não publica totais ou datas de uma tela desatualizada", () => {
+    const carga = cargaDe([{ duplaId: "d1" }]);
+    const bloco = carga.edicao.jornadas[0];
+    const numeros = bloco.momentos.find(m => m.tipo === "numeros");
+    const trilha = bloco.momentos.find(m => m.tipo === "trilha");
+    if (!numeros || !trilha) throw new Error("Faltam números ou trilha");
+    numeros.realizados = 99;
+    trilha.encontros[0].data = "2001-01-01";
+    carga.edicao.totais.realizados = 99;
+    const { cenas } = montarSequenciaDaEdicao(carga);
+    expect(cenas.at(-1)).toMatchObject({ payload: {
+      realizados: 3, periodo: { inicio: "2026-02-10", fim: "2026-04-12" },
+    } });
+    expect(JSON.stringify(cenas)).not.toContain("2001-01-01");
+    expect(numeros.realizados).toBe(99);
   });
 
   it("edição termina no cartão projetado", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "motion/react";
 import {
   CURVA_LEITURA,
@@ -10,20 +10,138 @@ import {
 } from "./texto-em-cena";
 import { MARCA } from "./arte-edicao";
 import { ContadorFlip } from "./contador-flip";
-import { medidaDeTempo, type DadosStories } from "@/lib/retrospectiva-stories";
+import {
+  HORAS_DOS_MARCOS,
+  marcosDoTempo,
+  medidaDeTempo,
+  type DadosStories,
+} from "@/lib/retrospectiva-stories";
 import { useBatida } from "./use-batida";
 import styles from "./narrativa.module.css";
 
 const ASSENTAR = [2850] as const;
-const MARCOS = [
-  { horas: 4, texto: "Já dá uma tarde inteira.", cor: "#e6edcf" },
-  { horas: 12, texto: "Metade de um dia!", cor: "#b9dc79" },
-  { horas: 24, texto: "Um dia inteiro de conversa.", cor: "#ffe598" },
-  { horas: 48, texto: "Já são dois dias de conversa.", cor: "#d4eb88" },
-];
+// `cor` pinta as placas do mostrador (sempre escuro); `corClara` pinta o recado
+// quando a página é clara, onde as cores de placa não teriam contraste.
+// As horas vêm da lib, que também mede a duração da tela pelos marcos.
+const MARCOS = HORAS_DOS_MARCOS.map((horas, i) => ({
+  horas,
+  ...[
+    { texto: "Já dá uma tarde inteira.", cor: "#e6edcf", corClara: "#4b5f22" },
+    { texto: "Metade de um dia!", cor: "#b9dc79", corClara: "#38501a" },
+    { texto: "Um dia inteiro de conversa.", cor: "#ffe598", corClara: "#6a4e00" },
+    { texto: "Já são dois dias de conversa.", cor: "#d4eb88", corClara: "#38501a" },
+  ][i],
+}));
+const TEXTO_FINAL_CLARO = "#38501a";
+const TEXTO_BASE_CLARO = "#323232";
 
-export function marcosDoTempo(total: number) {
-  return MARCOS.filter((m) => m.horas < total).slice(-3).map((m) => m.horas);
+/** "horas e 20 minutos" / "1 hora" / "minutos": a unidade do contador, no singular certo. */
+export function unidadeDeTempo(minutos: number, sufixo: string) {
+  const horas = Math.floor(minutos / 60);
+  const sobra = minutos % 60;
+  const un = horas
+    ? horas === 1 ? "hora" : "horas"
+    : minutos === 1 ? "minuto" : "minutos";
+  const resto = horas && sobra ? ` e ${sobra} ${sobra === 1 ? "minuto" : "minutos"}` : "";
+  return `${un}${resto} ${sufixo}`;
+}
+
+export { marcosDoTempo };
+
+function useContagemDeHoras(minutos: number, parado: boolean, claro: boolean) {
+  const tempo = medidaDeTempo(minutos);
+  const total = tempo?.valor ?? 0;
+  const horas = tempo?.horas ?? 0;
+  const marcos = useMemo(() => marcosDoTempo(horas), [horas]);
+  const [contagem, setContagem] = useState({ atingido: parado ? total : 0, pronta: parado });
+  const final = contagem.atingido === total;
+  const marco = MARCOS.find((m) => m.horas === contagem.atingido);
+  const cor = final ? MARCA.amarelo : (marco?.cor ?? MARCA.papel);
+  const corTexto = !claro
+    ? cor
+    : final ? TEXTO_FINAL_CLARO : (marco?.corClara ?? TEXTO_BASE_CLARO);
+  return { tempo, total, horas, marcos, contagem, setContagem, final, marco, cor, corTexto };
+}
+
+type Contagem = ReturnType<typeof useContagemDeHoras>;
+
+function ColunaDeHoras({
+  estado,
+  unidade,
+  cabecalho,
+  parado,
+  sufixo,
+}: {
+  estado: Contagem;
+  unidade: string;
+  cabecalho: ReactNode;
+  parado: boolean;
+  /** Enquanto conta, a legenda é "<medida> <sufixo>". */
+  sufixo: string;
+}) {
+  const { tempo, total, horas, marcos, contagem, setContagem, final, marco, corTexto } = estado;
+  if (!tempo) return null;
+  return (
+    <div className={styles.coluna}>
+      {cabecalho}
+      <ContadorFlip
+        valor={total}
+        casas={Math.max(2, String(total).length)}
+        unidade={unidade}
+        medida={horas ? "hora" : "minuto"}
+        sufixoContando={sufixo}
+        ativo
+        marcos={marcos}
+        duracaoMs={1350}
+        parado={parado}
+        onMarco={atingido => setContagem(antes => ({ ...antes, atingido }))}
+        onConcluir={() => setContagem({ atingido: total, pronta: true })}
+      />
+      <p aria-live="polite" className={styles.marco} style={{ color: corTexto }}>
+        <LegendaMovel
+          texto={final ? "Tudo isso de conversa." : (marco?.texto ?? "Vamos somar…")}
+          parado={parado}
+        />
+      </p>
+      {marcos.length > 0 && (
+        <p className="mt-1 text-xs opacity-80" style={{ visibility: contagem.pronta ? "visible" : "hidden" }}>
+          Toque no relógio pra rever a contagem.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Relógio e contador de virar sem a pergunta: quem chama já a fez antes.
+ *  `unidade` diz de que conversas é a soma. */
+export function CenaTempoDeConversa({
+  minutos,
+  sufixo,
+  rotulo,
+  parado,
+}: {
+  minutos: number;
+  /** De que conversas é a soma ("de conversa no programa"). */
+  sufixo: string;
+  rotulo: string;
+  parado: boolean;
+}) {
+  const estado = useContagemDeHoras(minutos, parado, true);
+  return (
+    <section
+      aria-label={rotulo}
+      className={styles.centro}
+      style={{ "--cor-placa": estado.cor } as CSSProperties}
+    >
+      <ColunaDeHoras
+        estado={estado}
+        unidade={unidadeDeTempo(minutos, sufixo)}
+        cabecalho={null}
+        parado={parado}
+        sufixo={sufixo}
+      />
+    </section>
+  );
 }
 
 export function CenaEncontrosHoras({
@@ -33,15 +151,9 @@ export function CenaEncontrosHoras({
   dados: DadosStories;
   parado: boolean;
 }) {
-  const tempo = medidaDeTempo(dados.minutosEmDupla);
-  const total = tempo?.valor ?? 0;
-  const horas = tempo?.horas ?? 0;
-  const marcos = useMemo(() => marcosDoTempo(horas), [horas]);
+  const estado = useContagemDeHoras(dados.minutosEmDupla ?? 0, parado, false);
+  const { tempo, cor } = estado;
   const fase = useBatida(ASSENTAR, parado);
-  const [contagem, setContagem] = useState({ atingido: parado ? total : 0, pronta: parado });
-  const final = contagem.atingido === total;
-  const marco = MARCOS.find((m) => m.horas === contagem.atingido);
-  const cor = final ? MARCA.amarelo : (marco?.cor ?? MARCA.papel);
   const encontro = dados.encontrosRealizados === 1 ? "encontro" : "encontros";
   const numeroEncontros = (grande: boolean) => (
     <motion.strong
@@ -71,42 +183,17 @@ export function CenaEncontrosHoras({
             </em>
           </h2>
         ) : (
-          <div className={styles.coluna}>
-            <p className={styles.legenda}>
-              {numeroEncontros(false)} {encontro}. E quanto tempo deu?
-            </p>
-            <ContadorFlip
-              valor={total}
-              casas={Math.max(2, String(total).length)}
-              unidade={tempo.legenda}
-              medida={horas ? "hora" : "minuto"}
-              ativo
-              marcos={marcos}
-              duracaoMs={1350}
-              parado={parado}
-              onMarco={atingido => setContagem(antes => ({ ...antes, atingido }))}
-              onConcluir={() => setContagem({ atingido: total, pronta: true })}
-            />
-            <p
-              aria-live="polite"
-              className={styles.marco}
-              style={{ color: cor }}
-            >
-              <LegendaMovel
-                texto={
-                  final
-                    ? "Tudo isso de conversa."
-                    : (marco?.texto ?? "Vamos somar…")
-                }
-                parado={parado}
-              />
-            </p>
-            {marcos.length > 0 && (
-              <p className="mt-1 text-xs opacity-80" style={{ visibility: contagem.pronta ? "visible" : "hidden" }}>
-                Toque no relógio pra rever a contagem.
+          <ColunaDeHoras
+            estado={estado}
+            unidade={tempo.legenda}
+            parado={parado}
+            sufixo="em dupla"
+            cabecalho={
+              <p className={styles.legenda}>
+                {numeroEncontros(false)} {encontro}. E quanto tempo deu?
               </p>
-            )}
-          </div>
+            }
+          />
         )}
       </TrocaDeBatida>
     </section>

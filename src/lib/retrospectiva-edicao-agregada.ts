@@ -23,7 +23,10 @@ import {
   montarSequenciaDaEdicao,
   type CenaSpec,
 } from "./retrospectiva-edicao-cenas";
+import { CONECTOR_FALLBACK_NEUTRO } from "./retrospectiva-biblioteca-v7";
+import { lerRoteiroSalvo } from "./retrospectiva-roteiro";
 import { lerPublicadaDoLeitor } from "./retrospectiva-geracoes";
+import { apelidoValido } from "./retrospectiva-apelido-ia";
 
 /** Sequência persistida da publicada mais alta do leitor, validada por
  *  shape mínimo — o jsonb é opaco e uma montagem truncada não pode virar
@@ -47,7 +50,83 @@ function sequenciaDaMontagemPersistida(
   ) {
     return null;
   }
-  return sequencia as CenaSpec[];
+  return lerRoteiroSalvo(montagem as Parameters<typeof lerRoteiroSalvo>[0]);
+}
+
+// A posição muda quando outra dupla entra na edição. Uma omissão
+// revisada pertence à dupla e à junção, nunca ao número da página.
+function aplicarOmissoes(
+  viva: ReturnType<typeof montarSequenciaDaEdicao>,
+  publicada: unknown,
+) {
+  if (!publicada || typeof publicada !== "object") return viva.cenas;
+  const { sequencia, copyPorCapitulo } = publicada as Parameters<typeof lerRoteiroSalvo>[0];
+  if (!Array.isArray(sequencia) || !Array.isArray(copyPorCapitulo)) return viva.cenas;
+  const omitidas = new Set<string>();
+  for (const c of sequencia) {
+    if (c?.tipo !== "conector" || c.bibliotecaId !== CONECTOR_FALLBACK_NEUTRO.id) continue;
+    const id = copyPorCapitulo.find(b => b?.indiceCapitulo === c.indiceCapitulo)?.duplaId;
+    if (id) omitidas.add(`${id}:${c.juncao}`);
+  }
+  return viva.cenas.filter(c => {
+    if (c.tipo !== "conector") return true;
+    const id = viva.copyPorCapitulo[c.indiceCapitulo]?.duplaId;
+    return !omitidas.has(`${id}:${c.juncao}`);
+  });
+}
+
+// O apelido revisado só volta pela versão PUBLICADA e só enquanto a
+// persona do capítulo for a mesma (mesma dupla, mesmo índice, mesmo id).
+// Se o assunto dominante mudou, a tela fica com o apelido de regra até a
+// próxima revisão. Rascunho e revisada nunca chegam aqui.
+function reaplicarApelidos(
+  viva: ReturnType<typeof montarSequenciaDaEdicao>,
+  cenas: CenaSpec[],
+  publicada: unknown,
+): CenaSpec[] {
+  if (!publicada || typeof publicada !== "object") return cenas;
+  const { sequencia, copyPorCapitulo } = publicada as Parameters<typeof lerRoteiroSalvo>[0];
+  if (!Array.isArray(sequencia) || !Array.isArray(copyPorCapitulo)) return cenas;
+  let saida = cenas;
+  for (const c of sequencia) {
+    if (c?.tipo !== "copy" || c.cenaId !== "perfil") continue;
+    const personaId = /^persona:(.+)$/.exec(c.fatoOrigem ?? "")?.[1];
+    const apelido = apelidoValido(c.texto);
+    if (!personaId || !apelido) continue;
+    const duplaPublicada = copyPorCapitulo.find(
+      (b) => b?.indiceCapitulo === c.indiceCapitulo,
+    )?.duplaId;
+    if (!duplaPublicada || viva.copyPorCapitulo[c.indiceCapitulo]?.duplaId !== duplaPublicada) {
+      continue;
+    }
+    const posicao = saida.findIndex(
+      (cena) =>
+        cena.tipo === "momento" &&
+        cena.indiceCapitulo === c.indiceCapitulo &&
+        cena.momento.tipo === "persona" &&
+        cena.momento.id === personaId,
+    );
+    const jaTem = saida.some(
+      (cena) =>
+        cena.tipo === "copy" &&
+        cena.indiceCapitulo === c.indiceCapitulo &&
+        cena.cenaId === "perfil",
+    );
+    if (posicao < 0 || jaTem) continue;
+    saida = [
+      ...saida.slice(0, posicao + 1),
+      {
+        tipo: "copy",
+        chave: `copy:${c.indiceCapitulo}:perfil`,
+        indiceCapitulo: c.indiceCapitulo,
+        cenaId: "perfil",
+        texto: apelido,
+        fatoOrigem: `persona:${personaId}`,
+      },
+      ...saida.slice(posicao + 1),
+    ];
+  }
+  return saida;
 }
 
 async function tentarSequenciaAgregada(
@@ -68,7 +147,10 @@ async function tentarSequenciaAgregada(
       const sequencia = montarSequenciaDaEdicao(carga);
       // o cartão sempre existe quando a edição é válida — sequência
       // mínima de verdade tem conteúdo além dele
-      if (sequencia.cenas.length > 1) return sequencia.cenas;
+      if (sequencia.cenas.length > 1) {
+        const cenas = aplicarOmissoes(sequencia, publicada.montagem_cenas);
+        return reaplicarApelidos(sequencia, cenas, publicada.montagem_cenas);
+      }
     }
     return sequenciaDaMontagemPersistida(publicada.montagem_cenas);
   } catch {

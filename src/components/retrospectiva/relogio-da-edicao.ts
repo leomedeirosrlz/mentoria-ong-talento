@@ -5,7 +5,8 @@ import type { MotionValue } from "motion/react";
 import { ABERTURA } from "@/lib/retrospectiva-shader/formacao";
 import type { EtapaRetroId } from "./arte-edicao";
 
-export const INTERVALO_AREA_RODA = 2900;
+import { INTERVALO_AREA_RODA } from "@/lib/retrospectiva-agregada-telas";
+export { INTERVALO_AREA_RODA };
 
 export function ritmoDaCena(
   etapa: EtapaRetroId,

@@ -166,6 +166,22 @@ describe("(b) jovem com publicada vê a composição viva, sem republicar", () =
     expect(JSON.stringify(cenas)).not.toContain("VERSAO ANTIGA PUBLICADA");
   });
 
+  it("mantém a omissão na dupla revisada mesmo se a posição mudar", async () => {
+    const antiga = montarSequenciaDaEdicao(cargaDe([{ duplaId: "d2" }]));
+    const sequencia = antiga.cenas.map(c => c.tipo === "conector" && c.juncao === "abertura"
+      ? { ...c, bibliotecaId: "biblioteca:neutro:fallback:1" }
+      : c);
+    m.lerPublicadaDoLeitor.mockResolvedValue({
+      montagem_cenas: { sequencia, copyPorCapitulo: antiga.copyPorCapitulo },
+      versao: 1,
+    });
+    const carga = cargaDe([{ duplaId: "d1" }, { duplaId: "d2" }]);
+    m.carregarRetroJovem.mockResolvedValue(carga);
+    const cenas = await tentarSequenciaEdicaoAgregadaJovem();
+    expect(cenas?.filter(c => c.tipo === "conector" && c.juncao === "abertura")
+      .map(c => carga.edicao.jornadas[c.indiceCapitulo!].duplaId)).toEqual(["d1"]);
+  });
+
   it("capítulo novo entra na leitura sem nova publicação", async () => {
     m.lerPublicadaDoLeitor.mockResolvedValue({
       montagem_cenas: MONTAGEM_ANTIGA,

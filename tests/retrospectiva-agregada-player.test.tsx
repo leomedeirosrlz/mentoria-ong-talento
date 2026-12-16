@@ -84,6 +84,7 @@ function mockCanvas2dComColeta() {
   const textos: string[] = [];
   const ctx = {
     scale: vi.fn(),
+    transform: vi.fn(),
     save: vi.fn(),
     restore: vi.fn(),
     beginPath: vi.fn(),
@@ -153,7 +154,8 @@ describe("agruparCenasEmTelas", () => {
     const telas = agruparCenasEmTelas(cenas);
 
     expect(telas.length).toBeGreaterThanOrEqual(8);
-    expect(telas.length).toBeLessThanOrEqual(15);
+    // A montagem por etapa ganha horas, assuntos e apelido por capítulo (spec 034).
+    expect(telas.length).toBeLessThanOrEqual(21);
     expect(telas[0]?.tipo).toBe("abertura");
     expect(telas.at(-1)?.tipo).toBe("card");
 
@@ -332,6 +334,65 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     expect(share).toHaveBeenCalledTimes(1);
   });
 
+  it("o gesto vertical move o conteúdo sem arrastar a textura de fundo",async()=>{
+    const m=montar(<StoriesPlayerAgregado cenas={obterCenasAgregadasDemo("agregado-jovem")} telaInicial="numeros_trilha"/>);
+    desmontar=m.desmontar;
+    await act(async()=>{});
+    const palco=m.alvo.querySelector("main")!;
+    Object.defineProperty(palco,"setPointerCapture",{value:vi.fn()});
+    Object.defineProperty(palco,"hasPointerCapture",{value:()=>false});
+    shaderMock.atualizarDeslocamento.mockClear();
+    shaderMock.atualizarPonteiro.mockClear();
+    for (const [tipo,y] of [["pointerdown",300],["pointermove",225],["pointercancel",220]] as const) {
+      const e=new MouseEvent(tipo,{bubbles:true,clientX:130,clientY:y,buttons:1});
+      Object.defineProperties(e,{pointerId:{value:7},pointerType:{value:"touch"},isPrimary:{value:true}});
+      act(()=>palco.dispatchEvent(e));
+    }
+    expect(shaderMock.atualizarDeslocamento).not.toHaveBeenCalled();
+    expect(shaderMock.atualizarPonteiro).not.toHaveBeenCalled();
+  });
+
+  it("toque revela sem pular e respeita controles, pressão longa e cancelamento", async () => {
+    const m = montar(
+      <StoriesPlayerAgregado
+        cenas={obterCenasAgregadasDemo("breve-mentor")}
+        telaInicial="numeros_trilha"
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+    const palco = m.alvo.querySelector("main")!;
+    Object.defineProperty(palco, "hasPointerCapture", { value: () => false });
+    vi.spyOn(palco, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 0, 320, 568));
+    const agora = vi.spyOn(performance, "now");
+    let ms = 1200;
+    const tocar = (x: number, alvo: Element = palco, duracao = 50, fim = "pointerup") => {
+      for (const tipo of ["pointerdown", fim]) {
+        agora.mockReturnValue(ms);
+        const evento = new MouseEvent(tipo, { bubbles: true, clientX: x, clientY: 155 });
+        Object.defineProperties(evento, { pointerId: { value: 1 }, isPrimary: { value: true } });
+        act(() => alvo.dispatchEvent(evento));
+        ms += tipo === "pointerdown" ? duracao : 500;
+      }
+    };
+    try {
+      const posicao = () => palco.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow");
+      tocar(290, palco.querySelector('button[aria-label="Modo leitura"]')!);
+      tocar(290, palco, 420);
+      tocar(290, palco, 50, "pointercancel");
+      expect(palco.querySelector("[data-resposta]")).toBeNull();
+      tocar(290);
+      expect(posicao()).toBe("3");
+      expect(palco.querySelector("[data-rede-encontros]")?.getAttribute("data-rede-encontros")).toBe("4");
+      tocar(290);
+      expect(posicao()).toBe("4");
+      tocar(75);
+      expect(posicao()).toBe("3");
+    } finally {
+      agora.mockRestore();
+    }
+  });
+
   it("renderiza CenaCompetencias (não nula), dispara ripple B2 no toque e alterna para Modo leitura", async () => {
     const cenas = obterCenasAgregadasDemo("agregado-mentor");
     const m = montar(
@@ -344,8 +405,11 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     desmontar = m.desmontar;
     await act(async () => {});
 
+    expect(m.alvo.querySelector("[data-preludio]")?.textContent).toContain("como se avaliou?");
+    expect(m.alvo.querySelector('[data-competencias="true"]')).toBeNull();
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })); });
     expect(m.alvo.querySelector('[data-competencias="true"]')).not.toBeNull();
-    expect(m.alvo.textContent).toContain("Competências consolidadas");
+    expect(m.alvo.textContent).toContain("O que você já faz bem");
     expect(m.alvo.textContent).toContain("+4 competências");
 
     const palco = m.alvo.querySelector("main")!;

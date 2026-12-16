@@ -139,11 +139,8 @@ export async function persistirRascunhosComRegistrar(
   return resultados;
 }
 
-/** Omissão manual de conector na fila (C3 item 5): o texto da junção vira
- *  o neutro da biblioteca — nunca buraco na frase — e a origem passa a
- *  registrar o neutro com fallback, pra prévia mostrar o que aconteceu.
- *  Puro: a action valida estado no banco e a RPC audita no ledger. */
-/** Troca o texto de um conector pelo neutro mantendo a frase sem buraco.
+/** A montagem guarda o neutro como marca de omissão para auditoria.
+ *  A leitura pula essa fala na prévia e na edição do leitor.
  *  O checklist embutido na montagem NÃO é reavaliado aqui — ele reflete a
  *  auditoria da geração original; a omissão em si fica registrada no ledger
  *  de eventos pela RPC de atualização. */

@@ -55,6 +55,7 @@ Bug que revelou regra de domínio errada **vira spec** — não vale só patch.
 | 031 | `campanha-deixa-em-dia` | feature | Approved | campanha “Deixa em dia” (03/12/2026) — destaques, pontos, regularização e brindes |
 | 032 | `retrospectiva-lembrancas` | mudança | Delivered | retrospectiva da jovem, edição privada e demonstração |
 | 033 | `retrospectiva-abertura-da-turma` | mudança | Delivered | data oficial da turma na abertura da edição privada |
+| 034 | `retrospectiva-motor-de-destaques` | feature | Clarified | horas, assuntos que se abrem, apelido (com modelo opcional e revisado) e primeiro dia na edição agregada |
 
 ## Fronteiras já mapeadas, ainda sem spec
 

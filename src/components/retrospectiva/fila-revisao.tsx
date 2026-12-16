@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { EdicaoAgregada } from "@/components/retrospectiva/edicao-agregada";
 import { RevisaoImersivaDialog } from "@/components/retrospectiva/revisao-imersiva";
+import { lerRoteiroSalvo } from "@/lib/retrospectiva-roteiro";
 import type { CenaSpec } from "@/lib/retrospectiva-edicao-cenas";
 import {
   diffMontagens,
@@ -70,7 +71,7 @@ const ROTULOS_CHECKLIST: Record<string, string> = {
 function montagemDe(json: Json): MontagemPersistida | null {
   if (!json || typeof json !== "object" || Array.isArray(json)) return null;
   const montagem = json as unknown as MontagemPersistida;
-  return Array.isArray(montagem.sequencia) ? montagem : null;
+  return Array.isArray(montagem.sequencia) ? { ...montagem, sequencia: lerRoteiroSalvo(montagem) } : null;
 }
 
 /** Diff compacto contra a publicada anterior: a comparação em si é pura e
@@ -131,7 +132,9 @@ export function FilaRevisaoRetrospectivas({
   }, [itemInicial, itemSelecionadoId, itens]);
 
   const item = itens[indice];
-  const montagem = item ? montagemDe(item.montagem_cenas) : null;
+  const montagem = useMemo(() => {
+    return item ? montagemDe(item.montagem_cenas) : null;
+  }, [item]);
   const resumo = useMemo(
     () => resumoProgressoFila(itens, indice),
     [indice, itens],
@@ -691,7 +694,7 @@ export function FilaRevisaoRetrospectivas({
                 Omitir qual conector?
               </p>
               <p className="mb-2 text-xs text-muted-foreground">
-                O texto vira o neutro — a frase nunca fica com buraco.
+                A frase sai da prévia. As outras cenas continuam na mesma ordem.
               </p>
               <div className="flex flex-col gap-1.5">
                 {conectoresDaEdicao.map((cena) => (

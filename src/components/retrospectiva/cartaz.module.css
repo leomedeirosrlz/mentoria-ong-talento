@@ -41,6 +41,13 @@
   }
 }
 
+/* Reserva o topo do player e os botões de exportação em celulares baixos. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .palco {
+    --altura-arte: min(60dvh, max(130px, calc(100dvh - 284px - env(safe-area-inset-bottom))));
+  }
+}
+
 /* No modo imersivo da fila, o palco divide a viewport com as barras de revisão */
 :global([data-revisao-imersiva="true"]) .palco {
   --altura-arte: min(44dvh, 380px);
@@ -338,6 +345,7 @@
 }
 
 .acoes .salvar {
+  border-radius: 12px;
   min-height: 44px;
   margin-right: auto;
   padding-inline: 18px;
@@ -493,7 +501,7 @@
   gap: 6px;
   min-height: 40px;
   padding: 0 14px;
-  border-radius: 9999px;
+  border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.05);
   color: rgba(247, 244, 232, 0.8);
@@ -593,4 +601,34 @@
   white-space: normal;
   padding: 18px;
   color: #f8f1e2;
+}
+
+.amostras {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+}
+.amostras button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.amostras span {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff50;
+}
+.amostras button[aria-pressed="true"] span {
+  outline: 2px solid #faf8f0;
+  outline-offset: 3px;
+}
+.palco:has(.amostras) .titulo {
+  letter-spacing: 0.005em;
 }

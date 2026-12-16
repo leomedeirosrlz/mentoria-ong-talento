@@ -34,8 +34,18 @@ export const TINTAS = {
 /** Etapas extras exclusivas da edição agregada que compartilham matrizes já existentes no atlas. */
 export const TINTAS_AGREGADAS = {
   competencias: { papel: "#162c2e", sombra: "#4d8a7e", luz: "#c9e08b", tinta: "#d4e89c", texto: papel, angulo: -0.05, foco: 0.48, material: "arcos" },
-  plano:        { papel: "#21291e", sombra: "#84a443", luz: amarelo, tinta: amarelo, texto: papel, angulo: 0.04, foco: 0.52, material: "selo_postal" },
+  plano:        { papel: "#17293a", sombra: "#4a7f9c", luz: amarelo, tinta: "#f3d96a", texto: papel, angulo: 0.04, foco: 0.52, material: "constelacao" },
   registros:    { papel: "#232924", sombra: "#6b8550", luz: "#e8dd98", tinta: "#dbe6a8", texto: papel, angulo: -0.04, foco: 0.46, material: "fotograma" },
+  // Uma matriz por cena na história pessoal: nenhuma tela repete o fundo da outra.
+  tempo_juntos: { papel: "#f1f0e4", sombra: "#d9dfb5", luz: amarelo, tinta: "#4b5f22", texto: tinta, angulo: 0.05, foco: 0.5, material: "panorama" },
+  sentimentos:  { papel: amarelo, sombra: "#929b2d", luz: "#54682a", tinta: "#354323", texto: "#292b23", angulo: 0.10, foco: 0.46, material: "perfil" },
+  visao:        { papel: "#eef1dc", sombra: "#aacb55", luz: amarelo, tinta: "#3f5a1c", texto: tinta, angulo: 0.04, foco: 0.52, material: "horizonte" },
+  sessoes:      { papel: "#12272b", sombra: "#3e7d73", luz: "#cbe08c", tinta: "#d7ea9b", texto: papel, angulo: -0.06, foco: 0.5, material: "travessia" },
+  fecho:        { papel: "#f4efdc", sombra: "#e3c75a", luz: lima, tinta: "#4f5d24", texto: "#2c3325", angulo: -0.06, foco: 0.5, material: "fotograma" },
+  // Spec 034: horas claras entre as sessões e os assuntos (ambos escuros);
+  // o apelido em lima, para não repetir o amarelo dos sentimentos logo depois.
+  horas:        { papel: "#e9efd2", sombra: "#aacb55", luz: amarelo, tinta: "#38501a", texto: tinta, angulo: -0.05, foco: 0.5, material: "horizonte" },
+  persona:      { papel: lima, sombra: "#6f8f2a", luz: amarelo, tinta: "#26330f", texto: "#232a18", angulo: 0.08, foco: 0.47, material: "perfil" },
 } as const satisfies Record<string, RegistroTinta>;
 
 export type EtapaRetroId = keyof typeof TINTAS;

@@ -1,53 +1,25 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { motion } from "motion/react";
 import { LizaBlob } from "@/components/liza/liza-blob";
-import { duracaoTexto } from "@/lib/retrospectiva-momentos";
+import { NumeroVivo } from "./numero-vivo";
+import { ArrowRight } from "@phosphor-icons/react";
 import {
   momentoRodaParaAreas,
+  recadoDasMetas,
   type TelaAgregada,
 } from "@/lib/retrospectiva-agregada-telas";
 import type { CombinadoStory } from "@/lib/retrospectiva-stories";
 import { CenaCombinados } from "./cena-combinados";
 import { CenaRodaVida } from "./cena-roda-vida";
-import { ContadorFlip } from "./contador-flip";
 import { LinhaRevelada } from "./texto-em-cena";
+import { CenaPrimeiroDia } from "./cena-primeira-conversa";
 import styles from "./cenas-agregadas.module.css";
 import pessoaisStyles from "./pessoais.module.css";
 
-const SENTIMENTO_ROTULO: Record<string, string> = {
-  animado: "Animado",
-  confiante: "Confiante",
-  claro: "Com clareza",
-  tranquilo: "Tranquilo",
-  motivado: "Motivado",
-  reflexivo: "Reflexivo",
-  desafiado: "Desafiado",
-  cansado: "Cansado",
-  confuso: "Em busca de clareza",
-};
-
-function dataCurta(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const data = new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso);
-  if (!Number.isFinite(data.getTime())) return null;
-  return new Intl.DateTimeFormat("pt-BR", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(data);
-}
-
-function periodoTexto(
-  inicio: string | null,
-  fim: string | null,
-): string | null {
-  const a = dataCurta(inicio);
-  const b = dataCurta(fim);
-  if (a && b && a !== b) return `${a} a ${b}`;
-  return a ?? b;
-}
+const CURVA_ENTRADA = [0.22, 1, 0.36, 1] as const;
 
 export function CenaCapaCapitulo({
   tela,
@@ -56,154 +28,77 @@ export function CenaCapaCapitulo({
   tela: Extract<TelaAgregada, { tipo: "capa_capitulo" }>;
   parado: boolean;
 }) {
-  const { capa, conector, copies, ehVirada, numeroCapitulo, totalCapitulos, papel } = tela;
-  const periodo = periodoTexto(capa.inicio, capa.fim);
-  const rotuloTrilha =
-    capa.trilha === "especialista" ? "Trilha especialista" : "Mentoria";
-  // S1: no mentor capa.jovem é sempre null — nunca nomear a jovem.
-  const tituloPrincipal =
-    papel === "mentor"
-      ? totalCapitulos > 1
-        ? `Capítulo ${numeroCapitulo}`
-        : rotuloTrilha
-      : capa.trilha === "especialista"
-        ? "Trilha especialista"
-        : ehVirada
-          ? "Um novo capítulo"
-          : "Minha jornada";
-  const subtitulo =
-    papel === "mentor"
-      ? `${rotuloTrilha}${capa.emAndamento ? " em andamento" : ""}`
-      : capa.mentor
-        ? `com ${capa.mentor}`
-        : capa.emAndamento
-          ? "em andamento"
-          : null;
-
-  return (
-    <section
-      aria-label={tela.tituloAcessivel}
-      className={styles.cena}
-      data-virada={ehVirada ? "true" : undefined}
-    >
-      <div className={`${styles.miolo} ${styles.mioloEsquerda}`}>
-        <p className={styles.meta}>
-          {totalCapitulos > 1 && (
-            <span>
-              Capítulo {numeroCapitulo} de {totalCapitulos}
-            </span>
-          )}
-          {periodo && <span>{periodo}</span>}
-          {capa.emAndamento && <span>Em andamento</span>}
-        </p>
-
-        <h2 className={styles.tituloGrande}>
-          <LinhaRevelada parado={parado}>{tituloPrincipal}</LinhaRevelada>
-          {subtitulo && (
-            <em>
-              <LinhaRevelada atraso={0.22} parado={parado}>
-                {subtitulo}
-              </LinhaRevelada>
-            </em>
-          )}
-        </h2>
-
-        {conector && (
-          <div className={styles.conectorInline}>
-            <div className={styles.lizaMini} aria-hidden>
-              <LizaBlob
-                responsivo
-                tamanho={48}
-                className="size-full min-w-0 min-h-0"
-                estado="aberto"
-                estatico={parado}
-                seguirCursor={false}
-              />
-            </div>
-            <p className={styles.conectorTexto}>{conector.texto}</p>
-          </div>
-        )}
-
-        {copies.map((copy) => (
-          <p key={copy.chave} className={styles.fala}>
-            {copy.texto}
-          </p>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export function CenaNumerosTrilha({
-  tela,
-  parado,
-}: {
-  tela: Extract<TelaAgregada, { tipo: "numeros_trilha" }>;
-  parado: boolean;
-}) {
-  const { numeros, trilhaMomento, copies } = tela;
-  const sessao = numeros?.sessao ?? trilhaMomento?.sessao ?? false;
-  const realizados = numeros?.realizados ?? trilhaMomento?.encontros.length ?? 0;
-  const unidade = sessao
-    ? realizados === 1
-      ? "sessão realizada"
-      : "sessões realizadas"
-    : realizados === 1
-      ? "encontro realizado"
-      : "encontros realizados";
-
+  const especialista = tela.trilha === "especialista";
+  const mentor = tela.papel === "mentor";
+  // Uma afirmação do roteiro vira manchete; uma pergunta do roteiro fica como
+  // convite abaixo do tema real do primeiro encontro.
+  const fala = tela.conector?.texto.trim() ?? "";
+  const afirmacao = fala && !fala.endsWith("?") ? fala : null;
+  const convite = fala && !afirmacao ? fala : null;
+  const tema = tela.primeiroTema?.trim() || null;
+  if (tela.primeiraData) {
+    // A pergunta foi pelo primeiro dia: a animação é a resposta. O que a
+    // pessoa trouxe naquele dia entra depois; o tema já apareceu nela, então
+    // só a afirmação do roteiro (ou o convite, sem tema) completa a lembrança.
+    const lembranca = afirmacao ?? (tema ? null : convite);
+    return (
+      <CenaPrimeiroDia
+        className={styles.cena}
+        inicioTurma={tela.inicioTurma}
+        primeiro={{ dataIso: tela.primeiraData, tema, ausente: "" }}
+        sessao={especialista}
+        rodape={lembranca}
+        parado={parado}
+      />
+    );
+  }
+  const titulo =
+    afirmacao ??
+    (tema
+      ? `“${tema}”`
+      : especialista
+        ? mentor
+          ? "Sua profissão por dentro."
+          : "A profissão por dentro."
+        : mentor
+          ? "Seu tempo."
+          : "Sua história.");
+  // O rótulo só ancora no primeiro encontro quando o título fala dele: o
+  // tema daquele dia ou a afirmação de estreia do roteiro.
+  const motivo = tela.conector?.bibliotecaId.match(/:roteiro-([a-z]+):/)?.[1];
+  const inicio = especialista
+    ? "Na primeira sessão"
+    : mentor
+      ? "No primeiro encontro"
+      : "Na primeira conversa";
+  const rotulo = afirmacao
+    ? motivo === "estreia"
+      ? inicio
+      : motivo === "registro"
+        ? "Seus registros"
+        : null
+    : tema
+      ? inicio
+      : null;
   return (
     <section aria-label={tela.tituloAcessivel} className={styles.cena}>
       <div className={styles.miolo}>
-        {numeros && (
-          <div className="flex flex-col items-center gap-2">
-            <ContadorFlip
-              valor={numeros.realizados}
-              casas={Math.max(2, String(numeros.realizados).length)}
-              unidade={
-                numeros.total > numeros.realizados
-                  ? `${unidade} (de ${numeros.total})`
-                  : unidade
-              }
-              simboloMostrador={sessao ? "ses" : "enc"}
-              ariaLabel={`${numeros.realizados} ${unidade}`}
-              duracaoMs={1250}
-              parado={parado}
-            />
-            {numeros.duracao && (
-              <p className={styles.meta}>
-                <span>{duracaoTexto(numeros.duracao)} de caminhada</span>
-              </p>
-            )}
-          </div>
+        {rotulo && (
+          <p className={styles.rotulo}>
+            <LinhaRevelada parado={parado}>{rotulo}</LinhaRevelada>
+          </p>
         )}
-
-        {copies.length > 0 && (
-          <div className="space-y-2">
-            {copies.map((copy) => (
-              <p key={copy.chave} className={styles.fala}>
-                {copy.texto}
-              </p>
-            ))}
-          </div>
-        )}
-
-        {trilhaMomento && trilhaMomento.encontros.length > 0 && (
-          <div className={styles.listaScroll} data-scroll-local="">
-            <ol className={styles.trilhaLista}>
-              {trilhaMomento.encontros.map((encontro) => (
-                <li key={encontro.numero} className={styles.trilhaItem}>
-                  <span className={styles.trilhaData}>
-                    {dataCurta(encontro.data) ?? `#${encontro.numero}`}
-                  </span>
-                  <span className={styles.trilhaTema}>
-                    {encontro.tema ??
-                      `${trilhaMomento.sessao ? "Sessão" : "Encontro"} ${encontro.numero}`}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
+        <h2 className={styles.afirmacao} data-tema={!afirmacao || undefined}>
+          <LinhaRevelada atraso={0.18} parado={parado}>
+            {titulo}
+          </LinhaRevelada>
+        </h2>
+        {convite && (
+          <p className={styles.lembrete}>
+            <LinhaRevelada atraso={0.9} parado={parado}>
+              {convite}
+            </LinhaRevelada>
+          </p>
         )}
       </div>
     </section>
@@ -243,13 +138,13 @@ export function CenaConectorLiza({
           </div>
         </header>
         <div className={pessoaisStyles.bilhete}>
-          <div className={pessoaisStyles.mensagem}>
+          <div className={`${pessoaisStyles.mensagem} ${styles.recado}`}>
             <h2>
               <LinhaRevelada parado={parado}>{principal.texto}</LinhaRevelada>
             </h2>
             {complemento.map((c) => (
               <p key={c.chave}>
-                <LinhaRevelada atraso={0.32} parado={parado}>
+                <LinhaRevelada atraso={0.72} parado={parado}>
                   {c.texto}
                 </LinhaRevelada>
               </p>
@@ -261,130 +156,53 @@ export function CenaConectorLiza({
   );
 }
 
-export function CenaSentimentosTemas({
-  tela,
-  parado,
-}: {
-  tela: Extract<TelaAgregada, { tipo: "sentimentos" }>;
-  parado: boolean;
-}) {
-  const { sentimentos, copies, papel } = tela;
-  const sentimentoRotulo = sentimentos?.sentimentoTop
-    ? (SENTIMENTO_ROTULO[sentimentos.sentimentoTop] ?? sentimentos.sentimentoTop)
-    : null;
-
-  return (
-    <section aria-label={tela.tituloAcessivel} className={styles.cena}>
-      <div className={styles.miolo}>
-        <h2 className={styles.tituloMedio}>
-          <LinhaRevelada parado={parado}>
-            {papel === "mentor"
-              ? "Como os encontros foram sentidos"
-              : "O que marcou as conversas"}
-          </LinhaRevelada>
-        </h2>
-
-        {sentimentos && (
-          <div className={styles.placarLinha}>
-            {sentimentos.media != null && (
-              <div className={styles.metricaBloco}>
-                <span className={styles.metricaNumero}>
-                  {sentimentos.media.toFixed(1).replace(".", ",")}
-                </span>
-                <span className={styles.metricaUnidade}>
-                  de 5 em {sentimentos.n}{" "}
-                  {sentimentos.n === 1 ? "avaliação" : "avaliações"}
-                </span>
-              </div>
-            )}
-            {papel === "jovem" && sentimentos.pctAvanceiSim != null && (
-              <div className={styles.metricaBloco}>
-                <span className={styles.metricaNumero}>
-                  {sentimentos.pctAvanceiSim}%
-                </span>
-                <span className={styles.metricaUnidade}>sentindo avanço</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {papel === "jovem" && (sentimentoRotulo || sentimentos?.trajetoria) && (
-          <p className={styles.meta}>
-            {sentimentoRotulo && (
-              <span>Sentimento mais presente: {sentimentoRotulo}</span>
-            )}
-            {sentimentos?.trajetoria && (
-              <span>
-                Trajetória: {sentimentos.trajetoria.primeiro} →{" "}
-                {sentimentos.trajetoria.ultimo}
-              </span>
-            )}
-          </p>
-        )}
-
-        {papel === "jovem" && sentimentos && sentimentos.temasTop.length > 0 && (
-          <ul aria-label="Temas mais presentes" className={styles.chips}>
-            {sentimentos.temasTop.map((tema) => (
-              <li key={tema} className={styles.chip}>
-                {tema}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {copies.map((copy) => (
-          <p key={copy.chave} className={styles.fala}>
-            {copy.texto}
-          </p>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function CenaRegistrosEditorial({
   tela,
-  parado,
 }: {
   tela: Extract<TelaAgregada, { tipo: "registros" }>;
   parado: boolean;
 }) {
-  const { registros } = tela;
-  const itens = registros.encontros.flatMap((e) =>
-    e.trechos.map((t, idx) => ({
-      chave: `${e.numero}-${idx}`,
-      numero: e.numero,
-      rotulo: t.rotulo,
-      texto: t.texto,
-    })),
+  const notas = tela.registros.encontros.flatMap((e) => e.trechos);
+  const [indice, selecionar] = useState(0);
+  if (!notas.length) return null;
+  const nota = notas[indice % notas.length];
+  const recorte = (
+    <span
+      className={styles.recorte}
+      key={indice}
+      data-longo={nota.texto.length > 115 || undefined}
+    >
+      “{nota.texto}”
+    </span>
   );
-  if (!itens.length) return null;
-
   return (
     <section aria-label={tela.tituloAcessivel} className={styles.cena}>
-      <div className={`${styles.miolo} ${styles.mioloEsquerda}`}>
-        <h2 className={styles.tituloMedio}>
-          <LinhaRevelada parado={parado}>
-            O que ficou registrado
-          </LinhaRevelada>
-        </h2>
-        <div className={styles.listaScroll} data-scroll-local="">
-          <div className={styles.registrosLista}>
-            {itens.map((item) => (
-              <article key={item.chave} className={styles.registroItem}>
-                <p className={styles.registroMeta}>
-                  {registros.sessao ? "Sessão" : "Encontro"} {item.numero}
-                  {item.rotulo ? ` · ${item.rotulo}` : ""}
-                </p>
-                <p className={styles.registroTexto}>{item.texto}</p>
-              </article>
-            ))}
-          </div>
-        </div>
+      <div className={styles.miolo}>
+        {notas.length > 1 ? (
+          <Button
+            variant={null}
+            size={null}
+            className={styles.pilha}
+            data-no-story-tap="true"
+            type="button"
+            onClick={() => selecionar((i) => i + 1)}
+            aria-live="polite"
+          >
+            {recorte}
+            <span className={styles.dica}>
+              <ArrowRight aria-hidden size={28} />
+              <span className="sr-only">Próxima anotação</span>
+            </span>
+          </Button>
+        ) : (
+          recorte
+        )}
       </div>
     </section>
   );
 }
+
+// A carta pede um toque; se ninguém tocar, ela se abre sozinha.
 
 export function CenaCompetencias({
   tela,
@@ -397,8 +215,10 @@ export function CenaCompetencias({
   const ini = jaFacoBemInicio;
   const fim = jaFacoBemFim;
   const delta = ini != null && fim != null ? fim - ini : null;
-  const pctIni = ini != null && total > 0 ? Math.min(100, (ini / total) * 100) : 0;
-  const pctFim = fim != null && total > 0 ? Math.min(100, (fim / total) * 100) : 0;
+  const pctIni =
+    ini != null && total > 0 ? Math.min(100, (ini / total) * 100) : 0;
+  const pctFim =
+    fim != null && total > 0 ? Math.min(100, (fim / total) * 100) : 0;
 
   return (
     <section
@@ -408,40 +228,19 @@ export function CenaCompetencias({
     >
       <div className={styles.miolo}>
         <h2 className={styles.tituloMedio}>
-          <LinhaRevelada parado={parado}>
-            Competências consolidadas
-          </LinhaRevelada>
+          <LinhaRevelada parado={parado}>O que você já faz bem</LinhaRevelada>
           <em>
             <LinhaRevelada atraso={0.2} parado={parado}>
-              do começo ao momento atual
+              na hora de orientar
             </LinhaRevelada>
           </em>
         </h2>
-
-        <div className={styles.placarLinha}>
-          {ini != null && (
-            <div className={styles.metricaBloco}>
-              <span className={styles.metricaNumero}>{ini}</span>
-              <span className={styles.metricaUnidade}>
-                no início (de {total})
-              </span>
-            </div>
-          )}
-          {fim != null && (
-            <div className={styles.metricaBloco}>
-              <span className={styles.metricaNumero}>{fim}</span>
-              <span className={styles.metricaUnidade}>
-                agora (de {total})
-              </span>
-            </div>
-          )}
-        </div>
 
         <div className={styles.barrasComp}>
           {ini != null && (
             <div className={styles.linhaComp}>
               <div className={styles.cabecaComp}>
-                <span>Início do ciclo</span>
+                <span>No começo</span>
                 <span className={styles.valorComp}>
                   {ini} / {total}
                 </span>
@@ -453,7 +252,7 @@ export function CenaCompetencias({
                   animate={{ scaleX: pctIni / 100 }}
                   transition={{
                     duration: parado ? 0 : 0.65,
-                    ease: [0.22, 1, 0.36, 1],
+                    ease: CURVA_ENTRADA,
                   }}
                 />
               </div>
@@ -462,7 +261,7 @@ export function CenaCompetencias({
           {fim != null && (
             <div className={styles.linhaComp}>
               <div className={styles.cabecaComp}>
-                <span>Leitura final</span>
+                <span>Agora</span>
                 <span className={styles.valorComp}>
                   {fim} / {total}
                 </span>
@@ -475,7 +274,7 @@ export function CenaCompetencias({
                   transition={{
                     duration: parado ? 0 : 0.75,
                     delay: parado ? 0 : 0.14,
-                    ease: [0.22, 1, 0.36, 1],
+                    ease: CURVA_ENTRADA,
                   }}
                 />
               </div>
@@ -486,9 +285,9 @@ export function CenaCompetencias({
         {delta != null && (
           <p className={styles.deltaDestaque}>
             {delta > 0
-              ? `+${delta} ${delta === 1 ? "competência" : "competências"} em "já faço bem"`
+              ? `+${delta} ${delta === 1 ? "competência" : "competências"}`
               : delta === 0
-                ? 'Mesmo patamar em "já faço bem"'
+                ? "A mesma quantidade nas duas avaliações"
                 : `${delta} em relação ao início`}
           </p>
         )}
@@ -547,7 +346,30 @@ export function CenaRodaAgregada({
   );
 }
 
-export function CenaPlanoVisao({
+function EstrelaDePapel({ acesa }: { acesa: boolean }) {
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden>
+      <path
+        fill={acesa ? "#eea728" : "#deb650"}
+        stroke={acesa ? "#eea728" : "currentColor"}
+        strokeWidth="3"
+        strokeLinejoin="round"
+        d="M50 5 64 33 96 38 73 61 78 94 50 78 21 94 27 61 4 38 36 33Z"
+      />
+      {acesa && (
+        <g fill="#ffe16e">
+          <path d="M50 5 50 52 36 33Z M96 38 50 52 64 33Z M78 94 50 52 73 61Z M21 94 50 52 50 78Z M4 38 50 52 27 61Z" />
+          <path
+            fill="#fff6c4"
+            d="M36 33 50 5 47 19 39 37 4 38Z M50 52 64 33 96 38 66 36Z"
+          />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+export function CenaPlanoMetas({
   tela,
   parado,
 }: {
@@ -555,62 +377,83 @@ export function CenaPlanoVisao({
   parado: boolean;
 }) {
   const { plano, papel } = tela;
-  const pct =
-    plano.total > 0 ? Math.min(100, (plano.atingidas / plano.total) * 100) : 0;
-
+  const [indice, escolher] = useState(0);
+  // Uma estrela por meta do plano; acesa = alcançada. A seleção só aponta
+  // qual título ler, nunca acende ou apaga estrela.
+  const estrelas = useMemo(
+    () =>
+      plano.total > 0 && plano.total <= 8
+        ? Array.from({ length: plano.total }, (_, i) => {
+            const alcancada = i < plano.atingidas;
+            return {
+              alcancada,
+              titulo: alcancada
+                ? (plano.lista[i]?.titulo ?? "Meta alcançada")
+                : "Meta em andamento",
+            };
+          })
+        : [],
+    [plano.atingidas, plano.lista, plano.total],
+  );
+  const meta = estrelas[indice]?.titulo ?? plano.lista[0]?.titulo;
+  const recado = recadoDasMetas({
+    atingidas: plano.atingidas,
+    total: plano.total,
+    papel,
+    emAndamento: tela.emAndamento,
+  });
   return (
     <section aria-label={tela.tituloAcessivel} className={styles.cena}>
       <div className={styles.miolo}>
-        <h2 className={styles.tituloMedio}>
-          <LinhaRevelada parado={parado}>
-            {papel === "jovem" && plano.visao
-              ? "Visão e metas do plano"
-              : "Metas do plano"}
-          </LinhaRevelada>
+        <h2 className={styles.valor}>
+          <span className="sr-only">
+            {plano.atingidas} de {plano.total}
+          </span>
+          <span aria-hidden className={styles.fracao}>
+            <NumeroVivo valor={plano.atingidas} parado={parado} />
+            <small>de {plano.total}</small>
+          </span>
         </h2>
-
-        {plano.total > 0 && (
-          <div className={styles.barrasComp}>
-            <div className={styles.linhaComp}>
-              <div className={styles.cabecaComp}>
-                <span>Metas atingidas</span>
-                <span className={styles.valorComp}>
-                  {plano.atingidas} / {plano.total}
-                </span>
-              </div>
-              <div className={styles.trilhoComp}>
-                <motion.div
-                  className={styles.preenchimentoComp}
-                  initial={{ scaleX: parado ? pct / 100 : 0 }}
-                  animate={{ scaleX: pct / 100 }}
-                  transition={{
-                    duration: parado ? 0 : 0.7,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                />
-              </div>
-            </div>
-          </div>
+        <p className={styles.lembrete}>
+          <LinhaRevelada parado={parado} atraso={0.45}>
+            {(plano.total === 1 ? "meta" : "metas") +
+              (papel === "mentor"
+                ? " do plano alcançadas."
+                : " do seu plano alcançadas.")}
+          </LinhaRevelada>
+        </p>
+        {recado && (
+          <p className={styles.recadoMetas}>
+            <LinhaRevelada parado={parado} atraso={2.4}>
+              {recado}
+            </LinhaRevelada>
+          </p>
         )}
-
-        {papel === "jovem" && plano.visao && (
-          <div className={styles.visaoBloco}>
-            <p className={styles.visaoRotulo}>Declaração de Visão</p>
-            <p className={styles.visaoTexto}>“{plano.visao}”</p>
-          </div>
-        )}
-
-        {plano.lista.length > 0 && (
-          <div className={styles.listaScroll} data-scroll-local="">
-            <ul className={styles.metasLista}>
-              {plano.lista.map((meta, idx) => (
-                <li key={`${meta.titulo}-${idx}`} className={styles.metaItem}>
-                  <span className={styles.metaPonto} aria-hidden />
-                  <span>{meta.titulo}</span>
-                </li>
+        {meta && estrelas.length > 0 && (
+          <>
+            <div className={styles.estrelas}>
+              {estrelas.map((m, i) => (
+                <Button
+                  key={i}
+                  variant={null}
+                  size={null}
+                  type="button"
+                  data-no-story-tap="true"
+                  data-alcancada={m.alcancada || undefined}
+                  aria-label={(m.alcancada ? "Alcançada: " : "") + m.titulo}
+                  aria-pressed={i === indice}
+                  onClick={() => escolher(i)}
+                >
+                  <EstrelaDePapel acesa={m.alcancada} />
+                </Button>
               ))}
-            </ul>
-          </div>
+            </div>
+            <p className={styles.metaEscolhida} aria-live="polite">
+              <LinhaRevelada key={indice} parado={parado}>
+                {meta}
+              </LinhaRevelada>
+            </p>
+          </>
         )}
       </div>
     </section>
@@ -632,7 +475,10 @@ export function CenaCombinadosAgregado({
       titulo,
       status: "feito" as const,
     }));
-    const restantes = Math.max(0, tela.combinados.total - tela.combinados.feitos);
+    const restantes = Math.max(
+      0,
+      tela.combinados.total - tela.combinados.feitos,
+    );
     const emAberto: CombinadoStory[] =
       feitos.length > 0 && restantes > 0
         ? [
@@ -647,11 +493,17 @@ export function CenaCombinadosAgregado({
           ]
         : [];
     return [...feitos, ...emAberto];
-  }, [tela.combinados.feitos, tela.combinados.lista, tela.combinados.total, tela.id]);
+  }, [
+    tela.combinados.feitos,
+    tela.combinados.lista,
+    tela.combinados.total,
+    tela.id,
+  ]);
 
   if (itens.length > 0) {
     return (
       <CenaCombinados
+        individual={tela.combinados}
         itens={itens}
         parado={parado}
         onContinuar={onContinuar}
@@ -663,7 +515,9 @@ export function CenaCombinadosAgregado({
     <section aria-label="Combinados" className={styles.cena}>
       <div className={styles.miolo}>
         <div className={styles.metricaBloco}>
-          <span className={styles.metricaNumero}>{tela.combinados.feitos}</span>
+          <span className={styles.metricaNumero}>
+            <NumeroVivo valor={tela.combinados.feitos} parado={parado} />
+          </span>
           <span className={styles.metricaUnidade}>
             de {tela.combinados.total}{" "}
             {tela.combinados.total === 1
@@ -698,51 +552,55 @@ export function CenaFechoCapitulo({
   const secundarios = conector
     ? copies.map((c) => c.texto)
     : copies.slice(1).map((c) => c.texto);
-  const notaFinal =
-    finalMomento && (conector || copies.length > 0)
-      ? finalMomento.emAndamento
-        ? "Este capítulo segue aberto."
-        : "Capítulo concluído."
-      : null;
+  // O que vem antes da pergunta final (tempo de conversa, o arco da história)
+  // assenta primeiro, menor. A pergunta fica sozinha no centro. O texto segue
+  // integral e na ordem de leitura, inclusive sem animação.
+  const frases = titulo.trim().split(/(?<=[.!?])\s+/u);
+  const pergunta = frases.length > 1 && titulo.trim().endsWith("?")
+    ? frases.at(-1)!
+    : titulo.trim();
+  const contexto =
+    pergunta === titulo.trim() ? "" : frases.slice(0, -1).join(" ");
 
+  // Diferente do recado do meio da história (carta com remetente), o fecho
+  // é a Liza de frente, sem moldura de papel: a conversa termina olho no olho.
   return (
-    <section aria-label={tela.tituloAcessivel} className={pessoaisStyles.cena}>
-      <article className={pessoaisStyles.carta}>
-        <header className={pessoaisStyles.remetente}>
-          <div className={pessoaisStyles.retrato} aria-hidden>
-            <LizaBlob
-              responsivo
-              estado="pronto"
-              tamanho={72}
-              className="size-full min-w-0 min-h-0"
-              sorrindo
-              seguirCursor={false}
-              estatico={parado}
-            />
-          </div>
-          <div>
-            <strong>Da Liza</strong>
-            <span>{nomeLeitor ? `para ${nomeLeitor}` : "para você"}</span>
-          </div>
-        </header>
-        <div className={pessoaisStyles.bilhete}>
-          <div className={pessoaisStyles.mensagem}>
-            <h2>
-              <LinhaRevelada parado={parado}>{titulo}</LinhaRevelada>
-            </h2>
-            {secundarios.map((texto, i) => (
-              <p key={i}>
-                <LinhaRevelada atraso={0.3} parado={parado}>
-                  {texto}
-                </LinhaRevelada>
-              </p>
-            ))}
-            {notaFinal && (
-              <p className={pessoaisStyles.fatoQuieto}>{notaFinal}</p>
-            )}
-          </div>
+    <section aria-label={tela.tituloAcessivel} className={styles.cena}>
+      <div className={styles.fecho}>
+        <div className={styles.fechoLiza} aria-hidden>
+          <LizaBlob
+            responsivo
+            estado="pronto"
+            tamanho={112}
+            className="size-full min-w-0 min-h-0"
+            sorrindo
+            seguirCursor={false}
+            estatico={parado}
+          />
         </div>
-      </article>
+        <p className={styles.fechoAssinatura}>
+          {nomeLeitor ? `Liza, para ${nomeLeitor}` : "Liza, para você"}
+        </p>
+        {contexto && (
+          <p className={styles.fechoContexto}>
+            <LinhaRevelada atraso={0.2} parado={parado}>
+              {contexto}
+            </LinhaRevelada>
+          </p>
+        )}
+        <h2 className={styles.fechoPergunta}>
+          <LinhaRevelada atraso={contexto ? 1.6 : 0.2} parado={parado}>
+            {pergunta}
+          </LinhaRevelada>
+        </h2>
+        {secundarios.map((texto, i) => (
+          <p key={i} className={styles.fechoContexto}>
+            <LinhaRevelada atraso={contexto ? 2.2 : 0.8} parado={parado}>
+              {texto}
+            </LinhaRevelada>
+          </p>
+        ))}
+      </div>
     </section>
   );
 }

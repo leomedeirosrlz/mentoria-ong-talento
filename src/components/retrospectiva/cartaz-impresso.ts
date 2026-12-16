@@ -61,6 +61,104 @@ export function modelosDaEdicao(dados: DadosStories) {
   return ids.map((id) => ({ id, nome: MODELOS[id].nome }));
 }
 
+const COR_PONTO_MARCA = MARCA.amarelo;
+const COR_VC_MARCA = MARCA.lima;
+// Mitr só vem em 400 a 700 e sem face itálica: o navegador sintetizaria a
+// inclinação de um jeito no canvas e de outro no PNG. A inclinação explícita
+// (a do logo oficial, perto de 12 graus) sai igual em qualquer exportação.
+const INCLINACAO_MARCA = Math.tan((12 * Math.PI) / 180);
+// Paletas em que o ponto amarelo ou o VC verde somem no próprio papel.
+const PALETAS_COM_PLACA_DA_MARCA: ReadonlySet<PaletaCartaz> = new Set(["lima", "sol"]);
+
+export function marcaPrecisaDePlaca(paleta: PaletaCartaz) {
+  return PALETAS_COM_PLACA_DA_MARCA.has(paleta);
+}
+
+export function familiaDaMarca(): string {
+  if (typeof document === "undefined") return '"Mitr", system-ui, sans-serif';
+  const raiz = getComputedStyle(document.documentElement);
+  const sans = raiz.getPropertyValue("--font-sans").trim() || raiz.fontFamily;
+  if (!sans) return '"Mitr", system-ui, sans-serif';
+  return sans.includes("Mitr") ? sans : `${sans}, "Mitr", system-ui, sans-serif`;
+}
+
+/** Garante a face Mitr 700 antes de medir e desenhar a marca. Devolve true
+ *  quando precisou carregar agora, e o chamador deve redesenhar. */
+export async function garantirFonteMarca(): Promise<boolean> {
+  if (typeof document === "undefined" || !document.fonts?.load) return false;
+  const fonte = `700 24px ${familiaDaMarca()}`;
+  if (document.fonts.check?.(fonte)) return false;
+  try {
+    const faces = await document.fonts.load(fonte, "REALIZA.VC");
+    return faces.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export type OpcoesMarcaRealiza = {
+  x: number;
+  y: number;
+  tamanho: number;
+  alinhamento: "left" | "center" | "right";
+  /** Cor de "REALIZA": tinta do cartaz. O ponto e o VC nunca mudam. */
+  corTexto: string;
+  fonte?: string;
+  /** Placa escura atrás da marca, para papéis amarelo ou verde. */
+  placa?: boolean;
+};
+
+const PARTES_DA_MARCA = ["REALIZA", ".", "VC"] as const;
+
+function fonteDaMarca(tamanho: number, fonte: string) {
+  return `700 ${tamanho}px ${fonte}`;
+}
+
+/** Largura que a marca ocupa (inclui a sobra da inclinação à direita). */
+export function larguraDaMarcaRealiza(
+  ctx: CanvasRenderingContext2D,
+  tamanho: number,
+  fonte = familiaDaMarca(),
+) {
+  ctx.font = fonteDaMarca(tamanho, fonte);
+  const texto = PARTES_DA_MARCA.reduce((soma, parte) => soma + ctx.measureText(parte).width, 0);
+  return texto + INCLINACAO_MARCA * tamanho * 0.72;
+}
+
+/** Marca do Instituto em texto: REALIZA + ponto amarelo + VC verde, Mitr 700
+ *  inclinada, como /logo-realiza.png e o rodapé do site. */
+export function desenharMarcaRealiza(ctx: CanvasRenderingContext2D, o: OpcoesMarcaRealiza) {
+  const fonte = o.fonte ?? familiaDaMarca();
+  const largura = larguraDaMarcaRealiza(ctx, o.tamanho, fonte);
+  const inicio =
+    o.alinhamento === "left" ? o.x : o.alinhamento === "center" ? o.x - largura / 2 : o.x - largura;
+  ctx.save();
+  if (o.placa) {
+    const lateral = o.tamanho * 0.42;
+    ctx.fillStyle = MARCA.tinta;
+    ctx.beginPath();
+    ctx.roundRect(
+      inicio - lateral,
+      o.y - o.tamanho * 0.98,
+      largura + lateral * 2,
+      o.tamanho * 1.46,
+      o.tamanho * 0.3,
+    );
+    ctx.fill();
+  }
+  ctx.font = fonteDaMarca(o.tamanho, fonte);
+  ctx.textAlign = "left";
+  ctx.transform(1, 0, -INCLINACAO_MARCA, 1, INCLINACAO_MARCA * o.y, 0);
+  const cores = [o.placa ? MARCA.papel : o.corTexto, COR_PONTO_MARCA, COR_VC_MARCA];
+  let cursor = inicio;
+  PARTES_DA_MARCA.forEach((parte, i) => {
+    ctx.fillStyle = cores[i];
+    ctx.fillText(parte, cursor, o.y);
+    cursor += ctx.measureText(parte).width;
+  });
+  ctx.restore();
+}
+
 let grao: HTMLCanvasElement | null = null;
 function textura(ctx: CanvasRenderingContext2D) {
   if (!grao) {
@@ -94,6 +192,7 @@ export function desenharFundoMatriz(
   h: number,
   matriz: MatrizVidro,
   cores: (typeof PALETAS)[Paleta],
+  intensidadeDaLuz = 0.72,
 ) {
   const { papel, banho, luz } = cores;
   ctx.fillStyle = papel;
@@ -117,7 +216,7 @@ export function desenharFundoMatriz(
   ctx.globalAlpha = 0.86;
   ctx.fillStyle = gradiente;
   ctx.fill(base, "evenodd");
-  ctx.globalAlpha = 0.72;
+  ctx.globalAlpha = intensidadeDaLuz;
   ctx.fillStyle = luz;
   ctx.fill(reflexo, "evenodd");
   ctx.restore();
@@ -258,10 +357,19 @@ export function imprimirCartaz(
     ctx.stroke();
     ctx.restore();
   }
-  texto("Realiza.vc", x, quadrado ? 37 : 55, `600 20px ${sans}`);
+  const tamMarca = 20;
+  const larguraMarca = larguraDaMarcaRealiza(ctx, tamMarca);
+  desenharMarcaRealiza(ctx, {
+    x,
+    y: quadrado ? 37 : 55,
+    tamanho: tamMarca,
+    alinhamento: "left",
+    corTexto: cores.tinta,
+    placa: marcaPrecisaDePlaca(escolha.cores?.[id] ?? MODELOS[id].paleta),
+  });
   if (escolha.nome && dados.nome) {
     ctx.textAlign = "right";
-    pequena(dados.nome, w - x, quadrado ? 36 : 54, 235);
+    pequena(dados.nome, w - x, quadrado ? 36 : 54, Math.min(235, largura - larguraMarca - 40));
     ctx.textAlign = "left";
   }
   if (id === "resumo") {

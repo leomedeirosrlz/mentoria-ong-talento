@@ -8,7 +8,7 @@
 .prismaFace {
   position: absolute;
   pointer-events: none;
-  border-radius: 9999px;
+  border-radius: inherit;
   transition: opacity 0.18s ease-out;
 }
 

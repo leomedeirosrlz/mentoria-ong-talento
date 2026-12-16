@@ -27,6 +27,7 @@
 .pilha {
   position: relative;
   width: min(77vw, 41dvh, 360px);
+  container-type: inline-size;
   aspect-ratio: 1.07;
   perspective: 800px;
   touch-action: none;
@@ -129,6 +130,7 @@
     500 clamp(0.64rem, 1.5dvh, 0.84rem)/1.1 var(--font-jbmono),
     monospace;
 }
+:global([data-modo-retro="agregada"]) .cabecaPapel > span:last-child { display:none; }
 .cabecaPapel > span:first-child {
   display: flex;
   align-items: center;
@@ -139,22 +141,17 @@
   height: 1.05em;
 }
 .tituloPapel {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  overflow: hidden;
   overflow-wrap: anywhere;
   text-wrap: pretty;
-  font-size: clamp(1.4rem, min(6.7vw, 4.1dvh), 2.55rem);
+  font-size: min(9cqw, 2.55rem);
   line-height: 1.13;
   font-weight: 500;
   letter-spacing: -0.04em;
 }
 .tituloPapel[data-longo] {
-  font-size: clamp(1.01rem, min(4.4vw, 2.8dvh), 1.5rem);
-  -webkit-line-clamp: 6;
+  font-size: min(6.7cqw, 1.5rem);
 }
-.tituloPapel.medirPapel { display: block; flex: none; -webkit-line-clamp: unset; }
+
 .canto {
   position: absolute;
   right: 0;
@@ -194,40 +191,15 @@
 .legendaPilha svg {
   color: #d3e59f;
 }
-.legendaPilha button {
-  padding: 10px 0;
-  min-height: 44px;
-  color: #e1efb7;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.dialogo {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(86vw, 32rem);
-  max-height: 74dvh;
-  padding: 22px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  background: #f3f4df;
-  color: #28331e;
-  overflow-wrap: anywhere;
-}
-.dialogo::backdrop {
-  background: #162015b5;
-}
-.dialogo button {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  margin-left: auto;
-}
 .carta {
   width: min(79%, 38rem);
   color: #28331e;
+}
+@media (max-width: 380px) and (orientation: portrait) {
+  :global([data-modo-retro="agregada"]) .carta {
+    width: 88%;
+    overflow-wrap: anywhere;
+  }
 }
 .remetente {
   display: flex;

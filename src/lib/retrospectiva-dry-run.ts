@@ -34,6 +34,9 @@ export type RetroDryRunPar = {
    *  fixture em teste). Null = sem acesso ou sem encontros — vira erro
    *  isolado auditável, não derruba o lote. */
   carga: RetroCarga | null;
+  /** Envelope raw da copy do modelo por capítulo (apelido da dupla),
+   *  preenchido só pelo lote com a flag ligada; ausente = só regra. */
+  copyRaw?: readonly string[];
 };
 
 export type RetroDryRunChecklistItem = {
@@ -86,7 +89,7 @@ function textosFinais(sequencia: readonly CenaSpec[]) {
   });
 }
 
-function checklistDaEdicao(input: {
+export function checklistDaEdicao(input: {
   carga: RetroCarga;
   sequencia: CenaSpec[];
   conectores: RetroConectorPronto[];
@@ -105,7 +108,18 @@ function checklistDaEdicao(input: {
     .reduce((soma, jornada) => soma + jornada.dados.resumo.realizados, 0);
   const somaEsp = somaRealizados - somaDpp;
   const totais = carga.edicao.totais;
+  const cartaz = sequencia.find(c => c.tipo === "card")?.payload;
+  const capitulosConferidos = carga.edicao.jornadas.every((bloco, indice) => {
+    const fonte = carga.jornadas.find(j => j.duplaId === bloco.duplaId);
+    const cena = sequencia.find(c => c.indiceCapitulo === indice && c.tipo === "momento" && c.tipoMomento === "numeros");
+    return fonte && cena?.tipo === "momento" && cena.momento.tipo === "numeros" &&
+      cena.momento.realizados === fonte.dados.encontros.length &&
+      cena.momento.realizados === fonte.dados.resumo.realizados;
+  });
   const totaisBatem =
+    capitulosConferidos &&
+    cartaz?.realizados === somaRealizados &&
+    cartaz.encontrosDpp === somaDpp && cartaz.sessoesEspecialista === somaEsp &&
     totais.realizados === somaRealizados &&
     totais.encontrosDpp === somaDpp &&
     totais.sessoesEspecialista === somaEsp;
@@ -114,11 +128,10 @@ function checklistDaEdicao(input: {
     ok: totaisBatem,
     detalhe: totaisBatem
       ? `${somaRealizados} realizados em ${carga.jornadas.length} capítulo(s)`
-      : `edição ${totais.realizados}/${totais.encontrosDpp}/${totais.sessoesEspecialista} × fontes ${somaRealizados}/${somaDpp}/${somaEsp}`,
+      : `cartaz ${cartaz?.realizados ?? "ausente"} × edição ${totais.realizados}/${totais.encontrosDpp}/${totais.sessoesEspecialista} × fontes ${somaRealizados}/${somaDpp}/${somaEsp}`,
   });
 
-  // 2/3. transição por capítulo: tema resolvido (variante :1) ou
-  // variante-pergunta (:2) — não há terceiro estado saudável
+  // Uma virada de capítulo precisa de abertura. Um assunto sem evidência não ganha chamada.
   const indicesCapitulos = carga.edicao.jornadas.map((_, indice) => indice);
   const semTransicao: number[] = [];
   const leituras: string[] = [];
@@ -129,8 +142,16 @@ function checklistDaEdicao(input: {
         conector.indiceCapitulo === indice &&
         conector.juncao === "transicao_blocos",
     );
+    const grupo = sequencia.filter(c => c.indiceCapitulo === indice);
+    const capa = grupo.findIndex(c => c.tipo === "momento" && c.tipoMomento === "capa");
+    const abertura = grupo[capa + 1];
+    if (capa < 0 || abertura?.tipo !== "conector" || abertura.juncao !== "abertura" ||
+        !abertura.texto.trim() || !conectores.some(c => c.indiceCapitulo === indice &&
+          c.juncao === "abertura" && c.texto === abertura.texto && !c.fallback)) {
+      semTransicao.push(indice + 1);
+    }
     if (!transicao) {
-      semTransicao.push(indice);
+      leituras.push(`cap${indice}: sem chamada de tema`);
       continue;
     }
     if (transicao.variante === 1) {
@@ -153,7 +174,7 @@ function checklistDaEdicao(input: {
   });
   checklist.push({
     id: "tema_resolvido_ou_pergunta",
-    ok: temaCoerente && semTransicao.length === 0,
+    ok: temaCoerente,
     detalhe: leituras.join(" · ") || "sem capítulos",
   });
 
@@ -171,9 +192,10 @@ function checklistDaEdicao(input: {
   let privacidadeDetalhe = "cartão dentro da guarda S1";
   if (card?.tipo === "card" && papel === "mentor") {
     const serializado = JSON.stringify(card.payload);
-    const nomes = carga.edicao.jornadas
-      .map((bloco) => bloco.mentoradoNome)
-      .filter((nome): nome is string => !!nome);
+    const nomes = [
+      ...carga.edicao.jornadas.map(b => b.mentoradoNome),
+      ...carga.jornadas.map(j => j.dados.resumo.mentoradoNome),
+    ].filter((nome): nome is string => !!nome && nome !== "a jovem");
     if ("jornadas" in card.payload || card.payload.nome != null) {
       privacidadeOk = false;
       privacidadeDetalhe = "cartão do mentor carrega contagem ou nome";
@@ -256,7 +278,11 @@ export function montarRascunhoDryRun(
   }
   const geradoEm = opcoes.geradoEm ?? new Date().toISOString();
   const entrada = montarEntradaDaCarga(par.carga, geradoEm);
-  const sequenciaCompleta = montarSequenciaDaEdicao(par.carga);
+  // O raw do lote é só o apelido: as outras cenas não viram omissões.
+  const sequenciaCompleta = montarSequenciaDaEdicao(par.carga, {
+    rawPorCapitulo: par.copyRaw,
+    cenaIds: par.copyRaw ? ["perfil"] : undefined,
+  });
   const { checklist, slotsPendentes } = checklistDaEdicao({
     carga: par.carga,
     sequencia: sequenciaCompleta.cenas,

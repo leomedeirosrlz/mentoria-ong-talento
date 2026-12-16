@@ -539,6 +539,8 @@ export function StoriesPlayer({
           <header
             className={styles.cabecalho}
             data-formando={emRegistro}
+            inert={emRegistro}
+            aria-hidden={emRegistro}
             data-no-story-tap="true"
           >
             <div
