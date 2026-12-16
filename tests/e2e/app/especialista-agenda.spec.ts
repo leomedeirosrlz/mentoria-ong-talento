@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import {
+  abrirHorariosEspecialista,
   abrirMenuEncontro,
   appEnvOk,
   atualizarViaServiceRole,
@@ -360,6 +361,9 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
     await expect(
       esp.getByText(/Sessões de 1h\. Escolha um horário/)
     ).toBeVisible();
+    // os chips moram no "Ver horários de …" fechado (agenda enxuta) — abre
+    // antes de ler, senão a contagem abaixo passaria por estar escondida
+    await abrirHorariosEspecialista(page);
     // desde a 507 os chips agrupam por dia ("terça 24/11" + hora solta); o
     // rótulo completo "terça 24/11 às 20:00" vive no title do botão
     await expect(

@@ -1,4 +1,5 @@
 import {
+  abrirHorariosEspecialista,
   agirComConfirma,
   appEnvOk,
   atualizarViaServiceRole,
@@ -134,6 +135,8 @@ test.describe("WP6-R2 — encaixa e autor da sugestão", () => {
     // o Esp E2E (grade de terça à noite ⊂ grade do jovem) trazem o título
     // "… · encaixa com você"
     await page.goto("/jovem/agenda");
+    // os chips moram no "Ver horários de …" fechado (agenda enxuta)
+    await abrirHorariosEspecialista(page);
     const chips = page.getByTitle(/Pedir sessão .*· encaixa com você/);
     await expect(chips.first()).toBeVisible({ timeout: 15_000 });
 

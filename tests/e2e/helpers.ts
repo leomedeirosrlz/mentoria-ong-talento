@@ -174,6 +174,21 @@ export async function agirComConfirma(
   }
 }
 
+/** /jovem/agenda, "Mentoria especializada": desde a agenda enxuta (265fd567)
+ *  os chips de horário de cada especialista moram num <details> fechado
+ *  ("Ver horários de …"), então ficam no DOM mas invisíveis até abrir.
+ *  Abre todos os da seção; o que já está aberto fica como está. */
+export async function abrirHorariosEspecialista(page: Page) {
+  const detalhes = page.locator(
+    'section[aria-labelledby="agenda-esp"] details'
+  );
+  await expect(detalhes.first()).toBeVisible({ timeout: 15_000 });
+  for (const d of await detalhes.all()) {
+    if (await d.evaluate((el) => (el as HTMLDetailsElement).open)) continue;
+    await d.locator(":scope > summary").click();
+  }
+}
+
 const TZ = "America/Sao_Paulo"; // fuso do app e das RPCs de slot
 
 /** "terça 14/10 às 19:30" (o texto do option/chip da agenda) → ISO do slot.
