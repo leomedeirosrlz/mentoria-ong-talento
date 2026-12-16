@@ -296,6 +296,66 @@ describe("modo de revisão imersivo na fila", () => {
     expect(mocks.rejeitar).toHaveBeenCalledWith("item-2", "Ajustar texto de abertura");
   });
 
+  it("ocupa a tela inteira com controles flutuantes que recolhem para mostrar a cena toda", async () => {
+    const itens = [
+      itemFila({ id: "item-1", papel_leitura: "mentor", leitor_nome: "Mentor Um" }),
+      itemFila({ id: "item-2", papel_leitura: "jovem", leitor_nome: "Jovem Dois" }),
+    ];
+    const m = montar(<FilaRevisaoRetrospectivas itens={itens} modoInicial />);
+    desmontar = m.desmontar;
+    await assentar();
+
+    const dialogo = m.alvo.querySelector("dialog[open]") as HTMLDialogElement;
+    // Sem barra fixa em cima nem embaixo roubando altura do palco.
+    expect(dialogo.querySelector(":scope > header, :scope > footer")).toBeNull();
+    expect(dialogo.className).toContain("h-dvh");
+    const palco = dialogo.querySelector("[data-modo-retro]")!;
+    expect(palco.parentElement?.className).toContain("absolute inset-0");
+
+    const controles = dialogo.querySelector("[data-controles-revisao]")!;
+    expect(controles.getAttribute("data-controles-revisao")).toBe("abertos");
+    expect(controles.className).toContain("absolute");
+    expect(controles.className).toContain("safe-area-inset-bottom");
+
+    const recolher = dialogo.querySelector(
+      'button[aria-label="Recolher controles da revisão"]',
+    )!;
+    await act(async () => {
+      clicar(recolher);
+    });
+    await assentar();
+    expect(controles.getAttribute("data-controles-revisao")).toBe("recolhidos");
+    expect(
+      Array.from(dialogo.querySelectorAll("button")).some((b) =>
+        b.textContent?.includes("Aprovar"),
+      ),
+    ).toBe(false);
+    // O resumo recolhido ainda diz onde a revisão está.
+    const mostrar = dialogo.querySelector(
+      'button[aria-label="Mostrar controles da revisão"]',
+    )!;
+    expect(mostrar.textContent).toContain("1 de 2");
+    expect(mostrar.textContent).toContain("Pendente");
+
+    // Rejeitar por atalho com os controles recolhidos ainda mostra o motivo.
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", bubbles: true }));
+    });
+    await assentar();
+    expect(dialogo.querySelector("#motivo-rejeicao-imersivo")).toBeTruthy();
+
+    await act(async () => {
+      clicar(mostrar);
+    });
+    await assentar();
+    expect(controles.getAttribute("data-controles-revisao")).toBe("abertos");
+    expect(
+      Array.from(dialogo.querySelectorAll("button")).some((b) =>
+        b.textContent?.includes("Aprovar"),
+      ),
+    ).toBe(true);
+  });
+
   it("mantém hit area mínima de 44px para Modo leitura e indicadores do cartaz em qualquer viewport", () => {
     const dir = path.resolve(process.cwd(), "src/components/retrospectiva");
     const edicaoCss = readFileSync(path.join(dir, "edicao.module.css"), "utf8");
