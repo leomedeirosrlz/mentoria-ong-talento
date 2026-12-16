@@ -209,7 +209,9 @@ export function CenaRegistrosEditorial({
             {recorte}
             <span className={styles.dica}>
               <ArrowRight aria-hidden size={28} />
-              <span className="sr-only">Próxima anotação</span>
+              <span className="sr-only">
+                {resumo ? "Próximo momento" : "Próxima anotação"}
+              </span>
             </span>
           </Button>
         ) : (
@@ -284,7 +286,8 @@ export function CenaPlanoMetas({
   // enfeite, e nunca aparece um "Meta em andamento" no lugar de um título.
   const estrelas = useMemo(
     () =>
-      plano.total > 0 && plano.total <= 8
+      // Até 10, o teto de metas do PDM (PDM_MAX_METAS): todo plano cabe.
+      plano.total > 0 && plano.total <= 10
         ? Array.from({ length: plano.total }, (_, i) => {
             const alcancada = i < plano.atingidas;
             const bruto = alcancada

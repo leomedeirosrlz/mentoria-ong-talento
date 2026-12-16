@@ -31,6 +31,7 @@ import type { Json } from "./database.types";
 // re-exporta o núcleo para os consumidores server-side existentes (actions,
 // página da fila, testes) sem que cada um precise conhecer o split
 export {
+  MOTIVO_REGENERACAO,
   diffMontagens,
   fatosSnapshotDaCarga,
   MOTIVO_REJEICAO_REGENERACAO,
@@ -47,11 +48,18 @@ export type {
 
 /** Registrar do batch: a MESMA porta de escrita do persistir abaixo,
  *  exposta para o job do lote reusar sem duplicar a chamada da RPC.
- *  A decisão de regenerar mora na RPC (0257): a tabela base não é legível
- *  por service_role, e o registrar só chama a função com p_forcar false;
- *  a exceção para o motivo padronizado de "Regenerar" é do banco. */
-export function registrarGeracaoBatch(): RegistrarGeracao {
+ *
+ *  Sem `forcar`, a RPC ignora a edição cuja versão mais recente tem a
+ *  mesma hash de fatos, com a exceção do banco (0257) para a versão
+ *  rejeitada com o motivo padronizado de "Regenerar" (tecla G): a regra
+ *  mora na RPC security definer porque service_role não lê a tabela base.
+ *  Com `forcar` (botão "Regenerar todas"), toda edição ganha versão nova
+ *  via p_forcar=true. */
+export function registrarGeracaoBatch(
+  opcoes: { forcar?: boolean } = {},
+): RegistrarGeracao {
   const admin = createAdminClient();
+  const forcarTudo = opcoes.forcar === true;
   return async (entrada) => {
     const { data, error } = await admin.rpc("retrospectiva_geracao_registrar", {
       p_leitor: entrada.leitor,
@@ -62,7 +70,7 @@ export function registrarGeracaoBatch(): RegistrarGeracao {
       p_fatos: entrada.fatos,
       p_montagem: entrada.montagem,
       p_gerado_em: entrada.geradoEm,
-      p_forcar: false,
+      p_forcar: forcarTudo,
     });
     if (error) return { erro: error.message };
     return { id: (data as string | null) ?? null };

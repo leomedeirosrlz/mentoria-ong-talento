@@ -339,9 +339,12 @@ export function StoriesPlayerAgregado({
 
   const emRegistro = tela?.tipo === "abertura" && fase !== "convite";
 
+  // Na abertura, a "resposta" é o convite: avançar durante a formação da
+  // marca entrega o convite em vez de pular a abertura inteira. Só quem já
+  // passou por ela (revisita) segue direto.
   const horaDaResposta =
     tela?.tipo === "abertura"
-      ? jaAbriu || emRegistro
+      ? jaAbriu
         ? 0
         : ABERTURA.revelar + SAUDACAO_ABERTURA_MS + espera
       : espera;

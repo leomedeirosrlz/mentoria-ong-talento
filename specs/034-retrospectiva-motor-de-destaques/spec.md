@@ -68,7 +68,7 @@ Bug visto com dados de produção (16/dez): a edição de um mentor com 13 encon
   2. **Dado** a edição do mentor, **então** a tela "Que palavras você deixou no papel?" só cita o que ele escreveu à mão: atividade da lista fixa do formulário não é citação.
   3. **Dado** qualquer quantidade de trechos, **então** os registros ocupam uma única tela, sem texto repetido e com até seis anotações espalhadas do começo ao fim da jornada. A pergunta "E o que mais você anotou?" deixa de existir.
   4. **Dado** a edição do mentor, **então** a Roda da Vida não aparece (nem tela nem fala da Liza): o instrumento é da jovem.
-  5. **Dado** o lote com `RETROSPECTIVA_NOTAS_IA=1`, **quando** o rascunho do mentor é montado, **então** o modelo recebe as notas internas dele por encontro e devolve de dois a cinco títulos com resumo. O que passar no validador vira a tela "Das suas anotações, o que ficou de cada conversa?", que a coordenação revisa antes de publicar.
+  5. **Dado** o lote com `RETROSPECTIVA_NOTAS_IA=1`, **quando** o rascunho do mentor é montado, **então** o modelo recebe as notas internas dele por encontro e devolve de dois a cinco títulos com resumo. O que passar no validador vira a tela "Das suas anotações, o que mais marcou?", que a coordenação revisa antes de publicar.
   6. **Dado** uma versão publicada com esse resumo, **quando** a leitura viva recalcula a edição, **então** o resumo revisado volta enquanto o capítulo for da mesma dupla. A leitura viva nunca lê nota interna nem chama o modelo.
 
 ## Casos de borda

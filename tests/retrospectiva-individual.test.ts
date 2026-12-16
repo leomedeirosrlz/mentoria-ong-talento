@@ -70,32 +70,75 @@ describe("A retrospectiva de uma pessoa", () => {
     });
   }
 
-  it("soma combinados e conta avaliações sem tirar a média de percentuais de bases diferentes", () => {
+  it("soma combinados e junta avaliações somando a contagem crua, nunca a média de percentuais", () => {
     const original = agruparCenasEmTelas(
       obterCenasAgregadasDemo("agregado-jovem"),
     );
     const notas = original.find((t) => t.tipo === "sentimentos")!;
     const pilha = original.find((t) => t.tipo === "combinados")!;
+    const base = {
+      ...notas.sentimentos!,
+      papel: "jovem" as const,
+      media: 4,
+      n: 7,
+      pctAvanceiSim: 86,
+      avancei: { sim: 6, de: 7 },
+    };
     const telas = historiasPessoais([
-      notas,
+      { ...notas, sentimentos: base },
       pilha,
       {
         ...notas,
         id: "mais",
-        sentimentos: { ...notas.sentimentos!, n: 3, pctAvanceiSim: 30 },
+        sentimentos: { ...base, n: 3, media: 5, pctAvanceiSim: 33, avancei: { sim: 1, de: 3 } },
       },
       { ...pilha, id: "outra" },
     ]);
     expect(telas).toHaveLength(2);
+    // 6 de 7 + 1 de 3 = 7 de 10 (70%), não a média de 86% e 33%.
     expect(telas[0]).toMatchObject({
       tipo: "sentimentos",
-      totalAvaliacoes: 10,
-      sentimentos: null,
+      totalAvaliacoes: undefined,
+      sentimentos: { n: 10, avancei: { sim: 7, de: 10 }, pctAvanceiSim: 70, media: 4.3 },
     });
     expect(telas[1]).toMatchObject({
       tipo: "combinados",
       combinados: { feitos: 6, total: 8 },
     });
+  });
+
+  it("mentor com várias duplas avaliadas vê a média ponderada, com estrelas", () => {
+    const original = agruparCenasEmTelas(
+      obterCenasAgregadasDemo("agregado-jovem"),
+    );
+    const notas = original.find((t) => t.tipo === "sentimentos")!;
+    const mentor = {
+      ...notas.sentimentos!,
+      papel: "mentor" as const,
+      avancei: null,
+      pctAvanceiSim: null,
+      sentimentoTop: null,
+    };
+    const telas = historiasPessoais([
+      { ...notas, papel: "mentor", sentimentos: { ...mentor, n: 4, media: 5 } },
+      { ...notas, id: "outra", papel: "mentor", sentimentos: { ...mentor, n: 12, media: 4 } },
+    ]);
+    // (5 x 4 + 4 x 12) / 16 = 4,25, arredonda para 4,3
+    expect(telas).toHaveLength(1);
+    expect(telas[0]).toMatchObject({ sentimentos: { n: 16, media: 4.3 } });
+  });
+
+  it("sem nota nem contagem de avanço em todas as etapas, conta só as avaliações", () => {
+    const original = agruparCenasEmTelas(
+      obterCenasAgregadasDemo("agregado-jovem"),
+    );
+    const notas = original.find((t) => t.tipo === "sentimentos")!;
+    const sem = { ...notas.sentimentos!, papel: "jovem" as const, avancei: null, media: null };
+    const telas = historiasPessoais([
+      { ...notas, sentimentos: { ...sem, n: 7 } },
+      { ...notas, id: "mais", sentimentos: { ...sem, n: 3, media: 4 } },
+    ]);
+    expect(telas[0]).toMatchObject({ totalAvaliacoes: 10, sentimentos: null });
   });
 });
 

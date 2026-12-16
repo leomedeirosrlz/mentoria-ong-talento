@@ -113,7 +113,7 @@ function ColunaDeHoras({
         />
       </p>
       {marcos.length > 0 && (
-        <p className="mt-1 text-xs opacity-80" style={{ visibility: contagem.pronta ? "visible" : "hidden" }}>
+        <p className="mt-1 text-sm font-medium opacity-90" style={{ visibility: contagem.pronta ? "visible" : "hidden" }}>
           Toque no relógio pra rever a contagem.
         </p>
       )}
