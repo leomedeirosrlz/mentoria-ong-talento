@@ -25,6 +25,7 @@ export function CenaHorasAgregada({
       minutos={tela.minutos}
       sufixo={sufixoDasHoras(tela)}
       rotulo={tela.tituloAcessivel}
+      escopo={tela.escopo}
       parado={parado}
     />
   );

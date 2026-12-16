@@ -68,15 +68,23 @@ function Folhinha({
         <motion.div style={{ y }}>
           {dias.map(dia => (
             <div className={styles.folhaData} key={dia.getTime()}>
-              <span className={styles.dia}>{dia.getUTCDate()}
-                {chegou && dia === dias.at(-1) && <CirculoCaneta visivel parado={parado} cor="var(--retro-tinta)"
-                  duracao={parado ? 0 : 0.85} espessura={2}
-                  className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />}
-              </span>
+              <span className={styles.dia}>{dia.getUTCDate()}</span>
             </div>
           ))}
         </motion.div>
       </div>
+      {/* O círculo fica fora da janela que recorta a rolagem: com dois dígitos
+          ele passa da largura do número e seria cortado lá dentro. */}
+      {chegou && fim && (
+        <div className={styles.marcaDia} aria-hidden>
+          <span className={`${styles.dia} text-transparent`}>
+            {fim.getUTCDate()}
+            <CirculoCaneta visivel parado={parado} cor="var(--retro-tinta)"
+              duracao={parado ? 0 : 0.85} espessura={2}
+              className="pointer-events-none absolute -inset-x-[12%] -inset-y-[6%] h-[116%] w-[124%] -rotate-6" />
+          </span>
+        </div>
+      )}
       <span className={styles.mes} aria-hidden>de {meses[0] === meses.at(-1) ? meses[0] : <motion.span>{mesVisivel}</motion.span>}</span>
     </div>
   );
@@ -103,7 +111,9 @@ export function CenaPrimeiroDia({
 }) {
   const inicio = useMemo(() => diaCivil(inicioTurma), [inicioTurma]);
   const fim = useMemo(() => diaCivil(primeiro.dataIso), [primeiro.dataIso]);
-  const calendario = Boolean(inicio && fim && inicio < fim);
+  // No mesmo dia da turma a folhinha não rola, mas a história é a mesma:
+  // a turma começou, e a primeira conversa foi nesse dia.
+  const calendario = Boolean(inicio && fim && inicio <= fim);
   const batida = useBatida(calendario ? PAUSAS : SEM_TURMA, parado);
   const saiu = !calendario || batida > 0;
   const chegou = !calendario || batida > 1;

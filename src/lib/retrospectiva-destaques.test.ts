@@ -118,13 +118,18 @@ describe("motor de destaques: cada destaque nasce quando os dados sustentam", ()
     expect(d.inicioTurma).toBeNull();
   });
 
-  it("o início da turma só conta quando vem antes do primeiro encontro", () => {
+  it("o início da turma conta quando vem antes do primeiro encontro ou no mesmo dia", () => {
     expect(
       destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-02-20" }) })
         .inicioTurma,
     ).toBe("2026-02-20");
+    // Mesmo dia do primeiro encontro: "começaram junto com a turma".
     expect(
       destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-03-02" }) })
+        .inicioTurma,
+    ).toBe("2026-03-02");
+    expect(
+      destaquesDoCapitulo({ dados: dados(3, { inicioTurma: "2026-03-03" }) })
         .inicioTurma,
     ).toBeNull();
     expect(

@@ -38,14 +38,16 @@ function texto(t: TelaHoras) {
 
 describe("CenaHorasAgregada", () => {
   it.each([
-    ["programa", "horas e 20 minutos de conversa no programa"],
-    ["mentoria", "horas e 20 minutos de conversa na mentoria"],
-    ["especialista", "horas e 20 minutos de conversa com especialistas"],
-  ] as const)("escopo %s diz de que conversas é a soma", (escopo, esperado) => {
+    ["programa", "horas e 20 minutos de conversa no programa", "meio dia de conversa!"],
+    ["mentoria", "horas e 20 minutos de conversa na mentoria", "meio dia de mentoria!"],
+    ["especialista", "horas e 20 minutos de conversa com especialistas", "meio dia de sessões!"],
+  ] as const)("escopo %s diz de que conversas é a soma", (escopo, esperado, fecho) => {
     const t = texto(tela({ escopo }));
 
     expect(t).toContain(esperado);
-    expect(t).toContain("Tudo isso de conversa.");
+    // 19 h 20: o fecho compara com meio dia, na palavra do escopo.
+    expect(t).toContain(`Isso é mais do que ${fecho}`);
+    expect(t).not.toContain("Tudo isso de conversa.");
     expect(t).not.toContain("E quanto tempo deu?");
   });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowUpRight } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -164,6 +164,29 @@ export function frasesDoMaior(assuntos: AssuntoExplorar[], total: number) {
 
 // Depois que as pastilhas chegam, o mapa acende os três assuntos que mais
 // apareceram, um de cada vez. O cursor ou o foco numa linha assume dali.
+/** Só uma área que de fato transborda fica com a rolagem vertical do dedo.
+ *  Sem transbordar, o deslize é do story (o palco usa touch-action: none). */
+function useTransborda() {
+  const [transborda, marcar] = useState(false);
+  const observador = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLElement | null) => {
+    observador.current?.disconnect();
+    observador.current = null;
+    if (!el) return;
+    const medir = () => marcar(el.scrollHeight > el.clientHeight + 1);
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    Array.from(el.children).forEach((filho) => obs.observe(filho));
+    observador.current = obs;
+  }, []);
+  useEffect(() => () => observador.current?.disconnect(), []);
+  return [ref, transborda] as const;
+}
+
+const rolagemDoDedo = (transborda: boolean): CSSProperties => ({ touchAction: transborda ? "pan-y pinch-zoom" : "none" });
+
 const CHEGADA = 1500;
 const PASSEIO = 1700;
 
@@ -180,6 +203,9 @@ export function ExplorarAssuntos({ assuntos, encontros, parado, chamada = "Os as
   const painel = useRef<HTMLDivElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const [painelAberto, aberturaTransborda] = useTransborda();
+  const [painelFechado, fechadoTransborda] = useTransborda();
+  const [listaAberta, listaTransborda] = useTransborda();
   useLayoutEffect(() => {
     if (aberto) voltar.current?.focus({ preventScroll: true });
     else if (ultimaEscolha.current) {
@@ -223,8 +249,8 @@ export function ExplorarAssuntos({ assuntos, encontros, parado, chamada = "Os as
     <div ref={painel} className={styles.explorar} data-tema-aberto={Boolean(aberto)} data-parado={parado || undefined}>
       <TrocaDeBatida passo={aberto ? 1 : 0} parado={parado}>
         {aberto ? (
-          <div className={styles.painel} data-capture-drag="true"
-            style={{ "--cor": corDoAssunto(indiceAberto) } as CSSProperties}>
+          <div ref={painelAberto} className={styles.painel} data-scroll-local
+            style={{ "--cor": corDoAssunto(indiceAberto), ...rolagemDoDedo(aberturaTransborda) } as CSSProperties}>
             <Button ref={voltar} variant={null} size={null} className={styles.voltar}
               onClick={() => selecionar(null)}><ArrowLeft aria-hidden /> Voltar aos temas</Button>
             <h2 className={styles.titulo}>{titulo(aberto)}</h2>
@@ -236,12 +262,13 @@ export function ExplorarAssuntos({ assuntos, encontros, parado, chamada = "Os as
               <MapaDosEncontros grupos={grupos} realce={indiceAberto} parado
                 resumo={`${aberto.encontros} dos ${total} encontros foram sobre ${aberto.tema}.`} />
             )}
-            <div className={styles.rolagem} data-scroll-local tabIndex={0} role="region" aria-label="Lista de encontros">
+            <div ref={listaAberta} className={styles.rolagem} data-scroll-local tabIndex={0} role="region" aria-label="Lista de encontros"
+              style={rolagemDoDedo(listaTransborda)}>
               <ListaDeEncontros assunto={aberto} encontros={encontros} cor={corDoAssunto(indiceAberto)} />
             </div>
           </div>
         ) : (
-          <div className={styles.painel}>
+          <div ref={painelFechado} className={styles.painel} data-scroll-local style={rolagemDoDedo(fechadoTransborda)}>
             <h2 className={styles.chamada}>{chamada}</h2>
             {manchete && (
               <p className={styles.manchete}>

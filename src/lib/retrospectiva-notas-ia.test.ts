@@ -183,7 +183,7 @@ describe("aplicação na edição", () => {
     const telas = agruparCenasEmTelas(montarSequenciaDaEdicao(carga).cenas);
     const registros = telas.find((t) => t.tipo === "registros");
     expect(registros).toBeDefined();
-    expect(perguntaDaTela(registros!).join(" ")).toBe("O que você anotou pelo caminho?");
+    expect(perguntaDaTela(registros!).join(" ")).toBe("Das suas anotações, o que ficou de cada conversa?");
     // dados (e com eles fatos e hash) não mudam
     expect(carga.jornadas).toBe(original.jornadas);
   });

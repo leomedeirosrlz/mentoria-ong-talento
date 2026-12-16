@@ -7,7 +7,9 @@ import { NumeroVivo } from "./numero-vivo";
 import { ArrowRight } from "@phosphor-icons/react";
 import {
   momentoRodaParaAreas,
+  conclusaoDaTela,
   recadoDasMetas,
+  rodapeDoPrimeiroDia,
   type TelaAgregada,
 } from "@/lib/retrospectiva-agregada-telas";
 import type { CombinadoStory } from "@/lib/retrospectiva-stories";
@@ -16,6 +18,8 @@ import { CenaRodaVida } from "./cena-roda-vida";
 export { CenaCompetencias } from "./cena-competencias";
 import { LinhaRevelada } from "./texto-em-cena";
 import { CenaPrimeiroDia } from "./cena-primeira-conversa";
+import { EstrelaDePapel } from "./estrela-de-papel";
+import { ConclusaoDaCena } from "./conclusao-da-cena";
 import styles from "./cenas-agregadas.module.css";
 import pessoaisStyles from "./pessoais.module.css";
 
@@ -36,10 +40,8 @@ export function CenaCapaCapitulo({
   const convite = fala && !afirmacao ? fala : null;
   const tema = tela.primeiroTema?.trim() || null;
   if (tela.primeiraData) {
-    // A pergunta foi pelo primeiro dia: a animação é a resposta. O que a
-    // pessoa trouxe naquele dia entra depois; o tema já apareceu nela, então
-    // só a afirmação do roteiro (ou o convite, sem tema) completa a lembrança.
-    const lembranca = afirmacao ?? (tema ? null : convite);
+    // A pergunta foi pelo primeiro dia: a animação é a resposta.
+    const lembranca = rodapeDoPrimeiroDia(tela);
     return (
       <CenaPrimeiroDia
         className={styles.cena}
@@ -268,29 +270,6 @@ export function CenaRodaAgregada({
   );
 }
 
-function EstrelaDePapel({ acesa }: { acesa: boolean }) {
-  return (
-    <svg viewBox="0 0 100 100" aria-hidden>
-      <path
-        fill={acesa ? "#eea728" : "#deb650"}
-        stroke={acesa ? "#eea728" : "currentColor"}
-        strokeWidth="3"
-        strokeLinejoin="round"
-        d="M50 5 64 33 96 38 73 61 78 94 50 78 21 94 27 61 4 38 36 33Z"
-      />
-      {acesa && (
-        <g fill="#ffe16e">
-          <path d="M50 5 50 52 36 33Z M96 38 50 52 64 33Z M78 94 50 52 73 61Z M21 94 50 52 50 78Z M4 38 50 52 27 61Z" />
-          <path
-            fill="#fff6c4"
-            d="M36 33 50 5 47 19 39 37 4 38Z M50 52 64 33 96 38 66 36Z"
-          />
-        </g>
-      )}
-    </svg>
-  );
-}
-
 export function CenaPlanoMetas({
   tela,
   parado,
@@ -300,24 +279,25 @@ export function CenaPlanoMetas({
 }) {
   const { plano, papel } = tela;
   const [indice, escolher] = useState(0);
-  // Uma estrela por meta do plano; acesa = alcançada. A seleção só aponta
-  // qual título ler, nunca acende ou apaga estrela.
+  // Uma estrela por meta do plano; acesa = alcançada. Só a estrela alcançada
+  // tem título pra mostrar: a apagada é enfeite, não botão, e nunca vira um
+  // "Meta em andamento" no lugar de um título de verdade.
   const estrelas = useMemo(
     () =>
       plano.total > 0 && plano.total <= 8
         ? Array.from({ length: plano.total }, (_, i) => {
-            const alcancada = i < plano.atingidas;
-            return {
-              alcancada,
-              titulo: alcancada
-                ? (plano.lista[i]?.titulo ?? "Meta alcançada")
-                : "Meta em andamento",
-            };
+            const titulo = i < plano.atingidas ? plano.lista[i]?.titulo?.trim() : null;
+            return { alcancada: i < plano.atingidas, titulo: titulo || null };
           })
         : [],
     [plano.atingidas, plano.lista, plano.total],
   );
-  const meta = estrelas[indice]?.titulo ?? plano.lista[0]?.titulo;
+  const comTitulo = estrelas.some((m) => m.titulo);
+  const meta = comTitulo
+    ? (estrelas[indice]?.titulo ?? null)
+    : plano.atingidas > 0
+      ? (plano.lista[0]?.titulo?.trim() || null)
+      : null;
   const recado = recadoDasMetas({
     atingidas: plano.atingidas,
     total: plano.total,
@@ -351,31 +331,37 @@ export function CenaPlanoMetas({
             </LinhaRevelada>
           </p>
         )}
-        {meta && estrelas.length > 0 && (
-          <>
-            <div className={styles.estrelas}>
-              {estrelas.map((m, i) => (
+        {estrelas.length > 0 && (
+          <div className={styles.estrelas}>
+            {estrelas.map((m, i) =>
+              m.titulo ? (
                 <Button
                   key={i}
                   variant={null}
                   size={null}
                   type="button"
                   data-no-story-tap="true"
-                  data-alcancada={m.alcancada || undefined}
-                  aria-label={(m.alcancada ? "Alcançada: " : "") + m.titulo}
+                  data-alcancada
+                  aria-label={`Alcançada: ${m.titulo}`}
                   aria-pressed={i === indice}
                   onClick={() => escolher(i)}
                 >
-                  <EstrelaDePapel acesa={m.alcancada} />
+                  <EstrelaDePapel acesa />
                 </Button>
-              ))}
-            </div>
-            <p className={styles.metaEscolhida} aria-live="polite">
-              <LinhaRevelada key={indice} parado={parado}>
-                {meta}
-              </LinhaRevelada>
-            </p>
-          </>
+              ) : (
+                <span key={i} aria-hidden data-alcancada={m.alcancada || undefined}>
+                  <EstrelaDePapel acesa={m.alcancada} />
+                </span>
+              ),
+            )}
+          </div>
+        )}
+        {meta && (
+          <p className={styles.metaEscolhida} aria-live="polite">
+            <LinhaRevelada key={indice} parado={parado}>
+              {meta}
+            </LinhaRevelada>
+          </p>
         )}
       </div>
     </section>
@@ -429,6 +415,7 @@ export function CenaCombinadosAgregado({
         itens={itens}
         parado={parado}
         onContinuar={onContinuar}
+        conclusao={conclusaoDaTela(tela)}
       />
     );
   }
@@ -447,6 +434,7 @@ export function CenaCombinadosAgregado({
               : "combinados cumpridos"}
           </span>
         </div>
+        <ConclusaoDaCena texto={conclusaoDaTela(tela)} atraso={1.4} parado={parado} />
         {tela.copies.map((copy) => (
           <p key={copy.chave} className={styles.fala}>
             {copy.texto}

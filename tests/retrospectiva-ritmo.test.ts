@@ -217,7 +217,9 @@ describe("Recado das metas", () => {
     expect(recadoDasMetas({ ...mentor, atingidas: 3, total: 4 })).not.toMatch(
       /Parabéns/,
     );
-    expect(recadoDasMetas({ ...mentor, atingidas: 1, total: 4 })).toBeNull();
+    expect(recadoDasMetas({ ...mentor, atingidas: 1, total: 4 })).not.toMatch(/Parabéns/);
+    // Sem meta alcançada, o card diz isso em vez de ficar mudo.
+    expect(recadoDasMetas({ ...mentor, atingidas: 0, total: 3 })).toMatch(/Nenhuma concluída/);
   });
   it("nenhum recado usa travessão", () => {
     for (const papel of ["jovem", "mentor"] as const)

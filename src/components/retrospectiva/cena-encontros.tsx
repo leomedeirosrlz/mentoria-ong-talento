@@ -19,7 +19,11 @@ import {
 } from "./calendario-dados";
 import { dividirTexto } from "@/lib/retrospectiva-paginas";
 import { duracaoTexto } from "@/lib/retrospectiva-momentos";
-import type { TelaAgregada } from "@/lib/retrospectiva-agregada-telas";
+import {
+  conclusaoDaTela,
+  type TelaAgregada,
+} from "@/lib/retrospectiva-agregada-telas";
+import { ConclusaoDaCena } from "./conclusao-da-cena";
 import styles from "./cena-encontros.module.css";
 
 /**
@@ -405,8 +409,10 @@ export function CenaNumerosTrilha({
             </h2>
           )}
         </div>
-        {mostrarLista && (
+        {mostrarLista ? (
           <Ingressos temas={temas} parado={parado} sessao={sessao} />
+        ) : (
+          <ConclusaoDaCena texto={conclusaoDaTela(tela)} atraso={2.5} parado={parado} />
         )}
       </div>
     </section>
@@ -484,6 +490,7 @@ export function CenaTempoJuntos({
             </LinhaRevelada>
           </p>
         )}
+        <ConclusaoDaCena texto={conclusaoDaTela(tela)} atraso={pouso + 1.1} parado={parado} />
       </div>
     </section>
   );

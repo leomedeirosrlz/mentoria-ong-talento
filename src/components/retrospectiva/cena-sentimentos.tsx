@@ -1,11 +1,17 @@
 "use client";
 
 import { useContext, useEffect, useRef } from "react";
-import type { TelaAgregada } from "@/lib/retrospectiva-agregada-telas";
+import {
+  conclusaoDaTela,
+  type TelaAgregada,
+} from "@/lib/retrospectiva-agregada-telas";
 import { NumeroVivo, passoDaContagem } from "./numero-vivo";
 import { LinhaRevelada } from "./texto-em-cena";
 import { TempoDaCena } from "./use-batida";
 import styles from "./cenas-agregadas.module.css";
+import { ConclusaoDaCena } from "./conclusao-da-cena";
+import { EstrelasDaNota } from "./estrela-de-papel";
+
 import marcasStyles from "./cena-sentimentos.module.css";
 
 const DURACAO_CONTAGEM = 2100;
@@ -107,6 +113,7 @@ export function CenaSentimentosTemas({
   const avancei = papel === "jovem" ? sentimentos?.avancei : null;
   const palavra = papel === "jovem" && sentimentos?.sentimentoTop;
   const nota = sentimentos?.media;
+  const conclusao = conclusaoDaTela(tela);
   return (
     <section aria-label={tela.tituloAcessivel} className={styles.cena}>
       <div className={styles.miolo}>
@@ -140,6 +147,11 @@ export function CenaSentimentosTemas({
                     : "encontros avaliados terminaram com você sentindo que avançou."}
               </LinhaRevelada>
             </p>
+            <ConclusaoDaCena
+              texto={conclusao}
+              atraso={2.6}
+              parado={parado}
+            />
           </>
         ) : pct != null ? (
           <>
@@ -151,6 +163,11 @@ export function CenaSentimentosTemas({
                 das vezes, você sentiu que avançou.
               </LinhaRevelada>
             </p>
+            <ConclusaoDaCena
+              texto={conclusao}
+              atraso={2.6}
+              parado={parado}
+            />
           </>
         ) : palavra ? (
           <h2 className={styles.abre}>
@@ -161,14 +178,23 @@ export function CenaSentimentosTemas({
         ) : nota != null ? (
           <>
             <h2 className={styles.valor}>
-              <NumeroVivo valor={nota} casas={1} parado={parado} />
+              <span className="sr-only">{nota.toFixed(1).replace(".", ",")} de 5</span>
+              <span aria-hidden>
+                <NumeroVivo valor={nota} casas={1} parado={parado} />
+              </span>
             </h2>
+            <EstrelasDaNota media={nota} parado={parado} />
             <p className={styles.lembrete}>
               <LinhaRevelada atraso={0.5} parado={parado}>
                 de 5, em média, nas avaliações que você{" "}
                 {papel === "mentor" ? "recebeu" : "fez"}.
               </LinhaRevelada>
             </p>
+            <ConclusaoDaCena
+              texto={conclusao}
+              atraso={2.4}
+              parado={parado}
+            />
           </>
         ) : sentimentos?.temasTop.length ? (
           <h2 className={styles.abre}>{sentimentos.temasTop[0]}</h2>

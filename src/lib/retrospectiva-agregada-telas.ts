@@ -22,6 +22,16 @@ import {
 import type { Trilha } from "./types";
 import { leituraDasCompetencias } from "./retrospectiva-competencias";
 import { diaCivil } from "./retrospectiva-roteiro";
+import {
+  conclusaoDaNota,
+  conclusaoDasHoras,
+  conclusaoDoAvanco,
+  conclusaoDoPrimeiroDia,
+  conclusaoDosCombinados,
+  conclusaoDosEncontros,
+  conclusaoDoTempoJuntos,
+  type EscopoDasHoras,
+} from "./retrospectiva-conclusoes";
 
 export type PapelAgregado = "jovem" | "mentor";
 
@@ -218,7 +228,7 @@ export function perguntaDaTela(t: TelaAgregada): [string, string] {
     case "capa_capitulo":
       if (t.primeiraData)
         return [
-          t.nomeLeitor ? `${t.nomeLeitor}, lembra do seu` : "Lembra do seu",
+          t.nomeLeitor ? `${primeiroNome(t.nomeLeitor)}, lembra do seu` : "Lembra do seu",
           "primeiro dia aqui?",
         ];
       if (t.trilha === "especialista")
@@ -269,7 +279,7 @@ export function perguntaDaTela(t: TelaAgregada): [string, string] {
             : ["Que tema você", "mais mencionou?"];
     case "registros":
       return t.registros.origem === "resumo-notas"
-        ? ["O que você", "anotou pelo caminho?"]
+        ? ["Das suas anotações,", "o que ficou de cada conversa?"]
         : ["Que palavras", "você deixou no papel?"];
     case "competencias":
       return ["E você,", "como se avaliou?"];
@@ -309,10 +319,13 @@ export function recadoDasMetas({
 }): string | null {
   if (total <= 0) return null;
   const proporcao = Math.min(1, Math.max(0, atingidas) / total);
-  if (papel === "mentor")
-    return proporcao >= 0.6
-      ? "Boa parte do plano saiu do papel com o seu apoio."
-      : null;
+  if (papel === "mentor") {
+    if (proporcao >= 0.6) return "Boa parte do plano saiu do papel com o seu apoio.";
+    if (proporcao > 0) return "Cada meta alcançada teve um pouco da sua escuta.";
+    return emAndamento
+      ? "Nenhuma concluída ainda. O plano segue em construção."
+      : "Nenhuma concluída por enquanto. O plano segue depois da mentoria.";
+  }
   if (proporcao >= 1) return "Todas! Parabéns, você foi até o fim do plano.";
   if (proporcao >= 0.6)
     return "Parabéns! A maior parte do seu plano já saiu do papel.";
@@ -340,9 +353,66 @@ export function tempoDaPergunta(t: TelaAgregada) {
 /** O contador gira 1,35 s por trecho e para 2,2 s em cada marco que
  *  atravessa (até três). O relógio da tela para na duração, então ela cobre
  *  a contagem inteira e a leitura do recado final, na medida da soma. */
-export function duracaoDasHoras(minutos: number): number {
+export function duracaoDasHoras(minutos: number, escopo?: EscopoDasHoras): number {
   const marcos = marcosDoTempo(medidaDeTempo(minutos)?.horas ?? 0).length;
-  return 600 + 1350 * (marcos + 1) + 2200 * marcos + 2600;
+  const fecho = Math.max(2600, 900 + leitura([conclusaoDasHoras(minutos, escopo)]));
+  return 600 + 1350 * (marcos + 1) + 2200 * marcos + fecho;
+}
+
+/** O que fecha a capa com primeiro dia, depois do tema: a distância entre o
+ *  início da turma e a primeira conversa. Sem ela, só a afirmação de estreia
+ *  do roteiro (ou o convite, quando não há tema) completa a lembrança; a fala
+ *  dos registros fala de outra tela e não entra aqui. */
+export function rodapeDoPrimeiroDia(
+  tela: Extract<TelaAgregada, { tipo: "capa_capitulo" }>,
+): string | null {
+  const distancia = conclusaoDoPrimeiroDia({
+    inicioTurma: tela.inicioTurma,
+    primeiraData: tela.primeiraData,
+    sessao: tela.trilha === "especialista",
+  });
+  if (distancia) return distancia;
+  const motivo = tela.conector?.bibliotecaId.match(/:roteiro-([a-z]+):/)?.[1];
+  if (motivo === "registro") return null;
+  const fala = tela.conector?.texto.trim() ?? "";
+  if (!fala) return null;
+  if (!fala.endsWith("?")) return fala;
+  return tela.primeiroTema?.trim() ? null : fala;
+}
+
+/** A frase curta que fecha o story depois do dado: a pergunta abre, o
+ *  número responde e ela comenta. Uma fonte só para a cena e para o tempo
+ *  da tela. O relógio das horas e a capa têm o fecho deles. */
+export function conclusaoDaTela(t: TelaAgregada): string | null {
+  switch (t.tipo) {
+    case "numeros_trilha": {
+      if (t.destaque === "assuntos") return null;
+      const sessao = t.trilha === "especialista";
+      // Com a lista de sessões na tela, a frase não cabe.
+      if (sessao && t.trilhaMomento?.encontros.some((e) => e.tema?.trim())) return null;
+      return conclusaoDosEncontros({
+        realizados: t.numeros?.realizados ?? 0,
+        sessao,
+        papel: t.papel,
+      });
+    }
+    case "tempo_juntos":
+      return conclusaoDoTempoJuntos(t.duracao);
+    case "sentimentos": {
+      if (t.totalAvaliacoes != null || !t.sentimentos) return null;
+      const s = t.sentimentos;
+      if (t.papel === "jovem") {
+        if (s.avancei && s.avancei.sim > 0) return conclusaoDoAvanco(s.avancei.sim, s.avancei.de);
+        if (s.pctAvanceiSim != null) return conclusaoDoAvanco(s.pctAvanceiSim, 100);
+        if (s.sentimentoTop) return null;
+      }
+      return s.media != null ? conclusaoDaNota(s.media, t.papel) : null;
+    }
+    case "combinados":
+      return conclusaoDosCombinados(t.combinados.feitos, t.combinados.total);
+    default:
+      return null;
+  }
 }
 
 /** A Liza pousa e diz "Oi, Bia!" antes do convite: a frase espera o cumprimento. */
@@ -365,6 +435,14 @@ export function duracaoDaTelaAgregada(tela: TelaAgregada): number {
 }
 
 function tempoDaResposta(tela: TelaAgregada): number {
+  // A conclusão chega por último: a tela espera a leitura dela.
+  const fechoDaTela = conclusaoDaTela(tela);
+  return (
+    tempoDoDado(tela) + (fechoDaTela ? 900 + leitura([fechoDaTela]) : 0)
+  );
+}
+
+function tempoDoDado(tela: TelaAgregada): number {
   const extra = "copies" in tela ? leitura(tela.copies.map((c) => c.texto)) : 0;
   switch (tela.tipo) {
     case "abertura":
@@ -372,12 +450,10 @@ function tempoDaResposta(tela: TelaAgregada): number {
     case "capa_capitulo":
       if (tela.primeiraData) {
         // Animação do primeiro dia (turma, rolagem, círculo, tema) e a leitura.
-        const fala = tela.conector?.texto.trim() ?? "";
-        const tema = tela.primeiroTema?.trim();
         return (
           (tela.inicioTurma ? 5300 : 1450) +
           1100 +
-          leitura([tema, fala.endsWith("?") && tema ? null : fala])
+          leitura([tela.primeiroTema?.trim(), rodapeDoPrimeiroDia(tela)])
         );
       }
       return Math.max(
@@ -392,7 +468,7 @@ function tempoDaResposta(tela: TelaAgregada): number {
     case "tempo_juntos":
       return duracaoTempoJuntosMs(tela.inicio, tela.fim);
     case "horas":
-      return duracaoDasHoras(tela.minutos);
+      return duracaoDasHoras(tela.minutos, tela.escopo);
     case "assuntos":
       // A lista pede leitura; abrir um assunto pausa a história.
       return Math.max(6400, 3000 + 900 * tela.lista.length);
@@ -461,15 +537,18 @@ function tempoDaResposta(tela: TelaAgregada): number {
  *  Preserva todas as chaves de origem sem perder fatos nem renderizar blocos vazios,
  *  reduzindo 20–38 `CenaSpec` multi-capítulo para ~8–14 telas narrativas fluidas. */
 /** Data e tema do primeiro dia vêm do mesmo encontro: o mais cedo do
- *  capítulo. A data da edição só vale quando o capítulo não sabe a dele, e
- *  aí a tela não arrisca um tema. Sem data, não há primeiro dia. */
+ *  capítulo. Quando a edição não diz qual foi o primeiro dia (período
+ *  parcial), o capítulo diz, desde que o seu primeiro encontro tenha data:
+ *  assim a capa não perde a data nem o início da turma. Na virada de
+ *  capítulo não há primeiro dia. Sem data nenhuma, também não. */
 export function primeiroDiaDoCapitulo(
   dataDaEdicao: string | null,
   encontros: readonly { numero: number; data: string | null; tema: string | null }[],
   inicioTurma: string | null,
+  virada = false,
 ): { primeiraData: string | null; primeiroTema: string | null; inicioTurma: string | null } {
-  if (!dataDaEdicao)
-    return { primeiraData: null, primeiroTema: null, inicioTurma: null };
+  const nada = { primeiraData: null, primeiroTema: null, inicioTurma: null };
+  if (virada) return nada;
   const datados = encontros
     .flatMap((e) => {
       const dia = diaCivil(e.data);
@@ -477,6 +556,12 @@ export function primeiroDiaDoCapitulo(
     })
     .sort((a, b) => a.dia.localeCompare(b.dia) || a.numero - b.numero);
   const primeiro = datados[0];
+  if (!dataDaEdicao) {
+    // Sem a data da edição, só confia no capítulo se o encontro de número
+    // mais baixo tem data: senão o "primeiro" datado pode ser o terceiro.
+    const menorNumero = Math.min(...encontros.map((e) => e.numero));
+    if (!primeiro || primeiro.numero !== menorNumero) return nada;
+  }
   const primeiraData = primeiro?.dia ?? dataDaEdicao;
   return {
     primeiraData,
@@ -693,9 +778,10 @@ export function agruparCenasEmTelas(
         conector: conectorAbertura,
         copies: copiesAbertura,
         ...primeiroDiaDoCapitulo(
-          ehVirada ? null : primeiraData,
+          primeiraData,
           trilhaCena?.momento.encontros ?? [],
           capaCena.momento.inicioTurma ?? null,
+          ehVirada,
         ),
         nomeLeitor,
       });
@@ -875,11 +961,17 @@ export function agruparCenasEmTelas(
     }
 
     // 7. Roda da Vida (reusa CenaRodaVida quando há par inicial/formal, ou deltas)
+    // Só a roda inicial (a segunda não foi feita) não mostra mudança nenhuma:
+    // a tela ficaria só com o título. Ela entra quando há o que comparar.
     const temRoda =
       rodaCena != null &&
-      (Boolean(rodaCena.momento.inicial) ||
-        Boolean(rodaCena.momento.formal) ||
-        rodaCena.momento.deltas.length > 0);
+      (momentoRodaParaAreas(rodaCena.momento).length >= 3 ||
+        rodaCena.momento.deltas.length > 0 ||
+        copiesRoda.length > 0);
+    if (!temRoda && rodaCena && telas.length > inicioTelasCapitulo) {
+      // A chave fica registrada sem criar tela.
+      telas[telas.length - 1].chavesOrigem.push(rodaCena.chave);
+    }
     if (temRoda && rodaCena) {
       telas.push({
         id: `tela:cap-${indiceCapitulo}:roda`,

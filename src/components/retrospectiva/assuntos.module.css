@@ -93,7 +93,7 @@
 .linha svg, .voltar svg { color: var(--retro-tinta); }
 .painel .voltar { min-height: 44px; align-self: flex-start; padding: 0 .2rem; gap: .5rem; color: #e0efca; font-size: .85rem; }
 .titulo { margin: clamp(7px,1.9dvh,20px) 0 0; color: var(--cor, var(--retro-tinta)); font-size: clamp(2.5rem,min(11vw,9dvh),5rem); }
-.rolagem { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; scrollbar-width: thin; scrollbar-color: #98ae80 transparent; }
+.rolagem { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #98ae80 transparent; }
 .encontros li { position: relative; padding: clamp(8px,1.6dvh,16px) 2px clamp(8px,1.6dvh,16px) 16px; }
 .encontros li::before {
   content: ""; position: absolute; left: 2px; top: 50%; width: 6px; height: 6px; border-radius: 2px;

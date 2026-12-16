@@ -132,6 +132,12 @@ export function conversasDaDupla(
   };
 }
 
+/** Títulos que o cronograma usa para o começo da turma: "Início",
+ *  "Início da turma", "Abertura do programa", "Aula inaugural", "Kick-off".
+ *  "Início das inscrições" é outro marco e fica de fora. */
+const TITULO_DE_ABERTURA =
+  /^(?!.*inscri)(?:(?:inicio|abertura)(?: d[aoe]s? .+)?|aula inaugural(?: .+)?|kick ?off(?: .+)?)$/;
+
 /** Marco explícito do cronograma da turma. Uma inscrição ou a criação da dupla são marcos diferentes. */
 export function aberturaDaTurma(
   eventos: readonly {
@@ -140,13 +146,15 @@ export function aberturaDaTurma(
     data: string | null;
   }[],
 ) {
-  return (
-    eventos.find(
+  const abertura = eventos
+    .filter(
       (e) =>
         e.tipo === "etapa_preparacao" &&
         e.titulo &&
-        normalizar(e.titulo.trim()) === "inicio" &&
-        e.data,
-    )?.data ?? null
-  );
+        e.data &&
+        TITULO_DE_ABERTURA.test(normalizar(e.titulo).trim().replace(/\s+/g, " ")),
+    )
+    .map((e) => e.data!)
+    .sort((a, b) => a.slice(0, 10).localeCompare(b.slice(0, 10)));
+  return abertura[0] ?? null;
 }

@@ -302,11 +302,11 @@
   max-width: min(100%, 22rem);
   margin-top: 2dvh;
 }
-.estrelas button {
+.estrelas > * {
   position: relative;
   width: clamp(44px, min(14vw, 9dvh), 4.6rem);
   aspect-ratio: 1;
-  cursor: pointer;
+  display: block;
   color: #ffe885;
   opacity: 0.5;
   rotate: -9deg;
@@ -315,10 +315,13 @@
     opacity 0.2s,
     rotate 0.35s;
 }
-.estrelas button[data-alcancada] {
+.estrelas button {
+  cursor: pointer;
+}
+.estrelas > [data-alcancada] {
   opacity: 1;
 }
-.estrelas button:nth-child(even) {
+.estrelas > :nth-child(even) {
   rotate: 9deg;
 }
 /* A seleção é um sublinhado: o brilho da estrela é só de meta alcançada. */
@@ -336,7 +339,7 @@
   border-radius: 2px;
   background: var(--retro-texto);
 }
-.estrelas button svg {
+.estrelas > * svg {
   width: 100%;
   height: 100%;
   overflow: visible;
@@ -470,4 +473,39 @@
   line-height: 1.1;
   letter-spacing: -0.015em;
   text-wrap: balance;
+}
+
+/* A frase que comenta o dado, no fim de cada story. */
+.conclusao {
+  max-width: 26ch;
+  margin-top: 2.2dvh;
+  color: var(--retro-tinta);
+  font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.45rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* Nota média: cinco estrelas de papel que pousam em voo. */
+.estrelasNota {
+  display: flex;
+  justify-content: center;
+  gap: min(2.4vw, 0.8rem);
+  margin-block: 1.6dvh 0.4dvh;
+}
+.estrelaNota {
+  position: relative;
+  display: block;
+  width: clamp(38px, min(12vw, 7.6dvh), 4rem);
+  aspect-ratio: 1;
+  color: #ffe885;
+}
+.estrelaNota svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.estrelaAcesa {
+  position: absolute;
+  inset: 0;
 }

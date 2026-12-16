@@ -610,6 +610,8 @@ async function capituloMentor(input: {
     // a edição agregada do mentor é sobre a prática dele: reflexões,
     // observações, dificuldades e pedidos de apoio do registro ficam fora
     comNotasInternas: false,
+    // o título do encontro no cronograma não é assunto da conversa
+    semTituloDoCronograma: true,
   });
   if (dadosBrutos.fase === "zerada" || dadosBrutos.resumo.realizados === 0) {
     return null;

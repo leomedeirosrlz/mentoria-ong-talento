@@ -1,5 +1,6 @@
 "use client";
 
+import { ConclusaoDaCena } from "./conclusao-da-cena";
 import {
   useEffect,
   useCallback,
@@ -89,8 +90,10 @@ function chamada(quantidade: number, feito: boolean) {
     : `${quantidade} combinados seguem em aberto.`;
 }
 
-export function CenaCombinados({ itens, parado, onContinuar, individual }: {
+export function CenaCombinados({ itens, parado, onContinuar, individual, conclusao }: {
   individual?: {feitos:number;total:number};
+  /** A frase que comenta quantos saíram do papel, sob a chamada. */
+  conclusao?: string | null;
   itens: CombinadoStory[];
   parado: boolean;
   onContinuar: () => void;
@@ -257,6 +260,7 @@ export function CenaCombinados({ itens, parado, onContinuar, individual }: {
             {individual ? feito ? individual.feitos === 1 ? "Você cumpriu um combinado." : `Você cumpriu ${individual.feitos} combinados.` : "O que você quer retomar?" : chamada(feito ? quantidadeFeita : ordenados.length - quantidadeFeita, feito)}
           </LinhaRevelada>
         </h2>
+        {feito && <ConclusaoDaCena texto={conclusao} atraso={1.3} parado={parado} />}
         <div
           ref={pilhaRef}
           role="group"

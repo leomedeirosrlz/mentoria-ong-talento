@@ -132,6 +132,7 @@
 
 .folhinha {
   --altura-folha: clamp(9.4rem, min(44vw, 30dvh), 18rem);
+  position: relative;
   display: grid;
   justify-items: center;
   gap: .3rem;
@@ -140,6 +141,15 @@
   width: 100%;
   height: calc(var(--altura-folha) * .79);
   overflow: hidden;
+}
+.marcaDia {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--altura-folha) * .79);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
 }
 .folhaData {
   height: calc(var(--altura-folha) * .79);

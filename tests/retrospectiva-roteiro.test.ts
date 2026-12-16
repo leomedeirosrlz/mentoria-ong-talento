@@ -3,6 +3,7 @@ import { obterCenasAgregadasDemo } from "@/components/retrospectiva/fixtures-dem
 import {
   agruparCenasEmTelas,
   duracaoDaTelaAgregada,
+  rodapeDoPrimeiroDia,
 } from "@/lib/retrospectiva-agregada-telas";
 import {
   apurarCapitulo,
@@ -149,7 +150,7 @@ describe("Roteiro da demo e da edição gerada", () => {
       const ganchos = falas.filter((c) => c.juncao === "abertura");
       expect(ganchos.map((c) => c.indiceCapitulo)).toEqual([0, 1, 2]);
       expect(ganchos[0].texto).toMatch(
-        papel === "mentor" ? /escreveu/ : /planos/,
+        papel === "mentor" ? /anotou o que ouviu/ : /planos/,
       );
       expect(ganchos[1].texto).toMatch(/currículo/i);
       expect(ganchos[2].texto).toMatch(/portfólio/i);
@@ -167,12 +168,17 @@ describe("Roteiro da demo e da edição gerada", () => {
     const notas = telas.find((t) => t.tipo === "registros");
     if (!capa?.conector || !notas) throw new Error("Faltam abertura ou notas");
     expect(duracaoDaTelaAgregada(notas)).toBeGreaterThan(11500);
+    // Sem o primeiro dia, a capa é a fala do roteiro: o tempo segue a fala.
+    const semDia = { ...capa, primeiraData: null };
     expect(
       duracaoDaTelaAgregada({
-        ...capa,
+        ...semDia,
         conector: { ...capa.conector, texto: "Uma frase." },
       }),
-    ).toBeLessThan(duracaoDaTelaAgregada(capa));
+    ).toBeLessThan(duracaoDaTelaAgregada(semDia));
+    // Com o primeiro dia, a fala dos registros fica para a tela deles.
+    if (capa.primeiraData)
+      expect(rodapeDoPrimeiroDia(capa)).not.toBe(capa.conector.texto);
     const roda = agruparCenasEmTelas(
       obterCenasAgregadasDemo("agregado-jovem"),
     ).find((t) => t.tipo === "roda");

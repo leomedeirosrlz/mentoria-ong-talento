@@ -226,6 +226,7 @@ export function Ingressos({
       data-estatico={parado || undefined}
       data-sessao={sessao || undefined}
       data-inicio={passo === 0 || undefined}
+      data-gesto-horizontal={varias || undefined}
       onPointerDown={(e) => {
         arrastou.current = false;
         if (varias && e.isPrimary)

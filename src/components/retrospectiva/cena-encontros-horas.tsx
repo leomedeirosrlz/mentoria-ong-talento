@@ -17,6 +17,11 @@ import {
   type DadosStories,
 } from "@/lib/retrospectiva-stories";
 import { useBatida } from "./use-batida";
+import {
+  FRASES_DOS_MARCOS,
+  conclusaoDasHoras,
+  type EscopoDasHoras,
+} from "@/lib/retrospectiva-conclusoes";
 import styles from "./narrativa.module.css";
 
 const ASSENTAR = [2850] as const;
@@ -25,11 +30,12 @@ const ASSENTAR = [2850] as const;
 // As horas vêm da lib, que também mede a duração da tela pelos marcos.
 const MARCOS = HORAS_DOS_MARCOS.map((horas, i) => ({
   horas,
+  texto: FRASES_DOS_MARCOS[horas] ?? "",
   ...[
-    { texto: "Já dá uma tarde inteira.", cor: "#e6edcf", corClara: "#4b5f22" },
-    { texto: "Metade de um dia!", cor: "#b9dc79", corClara: "#38501a" },
-    { texto: "Um dia inteiro de conversa.", cor: "#ffe598", corClara: "#6a4e00" },
-    { texto: "Já são dois dias de conversa.", cor: "#d4eb88", corClara: "#38501a" },
+    { cor: "#e6edcf", corClara: "#4b5f22" },
+    { cor: "#b9dc79", corClara: "#38501a" },
+    { cor: "#ffe598", corClara: "#6a4e00" },
+    { cor: "#d4eb88", corClara: "#38501a" },
   ][i],
 }));
 const TEXTO_FINAL_CLARO = "#38501a";
@@ -71,6 +77,7 @@ function ColunaDeHoras({
   cabecalho,
   parado,
   sufixo,
+  fecho,
 }: {
   estado: Contagem;
   unidade: string;
@@ -78,6 +85,8 @@ function ColunaDeHoras({
   parado: boolean;
   /** Enquanto conta, a legenda é "<medida> <sufixo>". */
   sufixo: string;
+  /** O que o relógio diz quando a contagem termina. */
+  fecho: string;
 }) {
   const { tempo, total, horas, marcos, contagem, setContagem, final, marco, corTexto } = estado;
   if (!tempo) return null;
@@ -99,7 +108,7 @@ function ColunaDeHoras({
       />
       <p aria-live="polite" className={styles.marco} style={{ color: corTexto }}>
         <LegendaMovel
-          texto={final ? "Tudo isso de conversa." : (marco?.texto ?? "Vamos somar…")}
+          texto={final ? fecho : (marco?.texto ?? "Vamos somar…")}
           parado={parado}
         />
       </p>
@@ -118,12 +127,15 @@ export function CenaTempoDeConversa({
   minutos,
   sufixo,
   rotulo,
+  escopo,
   parado,
 }: {
   minutos: number;
   /** De que conversas é a soma ("de conversa no programa"). */
   sufixo: string;
   rotulo: string;
+  /** Dá a palavra do fecho: "meio dia de mentoria", "de conversa". */
+  escopo?: EscopoDasHoras;
   parado: boolean;
 }) {
   const estado = useContagemDeHoras(minutos, parado, true);
@@ -139,6 +151,7 @@ export function CenaTempoDeConversa({
         cabecalho={null}
         parado={parado}
         sufixo={sufixo}
+        fecho={conclusaoDasHoras(minutos, escopo)}
       />
     </section>
   );
@@ -188,6 +201,7 @@ export function CenaEncontrosHoras({
             unidade={tempo.legenda}
             parado={parado}
             sufixo="em dupla"
+            fecho={conclusaoDasHoras(dados.minutosEmDupla ?? 0, "mentoria")}
             cabecalho={
               <p className={styles.legenda}>
                 {numeroEncontros(false)} {encontro}. E quanto tempo deu?

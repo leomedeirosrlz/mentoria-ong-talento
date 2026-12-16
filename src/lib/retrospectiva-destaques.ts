@@ -85,7 +85,8 @@ export function destaquesDoCapitulo(fonte: FonteDestaques): DestaquesDoCapitulo 
   return { inicioTurma: sessao ? null : inicioDaTurma(dados), momentos };
 }
 
-/** O início da turma só conta a história quando vem antes do primeiro encontro. */
+/** O início da turma conta a história quando vem antes do primeiro encontro
+ *  ou no mesmo dia ("vocês começaram junto com a turma"). Depois dele, não. */
 function inicioDaTurma(dados: DadosRetrospectiva): string | null {
   const turma = diaCivil(dados.inicioTurma ?? null);
   const primeiro = dados.encontros
@@ -94,7 +95,7 @@ function inicioDaTurma(dados: DadosRetrospectiva): string | null {
       return dia ? [dia] : [];
     })
     .sort()[0];
-  return turma && primeiro && turma < primeiro ? turma : null;
+  return turma && primeiro && turma <= primeiro ? turma : null;
 }
 
 /** Aplica os destaques a cada capítulo da edição. Idempotente: destaques

@@ -86,6 +86,45 @@ describe("capa do primeiro dia", () => {
     expect(texto()).not.toContain("O primeiro assunto foi");
   });
 
+  it("fecha com a distância até a primeira conversa, no lugar da fala dos registros", () => {
+    montada = montar(
+      <CenaCapaCapitulo
+        tela={capa({
+          papel: "mentor",
+          inicioTurma: "2026-02-11",
+          conector: {
+            texto: "Você anotou o que ouviu. Resumi os momentos que mais marcaram.",
+            bibliotecaId: "x:roteiro-registro:1",
+          } as Capa["conector"],
+        })}
+        parado
+      />,
+    );
+    expect(texto()).toContain("Que rápido! Vocês começaram um dia depois do início da turma.");
+    expect(texto()).not.toContain("anotou o que ouviu");
+  });
+
+  it("no mesmo dia da turma, ainda mostra a turma e a conversa", () => {
+    montada = montar(
+      <CenaCapaCapitulo tela={capa({ inicioTurma: "2026-02-12" })} parado />,
+    );
+    expect(texto()).toContain("A primeira conversa de vocês foi em");
+    expect(texto()).toContain("mesmo dia da turma");
+  });
+
+  it("o círculo do dia fica fora da janela que recorta a rolagem", () => {
+    montada = montar(
+      <CenaCapaCapitulo tela={capa({ inicioTurma: "2026-02-02" })} parado />,
+    );
+    const circulo = montada.alvo.querySelector("svg");
+    expect(circulo).toBeTruthy();
+    // A janela tem overflow hidden: o círculo não pode morar dentro dela.
+    const janela = Array.from(montada.alvo.querySelectorAll("div")).find((d) =>
+      d.className.includes("janelaDia"),
+    );
+    expect(janela?.querySelector("svg")).toBeFalsy();
+  });
+
   it("a capa de virada não tem animação de turma", () => {
     montada = montar(
       <CenaCapaCapitulo

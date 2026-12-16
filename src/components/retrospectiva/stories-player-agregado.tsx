@@ -79,6 +79,21 @@ function alvoProprio(alvo: EventTarget | null) {
   return alvo instanceof Element && Boolean(alvo.closest(ALVO_PROPRIO));
 }
 
+/** Lista com rolagem própria que ainda anda no sentido do gesto. Só nesse
+ *  caso o gesto é da lista; na borda (ou sem transbordar) ele volta ao story. */
+function listaRolavel(alvo: EventTarget | null): Element | null {
+  if (!(alvo instanceof Element)) return null;
+  const lista = alvo.closest("[data-scroll-local]");
+  return lista && lista.scrollHeight > lista.clientHeight + 1 ? lista : null;
+}
+
+function rolaNoSentido(lista: Element | null, sentido: number) {
+  if (!lista || !sentido) return false;
+  return sentido > 0
+    ? lista.scrollTop + lista.clientHeight < lista.scrollHeight - 1
+    : lista.scrollTop > 0;
+}
+
 function PaginaAgregada({
   children,
   tela,
@@ -160,6 +175,8 @@ interface Gesto {
   eixo: "x" | "y" | null;
   toque: boolean;
   abriuNaPergunta: boolean;
+  /** Lista rolável sob o dedo quando o gesto começou (tema aberto, por exemplo). */
+  lista: Element | null;
 }
 
 export function StoriesPlayerAgregado({
@@ -394,8 +411,18 @@ export function StoriesPlayerAgregado({
     () =>
       Array.from(
         palco.current?.querySelectorAll(
-          'dialog[open], [aria-modal="true"]:not([inert]), [data-ajuste-aberto="true"], [data-tema-aberto="true"]',
+          'dialog[open], [aria-modal="true"]:not([inert]), [data-ajuste-aberto="true"]',
         ) ?? [],
+      ).some((el) => !el.closest("[hidden], [inert]")),
+    [],
+  );
+
+  // O tema aberto não é diálogo: o story segue andando por toque, seta e
+  // deslize. Só o Escape é dele, pra fechar o tema em vez da retrospectiva.
+  const temTemaAberto = useCallback(
+    () =>
+      Array.from(
+        palco.current?.querySelectorAll('[data-tema-aberto="true"]') ?? [],
       ).some((el) => !el.closest("[hidden], [inert]")),
     [],
   );
@@ -429,6 +456,7 @@ export function StoriesPlayerAgregado({
         return;
       }
       if (e.key === "Escape") {
+        if (temTemaAberto()) return;
         e.preventDefault();
         if (leitura) trocarLeitura(false);
         else if (onFechar) onFechar();
@@ -445,6 +473,9 @@ export function StoriesPlayerAgregado({
         );
       const ativacao = e.key === "Enter" || e.key === " ";
       if (controleComSetas || (ativacao && alvoProprio(e.target))) return;
+      const sentidoDaSeta =
+        e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (rolaNoSentido(listaRolavel(e.target), sentidoDaSeta)) return;
       const avanca = [
         "ArrowDown",
         "ArrowRight",
@@ -469,6 +500,7 @@ export function StoriesPlayerAgregado({
     router,
     sairPara,
     temDialogo,
+    temTemaAberto,
     transicao,
     trocarLeitura,
   ]);
@@ -488,9 +520,7 @@ export function StoriesPlayerAgregado({
     ) {
       return;
     }
-    const lista =
-      e.target instanceof Element && e.target.closest("[data-scroll-local]");
-    if (lista && lista.scrollHeight > lista.clientHeight + 1) return;
+    if (rolaNoSentido(listaRolavel(e.target), Math.sign(e.deltaY))) return;
     const r = rolagem.current;
     const agora = performance.now();
     if (agora - r.ultima > 200 || Math.sign(r.total) !== Math.sign(e.deltaY)) {
@@ -519,10 +549,7 @@ export function StoriesPlayerAgregado({
     ) {
       return;
     }
-    if (e.target instanceof Element) {
-      const lista = e.target.closest("[data-scroll-local]");
-      if (lista && lista.scrollHeight > lista.clientHeight + 1) return;
-    }
+    const lista = listaRolavel(e.target);
     const livre = !alvoProprio(e.target);
     if (livre) {
       dispararRipplePalco(e.clientX, e.clientY, 0.72);
@@ -537,6 +564,7 @@ export function StoriesPlayerAgregado({
       eixo: null,
       toque: livre && !emRegistro && !expandindoTransicao,
       abriuNaPergunta: !parado && relogio.tempo.get() < horaDaResposta,
+      lista,
     };
   };
 
@@ -574,7 +602,7 @@ export function StoriesPlayerAgregado({
         e.currentTarget.setPointerCapture(g.id);
       }
     }
-    if (g.eixo === "y" && !parado) {
+    if (g.eixo === "y" && !parado && !rolaNoSentido(g.lista, -Math.sign(dy))) {
       const limite =
         (indice === 0 && dy > 0) || (indice === telas.length - 1 && dy < 0);
       arraste.set(
@@ -590,6 +618,7 @@ export function StoriesPlayerAgregado({
     if (!g || g.id !== e.pointerId) return;
     gesto.current = null;
     const dy = e.clientY - g.y;
+    const dx = e.clientX - g.x;
     if (
       g.eixo === "y" ||
       Math.abs(e.clientX - g.x) > 12 ||
@@ -598,14 +627,32 @@ export function StoriesPlayerAgregado({
     ) {
       suprimirClique.current = true;
     }
+    const rapido = (d: number) =>
+      Math.abs(d) > 46 ||
+      (Math.abs(d) > 22 &&
+        Math.abs(d) / Math.max(1, performance.now() - g.inicio) > 0.35);
+    // Deslizar pra cima (ou pra esquerda, como nos stories) avança. Em cima
+    // de uma lista que ainda rola naquele sentido, o deslize é da lista.
     if (
       !cancelar &&
       g.eixo === "y" &&
-      (Math.abs(dy) > 46 ||
-        (Math.abs(dy) > 22 &&
-          Math.abs(dy) / Math.max(1, performance.now() - g.inicio) > 0.35))
+      rapido(dy) &&
+      !rolaNoSentido(g.lista, -Math.sign(dy))
     ) {
       ir(dy < 0 ? 1 : -1);
+    }
+    if (
+      !cancelar &&
+      g.eixo === "x" &&
+      rapido(dx) &&
+      !(
+        e.target instanceof Element &&
+        e.target.closest(
+          '[role="slider"], [data-no-story-tap="true"], [data-gesto-horizontal]',
+        )
+      )
+    ) {
+      ir(dx < 0 ? 1 : -1);
     }
     // O toque pertence à cena em que começou. Segurar pausa, arrastar
     // navega e um toque que atravessa a revelação não pula a resposta.

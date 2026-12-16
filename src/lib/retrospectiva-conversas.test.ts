@@ -54,6 +54,21 @@ describe("o que voltou nas conversas", () => {
         { tipo: "etapa_preparacao", titulo: "Início", data: "2026-02-02" },
       ]),
     ).toBe("2026-02-02");
+    // Outros nomes do mesmo marco no cronograma; vale o mais cedo.
+    for (const titulo of ["Início da turma", "Abertura do programa", "Aula inaugural", "Kick-off"])
+      expect(
+        aberturaDaTurma([{ tipo: "etapa_preparacao", titulo, data: "2026-02-03" }]),
+      ).toBe("2026-02-03");
+    expect(
+      aberturaDaTurma([
+        { tipo: "etapa_preparacao", titulo: "Início da turma", data: "2026-02-09" },
+        { tipo: "etapa_preparacao", titulo: "Abertura", data: "2026-02-02" },
+      ]),
+    ).toBe("2026-02-02");
+    for (const titulo of ["Início das inscrições", "Inicialização"])
+      expect(
+        aberturaDaTurma([{ tipo: "etapa_preparacao", titulo, data: "2026-02-03" }]),
+      ).toBeNull();
   });
   it("segura cada marco por mais de dois segundos e nunca zera as placas", () => {
     const passos = sequenciaComMarcos(38, [4, 12, 24], 1350);

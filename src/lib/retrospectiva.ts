@@ -227,7 +227,10 @@ export function dadosRetrospectiva(input: {
   passos: PassoGuia[];
   /** espelha a assinatura alargada de dadosResumoJornada (0190): o jovem
    *  alimenta com o cronograma da própria RPC, sem row completa */
-  eventos: (Pick<CicloEvento, "tipo" | "data"> & { titulo?: string | null })[];
+  eventos: (Pick<CicloEvento, "tipo" | "data"> & {
+    titulo?: string | null;
+    numero?: number | null;
+  })[];
   /** closure stamp — encerramentos.created_at or encerrada_em */
   fim: string | null;
   hoje?: Date;
@@ -247,9 +250,15 @@ export function dadosRetrospectiva(input: {
   starSeries?: { numero: number; estrelas: number }[];
   /** mentor/staff view → include internal record fields; mentee → false */
   comNotasInternas: boolean;
+  /** Edição do mentor: o tema que só repete o título do encontro no
+   *  cronograma (o padrão do formulário) não é assunto da conversa. */
+  semTituloDoCronograma?: boolean;
 }): DadosRetrospectiva {
   const { dupla } = input;
   const hoje = input.hoje ?? new Date();
+  const titulosDoCronograma = input.semTituloDoCronograma
+    ? titulosDeEncontro(input.eventos)
+    : null;
 
   const encontros: RetroEncontro[] = dupla.encontros
     .filter((e) => e.status === "realizado")
@@ -286,7 +295,10 @@ export function dadosRetrospectiva(input: {
         id: e.id ?? null,
         numero: e.numero,
         data: e.realizado_em ?? e.data_hora,
-        tema: r?.tema ?? null,
+        tema:
+          titulosDoCronograma && ehTituloDoCronograma(r?.tema, titulosDoCronograma)
+            ? null
+            : (r?.tema ?? null),
         avaliacao: r?.avaliacao ?? null,
         trechos,
       };
@@ -374,6 +386,37 @@ export function dadosRetrospectiva(input: {
     pdm: input.pdm ?? null,
     starSeries,
   };
+}
+
+function chaveDeTitulo(texto: string) {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Títulos dos encontros no cronograma da turma, como chave de comparação. */
+export function titulosDeEncontro(
+  eventos: readonly { tipo: string; titulo?: string | null }[],
+): Set<string> {
+  return new Set(
+    eventos.flatMap((e) =>
+      e.tipo === "encontro" && e.titulo?.trim() ? [chaveDeTitulo(e.titulo)] : [],
+    ),
+  );
+}
+
+/** O tema só repete o título de um encontro do cronograma, ou é um
+ *  "Encontro 3" genérico: não diz sobre o que a dupla conversou. */
+export function ehTituloDoCronograma(
+  tema: string | null | undefined,
+  titulos: ReadonlySet<string>,
+): boolean {
+  if (!tema?.trim()) return false;
+  const chave = chaveDeTitulo(tema);
+  return titulos.has(chave) || /^encontro \d+$/.test(chave);
 }
 
 /** One derived checklist line appended to the resumo snapshot — keeps

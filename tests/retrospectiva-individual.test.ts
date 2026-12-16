@@ -112,7 +112,22 @@ describe("revisão: primeiro dia e ordem dos assuntos", () => {
       primeiroTema: "Planos e expectativas",
       inicioTurma: "2026-03-01",
     });
+    // Período parcial: a edição não sabe o primeiro dia, mas o capítulo sabe.
     expect(primeiroDiaDoCapitulo(null, encontros, "2026-03-01")).toEqual({
+      primeiraData: "2026-03-10",
+      primeiroTema: "Planos e expectativas",
+      inicioTurma: "2026-03-01",
+    });
+    // ...desde que o encontro de número mais baixo tenha data.
+    expect(
+      primeiroDiaDoCapitulo(
+        null,
+        [{ numero: 1, data: null, tema: "X" }, { numero: 3, data: "2026-04-01", tema: "Y" }],
+        "2026-03-01",
+      ),
+    ).toEqual({ primeiraData: null, primeiroTema: null, inicioTurma: null });
+    // Virada de capítulo não tem primeiro dia.
+    expect(primeiroDiaDoCapitulo("2026-03-05", encontros, "2026-03-01", true)).toEqual({
       primeiraData: null,
       primeiroTema: null,
       inicioTurma: null,

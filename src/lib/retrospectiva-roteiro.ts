@@ -213,8 +213,8 @@ function abertura(
     return [
       "registro",
       fatos.cenas.some((m) => m.tipo === "registros" && m.origem === "resumo-notas")
-        ? "Entre uma conversa e outra, você escreveu sobre o que ouviu. Resumi alguns desses momentos pra você."
-        : "Entre uma conversa e outra, você escreveu sobre o que ouviu. Guardei alguns trechos pra você.",
+        ? "Você anotou o que ouviu. Resumi os momentos que mais marcaram."
+        : "Você anotou o que ouviu. Guardei alguns trechos.",
     ];
   return [
     "estreia",
