@@ -1,38 +1,40 @@
 # Pendências de release: retrospectiva (PR #239)
 
-**Branch:** `feat/retrospectiva-motor-destaques` · **Anotado em:** 16/dez/2026 · **Dono:** lead (Thiago)
+**Branch:** `feat/retrospectiva-integracao-2026-12-16` (integra `feat/retrospectiva-motor-destaques` e a preview 3099) · **Anotado em:** 16/dez/2026 · **Dono:** lead (Thiago)
 
 O merge na `main` publica em produção. Os itens abaixo precisam estar resolvidos antes desse merge.
 Agentes não criam nem aplicam migration (ver `docs/convencoes/agents-migrations.md`): o SQL aqui é sugestão para o lead.
 
 ## 1. Migrations que a branch leva
 
-Nenhuma das três está na `main` hoje (conferido com `git cat-file` contra `origin/main` em 16/dez).
+Ledger conferido em 16/dez às 19h (só leitura, `list_migrations` nos dois projetos). Nenhum agente aplicou nada.
 
-| Migration | O que faz | Staging | Produção |
+| Migration | O que faz | Staging (`realiza-staging`) | Produção (`realiza.vc`) |
 |---|---|---|---|
-| `0254_retro_abertura_turma.sql` | data oficial da turma na retrospectiva privada (spec 033), refaz `jovem_jornada()` | não confirmado | não confirmado |
-| `0255_retrospectiva_geracoes.sql` | `retrospectiva_geracoes` + `retrospectiva_geracao_eventos`, views da fila e do leitor, RPC `retrospectiva_geracao_transicao` | **aplicada** em 16/dez | pendente: aplicar na janela do release, antes do merge |
-| `0256_salvar_link_encontro_mentorado.sql` | o jovem troca só o link da chamada nas duas trilhas | não confirmado | não confirmado |
+| `0253_campanha_anistia_existe.sql` | prova de regularização já enviada (campanha + dupla) | aplicada | **pendente** |
+| `0254_retro_abertura_turma.sql` | data oficial da turma na retrospectiva privada (spec 033), refaz `jovem_jornada()` | aplicada | **pendente** |
+| `0255_retrospectiva_geracoes.sql` | `retrospectiva_geracoes` + eventos, views da fila e do leitor, RPC `retrospectiva_geracao_transicao` | aplicada | **pendente** |
+| `0256_salvar_link_encontro_mentorado.sql` | o jovem troca só o link da chamada nas duas trilhas | aplicada | **pendente** |
+| `0257_retrospectiva_regeneracao_explicita.sql` | "Regenerar" da fila força versão nova dentro de `retrospectiva_geracao_registrar` | **pendente** | **pendente** |
+| `0258_retro_abertura_por_conteudo.sql` | refaz `jovem_jornada()`: retrospectiva abre com 1 encontro realizado, não no 16º | **pendente** | **pendente** |
 
-Antes do release, conferir no staging e na produção:
+A produção para na `0252`. O staging para na `0256`.
+
+O que quebra sem cada uma:
+
+- **0255:** a fila `/retrospectivas`, a publicação e as leituras do jovem e do mentor.
+- **0256:** o e2e de "Editar link da chamada".
+- **0257:** "Regenerar" e "Regenerar todas" na fila caem no no-op de mesma `fontes_hash` e não refazem a edição.
+- **0258:** o app já abre a retrospectiva com 1 encontro realizado (`retrospectivaDesbloqueada`), mas a RPC
+  da 0254 só devolve `inicio_turma` depois do 16º. Sem a 0258, a página privada da jovem abre sem a data
+  de início da turma em quem ainda não chegou ao 16º encontro.
+
+Ordem no release: aplicar as que faltam em sequência numérica, primeiro no staging (0257 e 0258) e,
+na janela do release, na produção (0253 a 0258), imediatamente antes do deploy do app.
 
 ```sql
 select version, name from supabase_migrations.schema_migrations
-where version in ('0254', '0255', '0256') order by version;
-```
-
-O código da branch depende da 0255 (fila de revisão, publicação e leitura) e da 0256 (e2e de "Editar link da chamada").
-Sem elas, a fila `/retrospectivas` e as leituras do jovem e do mentor quebram em produção.
-
-**Bloqueador B1 (auditoria de 16/dez):** a auditoria do Thiago aponta 0254 a 0258 ausentes em produção.
-Esta branch só tem arquivos até a `0256`; 0257 e 0258, se existem, vieram de outra branch ou do ledger remoto
-e precisam ser conferidas no ledger de produção antes da janela. Ordem: aplicar todas, em sequência numérica,
-na janela do release e imediatamente antes do deploy do app. Nenhum agente aplicou nada no banco.
-
-```sql
-select version, name from supabase_migrations.schema_migrations
-where version between '0254' and '0258' order by version;
+where version between '0253' and '0258' order by version;
 ```
 
 ## 2. Migration nova sugerida: tipo `retrospectiva` em `emails_enviados`
@@ -42,7 +44,7 @@ mas não grava em `emails_enviados`, porque o check `emails_enviados_tipo_check`
 `retrospectiva`. Sem a migration, o envio funciona e só fica sem histórico. O dedup hoje vem do estado
 (só avisa na primeira `publicada` do leitor naquela edição).
 
-Sugestão (próximo número livre, hoje `0257`; conferir o conjunto vivo com `pg_get_constraintdef` antes):
+Sugestão (próximo número livre, hoje `0259`, porque 0257 e 0258 já existem nesta branch; conferir o conjunto vivo com `pg_get_constraintdef` antes):
 
 ```sql
 begin;
@@ -87,10 +89,10 @@ Na leitura publicada (lote e fila) o início da turma usa `aberturaDaTurma`
 (`src/lib/retrospectiva-conversas.ts`), que aceita "Início", "Início da turma", "Abertura do programa",
 "Aula inaugural" e "Kick-off" e ignora "Início das inscrições". Na página privada do jovem os títulos do
 cronograma não chegam ao cliente (RLS de `ciclo_eventos`, 0065), então a data vem da RPC `jovem_jornada()`
-da 0254, que só reconhece `início`/`inicio`. Turmas com "Aula inaugural" ou "Kick-off" ficam sem a data ali.
+da 0254, refeita pela 0258 com o mesmo subselect, que só reconhece `início`/`inicio`. Turmas com "Aula inaugural" ou "Kick-off" ficam sem a data ali.
 
 Sugestão para uma migration nova que refaça `jovem_jornada()` trocando só o subselect de `inicio_turma`
-(conferir antes a definição viva com `pg_get_functiondef('public.jovem_jornada()'::regprocedure)`):
+(partir do corpo da 0258, a última que define a função, e conferir a definição viva com `pg_get_functiondef('public.jovem_jornada()'::regprocedure)`):
 
 ```sql
 'inicio_turma', case when v_desbloqueada then (
@@ -123,9 +125,10 @@ Depois de aplicada, o teste de regressão é o mesmo conjunto de títulos de `ab
 
 ## Checklist do release
 
-- [ ] 0254, 0255 e 0256 aplicadas no staging (conferir o ledger)
+- [x] 0253 a 0256 aplicadas no staging (ledger conferido em 16/dez)
+- [ ] 0257 e 0258 aplicadas no staging
 - [ ] Migration do tipo `retrospectiva` escrita e aplicada pelo lead (staging, depois produção)
-- [ ] 0254 a 0258 conferidas no ledger de produção e aplicadas em ordem na janela do release (B1)
+- [ ] 0253 a 0258 aplicadas em ordem na produção na janela do release (B1; produção parada na 0252 em 16/dez)
 - [ ] `RETROSPECTIVA_LOTE_PERSISTIR=1` em produção quando a janela do lote abrir (B2)
 - [ ] Migration sugerida da `jovem_jornada()` decidida pelo lead (seção 5)
 - [ ] Conta da Vercel desbloqueada
