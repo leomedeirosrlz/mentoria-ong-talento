@@ -43,6 +43,8 @@ src/components/retrospectiva/*           # cenas reaproveitadas, cartaz de horas
 
 Nenhuma. Os momentos novos viajam em `montagem_cenas.sequencia` (jsonb). A leitura viva recalcula a partir da carga.
 
+O motor não cria migration. A branch depende da 0255 (fila e publicação) e leva o aviso por e-mail, que pede uma migration nova do lead. Pendências e SQL sugerido em `docs/pendencias-release-retrospectiva.md`.
+
 ## Autorização
 
 Sem operação nova. A coordenação continua revisando pela fila existente.
