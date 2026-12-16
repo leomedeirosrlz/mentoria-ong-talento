@@ -111,6 +111,9 @@ export type RetroMomento =
       /** Soma de duracao_min; só existe quando toda sessão tem duração. */
       minutos: number;
       encontros: number;
+      /** Conversas por trás dos minutos: sessão combinada junta dois
+       *  encontros numa conversa. Ausente em rascunhos antigos. */
+      conversas?: number;
       sessao: boolean;
     }
   | {

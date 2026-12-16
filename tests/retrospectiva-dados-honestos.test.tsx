@@ -121,6 +121,30 @@ describe("Roda da Vida", () => {
   });
 });
 
+describe("Roda da Vida com fala do roteiro", () => {
+  it("a fala sobre a roda sozinha não segura uma tela vazia", () => {
+    const cenas = obterCenasAgregadasDemo("agregado-jovem").map((c): CenaSpec =>
+      c.tipo === "momento" && c.momento.tipo === "roda"
+        ? { ...c, momento: { ...c.momento, formal: null, deltas: [] } }
+        : c,
+    );
+    const roda = cenas.find((c) => c.tipo === "momento" && c.momento.tipo === "roda")!;
+    const comFala: CenaSpec[] = [
+      ...cenas,
+      {
+        tipo: "copy",
+        chave: "copy:roda-sozinha",
+        cenaId: "roda",
+        texto: "Sua roda mostrou onde você estava.",
+        fatoOrigem: "roda:inicial",
+        indiceCapitulo: roda.indiceCapitulo ?? 0,
+      },
+    ];
+    const telas = agruparCenasEmTelas(comFala);
+    expect(telas.some((t) => t.tipo === "roda")).toBe(false);
+  });
+});
+
 describe("assuntos do mentor", () => {
   it("o título do encontro no cronograma não conta como assunto", () => {
     const titulos = titulosDeEncontro([

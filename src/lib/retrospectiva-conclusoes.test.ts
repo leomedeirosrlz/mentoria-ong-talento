@@ -7,10 +7,31 @@ import {
   conclusaoDosCombinados,
   conclusaoDosEncontros,
   conclusaoDoTempoJuntos,
+  detalheDasConversas,
   diasAteOPrimeiroEncontro,
   FRASES_DOS_MARCOS,
 } from "./retrospectiva-conclusoes";
 import { HORAS_DOS_MARCOS } from "./retrospectiva-stories";
+
+describe("conversas por trás das horas", () => {
+  it("só fala quando a sessão combinada faz o número diferir dos encontros", () => {
+    expect(detalheDasConversas({ conversas: 10, encontros: 14 })).toBe(
+      "Foram 10 conversas: algumas valeram por dois encontros.",
+    );
+    expect(detalheDasConversas({ conversas: 1, encontros: 2 })).toBe(
+      "Foi uma conversa só, que valeu por 2 encontros.",
+    );
+    expect(detalheDasConversas({ conversas: 14, encontros: 14 })).toBeNull();
+    expect(detalheDasConversas({ conversas: null, encontros: 14 })).toBeNull();
+    expect(detalheDasConversas({ conversas: 3, encontros: 5, sessao: true })).toMatch(/^Foram 3 sessões/);
+  });
+
+  it("primeira conversa antes da turma abrir", () => {
+    expect(
+      conclusaoDoPrimeiroDia({ inicioTurma: "2026-02-10", primeiraData: "2026-02-03" }),
+    ).toMatch(/antes mesmo da turma/);
+  });
+});
 
 describe("conclusões dos stories", () => {
   it("o segundo card mede a distância entre o início da turma e a primeira conversa", () => {

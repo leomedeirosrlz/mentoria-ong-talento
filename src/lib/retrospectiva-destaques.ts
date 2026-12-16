@@ -23,6 +23,8 @@ export type FonteDestaques = {
   dados: DadosRetrospectiva;
   /** Soma de duracao_min das sessões; null quando alguma não tem duração. */
   minutosEmDupla?: number | null;
+  /** Conversas realizadas, com a sessão combinada contada uma vez. */
+  conversasEmDupla?: number | null;
 };
 
 export type DestaquesDoCapitulo = {
@@ -43,8 +45,16 @@ export function destaquesDoCapitulo(fonte: FonteDestaques): DestaquesDoCapitulo 
     Number.isFinite(minutos) &&
     minutos >= LIMIARES_DESTAQUES.minutosHoras &&
     realizados > 0
-  )
-    momentos.push({ tipo: "horas", minutos: Math.round(minutos), encontros: realizados, sessao });
+  ) {
+    const conversas = fonte.conversasEmDupla;
+    momentos.push({
+      tipo: "horas",
+      minutos: Math.round(minutos),
+      encontros: realizados,
+      ...(conversas && conversas > 0 ? { conversas } : {}),
+      sessao,
+    });
+  }
 
   // Assuntos e apelido falam da dupla de mentoria; a trilha especialista
   // é uma conversa de área, com outra pessoa a cada sessão.
@@ -85,8 +95,14 @@ export function destaquesDoCapitulo(fonte: FonteDestaques): DestaquesDoCapitulo 
   return { inicioTurma: sessao ? null : inicioDaTurma(dados), momentos };
 }
 
-/** O início da turma conta a história quando vem antes do primeiro encontro
- *  ou no mesmo dia ("vocês começaram junto com a turma"). Depois dele, não. */
+/** Até quantos dias antes da abertura da turma uma primeira conversa ainda
+ *  é "vocês começaram antes da turma". Mais longe que isso, a dupla veio de
+ *  outra edição e a data da turma não conta a história dela. */
+const ANTES_DA_TURMA_DIAS = 30;
+
+/** O início da turma conta a história quando vem antes do primeiro encontro,
+ *  no mesmo dia ("vocês começaram junto com a turma") ou pouco depois dele
+ *  ("vocês começaram antes mesmo da turma"). */
 function inicioDaTurma(dados: DadosRetrospectiva): string | null {
   const turma = diaCivil(dados.inicioTurma ?? null);
   const primeiro = dados.encontros
@@ -95,7 +111,10 @@ function inicioDaTurma(dados: DadosRetrospectiva): string | null {
       return dia ? [dia] : [];
     })
     .sort()[0];
-  return turma && primeiro && turma <= primeiro ? turma : null;
+  if (!turma || !primeiro) return null;
+  if (turma <= primeiro) return turma;
+  const antes = (Date.parse(`${turma}T12:00:00Z`) - Date.parse(`${primeiro}T12:00:00Z`)) / 86_400_000;
+  return antes <= ANTES_DA_TURMA_DIAS ? turma : null;
 }
 
 /** Aplica os destaques a cada capítulo da edição. Idempotente: destaques

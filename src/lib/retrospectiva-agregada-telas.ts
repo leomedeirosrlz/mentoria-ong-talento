@@ -27,6 +27,7 @@ import {
   conclusaoDasHoras,
   conclusaoDoAvanco,
   conclusaoDoPrimeiroDia,
+  detalheDasConversas,
   conclusaoDosCombinados,
   conclusaoDosEncontros,
   conclusaoDoTempoJuntos,
@@ -104,6 +105,9 @@ export type TelaAgregada =
       tipo: "horas";
       minutos: number;
       encontros: number;
+      /** Conversas por trás da soma, quando sessões combinadas fazem o
+       *  número diferir dos encontros. */
+      conversas?: number;
       /** De que conversas é a soma: a tela diz, nunca supõe. */
       escopo: EscopoHoras;
     })
@@ -353,9 +357,13 @@ export function tempoDaPergunta(t: TelaAgregada) {
 /** O contador gira 1,35 s por trecho e para 2,2 s em cada marco que
  *  atravessa (até três). O relógio da tela para na duração, então ela cobre
  *  a contagem inteira e a leitura do recado final, na medida da soma. */
-export function duracaoDasHoras(minutos: number, escopo?: EscopoDasHoras): number {
+export function duracaoDasHoras(
+  minutos: number,
+  escopo?: EscopoDasHoras,
+  detalhe?: string | null,
+): number {
   const marcos = marcosDoTempo(medidaDeTempo(minutos)?.horas ?? 0).length;
-  const fecho = Math.max(2600, 900 + leitura([conclusaoDasHoras(minutos, escopo)]));
+  const fecho = Math.max(2600, 900 + leitura([conclusaoDasHoras(minutos, escopo), detalhe]));
   return 600 + 1350 * (marcos + 1) + 2200 * marcos + fecho;
 }
 
@@ -468,7 +476,15 @@ function tempoDoDado(tela: TelaAgregada): number {
     case "tempo_juntos":
       return duracaoTempoJuntosMs(tela.inicio, tela.fim);
     case "horas":
-      return duracaoDasHoras(tela.minutos, tela.escopo);
+      return duracaoDasHoras(
+        tela.minutos,
+        tela.escopo,
+        detalheDasConversas({
+          conversas: tela.conversas,
+          encontros: tela.encontros,
+          sessao: tela.escopo === "especialista",
+        }),
+      );
     case "assuntos":
       // A lista pede leitura; abrir um assunto pausa a história.
       return Math.max(6400, 3000 + 900 * tela.lista.length);
@@ -827,6 +843,7 @@ export function agruparCenasEmTelas(
         chavesOrigem: [horasCena.chave],
         minutos: horasCena.momento.minutos,
         encontros: horasCena.momento.encontros,
+        ...(horasCena.momento.conversas ? { conversas: horasCena.momento.conversas } : {}),
         escopo: trilha === "especialista" ? "especialista" : "mentoria",
       });
     }
@@ -967,15 +984,19 @@ export function agruparCenasEmTelas(
 
     // 7. Roda da Vida (reusa CenaRodaVida quando há par inicial/formal, ou deltas)
     // Só a roda inicial (a segunda não foi feita) não mostra mudança nenhuma:
-    // a tela ficaria só com o título. Ela entra quando há o que comparar.
+    // a tela ficaria só com o título. Ela entra quando há o que comparar; a
+    // fala do roteiro sobre a roda sozinha não segura a tela (rascunhos
+    // antigos trazem essa fala mesmo sem a segunda roda).
     const temRoda =
       rodaCena != null &&
       (momentoRodaParaAreas(rodaCena.momento).length >= 3 ||
-        rodaCena.momento.deltas.length > 0 ||
-        copiesRoda.length > 0);
+        rodaCena.momento.deltas.length > 0);
     if (!temRoda && rodaCena && telas.length > inicioTelasCapitulo) {
-      // A chave fica registrada sem criar tela.
-      telas[telas.length - 1].chavesOrigem.push(rodaCena.chave);
+      // As chaves ficam registradas sem criar tela.
+      telas[telas.length - 1].chavesOrigem.push(
+        rodaCena.chave,
+        ...copiesRoda.map((c) => c.chave),
+      );
     }
     if (temRoda && rodaCena) {
       telas.push({

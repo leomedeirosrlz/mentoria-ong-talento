@@ -78,9 +78,14 @@ export function curarRegistros(encontros: readonly EncontroRegistros[]): Encontr
   const escolhidas =
     notas.length <= MAX_ANOTACOES_REGISTROS
       ? notas
-      : Array.from(
-          { length: MAX_ANOTACOES_REGISTROS },
-          (_, i) => notas[Math.round((i * (notas.length - 1)) / (MAX_ANOTACOES_REGISTROS - 1))],
+      : Array.from({ length: MAX_ANOTACOES_REGISTROS }, (_, i) =>
+          // Espalha pela jornada a partir do começo e fecha na última nota. O
+          // passo arredondado de antes pulava sempre a segunda nota.
+          notas[
+            i === MAX_ANOTACOES_REGISTROS - 1
+              ? notas.length - 1
+              : Math.floor((i * notas.length) / MAX_ANOTACOES_REGISTROS)
+          ],
         );
   const saida: EncontroRegistros[] = [];
   for (const { numero, trecho } of escolhidas) {

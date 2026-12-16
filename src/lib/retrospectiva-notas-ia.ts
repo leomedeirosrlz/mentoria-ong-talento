@@ -140,6 +140,7 @@ export function montarPromptNotas(
       content: [
         `Você ajuda a montar a retrospectiva de uma pessoa voluntária que foi mentora de um jovem. Abaixo estão as anotações internas que ela escreveu depois de cada ${unidade}.`,
         `Escolha de ${MIN_RESUMOS} a ${MAX_RESUMOS} ${sessao ? "sessões" : "encontros"} mais marcantes e escreva, para cada um, um título curto (até ${TITULO_MAX} caracteres) e um resumo de uma ou duas frases (até ${RESUMO_MAX} caracteres).`,
+        `Espalhe a escolha pela jornada: quando houver notas no começo, no meio e no fim, pegue ${sessao ? "sessões" : "encontros"} de cada parte, sem deixar de fora os primeiros só porque são de apresentação.`,
         "Escreva em português do Brasil, falando com a pessoa mentora na segunda pessoa (você), sobre o trabalho da dupla: o que vocês conversaram, o que você percebeu e o que combinaram.",
         "Chame o jovem só de 'a pessoa mentorada'. Não use nomes, marcadores entre colchetes, contatos, datas, números de documento nem detalhes de saúde, família, dinheiro, religião, sexualidade, situação legal ou violência. Se uma nota só fala disso, pule esse encontro.",
         "Não invente nada que não esteja nas notas. Sem travessão, sem aspas, sem emoji.",

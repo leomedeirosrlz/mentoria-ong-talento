@@ -387,6 +387,7 @@ export type RetroJornadaFonte = {
   visao?: string | null;
   turma?: string | null;
   minutosEmDupla?: number | null;
+  conversasEmDupla?: number | null;
 };
 
 export type RetroFonteEdicao = {
