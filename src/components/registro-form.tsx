@@ -1425,8 +1425,11 @@ export function RegistroForm({
           // pr-16 no mobile: o FAB da Liza flutua nesta mesma faixa (acima
           // da bottom-nav, 530) — a faixa direita reserva o lugar dele e o
           // Avançar/Salvar nunca nasce coberto. No md+ o footer ancora no
-          // painel e o FAB vai pro canto do viewport: sem reserva.
-          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] -mx-5 -mb-5 flex items-center gap-2 rounded-b-xl border-t bg-card pl-5 pr-16 py-3 md:pr-5 md:bottom-0">
+          // painel e o FAB vai pro canto do viewport: sem reserva. Abaixo
+          // de sm o form é plano (sem a casca p-5): o sangramento -mx-5 só
+          // existe onde a casca existe, senão passava 4px da calha px-4 da
+          // página e abria scroll horizontal em 390px
+          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex items-center gap-2 border-t bg-background py-3 pr-16 sm:-mx-5 sm:-mb-5 sm:rounded-b-xl sm:bg-card sm:pl-5 md:bottom-0 md:pr-5">
             {botoes}
           </div>
         );
