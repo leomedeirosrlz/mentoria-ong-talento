@@ -45,8 +45,12 @@ async function contexto() {
   return { supabase, eu } as const;
 }
 
+// Publicar ou despublicar muda também o que o jovem e o mentor leem:
+// as páginas de leitura saem do cache do servidor junto com a fila.
 function revalidarFila() {
   revalidatePath("/retrospectivas");
+  revalidatePath("/minha-retrospectiva");
+  revalidatePath("/jovem/materiais");
 }
 
 const UUID_RE =

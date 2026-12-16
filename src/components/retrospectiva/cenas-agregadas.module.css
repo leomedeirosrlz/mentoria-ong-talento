@@ -40,10 +40,10 @@
 
 .fala {
   max-width: min(40ch, 100%);
-  font-size: clamp(0.98rem, min(3.7vw, 2.45dvh), 1.32rem);
+  font-size: clamp(1.06rem, min(4vw, 2.6dvh), 1.36rem);
+  font-weight: 500;
   line-height: 1.44;
   text-wrap: pretty;
-  opacity: 0.92;
 }
 
 .abre,
@@ -62,6 +62,7 @@
 .lembrete {
   max-width: 24ch;
   font-size: clamp(1.1rem, min(5.65vw, 4dvh), 2rem);
+  font-weight: 500;
   letter-spacing: 0;
   text-wrap: balance;
   line-height: 1.24;
@@ -164,11 +165,11 @@
 }
 .dica {
   display: block;
-  font-size: clamp(0.86rem, 3.7vw, 1.05rem);
-  line-height: 1.22;
+  font-size: clamp(1rem, 3.9vw, 1.12rem);
+  font-weight: 500;
+  line-height: 1.3;
   color: var(--retro-texto);
   text-wrap: balance;
-  opacity: 0.86;
 }
 .pilha {
   display: grid;
@@ -226,7 +227,7 @@
   line-height: 1.15;
 }
 .recorte[data-longo] {
-  font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.36rem);
+  font-size: clamp(1.06rem, min(4.7vw, 3.1dvh), 1.36rem);
 }
 @media (prefers-reduced-motion: no-preference) {
   :global([data-tela-tipo]:not([data-sem-movimento])) .recorte {
@@ -372,7 +373,8 @@
   gap: 14px;
   padding-bottom: 10px;
   border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-  font-size: clamp(0.98rem, 3.3vw, 1.15rem);
+  font-size: clamp(1.06rem, 3.6vw, 1.2rem);
+  font-weight: 500;
 }
 
 .deltaNota {
@@ -455,7 +457,7 @@
   aspect-ratio: 1;
 }
 .fechoAssinatura {
-  font-size: clamp(0.9rem, min(3.8vw, 2.4dvh), 1.05rem);
+  font-size: clamp(1rem, min(4vw, 2.5dvh), 1.12rem);
   font-weight: 500;
   color: var(--retro-tinta);
 }
@@ -463,8 +465,8 @@
   max-width: 30ch;
   font-size: clamp(1.02rem, min(4.6vw, 3dvh), 1.45rem);
   line-height: 1.35;
+  font-weight: 500;
   text-wrap: pretty;
-  opacity: 0.88;
 }
 .fechoPergunta {
   max-width: 19ch;

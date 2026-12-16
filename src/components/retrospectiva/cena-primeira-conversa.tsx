@@ -74,10 +74,12 @@ function Folhinha({
         </motion.div>
       </div>
       {/* O círculo fica fora da janela que recorta a rolagem: com dois dígitos
-          ele passa da largura do número e seria cortado lá dentro. */}
+          ele passa da largura do número e seria cortado lá dentro. O número
+          daqui é só molde (transparente) e não pode ter o halo de papel do
+          palco: a sombra dele cobriria o dia de verdade e o deixaria branco. */}
       {chegou && fim && (
         <div className={styles.marcaDia} aria-hidden>
-          <span className={`${styles.dia} text-transparent`}>
+          <span className={`${styles.dia} text-transparent [text-shadow:none]`}>
             {fim.getUTCDate()}
             <CirculoCaneta visivel parado={parado} cor="var(--retro-tinta)"
               duracao={parado ? 0 : 0.85} espessura={2}
@@ -86,6 +88,13 @@ function Folhinha({
         </div>
       )}
       <span className={styles.mes} aria-hidden>de {meses[0] === meses.at(-1) ? meses[0] : <motion.span>{mesVisivel}</motion.span>}</span>
+      {/* Sem movimento a folhinha não rola do começo da turma até o dia: a
+          data da turma vira uma linha parada, para a história não perdê-la. */}
+      {parado && inicio && fim && inicio < fim && (
+        <p className="mt-3 text-[clamp(1.05rem,3.8vw,1.25rem)] font-medium">
+          A turma começou em {rotulo(inicio)}.
+        </p>
+      )}
     </div>
   );
 }
@@ -134,7 +143,7 @@ export function CenaPrimeiroDia({
       aria-label={sessao ? "A primeira sessão" : "A primeira conversa"}
     >
       <div className="flex w-full max-w-xl flex-col items-center text-center">
-        <p className="mb-[clamp(1.3rem,4dvh,3rem)] text-[clamp(1rem,3.8vw,1.6rem)]">
+        <p className="mb-[clamp(1.3rem,4dvh,3rem)] text-[clamp(1.06rem,3.9vw,1.6rem)] font-medium">
           <LegendaMovel texto={titulo} parado={parado}>
             {chegou ? (
               <>
@@ -170,7 +179,7 @@ export function CenaPrimeiroDia({
         {rodape && (
           <p
             aria-hidden={!tema}
-            className="mt-3 max-w-xs sm:max-w-md text-[clamp(1rem,3.8vw,1.35rem)] leading-snug text-balance"
+            className="mt-3 max-w-xs sm:max-w-md text-[clamp(1.06rem,3.9vw,1.38rem)] font-medium leading-snug text-balance"
           >
             <LinhaRevelada atraso={0.45} visivel={tema} parado={parado}>
               {rodape}

@@ -217,8 +217,18 @@ describe("modo de revisão imersivo na fila", () => {
       dialogo?.querySelector('[role="progressbar"][aria-label="Progresso da retrospectiva"]');
     expect(barraCenaInicial()?.getAttribute("aria-valuenow")).toBe("1");
 
-    // ArrowRight simples avança a CENA do player e NÃO troca item nem dispara ação
+    // Durante a formação da abertura, o primeiro ArrowRight entrega o convite
+    // em vez de pular a abertura inteira: a cena continua a 1.
     await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    await assentar();
+    expect(barraCenaInicial()?.getAttribute("aria-valuenow")).toBe("1");
+
+    // Com o convite na tela, ArrowRight simples avança a CENA do player e NÃO
+    // troca item nem dispara ação (passada a trava anti-duplo-toque).
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 400));
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });
     await assentar();

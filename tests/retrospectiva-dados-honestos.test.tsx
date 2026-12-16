@@ -80,6 +80,22 @@ describe("metas do plano", () => {
     expect(m.alvo.textContent).toContain("Em andamento: Conseguir o estágio");
   });
 
+  it("plano com 10 metas, o teto do PDM, ainda mostra uma estrela por meta", () => {
+    const m = montar(
+      <CenaPlanoMetas
+        tela={plano(
+          3,
+          10,
+          ["A", "B", "C"],
+          ["D", "E", "F", "G", "H", "I", "J"],
+        )}
+        parado
+      />,
+    );
+    desmontar = m.desmontar;
+    expect(m.alvo.querySelectorAll("button")).toHaveLength(10);
+  });
+
   it("sem alcance, mas com título em andamento, mostra o título e não o genérico", () => {
     const m = montar(<CenaPlanoMetas tela={plano(0, 2, [], ["Aprender inglês"])} parado />);
     desmontar = m.desmontar;

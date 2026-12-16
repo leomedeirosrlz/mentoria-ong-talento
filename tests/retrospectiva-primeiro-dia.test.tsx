@@ -53,6 +53,13 @@ describe("capa do primeiro dia", () => {
       "2026-02-12",
     );
     expect(texto()).toContain("A primeira conversa de vocês foi em");
+    // Sem movimento a folhinha não rola: a data da turma vira uma linha.
+    expect(texto()).toContain("A turma começou em 2 de fevereiro.");
+  });
+
+  it("sem movimento e sem turma, não inventa a linha da turma", () => {
+    montada = montar(<CenaCapaCapitulo tela={capa({})} parado />);
+    expect(texto()).not.toContain("A turma começou em");
   });
 
   it("sem a turma, vai direto ao dia do primeiro encontro", () => {

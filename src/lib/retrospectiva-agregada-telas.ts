@@ -279,7 +279,7 @@ export function perguntaDaTela(t: TelaAgregada): [string, string] {
             : ["Que tema você", "mais mencionou?"];
     case "registros":
       return t.registros.origem === "resumo-notas"
-        ? ["Das suas anotações,", "o que ficou de cada conversa?"]
+        ? ["Das suas anotações,", "o que mais marcou?"]
         : ["Que palavras", "você deixou no papel?"];
     case "competencias":
       return ["E você,", "como se avaliou?"];
@@ -579,8 +579,10 @@ export function agruparCenasEmTelas(
     (cena): cena is Extract<CenaSpec, { tipo: "card" }> => cena.tipo === "card",
   );
   const papel: PapelAgregado = cardCena?.payload.papel ?? "jovem";
+  // A história chama pelo primeiro nome em todo lugar (abertura, capa,
+  // carta e fecho). O nome completo fica só no cartaz, por escolha da pessoa.
   const nomeLeitor: string | null =
-    papel === "mentor" ? null : (cardCena?.payload.nome ?? null);
+    papel === "mentor" ? null : primeiroNome(cardCena?.payload.nome);
 
   // Agrupa cenas por índice de capítulo mantendo ordem de aparição
   const capitulosOrdenados: number[] = [];
@@ -934,7 +936,10 @@ export function agruparCenasEmTelas(
         indiceCapitulo,
         trilha,
         papel,
-        tituloAcessivel: "Registros dos encontros",
+        tituloAcessivel:
+          registrosCena.momento.origem === "resumo-notas"
+            ? "Momentos que mais marcaram"
+            : "Registros dos encontros",
         chavesOrigem: [registrosCena.chave],
         registros: registrosCena.momento,
       });

@@ -82,7 +82,7 @@ export function CenaEscolhaLembranca({
               className="absolute -inset-x-[6%] -inset-y-[20%] h-[145%] w-[112%] -rotate-2"
             />
           </motion.span>
-          <span className="text-xs">
+          <span className="text-sm font-medium">
             {guardado ? "Lembrança escolhida. Pode continuar." : "Toque pra guardar essa lembrança."}
           </span>
         </Button>

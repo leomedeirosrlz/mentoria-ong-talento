@@ -84,7 +84,7 @@ Sem operação nova. A coordenação continua revisando pela fila existente.
 
 - **Entrada:** por encontro realizado com nota escrita, tema, reflexões, observações e o detalhe do próximo passo "outro". Cada nota é aparada em 600 caracteres; nomes da dupla, e-mails, telefones, links e números longos viram marcadores. No máximo os 24 encontros mais recentes.
 - **Saída:** JSON com de dois a cinco `{numero, titulo, resumo}`. O validador descarta item com número fora do prompt, repetido, título acima de 40 ou resumo acima de 170 caracteres, nome, contato, número longo, travessão, aspas, emoji, primeira pessoa do leitor ou assunto sensível. Com menos de dois válidos, nada.
-- **Onde fica:** um momento `registros` com `origem: "resumo-notas"` no rascunho, no lugar dos trechos. A tela pergunta "Das suas anotações, o que ficou de cada conversa?" e mostra título, encontro e resumo, sem aspas. A fala da Liza muda para "Você anotou o que ouviu. Resumi os momentos que mais marcaram." Na capa com primeiro dia, o rodapé não repete essa fala: mostra a distância entre o início da turma e a primeira conversa.
+- **Onde fica:** um momento `registros` com `origem: "resumo-notas"` no rascunho, no lugar dos trechos. A tela pergunta "Das suas anotações, o que mais marcou?" e mostra título, encontro e resumo, sem aspas. A fala da Liza muda para "Você anotou o que ouviu. Resumi os momentos que mais marcaram." Na capa com primeiro dia, o rodapé não repete essa fala: mostra a distância entre o início da turma e a primeira conversa.
 - **Leitura viva:** `resumosDaMontagemPublicada` lê só a versão publicada e devolve o resumo por dupla; `cargaComRegistrosResumidos` o coloca antes da montagem da sequência.
 
 ## Validação da copy do apelido

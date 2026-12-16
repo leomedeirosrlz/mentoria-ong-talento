@@ -69,8 +69,9 @@ export function historiasPessoais(originais: TelaAgregada[]): TelaAgregada[] {
         });
       continue;
     }
-    // Sem o denominador das respostas de avanço não se pode tirar a média
-    // dos percentuais. Para várias etapas, contamos as avaliações em si.
+    // Várias etapas avaliadas: soma as contagens cruas de avanço e tira a
+    // média das notas pesada pelo número de avaliações. Sem esses dados em
+    // todas as etapas, conta só as avaliações.
     if (
       tela.tipo === "sentimentos" &&
       tela.sentimentos &&
@@ -80,12 +81,7 @@ export function historiasPessoais(originais: TelaAgregada[]): TelaAgregada[] {
         resultado.push({
           ...tela,
           chavesOrigem: avaliacoes.flatMap((t) => t.chavesOrigem),
-          totalAvaliacoes: avaliacoes.reduce(
-            (n, t) =>
-              n + (t.tipo === "sentimentos" ? (t.sentimentos?.n ?? 0) : 0),
-            0,
-          ),
-          sentimentos: null,
+          ...sentimentosJuntos(avaliacoes),
           copies: [],
         });
       continue;
@@ -270,4 +266,54 @@ function escolherPersona(
   return personas.reduce((melhor, t) =>
     encontrosDo(t.indiceCapitulo) > encontrosDo(melhor.indiceCapitulo) ? t : melhor,
   );
+}
+
+type TelaSentimentos = Extract<TelaAgregada, { tipo: "sentimentos" }>;
+
+/** Junta as avaliações de várias etapas sem inventar número: a contagem de
+ *  avanço soma (6 de 7 + 3 de 4 = 9 de 11) e a nota vira média ponderada
+ *  pelas avaliações de cada etapa. Sem o dado em todas, só a contagem. */
+export function sentimentosJuntos(
+  telas: TelaAgregada[],
+): Pick<TelaSentimentos, "sentimentos" | "totalAvaliacoes"> {
+  const momentos = telas.flatMap((t) =>
+    t.tipo === "sentimentos" && t.sentimentos ? [t.sentimentos] : [],
+  );
+  const n = momentos.reduce((soma, m) => soma + m.n, 0);
+  const primeiro = momentos[0];
+  if (!primeiro) return { sentimentos: null, totalAvaliacoes: 0 };
+  const comAvanco =
+    primeiro.papel === "jovem" && momentos.every((m) => m.avancei);
+  const avancei = comAvanco
+    ? momentos.reduce(
+        (a, m) => ({ sim: a.sim + m.avancei!.sim, de: a.de + m.avancei!.de }),
+        { sim: 0, de: 0 },
+      )
+    : null;
+  const comNota = momentos.every((m) => m.media != null && m.n > 0);
+  const media =
+    comNota && n > 0
+      ? Math.round(
+          (momentos.reduce((soma, m) => soma + m.media! * m.n, 0) / n) * 10,
+        ) / 10
+      : null;
+  if (!(avancei && avancei.de > 0) && media == null)
+    return { sentimentos: null, totalAvaliacoes: n };
+  return {
+    totalAvaliacoes: undefined,
+    sentimentos: {
+      tipo: "sentimentos",
+      papel: primeiro.papel,
+      n,
+      media,
+      trajetoria: null,
+      temasTop: [],
+      sentimentoTop: null,
+      pctAvanceiSim:
+        avancei && avancei.de > 0
+          ? Math.round((avancei.sim / avancei.de) * 100)
+          : null,
+      avancei: avancei && avancei.de > 0 ? avancei : null,
+    },
+  };
 }

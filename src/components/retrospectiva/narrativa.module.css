@@ -45,7 +45,8 @@
 }
 .legenda {
   margin-bottom: clamp(14px, 3.6dvh, 36px);
-  font-size: clamp(1rem, 3.5vw, 1.45rem);
+  font-size: clamp(1.06rem, 3.7vw, 1.45rem);
+  font-weight: 500;
 }
 .marco {
   min-height: 2.5em;
@@ -110,7 +111,7 @@
   max-width: 29em;
   margin-top: clamp(1rem, 3dvh, 2rem);
   font:
-    400 clamp(0.95rem, 2.8vw, 1.18rem)/1.5 var(--font-sans), sans-serif;
+    500 clamp(1.05rem, 3.6vw, 1.24rem)/1.5 var(--font-sans), sans-serif;
   text-wrap: balance;
 }
 @media (prefers-reduced-motion: reduce) {
