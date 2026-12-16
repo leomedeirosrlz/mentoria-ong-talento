@@ -35,6 +35,7 @@ export function CenaAssuntosAgregada({
         chave: e.chave,
         rotulo: rotuloDoEncontro(e.data, e.numero),
         tema: e.tema?.trim() || null,
+        data: e.data,
       })),
     [tela.encontros],
   );

@@ -11,6 +11,8 @@ import {
   CenaPersonaAgregada,
 } from "@/components/retrospectiva/cena-assuntos-agregada";
 import { ModoLinearAgregado } from "@/components/retrospectiva/modo-linear-agregado";
+import { periodoDosEncontros } from "@/components/retrospectiva/explorar-assuntos";
+import { historiasPessoais } from "@/lib/retrospectiva-individual";
 import { obterCenasAgregadasDemo } from "@/components/retrospectiva/fixtures-demo";
 import { clicar, montar } from "./dom";
 
@@ -87,6 +89,36 @@ describe("CenaAssuntosAgregada", () => {
     expect(alvo.querySelector("ol[aria-label^='Encontros sobre']")).toBeNull();
     expect(document.activeElement).toBe(alvo.querySelector('[data-assunto="carreira"]'));
     desmontar();
+  });
+
+  it("o mentor vê a manchete, o mapa por dupla com o período e cada assunto na sua cor", () => {
+    const tela = historiasPessoais(telas("agregado-mentor")).find(
+      (t): t is TelaAssuntos => t.tipo === "assuntos",
+    )!;
+    const { alvo, desmontar } = montar(<CenaAssuntosAgregada tela={tela} parado />);
+    expect(alvo.textContent).toContain("Os assuntos das suas mentorias");
+    expect(alvo.textContent).toContain("Carreira esteve em 11 dos 14 encontros.");
+    const mapa = alvo.querySelector("[data-mapa]")!;
+    expect(mapa.getAttribute("role")).toBe("img");
+    expect(mapa.getAttribute("aria-label")).toContain("14 encontros");
+    // Duas duplas, dois blocos, cada um com o seu período.
+    expect(mapa.textContent).toBe("mar a jul de 2026set a nov de 2026");
+    // O encontro de 3 de março tocou dois assuntos: são 15 pastilhas para 14 encontros.
+    expect(mapa.querySelectorAll("i")).toHaveLength(15);
+    expect(alvo.querySelectorAll('[data-assunto] [aria-hidden]').length).toBeGreaterThan(0);
+
+    act(() => clicar(alvo.querySelector<HTMLButtonElement>('[data-assunto="estudos"]')!));
+    expect(alvo.textContent).toContain("2 encontros de 14");
+    const acesas = alvo.querySelectorAll("[data-mapa] i[data-acesa]");
+    expect(acesas).toHaveLength(2);
+    desmontar();
+  });
+
+  it("o período junta mês e ano sem repetir o que é igual", () => {
+    expect(periodoDosEncontros(["2026-07-14", "2026-03-03"])).toBe("mar a jul de 2026");
+    expect(periodoDosEncontros(["2026-11-06", "2027-02-01"])).toBe("nov de 2026 a fev de 2027");
+    expect(periodoDosEncontros(["2026-03-03", "2026-03-17"])).toBe("mar de 2026");
+    expect(periodoDosEncontros([])).toBeNull();
   });
 });
 
