@@ -397,18 +397,25 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
     await expect(
       linhaEsp.getByRole("button", { name: "Remarcar" })
     ).toHaveCount(0);
-    // Desmarcar é a única ação da linha esp — gesto único fica solto à
-    // vista (530: "uma só, ela fica à vista sem ⋯"). Remarcar não aparece
-    // em forma nenhuma: nem à vista nem em menu
+    // desde a 0256 o jovem também troca o link da chamada na trilha esp:
+    // com Desmarcar são duas ações, então as duas moram no ⋯ (530: mais de
+    // uma, sem primária, vai pro menu). Remarcar não aparece em forma
+    // nenhuma: nem à vista nem em menu
     await expect(
-      linhaEsp.getByRole("button", { name: "Desmarcar" })
+      linhaEsp.getByRole("button", { name: "Remarcar" })
+    ).toHaveCount(0);
+    await abrirMenuEncontro(page, linhaEsp);
+    await expect(
+      page.getByRole("menuitem", { name: "Desmarcar" })
     ).toBeVisible();
     await expect(
-      linhaEsp.getByRole("button", { name: /^Ações do/ })
-    ).toHaveCount(0);
+      page.getByRole("menuitem", { name: "Editar link da chamada" })
+    ).toBeVisible();
     await expect(
       page.getByRole("menuitem", { name: /^(Remarcar|Outra data)/ })
     ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
 
     // contraste: a linha DPP na mesma lista segue com o gesto — primário
     const linhaDpp = proximos
