@@ -1506,14 +1506,13 @@ export function demoJovemJornada(role: AppRole): JovemJornadaDados | null {
       ),
     }));
 
-  // 0190 — o recorte da retrospectiva: destrava no 16º realizado ou na
-  // dupla fechada (mesma régua da RPC) e carrega só nº/data/tema —
-  // avaliação, notas e apoio ficam de fora do payload dela
+  // 0190 + 0258 — o recorte da retrospectiva acompanha o conteúdo:
+  // qualquer encontro realizado abre (sem exigir 16º/fechada) e carrega só
+  // nº/data/tema — avaliação, notas e apoio ficam de fora do payload dela
   const realizados = (dupla.encontros ?? [])
     .filter((e) => e.status === "realizado")
     .sort((a, b) => a.numero - b.numero);
-  const desbloqueada = realizados.some(e => e.numero === 16) ||
-    dupla.status === "concluida" || dupla.status === "encerrada";
+  const desbloqueada = realizados.length > 0;
   const retrospectiva =
     realizados.length > 0
       ? {

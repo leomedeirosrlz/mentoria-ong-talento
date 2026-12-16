@@ -239,49 +239,74 @@ const baseRetro = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe("dadosRetrospectiva — destrava", () => {
-  it("16º encontro realizado abre mesmo com dupla ativa", () => {
+describe("dadosRetrospectiva — disponibilidade e fase", () => {
+  it("dupla ativa no 13º encontro já fica disponível e parcial", () => {
     const d = dadosRetrospectiva({
       ...baseRetro(),
-      dupla: duplaBase({ encontros: [enc(16)] }),
+      dupla: duplaBase({
+        status: "ativa",
+        encontros: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) =>
+          enc(n)
+        ),
+      }),
     });
     expect(d.desbloqueada).toBe(true);
+    expect(d.fase).toBe("parcial");
   });
-  it("dupla fechada abre sem o 16º", () => {
+  it("16º encontro realizado vira completa mesmo com dupla ativa", () => {
+    const d = dadosRetrospectiva({
+      ...baseRetro(),
+      dupla: duplaBase({
+        status: "ativa",
+        encontros: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 16].map((n) =>
+          enc(n)
+        ),
+      }),
+    });
+    expect(d.desbloqueada).toBe(true);
+    expect(d.fase).toBe("completa");
+  });
+  it("dupla fechada com encontros vira completa", () => {
     const d = dadosRetrospectiva({
       ...baseRetro(),
       dupla: duplaBase({ status: "concluida", encontros: [enc(8)] }),
     });
     expect(d.desbloqueada).toBe(true);
+    expect(d.fase).toBe("completa");
   });
-  it("ativa sem o 16º fica fechada", () => {
+  it("jornada com 0 realizados fica zerada e fora, mesmo fechada", () => {
     const d = dadosRetrospectiva({
       ...baseRetro(),
-      dupla: duplaBase({ encontros: [enc(8)] }),
+      dupla: duplaBase({
+        status: "concluida",
+        encontros: [{ ...enc(8), status: "agendado" as const }],
+      }),
     });
     expect(d.desbloqueada).toBe(false);
+    expect(d.fase).toBe("zerada");
   });
-  it("trilha especialista abre quando o prazo de 3 meses passou", () => {
-    const d = dadosRetrospectiva({
+  it("trilha especialista: 3 meses passados completa, dentro do prazo fica parcial mas disponível", () => {
+    const passou = dadosRetrospectiva({
       ...baseRetro(),
       dupla: duplaBase({
         trilha: "especialista",
         iniciada_em: "2026-01-10", // 3 meses já passaram em 2026-07-01
-        encontros: [enc(3)],
+        encontros: [enc(1), enc(2), enc(3)],
       }),
     });
-    expect(d.desbloqueada).toBe(true);
-  });
-  it("trilha especialista dentro do prazo segue fechada", () => {
-    const d = dadosRetrospectiva({
+    expect(passou.desbloqueada).toBe(true);
+    expect(passou.fase).toBe("completa");
+
+    const dentroDoPrazo = dadosRetrospectiva({
       ...baseRetro(),
       dupla: duplaBase({
         trilha: "especialista",
         iniciada_em: "2026-06-01",
-        encontros: [enc(3)],
+        encontros: [enc(1), enc(2), enc(3)],
       }),
     });
-    expect(d.desbloqueada).toBe(false);
+    expect(dentroDoPrazo.desbloqueada).toBe(true);
+    expect(dentroDoPrazo.fase).toBe("parcial");
   });
 });
 
@@ -570,15 +595,35 @@ describe("dadosRetrospectivaJovem", () => {
       { numero: 16, tema: "Celebração" },
     ],
     combinados: [],
-    desbloqueada: true,
     hoje: HOJE,
   };
 
-  it("destrava segue a régua da RPC (flag, não derivação local)", () => {
-    const d = dadosRetrospectivaJovem({ ...base, desbloqueada: false });
-    expect(d.desbloqueada).toBe(false);
-    const d2 = dadosRetrospectivaJovem(base);
-    expect(d2.desbloqueada).toBe(true);
+  it("disponibilidade e fase derivam do conteúdo: 13º parcial, 16º completa", () => {
+    const ate13 = dadosRetrospectivaJovem({
+      ...base,
+      dupla: { ...base.dupla, status: "ativa", encerrada_em: null },
+      encontros: Array.from({ length: 13 }, (_, i) => ({
+        numero: i + 1,
+        status: "realizado",
+        data_hora: `2026-04-${String(i + 1).padStart(2, "0")}T19:00:00-03:00`,
+        realizado_em: `2026-04-${String(i + 1).padStart(2, "0")}T19:00:00-03:00`,
+      })),
+      temas: [],
+    });
+    expect(ate13.desbloqueada).toBe(true);
+    expect(ate13.fase).toBe("parcial");
+
+    const d = dadosRetrospectivaJovem(base);
+    expect(d.desbloqueada).toBe(true);
+    expect(d.fase).toBe("completa");
+
+    const semConteudo = dadosRetrospectivaJovem({
+      ...base,
+      encontros: [],
+      temas: [],
+    });
+    expect(semConteudo.desbloqueada).toBe(false);
+    expect(semConteudo.fase).toBe("zerada");
   });
 
   it("timeline: nº/data/tema — sem trechos nem campos internos", () => {

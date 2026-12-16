@@ -58,15 +58,22 @@ describe("convite para a retrospectiva na home", () => {
     ).toBe(true);
   });
 
-  it("não libera com só uma jornada parcial bloqueada, nem com fechada vazia", () => {
+  it("libera jornada ativa com qualquer realizado, inclusive no 13º; fechada vazia fica fora", () => {
     expect(
       temStoriesDaJovem([ativa], [realizado("atual"), realizado("atual", 2)]),
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      temStoriesDaJovem(
+        [ativa],
+        Array.from({ length: 13 }, (_, i) => realizado("atual", i + 1)),
+      ),
+    ).toBe(true);
+    expect(temStoriesDaJovem([ativa], [])).toBe(false);
     expect(temStoriesDaJovem([fechada], [])).toBe(false);
     expect(temStoriesDaJovem([], [realizado("antiga")])).toBe(false);
   });
 
-  it("16º realizado na própria jornada viva destrava sem fechamento", () => {
+  it("16º realizado na própria jornada viva também libera", () => {
     expect(temStoriesDaJovem([ativa], [realizado("atual", 16)])).toBe(true);
   });
 

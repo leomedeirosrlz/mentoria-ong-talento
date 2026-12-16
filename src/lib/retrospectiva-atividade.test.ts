@@ -138,7 +138,6 @@ describe("lembranças privadas da edição", () => {
           created_at: null,
         },
       ],
-      desbloqueada: true,
     });
     const edicao = dadosStoriesDaJovem(dados, [encontro], "Turma teste");
     expect(edicao).toMatchObject({

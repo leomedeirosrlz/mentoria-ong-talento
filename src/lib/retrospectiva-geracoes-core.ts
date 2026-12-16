@@ -53,6 +53,13 @@ export function fatosSnapshotDaCarga(
   ) as Json;
 }
 
+/** Motivo padronizado da rejeição por "Regenerar" na fila (tecla G).
+ *  Viaja em módulo puro porque o wiring do batch no servidor precisa
+ *  reconhecê-lo exatamente para forçar a versão nova via p_forcar, sem
+ *  confundir com uma rejeição manual (essa segue vencendo o lote). */
+export const MOTIVO_REJEICAO_REGENERACAO =
+  "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.";
+
 /** Assinatura da RPC no banco — injetada no núcleo puro. Devolve o id da
  *  versão criada ou null no no-op de mesma hash. */
 export type RegistrarGeracao = (entrada: {

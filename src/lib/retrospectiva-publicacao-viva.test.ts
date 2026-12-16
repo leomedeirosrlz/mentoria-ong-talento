@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   carregarRetroJovem: vi.fn(),
   carregarRetroMentor: vi.fn(),
   lerPublicadaDoLeitor: vi.fn(),
+  getMe: vi.fn(),
+  demoAtivo: vi.fn(),
 }));
 
 vi.mock("./retrospectiva-carga", () => ({
@@ -26,11 +28,17 @@ vi.mock("./retrospectiva-carga", () => ({
 vi.mock("./retrospectiva-geracoes", () => ({
   lerPublicadaDoLeitor: m.lerPublicadaDoLeitor,
 }));
+vi.mock("./queries", () => ({ getMe: m.getMe }));
+vi.mock("./demo/mode", () => ({ demoAtivo: m.demoAtivo }));
 
 import {
   tentarSequenciaEdicaoAgregadaJovem,
   tentarSequenciaEdicaoAgregadaMentor,
 } from "./retrospectiva-edicao-agregada";
+import {
+  comCacheLeituraRetrospectivaViva,
+  limparCacheLeituraRetrospectivaViva,
+} from "./retrospectiva-leitura-cache";
 import { montarEntradaDaCarga } from "./retrospectiva-edicao-cenas";
 import {
   executarLoteRetrospectiva,
@@ -60,8 +68,15 @@ function dadosCapitulo({
       assuntos: [{ id: "estudos", tema: "Estudos", encontros: 2, numeros: [1] }],
       persona: null,
     },
-    fase: "parcial",
-    desbloqueada: false,
+    fase:
+      realizados >= 16
+        ? "completa"
+        : realizados >= 2
+          ? "parcial"
+          : realizados === 1
+            ? "inicial"
+            : "zerada",
+    desbloqueada: realizados > 0,
     resumo: {
       mentorNome: "Marta Mentor",
       mentoradoNome,
@@ -137,6 +152,9 @@ const MONTAGEM_ANTIGA = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  limparCacheLeituraRetrospectivaViva();
+  m.getMe.mockResolvedValue({ id: "leitor-1" });
+  m.demoAtivo.mockResolvedValue(false);
 });
 
 describe("(a) jovem sem publicada não vê a agregada", () => {
@@ -192,6 +210,8 @@ describe("(b) jovem com publicada vê a composição viva, sem republicar", () =
     );
     const antes = await tentarSequenciaEdicaoAgregadaJovem();
 
+    // passada a janela curta do cache das páginas, a leitura é recalculada
+    limparCacheLeituraRetrospectivaViva();
     m.carregarRetroJovem.mockResolvedValue(
       cargaDe([
         { duplaId: "d1", dados: { realizados: 3 } },
@@ -201,6 +221,28 @@ describe("(b) jovem com publicada vê a composição viva, sem republicar", () =
     const depois = await tentarSequenciaEdicaoAgregadaJovem();
     expect(depois).not.toEqual(antes);
     expect(depois!.length).toBeGreaterThan(antes!.length);
+  });
+
+  it("do 13º ao 16º encontro a leitura publicada viva reflete os novos encontros sem republicar", async () => {
+    m.lerPublicadaDoLeitor.mockResolvedValue({
+      montagem_cenas: MONTAGEM_ANTIGA,
+      versao: 1,
+    });
+    const carga13 = cargaDe([
+      { duplaId: "d1", dados: { realizados: 13 } },
+    ]);
+    m.carregarRetroJovem.mockResolvedValue(carga13);
+    const antes = await tentarSequenciaEdicaoAgregadaJovem();
+    expect(antes).toEqual(montarSequenciaDaEdicao(carga13).cenas);
+
+    limparCacheLeituraRetrospectivaViva();
+    const carga16 = cargaDe([
+      { duplaId: "d1", dados: { realizados: 16 } },
+    ]);
+    m.carregarRetroJovem.mockResolvedValue(carga16);
+    const depois = await tentarSequenciaEdicaoAgregadaJovem();
+    expect(depois).not.toEqual(antes);
+    expect(depois).toEqual(montarSequenciaDaEdicao(carga16).cenas);
   });
 });
 
@@ -234,6 +276,65 @@ describe("(c) mentor: mesma semântica, sem nome de jovem", () => {
     const texto = JSON.stringify(cenas);
     expect(texto).not.toContain("Ana Silva");
     expect(texto).not.toContain("Bruno Reis");
+  });
+});
+
+describe("(c2) cache curto da leitura viva das páginas", () => {
+  it("mesma visita repetida usa o atalho sem reler publicada nem carga", async () => {
+    m.lerPublicadaDoLeitor.mockResolvedValue({
+      montagem_cenas: MONTAGEM_ANTIGA,
+      versao: 1,
+    });
+    m.carregarRetroJovem.mockResolvedValue(
+      cargaDe([{ duplaId: "d1", dados: { realizados: 3 } }]),
+    );
+
+    const a = await tentarSequenciaEdicaoAgregadaJovem();
+    const b = await tentarSequenciaEdicaoAgregadaJovem();
+    expect(b).toEqual(a);
+    expect(m.lerPublicadaDoLeitor).toHaveBeenCalledTimes(1);
+    expect(m.carregarRetroJovem).toHaveBeenCalledTimes(1);
+  });
+
+  it("isola leitor e papel pela chave: jovem/mentor e outro leitor não compartilham", async () => {
+    m.lerPublicadaDoLeitor.mockResolvedValue({
+      montagem_cenas: MONTAGEM_ANTIGA,
+      versao: 1,
+    });
+    m.carregarRetroJovem.mockResolvedValue(cargaDe([{ duplaId: "d1" }], "jovem"));
+    m.carregarRetroMentor.mockResolvedValue(cargaDe([{ duplaId: "d1" }], "mentor"));
+
+    await tentarSequenciaEdicaoAgregadaJovem();
+    await tentarSequenciaEdicaoAgregadaJovem();
+    await tentarSequenciaEdicaoAgregadaMentor();
+    await tentarSequenciaEdicaoAgregadaMentor();
+    expect(m.carregarRetroJovem).toHaveBeenCalledTimes(1);
+    expect(m.carregarRetroMentor).toHaveBeenCalledTimes(1);
+
+    m.getMe.mockResolvedValue({ id: "leitor-2" });
+    await tentarSequenciaEdicaoAgregadaJovem();
+    expect(m.carregarRetroJovem).toHaveBeenCalledTimes(2);
+  });
+
+  it("ausência de publicada não fica em cache — duas visitas voltam a consultar", async () => {
+    m.lerPublicadaDoLeitor.mockResolvedValue(null);
+    await expect(tentarSequenciaEdicaoAgregadaJovem()).resolves.toBeNull();
+    await expect(tentarSequenciaEdicaoAgregadaJovem()).resolves.toBeNull();
+    expect(m.lerPublicadaDoLeitor).toHaveBeenCalledTimes(2);
+    expect(m.carregarRetroJovem).not.toHaveBeenCalled();
+  });
+
+  it("modo demo não usa o cache de leitor autenticado", async () => {
+    m.demoAtivo.mockResolvedValue(true);
+    m.lerPublicadaDoLeitor.mockResolvedValue({
+      montagem_cenas: MONTAGEM_ANTIGA,
+      versao: 1,
+    });
+    m.carregarRetroJovem.mockResolvedValue(cargaDe([{ duplaId: "d1" }]));
+
+    await tentarSequenciaEdicaoAgregadaJovem();
+    await tentarSequenciaEdicaoAgregadaJovem();
+    expect(m.carregarRetroJovem).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -297,6 +398,22 @@ describe("(d) lote: dry-run não persiste; persistir é idempotente", () => {
       geradoEm: "2026-12-15T12:00:00.000Z",
     });
     expect(r2.persistencia!.every((p) => p.ok && !p.versaoCriada)).toBe(true);
+  });
+
+  it("lote lê dados frescos e ignora o cache das páginas", async () => {
+    // pré-popula o atalho das páginas com uma sentinela que não pode vazar
+    await comCacheLeituraRetrospectivaViva("leitor-1", "mentor", async () => [
+      { tipo: "abertura", texto: "SENTINELA_CACHE_PAGINA" },
+    ] as never);
+    const { registrar } = registrarFake();
+    const r = await executarLoteRetrospectiva(pares, {
+      registrar: registrar as unknown as RegistrarGeracao,
+      persistir: true,
+      geradoEm: "2026-12-15T12:00:00.000Z",
+    });
+    expect(r.modo).toBe("persistido");
+    expect(r.persistencia).toHaveLength(pares.length);
+    expect(JSON.stringify(registrar.mock.calls)).not.toContain("SENTINELA_CACHE_PAGINA");
   });
 
   it("universo: loader que lança vira carga isolada, não derruba o lote", async () => {

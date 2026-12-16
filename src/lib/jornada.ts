@@ -23,7 +23,6 @@ import {
 } from "./forms/schema";
 import { toDateStr, TRILHA_LEN } from "./ciclo";
 import { retroLiberadaParaPessoa } from "./retrospectiva-gate";
-import type { DuplaStatus } from "./types";
 import { turmaCurta, turmaLonga } from "./turma";
 
 export type EstacaoChave =
@@ -143,12 +142,11 @@ export type JovemJornadaDados = {
 };
 
 /** Gate por PESSOA: home e Materiais não dependem mais da dupla única
- *  escolhida pela RPC `jovem_jornada` — contam as jornadas desbloqueadas
- *  de TODAS as duplas visíveis em `jovem_duplas` (rematch anterior +
- *  corrente + especialista). Cada jornada destrava pelas regras de
- *  `retrospectivaDesbloqueada` e precisa ter ao menos um encontro
- *  realizado nela mesma. Tudo deriva de dados que a jovem já lê —
- *  sem SQL novo. */
+ *  escolhida pela RPC `jovem_jornada` — contam as jornadas com conteúdo
+ *  realizado de TODAS as duplas visíveis em `jovem_duplas` (rematch
+ *  anterior + corrente + especialista). Qualquer jornada com ao menos um
+ *  encontro realizado entra, sem trava de 16º/fechamento; 0 realizados
+ *  fica fora. Tudo deriva de dados que a jovem já lê — sem SQL novo. */
 export function temStoriesDaJovem(
   duplas: readonly {
     id: string | null;
@@ -165,15 +163,8 @@ export function temStoriesDaJovem(
 ): boolean {
   return retroLiberadaParaPessoa(
     duplas
-      .filter(
-        (d): d is typeof d & { id: string; status: DuplaStatus } =>
-          d.id != null && d.status != null,
-      )
+      .filter((d): d is typeof d & { id: string } => d.id != null)
       .map((d) => ({
-        trilha: d.trilha === "especialista" ? ("especialista" as const) : ("dpp" as const),
-        status: d.status,
-        iniciada_em: d.iniciada_em ?? null,
-        encerrada_em: d.encerrada_em ?? null,
         encontros: encontros
           .filter((e) => e.dupla_id === d.id)
           .map((e) => ({ numero: e.numero ?? 0, status: e.status ?? "" })),

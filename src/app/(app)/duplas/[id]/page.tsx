@@ -743,10 +743,11 @@ export default async function DuplaPage({
     encerramentoDecidido(encerramento) ||
     !!dupla.encerrada_em;
 
-  // REALIZA-359 — a retrospectiva derivada: destrava no 16º encontro
-  // realizado ou no fechamento da dupla. A ficha é superfície
-  // mentor/staff, então o recorte carrega as notas internas do registro
-  // e o checklist do mentor (a jovem recebe outro payload, pela RPC).
+  // REALIZA-359 — a retrospectiva derivada fica disponível com qualquer
+  // encontro realizado (sem exigir 16º/fechamento); a fase "completa" é
+  // rótulo separado. A ficha é superfície mentor/staff, então o recorte
+  // carrega as notas internas do registro e o checklist do mentor (a jovem
+  // recebe outro payload, pela RPC).
   // A série de estrelas (378): staff/jovem vêem os pontos do embed do RLS
   // na sparkline; pro mentor DPP o recorte segue sendo só a média
   // quantizada — por isso a série nem chega a ser montada pra ele.

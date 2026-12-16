@@ -228,10 +228,26 @@ describe("faseRetrospectiva", () => {
     ).toBe("completa");
   });
 
-  it("dadosRetrospectiva e dadosRetrospectivaJovem expõem fase alinhada a desbloqueada", () => {
+  it("dupla ativa no 13º é elegível e fica parcial; no 16º vira completa", () => {
+    const noDecimoTerceiro = criaDados({ realizados: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] });
+    expect(noDecimoTerceiro.fase).toBe("parcial");
+    expect(noDecimoTerceiro.desbloqueada).toBe(true);
+
+    const noDecimoSexto = criaDados({
+      realizados: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    });
+    expect(noDecimoSexto.fase).toBe("completa");
+    expect(noDecimoSexto.desbloqueada).toBe(true);
+
+    const semConteudo = criaDados({ realizados: [], status: "encerrada" });
+    expect(semConteudo.fase).toBe("zerada");
+    expect(semConteudo.desbloqueada).toBe(false);
+  });
+
+  it("dadosRetrospectiva e dadosRetrospectivaJovem expõem fase honesta e disponibilidade por conteúdo", () => {
     const parcial = criaDados({ realizados: [1, 2, 3] });
     expect(parcial.fase).toBe("parcial");
-    expect(parcial.desbloqueada).toBe(false);
+    expect(parcial.desbloqueada).toBe(true);
 
     const jovemParcial = dadosRetrospectivaJovem({
       dupla: {
@@ -259,11 +275,10 @@ describe("faseRetrospectiva", () => {
       ],
       temas: [{ numero: 1, tema: "Boas-vindas" }],
       combinados: [],
-      desbloqueada: false,
       hoje: HOJE,
     });
     expect(jovemParcial.fase).toBe("inicial");
-    expect(jovemParcial.desbloqueada).toBe(false);
+    expect(jovemParcial.desbloqueada).toBe(true);
   });
 });
 
@@ -555,7 +570,6 @@ describe("contrato pessoa-agregada", () => {
 });
 
 describe("retroLiberadaParaPessoa", () => {
-  const HOJE_GATE = new Date("2026-07-01T12:00:00-03:00");
   const dpp = (over: Record<string, unknown> = {}) => ({
     trilha: "dpp" as const,
     status: "ativa" as const,
@@ -566,53 +580,48 @@ describe("retroLiberadaParaPessoa", () => {
   const realizados = (ns: number[]) =>
     ns.map((numero) => ({ numero, status: "realizado" }));
 
-  it("não libera com uma única jornada parcial bloqueada, mesmo com vários encontros", () => {
+  it("libera qualquer jornada com ao menos um encontro realizado, inclusive no 13º", () => {
     expect(
-      retroLiberadaParaPessoa(
-        [dpp({ encontros: realizados([1, 2, 3, 4, 5]) })],
-        HOJE_GATE,
-      ),
-    ).toBe(false);
+      retroLiberadaParaPessoa([
+        dpp({ encontros: realizados([1, 2, 3, 4, 5]) }),
+      ]),
+    ).toBe(true);
+    expect(
+      retroLiberadaParaPessoa([
+        dpp({
+          status: "ativa",
+          encontros: realizados([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]),
+        }),
+      ]),
+    ).toBe(true);
   });
 
-  it("não libera com jornada fechada sem nenhum encontro realizado", () => {
+  it("não libera jornada com 0 realizados, mesmo fechada, nem lista vazia", () => {
     expect(
-      retroLiberadaParaPessoa(
-        [dpp({ status: "encerrada", encontros: [] })],
-        HOJE_GATE,
-      ),
+      retroLiberadaParaPessoa([dpp({ status: "encerrada", encontros: [] })]),
     ).toBe(false);
-    expect(retroLiberadaParaPessoa([], HOJE_GATE)).toBe(false);
+    expect(retroLiberadaParaPessoa([])).toBe(false);
   });
 
-  it("libera pela soma das jornadas: DPP anterior fechada com encontros + corrente bloqueada", () => {
+  it("libera pela existência de conteúdo em qualquer jornada, sem exigir fechamento", () => {
     const anterior = dpp({
       status: "encerrada",
       encerrada_em: "2026-04-01",
       encontros: realizados([1, 2, 3]),
     });
     const corrente = dpp({ encontros: realizados([1, 2]) });
-    expect(retroLiberadaParaPessoa([corrente], HOJE_GATE)).toBe(false);
-    expect(retroLiberadaParaPessoa([anterior, corrente], HOJE_GATE)).toBe(true);
+    expect(retroLiberadaParaPessoa([corrente])).toBe(true);
+    expect(retroLiberadaParaPessoa([anterior, corrente])).toBe(true);
   });
 
-  it("libera pelo 16º realizado ou pela especialista com 3 meses, exigindo conteúdo na mesma jornada", () => {
-    expect(
-      retroLiberadaParaPessoa(
-        [dpp({ encontros: realizados([16]) })],
-        HOJE_GATE,
-      ),
-    ).toBe(true);
+  it("especialista com 1 sessão realizada já libera, sem prazo de 3 meses; vazia fica fora", () => {
     const esp = {
       trilha: "especialista" as const,
       status: "ativa" as const,
-      iniciada_em: "2026-01-10",
+      iniciada_em: "2026-06-01",
       encontros: realizados([1]),
     };
-    expect(retroLiberadaParaPessoa([esp], HOJE_GATE)).toBe(true);
-    // especialista destravada pelo prazo mas vazia não abre a edição
-    expect(
-      retroLiberadaParaPessoa([{ ...esp, encontros: [] }], HOJE_GATE),
-    ).toBe(false);
+    expect(retroLiberadaParaPessoa([esp])).toBe(true);
+    expect(retroLiberadaParaPessoa([{ ...esp, encontros: [] }])).toBe(false);
   });
 });

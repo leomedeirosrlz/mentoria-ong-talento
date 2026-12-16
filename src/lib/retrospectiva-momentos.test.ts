@@ -285,31 +285,22 @@ describe("duracaoJornada", () => {
 
 describe("retrospectivaDesbloqueada", () => {
   const base = {
-    trilha: "dpp" as const,
-    status: "ativa" as const,
-    iniciada_em: "2026-03-03",
-    encontros: [{ numero: 8, status: "realizado" }],
+    encontros: [{ numero: 1, status: "realizado" }],
   };
-  it("16º realizado, dupla fechada ou carimbo legado destravam", () => {
-    expect(retrospectivaDesbloqueada(base)).toBe(false);
-    expect(
-      retrospectivaDesbloqueada({
-        ...base,
-        encontros: [{ numero: 16, status: "realizado" }],
-      })
-    ).toBe(true);
-    expect(retrospectivaDesbloqueada({ ...base, status: "encerrada" })).toBe(true);
-    expect(
-      retrospectivaDesbloqueada({ ...base, encerrada_em: "2026-06-01" })
-    ).toBe(true);
+  it("qualquer encontro realizado disponibiliza, inclusive antes do 16º", () => {
+    expect(retrospectivaDesbloqueada(base)).toBe(true);
+    expect(retrospectivaDesbloqueada({ ...base, encontros: [{ numero: 8, status: "realizado" }] })).toBe(true);
+    expect(retrospectivaDesbloqueada({ ...base, encontros: [{ numero: 13, status: "realizado" }] })).toBe(true);
+    expect(retrospectivaDesbloqueada({ ...base, encontros: [{ numero: 16, status: "realizado" }] })).toBe(true);
   });
-  it("16º agendado não destrava", () => {
+  it("16º agendado ou jornada sem realizado não disponibiliza", () => {
     expect(
       retrospectivaDesbloqueada({
         ...base,
         encontros: [{ numero: 16, status: "agendado" }],
       })
     ).toBe(false);
+    expect(retrospectivaDesbloqueada({ encontros: [] })).toBe(false);
   });
 });
 

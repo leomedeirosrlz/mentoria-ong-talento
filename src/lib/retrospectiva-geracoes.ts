@@ -33,6 +33,7 @@ import type { Json } from "./database.types";
 export {
   diffMontagens,
   fatosSnapshotDaCarga,
+  MOTIVO_REJEICAO_REGENERACAO,
   montagemDoRascunho,
   omitirConectorNaMontagem,
   persistirRascunhosComRegistrar,
@@ -45,7 +46,10 @@ export type {
 } from "./retrospectiva-geracoes-core";
 
 /** Registrar do batch: a MESMA porta de escrita do persistir abaixo,
- *  exposta para o job do lote reusar sem duplicar a chamada da RPC. */
+ *  exposta para o job do lote reusar sem duplicar a chamada da RPC.
+ *  A decisão de regenerar mora na RPC (0257): a tabela base não é legível
+ *  por service_role, e o registrar só chama a função com p_forcar false;
+ *  a exceção para o motivo padronizado de "Regenerar" é do banco. */
 export function registrarGeracaoBatch(): RegistrarGeracao {
   const admin = createAdminClient();
   return async (entrada) => {

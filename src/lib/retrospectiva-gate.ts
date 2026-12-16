@@ -1,33 +1,21 @@
 import { retrospectivaDesbloqueada } from "./retrospectiva";
-import type { DuplaStatus, Trilha } from "./types";
 
 // Gate puro da retrospectiva por pessoa — separado de retrospectiva.ts pra
 // não fechar ciclo com jornada.ts (que já é importado por retrospectiva.ts).
 
-/** Recorte mínimo de uma jornada para o gate por pessoa. Os dados já existem
- *  nas projeções atuais (`jovem_duplas` + `encontros`; `duplas` no adulto),
- *  então a regra fica em TS puro e não pede SQL novo. */
+/** Recorte mínimo de uma jornada para o gate por pessoa: só o conteúdo
+ *  realizado importa. Status da dupla, trilha e datas não travam mais a
+ *  elegibilidade. */
 export type JornadaGateRetrospectiva = {
-  trilha: Trilha;
-  status: DuplaStatus;
-  iniciada_em: string | null;
-  encerrada_em?: string | null;
-  encontros: { numero: number; status: string }[];
+  encontros: readonly { numero: number; status: string }[];
 };
 
 /** Gate da pessoa agregada: libera quando pelo menos uma jornada da pessoa
- *  está desbloqueada E tem conteúdo realizado nessa mesma jornada. Uma dupla
- *  viva apenas parcial não abre a edição; uma jornada fechada vazia também
- *  não. Depois que um capítulo destrava, a composição decide quais outros
- *  capítulos significativos entram (inclusive parciais), sem depender da
- *  dupla única escolhida pela RPC `jovem_jornada`. */
+ *  tem ao menos um encontro/sessão realizado (conteúdo real). Jornada com
+ *  0 realizados fica fora, mesmo fechada; qualquer estágio com realizado
+ *  entra, inclusive parcial no 13º. A fase "completa" é rótulo separado. */
 export function retroLiberadaParaPessoa(
   jornadas: readonly JornadaGateRetrospectiva[],
-  hoje: Date = new Date(),
 ): boolean {
-  return jornadas.some(
-    (jornada) =>
-      retrospectivaDesbloqueada(jornada, hoje) &&
-      jornada.encontros.some((e) => e.status === "realizado"),
-  );
+  return jornadas.some((jornada) => retrospectivaDesbloqueada(jornada));
 }

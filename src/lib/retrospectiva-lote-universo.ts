@@ -96,17 +96,11 @@ export async function montarUniversoElegivel(
     const { data: duplas, error: eDuplas } = chaveDupla
       ? await admin
           .from("duplas")
-          .select(
-            "trilha, status, iniciada_em, encerrada_em, encontros(numero, status)",
-          )
+          .select("encontros(numero, status)")
           .eq(coluna, chaveDupla)
       : { data: [], error: null };
     if (eDuplas) throw new Error(`universo: falha ao listar duplas (${eDuplas.message})`);
     const jornadas: JornadaGateRetrospectiva[] = (duplas ?? []).map((d) => ({
-      trilha: d.trilha,
-      status: d.status,
-      iniciada_em: d.iniciada_em,
-      encerrada_em: d.encerrada_em,
       encontros: d.encontros ?? [],
     }));
     if (retroLiberadaParaPessoa(jornadas)) {

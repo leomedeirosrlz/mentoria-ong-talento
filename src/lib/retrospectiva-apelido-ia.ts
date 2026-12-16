@@ -75,13 +75,17 @@ async function sugerirApelido(entrada: EntradaApelido): Promise<string | null> {
   try {
     const { chamarModelo } = await import("./ia/provider");
     const resposta = await comPrazo(
-      chamarModelo(montarPromptApelido(entrada), undefined, {
-        papeis: [],
-        tools: [],
-        esforco: "baixo",
-        maxTokens: 24,
-        timeoutMs: TIMEOUT_APELIDO_MS,
-      }),
+      chamarModelo(
+        montarPromptApelido(entrada),
+        `retro-apelido:${entrada.personaId}`,
+        {
+          papeis: [],
+          tools: [],
+          esforco: "baixo",
+          maxTokens: 24,
+          timeoutMs: TIMEOUT_APELIDO_MS,
+        },
+      ),
       TIMEOUT_APELIDO_MS + 200,
     );
     if (!resposta || !resposta.ok || resposta.truncado) return null;

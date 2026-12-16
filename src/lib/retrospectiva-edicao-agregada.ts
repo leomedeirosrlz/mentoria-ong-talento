@@ -27,6 +27,9 @@ import { CONECTOR_FALLBACK_NEUTRO } from "./retrospectiva-biblioteca-v7";
 import { lerRoteiroSalvo } from "./retrospectiva-roteiro";
 import { lerPublicadaDoLeitor } from "./retrospectiva-geracoes";
 import { apelidoValido } from "./retrospectiva-apelido-ia";
+import { getMe } from "./queries";
+import { demoAtivo } from "./demo/mode";
+import { comCacheLeituraRetrospectivaViva } from "./retrospectiva-leitura-cache";
 import {
   cargaComRegistrosResumidos,
   resumosDaMontagemPublicada,
@@ -133,7 +136,7 @@ function reaplicarApelidos(
   return saida;
 }
 
-async function tentarSequenciaAgregada(
+async function montarDaLeituraViva(
   papel: "jovem" | "mentor",
   carregar: () => Promise<RetroCarga | null>,
 ): Promise<CenaSpec[] | null> {
@@ -167,6 +170,25 @@ async function tentarSequenciaAgregada(
       }
     }
     return sequenciaDaMontagemPersistida(publicada.montagem_cenas);
+  } catch {
+    return null;
+  }
+}
+
+async function tentarSequenciaAgregada(
+  papel: "jovem" | "mentor",
+  carregar: () => Promise<RetroCarga | null>,
+): Promise<CenaSpec[] | null> {
+  try {
+    // Identidade do leitor autenticado define a chave estrita (leitor:papel).
+    // O getMe é React.cache por request (as páginas já o leram no layout).
+    // Demo (persona sintética compartilhada pelo papel) não entra no cache.
+    const eu = await getMe().catch(() => null);
+    const carregarViva = () => montarDaLeituraViva(papel, carregar);
+    if (!eu?.id || (await demoAtivo().catch(() => true))) {
+      return await carregarViva();
+    }
+    return await comCacheLeituraRetrospectivaViva(eu.id, papel, carregarViva);
   } catch {
     return null;
   }

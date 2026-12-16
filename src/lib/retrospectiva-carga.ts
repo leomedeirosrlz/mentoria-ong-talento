@@ -27,7 +27,6 @@ import type { JovemJornadaDados } from "./jornada";
 import {
   dadosRetrospectiva,
   dadosRetrospectivaJovem,
-  retrospectivaDesbloqueada,
   type DadosRetrospectiva,
   type FaseRetrospectiva,
 } from "./retrospectiva";
@@ -314,15 +313,6 @@ async function capituloDppJovem(input: {
 
   const encontrosDaDupla = encontros.filter((e) => e.dupla_id === dupla.id);
   const avaliacoesDaDupla = avaliacoes.filter((a) => a.dupla_id === dupla.id);
-  const desbloqueada = ehDuplaDaRpc
-    ? Boolean(jornada?.retrospectiva?.desbloqueada)
-    : retrospectivaDesbloqueada({
-        trilha: "dpp",
-        status: dupla.status,
-        iniciada_em: dupla.iniciada_em ?? null,
-        encerrada_em: dupla.encerrada_em ?? null,
-        encontros: encontrosDaDupla,
-      });
 
   const dados = dadosRetrospectivaJovem({
     inicioTurma: ehDuplaDaRpc
@@ -350,7 +340,6 @@ async function capituloDppJovem(input: {
     combinados: encaminhamentos.filter((c) => c.dupla_id === dupla.id),
     instrumentos,
     pdm: pdmResumo,
-    desbloqueada,
   });
 
   if (dados.fase === "zerada") return null;
@@ -468,13 +457,6 @@ export async function carregarRetroJovem(
       const combinadosEsp = encaminhamentos.filter(
         (c) => c.dupla_id === duplaEsp.id,
       );
-      const desbloqueadaEsp = retrospectivaDesbloqueada({
-        trilha: "especialista",
-        status: duplaEsp.status,
-        iniciada_em: duplaEsp.iniciada_em ?? null,
-        encerrada_em: duplaEsp.encerrada_em ?? null,
-        encontros: encontrosEsp,
-      });
 
       const dadosEsp = dadosRetrospectivaJovem({
         dupla: {
@@ -506,7 +488,6 @@ export async function carregarRetroJovem(
         // trilha especialista omite PDM e Roda da Vida
         instrumentos: [],
         pdm: null,
-        desbloqueada: desbloqueadaEsp,
       });
 
       if (dadosEsp.fase === "zerada") return null;

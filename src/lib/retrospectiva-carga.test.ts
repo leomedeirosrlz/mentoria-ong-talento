@@ -287,6 +287,49 @@ describe("carregarRetroJovem", () => {
     expect(await carregarRetroJovem()).toBeNull();
   });
 
+  it("dupla ativa no 13º com realizados entra como capítulo parcial, mesmo com a flag antiga da RPC em false", async () => {
+    mocks.getMe.mockResolvedValue({
+      id: "leitor-jovem",
+      nome: "Ana Lima",
+      nome_social: null,
+    });
+    mocks.getJovemDuplas.mockResolvedValue([
+      jovemDupla("dpp-13", "ativa", "2026-03-10"),
+    ]);
+    const encs = Array.from({ length: 13 }, (_, i) =>
+      encontroRealizado(
+        `enc-13-${i + 1}`,
+        "dpp-13",
+        i + 1,
+        `2026-03-${String(10 + i).padStart(2, "0")}`,
+      ),
+    );
+    mocks.getJovemJornada.mockResolvedValue({
+      dupla_id: "dpp-13",
+      cronograma: [],
+      instrumentos: [],
+      avaliacao_360: [],
+      retrospectiva: {
+        desbloqueada: false,
+        encontros: encs.map((e) => ({
+          numero: e.numero,
+          data: e.realizado_em,
+          tema: `Tema ${e.numero}`,
+        })),
+      },
+    });
+    mocks.getJovemEncontros.mockResolvedValue(encs);
+    mocks.getJovemAvaliacoes.mockResolvedValue([]);
+    mocks.getJovemEncaminhamentos.mockResolvedValue([]);
+    mocks.getJovemTrilhaEsp.mockResolvedValue([]);
+
+    const retro = await carregarRetroJovem();
+    expect(retro).not.toBeNull();
+    expect(retro!.fase).toBe("parcial");
+    expect(retro!.jornadas[0]?.dados.desbloqueada).toBe(true);
+    expect(retro!.edicao.jornadas).toHaveLength(1);
+  });
+
   it("anexa o ledger de eventos filtrado por dupla — um capítulo nunca lê o outro", async () => {
     mocks.getMe.mockResolvedValue({
       id: "leitor-jovem",

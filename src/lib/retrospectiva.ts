@@ -162,11 +162,20 @@ function retroAplicacao(e: EntregaRetro | null): RetroAplicacao | null {
   };
 }
 
-/** The unlock rule alone — the 16th realized encounter, a closed dupla
- *  (concluída/encerrada or a legacy `encerrada_em` stamp) or the 3-month
- *  mark of the specialist track. Extracted so the home banners (REALIZA-379)
- *  can test a dupla without paying for the whole derivation. */
-export function retrospectivaDesbloqueada(
+/** Disponibilidade da retrospectiva: basta ao menos um encontro/sessão
+ *  realizado. Não há mais trava de 16º encontro, dupla fechada ou prazo da
+ *  especialista para abrir a leitura/geração — jornada sem conteúdo segue
+ *  fora. A fase "completa" é decisão separada de `retrospectivaCompleta`. */
+export function retrospectivaDesbloqueada(dupla: {
+  encontros: readonly { numero: number; status: string }[];
+}): boolean {
+  return dupla.encontros.some((e) => e.status === "realizado");
+}
+
+/** Marco de completude (só rotula, não trava a retrospectiva): 16º
+ *  realizado, dupla fechada (concluída/encerrada ou `encerrada_em`) ou o
+ *  marco de 3 meses da trilha especialista. */
+export function retrospectivaCompleta(
   dupla: {
     trilha: DuplaParaResumo["trilha"];
     status: DuplaParaResumo["status"];
@@ -184,7 +193,7 @@ export function retrospectivaDesbloqueada(
     dupla.status === "encerrada" ||
     !!dupla.encerrada_em;
   // trilha especialista (spec item 4): sem encontro 16, o fechamento ou o
-  // marco de 3 meses da trilha abrem a retrospectiva — ela é história
+  // marco de 3 meses da trilha fecham a fase — ela é história
   const prazoPassou =
     dupla.trilha === "especialista" &&
     prazoTrilhaEspecialista(dupla.iniciada_em, hoje)?.estado === "passou";
@@ -192,9 +201,9 @@ export function retrospectivaDesbloqueada(
 }
 
 /** Classifica o estágio da retrospectiva de uma dupla:
- *  - "completa": regra de desbloqueio atingida (16º encontro, fechamento ou
- *    marco de 3 meses da especialista);
- *  - "zerada": 0 encontros/sessões realizados (e não fechada);
+ *  - "zerada": 0 encontros/sessões realizados (sem conteúdo, fica fora);
+ *  - "completa": >= 1 realizado e marco de completude atingido (16º
+ *    encontro, fechamento ou marco de 3 meses da especialista);
  *  - "inicial": 1 encontro/sessão realizado (abaixo do corte de significância);
  *  - "parcial": >= 2 encontros/sessões realizados, ainda em andamento. */
 export function faseRetrospectiva(
@@ -207,21 +216,20 @@ export function faseRetrospectiva(
   },
   hoje: Date = new Date()
 ): FaseRetrospectiva {
-  if (retrospectivaDesbloqueada(dupla, hoje)) return "completa";
   const realizados = dupla.encontros.filter(
     (e) => e.status === "realizado"
   ).length;
   if (realizados === 0) return "zerada";
+  if (retrospectivaCompleta(dupla, hoje)) return "completa";
   if (realizados === 1) return "inicial";
   return "parcial";
 }
 
-/** Derives the whole retrospective. `desbloqueada` mirrors the unlock
- *  rule: the 16th realized encounter opens it for everyone; a closed
- *  dupla (concluída/encerrada, or a legacy `encerrada_em` stamp from the
- *  specialist track) opens it too — the retrospective is history, not a
- *  gate of the checklist rite. Sections degrade gracefully: missing
- *  instrument/PDM data simply returns null and the UI omits the block. */
+/** Derives the whole retrospective. `desbloqueada` means available to the
+ *  reader/generator: at least one realized encounter (any stage). The
+ *  `fase` keeps the honest stage, including "completa" only at the
+ *  completion mark. Sections degrade gracefully: missing instrument/PDM
+ *  data simply returns null and the UI omits the block. */
 export function dadosRetrospectiva(input: {
   dupla: DuplaParaRetro;
   passos: PassoGuia[];
@@ -375,7 +383,7 @@ export function dadosRetrospectiva(input: {
 
   return {
     fase,
-    desbloqueada: fase === "completa",
+    desbloqueada: retrospectivaDesbloqueada(dupla),
     inicioTurma: aberturaDaTurma(input.eventos),
     conversas: conversasDaDupla(encontros),
     resumo,
@@ -498,8 +506,6 @@ type JovemRetroInput = {
     temas?: string[] | null;
   }[];
   pdm?: PdmResumo | null;
-  /** a RPC decide quem destrava — a lib não repete a régua */
-  desbloqueada: boolean;
   hoje?: Date;
 };
 
@@ -576,23 +582,13 @@ export function dadosRetrospectivaJovem(
     comNotasInternas: false,
   });
 
-  // a régua destrava no banco (a RPC conta com o estado real); a derivação
-  // local só cobre o que a jovem carrega — sem a trava da RPC o recorte
-  // poderia abrir cedo com dados parciais. `desbloqueada` segue sendo
-  // evidência de `fase === "completa"`.
-  const realizados = dados.encontros.length;
-  const fase: FaseRetrospectiva = input.desbloqueada
-    ? "completa"
-    : realizados === 0
-      ? "zerada"
-      : realizados === 1
-        ? "inicial"
-        : "parcial";
+  // Disponibilidade e fase derivam do conteúdo real: qualquer encontro
+  // realizado abre a retrospectiva; "completa" continua reservada ao marco
+  // de completude (16º/fechada/prazo especialista). A leitura publicada
+  // usa esta mesma derivação viva.
   return {
     ...dados,
-    fase,
     inicioTurma: input.inicioTurma ?? dados.inicioTurma,
-    desbloqueada: input.desbloqueada,
     conversas: conversasDaDupla(dados.encontros, input.avaliacoes),
   };
 }

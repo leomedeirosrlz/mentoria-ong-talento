@@ -57,6 +57,8 @@ describe("montarPromptApelido", () => {
     vi.stubEnv("RETROSPECTIVA_APELIDO_IA", "1");
     m.chamarModelo.mockResolvedValue(resposta("Caça-porquês"));
     await gerarRawApelidosDaCarga(cargaComPersona());
+    // O provedor da preview exige x-opencode-session: vai um id estável da persona.
+    expect(m.chamarModelo.mock.calls[0][1]).toBe("retro-apelido:estudos");
     const mensagens = m.chamarModelo.mock.calls[0][0] as { content: string }[];
     const prompt = mensagens.map((x) => x.content).join("\n");
     expect(prompt).toContain("estudos");

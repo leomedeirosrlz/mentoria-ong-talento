@@ -353,11 +353,12 @@ export default async function JovemMateriais({
   });
 
   // ---------- retrospectiva (REALIZA-359) ----------
-  // destravada pela RPC (16º realizado ou dupla fechada); as fontes são as
-  // que já são dela — a timeline do payload, os encontros/combinados das
-  // views dela e o PDM (a RPC dele também escopa por papel). O checklist
-  // do mentor nem chega no payload — a autoavaliação é recorte de staff.
-  const retroAberto = jornada.retrospectiva?.desbloqueada === true;
+  // disponível com qualquer encontro realizado (sem exigir 16º nem dupla
+  // fechada — mesma régua da RPC 0258); as fontes são as que já são dela —
+  // a timeline do payload, os encontros/combinados das views dela e o PDM
+  // (a RPC dele também escopa por papel). O checklist do mentor nem chega
+  // no payload — a autoavaliação é recorte de staff.
+  const retroAberto = encontrosDpp.some((e) => e.status === "realizado");
   const pdmResumo = retroAberto
     ? await getPdmResumo(jornada.dupla_id).catch(() => null)
     : null;
@@ -398,7 +399,6 @@ export default async function JovemMateriais({
           entregas: i.entregas,
         })),
         pdm: pdmResumo,
-        desbloqueada: true,
       })
     : null;
 

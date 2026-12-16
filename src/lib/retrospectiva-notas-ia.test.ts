@@ -232,6 +232,8 @@ describe("lote com resumo das notas", () => {
       carregarNotas: async () => [notas()],
     });
     expect(m.chamarModelo).toHaveBeenCalledTimes(1);
+    // O provedor da preview exige x-opencode-session: vai um id estável da dupla.
+    expect(m.chamarModelo.mock.calls[0][1]).toBe("retro-notas:d1");
     const montagem = JSON.stringify(registrar.mock.calls[0][0].montagem);
     expect(montagem).toContain("resumo-notas");
     expect(montagem).toContain("Ensaio em voz alta");

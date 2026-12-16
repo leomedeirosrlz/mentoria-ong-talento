@@ -39,13 +39,17 @@ async function resumirDupla(notas: NotasDaDupla): Promise<MomentoRegistros | nul
   if (encontros.length < MIN_RESUMOS) return null;
   try {
     const resposta = await comPrazo(
-      chamarModelo(montarPromptNotas(encontros, notas.sessao), undefined, {
-        papeis: [],
-        tools: [],
-        esforco: "baixo",
-        maxTokens: 900,
-        timeoutMs: TIMEOUT_NOTAS_MS,
-      }),
+      chamarModelo(
+        montarPromptNotas(encontros, notas.sessao),
+        `retro-notas:${notas.duplaId}`,
+        {
+          papeis: [],
+          tools: [],
+          esforco: "baixo",
+          maxTokens: 900,
+          timeoutMs: TIMEOUT_NOTAS_MS,
+        },
+      ),
       TIMEOUT_NOTAS_MS + 500,
     );
     if (!resposta || !resposta.ok || resposta.truncado) return null;
