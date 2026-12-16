@@ -12,6 +12,7 @@ import { DEMO_MSG } from "./demo/shared";
 import { me } from "./sessao-action";
 import { erroAmigavel } from "./utils";
 import {
+  MOTIVO_REGENERACAO,
   omitirConectorNaMontagem,
   registrarGeracaoBatch,
   type MontagemPersistida,
@@ -108,11 +109,7 @@ export async function rejeitarRetrospectiva(id: string, motivo: string) {
  *  re-rodar — regenerar é rejeitar com o motivo padronizado, e a próxima
  *  montagem do batch recria a edição como versão nova. Tecla G na fila. */
 export async function regenerarRetrospectiva(id: string) {
-  return transicionar(
-    id,
-    "rejeitar",
-    "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.",
-  );
+  return transicionar(id, "rejeitar", MOTIVO_REGENERACAO);
 }
 
 /** Omitir conector (tecla O): o texto da junção vira o neutro da
@@ -170,6 +167,9 @@ export async function omitirConectorRetrospectiva(
 export async function rodarChunkLoteRetrospectiva(entrada: {
   modo: "dry-run" | "persistir";
   confirmado?: boolean;
+  /** "Regenerar todas": versão nova para toda edição do trecho, mesmo com
+   *  os mesmos fatos. Só vale para persistir, com a mesma confirmação. */
+  forcar?: boolean;
   cursorToken?: string | null;
   limite?: number;
 }) {
@@ -189,7 +189,12 @@ export async function rodarChunkLoteRetrospectiva(entrada: {
       limite: entrada.limite,
     },
     ctx.eu,
-    { ...DEPS_REAIS_LOTE, registrar: registrarGeracaoBatch() },
+    {
+      ...DEPS_REAIS_LOTE,
+      registrar: registrarGeracaoBatch({
+        forcar: entrada.modo === "persistir" && entrada.forcar === true,
+      }),
+    },
   );
   if (!disparo.ok) return { error: disparo.error } as const;
 

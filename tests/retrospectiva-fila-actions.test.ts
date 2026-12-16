@@ -11,6 +11,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/sessao-action", () => ({ me: mocks.me }));
 vi.mock("@/lib/demo/mode", () => ({ demoAtivo: vi.fn(async () => false) }));
 vi.mock("@/lib/retrospectiva-geracoes", () => ({
+  MOTIVO_REGENERACAO:
+    "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.",
   omitirConectorNaMontagem: vi.fn(() => null),
   registrarGeracaoBatch: vi.fn(() => async () => ({ id: "ger-1" })),
 }));
@@ -37,9 +39,11 @@ vi.mock("@/lib/retrospectiva-lote-fila", () => ({
   executarDisparoFila: mocks.executarDisparoFila,
 }));
 
+import { registrarGeracaoBatch } from "@/lib/retrospectiva-geracoes";
 import {
   aprovarRetrospectiva,
   publicarRetrospectiva,
+  regenerarRetrospectiva,
   rejeitarRetrospectiva,
   rodarChunkLoteRetrospectiva,
 } from "@/lib/actions-retrospectiva-fila";
@@ -191,5 +195,38 @@ describe("e-mail de retrospectiva pronta na publicação", () => {
     sessaoComo({ id: "mentor-1", role: "mentor_dpp", ativo: true });
     await publicarRetrospectiva(ID);
     expect(mocks.avisar).not.toHaveBeenCalled();
+  });
+
+  it("regenerar todas força a versão nova só ao persistir", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+
+    await rodarChunkLoteRetrospectiva({
+      modo: "persistir",
+      confirmado: true,
+      forcar: true,
+    });
+    expect(registrarGeracaoBatch).toHaveBeenLastCalledWith({ forcar: true });
+    expect(mocks.executarDisparoFila).toHaveBeenLastCalledWith(
+      expect.objectContaining({ modo: "persistir", confirmado: true }),
+      expect.anything(),
+      expect.anything(),
+    );
+
+    await rodarChunkLoteRetrospectiva({ modo: "dry-run", forcar: true });
+    expect(registrarGeracaoBatch).toHaveBeenLastCalledWith({ forcar: false });
+
+    await rodarChunkLoteRetrospectiva({ modo: "persistir", confirmado: true });
+    expect(registrarGeracaoBatch).toHaveBeenLastCalledWith({ forcar: false });
+  });
+
+  it("regenerar uma edição rejeita com o motivo que o lote reconhece", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    await expect(regenerarRetrospectiva(ID)).resolves.toEqual({ ok: true });
+    expect(mocks.rpc).toHaveBeenCalledWith("retrospectiva_geracao_transicao", {
+      p_id: ID,
+      p_acao: "rejeitar",
+      p_motivo:
+        "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.",
+    });
   });
 });

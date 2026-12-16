@@ -11,6 +11,7 @@ import { CheckCircle, Play } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { rodarChunkLoteRetrospectiva } from "@/lib/actions-retrospectiva-fila";
+import { RegenerarTodasRetrospectivas } from "./regenerar-todas";
 import type { ContadoresChunkRetrospectiva } from "@/lib/jobs-retrospectiva";
 
 type Modo = "dry-run" | "persistir";
@@ -138,6 +139,7 @@ export function LoteDisparoRetrospectiva() {
             ? `Continuar gerando${faltam("persistir") != null ? ` (${faltam("persistir")} restantes)` : ""}`
             : "Gerar rascunhos"}
         </Button>
+        <RegenerarTodasRetrospectivas desabilitado={pendente} />
       </div>
       {erro && (
         <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">

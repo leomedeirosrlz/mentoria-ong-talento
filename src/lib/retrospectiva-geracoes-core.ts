@@ -55,6 +55,13 @@ export function fatosSnapshotDaCarga(
 
 /** Assinatura da RPC no banco — injetada no núcleo puro. Devolve o id da
  *  versão criada ou null no no-op de mesma hash. */
+/** Motivo padronizado da regeneração pedida na fila (tecla G). O registrar
+ *  do batch reconhece esse motivo na versão rejeitada e força a versão
+ *  nova, mesmo com os mesmos fatos: é o que separa "regenerar" de uma
+ *  rejeição comum, que só cede quando os fatos mudam. */
+export const MOTIVO_REGENERACAO =
+  "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.";
+
 export type RegistrarGeracao = (entrada: {
   leitor: string;
   papel: string;

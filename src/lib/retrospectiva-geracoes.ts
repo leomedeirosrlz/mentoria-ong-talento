@@ -15,6 +15,7 @@
 import { createAdminClient } from "./supabase/admin";
 import { createClient } from "./supabase/server";
 import {
+  MOTIVO_REGENERACAO,
   persistirRascunhosComRegistrar,
   type FilaRetrospectivaItem,
   type RegistrarGeracao,
@@ -31,6 +32,7 @@ import type { Json } from "./database.types";
 // re-exporta o núcleo para os consumidores server-side existentes (actions,
 // página da fila, testes) sem que cada um precise conhecer o split
 export {
+  MOTIVO_REGENERACAO,
   diffMontagens,
   fatosSnapshotDaCarga,
   montagemDoRascunho,
@@ -45,11 +47,23 @@ export type {
 } from "./retrospectiva-geracoes-core";
 
 /** Registrar do batch: a MESMA porta de escrita do persistir abaixo,
- *  exposta para o job do lote reusar sem duplicar a chamada da RPC. */
-export function registrarGeracaoBatch(): RegistrarGeracao {
+ *  exposta para o job do lote reusar sem duplicar a chamada da RPC.
+ *
+ *  Sem `forcar`, a RPC ignora a edição cuja versão mais recente tem a
+ *  mesma hash de fatos. A exceção é a versão rejeitada com o motivo da
+ *  regeneração (tecla G): aí o registrar repete a chamada forçando, senão
+ *  "regenerar" nunca refaria nada enquanto os fatos não mudassem.
+ *  Com `forcar` (botão "Regenerar todas"), toda edição ganha versão nova. */
+export function registrarGeracaoBatch(
+  opcoes: { forcar?: boolean } = {},
+): RegistrarGeracao {
   const admin = createAdminClient();
-  return async (entrada) => {
-    const { data, error } = await admin.rpc("retrospectiva_geracao_registrar", {
+  const forcarTudo = opcoes.forcar === true;
+  const registrar = (
+    entrada: Parameters<RegistrarGeracao>[0],
+    forcar: boolean,
+  ) =>
+    admin.rpc("retrospectiva_geracao_registrar", {
       p_leitor: entrada.leitor,
       p_papel: entrada.papel,
       p_edicao_key: entrada.edicaoKey,
@@ -58,10 +72,33 @@ export function registrarGeracaoBatch(): RegistrarGeracao {
       p_fatos: entrada.fatos,
       p_montagem: entrada.montagem,
       p_gerado_em: entrada.geradoEm,
-      p_forcar: false,
+      p_forcar: forcar,
     });
+  return async (entrada) => {
+    const { data, error } = await registrar(entrada, forcarTudo);
     if (error) return { erro: error.message };
-    return { id: (data as string | null) ?? null };
+    const id = (data as string | null) ?? null;
+    if (id || forcarTudo) return { id };
+
+    const { data: recente, error: erroLeitura } = await admin
+      .from("retrospectiva_geracoes")
+      .select("estado, motivo_rejeicao")
+      .eq("leitor_profile_id", entrada.leitor)
+      .eq("papel_leitura", entrada.papel)
+      .eq("edicao_key", entrada.edicaoKey)
+      .order("versao", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (erroLeitura) return { erro: erroLeitura.message };
+    if (
+      recente?.estado !== "rejeitada" ||
+      recente.motivo_rejeicao !== MOTIVO_REGENERACAO
+    ) {
+      return { id: null };
+    }
+    const forcada = await registrar(entrada, true);
+    if (forcada.error) return { erro: forcada.error.message };
+    return { id: (forcada.data as string | null) ?? null };
   };
 }
 
