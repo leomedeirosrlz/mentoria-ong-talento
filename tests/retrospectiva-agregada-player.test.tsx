@@ -409,8 +409,15 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     expect(m.alvo.querySelector('[data-competencias="true"]')).toBeNull();
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" })); });
     expect(m.alvo.querySelector('[data-competencias="true"]')).not.toBeNull();
-    expect(m.alvo.textContent).toContain("O que você já faz bem");
-    expect(m.alvo.textContent).toContain("+4 competências");
+    expect(m.alvo.textContent).toContain("Quatro competências viraram “já faço bem”");
+    // A roda tem uma fatia tocável por competência; tocar mostra o começo e o agora.
+    const fatias = m.alvo.querySelectorAll<SVGPathElement>('[data-competencias="true"] [role="button"]');
+    expect(fatias).toHaveLength(10);
+    act(() => { fatias[7].dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(fatias[7].getAttribute("aria-pressed")).toBe("true");
+    expect(m.alvo.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      "Cumprir combinados e avisar com antecedência quando preciso remarcar. No começo: Já faço bem. Agora: Preciso desenvolver.",
+    );
 
     const palco = m.alvo.querySelector("main")!;
     vi.spyOn(palco, "getBoundingClientRect").mockReturnValue({
@@ -444,8 +451,9 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     const btnLeitura = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Modo leitura"]')!;
     act(() => clicar(btnLeitura));
     expect(m.alvo.querySelector('[aria-label="Modo leitura da retrospectiva"]')).not.toBeNull();
-    expect(m.alvo.textContent).toContain("5/12");
-    expect(m.alvo.textContent).toContain("9/12");
+    expect(m.alvo.textContent).toContain("5/10");
+    expect(m.alvo.textContent).toContain("8/10");
+    expect(m.alvo.textContent).toContain("Sustentar o silêncio quando o outro está pensando");
   });
 
   it("EdicaoAgregada embutida (ocultarFechar) não sequestra ArrowRight/ArrowLeft da fila de revisão", async () => {

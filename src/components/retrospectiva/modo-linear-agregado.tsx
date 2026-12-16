@@ -13,6 +13,7 @@ import type {
 import type { RetroMomento } from "@/lib/retrospectiva-momentos";
 import { duracaoTexto } from "@/lib/retrospectiva-momentos";
 import { medidaDeTempo } from "@/lib/retrospectiva-stories";
+import { leituraDasCompetencias } from "@/lib/retrospectiva-competencias";
 import { formatarPeriodoCartaz, tituloCartaz } from "./cartaz-agregado";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 
@@ -206,6 +207,9 @@ function MomentoLinear({
       const { jaFacoBemInicio: ini, jaFacoBemFim: fim, total } = momento;
       if (total <= 0 || (ini == null && fim == null)) return null;
       const delta = ini != null && fim != null ? fim - ini : null;
+      const cresceram = momento.itens
+        ? leituraDasCompetencias(momento.itens).cresceram
+        : [];
       return (
         <div className="space-y-2" data-competencias="true">
           <p className="font-mono text-xs text-[#c7e08a]">
@@ -234,6 +238,19 @@ function MomentoLinear({
               </span>
             )}
           </div>
+          {cresceram.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm text-white/85">Viraram “já faço bem”:</p>
+              <ul className="space-y-1 text-sm text-[#FAF8F0]">
+                {cresceram.map((c) => (
+                  <li key={c.id} className="flex gap-2">
+                    <span aria-hidden className="mt-1.5 size-2 shrink-0 rounded-full bg-[#FFD531]" />
+                    <span>{c.rotulo}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       );
     }

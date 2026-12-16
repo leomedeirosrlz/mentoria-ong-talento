@@ -1,0 +1,208 @@
+.cena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.6dvh, 16px);
+  width: 100%;
+  height: 100%;
+  padding: max(68px, 9dvh) 12px max(20px, 3.5dvh);
+  text-align: center;
+  color: #faf8f0;
+}
+
+.manchete {
+  max-width: min(20ch, 100%);
+  font-size: clamp(1.45rem, min(5.8vw, 4.6dvh), 2.25rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.realce {
+  color: #ffd531;
+  font-weight: 500;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(250 248 240 / 0.2);
+  border-radius: 999px;
+  color: rgb(250 248 240 / 0.8);
+  font-size: clamp(0.875rem, 3.6vw, 1rem);
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.chip:hover {
+  color: #faf8f0;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: rgb(250 248 240 / 0.55);
+  background: rgb(250 248 240 / 0.14);
+  color: #faf8f0;
+  font-weight: 500;
+}
+
+.chip[data-qual="agora"][aria-pressed="true"] {
+  border-color: rgb(197 223 141 / 0.6);
+}
+
+.chip:focus-visible,
+.alvo:focus-visible {
+  outline: 2px solid #ffd531;
+  outline-offset: 2px;
+}
+
+.amostra {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: rgb(250 248 240 / 0.78);
+}
+
+.amostra[data-qual="agora"] {
+  background: linear-gradient(90deg, #c5df8d 50%, #ffd531 50%);
+}
+
+.palco {
+  width: min(100%, 42dvh, 22rem);
+  aspect-ratio: 1;
+}
+
+.roda {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.alvo {
+  cursor: pointer;
+  outline: none;
+}
+
+.alvo:focus-visible {
+  stroke: #ffd531;
+  stroke-width: 2;
+}
+
+.numero {
+  fill: #faf8f0;
+  font: 600 56px/1 var(--font-jbmono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.legenda {
+  fill: rgb(250 248 240 / 0.78);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.leitura {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100%, 26rem);
+}
+
+.cartao {
+  display: grid;
+  width: 100%;
+  min-height: 4.6rem;
+  padding: 10px 18px;
+  border: 1px solid rgb(250 248 240 / 0.18);
+  border-radius: 18px;
+  background: rgb(13 33 37 / 0.7);
+}
+
+.cartao[data-movimento="cresceu"] {
+  border-color: rgb(255 213 49 / 0.55);
+}
+
+.cartaoMiolo {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+}
+
+.competencia {
+  font-size: clamp(0.95rem, 3.9vw, 1.1rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.passagem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: clamp(0.8rem, 3.3vw, 0.92rem);
+  color: rgb(250 248 240 / 0.78);
+}
+
+.passagem strong {
+  font-weight: 600;
+  color: #faf8f0;
+}
+
+.cartao[data-movimento="cresceu"] .passagem strong {
+  color: #ffd531;
+}
+
+.cartao[data-movimento="manteve"] .passagem strong,
+.cartao[data-movimento="unica"] .passagem strong {
+  color: #d6f49e;
+}
+
+.seta {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+.dica {
+  max-width: 34ch;
+  font-size: clamp(0.8125rem, 3.4vw, 0.9375rem);
+  line-height: 1.35;
+  color: rgb(250 248 240 / 0.88);
+  text-wrap: balance;
+}
+
+.contagem {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-height: 600px) {
+  .cena {
+    padding-top: max(52px, 7dvh);
+    padding-bottom: max(12px, 2.5dvh);
+    gap: 6px;
+  }
+
+  .palco {
+    width: min(100%, 36dvh, 18rem);
+  }
+
+  .dica {
+    display: none;
+  }
+}

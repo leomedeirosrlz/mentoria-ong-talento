@@ -125,6 +125,29 @@ describe("momentosRetrospectiva", () => {
     });
   });
 
+  it("mentor: competências trazem cada item do checklist com começo e fim", () => {
+    const campos = ["comp_1", "comp_2", "comp_3"].map(
+      (id) => ({ id, label: id, tipo: "select" }) as unknown as FormularioCampo,
+    );
+    const ms = momentosRetrospectiva(
+      dados({
+        checklist: {
+          campos,
+          inicio: { respostas: { comp_1: "Preciso desenvolver", comp_2: "Já faço bem" }, respondidoEm: null },
+          final: { respostas: { comp_1: "Já faço bem", comp_2: "Já faço bem", comp_3: "Preciso desenvolver" }, respondidoEm: null },
+        },
+      }),
+      { papel: "mentor" },
+    );
+    const comp = pega(ms, "competencias")!;
+    expect(comp).toMatchObject({ jaFacoBemInicio: 1, jaFacoBemFim: 2, total: 3 });
+    expect(comp.itens?.map((i) => [i.id, i.curto, i.inicio, i.fim])).toEqual([
+      ["comp_1", "Escuta atenta", false, true],
+      ["comp_2", "Perguntas abertas", true, true],
+      ["comp_3", "Sustentar o silêncio", null, false],
+    ]);
+  });
+
   it("jovem: sem registros, sem competências, sem avaliação do mentor; visão entra", () => {
     const ms = momentosRetrospectiva(dados(), {
       papel: "jovem",

@@ -1,4 +1,5 @@
 import { COMPETENCIA_OPCOES, extraiRodaDaVida, type RodaDaVida } from "./forms/schema";
+import { itensDaAutoavaliacao, type ItemCompetencia } from "./retrospectiva-competencias";
 import type {
   DadosRetrospectiva,
   FaseRetrospectiva,
@@ -93,6 +94,9 @@ export type RetroMomento =
       jaFacoBemInicio: number | null;
       jaFacoBemFim: number | null;
       total: number;
+      /** Cada competência com as duas marcações. Edições salvas antes
+       *  desta leitura só têm as contagens. */
+      itens?: ItemCompetencia[];
     }
   // Destaques (spec 034): derivados pelo motor em retrospectiva-destaques.ts.
   | {
@@ -364,6 +368,11 @@ export function momentosRetrospectiva(
           jaFacoBemInicio: ini,
           jaFacoBemFim: fim,
           total: totalComp,
+          itens: itensDaAutoavaliacao(
+            dados.checklist.campos,
+            dados.checklist.inicio,
+            dados.checklist.final,
+          ),
         });
       }
     }

@@ -20,6 +20,7 @@ import {
   type AreaRodaStory,
 } from "./retrospectiva-stories";
 import type { Trilha } from "./types";
+import { leituraDasCompetencias } from "./retrospectiva-competencias";
 
 export type PapelAgregado = "jovem" | "mentor";
 
@@ -415,8 +416,13 @@ function tempoDaResposta(tela: TelaAgregada): number {
           leitura(notas.flatMap((t) => [t.rotulo, t.texto])),
       );
     }
-    case "competencias":
-      return 6800;
+    case "competencias": {
+      // A roda passeia pelas competências que viraram "já faço bem".
+      const passeio = tela.competencias.itens
+        ? leituraDasCompetencias(tela.competencias.itens).cresceram.length
+        : 0;
+      return Math.max(6800, 3200 + (passeio > 1 ? passeio * INTERVALO_AREA_RODA : 0));
+    }
     case "roda": {
       const areas = momentoRodaParaAreas(tela.roda).length;
       return 2600 + (areas > 1 ? areas * INTERVALO_AREA_RODA : 0) + extra;

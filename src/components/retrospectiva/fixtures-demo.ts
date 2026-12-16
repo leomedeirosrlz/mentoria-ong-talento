@@ -4,7 +4,8 @@ import {
   escolherFato,
   fatosDaAtividade,
 } from "@/lib/retrospectiva-atividade";
-import type { RodaDaVida } from "@/lib/forms/schema";
+import { COMPETENCIAS_MENTOR, type RodaDaVida } from "@/lib/forms/schema";
+import { COMPETENCIAS_CURTAS } from "@/lib/retrospectiva-competencias";
 import type { DadosRetrospectiva } from "@/lib/retrospectiva";
 import {
   comporEdicaoRetrospectiva,
@@ -277,6 +278,21 @@ export function normalizarModoAgregadoDemo(
   return null;
 }
 
+// Começo e fim do checklist de competências do mentor: quatro viraram
+// "já faço bem", quatro já eram, uma recuou e uma segue em desenvolvimento.
+const AUTOAVALIACAO_DEMO: readonly (readonly [boolean, boolean])[] = [
+  [true, true],
+  [false, true],
+  [false, true],
+  [true, true],
+  [true, true],
+  [false, false],
+  [true, true],
+  [true, false],
+  [false, true],
+  [false, true],
+];
+
 // Dados fictícios da demo. Só os instrumentos já preenchidos entram como
 // momentos prontos. Roteiro, datas, capítulos e cartaz passam pela geração real.
 function instrumentosDemo(mentor: boolean): RetroMomento[] {
@@ -321,8 +337,16 @@ function instrumentosDemo(mentor: boolean): RetroMomento[] {
         {
           tipo: "competencias",
           jaFacoBemInicio: 5,
-          jaFacoBemFim: 9,
-          total: 12,
+          jaFacoBemFim: 8,
+          total: 10,
+          // Marcações fictícias nas dez competências oficiais do checklist.
+          itens: COMPETENCIAS_MENTOR.map((rotulo, i) => ({
+            id: `comp_${i + 1}`,
+            rotulo,
+            curto: COMPETENCIAS_CURTAS[i],
+            inicio: AUTOAVALIACAO_DEMO[i][0],
+            fim: AUTOAVALIACAO_DEMO[i][1],
+          })),
         },
       ]
     : [

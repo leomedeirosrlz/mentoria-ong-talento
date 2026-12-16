@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { motion } from "motion/react";
 import { LizaBlob } from "@/components/liza/liza-blob";
 import { NumeroVivo } from "./numero-vivo";
 import { ArrowRight } from "@phosphor-icons/react";
@@ -14,12 +13,12 @@ import {
 import type { CombinadoStory } from "@/lib/retrospectiva-stories";
 import { CenaCombinados } from "./cena-combinados";
 import { CenaRodaVida } from "./cena-roda-vida";
+export { CenaCompetencias } from "./cena-competencias";
 import { LinhaRevelada } from "./texto-em-cena";
 import { CenaPrimeiroDia } from "./cena-primeira-conversa";
 import styles from "./cenas-agregadas.module.css";
 import pessoaisStyles from "./pessoais.module.css";
 
-const CURVA_ENTRADA = [0.22, 1, 0.36, 1] as const;
 
 export function CenaCapaCapitulo({
   tela,
@@ -196,100 +195,6 @@ export function CenaRegistrosEditorial({
           </Button>
         ) : (
           recorte
-        )}
-      </div>
-    </section>
-  );
-}
-
-// A carta pede um toque; se ninguém tocar, ela se abre sozinha.
-
-export function CenaCompetencias({
-  tela,
-  parado,
-}: {
-  tela: Extract<TelaAgregada, { tipo: "competencias" }>;
-  parado: boolean;
-}) {
-  const { jaFacoBemInicio, jaFacoBemFim, total } = tela.competencias;
-  const ini = jaFacoBemInicio;
-  const fim = jaFacoBemFim;
-  const delta = ini != null && fim != null ? fim - ini : null;
-  const pctIni =
-    ini != null && total > 0 ? Math.min(100, (ini / total) * 100) : 0;
-  const pctFim =
-    fim != null && total > 0 ? Math.min(100, (fim / total) * 100) : 0;
-
-  return (
-    <section
-      aria-label={tela.tituloAcessivel}
-      className={styles.cena}
-      data-competencias="true"
-    >
-      <div className={styles.miolo}>
-        <h2 className={styles.tituloMedio}>
-          <LinhaRevelada parado={parado}>O que você já faz bem</LinhaRevelada>
-          <em>
-            <LinhaRevelada atraso={0.2} parado={parado}>
-              na hora de orientar
-            </LinhaRevelada>
-          </em>
-        </h2>
-
-        <div className={styles.barrasComp}>
-          {ini != null && (
-            <div className={styles.linhaComp}>
-              <div className={styles.cabecaComp}>
-                <span>No começo</span>
-                <span className={styles.valorComp}>
-                  {ini} / {total}
-                </span>
-              </div>
-              <div className={styles.trilhoComp}>
-                <motion.div
-                  className={`${styles.preenchimentoComp} ${styles.preenchimentoInicio}`}
-                  initial={{ scaleX: parado ? pctIni / 100 : 0 }}
-                  animate={{ scaleX: pctIni / 100 }}
-                  transition={{
-                    duration: parado ? 0 : 0.65,
-                    ease: CURVA_ENTRADA,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-          {fim != null && (
-            <div className={styles.linhaComp}>
-              <div className={styles.cabecaComp}>
-                <span>Agora</span>
-                <span className={styles.valorComp}>
-                  {fim} / {total}
-                </span>
-              </div>
-              <div className={styles.trilhoComp}>
-                <motion.div
-                  className={styles.preenchimentoComp}
-                  initial={{ scaleX: parado ? pctFim / 100 : 0 }}
-                  animate={{ scaleX: pctFim / 100 }}
-                  transition={{
-                    duration: parado ? 0 : 0.75,
-                    delay: parado ? 0 : 0.14,
-                    ease: CURVA_ENTRADA,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {delta != null && (
-          <p className={styles.deltaDestaque}>
-            {delta > 0
-              ? `+${delta} ${delta === 1 ? "competência" : "competências"}`
-              : delta === 0
-                ? "A mesma quantidade nas duas avaliações"
-                : `${delta} em relação ao início`}
-          </p>
         )}
       </div>
     </section>
