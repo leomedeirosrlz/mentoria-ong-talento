@@ -75,6 +75,9 @@ export type RetroMomento =
       atingidas: number;
       total: number;
       lista: { titulo: string; atingidaEm: string | null }[];
+      /** Títulos das metas ainda em andamento, na ordem do plano. Opcional:
+       *  cenas montadas antes do campo seguem válidas e só não mostram título. */
+      andamento?: string[];
       /** a Declaração de Visão — texto dela, só no recorte da jovem */
       visao: string | null;
     }
@@ -333,6 +336,9 @@ export function momentosRetrospectiva(
       atingidas: dados.pdm?.atingidas ?? 0,
       total: dados.pdm?.total ?? 0,
       lista: dados.pdm?.atingidasLista ?? [],
+      andamento: (dados.pdm?.emAndamentoLista ?? [])
+        .map((m) => m.titulo.trim())
+        .filter(Boolean),
       visao,
     });
   }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // O que a história mostra tem de estar nos dados: sem "meta em andamento"
 // no lugar de título, sem Roda vazia, sem título do cronograma como assunto.
+import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CenaPlanoMetas } from "@/components/retrospectiva/cenas-agregadas";
 import { obterCenasAgregadasDemo } from "@/components/retrospectiva/fixtures-demo";
@@ -22,7 +23,12 @@ afterEach(() => {
   desmontar = undefined;
 });
 
-function plano(atingidas: number, total: number, lista: string[]): Plano {
+function plano(
+  atingidas: number,
+  total: number,
+  lista: string[],
+  andamento?: string[],
+): Plano {
   return {
     id: "plano",
     tipo: "plano",
@@ -33,7 +39,7 @@ function plano(atingidas: number, total: number, lista: string[]): Plano {
     tituloAcessivel: "Metas do plano",
     chavesOrigem: [],
     emAndamento: false,
-    plano: { tipo: "plano", atingidas, total, lista: lista.map((titulo) => ({ titulo })) } as Plano["plano"],
+    plano: { tipo: "plano", atingidas, total, lista: lista.map((titulo) => ({ titulo })), andamento } as Plano["plano"],
   };
 }
 
@@ -55,6 +61,31 @@ describe("metas do plano", () => {
     expect(botoes[0].getAttribute("aria-label")).toBe("Alcançada: Terminar o currículo");
     expect(m.alvo.textContent).toContain("Terminar o currículo");
     expect(m.alvo.textContent).not.toContain("Meta em andamento");
+  });
+
+  it("meta em andamento com título também vira estrela clicável, dita como em andamento", () => {
+    const m = montar(
+      <CenaPlanoMetas
+        tela={plano(1, 3, ["Terminar o currículo"], ["Conseguir o estágio"])}
+        parado
+      />,
+    );
+    desmontar = m.desmontar;
+    const botoes = [...m.alvo.querySelectorAll("button")];
+    expect(botoes.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Alcançada: Terminar o currículo",
+      "Em andamento: Conseguir o estágio",
+    ]);
+    act(() => botoes[1].click());
+    expect(m.alvo.textContent).toContain("Em andamento: Conseguir o estágio");
+  });
+
+  it("sem alcance, mas com título em andamento, mostra o título e não o genérico", () => {
+    const m = montar(<CenaPlanoMetas tela={plano(0, 2, [], ["Aprender inglês"])} parado />);
+    desmontar = m.desmontar;
+    expect(m.alvo.textContent).toContain("Em andamento: Aprender inglês");
+    expect(m.alvo.textContent).not.toContain("Meta em andamento");
+    expect(m.alvo.querySelectorAll("button")).toHaveLength(1);
   });
 });
 

@@ -192,6 +192,8 @@ describe("resumoPdm", () => {
     expect(r?.total).toBe(3);
     expect(r?.atingidas).toBe(2);
     expect(r?.atingidasLista.map((m) => m.titulo)).toEqual(["A", "C"]);
+    // a meta ainda aberta vem à parte, sem a descartada
+    expect(r?.emAndamentoLista?.map((m) => m.titulo)).toEqual(["B"]);
   });
 });
 

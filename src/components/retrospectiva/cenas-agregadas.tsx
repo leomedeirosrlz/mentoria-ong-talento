@@ -279,22 +279,30 @@ export function CenaPlanoMetas({
 }) {
   const { plano, papel } = tela;
   const [indice, escolher] = useState(0);
-  // Uma estrela por meta do plano; acesa = alcançada. Só a estrela alcançada
-  // tem título pra mostrar: a apagada é enfeite, não botão, e nunca vira um
-  // "Meta em andamento" no lugar de um título de verdade.
+  // Uma estrela por meta do plano; acesa = alcançada. Toda estrela com
+  // título de verdade vira botão (alcançada ou em andamento); a sem título é
+  // enfeite, e nunca aparece um "Meta em andamento" no lugar de um título.
   const estrelas = useMemo(
     () =>
       plano.total > 0 && plano.total <= 8
         ? Array.from({ length: plano.total }, (_, i) => {
-            const titulo = i < plano.atingidas ? plano.lista[i]?.titulo?.trim() : null;
-            return { alcancada: i < plano.atingidas, titulo: titulo || null };
+            const alcancada = i < plano.atingidas;
+            const bruto = alcancada
+              ? plano.lista[i]?.titulo
+              : plano.andamento?.[i - plano.atingidas];
+            return { alcancada, titulo: bruto?.trim() || null };
           })
         : [],
-    [plano.atingidas, plano.lista, plano.total],
+    [plano.atingidas, plano.lista, plano.andamento, plano.total],
   );
   const comTitulo = estrelas.some((m) => m.titulo);
-  const meta = comTitulo
-    ? (estrelas[indice]?.titulo ?? null)
+  const escolhida = comTitulo
+    ? (estrelas[indice]?.titulo ? estrelas[indice] : estrelas.find((m) => m.titulo))
+    : null;
+  const meta = escolhida
+    ? escolhida.alcancada
+      ? escolhida.titulo
+      : `Em andamento: ${escolhida.titulo}`
     : plano.atingidas > 0
       ? (plano.lista[0]?.titulo?.trim() || null)
       : null;
@@ -341,12 +349,12 @@ export function CenaPlanoMetas({
                   size={null}
                   type="button"
                   data-no-story-tap="true"
-                  data-alcancada
-                  aria-label={`Alcançada: ${m.titulo}`}
-                  aria-pressed={i === indice}
+                  data-alcancada={m.alcancada || undefined}
+                  aria-label={`${m.alcancada ? "Alcançada" : "Em andamento"}: ${m.titulo}`}
+                  aria-pressed={escolhida === m}
                   onClick={() => escolher(i)}
                 >
-                  <EstrelaDePapel acesa />
+                  <EstrelaDePapel acesa={m.alcancada} />
                 </Button>
               ) : (
                 <span key={i} aria-hidden data-alcancada={m.alcancada || undefined}>
@@ -358,7 +366,7 @@ export function CenaPlanoMetas({
         )}
         {meta && (
           <p className={styles.metaEscolhida} aria-live="polite">
-            <LinhaRevelada key={indice} parado={parado}>
+            <LinhaRevelada key={meta} parado={parado}>
               {meta}
             </LinhaRevelada>
           </p>

@@ -392,6 +392,7 @@ function instrumentosDemo(mentor: boolean): RetroMomento[] {
               atingidaEm: "2026-06-18",
             },
           ],
+          andamento: ["Conseguir o primeiro estágio em dados"],
           visao:
             "Construir minha entrada em tecnologia com consistência, aprendendo em equipe e apoiando outros jovens depois.",
         },
