@@ -202,6 +202,27 @@ describe("montarPlanoEmDia — grade como preferência forte (518)", () => {
     ).toBe(true);
   });
 
+  it("a preferência nunca empurra pra depois do encerramento uma data que cabia antes", () => {
+    // o passo cabe na terça 13; o único dia comum (quinta 15) passa do
+    // encerramento (quarta 14). A grade é preferência: o passo fica na
+    // terça, marca foraDaGrade e o plano fecha
+    const p = montarPlanoEmDia({
+      dupla: dupla(),
+      eventos: [
+        ev("encontro", "2026-01-07", { numero: 16 }),
+        ev("evento_encerramento", "2026-01-14"),
+      ],
+      ritmo: 2,
+      disponibilidade: grid("qui"),
+      hoje: HOJE,
+    });
+    expect(p.aplicavel).toBe(true);
+    if (!p.aplicavel) return;
+    expect(p.passos[0].data).toBe("2026-01-13");
+    expect(p.passos[0].foraDaGrade).toBe(true);
+    expect(p.dataRecuperacao).toBe("2026-01-13");
+  });
+
   it("sem grade nenhuma a simulação segue normal (combinar sem a grade)", () => {
     const p = montarPlanoEmDia({
       dupla: dupla(),

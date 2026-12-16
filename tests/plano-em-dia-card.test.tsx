@@ -44,7 +44,7 @@ import {
 import type { RecessoDaFicha } from "@/components/recesso-dupla-card";
 import type { PassoPlano, PlanoAplicavel } from "@/lib/plano-em-dia";
 import type { Dupla } from "@/lib/types";
-import { assentar, botao, clicar, esperar, montar } from "./dom";
+import { assentar, botao, clicar, digitar, esperar, montar } from "./dom";
 
 const PASSO: PassoPlano = {
   numero: 5,
@@ -488,6 +488,54 @@ describe("wizard staff com recesso pendente (0245)", () => {
     const texto = folha().textContent ?? "";
     expect(texto).not.toContain("Dá para enviar assim");
     expect(botao(folha(), "Avançar").disabled).toBe(true);
+    desmontar();
+  });
+});
+
+// O "Outro" ritmo simula com debounce de 300ms. Responder o recesso
+// antes do timer disparar fazia o timer chegar depois com as respostas
+// do render em que foi armado (recesso ainda pendente) e ganhar a
+// corrida: a prévia voltava pra pausa e o "Combinar" travava. A
+// simulação que vale é sempre a da última resposta.
+describe("wizard: ritmo digitado não atropela a resposta seguinte", () => {
+  beforeEach(() => {
+    vi.mocked(simularPlano).mockReset();
+    vi.mocked(simularPlano).mockResolvedValue({ ...SIM_STAFF, lado: "mentor" });
+  });
+
+  it("responder o recesso logo depois de digitar o ritmo mantém a resposta na prévia", async () => {
+    const { desmontar } = montar(
+      <CombinarPlano duplaId="d-1" lado="mentor" defaultOpen />
+    );
+    await assentar();
+    await esperar(240);
+    const outro = folha().querySelector<HTMLInputElement>(
+      'input[name="ritmo"][value="outro"]'
+    );
+    expect(outro).not.toBeNull();
+    act(() => clicar(outro!));
+    await assentar();
+    const campo = folha().querySelector<HTMLInputElement>(
+      'input[aria-label="Outro número de encontros por semana"]'
+    );
+    expect(campo).not.toBeNull();
+    act(() => digitar(campo!, "7"));
+    await assentar();
+    act(() => clicar(botao(folha(), "Avançar")));
+    await assentar();
+    const seguir = folha().querySelector<HTMLInputElement>(
+      'input[name="recesso-ce-1"][value="seguem"]'
+    );
+    expect(seguir).not.toBeNull();
+    act(() => clicar(seguir!));
+    await assentar();
+    // passa da janela do debounce: um timer velho dispararia aqui
+    await esperar(400);
+    const ultima = vi.mocked(simularPlano).mock.calls.at(-1);
+    expect(ultima?.[1]).toMatchObject({
+      ritmo: 7,
+      decisoes: [{ cicloEventoId: "ce-1", usa: false }],
+    });
     desmontar();
   });
 });

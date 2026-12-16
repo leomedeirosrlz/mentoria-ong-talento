@@ -259,6 +259,15 @@ export function CombinarPlano({
     semGrade?: boolean | null;
     fusao?: number[][] | null;
   } = {}) => {
+    // o "Outro" ritmo simula com debounce e o timer guarda as respostas
+    // do render em que foi armado: se outra resposta simula antes dele
+    // disparar (o recesso respondido logo depois de digitar), o timer
+    // viria depois com as respostas velhas e ganharia a corrida. Esta
+    // chamada já leva o ritmo digitado, então o timer pendente sai
+    if (deb.current) {
+      clearTimeout(deb.current);
+      deb.current = null;
+    }
     const n = ++chamada.current;
     iniciarSim(async () => {
       const r = await simularPlano(duplaId, {
