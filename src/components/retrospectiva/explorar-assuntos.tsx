@@ -88,9 +88,11 @@ function MapaDosEncontros({ grupos, realce, parado, resumo }: {
   resumo: string;
 }) {
   let ordem = 0;
+  // Muitos encontros (várias duplas longas) encolhem as pastilhas para o mapa caber.
+  const total = grupos.reduce((n, g) => n + g.colunas.length, 0);
   return (
     <div className={styles.mapa} role="img" aria-label={resumo} data-mapa=""
-      data-realce={realce != null || undefined}>
+      data-realce={realce != null || undefined} data-denso={total > 24 || undefined}>
       {grupos.map((g) => (
         <div key={g.prefixo} className={styles.grupo}>
           <div className={styles.colunas}>

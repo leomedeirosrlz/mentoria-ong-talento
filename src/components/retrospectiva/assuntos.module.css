@@ -71,8 +71,8 @@
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px clamp(14px,3.4vw,26px);
   margin: clamp(12px,2.2dvh,22px) 0 0;
 }
-.grupo { display: grid; gap: 6px; min-width: 0; }
-.colunas { display: flex; align-items: flex-end; gap: clamp(3px,.9vw,5px); }
+.grupo { display: grid; gap: 6px; min-width: 0; max-width: 100%; }
+.colunas { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px clamp(3px,.9vw,5px); max-width: 100%; }
 .coluna { display: flex; flex-direction: column-reverse; gap: 3px; }
 .pastilha {
   display: block; width: clamp(12px,3.4vw,18px); height: clamp(12px,3vw,16px); border-radius: 3px;
@@ -81,6 +81,8 @@
   animation: pousar .5s cubic-bezier(.22,.8,.2,1) backwards;
 }
 .pastilha[data-acesa] { opacity: 1; }
+.mapa[data-denso] .pastilha { width: clamp(8px,2.2vw,12px); height: clamp(8px,2vw,11px); border-radius: 2px; }
+.mapa[data-denso] .coluna { gap: 2px; }
 .mapa[data-realce] .pastilha[data-acesa] { transform: translateY(-2px); box-shadow: 0 0 12px color-mix(in srgb, var(--cor) 45%, transparent); }
 .pastilha[data-sem-assunto] { background: transparent; border: 1px dashed #d0e6be66; opacity: 1; }
 @keyframes pousar { from { opacity: 0; transform: translateY(-8px) scale(.6); } }
