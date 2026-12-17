@@ -147,6 +147,54 @@ describe("avisarRetrospectivaPublicada", () => {
     );
   });
 
+  it("chave desligada não busca o resto nem chama o provedor", async () => {
+    const enviar = vi.fn();
+    const supabase = supabaseFalso({
+      retrospectiva_email_config: [{ data: { enviar_emails: false }, error: null }],
+    });
+    await expect(avisarRetrospectivaPublicada(supabase, GER, enviar)).resolves.toEqual({
+      status: "desligado",
+    });
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it("chave ligada explícita mantém o envio; row ausente é ligado", async () => {
+    const enviar = vi.fn(async () => ({ enviados: 1, falhas: [] }));
+    const supabase = supabaseFalso({
+      retrospectiva_email_config: [{ data: { enviar_emails: true }, error: null }],
+      retrospectiva_versoes_coordenacao: [geracaoPublicada, { data: [{ id: GER }], error: null }],
+      profiles: [{ data: { nome: "Ana", ativo: true }, error: null }],
+      profiles_contato: [{ data: { email: "ana@exemplo.com" }, error: null }],
+    });
+    await expect(avisarRetrospectivaPublicada(supabase, GER, enviar)).resolves.toEqual({
+      status: "enviado",
+    });
+    expect(enviar).toHaveBeenCalledTimes(1);
+
+    const enviarAusente = vi.fn(async () => ({ enviados: 1, falhas: [] }));
+    const supabaseAusente = supabaseFalso({
+      retrospectiva_versoes_coordenacao: [geracaoPublicada, { data: [{ id: GER }], error: null }],
+      profiles: [{ data: { nome: "Ana", ativo: true }, error: null }],
+      profiles_contato: [{ data: { email: "ana@exemplo.com" }, error: null }],
+    });
+    await expect(
+      avisarRetrospectivaPublicada(supabaseAusente, GER, enviarAusente),
+    ).resolves.toEqual({ status: "enviado" });
+    expect(enviarAusente).toHaveBeenCalledTimes(1);
+  });
+
+  it("erro ao ler a config não envia e devolve falha (fail-safe)", async () => {
+    const enviar = vi.fn();
+    const supabase = supabaseFalso({
+      retrospectiva_email_config: [{ data: null, error: { message: "rls" } }],
+    });
+    await expect(avisarRetrospectivaPublicada(supabase, GER, enviar)).resolves.toEqual({
+      status: "falhou",
+      motivo: "configuração de e-mail indisponível",
+    });
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
   it("republicação da mesma edição não envia", async () => {
     const enviar = vi.fn();
     const supabase = supabaseFalso({

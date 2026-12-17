@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/queries";
+import { createClient } from "@/lib/supabase/server";
 import {
   lerFilaRetrospectivas,
   lerVersaoPublicadaDaEdicao,
 } from "@/lib/retrospectiva-geracoes";
+import { lerConfigEmailRetrospectiva } from "@/lib/retrospectiva-email-config";
+import { EmailRetrospectivaToggle } from "@/components/retrospectiva/email-toggle";
 import { FilaRevisaoRetrospectivas } from "@/components/retrospectiva/fila-revisao";
 import { LoteDisparoRetrospectiva } from "@/components/retrospectiva/lote-disparo";
 import type { ItemFilaRevisao } from "@/lib/retrospectiva-fila-progresso";
@@ -38,6 +41,13 @@ export default async function RetrospectivasRevisaoPage({
   const itemInicial = primeiroParam(sp.item);
   const modoInicial = primeiroParam(sp.modo) === "imersivo";
 
+  const supabase = await createClient();
+  const configEmail = await lerConfigEmailRetrospectiva(supabase);
+  const emailLigado = configEmail.ok ? configEmail.enviarEmails : true;
+  if (!configEmail.ok) {
+    console.error("retrospectivas: configuração de e-mail indisponível");
+  }
+
   const fila = await lerFilaRetrospectivas();
   // diff contra a publicada: para cada item com versão > 1 a página já
   // traz o retrato da publicada anterior — a fila não relê nada no client;
@@ -70,6 +80,7 @@ export default async function RetrospectivasRevisaoPage({
 
   return (
     <div className="mx-auto w-full max-w-6xl">
+      <EmailRetrospectivaToggle ligadoInicial={emailLigado} />
       <LoteDisparoRetrospectiva />
       <FilaRevisaoRetrospectivas
         itens={itens}

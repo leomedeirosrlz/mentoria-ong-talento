@@ -112,6 +112,37 @@ export async function regenerarRetrospectiva(id: string) {
   return transicionar(id, "rejeitar", MOTIVO_REGENERACAO);
 }
 
+/** Liga/desliga o e-mail "Sua retrospectiva está pronta" na fila.
+ *  A row singleton (id=true) da 0259 é upsertada pela policy de coordenação;
+ *  ausência da row continua equivalendo a ligado. */
+export async function definirEnvioEmailRetrospectiva(
+  ligado: boolean,
+): Promise<{ ok: true; ligado: boolean } | { error: string }> {
+  if (typeof ligado !== "boolean") {
+    return { error: "Informe ligado ou desligado." } as const;
+  }
+  const ctx = await contexto();
+  if ("error" in ctx) {
+    return { error: ctx.error ?? "Não foi possível alterar a configuração." };
+  }
+
+  const { error } = await ctx.supabase.from("retrospectiva_email_config").upsert(
+    {
+      id: true,
+      enviar_emails: ligado,
+      atualizado_por: ctx.eu.id,
+      atualizado_em: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
+  if (error) {
+    console.error("definirEnvioEmailRetrospectiva:", error.message);
+    return { error: "Não consegui salvar a configuração de e-mail. Tente de novo." } as const;
+  }
+  revalidatePath("/retrospectivas");
+  return { ok: true as const, ligado };
+}
+
 /** Omitir conector (tecla O): o texto da junção vira o neutro da
  *  biblioteca — nunca buraco na frase. A cirurgia no jsonb é código puro
  *  aqui no servidor; a RPC trava o estado rascunho e audita no ledger. */

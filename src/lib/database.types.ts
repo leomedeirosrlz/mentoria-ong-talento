@@ -7734,6 +7734,35 @@ export type Database = {
           },
         ]
       }
+      retrospectiva_email_config: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          enviar_emails: boolean
+          id: boolean
+        }
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          enviar_emails?: boolean
+          id?: boolean
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          enviar_emails?: boolean
+          id?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       retrospectiva_geracao_eventos: {
         Row: {
           ator_canal: string

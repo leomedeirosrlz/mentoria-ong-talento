@@ -17,6 +17,7 @@
 
 import { enviarEmailsLote, SITE_URL, type EnvioLoteResult } from "./email";
 import { emailRetrospectivaPronta } from "./email-templates";
+import { lerConfigEmailRetrospectiva } from "./retrospectiva-email-config";
 import type { createClient } from "./supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -26,6 +27,7 @@ export type AvisoRetrospectiva =
   | { status: "ja_avisado" }
   | { status: "sem_email" }
   | { status: "inativo" }
+  | { status: "desligado" }
   | { status: "falhou"; motivo: string };
 
 export const ASSUNTO_RETROSPECTIVA_PRONTA = "Sua retrospectiva está pronta";
@@ -97,6 +99,15 @@ export async function avisarRetrospectivaPublicada(
   }) => Promise<EnvioLoteResult> = enviarEmailsLote,
 ): Promise<AvisoRetrospectiva> {
   try {
+    // Chave desligada não busca perfil nem histórico e nunca chama o provedor.
+    // Erro de leitura da config também não envia (fail-safe); a publicação já
+    // aconteceu e não é desfeita por causa do e-mail.
+    const config = await lerConfigEmailRetrospectiva(supabase);
+    if (!config.ok) {
+      return { status: "falhou", motivo: "configuração de e-mail indisponível" };
+    }
+    if (!config.enviarEmails) return { status: "desligado" };
+
     const { data: geracao, error: errGeracao } = await supabase
       .from("retrospectiva_versoes_coordenacao")
       .select("id, leitor_profile_id, papel_leitura, edicao_key, estado")

@@ -5,11 +5,14 @@ const mocks = vi.hoisted(() => ({
   executarDisparoFila: vi.fn(),
   rpc: vi.fn(),
   avisar: vi.fn(),
+  demoAtivo: vi.fn(async () => false),
+  from: vi.fn(),
+  upsert: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/sessao-action", () => ({ me: mocks.me }));
-vi.mock("@/lib/demo/mode", () => ({ demoAtivo: vi.fn(async () => false) }));
+vi.mock("@/lib/demo/mode", () => ({ demoAtivo: mocks.demoAtivo }));
 vi.mock("@/lib/retrospectiva-geracoes", () => ({
   MOTIVO_REGENERACAO:
     "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.",
@@ -40,8 +43,10 @@ vi.mock("@/lib/retrospectiva-lote-fila", () => ({
 }));
 
 import { registrarGeracaoBatch } from "@/lib/retrospectiva-geracoes";
+import { revalidatePath } from "next/cache";
 import {
   aprovarRetrospectiva,
+  definirEnvioEmailRetrospectiva,
   publicarRetrospectiva,
   regenerarRetrospectiva,
   rejeitarRetrospectiva,
@@ -51,12 +56,18 @@ import {
 const ID = "123e4567-e89b-42d3-a456-426614174000";
 
 function sessaoComo(eu: unknown) {
-  mocks.me.mockResolvedValue({ supabase: { rpc: mocks.rpc }, me: eu });
+  mocks.me.mockResolvedValue({
+    supabase: { rpc: mocks.rpc, from: mocks.from },
+    me: eu,
+  });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.demoAtivo.mockResolvedValue(false);
   mocks.rpc.mockResolvedValue({ error: null });
+  mocks.upsert.mockResolvedValue({ error: null });
+  mocks.from.mockReturnValue({ upsert: mocks.upsert });
   mocks.avisar.mockResolvedValue({ status: "enviado" });
   mocks.executarDisparoFila.mockResolvedValue({
     ok: true,
@@ -228,5 +239,70 @@ describe("e-mail de retrospectiva pronta na publicação", () => {
       p_motivo:
         "Regeneração solicitada na revisão — a próxima montagem refaz esta edição.",
     });
+  });
+
+  it("publicação com e-mail desligado segue ok e não loga erro", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    mocks.avisar.mockResolvedValue({ status: "desligado" });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(publicarRetrospectiva(ID)).resolves.toEqual({ ok: true });
+    expect(erro).not.toHaveBeenCalled();
+    erro.mockRestore();
+  });
+});
+
+describe("chave de e-mail da retrospectiva", () => {
+  it("só coordenação ativa altera; demo e outros papéis são barrados antes do banco", async () => {
+    sessaoComo({ id: "mentor-1", role: "mentor_dpp", ativo: true });
+    expect(await definirEnvioEmailRetrospectiva(false)).toEqual({
+      error: "Somente a coordenação pode acessar a fila de retrospectivas.",
+    });
+
+    sessaoComo({ id: "coord-off", role: "coordenacao", ativo: false });
+    expect(await definirEnvioEmailRetrospectiva(true)).toMatchObject({
+      error: expect.stringContaining("coordenação"),
+    });
+
+    mocks.demoAtivo.mockResolvedValue(true);
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    expect(await definirEnvioEmailRetrospectiva(false)).toEqual({
+      error: "Modo demonstração. Nada é gravado de verdade.",
+    });
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  it("valida boolean e faz upsert da row singleton com quem atualizou", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    await expect(
+      definirEnvioEmailRetrospectiva("sim" as unknown as boolean),
+    ).resolves.toEqual({ error: "Informe ligado ou desligado." });
+    expect(mocks.upsert).not.toHaveBeenCalled();
+
+    await expect(definirEnvioEmailRetrospectiva(false)).resolves.toEqual({
+      ok: true,
+      ligado: false,
+    });
+    expect(mocks.from).toHaveBeenCalledWith("retrospectiva_email_config");
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      {
+        id: true,
+        enviar_emails: false,
+        atualizado_por: "coord-1",
+        atualizado_em: expect.any(String),
+      },
+      { onConflict: "id" },
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/retrospectivas");
+  });
+
+  it("erro do banco vira mensagem em pt-BR e não propaga exceção", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    mocks.upsert.mockResolvedValue({ error: { message: "permission denied" } });
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(definirEnvioEmailRetrospectiva(true)).resolves.toEqual({
+      error: "Não consegui salvar a configuração de e-mail. Tente de novo.",
+    });
+    expect(erro).toHaveBeenCalled();
+    erro.mockRestore();
   });
 });
