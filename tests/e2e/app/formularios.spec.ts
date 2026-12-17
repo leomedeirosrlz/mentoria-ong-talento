@@ -43,17 +43,26 @@ test.describe("guarda — Enviar formulário não oferece instrumentos da jornad
     });
     const mais = page.getByRole("button", { name: "Mais ações da dupla" });
     const dialog = page.getByRole("dialog");
+    // Inline primeiro, ⋯ de fallback NO MESMO gesto: logo após o goto a
+    // contagem do inline ainda é 0 por um instante (a decisão em-linha ×
+    // ⋯ é pós-mount) — decidir o ramo por count() mandava pro menu antes
+    // de o inline existir, e o menu, já assentado em-linha, nem tem o
+    // item (clique queimando o timeout inteiro). O clique direto no
+    // inline espera ele renderizar/hidratar sozinho; se ele nunca
+    // aparece (viewport de menu), o teto curto cai pro ⋯ na hora.
     await agirComConfirma(
       async () => {
-        if (await inline.count()) await inline.first().click();
-        else {
-          await mais.click();
+        try {
+          await inline.first().click({ timeout: 5_000 });
+        } catch {
+          await mais.click({ timeout: 5_000 });
           await page
             .getByRole("menuitem", { name: "Enviar formulário", exact: true })
-            .click();
+            .click({ timeout: 5_000 });
         }
       },
-      () => dialog.isVisible()
+      () => dialog.isVisible(),
+      30_000
     );
     await expect(
       dialog.getByRole("heading", { name: "Enviar formulário" })
@@ -69,7 +78,7 @@ test.describe("guarda — Enviar formulário não oferece instrumentos da jornad
       `button[aria-labelledby="${labelId}"]`
     );
     await agirComConfirma(
-      () => selectTrigger.click(),
+      () => selectTrigger.click({ timeout: 5_000 }),
       () => page.getByRole("option").first().isVisible()
     );
 
