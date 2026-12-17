@@ -216,10 +216,23 @@ test.describe("mentorado — shell /jovem", () => {
     await expect(encontros.getByText(/\d+º encontro/).first()).toBeVisible();
 
     // o card consolidado de documentos nos destaques aponta para /assinar/ e
-    // o item promovido não duplica dentro de "Para fazer agora"
+    // o item promovido não duplica dentro de "Para fazer agora".
+    // Com a campanha ativa (o smoke da campanha roda antes deste arquivo
+    // na ordem alfabética e deixa a fixture ativa), o motor ABSORVE os
+    // documentos dela no cartão da campanha por desenho
+    // (documentosAbsorvidosCampanhaJovem) — o consolidado some e quem
+    // representa as pendências é o slot da campanha. Os dois estados são
+    // contrato; o que não pode é nenhum dos dois aparecer.
     const destaqueDocs = page.locator('[data-destaque-card^="documentos-"]');
-    await expect(destaqueDocs).toBeVisible();
-    await expect(destaqueDocs.locator('a[href^="/assinar/"]')).toBeVisible();
+    // o slot da campanha renderiza o CardCampanhaJovem (sem
+    // data-destaque-card — o banner-carousel troca o CartaoDestaque pelo
+    // nó da campanha); o marcador estável dele é data-campanha-card
+    const slotCampanha = page.locator('[data-campanha-card="jovem"]');
+    await expect(destaqueDocs.or(slotCampanha)).toBeVisible();
+    if ((await destaqueDocs.count()) > 0) {
+      await expect(destaqueDocs).toBeVisible();
+      await expect(destaqueDocs.locator('a[href^="/assinar/"]')).toBeVisible();
+    }
     const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
     await expect(fazer.locator('a[href^="/assinar/"]')).toHaveCount(0);
 
@@ -322,7 +335,14 @@ test.describe("mentorado — shell /jovem", () => {
     await dialog
       .locator("#chamado-mensagem")
       .fill("E2E: preciso falar com meu mentor");
-    await dialog.getByRole("button", { name: "Enviar pedido" }).click();
+    // mesmo padrão dos cliques acima: clique pré-hidratação é no-op
+    // silencioso (o form fica aberto, preenchido e sem toast) — repetir
+    // o gesto até o aviso confirmar, nunca seguir com um clique só
+    await agirComConfirma(
+      () =>
+        dialog.getByRole("button", { name: "Enviar pedido" }).click(),
+      () => page.getByText(/equipe foi avisada/).isVisible()
+    );
 
     await expect(page.getByText(/equipe foi avisada/)).toBeVisible({
       timeout: 15_000,
