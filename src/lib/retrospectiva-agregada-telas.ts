@@ -22,6 +22,7 @@ import {
 import type { Trilha } from "./types";
 import { leituraDasCompetencias } from "./retrospectiva-competencias";
 import { diaCivil } from "./retrospectiva-roteiro";
+import { rotuloTemaAvaliacao } from "./ciclo";
 import {
   conclusaoDaNota,
   conclusaoDasHoras,
@@ -732,7 +733,8 @@ export function agruparCenasEmTelas(
     }
     if (papel === "jovem" && sentimentosCena) {
       for (const tema of sentimentosCena.momento.temasTop) {
-        if (tema.trim()) temasSet.add(tema.trim());
+        const limpo = tema.trim();
+        if (limpo) temasSet.add(rotuloTemaAvaliacao(limpo));
       }
     }
     if (!primeiraDataIso && trilhaCena?.momento.encontros[0]?.data) {

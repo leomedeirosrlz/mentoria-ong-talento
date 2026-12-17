@@ -140,6 +140,92 @@ describe("modelosDoCartazAgregado", () => {
 
     expect(modelos.find((m) => m.id === "jornada")?.nome).toBe("Minha prática");
   });
+
+  it("troca o cartaz Do papel pelo de metas quando metas atingidas superam combinados", () => {
+    const modelos = modelosDoCartazAgregado(
+      cartaoJovem(),
+      destaques({
+        combinadosFeitos: 1,
+        metasAtingidas: 2,
+        metasTotal: 5,
+        temasDestaque: ["Carreira"],
+        horas: { minutos: 1160, encontros: 14, escopo: "programa" },
+      }),
+    );
+    expect(modelos.map((m) => m.id)).toEqual([
+      "jornada",
+      "travessia",
+      "metas",
+      "temas",
+      "horas",
+    ]);
+    expect(modelos.find((m) => m.id === "metas")?.nome).toBe("Do plano");
+  });
+
+  it("mantém combinados quando combinados empatam ou superam as metas, e nenhum com ambos zerados", () => {
+    const empate = modelosDoCartazAgregado(
+      cartaoMentor(),
+      destaques({ combinadosFeitos: 2, metasAtingidas: 2, metasTotal: 5 }),
+    );
+    expect(empate.map((m) => m.id)).toContain("combinados");
+    expect(empate.map((m) => m.id)).not.toContain("metas");
+
+    const supera = modelosDoCartazAgregado(
+      cartaoMentor(),
+      destaques({ combinadosFeitos: 3, metasAtingidas: 2, metasTotal: 5 }),
+    );
+    expect(supera.map((m) => m.id)).toContain("combinados");
+    expect(supera.map((m) => m.id)).not.toContain("metas");
+
+    const zerados = modelosDoCartazAgregado(cartaoJovem(), destaques());
+    expect(zerados.map((m) => m.id)).toEqual(["jornada", "travessia"]);
+
+    const semTotal = modelosDoCartazAgregado(
+      cartaoJovem(),
+      destaques({ combinadosFeitos: 0, metasAtingidas: 2, metasTotal: 0 }),
+    );
+    expect(semTotal.map((m) => m.id)).not.toContain("metas");
+    expect(semTotal.map((m) => m.id)).not.toContain("combinados");
+
+    const mentorMetas = modelosDoCartazAgregado(
+      cartaoMentor(),
+      destaques({ combinadosFeitos: 0, metasAtingidas: 2, metasTotal: 5 }),
+    );
+    expect(mentorMetas.find((m) => m.id === "metas")?.nome).toBe("Metas da prática");
+  });
+});
+
+describe("cartaz de metas e rótulos dos temas", () => {
+  it.each(["9:16", "1:1"] as const)(
+    "em %s mostra a contagem de metas, estrelas e frase sem combinados",
+    (formato) => {
+      const textos = imprimirComColeta(
+        cartaoJovem(),
+        destaques({ combinadosFeitos: 1, metasAtingidas: 2, metasTotal: 5 }),
+        { ...CARTAZ_AGREGADO_INICIAL, modelo: "metas", formato },
+      );
+      const tudo = textos.join(" | ");
+      expect(tudo).toContain("Metas do");
+      expect(tudo).toContain("plano");
+      expect(tudo).toContain("2 de 5");
+      expect(tudo).toContain("metas do plano alcançadas");
+      expect(tudo).not.toContain("combinado");
+    },
+  );
+
+  it("traduz chaves técnicas dos temas no cartaz O que moveu", () => {
+    const textos = imprimirComColeta(
+      cartaoJovem(),
+      destaques({ temasDestaque: ["pdm", "bem_estar", "carreira"] }),
+      { ...CARTAZ_AGREGADO_INICIAL, modelo: "temas", formato: "9:16" },
+    );
+    const tudo = textos.join(" ");
+    expect(tudo).toContain("Projeto de vida");
+    expect(tudo).toContain("Saúde e bem-estar");
+    expect(tudo).toContain("Carreira e futuro");
+    expect(tudo).not.toContain("bem_estar");
+    expect(textos.some((t) => t.includes("pdm"))).toBe(false);
+  });
 });
 
 describe("modelo de horas do cartaz agregado", () => {
@@ -378,6 +464,7 @@ const MODELOS_PARA_MARCA: ModeloCartazAgregado[] = [
   "jornada",
   "travessia",
   "combinados",
+  "metas",
   "temas",
   "horas",
 ];
@@ -498,5 +585,37 @@ describe("CenaCardFinalAgregado", () => {
     expect(m.alvo.querySelector("footer")?.textContent).toContain(
       "Minha prática",
     );
+  });
+
+  it("descrição acessível do cartaz de metas e dos temas usa rótulos legíveis", async () => {
+    const m = montar(
+      <CenaCardFinalAgregado
+        parado
+        payload={cartaoJovem()}
+        destaques={destaques({
+          combinadosFeitos: 1,
+          metasAtingidas: 2,
+          metasTotal: 5,
+          temasDestaque: ["pdm", "bem_estar", "carreira"],
+        })}
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+
+    const metas = m.alvo.querySelector<HTMLButtonElement>(
+      'canvas[data-arte="metas"]',
+    );
+    expect(metas?.closest("button")?.getAttribute("aria-label")).toContain(
+      "2 de 5 metas do plano alcançadas",
+    );
+    const temas = m.alvo.querySelector<HTMLButtonElement>(
+      'canvas[data-arte="temas"]',
+    );
+    const ariaTemas = temas?.closest("button")?.getAttribute("aria-label") ?? "";
+    expect(ariaTemas).toContain("Projeto de vida (PDM)");
+    expect(ariaTemas).toContain("Saúde e bem-estar");
+    expect(ariaTemas).toContain("Carreira e futuro");
+    expect(ariaTemas).not.toContain("bem_estar");
   });
 });

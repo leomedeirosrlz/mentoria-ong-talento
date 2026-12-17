@@ -81,10 +81,16 @@ export function destaquesDoCapitulo(fonte: FonteDestaques): DestaquesDoCapitulo 
           encontros,
           numeros: [...numeros].sort((a, b) => a - b),
         })),
-        encontros: citados.map((numero) => {
-          const e = porNumero.get(numero)!;
-          return { numero, data: diaCivil(e.data), tema: e.tema?.trim() || null };
-        }),
+        // O mapa e a frase "X dos Y encontros" precisam de TODO encontro
+        // realizado como denominador; só as categorias citadas entram na
+        // lista de assuntos e recebem pastilha.
+        encontros: [...encontros]
+          .sort((a, b) => a.numero - b.numero)
+          .map((e) => ({
+            numero: e.numero,
+            data: diaCivil(e.data),
+            tema: e.tema?.trim() || null,
+          })),
       });
       const persona = dados.conversas?.persona;
       if (persona)

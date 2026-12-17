@@ -333,6 +333,12 @@ export const TEMAS_AVALIACAO = [
 export const TEMA_AVALIACAO_LABEL: Record<string, string> =
   Object.fromEntries(TEMAS_AVALIACAO.map((o) => [o.value, o.label]));
 
+/** Traduz a chave técnica do tema (ex.: "pdm", "bem_estar") para o rótulo
+ *  da avaliação; texto livre ou chave desconhecida volta como veio. */
+export function rotuloTemaAvaliacao(tema: string): string {
+  return TEMA_AVALIACAO_LABEL[tema] ?? tema;
+}
+
 /** Texto curto da nota em estrelas — aria-label e resumo pra quem lê a
  *  avaliação (coord, jovem, especialista). "3 de 5 estrelas". */
 export const estrelasTexto = (n: number): string =>

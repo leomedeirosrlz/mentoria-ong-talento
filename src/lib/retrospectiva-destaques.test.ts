@@ -87,19 +87,44 @@ describe("motor de destaques: cada destaque nasce quando os dados sustentam", ()
     });
   });
 
-  it("catorze encontros: lista completa, encontros citados e apelido de regra", () => {
+  it("catorze encontros: lista completa, todos os realizados como denominador e apelido de regra", () => {
     const d = destaquesDoCapitulo({ dados: dados(14), minutosEmDupla: 840 });
     const assuntos = d.momentos.find((m) => m.tipo === "assuntos");
     if (assuntos?.tipo !== "assuntos") throw new Error("sem assuntos");
     expect(assuntos.lista.map((a) => a.id)).toContain("estudos");
-    // Todo número citado tem data e tema para abrir o assunto.
+    // O mapa precisa de todos os encontros realizados, mesmo os sem match.
+    const numeros = assuntos.encontros.map((e) => e.numero);
+    expect(numeros).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
     const citados = new Set(assuntos.lista.flatMap((a) => a.numeros));
-    expect(assuntos.encontros.map((e) => e.numero)).toEqual(
-      [...citados].sort((a, b) => a - b),
-    );
+    for (const numero of citados) expect(numeros).toContain(numero);
     expect(d.momentos.find((m) => m.tipo === "persona")).toMatchObject({
       nome: "Abre-caminhos",
       origem: "regra",
+    });
+  });
+
+  it("assuntos guardam todos os encontros realizados como denominador e só citam as categorias com match", () => {
+    const base = dados(12);
+    const encontros = base.encontros.map((e) =>
+      e.numero === 4
+        ? { ...e, tema: "Currículo" }
+        : e.numero === 6
+          ? { ...e, tema: "Vagas de estágio" }
+          : { ...e, tema: "Bate-papo" },
+    );
+    const d = destaquesDoCapitulo({
+      dados: { ...base, encontros, conversas: conversasDaDupla(encontros) },
+    });
+    const assuntos = d.momentos.find((m) => m.tipo === "assuntos");
+    if (assuntos?.tipo !== "assuntos") throw new Error("sem assuntos");
+    expect(assuntos.encontros.map((e) => e.numero)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i + 1),
+    );
+    expect(assuntos.lista).toHaveLength(1);
+    expect(assuntos.lista[0]).toMatchObject({
+      id: "carreira",
+      encontros: 2,
+      numeros: [4, 6],
     });
   });
 

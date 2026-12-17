@@ -88,4 +88,27 @@ describe("CenaSentimentosTemas, ramo avancei", () => {
     ).toBe(true);
     desmontar();
   });
+
+  it("mostra o rótulo legível quando o tema vem como chave técnica", () => {
+    const base = telaComAvancei({ sim: 1, de: 1 });
+    const tela: TelaSentimentos = {
+      ...base,
+      totalAvaliacoes: undefined,
+      sentimentos: {
+        ...base.sentimentos!,
+        media: null,
+        trajetoria: null,
+        sentimentoTop: null,
+        pctAvanceiSim: null,
+        avancei: null,
+        temasTop: ["pdm"],
+      },
+    };
+    const { alvo, desmontar } = montar(
+      <CenaSentimentosTemas tela={tela} parado />,
+    );
+    expect(alvo.textContent).toContain("Projeto de vida (PDM)");
+    expect(alvo.textContent).not.toContain("pdm");
+    desmontar();
+  });
 });

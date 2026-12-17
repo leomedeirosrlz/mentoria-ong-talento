@@ -14,6 +14,7 @@ import type { RetroMomento } from "@/lib/retrospectiva-momentos";
 import { duracaoTexto } from "@/lib/retrospectiva-momentos";
 import { medidaDeTempo } from "@/lib/retrospectiva-stories";
 import { leituraDasCompetencias } from "@/lib/retrospectiva-competencias";
+import { rotuloTemaAvaliacao } from "@/lib/ciclo";
 import { fraseDoApelido } from "@/lib/retrospectiva-conversas";
 import { formatarPeriodoCartaz, tituloCartaz } from "./cartaz-agregado";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
@@ -199,7 +200,7 @@ function MomentoLinear({
                   key={tema}
                   className="border-b border-[#a0c644]/35 py-1 text-xs font-medium text-[#e5f1c3]"
                 >
-                  {tema}
+                  {rotuloTemaAvaliacao(tema)}
                 </li>
               ))}
             </ul>

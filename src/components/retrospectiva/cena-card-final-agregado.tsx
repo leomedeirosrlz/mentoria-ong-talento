@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { CarrosselDeSlides } from "@/components/destaques/banner-carousel";
 import type { CartaoEdicao } from "@/lib/retrospectiva-edicao-cenas";
 import type { DestaquesCartaoAgregado } from "@/lib/retrospectiva-agregada-telas";
+import { rotuloTemaAvaliacao } from "@/lib/ciclo";
 import {
   garantirFonteMarca,
   prismaDoCartaz,
@@ -118,9 +119,19 @@ function ProvaAgregada({
         return destaques.combinadosFeitos === 1
           ? "Um combinado cumprido"
           : `${destaques.combinadosFeitos} combinados cumpridos`;
+      case "metas": {
+        const total = destaques.metasTotal;
+        const atingidas = Math.max(0, Math.min(total, destaques.metasAtingidas));
+        return total === 1
+          ? `${atingidas} de 1 meta do plano alcançada`
+          : `${atingidas} de ${total} metas do plano alcançadas`;
+      }
       case "temas":
         return payload.papel === "jovem"
-          ? destaques.temasDestaque.slice(0, 3).join(", ")
+          ? destaques.temasDestaque
+              .slice(0, 3)
+              .map(rotuloTemaAvaliacao)
+              .join(", ")
           : "";
       case "horas": {
         if (!destaques.horas) return "";

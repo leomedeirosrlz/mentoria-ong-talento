@@ -5,6 +5,7 @@ import {
   conclusaoDaTela,
   type TelaAgregada,
 } from "@/lib/retrospectiva-agregada-telas";
+import { rotuloTemaAvaliacao } from "@/lib/ciclo";
 import { NumeroVivo, passoDaContagem } from "./numero-vivo";
 import { LinhaRevelada } from "./texto-em-cena";
 import { TempoDaCena } from "./use-batida";
@@ -197,7 +198,9 @@ export function CenaSentimentosTemas({
             />
           </>
         ) : sentimentos?.temasTop.length ? (
-          <h2 className={styles.abre}>{sentimentos.temasTop[0]}</h2>
+          <h2 className={styles.abre}>
+            {rotuloTemaAvaliacao(sentimentos.temasTop[0])}
+          </h2>
         ) : (
           tela.copies.map((c) => (
             <p key={c.chave} className={styles.lembrete}>

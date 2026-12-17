@@ -1,6 +1,7 @@
 import type { MatrizVidro } from "@/lib/retrospectiva-shader/matrizes";
 import type { CartaoEdicao } from "@/lib/retrospectiva-edicao-cenas";
 import type { DestaquesCartaoAgregado } from "@/lib/retrospectiva-agregada-telas";
+import { rotuloTemaAvaliacao } from "@/lib/ciclo";
 import {
   desenharFundoMatriz,
   desenharMarcaRealiza,
@@ -49,6 +50,13 @@ const MODELOS_AGREGADOS = {
     paletaJovem: "mata" as PaletaCartaz,
     paletaMentor: "folha" as PaletaCartaz,
     matriz: "dobras" as MatrizVidro,
+  },
+  metas: {
+    nomeJovem: "Do plano",
+    nomeMentor: "Metas da prática",
+    paletaJovem: "sol" as PaletaCartaz,
+    paletaMentor: "petroleo" as PaletaCartaz,
+    matriz: "constelacao" as MatrizVidro,
   },
   temas: {
     nomeJovem: "O que moveu",
@@ -126,7 +134,14 @@ export function modelosDoCartazAgregado(
 ): Array<{ id: ModeloCartazAgregado; nome: string }> {
   const ids: ModeloCartazAgregado[] = [];
   ids.push("jornada", "travessia");
-  if (destaques.combinadosFeitos > 0) ids.push("combinados");
+  if (
+    destaques.metasTotal > 0 &&
+    destaques.metasAtingidas > destaques.combinadosFeitos
+  ) {
+    ids.push("metas");
+  } else if (destaques.combinadosFeitos > 0) {
+    ids.push("combinados");
+  }
   if (payload.papel === "jovem" && destaques.temasDestaque.length > 0) {
     ids.push("temas");
   }
@@ -347,6 +362,39 @@ export function imprimirCartazAgregado(
     ctx.fillStyle = cor;
     ctx.fill();
   }
+  function estrela(
+    x: number,
+    y: number,
+    r: number,
+    cor: string,
+    contorno?: string,
+  ) {
+    if (!ctx) return;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const raio = i % 2 === 0 ? r : r * 0.44;
+      const px = x + Math.cos(a) * raio;
+      const py = y + Math.sin(a) * raio;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.lineTo(x, y - r);
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(2, r * 0.11);
+    if (contorno) {
+      ctx.fillStyle = cor;
+      ctx.fill();
+      ctx.strokeStyle = contorno;
+      ctx.stroke();
+    } else {
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = cor;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (id === "jornada") {
     const y = q ? 236 : 428;
     selo(254, y, q ? 107 : 193, escuro ? sol : contraste);
@@ -524,6 +572,72 @@ export function imprimirCartazAgregado(
       400,
       cores.acento,
     );
+  } else if (id === "metas") {
+    const total = Math.max(0, destaques.metasTotal);
+    const atingidas = Math.max(0, Math.min(total, destaques.metasAtingidas));
+    const ySelo = q ? 105 : 185;
+    const rSelo = q ? 67 : 105;
+    selo(405, ySelo, rSelo, escuro ? sol : contraste);
+    estrela(405, ySelo, rSelo * 0.55, escuro ? contraste : sol);
+    brilho(q ? 116 : 62, ySelo - (q ? 12 : 18), q ? 13 : 19, cores.acento);
+    brilho(q ? 452 : 482, ySelo + (q ? 34 : 52), q ? 15 : 22, cores.tinta);
+    linha(
+      jovem ? "Metas do" : "Metas da",
+      margem,
+      q ? 78 : 158,
+      q ? 42 : 58,
+      290,
+      600,
+      cores.tinta,
+      "left",
+    );
+    linha(
+      jovem ? "plano" : "prática",
+      margem,
+      q ? 128 : 235,
+      q ? 58 : 82,
+      290,
+      600,
+      cores.acento,
+      "left",
+    );
+    linha(
+      `${atingidas} de ${total}`,
+      meio,
+      q ? 310 : 520,
+      q ? 106 : 158,
+      largura,
+      600,
+      cores.tinta,
+    );
+    const yEstrelas = q ? 352 : 630;
+    if (total > 0 && total <= 10) {
+      const r = q ? 17 : 27;
+      const passo = q ? 39 : 58;
+      const inicioX = meio - ((total - 1) * passo) / 2;
+      for (let i = 0; i < total; i++) {
+        estrela(
+          inicioX + i * passo,
+          yEstrelas,
+          r,
+          tons.amarelo,
+          i < atingidas ? cores.acento : undefined,
+        );
+      }
+    } else if (total > 10) {
+      estrela(meio, yEstrelas, q ? 24 : 34, tons.amarelo, cores.acento);
+    }
+    linha(
+      total === 1
+        ? "meta do plano alcançada"
+        : "metas do plano alcançadas",
+      meio,
+      q ? 425 : 770,
+      q ? 38 : 55,
+      largura,
+      500,
+      cores.tinta,
+    );
   } else if (id === "horas" && destaques.horas) {
     const t = textosDasHoras(destaques.horas, payload.papel);
     const y = q ? 236 : 428;
@@ -593,7 +707,9 @@ export function imprimirCartazAgregado(
       cores.acento,
       "left",
     );
-    const temas = destaques.temasDestaque.slice(0, 3);
+    const temas = destaques.temasDestaque
+      .slice(0, 3)
+      .map(rotuloTemaAvaliacao);
     temas.forEach((tema, i) => {
       const y = (q ? 325 : 562) + (i - (temas.length - 1) / 2) * (q ? 85 : 151);
       selo(74, y, q ? 25 : 32, i === 1 ? tons.lima : tons.amarelo);

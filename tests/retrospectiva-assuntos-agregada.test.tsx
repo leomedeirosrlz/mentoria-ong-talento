@@ -12,6 +12,8 @@ import {
 } from "@/components/retrospectiva/cena-assuntos-agregada";
 import { ModoLinearAgregado } from "@/components/retrospectiva/modo-linear-agregado";
 import { periodoDosEncontros } from "@/components/retrospectiva/explorar-assuntos";
+import { CenaAssuntos } from "@/components/retrospectiva/cenas-conversas";
+import type { EncontroStory } from "@/lib/retrospectiva-stories";
 import { historiasPessoais } from "@/lib/retrospectiva-individual";
 import { obterCenasAgregadasDemo } from "@/components/retrospectiva/fixtures-demo";
 import { clicar, montar } from "./dom";
@@ -97,20 +99,72 @@ describe("CenaAssuntosAgregada", () => {
     )!;
     const { alvo, desmontar } = montar(<CenaAssuntosAgregada tela={tela} parado />);
     expect(alvo.textContent).toContain("Os assuntos das suas mentorias");
-    expect(alvo.textContent).toContain("Carreira esteve em 11 dos 14 encontros.");
+    expect(alvo.textContent).toContain("Carreira esteve em 11 dos 18 encontros.");
     const mapa = alvo.querySelector("[data-mapa]")!;
     expect(mapa.getAttribute("role")).toBe("img");
-    expect(mapa.getAttribute("aria-label")).toContain("14 encontros");
+    expect(mapa.getAttribute("aria-label")).toContain("18 encontros");
     // Duas duplas, dois blocos, cada um com o seu período.
-    expect(mapa.textContent).toBe("mar a jul de 2026set a nov de 2026");
-    // O encontro de 3 de março tocou dois assuntos: são 15 pastilhas para 14 encontros.
-    expect(mapa.querySelectorAll("i")).toHaveLength(15);
+    expect(mapa.textContent).toBe("fev a ago de 2026set a nov de 2026");
+    // O encontro de 3 de março tocou dois assuntos: são 19 pastilhas para 18 encontros.
+    expect(mapa.querySelectorAll("i")).toHaveLength(19);
     expect(alvo.querySelectorAll('[data-assunto] [aria-hidden]').length).toBeGreaterThan(0);
 
     act(() => clicar(alvo.querySelector<HTMLButtonElement>('[data-assunto="estudos"]')!));
-    expect(alvo.textContent).toContain("2 encontros de 14");
+    expect(alvo.textContent).toContain("2 encontros de 18");
     const acesas = alvo.querySelectorAll("[data-mapa] i[data-acesa]");
     expect(acesas).toHaveLength(2);
+    desmontar();
+  });
+
+  it("mostra 2 dos 12 encontros (não 'todos') e o mapa com os 12 encontros", () => {
+    const base = telaGrande();
+    const encontros = base.encontros.map((e) => ({ ...e, chave: `0:${e.numero}` }));
+    const tela: TelaAssuntos = {
+      ...base,
+      encontros,
+      lista: [
+        {
+          id: "carreira",
+          tema: "Carreira",
+          encontros: 2,
+          chaves: ["0:4", "0:6"],
+        },
+      ],
+    };
+    const { alvo, desmontar } = montar(<CenaAssuntosAgregada tela={tela} parado />);
+    expect(alvo.textContent).toContain("Carreira esteve em 2 dos 12 encontros.");
+    expect(alvo.textContent).not.toContain("todos os 12");
+    const mapa = alvo.querySelector("[data-mapa]")!;
+    expect(mapa.querySelectorAll("i")).toHaveLength(12);
+    expect(mapa.querySelectorAll("i:not([data-sem-assunto])")).toHaveLength(2);
+    desmontar();
+  });
+
+  it("a história individual usa os 12 encontros realizados e só marca os 2 citados", () => {
+    const encontros: EncontroStory[] = Array.from({ length: 12 }, (_, i) => ({
+      numero: i + 1,
+      dataIso: `2026-${String(Math.floor(i / 3) + 2).padStart(2, "0")}-${String((i % 3) * 9 + 3).padStart(2, "0")}`,
+      dataCurta: `dia ${i + 1}`,
+      mesAno: "2026",
+      tema: `Conversa ${i + 1}`,
+    }));
+    const { alvo, desmontar } = montar(
+      <CenaAssuntos
+        parado
+        conversas={{
+          assuntos: [
+            { id: "carreira", tema: "Carreira", encontros: 2, numeros: [4, 6] },
+          ],
+          persona: null,
+        }}
+        encontros={encontros}
+      />,
+    );
+    expect(alvo.textContent).toContain("Carreira esteve em 2 dos 12 encontros.");
+    expect(alvo.textContent).not.toContain("todos os 12");
+    const mapa = alvo.querySelector("[data-mapa]")!;
+    expect(mapa.querySelectorAll("i")).toHaveLength(12);
+    expect(mapa.querySelectorAll("i:not([data-sem-assunto])")).toHaveLength(2);
     desmontar();
   });
 
