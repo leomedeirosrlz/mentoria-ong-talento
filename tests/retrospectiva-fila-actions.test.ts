@@ -68,7 +68,7 @@ beforeEach(() => {
   mocks.rpc.mockResolvedValue({ error: null });
   mocks.upsert.mockResolvedValue({ error: null });
   mocks.from.mockReturnValue({ upsert: mocks.upsert });
-  mocks.avisar.mockResolvedValue({ status: "enviado" });
+  mocks.avisar.mockResolvedValue({ status: "enviado", log: { ok: true } });
   mocks.executarDisparoFila.mockResolvedValue({
     ok: true,
     resultado: {
@@ -172,7 +172,11 @@ describe("e-mail de retrospectiva pronta na publicação", () => {
       p_acao: "publicar",
     });
     expect(mocks.avisar).toHaveBeenCalledTimes(1);
-    expect(mocks.avisar).toHaveBeenCalledWith(expect.objectContaining({ rpc: mocks.rpc }), ID);
+    expect(mocks.avisar).toHaveBeenCalledWith(
+      expect.objectContaining({ rpc: mocks.rpc }),
+      ID,
+      { autorId: "coord-1" },
+    );
     expect(mocks.rpc.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.avisar.mock.invocationCallOrder[0],
     );
@@ -195,6 +199,15 @@ describe("e-mail de retrospectiva pronta na publicação", () => {
     const erro = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(publicarRetrospectiva(ID)).resolves.toEqual({ ok: true });
     erro.mockRestore();
+  });
+
+  it("falha no log do e-mail também não desfaz a publicação", async () => {
+    sessaoComo({ id: "coord-1", role: "coordenacao", ativo: true });
+    mocks.avisar.mockResolvedValue({
+      status: "enviado",
+      log: { ok: false, motivo: "permission denied" },
+    });
+    await expect(publicarRetrospectiva(ID)).resolves.toEqual({ ok: true });
   });
 
   it("aprovar e rejeitar nunca mandam e-mail; demo e outro papel nem chegam à RPC", async () => {

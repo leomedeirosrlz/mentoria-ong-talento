@@ -17,6 +17,8 @@ Ledger conferido em 16/dez às 19h (só leitura, `list_migrations` nos dois proj
 | `0256_salvar_link_encontro_mentorado.sql` | o jovem troca só o link da chamada nas duas trilhas | aplicada | **pendente** |
 | `0257_retrospectiva_regeneracao_explicita.sql` | "Regenerar" da fila força versão nova dentro de `retrospectiva_geracao_registrar` | **pendente** | **pendente** |
 | `0258_retro_abertura_por_conteudo.sql` | refaz `jovem_jornada()`: retrospectiva abre com 1 encontro realizado, não no 16º | **pendente** | **pendente** |
+| `0259_retrospectiva_email_config.sql` | liga/desliga o e-mail "Sua retrospectiva está pronta" (row singleton em `retrospectiva_email_config`) | **pendente** (só e2e local) | **pendente** |
+| `0260_emails_retrospectiva.sql` | aceita tipo `retrospectiva` no check de `emails_enviados` + índice único por geração | **pendente** (só e2e local) | **pendente** |
 
 A produção para na `0252`. O staging para na `0256`.
 
@@ -28,44 +30,38 @@ O que quebra sem cada uma:
 - **0258:** o app já abre a retrospectiva com 1 encontro realizado (`retrospectivaDesbloqueada`), mas a RPC
   da 0254 só devolve `inicio_turma` depois do 16º. Sem a 0258, a página privada da jovem abre sem a data
   de início da turma em quem ainda não chegou ao 16º encontro.
+- **0259:** o código novo lê `retrospectiva_email_config` antes de enviar; sem a tabela a leitura falha e o
+  aviso de retrospectiva pronta não sai (fail-safe). Aplicar antes do deploy do app.
+- **0260:** sem ela o aviso continua saindo, mas o insert em `emails_enviados` falha no check e o histórico
+  do e-mail fica sem registro (a publicação não é desfeita).
 
-Ordem no release: aplicar as que faltam em sequência numérica, primeiro no staging (0257 e 0258) e,
-na janela do release, na produção (0253 a 0258), imediatamente antes do deploy do app.
+Ordem no release: aplicar as que faltam em sequência numérica, primeiro no staging (0257 a 0260) e,
+na janela do release, na produção (0253 a 0260), imediatamente antes do deploy do app.
 
 ```sql
 select version, name from supabase_migrations.schema_migrations
-where version between '0253' and '0258' order by version;
+where version between '0253' and '0260' order by version;
 ```
 
-## 2. Migration nova sugerida: tipo `retrospectiva` em `emails_enviados`
+## 2. Tipo `retrospectiva` em `emails_enviados` (migration 0260)
 
-O e-mail "Sua retrospectiva está pronta" (`src/lib/retrospectiva-aviso-email.ts`) sai na publicação individual,
-mas não grava em `emails_enviados`, porque o check `emails_enviados_tipo_check` (última versão na 0188) não aceita
-`retrospectiva`. Sem a migration, o envio funciona e só fica sem histórico. O dedup hoje vem do estado
-(só avisa na primeira `publicada` do leitor naquela edição).
+O e-mail "Sua retrospectiva está pronta" (`src/lib/retrospectiva-aviso-email.ts`) grava, depois de o
+provedor aceitar o envio, uma row `tipo='retrospectiva'` com `ref_id` = id da geração publicada,
+`autor_id` = quem publicou, `audiencia` = `['mentorado']` ou `['mentor']`, `destinatarios=1`,
+`enviados=1` e `falhas=[]` (sem e-mail em claro). O toggle desligado continua retornando antes de
+buscar perfil, enviar ou gravar log.
 
-Sugestão (próximo número livre, hoje `0259`, porque 0257 e 0258 já existem nesta branch; conferir o conjunto vivo com `pg_get_constraintdef` antes):
+A `0260_emails_retrospectiva.sql` alarga `emails_enviados_tipo_check` para aceitar `retrospectiva` e cria
+`emails_enviados_retrospectiva_ref_uniq` em `(tipo, ref_id) where tipo = 'retrospectiva'`. A regra de um
+aviso por edição continua no código (checagem das publicadas da mesma `leitor_profile_id` + papel +
+`edicao_key`), porque `edicao_key` é texto (hash de 24 hex) e não cabe em `ref_id` sem inventar coluna.
+O código também consulta o log da geração antes de enviar: repetição para a mesma geração vira
+`ja_avisado`, sem reenvio. Falha ao gravar o log não desfaz a publicação nem dispara reenvio automático:
+o retorno fica `{ status: 'enviado', log: { ok: false, motivo } }` e o erro é registrado no servidor.
 
-```sql
-begin;
-
-alter table public.emails_enviados drop constraint if exists
-  emails_enviados_tipo_check;
-alter table public.emails_enviados add constraint emails_enviados_tipo_check
-  check (tipo = any (array['comunicado','material','assinatura',
-                           'apoio_jovem','chamado','instrumento','convite',
-                           'digest','retrospectiva']));
-
--- um aviso por geração publicada
-create unique index if not exists emails_enviados_retrospectiva_ref_uniq
-  on public.emails_enviados (tipo, ref_id)
-  where tipo = 'retrospectiva';
-
-commit;
-```
-
-Depois de aplicada, o passo de código é gravar o log em `avisarRetrospectivaPublicada`
-(`ref_id` = id da geração) e usar o índice como trava contra envio duplicado.
+Status: escrita na branch e aplicada **somente** no `supabase_db_realiza-e2e` local em 17/dez. Conferir
+`pg_get_constraintdef` no alvo antes de aplicar em staging e produção (o conjunto vivo esperado é o
+superset da 0188 + `retrospectiva`).
 
 ## 3. Vercel: "Account is blocked"
 
@@ -127,8 +123,9 @@ Depois de aplicada, o teste de regressão é o mesmo conjunto de títulos de `ab
 
 - [x] 0253 a 0256 aplicadas no staging (ledger conferido em 16/dez)
 - [ ] 0257 e 0258 aplicadas no staging
-- [ ] Migration do tipo `retrospectiva` escrita e aplicada pelo lead (staging, depois produção)
-- [ ] 0253 a 0258 aplicadas em ordem na produção na janela do release (B1; produção parada na 0252 em 16/dez)
+- [x] 0259 e 0260 escritas na branch e aplicadas somente no `supabase_db_realiza-e2e` local
+- [ ] 0259 e 0260 aplicadas pelo lead (staging, depois produção; 0259 antes do deploy do app)
+- [ ] 0253 a 0260 aplicadas em ordem na produção na janela do release (B1; produção parada na 0252 em 16/dez)
 - [ ] `RETROSPECTIVA_LOTE_PERSISTIR=1` em produção quando a janela do lote abrir (B2)
 - [ ] Migration sugerida da `jovem_jornada()` decidida pelo lead (seção 5)
 - [ ] Conta da Vercel desbloqueada

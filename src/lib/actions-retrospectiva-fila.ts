@@ -74,7 +74,9 @@ async function transicionar(
   if (acao === "publicar") {
     // depois da RPC, nunca antes: só a publicação que o banco aceitou
     // vira convite. A falha do e-mail não desfaz a publicação.
-    const aviso = await avisarRetrospectivaPublicada(ctx.supabase, id);
+    const aviso = await avisarRetrospectivaPublicada(ctx.supabase, id, {
+      autorId: ctx.eu.id,
+    });
     if (aviso.status === "falhou") {
       console.error("publicarRetrospectiva: e-mail não saiu:", aviso.motivo);
     }

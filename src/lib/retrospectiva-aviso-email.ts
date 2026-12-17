@@ -11,9 +11,12 @@
 //
 // Dedupe: a RPC de transição trava a linha (for update) e só publica uma
 // revisada, então a mesma versão nunca publica duas vezes; entre versões,
-// a contagem de publicadas da edição decide. A trava definitiva seria um
-// registro em emails_enviados com índice único por geração, que depende
-// de migration (tipo 'retrospectiva' no check), alçada do lead.
+// a contagem de publicadas da edição decide. Depois da 0260 o envio aceito
+// também deixa uma row em emails_enviados (tipo 'retrospectiva', ref_id =
+// id da geração) e essa row é consultada antes de mandar: repetição para a
+// mesma geração vira ja_avisado em vez de e-mail duplicado. A row só grava
+// depois do provedor aceitar; falha de log não desfaz a publicação nem
+// dispara reenvio automático.
 
 import { enviarEmailsLote, SITE_URL, type EnvioLoteResult } from "./email";
 import { emailRetrospectivaPronta } from "./email-templates";
@@ -22,13 +25,27 @@ import type { createClient } from "./supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
+export type EstadoLogAviso =
+  | { ok: true }
+  | { ok: false; motivo: string };
+
 export type AvisoRetrospectiva =
-  | { status: "enviado" }
+  | { status: "enviado"; log: EstadoLogAviso }
   | { status: "ja_avisado" }
   | { status: "sem_email" }
   | { status: "inativo" }
   | { status: "desligado" }
   | { status: "falhou"; motivo: string };
+
+export type OpcoesAvisoRetrospectiva = {
+  enviar?: (args: {
+    para: string[];
+    assunto: string;
+    html: string;
+  }) => Promise<EnvioLoteResult>;
+  /** Quem publicou (coordenacao) — vai em autor_id no log. */
+  autorId?: string | null;
+};
 
 export const ASSUNTO_RETROSPECTIVA_PRONTA = "Sua retrospectiva está pronta";
 
@@ -92,12 +109,10 @@ export function planejarAvisoRetrospectiva(e: EntradaPlanoAviso): PlanoAviso {
 export async function avisarRetrospectivaPublicada(
   supabase: Supabase,
   geracaoId: string,
-  enviar: (args: {
-    para: string[];
-    assunto: string;
-    html: string;
-  }) => Promise<EnvioLoteResult> = enviarEmailsLote,
+  opcoes: OpcoesAvisoRetrospectiva = {},
 ): Promise<AvisoRetrospectiva> {
+  const enviar = opcoes.enviar ?? enviarEmailsLote;
+  const autorId = opcoes.autorId ?? null;
   try {
     // Chave desligada não busca perfil nem histórico e nunca chama o provedor.
     // Erro de leitura da config também não envia (fail-safe); a publicação já
@@ -150,10 +165,50 @@ export async function avisarRetrospectivaPublicada(
     });
     if (!plano.enviar) return plano.aviso;
 
+    // Depois da 0260 o log é a trava contra repetição da mesma geração.
+    // Erro ao consultar o log também é fail-safe: sem saber se já saiu,
+    // não arrisca e-mail repetido.
+    const { data: jaLogado, error: errJaLogado } = await supabase
+      .from("emails_enviados")
+      .select("id")
+      .eq("tipo", "retrospectiva")
+      .eq("ref_id", geracaoId)
+      .gt("enviados", 0)
+      .limit(1)
+      .maybeSingle();
+    if (errJaLogado) {
+      return { status: "falhou", motivo: "histórico de envios indisponível" };
+    }
+    if (jaLogado) return { status: "ja_avisado" };
+
     const envio = await enviar({ para: [plano.para], assunto: plano.assunto, html: plano.html });
     if (envio.error) return { status: "falhou", motivo: envio.error };
     if (envio.enviados < 1) return { status: "falhou", motivo: "o provedor recusou o envio" };
-    return { status: "enviado" };
+
+    // Só depois do provedor aceitar. Uma row por aviso, sem e-mail em claro:
+    // audiencia é o papel, falhas fica vazio porque o único destinatário saiu.
+    try {
+      const { error: errLog } = await supabase.from("emails_enviados").insert({
+        autor_id: autorId,
+        tipo: "retrospectiva",
+        ref_id: geracaoId,
+        assunto: plano.assunto,
+        audiencia: [geracao.papel_leitura === "jovem" ? "mentorado" : "mentor"],
+        destinatarios: 1,
+        enviados: envio.enviados,
+        falhas: [],
+      });
+      if (errLog) {
+        const motivo = errLog.message || "falha ao gravar o log do e-mail";
+        console.error("avisarRetrospectivaPublicada: log", motivo);
+        return { status: "enviado", log: { ok: false, motivo } };
+      }
+      return { status: "enviado", log: { ok: true } };
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : "falha ao gravar o log do e-mail";
+      console.error("avisarRetrospectivaPublicada: log", motivo);
+      return { status: "enviado", log: { ok: false, motivo } };
+    }
   } catch (e) {
     console.error("avisarRetrospectivaPublicada:", e);
     return { status: "falhou", motivo: "erro inesperado" };
