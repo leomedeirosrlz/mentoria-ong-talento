@@ -151,10 +151,13 @@ async function restaurarFixtures() {
     interesses: [],
     cidade: null,
   });
-  await atualizarViaServiceRole(
+  // grade do import: o spec do remanejo cria a row quando o seed não tem
+  // (inserirViaServiceRole ali) — apagar a linha devolve a ausência do seed;
+  // só zerar a disponibilidade deixava a row criada para trás. DELETE é
+  // idempotente: sem row, nada acontece.
+  await limparViaServiceRole(
     "mentor_profiles",
-    `profile_id=eq.${IDS.mentorImport}`,
-    { disponibilidade: null }
+    `profile_id=eq.${IDS.mentorImport}`
   );
   // rastros que os fluxos deixam: nota de saída do remanejo nas fichas das
   // fixtures e notificações "dupla_formada" (remanejo + import)

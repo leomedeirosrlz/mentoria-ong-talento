@@ -6,6 +6,7 @@ import {
   rpcViaServiceRole,
   test,
 } from "../helpers";
+import { baseEphemeraLocal } from "../campanha-ephemera";
 
 // Smoke das rotas reais da campanha 031 ("Deixa em dia") contra backend
 // real: /campanha (adulto/equipe), /campanha/coordenacao (painel),
@@ -176,9 +177,9 @@ async function bootstrapCampanha() {
   //    localhost (nightly contra staging) nada é desativado: lá quem
   //    segura a vaga é campanha real e o retry abaixo segue o desenho.
   const baseUrl = process.env.E2E_SUPABASE_URL ?? "";
-  const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(
-    baseUrl
-  );
+  // Só o efêmero realiza-e2e (localhost:55321) libera desativar estrangeira:
+  // o persistente local (54321) também é localhost e tem campanha real lá.
+  const isLocal = baseEphemeraLocal(baseUrl);
   if (isLocal) {
     const estrangeiras = await buscarViaServiceRole<{ id: string }[]>(
       "campanhas",
