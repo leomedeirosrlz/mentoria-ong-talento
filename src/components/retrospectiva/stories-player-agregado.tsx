@@ -177,6 +177,8 @@ interface Gesto {
   abriuNaPergunta: boolean;
   /** Lista rolável sob o dedo quando o gesto começou (tema aberto, por exemplo). */
   lista: Element | null;
+  /** O gesto começou sobre controle/lista/tema aberto e não troca de edição. */
+  bloqueiaLateral: boolean;
 }
 
 export function StoriesPlayerAgregado({
@@ -188,6 +190,7 @@ export function StoriesPlayerAgregado({
   ocultarFechar = false,
   embutido = false,
   onFechar,
+  onNavegarLateral,
   className,
 }: {
   cenas: CenaSpec[];
@@ -200,6 +203,9 @@ export function StoriesPlayerAgregado({
   embutido?: boolean;
   /** Callback explícito de saída (usado pelo modo imersivo da fila de revisão). */
   onFechar?: () => void;
+  /** Navegação lateral externa (modo imersivo): swipe horizontal troca de
+   *  edição em vez de cena. Sem a prop, o swipe horizontal segue o player. */
+  onNavegarLateral?: (direcao: 1 | -1) => void;
   className?: string;
 }) {
   const router = useRouter();
@@ -554,8 +560,18 @@ export function StoriesPlayerAgregado({
     }
     const lista = listaRolavel(e.target);
     const livre = !alvoProprio(e.target);
+    const bloqueiaLateral = Boolean(
+      lista ||
+        temTemaAberto() ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            '[role="slider"], [data-no-story-tap="true"], [data-gesto-horizontal], button, a, input, select, textarea, summary, [role="button"], details[open]',
+          )),
+    );
     if (livre) {
-      dispararRipplePalco(e.clientX, e.clientY, 0.72);
+      // No modo imersivo o ripple só nasce no toque confirmado; swipe
+      // horizontal/vertical não pode parecer um toque acidental na cena.
+      if (!onNavegarLateral) dispararRipplePalco(e.clientX, e.clientY, 0.72);
       window.clearTimeout(esperaPressao.current);
       esperaPressao.current = window.setTimeout(() => setSegurando(true), 220);
     }
@@ -568,6 +584,7 @@ export function StoriesPlayerAgregado({
       toque: livre && !emRegistro && !expandindoTransicao,
       abriuNaPergunta: !parado && relogio.tempo.get() < horaDaResposta,
       lista,
+      bloqueiaLateral,
     };
   };
 
@@ -655,7 +672,11 @@ export function StoriesPlayerAgregado({
         )
       )
     ) {
-      ir(dx < 0 ? 1 : -1);
+      if (onNavegarLateral) {
+        if (!g.bloqueiaLateral) onNavegarLateral(dx < 0 ? 1 : -1);
+      } else {
+        ir(dx < 0 ? 1 : -1);
+      }
     }
     // O toque pertence à cena em que começou. Segurar pausa, arrastar
     // navega e um toque que atravessa a revelação não pula a resposta.
@@ -676,6 +697,7 @@ export function StoriesPlayerAgregado({
         !g.abriuNaPergunta ||
         relogio.tempo.get() < horaDaResposta
       ) {
+        if (onNavegarLateral) dispararRipplePalco(g.x, g.y, 0.72);
         ir(voltar ? -1 : 1);
       }
     }

@@ -326,6 +326,10 @@ describe("modo de revisão imersivo na fila", () => {
     expect(controles.getAttribute("data-controles-revisao")).toBe("abertos");
     expect(controles.className).toContain("absolute");
     expect(controles.className).toContain("safe-area-inset-bottom");
+    // Sem box-mãe de vidro em volta de todos os controles: clusters separados.
+    expect(controles.className).not.toContain("backdrop-blur");
+    expect(controles.className).not.toContain("rounded-[24px]");
+    expect(dialogo.querySelectorAll("[data-cluster-revisao]").length).toBeGreaterThanOrEqual(2);
 
     const recolher = dialogo.querySelector(
       'button[aria-label="Recolher controles da revisão"]',
@@ -340,12 +344,15 @@ describe("modo de revisão imersivo na fila", () => {
         b.textContent?.includes("Aprovar"),
       ),
     ).toBe(false);
-    // O resumo recolhido ainda diz onde a revisão está.
+    // O resumo recolhido ainda diz onde a revisão está, com nome e papel,
+    // sem o selo "Pendente" em rascunho.
     const mostrar = dialogo.querySelector(
       'button[aria-label="Mostrar controles da revisão"]',
     )!;
     expect(mostrar.textContent).toContain("1 de 2");
-    expect(mostrar.textContent).toContain("Pendente");
+    expect(mostrar.textContent).toContain("Mentor Um");
+    expect(mostrar.textContent).toContain("Mentor");
+    expect(mostrar.textContent).not.toMatch(/pendente/i);
 
     // Rejeitar por atalho com os controles recolhidos ainda mostra o motivo.
     await act(async () => {
@@ -364,6 +371,101 @@ describe("modo de revisão imersivo na fila", () => {
         b.textContent?.includes("Aprovar"),
       ),
     ).toBe(true);
+  });
+
+  it("dá destaque ao nome e papel Mentor/Mentorado sem selo Pendente em rascunho", async () => {
+    const itens = [
+      itemFila({ id: "item-mentor", papel_leitura: "mentor", leitor_nome: "Mentor Um" }),
+      itemFila({ id: "item-jovem", papel_leitura: "jovem", leitor_nome: "Jovem Dois" }),
+    ];
+    const m = montar(<FilaRevisaoRetrospectivas itens={itens} modoInicial />);
+    desmontar = m.desmontar;
+    await assentar();
+
+    const cabecalho = m.alvo.querySelector("[data-fila-cabecalho-item]")!;
+    expect(cabecalho.textContent).toContain("Mentor");
+    expect(cabecalho.textContent).not.toMatch(/pendente/i);
+    const chips = Array.from(m.alvo.querySelectorAll('[role="listitem"]'));
+    expect(chips[0].textContent).toContain("Mentor");
+    expect(chips[0].textContent).not.toMatch(/pendente/i);
+    expect(chips[1].textContent).toContain("Mentorado");
+    expect(chips[1].textContent).not.toMatch(/pendente/i);
+
+    const dialogo = m.alvo.querySelector("dialog[open]") as HTMLDialogElement;
+    const controles = dialogo.querySelector("[data-controles-revisao]")!;
+    expect(controles.textContent).toContain("Mentor Um");
+    expect(controles.textContent).toContain("Mentor");
+    expect(controles.textContent).not.toContain("Pendente");
+    expect(dialogo.querySelector('[data-estado-imersivo="rascunho"]')).toBeNull();
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "]", bubbles: true }));
+    });
+    await assentar();
+    expect(controles.textContent).toContain("Mentorado");
+    expect(controles.textContent).toContain("Jovem Dois");
+    expect(controles.textContent).not.toContain("Pendente");
+  });
+
+  it("swipe horizontal no palco troca de edição pulando todas as cenas", async () => {
+    const itens = [
+      itemFila({ id: "item-mentor", papel_leitura: "mentor", leitor_nome: "QA Mentor" }),
+      itemFila({ id: "item-jovem", papel_leitura: "jovem", leitor_nome: "QA Jovem" }),
+    ];
+    const m = montar(<FilaRevisaoRetrospectivas itens={itens} modoInicial />);
+    desmontar = m.desmontar;
+    await assentar();
+
+    const dialogo = m.alvo.querySelector("dialog[open]") as HTMLDialogElement;
+    const palcoAtual = () => {
+      const palco = dialogo.querySelector("[data-modo-retro]") as HTMLElement;
+      Object.defineProperties(palco, {
+        setPointerCapture: { value: vi.fn(), configurable: true },
+        hasPointerCapture: { value: () => false, configurable: true },
+      });
+      return palco;
+    };
+    const barra = () =>
+      palcoAtual().querySelector('[role="progressbar"][aria-label="Progresso da retrospectiva"]')?.getAttribute("aria-valuenow");
+    const swipe = (x1: number, x2: number, y = 400) => {
+      const palco = palcoAtual();
+      for (const [tipo, x] of [
+        ["pointerdown", x1],
+        ["pointermove", x2],
+        ["pointerup", x2],
+      ] as const) {
+        const evento = new MouseEvent(tipo, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          button: 0,
+        });
+        Object.defineProperties(evento, {
+          pointerId: { value: 1 },
+          isPrimary: { value: true },
+          pointerType: { value: "touch" },
+        });
+        act(() => palco.dispatchEvent(evento));
+      }
+    };
+
+    expect(dialogo.textContent).toContain("1 de 2");
+    expect(barra()).toBe("1");
+    act(() => swipe(300, 190));
+    await assentar();
+    expect(dialogo.textContent).toContain("2 de 2");
+    expect(dialogo.textContent).toContain("QA Jovem");
+    expect(barra()).toBe("1");
+
+    // O throttle de 320ms evita troca dupla por um gesto acidental.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 340));
+    });
+    act(() => swipe(100, 220));
+    await assentar();
+    expect(dialogo.textContent).toContain("1 de 2");
+    expect(dialogo.textContent).toContain("QA Mentor");
   });
 
   it("mantém hit area mínima de 44px para Modo leitura e indicadores do cartaz em qualquer viewport", () => {

@@ -6,8 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CaretDown,
-  CaretLeft,
-  CaretRight,
   CaretUp,
   Check,
   FastForward,
@@ -22,6 +20,7 @@ import type { CenaSpec } from "@/lib/retrospectiva-edicao-cenas";
 import type { MontagemPersistida } from "@/lib/retrospectiva-geracoes-core";
 import {
   rotuloEstadoItem,
+  rotuloPapelLeitura,
   type ItemFilaRevisao,
   type ResumoProgressoFila,
 } from "@/lib/retrospectiva-fila-progresso";
@@ -93,6 +92,7 @@ export function RevisaoImersivaDialog({
   const [motivo, setMotivo] = useState("");
   // No celular e em tela baixa o dock cobre o pé da cena; recolher mostra tudo.
   const [recolhido, setRecolhido] = useState(false);
+  const ultimaNavegacaoLateral = useRef(-Infinity);
 
   const painelValido =
     painelAberto &&
@@ -249,8 +249,16 @@ export function RevisaoImersivaDialog({
   ]);
 
   const status = rotuloEstadoItem(item.estado);
-  const papelTexto =
-    item.papel_leitura === "jovem" ? "edição da jovem" : "edição do mentor";
+  const papel = rotuloPapelLeitura(item.papel_leitura);
+  const navegarLateral = (direcao: 1 | -1) => {
+    if (pendente) return;
+    const agora = performance.now();
+    if (agora - ultimaNavegacaoLateral.current < 320) return;
+    if (direcao > 0 ? !temProxima : !temAnterior) return;
+    ultimaNavegacaoLateral.current = agora;
+    if (direcao > 0) onProxima();
+    else onAnterior();
+  };
   const progresso =
     resumo.pendentes === 0
       ? `Tudo revisado (${resumo.decididas}/${resumo.total})`
@@ -284,6 +292,7 @@ export function RevisaoImersivaDialog({
           seed={`revisao-${item.id}`}
           ocultarFechar
           onFechar={onFechar}
+          onNavegarLateral={navegarLateral}
           className="h-full!"
         />
       </div>
@@ -439,26 +448,35 @@ export function RevisaoImersivaDialog({
             size={null}
             onClick={() => setRecolhido(false)}
             aria-label="Mostrar controles da revisão"
-            className={cn(VIDRO, PILULA, "pointer-events-auto gap-2 pl-3 pr-4")}
+            className={cn(
+              CRISTAL,
+              PILULA,
+              "pointer-events-auto max-w-[calc(100vw-1.5rem)] gap-2 pl-3 pr-4",
+            )}
           >
             <CaretUp size={16} weight="bold" />
-            <span className="font-mono text-xs font-semibold tabular-nums text-[#c7e08a]">
+            <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[#c7e08a]">
               {indice + 1} de {resumo.total}
             </span>
+            <span className="min-w-0 truncate text-sm font-semibold text-[#FAF8F0]">
+              {item.leitor_nome ?? "Leitor"}
+            </span>
+            <SeloPapel papel={papel} />
             <SeloEstado estado={item.estado} rotulo={status.rotulo} />
             {erro && (
               <span className="size-2 rounded-full bg-rose-400" aria-hidden />
             )}
           </Button>
         ) : (
-          <div
-            className={cn(
-              VIDRO,
-              "pointer-events-auto flex w-full max-w-5xl flex-col gap-2 rounded-[24px] p-2 xl:flex-row xl:items-center xl:justify-between [@media(max-height:560px)]:flex-row [@media(max-height:560px)]:flex-wrap [@media(max-height:560px)]:items-center [@media(max-height:560px)]:gap-1.5",
-            )}
-          >
-            {/* Posição na sessão, saída e troca de item */}
-            <div className="flex min-w-0 items-center gap-1.5">
+          <div className="pointer-events-none flex w-full max-w-5xl flex-wrap items-center justify-center gap-2 [@media(max-height:560px)]:gap-1.5">
+            {/* Identidade: posição, nome e papel têm prioridade; sem caixa-mãe. */}
+            <div
+              data-cluster-revisao="identidade"
+              className={cn(
+                CRISTAL,
+                "pointer-events-auto flex min-w-0 max-w-full flex-1 basis-[min(100%,19rem)] items-center gap-1.5 rounded-2xl p-1.5 sm:basis-auto",
+              )}
+            >
               <Button
                 type="button"
                 variant={null}
@@ -472,102 +490,45 @@ export function RevisaoImersivaDialog({
                 <span className="hidden sm:inline">Fila</span>
               </Button>
 
-              <div className="min-w-0 flex-1 px-1">
-                <div className="flex min-w-0 items-center gap-x-2 text-xs sm:text-sm">
-                  <span className="shrink-0 font-mono font-semibold tabular-nums text-[#c7e08a]">
-                    {indice + 1} de {resumo.total}
-                  </span>
-                  <span className="truncate font-medium text-[#FAF8F0]">
+              <div className="min-w-0 flex-1 px-1 py-0.5 sm:max-w-[22rem]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 break-words text-[15px] font-semibold leading-tight tracking-tight text-[#FAF8F0] sm:text-lg">
                     {item.leitor_nome ?? "Leitor"}
                   </span>
+                  <SeloPapel papel={papel} />
                   <SeloEstado estado={item.estado} rotulo={status.rotulo} />
                 </div>
-                <p className="truncate text-[11px] tabular-nums text-white/65 sm:text-xs [@media(max-height:560px)]:hidden">
-                  {progresso}
-                  <span className="hidden md:inline">
-                    {" "}· {papelTexto} · v{item.versao}
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] tabular-nums text-white/70 sm:text-xs">
+                  <span className="font-mono font-semibold text-[#c7e08a]">
+                    {indice + 1} de {resumo.total}
                   </span>
-                  {item.conectorOmitido && " · conector omitido"}
+                  <span>· v{item.versao}</span>
+                  <span className="hidden sm:inline">· {progresso}</span>
+                  {item.conectorOmitido && <span>· conector omitido</span>}
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
-                {(alertas.length > 0 || diff) && (
-                  <Button
-                    type="button"
-                    variant={null}
-                    size={null}
-                    onClick={() => alternarPainel("alertas")}
-                    aria-expanded={alertasAberto}
-                    aria-label={
-                      alertas.length > 0
-                        ? `${alertas.length} alerta(s) automático(s)`
-                        : "Diferenças com a publicada"
-                    }
-                    className={cn(
-                      PILULA,
-                      "px-3 text-xs",
-                      alertas.length > 0 && "border-amber-400/45 text-amber-200",
-                    )}
-                  >
-                    <WarningOctagon size={16} />
-                    <span className="hidden sm:inline">
-                      {alertas.length > 0 ? alertas.length : "Diff"}
-                    </span>
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant={null}
-                  size={null}
-                  onClick={onAnterior}
-                  disabled={!temAnterior || pendente}
-                  aria-label="Retrospectiva anterior"
-                  title="Retrospectiva anterior ([ ou Shift+←)"
-                  className={REDONDO}
-                >
-                  <CaretLeft size={18} />
-                </Button>
-                <Button
-                  type="button"
-                  variant={null}
-                  size={null}
-                  onClick={onProxima}
-                  disabled={!temProxima || pendente}
-                  aria-label="Próxima retrospectiva"
-                  title="Próxima retrospectiva (] ou Shift+→)"
-                  className={REDONDO}
-                >
-                  <CaretRight size={18} />
-                </Button>
-                <Button
-                  type="button"
-                  variant={null}
-                  size={null}
-                  onClick={onProximaPendente}
-                  disabled={!temProximaPendente || pendente}
-                  aria-label="Próxima pendente"
-                  title="Pular para a próxima pendente (Shift+N)"
-                  className={REDONDO}
-                >
-                  <FastForward size={17} />
-                </Button>
-                <Button
-                  type="button"
-                  variant={null}
-                  size={null}
-                  onClick={() => setRecolhido(true)}
-                  aria-label="Recolher controles da revisão"
-                  title="Recolher para ver a cena inteira"
-                  className={REDONDO}
-                >
-                  <CaretDown size={18} />
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant={null}
+                size={null}
+                onClick={() => setRecolhido(true)}
+                aria-label="Recolher controles da revisão"
+                title="Recolher para ver a cena inteira"
+                className={REDONDO}
+              >
+                <CaretDown size={18} />
+              </Button>
             </div>
 
             {/* Decisão sobre a edição */}
-            <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:560px)]:ml-auto">
+            <div
+              data-cluster-revisao="decisao"
+              className={cn(
+                CRISTAL,
+                "pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl p-1.5 [@media(max-height:560px)]:gap-1",
+              )}
+            >
               {item.estado === "rascunho" && (
                 <>
                   <Button
@@ -679,6 +640,87 @@ export function RevisaoImersivaDialog({
                 </>
               )}
             </div>
+
+            {((alertas.length > 0 || diff) || temProximaPendente) && (
+              <div
+                data-cluster-revisao="utilidades"
+                className={cn(
+                  CRISTAL,
+                  "pointer-events-auto flex max-w-full items-center gap-1.5 rounded-2xl p-1.5",
+                )}
+              >
+                {(alertas.length > 0 || diff) && (
+                  <Button
+                    type="button"
+                    variant={null}
+                    size={null}
+                    onClick={() => alternarPainel("alertas")}
+                    aria-expanded={alertasAberto}
+                    aria-label={
+                      alertas.length > 0
+                        ? `${alertas.length} alerta(s) automático(s)`
+                        : "Diferenças com a publicada"
+                    }
+                    className={cn(
+                      PILULA,
+                      "px-3 text-xs",
+                      alertas.length > 0 && "border-amber-400/45 text-amber-200",
+                    )}
+                  >
+                    <WarningOctagon size={16} />
+                    <span className="hidden sm:inline">
+                      {alertas.length > 0 ? alertas.length : "Diff"}
+                    </span>
+                  </Button>
+                )}
+                {temProximaPendente && (
+                  <Button
+                    type="button"
+                    variant={null}
+                    size={null}
+                    onClick={onProximaPendente}
+                    disabled={pendente}
+                    aria-label="Próxima pendente"
+                    title="Pular para a próxima pendente (Shift+N)"
+                    className={REDONDO}
+                  >
+                    <FastForward size={17} />
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Atalhos de troca de edição: swipe horizontal no palco; estes
+                ficam sr-only até o foco de teclado, sem poluir o dock. */}
+            <nav
+              aria-label="Trocar de retrospectiva"
+              className="pointer-events-auto flex items-center gap-1"
+            >
+              <Button
+                type="button"
+                variant={null}
+                size={null}
+                onClick={onAnterior}
+                disabled={!temAnterior || pendente}
+                aria-label="Retrospectiva anterior"
+                title="Retrospectiva anterior ([ ou Shift+←)"
+                className={SR_BOTAO}
+              >
+                <ArrowLeft size={18} />
+              </Button>
+              <Button
+                type="button"
+                variant={null}
+                size={null}
+                onClick={onProxima}
+                disabled={!temProxima || pendente}
+                aria-label="Próxima retrospectiva"
+                title="Próxima retrospectiva (] ou Shift+→)"
+                className={SR_BOTAO}
+              >
+                <ArrowRight size={18} />
+              </Button>
+            </nav>
           </div>
         )}
       </div>
@@ -686,9 +728,13 @@ export function RevisaoImersivaDialog({
   );
 }
 
-// Vidro escuro dos controles flutuantes, o mesmo do dock do cartaz final.
+// Painel de apoio (alertas/motivo/omitir) e clusters separados do dock. O
+// antigo vidro único ao redor de todos os controles saiu: cada cluster tem
+// seu próprio contraste e o palco fica livre entre eles.
 const VIDRO =
-  "border border-white/12 bg-[rgba(14,22,22,0.78)] text-[#f7f4e8] shadow-[0_18px_44px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-[16px]";
+  "border border-white/12 bg-[rgba(14,22,22,0.82)] text-[#f7f4e8] shadow-[0_18px_44px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-[16px]";
+const CRISTAL =
+  "border border-white/14 bg-[rgba(14,22,22,0.78)] text-[#f7f4e8] shadow-[0_10px_26px_-10px_rgba(0,0,0,0.5)] backdrop-blur-[14px]";
 const BASE_BOTAO =
   "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.96] disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none motion-reduce:active:scale-100";
 const PILULA = cn(
@@ -696,6 +742,10 @@ const PILULA = cn(
   "border border-white/12 bg-white/8 text-[#f7f4e8] hover:bg-white/14 aria-expanded:border-[rgba(159,199,67,0.45)] aria-expanded:bg-[rgba(159,199,67,0.2)] aria-expanded:text-[#dcf5b5]",
 );
 const REDONDO = cn(PILULA, "size-11 min-w-11 px-0");
+const SR_BOTAO = cn(
+  PILULA,
+  "sr-only focus-visible:not-sr-only focus-visible:relative focus-visible:inline-flex focus-visible:size-11 focus-visible:min-w-11 focus-visible:px-0 focus-visible:border-white/40 focus-visible:bg-[#101614] focus-visible:ring-2 focus-visible:ring-[#c7e08a]",
+);
 const PRIMARIO = cn(
   BASE_BOTAO,
   "bg-[#a0c644] px-4 font-semibold text-[#141910] hover:bg-[#b1d458]",
@@ -709,6 +759,14 @@ function Tecla({ children }: { children: string }) {
   );
 }
 
+function SeloPapel({ papel }: { papel: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-[#a0c644]/35 bg-[#a0c644]/18 px-2 py-0.5 text-[11px] font-semibold text-[#dcf5b5]">
+      {papel}
+    </span>
+  );
+}
+
 function SeloEstado({
   estado,
   rotulo,
@@ -716,12 +774,12 @@ function SeloEstado({
   estado: ItemFilaRevisao["estado"];
   rotulo: string;
 }) {
+  if (estado === "rascunho") return null;
   return (
     <span
       data-estado-imersivo={estado}
       className={cn(
         "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-        estado === "rascunho" && "bg-amber-400/18 text-amber-200",
         estado === "revisada" && "bg-[#a0c644]/22 text-[#d8ec9e]",
         estado === "publicada" && "bg-emerald-400/20 text-emerald-200",
         estado === "rejeitada" && "bg-rose-400/20 text-rose-200",

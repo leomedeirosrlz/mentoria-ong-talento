@@ -46,6 +46,7 @@ import {
   indiceProximaPendente,
   resumoProgressoFila,
   rotuloEstadoItem,
+  rotuloPapelLeitura,
   type ItemFilaRevisao,
 } from "@/lib/retrospectiva-fila-progresso";
 import {
@@ -312,45 +313,46 @@ export function FilaRevisaoRetrospectivas({
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
             Revisão de retrospectivas
           </h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-            <span className="font-mono font-medium tabular-nums text-foreground">
+          <div
+            data-fila-cabecalho-item
+            className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1"
+          >
+            <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
               {resumo.posicao} de {resumo.total}
             </span>
-            <span>·</span>
-            <span className="font-medium text-foreground">
+            <span className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
               {item.leitor_nome ?? "Leitor"}
             </span>
-            <span>·</span>
-            <span>
-              {item.papel_leitura === "jovem"
-                ? "edição da jovem"
-                : "edição do mentor"}
-            </span>
-            <span>·</span>
-            <span className="tabular-nums">versão {item.versao}</span>
-            <span>·</span>
             <span
-              data-estado-item={item.estado}
-              className={cn(
-                "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-                item.estado === "rascunho" &&
-                  "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-                item.estado === "revisada" &&
-                  "bg-primary/15 text-primary",
-                item.estado === "publicada" &&
-                  "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                item.estado === "rejeitada" &&
-                  "bg-destructive/15 text-destructive",
-              )}
+              data-papel-leitura={item.papel_leitura}
+              className="inline-flex items-center rounded-full border border-primary/25 bg-primary/12 px-2.5 py-0.5 text-xs font-semibold text-primary"
             >
-              {statusAtual.rotulo}
+              {rotuloPapelLeitura(item.papel_leitura)}
+            </span>
+            {item.estado !== "rascunho" && (
+              <span
+                data-estado-item={item.estado}
+                className={cn(
+                  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+                  item.estado === "revisada" && "bg-primary/15 text-primary",
+                  item.estado === "publicada" &&
+                    "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  item.estado === "rejeitada" &&
+                    "bg-destructive/15 text-destructive",
+                )}
+              >
+                {statusAtual.rotulo}
+              </span>
+            )}
+            <span className="text-xs tabular-nums text-muted-foreground">
+              versão {item.versao}
             </span>
             {item.conectorOmitido && (
               <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 Conector omitido
               </span>
             )}
-          </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -492,13 +494,20 @@ export function FilaRevisaoRetrospectivas({
                   />
                 )}
                 <span className="font-mono tabular-nums">{idx + 1}.</span>
-                <span className="max-w-36 truncate">
+                <span className="max-w-56 truncate text-sm font-semibold">
                   {entry.leitor_nome ?? "Leitor"}
                 </span>
-                <span className="text-[11px] opacity-75">
-                  ({entry.papel_leitura === "jovem" ? "jovem" : "mentor"} ·{" "}
-                  {st.rotulo.toLowerCase()})
+                <span
+                  data-papel-leitura={entry.papel_leitura}
+                  className="inline-flex items-center rounded-full border border-current/15 bg-background/60 px-2 py-0.5 text-[11px] font-semibold"
+                >
+                  {rotuloPapelLeitura(entry.papel_leitura)}
                 </span>
+                {entry.estado !== "rascunho" && (
+                  <span className="text-[11px] opacity-75">
+                    {st.rotulo.toLowerCase()}
+                  </span>
+                )}
               </Button>
             );
           })}

@@ -51,6 +51,11 @@ export function rotuloEstadoItem(estado: EstadoItemFila) {
   return ROTULOS_ESTADO[estado];
 }
 
+/** Papel de leitura da edição na linguagem da pessoa, não do banco. */
+export function rotuloPapelLeitura(papel: ItemFilaRevisao["papel_leitura"]): string {
+  return papel === "jovem" ? "Mentorado" : "Mentor";
+}
+
 /** Resume o progresso da sessão a partir dos estados reais persistidos. */
 export function resumoProgressoFila(
   itens: ReadonlyArray<Pick<ItemFilaRevisao, "estado" | "conectorOmitido">>,

@@ -334,6 +334,116 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     expect(share).toHaveBeenCalledTimes(1);
   });
 
+  it("com navegação lateral externa, swipe horizontal não troca cena; vertical e toque continuam o player", async () => {
+    const navegar = vi.fn();
+    const m = montar(
+      <StoriesPlayerAgregado
+        cenas={obterCenasAgregadasDemo("agregado-jovem")}
+        telaInicial="numeros_trilha"
+        forcarBackend="poster"
+        onNavegarLateral={navegar}
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+    const palco = m.alvo.querySelector("main")!;
+    Object.defineProperties(palco, {
+      setPointerCapture: { value: vi.fn(), configurable: true },
+      hasPointerCapture: { value: () => false, configurable: true },
+    });
+    vi.spyOn(palco, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 568));
+    const posicao = () =>
+      palco.querySelector('[role="progressbar"][aria-label="Progresso da retrospectiva"]')?.getAttribute("aria-valuenow");
+    const inicial = Number(posicao());
+    const agora = vi.spyOn(performance, "now");
+    let ms = 1200;
+    const gesto = (x1: number, y1: number, x2: number, y2: number) => {
+      for (const [tipo, x, y] of [
+        ["pointerdown", x1, y1],
+        ["pointermove", x2, y2],
+        ["pointerup", x2, y2],
+      ] as const) {
+        agora.mockReturnValue(ms);
+        const evento = new MouseEvent(tipo, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          button: 0,
+        });
+        Object.defineProperties(evento, {
+          pointerId: { value: 1 },
+          isPrimary: { value: true },
+          pointerType: { value: "touch" },
+        });
+        act(() => palco.dispatchEvent(evento));
+      }
+      ms += 500;
+    };
+    try {
+      // Horizontal: só avisa a navegação externa; a cena fica onde estava.
+      gesto(300, 400, 190, 402);
+      expect(navegar).toHaveBeenLastCalledWith(1);
+      expect(posicao()).toBe(String(inicial));
+
+      gesto(100, 400, 215, 402);
+      expect(navegar).toHaveBeenLastCalledWith(-1);
+      expect(posicao()).toBe(String(inicial));
+
+      // Vertical: continua avançando cena no player.
+      gesto(160, 420, 160, 300);
+      expect(posicao()).toBe(String(inicial + 1));
+      expect(navegar).toHaveBeenCalledTimes(2);
+
+      // Toque na metade direita: também avança cena, não troca de edição.
+      gesto(290, 400, 290, 400);
+      expect(posicao()).toBe(String(inicial + 2));
+      expect(navegar).toHaveBeenCalledTimes(2);
+    } finally {
+      agora.mockRestore();
+    }
+  });
+
+  it("sem a navegação lateral externa, swipe horizontal continua trocando cena", async () => {
+    const m = montar(
+      <StoriesPlayerAgregado
+        cenas={obterCenasAgregadasDemo("agregado-jovem")}
+        telaInicial="numeros_trilha"
+        forcarBackend="poster"
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+    const palco = m.alvo.querySelector("main")!;
+    Object.defineProperties(palco, {
+      setPointerCapture: { value: vi.fn(), configurable: true },
+      hasPointerCapture: { value: () => false, configurable: true },
+    });
+    const posicao = () =>
+      palco.querySelector('[role="progressbar"][aria-label="Progresso da retrospectiva"]')?.getAttribute("aria-valuenow");
+    const inicial = Number(posicao());
+    for (const [tipo, x] of [
+      ["pointerdown", 300],
+      ["pointermove", 190],
+      ["pointerup", 190],
+    ] as const) {
+      const evento = new MouseEvent(tipo, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: 400,
+        button: 0,
+      });
+      Object.defineProperties(evento, {
+        pointerId: { value: 1 },
+        isPrimary: { value: true },
+        pointerType: { value: "touch" },
+      });
+      act(() => palco.dispatchEvent(evento));
+    }
+    expect(posicao()).toBe(String(inicial + 1));
+  });
+
   it("o gesto vertical move o conteúdo sem arrastar a textura de fundo",async()=>{
     const m=montar(<StoriesPlayerAgregado cenas={obterCenasAgregadasDemo("agregado-jovem")} telaInicial="numeros_trilha"/>);
     desmontar=m.desmontar;
