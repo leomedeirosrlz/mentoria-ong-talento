@@ -13,7 +13,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await page.goto("/jovem");
 
     await page
-      .getByRole("button", { name: /^Notificações(, \\d+ novas)?$/ })
+      .getByRole("button", { name: /^Notificações(, \d+ novas)?$/ })
       .first()
       .click();
     // o painel do assistente divide o data-slot popover-content — o nome
@@ -84,7 +84,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await page.goto("/");
 
     await page
-      .getByRole("button", { name: /^Notificações(, \\d+ novas)?$/ })
+      .getByRole("button", { name: /^Notificações(, \d+ novas)?$/ })
       .first()
       .click();
     const popover = page.getByRole("dialog", { name: "Notificações" });
@@ -113,7 +113,7 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
     await page.goto("/jovem");
 
     const sino = page.getByRole("button", { name: /^Notificações/ }).first();
-    await expect(sino).toHaveAttribute("aria-label", /Notificações, \\d+ novas/);
+    await expect(sino).toHaveAttribute("aria-label", /Notificações, \d+ novas/);
     await sino.click();
 
     const popover = page.getByRole("dialog", { name: "Notificações" });

@@ -5204,10 +5204,23 @@ export async function listarNotificacoes() {
   };
 }
 
+/** created_at mais novo do dataset demo do papel — teto da baseline demo
+ *  (ver registrarDemoBaselineAvisos). */
+function tetoDemoNotificacoes(papel: AppRole): string | null {
+  return (getDemoData().notificacoes[papel] ?? []).reduce<string | null>(
+    (max, n: Notificacao) => (max == null || n.created_at > max ? n.created_at : max),
+    null
+  );
+}
+
 export async function registrarAberturaNotificacoes(vistoAteEm: string | null) {
   const demo = await demoRole();
   if (demo) {
-    const baselineEm = await registrarDemoBaselineAvisos(demo, vistoAteEm);
+    const baselineEm = await registrarDemoBaselineAvisos(
+      demo,
+      vistoAteEm,
+      tetoDemoNotificacoes(demo)
+    );
     return { ok: true, baselineEm };
   }
   const { supabase, me: eu } = await me();
@@ -5252,7 +5265,11 @@ export async function marcarTodasNotificacoesLidas(vistoAteEm: string | null) {
       .filter((n: Notificacao) => !n.lida_em)
       .map((n: Notificacao) => n.id);
     await marcarDemoLidas(ids);
-    const baselineEm = await registrarDemoBaselineAvisos(demo, vistoAteEm);
+    const baselineEm = await registrarDemoBaselineAvisos(
+      demo,
+      vistoAteEm,
+      tetoDemoNotificacoes(demo)
+    );
     return { ok: true, baselineEm };
   }
   const { supabase, me: eu } = await me();

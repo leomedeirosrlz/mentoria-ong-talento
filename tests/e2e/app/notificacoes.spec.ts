@@ -59,7 +59,7 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   await page.goto("/");
 
   const sino = page.getByRole("button", { name: /^Notificações/ }).first();
-  await expect(sino).toHaveAttribute("aria-label", /Notificações, \\d+ novas?/);
+  await expect(sino).toHaveAttribute("aria-label", /Notificações, \d+ novas?/);
   await sino.click();
 
   const popover = page.getByRole("dialog", { name: "Notificações" });

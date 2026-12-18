@@ -126,15 +126,22 @@ export async function demoBaselineAvisos(papel: AppRole): Promise<string | null>
   return (await demoBaselinesAvisos())[papel] ?? null;
 }
 
+/** `tetoDataset` = created_at mais novo do dataset do papel. O dataset ancora
+ *  itens em "hoje às HH:MM" (haDias(0, ...)), que antes do horário ficam no
+ *  futuro; com o clamp só no relógio, abrir o painel não zeraria o badge
+ *  até lá. Na demo o teto da régua é o maior entre agora e esse created_at —
+ *  continua limitado ao que existe no dataset, nunca ao que o client manda. */
 export async function registrarDemoBaselineAvisos(
   papel: AppRole,
-  vistoAteEm: string | null
+  vistoAteEm: string | null,
+  tetoDataset: string | null = null
 ): Promise<string | null> {
   const todas = await demoBaselinesAvisos();
+  const agora = new Date().toISOString();
   const efetiva = baselineMonotonica({
     atual: todas[papel] ?? null,
     vistoAteEm,
-    agora: new Date().toISOString(),
+    agora: tetoDataset && tetoDataset > agora ? tetoDataset : agora,
   });
   if (efetiva) todas[papel] = efetiva;
   (await cookies()).set(
