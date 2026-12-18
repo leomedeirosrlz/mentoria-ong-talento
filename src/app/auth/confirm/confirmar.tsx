@@ -6,6 +6,8 @@ import { type EmailOtpType } from "@supabase/supabase-js";
 import { CircleNotch, SignIn, WarningCircle } from "@phosphor-icons/react";
 import { createAuthClient } from "@/lib/supabase/client";
 import { limparCookiesDemo } from "@/lib/demo/shared";
+import { erroOauthDeExchange } from "@/lib/login-erros";
+import { gravarUltimoMetodoClient } from "@/lib/login-ultimo";
 import { Button } from "@/components/ui/button";
 
 // /auth/confirm sem ?h=: o link não prova que foi pedido nesta aba, então o
@@ -38,17 +40,25 @@ export function ConfirmarAqui({
   useEffect(() => {
     if (!origemOauth || !code || oauthRodou.current) return;
     oauthRodou.current = true;
+    // erro do exchange mapeado no central (login-erros): expirado/usado,
+    // rede e o resto viram ?erro= distintos — antes tudo caía em ?erro=google
+    const voltarComErro = (e: unknown) => {
+      router.replace(
+        `/login?erro=${erroOauthDeExchange(e)}&next=${encodeURIComponent(next)}`
+      );
+    };
     void (async () => {
       try {
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
         if (error || !data.session) {
-          router.replace(`/login?erro=google&next=${encodeURIComponent(next)}`);
+          voltarComErro(error);
           return;
         }
         limparCookiesDemo();
+        gravarUltimoMetodoClient("google");
         router.replace(next);
-      } catch {
-        router.replace(`/login?erro=google&next=${encodeURIComponent(next)}`);
+      } catch (e) {
+        voltarComErro(e);
       }
     })();
   }, [origemOauth, code, supabase, router, next]);
@@ -81,6 +91,9 @@ export function ConfirmarAqui({
         return;
       }
       limparCookiesDemo();
+      // gesto do magic link (ou troca de e-mail) deu sessão aqui — o método
+      // de entrada foi o link
+      if (!trocaEmail) gravarUltimoMetodoClient("link");
       // primeiro acesso passa pelo onboarding de senha, senão vai pro destino
       const meta = data.session.user.user_metadata;
       const resolveuSenha = !!meta?.senha_em || !!meta?.senha_dispensada;

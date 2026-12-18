@@ -56,11 +56,13 @@ vi.mock("motion/react", () => ({
 }));
 
 import { LoginForm } from "@/app/login/login-form";
-import { assentar, botao, clicar, montar } from "./dom";
+import { assentar, botao, clicar, digitar, montar, submeter } from "./dom";
 
 beforeEach(() => {
   vi.clearAllMocks();
   nav.params = new URLSearchParams();
+  document.cookie = "login_ultimo=; Path=/; Max-Age=0";
+  history.replaceState(null, "", "/login");
   auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
   });
@@ -126,6 +128,81 @@ describe("LoginForm — Entrar com Google", () => {
     desmontar();
   });
 
+  it("loga o erro bruto do signInWithOAuth pra ops sem mostrar o texto do SDK na tela", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    auth.signInWithOAuth.mockResolvedValue({
+      data: { url: null },
+      error: { name: "AuthApiError", code: "validation_failed", status: 400, message: "Unsupported provider: provider is not enabled" },
+    });
+    const { alvo, desmontar } = montar(<LoginForm />);
+
+    act(() => clicar(botao(alvo, "Entrar com Google")));
+    await assentar();
+
+    expect(log).toHaveBeenCalledWith(
+      "login google: signInWithOAuth falhou",
+      expect.objectContaining({
+        code: "validation_failed",
+        status: 400,
+        message: "Unsupported provider: provider is not enabled",
+      })
+    );
+    const alerta = alvo.querySelector<HTMLElement>('[role="alert"]');
+    expect(alerta?.textContent).toContain("Não foi possível iniciar o acesso com o Google. Tente de novo.");
+    expect(alerta?.textContent).not.toContain("provider");
+    log.mockRestore();
+    desmontar();
+  });
+
+  it("?motivo=sessao mostra o aviso de sessão expirada inline (role=alert)", () => {
+    nav.params = new URLSearchParams("motivo=sessao");
+    const { alvo, desmontar } = montar(<LoginForm />);
+
+    const alerta = alvo.querySelector<HTMLElement>('[role="alert"]');
+    expect(alerta?.textContent).toContain("Sua sessão expirou. Entre de novo para continuar.");
+    expect(document.activeElement).toBe(alerta);
+    desmontar();
+  });
+
+  it("?erro=google-expirado mostra a copy nova e o form segue vivo", () => {
+    nav.params = new URLSearchParams("erro=google-expirado&next=%2Fduplas");
+    const { alvo, desmontar } = montar(<LoginForm />);
+
+    const alerta = alvo.querySelector<HTMLElement>('[role="alert"]');
+    expect(alerta?.textContent).toContain("O acesso pelo Google expirou ou já foi usado");
+    expect(botao(alvo, "Entrar com Google").disabled).toBe(false);
+    desmontar();
+  });
+
+  it("tentar de novo limpa ?erro= da URL e preserva next", async () => {
+    history.replaceState(null, "", "/login?erro=google-instavel&next=%2Fduplas%2F1");
+    nav.params = new URLSearchParams("erro=google-instavel&next=%2Fduplas%2F1");
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(alvo.querySelector('[role="alert"]')?.textContent).toContain("instável");
+
+    act(() => clicar(botao(alvo, "Entrar com Google")));
+    await assentar();
+
+    expect(location.pathname).toBe("/login");
+    expect(location.search).toBe("?next=%2Fduplas%2F1");
+    expect(alvo.querySelector('[role="alert"]')).toBeNull();
+    desmontar();
+  });
+
+  it("trocar o modo dispensa o aviso e limpa ?motivo= da URL", () => {
+    history.replaceState(null, "", "/login?motivo=sessao&next=%2Fagenda");
+    nav.params = new URLSearchParams("motivo=sessao&next=%2Fagenda");
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(alvo.querySelector('[role="alert"]')).not.toBeNull();
+
+    const radioSenha = alvo.querySelector<HTMLInputElement>('input[name="modo-login"][value="senha"]')!;
+    act(() => clicar(radioSenha));
+
+    expect(location.search).toBe("?next=%2Fagenda");
+    expect(alvo.querySelector('[role="alert"]')).toBeNull();
+    desmontar();
+  });
+
   it("mantém o formulário visível e mostra alerta com Pedir acesso quando volta com ?erro=google-nao-cadastrado", () => {
     nav.params = new URLSearchParams("erro=google-nao-cadastrado");
     const { alvo, desmontar } = montar(<LoginForm />);
@@ -134,6 +211,87 @@ describe("LoginForm — Entrar com Google", () => {
     expect(alerta?.textContent).toContain("E-mail não cadastrado");
     expect(alerta?.querySelector('a[href^="mailto:mentoria@realiza.vc"]')?.textContent).toBe("Pedir acesso");
     expect(botao(alvo, "Entrar com Google")).toBeTruthy();
+    desmontar();
+  });
+});
+
+describe("LoginForm — selo 'Usado por último'", () => {
+  function selos(alvo: HTMLElement) {
+    return [...alvo.querySelectorAll("[data-selo-ultimo]")];
+  }
+  function labelDe(alvo: HTMLElement, id: "link" | "senha") {
+    return alvo.querySelector(`input[name="modo-login"][value="${id}"]`)!.closest("label")!;
+  }
+
+  it("sem cookie não mostra selo nenhum", () => {
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(alvo.textContent).not.toContain("Usado por último");
+    expect(selos(alvo)).toHaveLength(0);
+    desmontar();
+  });
+
+  it("valor desconhecido no cookie não mostra selo", () => {
+    document.cookie = "login_ultimo=facebook; Path=/";
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(selos(alvo)).toHaveLength(0);
+    desmontar();
+  });
+
+  it("cookie google → selo só no botão do Google", () => {
+    document.cookie = "login_ultimo=google; Path=/";
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(selos(alvo)).toHaveLength(1);
+    expect(botao(alvo, "Entrar com Google").textContent).toContain("Usado por último");
+    expect(labelDe(alvo, "link").textContent).not.toContain("Usado por último");
+    expect(labelDe(alvo, "senha").textContent).not.toContain("Usado por último");
+    desmontar();
+  });
+
+  it("cookie senha → selo só no controle Senha", () => {
+    document.cookie = "login_ultimo=senha; Path=/";
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(selos(alvo)).toHaveLength(1);
+    expect(labelDe(alvo, "senha").textContent).toContain("Usado por último");
+    expect(botao(alvo, "Entrar com Google").textContent).not.toContain("Usado por último");
+    desmontar();
+  });
+
+  it("cookie link → selo só no controle Link por e-mail", () => {
+    document.cookie = "login_ultimo=link; Path=/";
+    const { alvo, desmontar } = montar(<LoginForm />);
+    expect(selos(alvo)).toHaveLength(1);
+    expect(labelDe(alvo, "link").textContent).toContain("Usado por último");
+    desmontar();
+  });
+
+  it("entrar com senha com sucesso grava login_ultimo=senha (só o método)", async () => {
+    auth.signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null });
+    const { alvo, desmontar } = montar(<LoginForm />);
+    act(() => clicar(alvo.querySelector('input[name="modo-login"][value="senha"]')!));
+    act(() => digitar(alvo.querySelector<HTMLInputElement>("#email")!, "pessoa@exemplo.org"));
+    act(() => digitar(alvo.querySelector<HTMLInputElement>("#senha")!, "segredo-123"));
+    act(() => submeter(alvo.querySelector("form")!));
+    await assentar();
+
+    expect(nav.push).toHaveBeenCalled();
+    expect(document.cookie).toContain("login_ultimo=senha");
+    expect(document.cookie).not.toContain("pessoa");
+    desmontar();
+  });
+
+  it("senha errada não grava o cookie", async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: { session: null },
+      error: { message: "Invalid login credentials", code: "invalid_credentials" },
+    });
+    const { alvo, desmontar } = montar(<LoginForm />);
+    act(() => clicar(alvo.querySelector('input[name="modo-login"][value="senha"]')!));
+    act(() => digitar(alvo.querySelector<HTMLInputElement>("#email")!, "pessoa@exemplo.org"));
+    act(() => digitar(alvo.querySelector<HTMLInputElement>("#senha")!, "x"));
+    act(() => submeter(alvo.querySelector("form")!));
+    await assentar();
+
+    expect(document.cookie).not.toContain("login_ultimo=");
     desmontar();
   });
 });

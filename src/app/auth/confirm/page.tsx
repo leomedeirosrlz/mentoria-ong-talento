@@ -40,6 +40,31 @@ export default async function ConfirmPage({
   // só caminhos internos — "//host" e "/\host" seriam open redirect
   const next = pathInterno(rawNext) ?? "/";
   const erroLink = `/login?erro=link-invalido&next=${encodeURIComponent(next)}`;
+  const oauth = origem === "oauth";
+
+  // retorno OAuth vem antes do ramo ?h=: o Google nunca manda h (o
+  // redirectTo não o inclui), e um h colado à mão rotularia erro do Google
+  // como "link inválido" e queimaria o nonce de outro pedido
+  if (oauth) {
+    if (error) {
+      const codigoErro = erroOauthDeQuery(error, error_description, error_code);
+      redirect(`/login?erro=${codigoErro}&next=${encodeURIComponent(next)}`);
+    }
+    // sem code e sem erro: retorno truncado/reaberto do histórico — é o
+    // acesso do Google que expirou, não um magic link inválido
+    if (!code) {
+      redirect(`/login?erro=google-expirado&next=${encodeURIComponent(next)}`);
+    }
+    return (
+      <ConfirmarAqui
+        code={code}
+        tokenHash={null}
+        type={null}
+        next={next}
+        origemOauth
+      />
+    );
+  }
 
   // com ?h= o link pertence à aba que pediu: consome o token num client que
   // não grava cookie nenhum e deposita os tokens no handoff — esta aba NUNCA
@@ -81,8 +106,8 @@ export default async function ConfirmPage({
 
   // sem ?h= não dá pra saber se o link foi pedido nesta aba — o token NÃO é
   // consumido no GET: a página pede um gesto explícito antes de plantar a
-  // sessão neste navegador (exceto retorno OAuth PKCE, que exige o
-  // code_verifier do próprio navegador)
+  // sessão neste navegador (o retorno OAuth PKCE, que exige o code_verifier
+  // do próprio navegador, já saiu acima)
   const consumivel = Boolean(code) || Boolean(token_hash && type);
   if (!consumivel) redirect(erroLink);
   return (
@@ -91,7 +116,7 @@ export default async function ConfirmPage({
       tokenHash={token_hash ?? null}
       type={(type ?? null) as EmailOtpType | null}
       next={next}
-      origemOauth={origem === "oauth" && Boolean(code)}
+      origemOauth={false}
     />
   );
 }

@@ -31,9 +31,16 @@ import {
   INSTAVEL,
   mensagemErro,
   mensagemErroOauthParam,
+  mensagemMotivoParam,
   NAO_CADASTRADO,
   pedirAcessoHref,
 } from "@/lib/login-erros";
+import {
+  gravarUltimoMetodoClient,
+  lerUltimoMetodoClient,
+  SELO_ULTIMO,
+  type MetodoLogin,
+} from "@/lib/login-ultimo";
 
 // janela do resend do supabase — quando o 429 traz "after N seconds" usa o N real
 const COOLDOWN = 60;
@@ -50,7 +57,13 @@ export function LoginForm() {
   const [resetEnviando, setResetEnviando] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
-  const [erroOauthDispensado, setErroOauthDispensado] = useState<string | null>(null);
+  // aviso vindo da URL (?erro=google* ou ?motivo=sessao) já dispensado — a
+  // chave é o par erro|motivo; a URL também é limpa, isto cobre o render
+  // antes do useSearchParams acompanhar o replaceState
+  const [avisoUrlDispensado, setAvisoUrlDispensado] = useState<string | null>(null);
+  // método da última entrada bem-sucedida neste navegador (cookie local,
+  // só o método) — lido depois do mount pra não divergir da hidratação
+  const [ultimoMetodo, setUltimoMetodo] = useState<MetodoLogin | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const alertaErroRef = useRef<HTMLParagraphElement | null>(null);
@@ -130,10 +143,13 @@ export function LoginForm() {
   // onboarding) passa por ele primeiro — o desvio que o /auth/confirm fazia
   // no fluxo pkce, agora aplicado na aba que AGUARDA o link
   const entrar = useCallback(
-    (session: Session | null) => {
+    (session: Session | null, metodo?: MetodoLogin) => {
       // sessão real = saída terminal do funil — o pedido morre junto
       pedidoRef.current = null;
       limparPedido();
+      // só entrada que deu certo grava o selo; sessão já existente ao abrir
+      // a página não diz por qual método a pessoa entrou
+      if (metodo) gravarUltimoMetodoClient(metodo);
       // login real venceu — a demo (se estava ativa) morre junto
       limparCookiesDemo();
       const destino = destinoFinal();
@@ -223,7 +239,7 @@ export function LoginForm() {
     const ir = (session: Session | null) => {
       if (entrou || !session) return;
       entrou = true;
-      entrar(session);
+      entrar(session, "link");
     };
     const checar = async () => {
       const { data } = await supabase.auth.getSession();
@@ -308,7 +324,7 @@ export function LoginForm() {
         return;
       }
       entrou = true;
-      entrar(s.session);
+      entrar(s.session, "link");
     };
     const {
       data: { subscription },
@@ -329,9 +345,38 @@ export function LoginForm() {
     };
   }, [enviado, supabase, entrar, router, urlErroLink]);
 
+  const erroParam = params.get("erro");
+  const motivoParam = params.get("motivo");
+  // ?erro=google* (retorno OAuth) vence; ?motivo=sessao é o middleware
+  // avisando que a sessão ilegível foi limpa — ambos pelo mapeamento central
+  const avisoUrl = mensagemErroOauthParam(erroParam) ?? mensagemMotivoParam(motivoParam);
+  const chaveAvisoUrl = `${erroParam ?? ""}|${motivoParam ?? ""}`;
+  const erroVisivel = erro ?? (avisoUrlDispensado === chaveAvisoUrl ? null : avisoUrl);
+
+  // dispensar = nova tentativa ou troca de modo: some da tela E da URL
+  // (senão o refresh traz o aviso velho de volta). Só erro/motivo saem —
+  // next, e e o resto da query ficam. replaceState mantém o estado do
+  // router do Next e o useSearchParams acompanha
+  function dispensarAvisoUrl() {
+    setAvisoUrlDispensado(chaveAvisoUrl);
+    const q = new URLSearchParams(location.search);
+    if (!q.has("erro") && !q.has("motivo")) return;
+    // link-invalido tem painel próprio, que já limpa pela própria saída
+    if (q.get("erro") != null && !q.get("erro")!.startsWith("google")) return;
+    q.delete("erro");
+    q.delete("motivo");
+    const busca = q.toString();
+    history.replaceState(
+      history.state,
+      "",
+      `${location.pathname}${busca ? `?${busca}` : ""}${location.hash}`
+    );
+  }
+
   async function pedirLink() {
     setLoading(true);
     setErro(null);
+    dispensarAvisoUrl();
     try {
       const destino = destinoFinal();
       const handoff = novoUuid();
@@ -406,6 +451,7 @@ export function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setErro(null);
+    dispensarAvisoUrl();
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim().toLowerCase(),
@@ -415,6 +461,7 @@ export function LoginForm() {
       else {
         // login real venceu — sai da demo antes de entrar
         limparCookiesDemo();
+        gravarUltimoMetodoClient("senha");
         router.push(destinoFinal());
       }
     } catch {
@@ -452,14 +499,16 @@ export function LoginForm() {
     }
   }
 
-  const erroParam = params.get("erro");
-  const erroOauthUrl = mensagemErroOauthParam(erroParam);
-  const erroVisivel = erro ?? (erroOauthDispensado === erroParam ? null : erroOauthUrl);
+  // selo "Usado por último": lê o cookie local depois do mount
+  useEffect(() => {
+    const ler = () => setUltimoMetodo(lerUltimoMetodoClient());
+    ler();
+  }, []);
 
   async function entrarComGoogle() {
     setGoogleLoading(true);
     setErro(null);
-    setErroOauthDispensado(erroParam);
+    dispensarAvisoUrl();
     try {
       const destino = destinoFinal();
       const { error } = await supabase.auth.signInWithOAuth({
@@ -469,10 +518,20 @@ export function LoginForm() {
         },
       });
       if (error) {
+        // a copy fica genérica pra pessoa; o motivo real (provider
+        // desabilitado, config) vai pro console pra quem investiga — só
+        // código e mensagem do SDK, nada de e-mail
+        console.error("login google: signInWithOAuth falhou", {
+          code: (error as { code?: string }).code ?? null,
+          name: error.name ?? null,
+          status: (error as { status?: number }).status ?? null,
+          message: error.message,
+        });
         setErro("Não foi possível iniciar o acesso com o Google. Tente de novo.");
         setGoogleLoading(false);
       }
-    } catch {
+    } catch (e) {
+      console.error("login google: signInWithOAuth lançou", e);
       setErro("Sem conexão. Tente de novo.");
       setGoogleLoading(false);
     }
@@ -694,7 +753,7 @@ export function LoginForm() {
                         onChange={() => {
                           setModo(id);
                           setErro(null);
-                          setErroOauthDispensado(erroParam);
+                          dispensarAvisoUrl();
                         }}
                         className="sr-only"
                       />
@@ -712,6 +771,7 @@ export function LoginForm() {
                         <Icon size={16} aria-hidden="true" />
                         {label}
                       </span>
+                      {ultimoMetodo === id && <SeloUltimo />}
                     </label>
                   ))}
                 </div>
@@ -839,7 +899,7 @@ export function LoginForm() {
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11 w-full gap-2.5"
+                className="relative min-h-11 w-full gap-2.5"
                 disabled={loading || googleLoading}
                 onClick={() => void entrarComGoogle()}
               >
@@ -849,6 +909,7 @@ export function LoginForm() {
                   <GoogleIcon />
                 )}
                 {googleLoading ? "Conectando com o Google…" : "Entrar com Google"}
+                {ultimoMetodo === "google" && <SeloUltimo />}
               </Button>
             </div>
           )}
@@ -882,6 +943,22 @@ export function LoginForm() {
         />
       </div>
     </div>
+  );
+}
+
+/** Selo "Usado por último": pílula no canto do controle do método (absolute
+ *  — não empurra o layout nem o skeleton). O texto entra no nome acessível
+ *  do controle (label/botão), então leitor de tela também ouve. */
+function SeloUltimo() {
+  return (
+    <span
+      data-selo-ultimo=""
+      className="pointer-events-none absolute -top-2 right-2 z-20 rounded-full bg-[var(--brand-lime)] px-1.5 py-px text-[10px] font-semibold leading-4 text-[var(--brand-ink)] shadow-sm"
+    >
+      {/* separa do rótulo no nome acessível ("Senha, Usado por último") */}
+      <span className="sr-only">, </span>
+      {SELO_ULTIMO}
+    </span>
   );
 }
 

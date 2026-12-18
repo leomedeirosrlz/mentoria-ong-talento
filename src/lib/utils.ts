@@ -115,7 +115,12 @@ export function sessaoFresca(session: {
 export function pathInterno(p: string | null | undefined): string | null {
   if (p == null || /[\x00-\x1f\x7f]/.test(p)) return null;
   if (p === "/") return p;
-  return /^\/[^/\\]/.test(p) ? p : null;
+  if (!/^\/[^/\\]/.test(p)) return null;
+  // /login e /auth/confirm nunca são destino: logado em /login?next=/login o
+  // middleware devolveria pro próprio /login (loop), e /auth/confirm sem
+  // code só cai em erro
+  if (/^\/(login|auth\/confirm)(?:[/?#]|$)/i.test(p)) return null;
+  return p;
 }
 
 /** Traduz erro do Postgres/PostgREST pra mensagem de UI (sem vazar schema nem
