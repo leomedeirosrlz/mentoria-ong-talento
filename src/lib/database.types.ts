@@ -7758,7 +7758,42 @@ export type Database = {
             foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
             columns: ["atualizado_por"]
             isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "retrospectiva_email_config_atualizado_por_fkey"
+            columns: ["atualizado_por"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
             referencedColumns: ["id"]
           },
         ]
