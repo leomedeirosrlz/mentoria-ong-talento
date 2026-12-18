@@ -20,7 +20,12 @@ vi.mock("@/lib/queries", () => ({
   getEspecialistaEventos: vi.fn(async () => []),
   getMateriais: vi.fn(async () => []),
   getMe: vi.fn(async () => estado.me),
+  getMeuMentorProfile: vi.fn(async () => null),
+  getMeusDadosPessoais: vi.fn(async () => ({})),
   getMinhasDuplas: vi.fn(async () => []),
+}));
+vi.mock("@/lib/queries-cadastro", () => ({
+  getMeuEnderecoCivil: vi.fn(async () => null),
 }));
 vi.mock("@/lib/interacoes", () => ({
   getUltimasInteracoes: vi.fn(async () => []),
@@ -40,7 +45,12 @@ vi.mock("@/lib/queries-encerramento", () => ({
 vi.mock("@/lib/queries-chamados", () => ({
   getChamados: vi.fn(async () => { throw new Error("ramo staff não busca chamados de mentor") }),
 }));
-vi.mock("@/lib/ciclo", () => ({ duplasOpcoesChamado: vi.fn(() => []) }));
+// Porte sobre 0e33ff48: a base passou a importar toDateStr de ciclo no
+// demo/data — mock parcial (importOriginal + override) em vez da lista fixa.
+vi.mock("@/lib/ciclo", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/ciclo")>();
+  return { ...actual, duplasOpcoesChamado: vi.fn(() => []) };
+});
 vi.mock("@/lib/turma-contexto", () => ({
   TURMA_FOCO_COOKIE: "turma-foco",
   resolveTurmaFoco: vi.fn(() => ({ turma: null, origem: "padrao", cronogramas: [] })),
@@ -60,6 +70,7 @@ vi.mock("@/components/turma-hub", () => ({
 vi.mock("@/components/demandas-especialista", () => ({ DemandasEspecialista: alvo.demandas }));
 vi.mock("@/components/meus-chamados-card", () => ({ MeusChamadosCard: () => null }));
 vi.mock("@/components/mentor-home", () => ({ MentorHome: () => null }));
+vi.mock("@/components/destaques", () => ({ HomeDestaques: () => null }));
 vi.mock("@/components/termo-banner", () => ({ TermoBanner: () => null }));
 vi.mock("@/components/avisos-section", () => ({ AvisosSection: () => null }));
 
