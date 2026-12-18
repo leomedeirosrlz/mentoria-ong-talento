@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const RAIZ = process.cwd();
 const sql = readFileSync(
-  join(RAIZ, "supabase/migrations/0253_duracao_encontros_longas.sql"),
+  join(RAIZ, "supabase/migrations/0261_duracao_encontros_longas.sql"),
   "utf8"
 );
 const actions = readFileSync(join(RAIZ, "src/lib/actions.ts"), "utf8");
