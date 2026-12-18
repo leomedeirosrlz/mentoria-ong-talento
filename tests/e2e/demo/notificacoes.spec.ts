@@ -13,12 +13,12 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await page.goto("/jovem");
 
     await page
-      .getByRole("button", { name: /^Avisos(, \d+ novos)?$/ })
+      .getByRole("button", { name: /^Notificações(, \\d+ novas)?$/ })
       .first()
       .click();
     // o painel do assistente divide o data-slot popover-content — o nome
-    // acessível ("Avisos", do PopoverTitle) desambigua
-    const popover = page.getByRole("dialog", { name: "Avisos" });
+    // acessível ("Notificações", do PopoverTitle) desambigua
+    const popover = page.getByRole("dialog", { name: "Notificações" });
     await expect(popover).toBeVisible();
 
     const item = popover.locator("li", {
@@ -54,7 +54,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
     // e segue sem mexer na leitura: o "Marcar como lida" do item continua
     // (expandir não é gesto de leitura) e o link dele aponta pra navegação
     await expect(
-      item.getByRole("button", { name: "Marcar como lido" })
+      item.getByRole("button", { name: "Marcar como lida" })
     ).toBeVisible();
     await expect(item.locator('a[href="/#avisos"]')).toHaveCount(1);
 
@@ -84,10 +84,10 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await page.goto("/");
 
     await page
-      .getByRole("button", { name: /^Avisos(, \d+ novos)?$/ })
+      .getByRole("button", { name: /^Notificações(, \\d+ novas)?$/ })
       .first()
       .click();
-    const popover = page.getByRole("dialog", { name: "Avisos" });
+    const popover = page.getByRole("dialog", { name: "Notificações" });
     await expect(popover).toBeVisible();
 
     // a mint real salva "Sugestão confirmada" + a frase no corpo — a
@@ -112,24 +112,24 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
     await entrarNaDemo(page, "mentorado");
     await page.goto("/jovem");
 
-    const sino = page.getByRole("button", { name: /^Avisos/ }).first();
-    await expect(sino).toHaveAttribute("aria-label", /Avisos, \d+ novos/);
+    const sino = page.getByRole("button", { name: /^Notificações/ }).first();
+    await expect(sino).toHaveAttribute("aria-label", /Notificações, \\d+ novas/);
     await sino.click();
 
-    const popover = page.getByRole("dialog", { name: "Avisos" });
+    const popover = page.getByRole("dialog", { name: "Notificações" });
     await expect(popover).toBeVisible();
-    await expect(sino).toHaveAttribute("aria-label", "Avisos");
+    await expect(sino).toHaveAttribute("aria-label", "Notificações");
 
     // zerar o painel não é marcar tudo como lido: os gestos item a item
     // continuam disponíveis depois da abertura
     await expect(
-      popover.getByRole("button", { name: "Marcar como lido" }).first()
+      popover.getByRole("button", { name: "Marcar como lida" }).first()
     ).toBeVisible();
 
     await page.keyboard.press("Escape");
     await page.reload();
     await expect(
-      page.getByRole("button", { name: "Avisos", exact: true }).first()
+      page.getByRole("button", { name: "Notificações", exact: true }).first()
     ).toBeVisible();
   });
 
@@ -137,8 +137,8 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
     await entrarNaDemo(page, "mentorado");
     await page.goto("/jovem");
 
-    await page.getByRole("button", { name: /^Avisos/ }).first().click();
-    const popover = page.getByRole("dialog", { name: "Avisos" });
+    await page.getByRole("button", { name: /^Notificações/ }).first().click();
+    const popover = page.getByRole("dialog", { name: "Notificações" });
     await expect(popover).toBeVisible();
 
     const item = popover.locator("li", {
@@ -154,14 +154,14 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
     expect(page.url()).toBe(urlAntes);
     await expect(item).toHaveClass(/opacity-65/);
     await expect(
-      item.getByRole("button", { name: "Marcar como lido" })
+      item.getByRole("button", { name: "Marcar como lida" })
     ).toHaveCount(0);
     // vizinhos não são marcados junto
     const vizinho = popover.locator("li", {
       hasText: "Seu mentor sugeriu um especialista",
     });
     await expect(
-      vizinho.getByRole("button", { name: "Marcar como lido" })
+      vizinho.getByRole("button", { name: "Marcar como lida" })
     ).toBeVisible();
   });
 
@@ -169,13 +169,13 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
     await entrarNaDemo(page, "mentorado");
     await page.goto("/jovem");
 
-    await page.getByRole("button", { name: /^Avisos/ }).first().click();
-    const popover = page.getByRole("dialog", { name: "Avisos" });
+    await page.getByRole("button", { name: /^Notificações/ }).first().click();
+    const popover = page.getByRole("dialog", { name: "Notificações" });
     const item = popover.locator("li", {
       hasText: "Seu mentor sugeriu um especialista",
     });
     const urlAntes = page.url();
-    await item.getByRole("button", { name: "Marcar como lido" }).click();
+    await item.getByRole("button", { name: "Marcar como lida" }).click();
 
     await expect(popover).toBeVisible();
     expect(page.url()).toBe(urlAntes);
@@ -189,16 +189,16 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/");
 
-    const sino = page.getByRole("button", { name: /^Avisos/ }).first();
+    const sino = page.getByRole("button", { name: /^Notificações/ }).first();
     const box = await sino.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 
     await sino.focus();
     await page.keyboard.press("Enter");
-    const popover = page.getByRole("dialog", { name: "Avisos" });
+    const popover = page.getByRole("dialog", { name: "Notificações" });
     await expect(popover).toBeVisible();
-    await expect(sino).toHaveAttribute("aria-label", "Avisos");
+    await expect(sino).toHaveAttribute("aria-label", "Notificações");
 
     await page.keyboard.press("Escape");
     await expect(popover).toHaveCount(0);

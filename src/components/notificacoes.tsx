@@ -151,7 +151,7 @@ export function NotificacoesProvider({
   const reconhecerAbertura = useCallback(async () => {
     const atual = await recarregar();
     if (!atual) {
-      toast.error("Não deu para carregar seus avisos agora. Tente de novo.");
+      toast.error("Não deu para carregar suas notificações agora. Tente de novo.");
       return;
     }
     const vistoAteEm = atual.itens[0]?.created_at ?? null;
@@ -172,8 +172,8 @@ export function NotificacoesProvider({
     if (estado.novas > ultimoAnunciado.current) {
       setAnuncio(
         estado.novas === 1
-          ? "1 aviso novo"
-          : `${estado.novas} avisos novos`
+          ? "1 notificação nova"
+          : `${estado.novas} notificações novas`
       );
       // esvazia depois de anunciar — texto idêntico não re-anuncia na live
       // region, então "3 não lidas" → lê → 3 novas precisa do reset pra soar
@@ -347,9 +347,9 @@ export function NotificacoesBell({
         aria-label={
           novas > 0
             ? novas === 1
-              ? "Avisos, 1 novo"
-              : `Avisos, ${novas} novos`
-            : "Avisos"
+              ? "Notificações, 1 nova"
+              : `Notificações, ${novas} novas`
+            : "Notificações"
         }
         className="relative grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
@@ -379,7 +379,7 @@ export function NotificacoesBell({
         className="w-80 max-w-[calc(100vw-2rem)] p-0"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-          <PopoverTitle className="text-sm">Avisos</PopoverTitle>
+          <PopoverTitle className="text-sm">Notificações</PopoverTitle>
           {itens.some((n) => !n.lida_em) && (
             <Button
               type="button"
@@ -388,7 +388,7 @@ export function NotificacoesBell({
               onClick={marcarTodas}
               className="-my-2 text-muted-foreground"
             >
-              Marcar tudo como lido
+              Marcar todas como lidas
             </Button>
           )}
         </div>
@@ -397,7 +397,7 @@ export function NotificacoesBell({
             <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
               <Bell size={18} aria-hidden />
             </span>
-            <p className="text-sm text-muted-foreground">Nenhum aviso ainda.</p>
+            <p className="text-sm text-muted-foreground">Nenhuma notificação ainda.</p>
           </div>
         ) : (
           <ul className="scroll-fina max-h-[min(24rem,var(--available-height,24rem))] divide-y divide-border/60 overflow-y-auto">
@@ -424,7 +424,7 @@ export function NotificacoesBell({
                             <Icone size={14} aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="sr-only">{lida ? "Lido. " : "Não lido. "}</span>
+                            <span className="sr-only">{lida ? "Lida. " : "Não lida. "}</span>
                             {/* título em 2 linhas + horário na linha própria —
                                 o par truncate+shrink-0 comia títulos longos */}
                             <span className={cn("line-clamp-2 text-sm leading-snug", !lida && "font-medium")}>
@@ -477,8 +477,8 @@ export function NotificacoesBell({
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => marcar(n.id)}
-                      aria-label="Marcar como lido"
-                      title="Marcar como lido"
+                      aria-label="Marcar como lida"
+                      title="Marcar como lida"
                       className="size-auto w-11 shrink-0 rounded-none text-muted-foreground focus-visible:ring-inset md:size-auto"
                     >
                       <Check aria-hidden />

@@ -58,13 +58,13 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   await loginComSenha(page, EMAIL, SENHA);
   await page.goto("/");
 
-  const sino = page.getByRole("button", { name: /^Avisos/ }).first();
-  await expect(sino).toHaveAttribute("aria-label", /Avisos, \d+ novos?/);
+  const sino = page.getByRole("button", { name: /^Notificações/ }).first();
+  await expect(sino).toHaveAttribute("aria-label", /Notificações, \\d+ novas?/);
   await sino.click();
 
-  const popover = page.getByRole("dialog", { name: "Avisos" });
+  const popover = page.getByRole("dialog", { name: "Notificações" });
   await expect(popover).toBeVisible();
-  await expect(sino).toHaveAttribute("aria-label", "Avisos", {
+  await expect(sino).toHaveAttribute("aria-label", "Notificações", {
     timeout: 10_000,
   });
 
@@ -72,7 +72,7 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   await expect(inicial).toBeVisible();
   // a abertura reconhece a leva na baseline, mas não é leitura por item
   await expect(
-    inicial.getByRole("button", { name: "Marcar como lido" })
+    inicial.getByRole("button", { name: "Marcar como lida" })
   ).toBeVisible();
 
   // chegada posterior à listagem que a abertura reconheceu: sem esperar o
@@ -86,26 +86,26 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   // continua marcando a leva que chegou depois da última abertura confirmada
   const corrida = popover.locator("li", { hasText: tituloCorrida });
   await expect(corrida).toBeVisible({ timeout: 10_000 });
-  await expect(sino).toHaveAttribute("aria-label", "Avisos, 1 novo");
+  await expect(sino).toHaveAttribute("aria-label", "Notificações, 1 nova");
 
   // marcar só o item novo não zera o badge: badge é chegada desde a abertura,
   // não contagem de não lidas
-  await corrida.getByRole("button", { name: "Marcar como lido" }).click();
+  await corrida.getByRole("button", { name: "Marcar como lida" }).click();
   await expect(corrida).toHaveClass(/opacity-65/);
-  await expect(sino).toHaveAttribute("aria-label", "Avisos, 1 novo");
+  await expect(sino).toHaveAttribute("aria-label", "Notificações, 1 nova");
 
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
-  await expect(sino).toHaveAttribute("aria-label", "Avisos, 1 novo");
+  await expect(sino).toHaveAttribute("aria-label", "Notificações, 1 nova");
 
   // reabrir reconhece aquela leva e zera o badge sem virar leitura em massa
   await sino.click();
   await expect(popover).toBeVisible();
-  await expect(sino).toHaveAttribute("aria-label", "Avisos", {
+  await expect(sino).toHaveAttribute("aria-label", "Notificações", {
     timeout: 10_000,
   });
   await expect(
-    inicial.getByRole("button", { name: "Marcar como lido" })
+    inicial.getByRole("button", { name: "Marcar como lida" })
   ).toBeVisible();
 
   // uma segunda chegada depois dessa abertura é a leva reconciliada pela
@@ -118,10 +118,10 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   await expect(
     popover.locator("li", { hasText: tituloSegunda })
   ).toBeVisible({ timeout: 10_000 });
-  await expect(sino).toHaveAttribute("aria-label", "Avisos, 1 novo");
+  await expect(sino).toHaveAttribute("aria-label", "Notificações, 1 nova");
 
-  await popover.getByRole("button", { name: "Marcar tudo como lido" }).click();
-  await expect(sino).toHaveAttribute("aria-label", "Avisos", {
+  await popover.getByRole("button", { name: "Marcar todas como lidas" }).click();
+  await expect(sino).toHaveAttribute("aria-label", "Notificações", {
     timeout: 10_000,
   });
 
@@ -130,7 +130,7 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Avisos", exact: true }).first()
+    page.getByRole("button", { name: "Notificações", exact: true }).first()
   ).toBeVisible();
 
   const rows = await buscarViaServiceRole<{ lida_em: string | null }[]>(

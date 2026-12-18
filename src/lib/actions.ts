@@ -5178,7 +5178,7 @@ export async function listarNotificacoes() {
   ]);
   if (errItens || estado.error) {
     console.error("listarNotificacoes:", errItens ?? estado.error);
-    return { error: "Não deu para carregar seus avisos agora. Tente de novo." };
+    return { error: "Não deu para carregar suas notificações agora. Tente de novo." };
   }
   const baselineEm = estado.data?.ultima_abertura_em ?? null;
   let contagem = supabase
@@ -5194,7 +5194,7 @@ export async function listarNotificacoes() {
   ]);
   if (errCount) {
     console.error("listarNotificacoes count:", errCount);
-    return { error: "Não deu para carregar seus avisos agora. Tente de novo." };
+    return { error: "Não deu para carregar suas notificações agora. Tente de novo." };
   }
   return {
     ok: true,
@@ -5218,7 +5218,7 @@ export async function registrarAberturaNotificacoes(vistoAteEm: string | null) {
   );
   if (error) {
     console.error("registrarAberturaNotificacoes:", error);
-    return { error: "Não deu para atualizar seus avisos agora. Tente abrir de novo." };
+    return { error: "Não deu para atualizar suas notificações agora. Tente abrir de novo." };
   }
   return { ok: true, baselineEm: data };
 }
@@ -5238,7 +5238,7 @@ export async function marcarNotificacaoLida(id: string) {
     .eq("id", id)
     .eq("profile_id", eu.id)
     .is("lida_em", null);
-  if (error) return { error: "Não deu para marcar este aviso como lido. Tente de novo." };
+  if (error) return { error: "Não deu para marcar esta notificação como lida. Tente de novo." };
   return { ok: true };
 }
 
@@ -5263,7 +5263,7 @@ export async function marcarTodasNotificacoesLidas(vistoAteEm: string | null) {
   );
   if (error) {
     console.error("marcarTodasNotificacoesLidas:", error);
-    return { error: "Não deu para marcar tudo como lido. Tente de novo." };
+    return { error: "Não deu para marcar todas como lidas. Tente de novo." };
   }
   return { ok: true, baselineEm: data };
 }
