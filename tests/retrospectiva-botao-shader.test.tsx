@@ -256,7 +256,7 @@ describe("BotaoShader com textura em cache", () => {
     }
   });
 
-  it("CenaCardFinal aplica semHover em Salvar PNG e preserva Compartilhar cartaz", async () => {
+  it("CenaCardFinal: Compartilhar é o primário com shader semHover e Salvar PNG vira ícone secundário", async () => {
     const m = montar(
       <CenaCardFinal
         parado
@@ -272,10 +272,13 @@ describe("BotaoShader com textura em cache", () => {
 
     const salvar = m.alvo.querySelector<HTMLButtonElement>('[aria-label^="Salvar PNG"]');
     const compartilhar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Compartilhar cartaz"]');
-    expect(salvar).not.toBeNull();
-    expect(salvar?.getAttribute("data-sem-hover")).toBe("true");
     expect(compartilhar).not.toBeNull();
-    expect(compartilhar?.getAttribute("aria-label")).toBe("Compartilhar cartaz");
+    expect(compartilhar?.getAttribute("data-sem-hover")).toBe("true");
+    expect(compartilhar?.textContent).toContain("Compartilhar");
+    // baixar agora é só ícone: sem shader e sem texto visível
+    expect(salvar).not.toBeNull();
+    expect(salvar?.hasAttribute("data-sem-hover")).toBe(false);
+    expect(salvar?.textContent?.trim()).toBe("");
   });
 
   it("pausa RAF fora da viewport via IntersectionObserver e reage a hover no desktop", async () => {

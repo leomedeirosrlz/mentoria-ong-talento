@@ -512,25 +512,36 @@ export function CenaCardFinal({
           )}
         </AnimatePresence>
         <div className={styles.acoes}>
+          {/* compartilhar é a ação principal; baixar o PNG vira o ícone
+              secundário (o fallback do share já baixa quando não há suporte) */}
           <BotaoShader
             variante="borda" borda="continua" estatico={parado} semHover
-            ariaLabel={`Salvar PNG ${preferencias.formato}`} className={styles.salvar}
-            onClick={() => void salvar(false)}
+            ariaLabel="Compartilhar cartaz" className={styles.salvar}
+            onClick={() => void salvar(true)}
           >
-            {salvo === modelo.id ? <Check size={18} /> : <ArrowDown size={18} />}
-            <span role="status">{salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}</span>
+            <ShareNetwork size={18} aria-hidden="true" />
+            <span>Compartilhar</span>
           </BotaoShader>
           <Button
             variant={null}
             size={null}
             type="button"
             className={styles.secundario}
-            aria-label="Compartilhar cartaz"
-            title="Compartilhar"
-            onClick={() => void salvar(true)}
+            aria-label={`${salvo === modelo.id ? "PNG salvo" : "Salvar PNG"} ${preferencias.formato}`}
+            title={salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}
+            onClick={() => void salvar(false)}
           >
-            <ShareNetwork size={19} aria-hidden="true" />
+            {salvo === modelo.id ? (
+              <Check size={19} aria-hidden="true" />
+            ) : (
+              <ArrowDown size={19} aria-hidden="true" />
+            )}
           </Button>
+          {/* o "PNG salvo" saía no texto do botão; sem texto visível, o
+              anúncio continua numa região de status só pro leitor de tela */}
+          <span role="status" className="sr-only">
+            {salvo === modelo.id ? "PNG salvo" : ""}
+          </span>
           <Button
             variant={null}
             size={null}

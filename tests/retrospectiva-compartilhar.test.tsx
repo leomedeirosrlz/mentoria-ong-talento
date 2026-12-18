@@ -400,4 +400,95 @@ describe("CenaCardFinal — compartilhamento de cartaz", () => {
     expect(toastMocks.info).not.toHaveBeenCalled();
     expect(m.alvo.textContent).toContain("PNG salvo");
   });
+
+  it("layout das ações: Compartilhar primário com texto, Salvar PNG ícone no meio e Ajustes por último", async () => {
+    const m = montar(
+      <CenaCardFinal
+        parado
+        dados={obterDadosRetroDemo("completo")}
+        lembrancaEscolhida={null}
+        onMudarLembranca={() => {}}
+        preferencias={CARTAZ_INICIAL}
+        onAjustar={() => {}}
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+
+    const botoes = [...m.alvo.querySelectorAll<HTMLButtonElement>("footer button")].filter(
+      (b) => b.getAttribute("aria-label"),
+    );
+    const rotulos = botoes.map((b) => b.getAttribute("aria-label"));
+    const iCompartilhar = rotulos.indexOf("Compartilhar cartaz");
+    const iSalvar = rotulos.findIndex((r) => r?.startsWith("Salvar PNG"));
+    const iAjustar = rotulos.indexOf("Ajustar cartaz");
+    expect(iCompartilhar).toBeGreaterThanOrEqual(0);
+    expect(iSalvar).toBe(iCompartilhar + 1);
+    expect(iAjustar).toBe(iSalvar + 1);
+
+    const compartilhar = botoes[iCompartilhar];
+    expect(compartilhar.textContent).toContain("Compartilhar");
+    const salvar = botoes[iSalvar];
+    expect(salvar.getAttribute("aria-label")).toBe(`Salvar PNG ${CARTAZ_INICIAL.formato}`);
+    expect(salvar.getAttribute("title")).toBe("Salvar PNG");
+    expect(salvar.textContent?.trim()).toBe("");
+    expect(salvar.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("ícone Salvar PNG troca para o estado salvo (Check, aria-label PNG salvo) e anuncia no status", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((cb) =>
+      cb(new Blob(["png"], { type: "image/png" })),
+    );
+    definirNavigatorShare(() => true, vi.fn(async () => {}));
+    const m = montar(
+      <CenaCardFinal
+        parado
+        dados={obterDadosRetroDemo("completo")}
+        lembrancaEscolhida={null}
+        onMudarLembranca={() => {}}
+        preferencias={CARTAZ_INICIAL}
+        onAjustar={() => {}}
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+
+    const antes = m.alvo.querySelector<HTMLButtonElement>('[aria-label^="Salvar PNG"]')!;
+    const iconeAntes = antes.innerHTML;
+    await act(async () => {
+      clicar(antes);
+    });
+
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    const depois = m.alvo.querySelector<HTMLButtonElement>('[aria-label^="PNG salvo"]')!;
+    expect(depois).toBe(antes);
+    expect(depois.getAttribute("aria-label")).toBe(`PNG salvo ${CARTAZ_INICIAL.formato}`);
+    expect(depois.getAttribute("title")).toBe("PNG salvo");
+    expect(depois.innerHTML).not.toBe(iconeAntes);
+    expect(m.alvo.querySelector('[role="status"]')?.textContent).toBe("PNG salvo");
+  });
+
+  it("Ajustes continua abrindo e fechando no mesmo lugar", async () => {
+    const m = montar(
+      <CenaCardFinal
+        parado
+        dados={obterDadosRetroDemo("completo")}
+        lembrancaEscolhida={null}
+        onMudarLembranca={() => {}}
+        preferencias={CARTAZ_INICIAL}
+        onAjustar={() => {}}
+      />,
+    );
+    desmontar = m.desmontar;
+    await act(async () => {});
+
+    const ajustar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Ajustar cartaz"]')!;
+    expect(ajustar.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      clicar(ajustar);
+    });
+    expect(ajustar.getAttribute("aria-expanded")).toBe("true");
+    expect(ajustar.getAttribute("aria-label")).toBe("Fechar ajustes");
+    expect(m.alvo.querySelector("#ajustes-cartaz")).not.toBeNull();
+  });
 });
