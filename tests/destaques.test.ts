@@ -24,6 +24,86 @@ import {
 } from "@/lib/pendencias-jovem";
 import type { Profile } from "@/lib/types";
 import { clicar, montar } from "./dom";
+import { temStoriesDaJovem } from "@/lib/jornada";
+
+describe("convite para a retrospectiva na home", () => {
+  const fechada = {
+    id: "antiga",
+    trilha: "dpp",
+    status: "encerrada",
+    iniciada_em: "2026-01-06",
+    encerrada_em: "2026-03-01",
+  };
+  const ativa = {
+    id: "atual",
+    trilha: "dpp",
+    status: "ativa",
+    iniciada_em: "2026-03-10",
+    encerrada_em: null,
+  };
+  const realizado = (duplaId: string, numero = 1) => ({
+    dupla_id: duplaId,
+    status: "realizado",
+    numero,
+  });
+
+  it("gate por pessoa: jornada anterior desbloqueada libera mesmo com a corrente em andamento", () => {
+    // rematch: a dupla antiga fechou com encontros — a edição abre pela
+    // pessoa, sem depender da dupla única da RPC jovem_jornada
+    expect(
+      temStoriesDaJovem(
+        [fechada, ativa],
+        [realizado("antiga"), realizado("antiga", 2)],
+      ),
+    ).toBe(true);
+  });
+
+  it("libera jornada ativa com qualquer realizado, inclusive no 13º; fechada vazia fica fora", () => {
+    expect(
+      temStoriesDaJovem([ativa], [realizado("atual"), realizado("atual", 2)]),
+    ).toBe(true);
+    expect(
+      temStoriesDaJovem(
+        [ativa],
+        Array.from({ length: 13 }, (_, i) => realizado("atual", i + 1)),
+      ),
+    ).toBe(true);
+    expect(temStoriesDaJovem([ativa], [])).toBe(false);
+    expect(temStoriesDaJovem([fechada], [])).toBe(false);
+    expect(temStoriesDaJovem([], [realizado("antiga")])).toBe(false);
+  });
+
+  it("16º realizado na própria jornada viva também libera", () => {
+    expect(temStoriesDaJovem([ativa], [realizado("atual", 16)])).toBe(true);
+  });
+
+  it("encontro de dupla que não é dela não conta", () => {
+    expect(temStoriesDaJovem([ativa], [realizado("alheia")])).toBe(false);
+  });
+
+  it("prioriza urgentes, preserva a campanha e mantém o convite restrito à home jovem", () => {
+    const input = {
+      avisos: [aviso("agora", "urgente", "Aviso")],
+      campanha: { ativa: true },
+      retrospectivaLiberada: true,
+    };
+    const jovem = montarDestaques({ ...input, superficie: "jovem" });
+    expect(jovem.itens.map((i) => i.kind)).toEqual([
+      "aviso_urgente",
+      "retrospectiva",
+      "campanha_slot",
+    ]);
+    expect(jovem.omitirAvisoIds).toEqual(["agora"]);
+    for (const superficie of ["equipe", "coordenacao"] as const) {
+      expect(
+        montarDestaques({ ...input, superficie }).itens.some(
+          (i) => i.kind === "retrospectiva",
+        ),
+      ).toBe(false);
+    }
+    expect(montarDestaques({ superficie: "jovem" }).itens).toHaveLength(0);
+  });
+});
 
 function aviso(
   id: string,
@@ -72,9 +152,10 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
     expect(dispUnica.itens).toHaveLength(1);
     expect(dispUnica.itens[0]).toMatchObject({
       kind: "disponibilidade",
-      titulo: "Informe seus horários",
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
       permiteFaixaUnica: true,
-      acaoPrincipal: { rotulo: "Informar horários", href: "/perfil" },
+      acaoPrincipal: { rotulo: "Marcar horários", href: "/perfil" },
     });
   });
 
@@ -159,6 +240,7 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
       kind: "documentos",
       tom: "warn",
       metaDireita: "+1 pendente",
+      corpo: "Leva poucos minutos e deixa tudo certo.",
       acaoPrincipal: { rotulo: "Assinar termo", href: "/assinar/tok-termo" },
       acaoSecundaria: { rotulo: "Ver todos", href: "/jovem#docs-titulo" },
     });
@@ -199,6 +281,8 @@ describe("montarDestaques — curadoria e deduplicação (T016 / T018)", () => {
       kind: "documentos",
       tom: "neutro",
       icone: "hourglass",
+      titulo: "Esse link venceu",
+      corpo: "Peça um novo pra coordenação.",
     });
     if (expirado.itens[0].kind !== "campanha_slot") {
       expect(expirado.itens[0].acaoPrincipal).toBeUndefined();
@@ -520,7 +604,7 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       eyebrow: "Seu cadastro",
       metaDireita: "Conferir",
       titulo: "Confirme seus dados",
-      corpo: "Revise seus dados e confirme se está tudo certo.",
+      corpo: "Dê uma olhada rápida pra ver se está tudo certo.",
       acaoPrincipal: {
         rotulo: "Conferir dados",
         href: "/jovem/perfil#endereco",
@@ -567,12 +651,62 @@ describe("montarDestaques — card dinâmico de cadastro (Spec 035 F4)", () => {
       kind: "pendencia_cadastro",
       eyebrow: "Agenda",
       icone: "calendar",
-      titulo: "Informe seus horários",
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
       acaoPrincipal: {
-        rotulo: "Informar horários",
+        rotulo: "Marcar horários",
         href: "/jovem/perfil",
         acaoId: "abrir_modal_cadastro",
       },
+    });
+  });
+
+  it("usa CTAs específicos para lacuna única de foto, bio, WhatsApp e disponibilidade com conferência", () => {
+    const foto = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("foto")],
+      }),
+    });
+    expect(foto.itens[0]).toMatchObject({
+      acaoPrincipal: { rotulo: "Adicionar foto" },
+    });
+
+    const bio = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("bio")],
+      }),
+    });
+    expect(bio.itens[0]).toMatchObject({
+      acaoPrincipal: { rotulo: "Escrever agora" },
+    });
+
+    const whatsapp = montarDestaques({
+      superficie: "equipe",
+      cadastroDinamico: resumoCadastro({
+        modo: "adulto",
+        lacunas: [lacuna("whatsapp")],
+      }),
+    });
+    expect(whatsapp.itens[0]).toMatchObject({
+      acaoPrincipal: { rotulo: "Adicionar WhatsApp" },
+    });
+
+    const dispComConferencia = montarDestaques({
+      superficie: "jovem",
+      cadastroDinamico: resumoCadastro({
+        modo: "jovem",
+        lacunas: [lacuna("disponibilidade")],
+        precisaConfirmar: true,
+      }),
+    });
+    expect(dispComConferencia.itens[0]).toMatchObject({
+      titulo: "Marque seus horários livres",
+      corpo: "Ajuda a combinar os encontros mais fácil.",
+      acaoPrincipal: { rotulo: "Marcar horários" },
     });
   });
 
@@ -964,9 +1098,36 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
       })
     );
     desmontarAtual = mInfo.desmontar;
-    expect(
-      mInfo.alvo.querySelector('[data-destaque-modo="faixa"]')
-    ).not.toBeNull();
+    expect(mInfo.alvo.querySelector('[data-destaque-modo="faixa"]')).not.toBeNull();
     expect(mInfo.alvo.innerHTML).toContain("bg-[hsl(195_65%_62%)]");
+    mInfo.desmontar();
+    desmontarAtual = null;
+
+    // Banners achatados (Rodada 2): carrossel 172/196px, cheio 156/180px
+    const mCar = montar(
+      createElement(CartaoDestaque, {
+        item: cardCadastro,
+        modo: "carrossel",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mCar.desmontar;
+    expect(
+      mCar.alvo.querySelector('[data-destaque-modo="carrossel"]')?.className
+    ).toContain("min-h-[172px]");
+    mCar.desmontar();
+    desmontarAtual = null;
+
+    const mCheio = montar(
+      createElement(CartaoDestaque, {
+        item: cardCadastro,
+        modo: "cheio",
+        ativo: true,
+      })
+    );
+    desmontarAtual = mCheio.desmontar;
+    expect(
+      mCheio.alvo.querySelector('[data-destaque-modo="cheio"]')?.className
+    ).toContain("min-h-[156px]");
   });
 });

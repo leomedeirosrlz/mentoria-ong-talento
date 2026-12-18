@@ -5,6 +5,7 @@ import {
   derivarCreditosAdulto,
   derivarCreditosJovem,
   calcularProgressoKitCompletoJovem,
+  esperadosKitCompletoJovem,
   estadoKitCompletoAdulto,
   estadoKitCompletoJovem,
   estadoKitPadraoAdulto,
@@ -16,6 +17,7 @@ import {
   unirDerivadoLedger,
 } from "@/lib/campanha";
 import { JANELA, habito } from "./helpers";
+import type { CicloEvento } from "@/lib/types";
 
 const baseCompleta = {
   acessoOnboarding: true,
@@ -135,9 +137,26 @@ describe("trilha do jovem", () => {
     avaliacaoEnviada: true,
     feedbackEnviado: true,
   };
-  const encontros = (realizados: number[], regularizados: number[]) => ({
+  const encontros = (realizados: number[], regularizados: number[], esperados = 17) => ({
+    esperados,
     numerosRealizados: realizados,
     numerosRegularizados: regularizados,
+  });
+  const seq = (de: number, ate: number) =>
+    Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  const eventoOficial = (data: string, numero: number, cronogramaId = "cron-1"): CicloEvento => ({
+    id: `evento-${numero}`,
+    cronograma_id: cronogramaId,
+    tipo: "encontro",
+    numero,
+    data,
+    data_fim: null,
+    status: "pendente",
+    observacao: null,
+    ordem: numero,
+    titulo: `Encontro ${numero}`,
+    fase: null,
+    instrumentos: [],
   });
 
   it("avaliação pontua envio quando existe encontro avaliável", () => {
@@ -165,7 +184,7 @@ describe("trilha do jovem", () => {
     expect(kitCom).toEqual(kitSem);
   });
 
-  it("12 regularizados + 4 reais fecha o kit completo pela regra 16/12", () => {
+  it("12 regularizados + 4 reais fecha o corte 16 quando há 17 esperados", () => {
     const progresso = calcularProgressoKitCompletoJovem(
       encontros([1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
     );
@@ -182,7 +201,7 @@ describe("trilha do jovem", () => {
     expect(kit.completo).toBe(true);
   });
 
-  it("13 regularizados + 3 reais fica incompleto porque só 12 regularizados contam", () => {
+  it("13 regularizados + 3 reais prova o teto de 12 regularizados", () => {
     const encontros1313 = encontros(
       [1, 2, 3],
       [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
@@ -198,7 +217,7 @@ describe("trilha do jovem", () => {
     });
     const kit = estadoKitCompletoJovem({ fatos, encontros: encontros1313 });
     expect(kit.completo).toBe(false);
-    expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_16_12")).toMatchObject({
+    expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_esperados_menos_um")).toMatchObject({
       cumprido: false,
       detalhe: "15 de 16 passos",
     });
@@ -218,7 +237,89 @@ describe("trilha do jovem", () => {
     });
   });
 
-  it("autorização pendente não altera kit completo quando 3 passos e 16/12 estão cumpridos", () => {
+  it("esperados 13 abrem corte 12: 12 quitados completa e 11 não", () => {
+    const onze = calcularProgressoKitCompletoJovem(
+      encontros([1, 2, 3, 4], seq(5, 11), 13)
+    );
+    expect(onze).toMatchObject({
+      esperados: 13,
+      meta: 12,
+      totalQuitados: 11,
+      completo: false,
+      texto: "11 de 12 passos",
+    });
+
+    const doze = calcularProgressoKitCompletoJovem(
+      encontros([1, 2, 3, 4], seq(5, 12), 13)
+    );
+    expect(doze).toMatchObject({
+      esperados: 13,
+      meta: 12,
+      totalQuitados: 12,
+      completo: true,
+      texto: "12 de 12 passos",
+    });
+  });
+
+  it("encontro oficial de sexta ainda futuro não entra em esperados", () => {
+    const esperados = esperadosKitCompletoJovem({
+      eventos: [eventoOficial("2026-12-08", 1), eventoOficial("2026-12-11", 2)],
+      duplas: [{ cronograma_id: "cron-1", iniciada_em: "2026-12-01", trilha: "dpp" }],
+      agora: new Date("2026-12-10T12:00:00-03:00"),
+    });
+    expect(esperados).toBe(1);
+  });
+
+  it("rematch usa a maior régua das duplas DPP e não zera o relógio", () => {
+    const eventos = [eventoOficial("2026-12-01", 1), eventoOficial("2026-12-08", 2)];
+    const esperados = esperadosKitCompletoJovem({
+      eventos,
+      duplas: [
+        { cronograma_id: "cron-1", iniciada_em: "2026-12-01", trilha: "dpp" },
+        { cronograma_id: "cron-1", iniciada_em: "2026-12-08", trilha: "dpp" },
+      ],
+      agora: new Date("2026-12-09T12:00:00-03:00"),
+    });
+    expect(esperados).toBe(2);
+  });
+
+  it("esperados 3 abrem corte 2", () => {
+    const incompleto = calcularProgressoKitCompletoJovem(encontros([1], [], 3));
+    expect(incompleto).toMatchObject({ meta: 2, totalQuitados: 1, completo: false });
+    const completo = calcularProgressoKitCompletoJovem(encontros([1], [2], 3));
+    expect(completo).toMatchObject({
+      meta: 2,
+      totalQuitados: 2,
+      completo: true,
+      texto: "2 de 2 passos",
+    });
+  });
+
+  it("esperados 0 nunca é elegível e esperados 1 exige o primeiro passo", () => {
+    const semRegua = calcularProgressoKitCompletoJovem(encontros([1], [2], 0));
+    expect(semRegua).toMatchObject({
+      esperados: 0,
+      meta: 1,
+      elegivel: false,
+      completo: false,
+      texto: "Sem encontros oficiais vencidos ainda",
+    });
+    const estadoSemRegua = estadoKitCompletoJovem({ fatos, encontros: encontros([1], [2], 0) });
+    expect(
+      estadoSemRegua.requisitos.find((r) => r.chave === "jovem:encontros_esperados_menos_um")
+    ).toMatchObject({ titulo: "acompanhar os encontros da dupla", cumprido: false });
+
+    const primeiroVencido = calcularProgressoKitCompletoJovem(encontros([1], [], 1));
+    expect(primeiroVencido).toMatchObject({
+      esperados: 1,
+      meta: 1,
+      elegivel: true,
+      completo: true,
+      texto: "1 de 1 passo",
+    });
+  });
+
+  it("autorização pendente não altera kit completo quando 3 passos e a régua de encontros estão cumpridos", () => {
     const kit = estadoKitCompletoJovem({
       fatos: { ...fatos, autorizacaoResponsavelPendente: true },
       encontros: encontros([1, 2, 3, 4], [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]),
@@ -227,7 +328,7 @@ describe("trilha do jovem", () => {
     expect(kit.cumpridos).toBe(4);
     expect(kit.total).toBe(4);
     expect(kit.requisitos.map((r) => r.chave)).not.toContain("jovem:autorizacao_responsavel");
-    expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_16_12")?.cumprido).toBe(true);
+    expect(kit.requisitos.find((r) => r.chave === "jovem:encontros_esperados_menos_um")?.cumprido).toBe(true);
   });
 });
 

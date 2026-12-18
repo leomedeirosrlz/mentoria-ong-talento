@@ -60,6 +60,7 @@ export function AbasAgenda({
     <div
       role="tablist"
       aria-label={ariaLabel}
+      data-rubber-x=""
       ref={ref}
       style={maskStyle}
       className="flex w-fit max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -82,7 +83,7 @@ export function AbasAgenda({
             scroll={false}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:min-h-8 sm:px-3",
+              "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background md:pointer-fine:min-h-8 sm:px-3",
               selecionada
                 ? // lima da marca = item ativo (mesma régua da nav): tinta
                   // sobre o preenchimento passa de 5:1, não é só um degrau

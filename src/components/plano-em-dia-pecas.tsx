@@ -71,10 +71,13 @@ const LEGENDA: Record<EstadoQuadrado, string> = {
 export function QuadradosPlano({
   itens,
   rotulo,
+  ocultarRotulo = false,
 }: {
   itens: { numero: number; estado: EstadoQuadrado }[];
   /** "6 de 16 feitos" — texto acima da barra */
   rotulo: string;
+  /** quando o rótulo já vive no cabeçalho da faixa, evita repetição mantendo aria-label */
+  ocultarRotulo?: boolean;
 }) {
   const presentes = (Object.keys(LEGENDA) as EstadoQuadrado[]).filter((e) =>
     itens.some((i) => i.estado === e)
@@ -84,11 +87,13 @@ export function QuadradosPlano({
     .join(", ");
   return (
     <div>
-      <p className="text-xs font-semibold tabular-nums">{rotulo}</p>
+      {!ocultarRotulo && (
+        <p className="text-xs font-semibold tabular-nums">{rotulo}</p>
+      )}
       <div
         role="img"
         aria-label={`${rotulo}: ${contagem}`}
-        className="mt-1.5 flex h-2.5 gap-px"
+        className={cn("flex h-2.5 gap-px", !ocultarRotulo && "mt-1.5")}
       >
         {itens.map((i) => (
           <span
@@ -159,10 +164,17 @@ export function AceitesPlano({
 /** A régua do combinado em quadrados: feito, com data ou pendente — o
  *  rótulo conta o que a dupla já cumpriu (o "com data" dos pendentes
  *  segue na legenda). */
-export function QuadradosCombinado({ resumo }: { resumo: ResumoCombinado }) {
+export function QuadradosCombinado({
+  resumo,
+  ocultarRotulo = false,
+}: {
+  resumo: ResumoCombinado;
+  ocultarRotulo?: boolean;
+}) {
   return (
     <QuadradosPlano
       rotulo={`${resumo.feitos} de ${resumo.total} feitos`}
+      ocultarRotulo={ocultarRotulo}
       itens={resumo.passos.map((p) => ({
         numero: p.numero,
         estado:
@@ -215,7 +227,7 @@ export function fraseDoCombinado(
     return {
       tom: "atencao",
       pill: "Plano valendo",
-      texto: `${outro} combinou um plano pra vocês ficarem em dia até ${diaMes(r.ate ?? "")}${r.propostoEm ? `. Você foi avisado em ${diaMes(r.propostoEm.slice(0, 10))}` : ""} Se não servir pra você, dá pra contestar.`,
+      texto: `${outro} montou um plano pra vocês ficarem em dia até ${diaMes(r.ate ?? "")}${r.propostoEm ? ` (enviado em ${diaMes(r.propostoEm.slice(0, 10))})` : ""}. Se não funcionar pra você, dá pra avisar por aqui.`,
       cta: "Ver o plano",
     };
   }

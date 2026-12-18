@@ -138,6 +138,27 @@ async function restaurarFixtures() {
   );
   // par criado pelo import CSV (identificado pelo mentor fixture)
   await limparDuplasComLinks(`mentor_id=eq.${IDS.mentorImport}`);
+  // afinidade plantada pelo spec de risco (afinidadeScore): o seed deixa
+  // o par da dupla2 e o mentor import sem interesses/cidade/grade — o
+  // teste de risco converge os três e esta restauração devolve o nulo
+  // interesses é text[] NOT NULL nas duas tabelas — o "nulo" do seed é []
+  await atualizarViaServiceRole("mentorados", `id=eq.${IDS.mentoradoDupla2}`, {
+    disponibilidade: null,
+    interesses: [],
+    cidade: null,
+  });
+  await atualizarViaServiceRole("profiles", `id=eq.${IDS.mentorImport}`, {
+    interesses: [],
+    cidade: null,
+  });
+  // grade do import: o spec do remanejo cria a row quando o seed não tem
+  // (inserirViaServiceRole ali) — apagar a linha devolve a ausência do seed;
+  // só zerar a disponibilidade deixava a row criada para trás. DELETE é
+  // idempotente: sem row, nada acontece.
+  await limparViaServiceRole(
+    "mentor_profiles",
+    `profile_id=eq.${IDS.mentorImport}`
+  );
   // rastros que os fluxos deixam: nota de saída do remanejo nas fichas das
   // fixtures e notificações "dupla_formada" (remanejo + import)
   await limparViaServiceRole(
@@ -461,6 +482,42 @@ test.describe("coordenação — fluxos operacionais", () => {
       // vira o "último registro" e o card lê o atraso no lugar do combo
       reflexoes: "Risco plantado pelo e2e: avaliação baixa e dificuldade.",
     });
+
+    // Afinidade plantada: o par que fica (mentorada2) nasce no seed sem
+    // interesses/cidade/grade — com os três nulos, afinidadeScore dá 0
+    // pra todo mentor e o top-4 de livres do card vira ordem alfabética
+    // do pool inteiro (demo + e2e), não afinidade: o import só aparecia
+    // quando a composição do pool do run calhava. Convergir os três
+    // sinais no par E no import dá a ele o topo por score de verdade
+    // (agenda + temas únicos + cidade exclusiva da fixture);
+    // restaurarFixtures devolve os nulos no cleanup.
+    await atualizarViaServiceRole("mentorados", `id=eq.${IDS.mentoradoDupla2}`, {
+      disponibilidade: { dias: ["ter", "qui"], periodos: ["noite"] },
+      interesses: ["tema-e2e-remanejo-a", "tema-e2e-remanejo-b"],
+      cidade: "Cidade E2E Remanejo",
+    });
+    await atualizarViaServiceRole("profiles", `id=eq.${IDS.mentorImport}`, {
+      interesses: ["tema-e2e-remanejo-a", "tema-e2e-remanejo-b"],
+      cidade: "Cidade E2E Remanejo",
+    });
+    const GRADE_IMPORT = { dias: ["ter", "qui"], periodos: ["noite"] };
+    const [mpImport] = await buscarViaServiceRole<{ profile_id: string }[]>(
+      "mentor_profiles",
+      `select=profile_id&profile_id=eq.${IDS.mentorImport}`
+    );
+    if (mpImport) {
+      await atualizarViaServiceRole(
+        "mentor_profiles",
+        `profile_id=eq.${IDS.mentorImport}`,
+        { disponibilidade: GRADE_IMPORT }
+      );
+    } else {
+      await inserirViaServiceRole("mentor_profiles", {
+        profile_id: IDS.mentorImport,
+        tipo: "dpp",
+        disponibilidade: GRADE_IMPORT,
+      });
+    }
 
     await page.goto(`/duplas/${DUPLA2_ID}`);
     const card = page.locator(

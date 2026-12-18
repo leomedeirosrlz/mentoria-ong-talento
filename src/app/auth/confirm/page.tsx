@@ -2,6 +2,7 @@ import { type EmailOtpType, type Session } from "@supabase/supabase-js";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClientDescartavel } from "@/lib/supabase/server";
+import { erroOauthDeQuery } from "@/lib/login-erros";
 import { pathInterno } from "@/lib/utils";
 import { Confirmado } from "../confirmado/confirmado";
 import { ConfirmarAqui } from "./confirmar";
@@ -16,12 +17,26 @@ export default async function ConfirmPage({
   searchParams: Promise<{
     h?: string;
     next?: string;
+    origem?: string;
     code?: string;
     token_hash?: string;
     type?: string;
+    error?: string;
+    error_description?: string;
+    error_code?: string;
   }>;
 }) {
-  const { h, next: rawNext, code, token_hash, type } = await searchParams;
+  const {
+    h,
+    next: rawNext,
+    origem,
+    code,
+    token_hash,
+    type,
+    error,
+    error_description,
+    error_code,
+  } = await searchParams;
   // só caminhos internos — "//host" e "/\host" seriam open redirect
   const next = pathInterno(rawNext) ?? "/";
   const erroLink = `/login?erro=link-invalido&next=${encodeURIComponent(next)}`;
@@ -57,9 +72,17 @@ export default async function ConfirmPage({
     redirect(erroLink);
   }
 
+  // retorno de erro do provedor OAuth (cancelamento, allowlist ou falha) —
+  // devolve ao /login com o motivo legível preservando o destino
+  if (error) {
+    const codigoErro = erroOauthDeQuery(error, error_description, error_code);
+    redirect(`/login?erro=${codigoErro}&next=${encodeURIComponent(next)}`);
+  }
+
   // sem ?h= não dá pra saber se o link foi pedido nesta aba — o token NÃO é
   // consumido no GET: a página pede um gesto explícito antes de plantar a
-  // sessão neste navegador
+  // sessão neste navegador (exceto retorno OAuth PKCE, que exige o
+  // code_verifier do próprio navegador)
   const consumivel = Boolean(code) || Boolean(token_hash && type);
   if (!consumivel) redirect(erroLink);
   return (
@@ -68,6 +91,7 @@ export default async function ConfirmPage({
       tokenHash={token_hash ?? null}
       type={(type ?? null) as EmailOtpType | null}
       next={next}
+      origemOauth={origem === "oauth" && Boolean(code)}
     />
   );
 }

@@ -121,7 +121,7 @@ export function MateriaisLista({
   const grupos = agrupar(prontos);
   if (grupos.length === 0 && aCaminho.length === 0 && trancados.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-1.5 rounded-xl bg-card px-5 py-10 text-center shadow-[var(--shadow-border)]">
+      <div className="flex flex-col items-center gap-1.5 border-t border-border/60 px-4 py-10 text-center">
         <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
           <FolderOpen size={18} aria-hidden />
         </span>
@@ -150,7 +150,7 @@ export function MateriaisLista({
             {/* trigger dentro do h3: a região segue nomeada por heading e
                 a linha toda vira alvo de toque ≥44px no mobile */}
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg px-2 -mx-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7">
+              <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg px-2 -mx-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8">
                 <span className="min-w-0 flex-1">
                   {rotulo}
                   <ContagemTitulo n={itens.length} />
@@ -173,7 +173,7 @@ export function MateriaisLista({
                   ))}
                 </div>
               ) : (
-                <ul className="divide-y divide-border/60 overflow-hidden rounded-xl bg-card py-1 shadow-[var(--shadow-border)]">
+                <ul className="divide-y divide-border/60 border-t border-border/60">
                   {itens.map((m, j) => (
                     <Linha
                       key={m.id}
@@ -202,13 +202,13 @@ export function MateriaisLista({
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             A caminho
           </h3>
-          <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-dashed border-border bg-card/60">
+          <div className="divide-y divide-border/60 border-t border-dashed border-border">
             {aCaminho.map((m) => {
               const Icone = TIPO_ICONE[m.tipo];
               return (
                 <div
                   key={m.id}
-                  className="flex items-center gap-x-4 px-5 py-3 text-muted-foreground"
+                  className="flex items-center gap-x-4 px-0 py-3 text-muted-foreground"
                 >
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted/70">
                     <Icone size={17} aria-hidden />
@@ -233,7 +233,7 @@ export function MateriaisLista({
       )}
       {trancados.length > 0 && (
         <details
-          className="group animate-enter rounded-xl border border-dashed border-border bg-card/60"
+          className="group animate-enter border-t border-dashed border-border"
           style={
             {
               "--i": Math.min(grupos.length + (aCaminho.length ? 1 : 0), 10),
@@ -242,7 +242,7 @@ export function MateriaisLista({
         >
           {/* summary admite heading direto (phrasing + heading content) —
               mesmo padrão das estações: o grupo inteiro lê como seção */}
-          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 p-4 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:p-5 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-0 py-3.5 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 flex-1">
               <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 Mais adiante na jornada · {trancados.length}{" "}
@@ -265,7 +265,7 @@ export function MateriaisLista({
               aria-hidden
             />
           </summary>
-          <ul className="divide-y divide-border/60 border-t border-dashed border-border px-4 sm:px-5">
+          <ul className="divide-y divide-border/60 border-t border-dashed border-border px-0">
             {trancados.map((m) => {
               const Icone = TIPO_ICONE[m.tipo];
               const data =

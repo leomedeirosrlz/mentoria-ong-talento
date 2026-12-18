@@ -259,6 +259,15 @@ export function CombinarPlano({
     semGrade?: boolean | null;
     fusao?: number[][] | null;
   } = {}) => {
+    // o "Outro" ritmo simula com debounce e o timer guarda as respostas
+    // do render em que foi armado: se outra resposta simula antes dele
+    // disparar (o recesso respondido logo depois de digitar), o timer
+    // viria depois com as respostas velhas e ganharia a corrida. Esta
+    // chamada já leva o ritmo digitado, então o timer pendente sai
+    if (deb.current) {
+      clearTimeout(deb.current);
+      deb.current = null;
+    }
     const n = ++chamada.current;
     iniciarSim(async () => {
       const r = await simularPlano(duplaId, {
@@ -997,7 +1006,7 @@ export function CombinarPlano({
           projetado do wizard */}
       {docPreview && (
         <Collapsible.Root className="mt-3 rounded-lg border border-border/60 px-3.5 py-2.5">
-          <Collapsible.Trigger className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&[aria-expanded=true]>svg]:rotate-180">
+          <Collapsible.Trigger className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0 [&[aria-expanded=true]>svg]:rotate-180">
             Ler o documento do plano
             <CaretDown
               aria-hidden
@@ -1101,7 +1110,7 @@ export function CombinarPlano({
               type="button"
               variant="link"
               size="sm"
-              className="h-auto px-0"
+              className="min-h-11 px-0 md:h-auto md:min-h-0"
               onClick={() => {
                 const n = aplicavel.alternativaRitmo!.ritmo;
                 if (n <= 5) setRitmoSel(n);

@@ -117,7 +117,7 @@ export function SaudePrograma({
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <Titulo className="text-base font-semibold">{titulo}</Titulo>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground md:pointer-fine:block">
             {/* cada fatia com chip na /duplas vira atalho ("em dia" e
                 "pausadas ou concluídas" não têm chip próprio — ficam texto) */}
             <Atalho id="andamento" linkBase={linkBase} onRecorte={onRecorte}>
@@ -151,7 +151,7 @@ export function SaudePrograma({
               id="apoio"
               linkBase={linkBase}
               onRecorte={onRecorte}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 text-xs font-semibold text-[var(--info-text)] hover:no-underline"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 text-xs font-semibold text-[var(--info-text)] hover:no-underline md:pointer-fine:min-h-8"
             >
               <Lifebuoy size={13} aria-hidden />
               <span className="tabular-nums">{apoio}</span>
@@ -238,7 +238,7 @@ function Atalho({
   children?: React.ReactNode;
 }) {
   const cls = cn(
-    "rounded-sm underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "inline-flex min-h-11 items-center rounded-sm underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:inline md:pointer-fine:min-h-0",
     className
   );
   if (onRecorte)
@@ -291,7 +291,7 @@ function Item({
     </>
   );
   return (
-    <li className="inline-flex items-center gap-1.5">
+    <li className="inline-flex min-h-11 items-center gap-1.5 md:pointer-fine:min-h-0">
       <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", dot)} />
       {id ? (
         <Atalho id={id} linkBase={linkBase} onRecorte={onRecorte}>
@@ -307,7 +307,7 @@ function Item({
 function ComoCalculamos() {
   return (
     <Popover>
-      <PopoverTrigger className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-8">
+      <PopoverTrigger className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-8">
         <Info size={14} aria-hidden />
         Como calculamos
       </PopoverTrigger>

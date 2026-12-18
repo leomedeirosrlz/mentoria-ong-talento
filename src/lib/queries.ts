@@ -262,11 +262,14 @@ type Contato = {
  *  ativas/pausadas que supervisiona (nudge por WhatsApp), qualquer um vê a
  *  própria linha. Quem não está no mapa fica sem contato — nome e avatar
  *  seguem visíveis pelas colunas públicas. */
-export const getContatos = cache(async (): Promise<Map<string, Contato>> => {
+export const getContatos = cache(
+  async (cliente?: SupabaseClient): Promise<Map<string, Contato>> => {
   // modo demo: o escopo da view profiles_contato é replicado sobre o dataset
-  const demo = await demoRole();
-  if (demo) return demoContatosMap(demo);
-  const supabase = await createClient();
+  if (!cliente) {
+    const demo = await demoRole();
+    if (demo) return demoContatosMap(demo);
+  }
+  const supabase = cliente ?? (await createClient());
   const { data, error } = await supabase
     .from("profiles_contato")
     .select("id, email, whatsapp, documento_path");
@@ -325,11 +328,15 @@ export const getDocumentosPessoa = cache(
 );
 
 // getClaims valida o JWT localmente (sem round-trip); RLS segue valendo no banco.
-export const getMe = cache(async (): Promise<Profile | null> => {
-  // modo demo: persona do papel + "já vi o wizard" do cookie daquele papel
-  const demo = await demoRole();
-  if (demo) return demoMe(demo, await demoOnboarded(demo));
-  const supabase = await createClient();
+// Sem cache() de propósito: o cache do React é por request e, num processo
+// batch com vários leitores, devolveria a primeira pessoa para as demais.
+export async function getMeComCliente(
+  cliente: SupabaseClient
+): Promise<Profile | null> {
+  return buscarMe(cliente);
+}
+
+async function buscarMe(supabase: SupabaseClient): Promise<Profile | null> {
   const { data } = await supabase.auth.getClaims();
   const sub = data?.claims?.sub;
   if (!sub) return null;
@@ -343,7 +350,7 @@ export const getMe = cache(async (): Promise<Profile | null> => {
         .maybeSingle(),
       // o self-scope da view garante a própria linha — email/whatsapp voltam
       // pro Gravatar do shell e pro form de /perfil
-      getContatos(),
+      getContatos(supabase),
       // papéis efetivos (0085) — o híbrido carrega a linha extra de
       // profile_papeis; as telas decidem por temPapel, não por role.
       supabase.rpc("my_papeis"),
@@ -352,6 +359,13 @@ export const getMe = cache(async (): Promise<Profile | null> => {
   return profile
     ? { ...comContato(profile, contatos), papeis: papeis ?? [] }
     : null;
+}
+
+export const getMe = cache(async (): Promise<Profile | null> => {
+  // modo demo: persona do papel + "já vi o wizard" do cookie daquele papel
+  const demo = await demoRole();
+  if (demo) return demoMe(demo, await demoOnboarded(demo));
+  return buscarMe(await createClient());
 });
 
 // Leituras de referência do programa com cache compartilhado entre
@@ -382,12 +396,16 @@ const cicloEventosDb = unstable_cache(
   { tags: ["ciclo-eventos"], revalidate: 3600 }
 );
 
-export const getCicloEventos = cache(async (): Promise<CicloEvento[]> => {
-  const demo = await demoRole();
-  if (demo) return demoCicloEventos();
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) return cicloEventosDb();
-  return buscaCicloEventos(await createClient());
-});
+export const getCicloEventos = cache(
+  async (cliente?: SupabaseClient): Promise<CicloEvento[]> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoCicloEventos();
+    }
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) return cicloEventosDb();
+    return buscaCicloEventos(cliente ?? (await createClient()));
+  }
+);
 
 /** Metas dos roteiros do plano num batch por plano (020): as homes trocam
  *  o link do roteiro do corpus pelo vigente da dupla na disclosure da
@@ -542,25 +560,28 @@ export const getDupla = cache(async (id: string): Promise<Dupla | null> => {
   return dupla;
 });
 
-export const getMinhasDuplas = cache(async (): Promise<Dupla[]> => {
-  const demo = await demoRole();
-  if (demo) return demoMinhasDuplas(demo);
-  const me = await getMe();
+export const getMinhasDuplas = cache(
+  async (cliente?: SupabaseClient): Promise<Dupla[]> => {
+  if (!cliente) {
+    const demo = await demoRole();
+    if (demo) return demoMinhasDuplas(demo);
+  }
+  const me = cliente ? await getMeComCliente(cliente) : await getMe();
   if (!me) return [];
   // sem filtro TS: a RLS já devolve o escopo do papel — mentor as dele,
   // auxiliar as supervisionadas + as da turma do escopo dele (0125). Um
   // `.or(mentor_id|supervisor_id = me)` aqui esconderia a turma dele
-  const supabase = await createClient();
+  const supabase = cliente ?? (await createClient());
   const [{ data, error }, contatos] = await Promise.all([
     supabase
       .from("duplas")
       .select(DUPLA_SELECT)
       .order("created_at", { ascending: true }),
-    getContatos(),
+    getContatos(supabase),
   ]);
   if (error) throw error;
   return comGravatarMentores(
-    mergeContatoDuplas(await anexarOverlayOperacional((data as unknown as Dupla[]) ?? []), contatos)
+    mergeContatoDuplas(await anexarOverlayOperacional((data as unknown as Dupla[]) ?? [], supabase), contatos)
   );
 });
 
@@ -1516,11 +1537,13 @@ const especialistaEventosDb = unstable_cache(
 );
 
 export const getEspecialistaEventos = cache(
-  async (): Promise<EspecialistaEvento[]> => {
-    const demo = await demoRole();
-    if (demo) return demoEspecialistaEventos();
+  async (cliente?: SupabaseClient): Promise<EspecialistaEvento[]> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoEspecialistaEventos();
+    }
     if (process.env.SUPABASE_SERVICE_ROLE_KEY) return especialistaEventosDb();
-    return buscaEspecialistaEventos(await createClient());
+    return buscaEspecialistaEventos(cliente ?? (await createClient()));
   }
 );
 

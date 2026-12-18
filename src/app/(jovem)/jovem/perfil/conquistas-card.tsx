@@ -132,7 +132,7 @@ function Secao({
           className="ml-auto text-muted-foreground transition-transform duration-150 ease-[cubic-bezier(0.2,0,0,1)] group-data-[panel-open]:rotate-180 motion-reduce:transition-none"
         />
       </Collapsible.Trigger>
-      <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none [&[hidden]:not([hidden='until-found'])]:hidden">
+      <Collapsible.Panel className="collapsible-motion [&[hidden]:not([hidden='until-found'])]:hidden">
         <div className="pb-2">{children}</div>
       </Collapsible.Panel>
     </Collapsible.Root>

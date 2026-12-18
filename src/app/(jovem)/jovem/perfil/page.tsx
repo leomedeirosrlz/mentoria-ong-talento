@@ -204,7 +204,7 @@ export default async function JovemPerfil({
           com z-10 sobre o banner, câmera de upload instantâneo (a antiga
           decisão "iniciais só" caiu com a foto liberada, REALIZA-419) e
           a bio por baixo do nome quando preenchida */}
-      <header className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
+      <header className="max-sm:-mx-4 overflow-hidden sm:mx-0 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
         <PessoaBanner
           papel="mentorado"
           nome={nomeTela}
@@ -213,7 +213,7 @@ export default async function JovemPerfil({
           areas={me.interesses}
           seed={me.id}
         />
-        <div className="relative px-4 pb-5 sm:px-6 sm:pb-6">
+        <div className="relative px-4 pb-2 sm:px-6 sm:pb-6">
           {/* wrap só entre blocos: o grupo de selos é flex-nowrap e, quando
               não cabe ao lado da foto, desce inteiro pra borda esquerda do
               bloco — nunca quebra peça por linha nem invade a câmera */}
@@ -296,7 +296,7 @@ export default async function JovemPerfil({
               duplica: um link discreto aponta pra ele */}
           <section
             aria-labelledby="sua-rede-titulo"
-            className="animate-enter rounded-xl bg-card p-6 shadow-[var(--shadow-border)]"
+            className="animate-enter max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

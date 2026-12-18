@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { type EmailOtpType } from "@supabase/supabase-js";
 import { CircleNotch, SignIn, WarningCircle } from "@phosphor-icons/react";
@@ -12,23 +12,57 @@ import { Button } from "@/components/ui/button";
 // token só é consumido depois do gesto explícito — um GET que já plantasse a
 // sessão deixaria um link alheio logar a vítima no navegador dela (fixação).
 // O mesmo gesto serve pro link de troca de e-mail (type=email_change): o
-// verifyOtp aplica a mudança e cria a sessão aqui — a copy acompanha
+// verifyOtp aplica a mudança e cria a sessão aqui — a copy acompanha.
+// Exceção: retorno OAuth PKCE (`origemOauth`), onde o code só troca se o
+// cookie `code_verifier` deste mesmo navegador estiver presente.
 export function ConfirmarAqui({
   code,
   tokenHash,
   type,
   next,
+  origemOauth = false,
 }: {
   code: string | null;
   tokenHash: string | null;
   type: EmailOtpType | null;
   next: string;
+  origemOauth?: boolean;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createAuthClient(), []);
   const [entrando, setEntrando] = useState(false);
   const [falhou, setFalhou] = useState(false);
+  const oauthRodou = useRef(false);
   const trocaEmail = type === "email_change";
+
+  useEffect(() => {
+    if (!origemOauth || !code || oauthRodou.current) return;
+    oauthRodou.current = true;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+        if (error || !data.session) {
+          router.replace(`/login?erro=google&next=${encodeURIComponent(next)}`);
+          return;
+        }
+        limparCookiesDemo();
+        router.replace(next);
+      } catch {
+        router.replace(`/login?erro=google&next=${encodeURIComponent(next)}`);
+      }
+    })();
+  }, [origemOauth, code, supabase, router, next]);
+
+  if (origemOauth) {
+    return (
+      <div className="min-h-[100dvh] grid place-items-center bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <CircleNotch size={16} className="animate-spin shrink-0" aria-hidden="true" />
+          Entrando com Google…
+        </p>
+      </div>
+    );
+  }
 
   async function entrar() {
     setEntrando(true);

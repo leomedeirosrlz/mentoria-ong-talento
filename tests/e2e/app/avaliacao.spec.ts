@@ -440,7 +440,7 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
   test("'Preciso de ajuda' avisa a coordenação, que atende na ficha", async ({
     page,
   }) => {
-    await criarEncontroRealizado(14);
+    const { encontroId: encontro14 } = await criarEncontroRealizado(14);
     await loginComSenha(page, JOVEM_EMAIL, SENHA);
     await page.waitForURL((u) => u.pathname === "/jovem", { timeout: 15_000 });
 
@@ -460,9 +460,14 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
         has: page.locator('input[name="estrelas"][value="2"]'),
       })
       .click();
-    await dialog.locator("label", { hasText: "Preciso de ajuda" }).click();
     await dialog
-      .getByRole("button", { name: "Enviar avaliação" })
+      .getByRole("button", { name: "Pedir ajuda à equipe" })
+      .click();
+    await dialog
+      .locator("label", { hasText: "Preciso de ajuda da equipe" })
+      .click();
+    await dialog
+      .getByRole("button", { name: "Enviar avaliação e pedir ajuda" })
       .click();
     await expect(
       page.getByText(
@@ -471,10 +476,13 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     ).toBeVisible({ timeout: 15_000 });
 
     // 0084: a flag acesa abriu o chamado no mesmo insert (trigger) — a
-    // urgência virou ticket com número e estado, não notificação solta
+    // urgência virou ticket com número e estado, não notificação solta.
+    // Readback pelo encontro DESTE teste (id próprio): varrer os criados
+    // do arquivo e pegar a primeira linha pedir_apoio=true podia eleger
+    // avaliação de outro encontro/run herdado, cujo chamado já saiu.
     const [avalChamado] = await buscarViaServiceRole<{ id: string }[]>(
       "avaliacoes_encontro",
-      `select=id&encontro_id=in.(${[...criados].join(",")})&pedir_apoio=eq.true`
+      `select=id&encontro_id=eq.${encontro14}&pedir_apoio=eq.true`
     );
     const [chamado] = await buscarViaServiceRole<
       { id: string; numero: string; status: string; categoria: string }[]
@@ -520,7 +528,7 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     // chamado resolvido e o jovem recebe "foi visto" (chamado_resolvido)
     const [aval] = await buscarViaServiceRole<{ pedir_apoio: boolean }[]>(
       "avaliacoes_encontro",
-      `select=pedir_apoio&encontro_id=in.(${[...criados].join(",")})`
+      `select=pedir_apoio&encontro_id=eq.${encontro14}`
     );
     expect(aval.pedir_apoio).toBe(false);
     const [resolvido] = await buscarViaServiceRole<{ status: string }[]>(

@@ -95,7 +95,7 @@ function PreviaGrade({
   const linhas = casos.slice(0, MAX_PREVIEW_LINHAS);
   const restantes = casos.length - linhas.length;
   return (
-    <div className="scroll-fina max-h-44 overflow-y-auto rounded-lg border border-border bg-muted/30">
+    <div className="scroll-fina max-h-44 overflow-x-auto overflow-y-auto rounded-lg border border-border bg-muted/30">
       <table className="w-full border-separate [border-spacing:0_2px] px-1 py-1">
         <thead>
           <tr>
@@ -424,7 +424,7 @@ export function NovoRunDialog({
           <div className="flex items-baseline justify-between gap-2">
             <Rotulo>Prévia da grade</Rotulo>
             <p className="text-sm font-medium tabular-nums">
-              {totalGrade || "—"} execuções
+              {totalGrade || "0"} execuções
               <span className="ml-1 text-xs font-normal text-muted-foreground">
                 ({casosEscolhidos.length} × {form.modelos.length || 0} ×{" "}
                 {form.repeticoes})
@@ -455,6 +455,13 @@ export function NovoRunDialog({
         </div>
 
         <DialogFooter sticky>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={criando}
+          >
+            Cancelar
+          </Button>
           <Button
             onClick={onCriar}
             disabled={criando || !totalGrade || bloqueado}

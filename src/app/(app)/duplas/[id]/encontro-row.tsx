@@ -313,7 +313,7 @@ export function EncontroRow({
   // encontro — divergência de data, origem externa, motivo da remarcação,
   // material sem destino e o foco do passo (trilha especialista)
   const linha2 = [
-    diverge && `de fato em ${formatDate(encontro?.realizado_em)}`,
+    diverge && `aconteceu em ${formatDate(encontro?.realizado_em)}`,
     encontro?.origem === "externo" && "marcado fora da plataforma",
     encontro?.motivo_reagendamento && `remarcado: ${encontro.motivo_reagendamento}`,
     coberto &&
@@ -344,7 +344,7 @@ export function EncontroRow({
         reg.dificuldade &&
           reg.dificuldade !== "nenhuma" &&
           `dificuldade: ${DIFICULDADE_LABEL[reg.dificuldade].toLowerCase()}`,
-        tardio && "registro tardio",
+        tardio && "registrado depois",
         combinadosDoRegistro.length > 0 &&
           `${combinadosDoRegistro.length} ${combinadosDoRegistro.length === 1 ? "combinado" : "combinados"}`,
       ]

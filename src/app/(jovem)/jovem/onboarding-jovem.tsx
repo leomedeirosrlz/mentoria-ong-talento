@@ -191,8 +191,9 @@ export function OnboardingJovem({
   // quando ele é mais baixo que o scroll atual — o cartão de título
   // aparecia escondido embaixo do header fixo
   useEffect(() => {
-    window.scrollTo(0, 0);
-    tituloRef.current?.focus();
+    const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduzido ? "auto" : "smooth" });
+    tituloRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   const primeiroNome =
@@ -296,7 +297,7 @@ export function OnboardingJovem({
   // Mesmo desenho do corpoFechamento do OnboardingFlow
   const corpoFechamento =
     ultimo && temTermo && !termoOk ? (
-      <p className="rounded-2xl border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+      <p className="max-sm:border-t max-sm:border-border max-sm:pt-4 text-sm leading-relaxed text-muted-foreground sm:rounded-2xl sm:border sm:bg-card sm:px-4 sm:py-3">
         Falta só o termo de participação: assine quando puder pelo card
         Documentos, na sua home.
       </p>
@@ -332,11 +333,11 @@ export function OnboardingJovem({
       case 0:
         return (
           <div className="space-y-2">
-            <ul className="space-y-2">
+            <ul className="divide-y divide-border/60 border-t border-border/60 sm:space-y-2 sm:divide-y-0 sm:border-t-0">
               {PROMESSA.map((r) => (
                 <li
                   key={r.texto}
-                  className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3"
+                  className="flex items-center gap-3 py-3 sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:px-4"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--role-mentorado)] text-[var(--destaque-foreground)]">
                     <r.icon size={18} weight="fill" aria-hidden />
@@ -367,7 +368,7 @@ export function OnboardingJovem({
         return perfil ? (
           <CampoDisponibilidade value={grade} onChange={setGrade} />
         ) : (
-          <p className="rounded-2xl border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="max-sm:border-t max-sm:border-border max-sm:pt-4 text-sm leading-relaxed text-muted-foreground sm:rounded-2xl sm:border sm:bg-card sm:px-4 sm:py-3">
             Sua ficha ainda não foi conectada à sua conta. A coordenação faz
             esse vínculo. Quando ela estiver no lugar, você conta seus
             horários em Perfil.
@@ -377,8 +378,8 @@ export function OnboardingJovem({
         return (
           <div className="space-y-4">
             {corpoFechamento}
-            <dl className="space-y-2">
-              <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+            <dl className="divide-y divide-border/60 border-t border-border/60 sm:space-y-2 sm:divide-y-0 sm:border-t-0">
+              <div className="flex items-center gap-3 py-3 sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:px-4">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--role-mentorado)] text-[var(--destaque-foreground)]">
                   <WhatsappLogo size={18} weight="fill" aria-hidden />
                 </span>
@@ -389,7 +390,7 @@ export function OnboardingJovem({
                   </dd>
                 </div>
               </div>
-              <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+              <div className="flex items-center gap-3 py-3 sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:px-4">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--role-mentorado)] text-[var(--destaque-foreground)]">
                   <EnvelopeSimple size={18} weight="fill" aria-hidden />
                 </span>
@@ -407,7 +408,7 @@ export function OnboardingJovem({
                 preferência da persona é fixa, como no perfil) */}
             {perfil && (
               <div className="space-y-2">
-                <label className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-sm">
+                <label className="flex items-start gap-3 border-t border-border/60 pt-4 text-sm sm:rounded-2xl sm:border sm:bg-card sm:px-4 sm:py-3">
                   <Switch
                     checked={compartilha}
                     onCheckedChange={setCompartilha}
@@ -555,7 +556,7 @@ export function OnboardingJovem({
           depois" segue como saída secundária (497 — paridade com o
           OnboardingFlow) */}
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-xl items-center gap-3 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
+        <div className="mx-auto flex w-full max-w-xl flex-col-reverse gap-2 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:flex-row sm:items-center sm:gap-3 sm:px-6">
           {step === PASSO_GRADE && perfil && (
             <Button
               type="button"
@@ -582,7 +583,7 @@ export function OnboardingJovem({
               form={TERMO_FORM_ID}
               formNoValidate
               disabled={pending || pendingTermo}
-              className="h-11 flex-1 font-semibold"
+              className="min-h-12 w-full font-semibold sm:min-h-11 sm:w-auto sm:flex-1"
             >
               {pendingTermo ? (
                 <CircleNotch className="animate-spin" aria-hidden />
@@ -600,7 +601,7 @@ export function OnboardingJovem({
                 else avancar();
               }}
               disabled={pending}
-              className="h-11 flex-1 font-semibold"
+              className="min-h-12 w-full font-semibold sm:min-h-11 sm:w-auto sm:flex-1"
             >
               {pending
                 ? ultimo

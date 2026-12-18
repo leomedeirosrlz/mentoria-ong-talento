@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import {
   calcularProgressoKitCompletoJovem,
@@ -67,11 +68,12 @@ export function aplicarOverlayOperacional<T extends ComRegularizacao>(
  *  A RPC em lote filtra no banco as duplas fora do papel chamador — inclusive
  *  supervisão, que recebe só números/d0 das duplas supervisionadas. */
 async function buscarOverlayOperacional(
-  duplaIds: readonly string[]
+  duplaIds: readonly string[],
+  cliente?: SupabaseClient
 ): Promise<Map<string, OverlayOperacionalCampanha>> {
   const ids = [...new Set(duplaIds)].filter(Boolean).sort();
   if (ids.length === 0) return new Map();
-  const supabase = await createClient();
+  const supabase = cliente ?? (await createClient());
   const { data, error } = await supabase.rpc("anistia_cobertura", {
     p_duplas: ids,
   });
@@ -83,11 +85,12 @@ async function buscarOverlayOperacional(
  *  domínio. Falha da leitura propaga: omitir o overlay faria a operação
  *  parecer mais atrasada do que está. */
 export async function anexarOverlayOperacional<T extends ComRegularizacao>(
-  duplas: readonly T[]
+  duplas: readonly T[],
+  cliente?: SupabaseClient
 ): Promise<T[]> {
   return aplicarOverlayOperacional(
     duplas,
-    await buscarOverlayOperacional(duplas.map((dupla) => dupla.id))
+    await buscarOverlayOperacional(duplas.map((dupla) => dupla.id), cliente)
   );
 }
 
@@ -178,8 +181,8 @@ export async function getCampanhaAnistiaStatus(
 }
 
 /** Cobertura com efeito de kit. Esta fronteira é separada do overlay
- *  operacional de propósito: somente a regra 16/12 de jovem participante pode
- *  chamar este adaptador; VM de mentor/adulto não recebe estes números. */
+ *  operacional de propósito: somente a régua de encontros do jovem participante
+ *  pode chamar este adaptador; VM de mentor/adulto não recebe estes números. */
 export async function getNumerosRematchKitJovem(input: {
   campanhaId: string;
   profileId: string;
@@ -195,16 +198,18 @@ export async function getNumerosRematchKitJovem(input: {
   return data ?? [];
 }
 
-/** Monta a regra 16/12 do jovem unindo o overlay operacional da própria
+/** Monta a régua de encontros do jovem unindo o overlay operacional da própria
  *  trilha com a cobertura de rematch somente depois que o helper de campanha
  *  autorizou efeito de kit. A separação dos parâmetros impede que cobertura
  *  pós-D0 vire efeito adulto por acidente. */
 export function progressoKitCompletoJovemDeCoberturas(input: {
+  esperados: number;
   numerosRealizados: readonly number[];
   numerosRegularizadosOperacionais: readonly number[];
   numerosRematchComEfeitoKit: readonly number[];
 }): ProgressoKitCompletoJovem {
   return calcularProgressoKitCompletoJovem({
+    esperados: input.esperados,
     numerosRealizados: input.numerosRealizados,
     numerosRegularizados: [
       ...input.numerosRegularizadosOperacionais,

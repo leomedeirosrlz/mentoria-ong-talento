@@ -293,7 +293,10 @@ function LinhaAtrasado({
         <Link
           href={`/duplas/${linha.dupla_id}?aba=instrumentos#instrumentos`}
           prefetch={false}
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "min-h-11 md:pointer-fine:min-h-8"
+          )}
         >
           Ver ficha
         </Link>
@@ -397,7 +400,7 @@ export function InstrumentosPrograma({
           comTodas
         />
       )}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="divide-y divide-border/60 border-t border-border/60">
         {CARDS.map((card) => {
           const estacao = card.estacao;
           // janelaFechada = TODA a coorte abaixo do encIni (sem linhas —
@@ -450,7 +453,7 @@ export function InstrumentosPrograma({
           return (
             <article
               key={card.chave}
-              className="relative flex flex-col gap-2.5 rounded-xl bg-card p-3.5 shadow-[var(--shadow-border)] transition-shadow hover:shadow-[var(--shadow-border-hover)]"
+              className="relative -mx-2 flex flex-col gap-2 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/40 lg:flex-row lg:items-start lg:justify-between lg:gap-4"
             >
               <Link
                 href={`/materiais/instrumentos/${card.chave}${
@@ -460,8 +463,9 @@ export function InstrumentosPrograma({
                 }`}
                 prefetch={false}
                 aria-label={`Abrir ${card.titulo}`}
-                className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
+              <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex items-start gap-2.5">
                 <InstrumentoEmblema
                   instrumento={card.chave}
@@ -513,6 +517,7 @@ export function InstrumentosPrograma({
               {temEscopo && estacao && !janelaFechada && (
                 <LinhaEstados resolvidas={resolvidas} chave={estacao} />
               )}
+              </div>
 
               {/* ações do papel — a data de liberação é leitura pública do
                   programa (todo staff a vê); emitir em lote e ler respostas
@@ -520,9 +525,9 @@ export function InstrumentosPrograma({
               {(trancado && estacao) ||
               ehCoord ||
               (papel === "mentor" && fichasMentor.length > 0) ? (
-                <div className="relative mt-auto flex flex-wrap items-center gap-2 pt-1">
+                <div className="relative flex min-w-0 flex-wrap items-center gap-2 lg:max-w-[17rem] lg:shrink-0 lg:flex-col lg:items-end lg:pt-0.5">
                   {trancado && estacao && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                       <LockSimple size={12} aria-hidden />
                       {liberaCopia(estacao, grupos)}
                     </span>
@@ -530,7 +535,7 @@ export function InstrumentosPrograma({
                   {/* coordenação fora da janela: o mesmo dado de abertura,
                       sem cadeado — é indicador, o card abre (REALIZA-257) */}
                   {ehCoord && janelaFechada && estacao && (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                    <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
                       <Clock size={12} aria-hidden />
                       {liberaCopia(estacao, grupos, "abre")}
                     </span>
@@ -549,7 +554,7 @@ export function InstrumentosPrograma({
                         // fora da janela não há o que emitir: o índice diz
                         // quando ela abre, não que as duplas já responderam
                         !janelaFechada && (
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground lg:text-right">
                             {temEscopo
                               ? "Nada a enviar agora: as duplas já receberam ou já responderam."
                               : "Sem duplas no escopo ainda."}
@@ -559,17 +564,17 @@ export function InstrumentosPrograma({
                     ) : estacao === "avaliacao_encontro" ? (
                       <Link
                         href="/duplas"
-                        className={buttonVariants({
-                          variant: "outline",
-                          size: "sm",
-                        })}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "min-h-11 md:pointer-fine:min-h-8"
+                        )}
                       >
                         <Eye aria-hidden />
                         Ver por dupla
                       </Link>
                     ) : (
                       // 360º — a emissão é manual de encerramento, por dupla
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground lg:text-right">
                         A coordenação emite na ficha de cada dupla.
                       </span>
                     )
@@ -583,10 +588,10 @@ export function InstrumentosPrograma({
                   {papel === "mentor" && duplaSelecionada && (
                     <Link
                       href={`/duplas/${duplaSelecionada}?aba=instrumentos#instrumentos`}
-                      className={buttonVariants({
-                        variant: "outline",
-                        size: "sm",
-                      })}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "min-h-11 md:pointer-fine:min-h-8"
+                      )}
                     >
                       <Eye aria-hidden />
                       Ficha
@@ -602,7 +607,8 @@ export function InstrumentosPrograma({
             em lote — o detalhe (convites, respostas, consolidação) é por
             dupla, então o card aponta pra ficha. Sem stretched link: não
             inventar rota; a ação explícita do rodapé faz o papel. */}
-        <article className="relative flex flex-col gap-2.5 rounded-xl bg-card p-3.5 shadow-[var(--shadow-border)] transition-shadow hover:shadow-[var(--shadow-border-hover)]">
+        <article className="relative -mx-2 flex flex-col gap-2 rounded-lg px-2 py-3.5 transition-colors hover:bg-muted/40 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+          <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start gap-2.5">
             <InstrumentoEmblema instrumento="avaliacao_terceiros" />
             <div className="min-w-0">
@@ -630,12 +636,16 @@ export function InstrumentosPrograma({
             perguntas por link (ou o mentor lança a resposta colhida por
             fora) e a consolidação anônima chega ao jovem.
           </p>
+          </div>
           {(ehCoord || papel === "supervisor" || (papel === "mentor" && duplaSelecionada)) && (
-            <div className="relative mt-auto flex flex-wrap items-center gap-2 pt-1">
+            <div className="relative flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end lg:pt-0.5">
               {ehCoord || papel === "supervisor" ? (
                 <Link
                   href="/duplas"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "min-h-11 md:pointer-fine:min-h-8"
+                  )}
                 >
                   <Eye aria-hidden />
                   Ver por dupla
@@ -643,7 +653,10 @@ export function InstrumentosPrograma({
               ) : (
                 <Link
                   href={`/duplas/${duplaSelecionada}?aba=instrumentos#instrumentos`}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "min-h-11 md:pointer-fine:min-h-8"
+                  )}
                 >
                   <Eye aria-hidden />
                   Ficha
@@ -656,7 +669,7 @@ export function InstrumentosPrograma({
       {atrasados.length > 0 && (
         <section
           aria-labelledby="atrasados-titulo"
-          className="rounded-xl bg-card px-4 pt-3.5 pb-1.5 shadow-[var(--shadow-border)] sm:px-5"
+          className="border-t border-border pt-5"
         >
           <h3 id="atrasados-titulo" className="text-sm font-semibold">
             Atrasados no prazo do guia

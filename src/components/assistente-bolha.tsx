@@ -90,7 +90,7 @@ const FAB_CLS =
 // lugar do -95 padrão) dá mais viagem à entrada: o painel "nasce" da bolha
 // — a origem é o canto ancorado no FAB (transform-origin do positioner)
 const PAINEL_CLS =
-  "relative flex h-[min(var(--painel-h),calc(100dvh-7rem))] w-[min(var(--painel-w),calc(100vw-2rem))] max-h-(--available-height) flex-col overflow-hidden rounded-2xl p-0 duration-200 transition-[width,height] ease-[cubic-bezier(0.2,0,0,1)] data-[redimensionando]:transition-none data-open:zoom-in-90 data-closed:zoom-out-90";
+  "relative flex h-[min(var(--painel-h),calc(100dvh-7rem))] w-[min(var(--painel-w),calc(100vw-2rem))] max-h-(--available-height) flex-col overflow-hidden rounded-2xl p-0 [--ov-scale:0.9] transition-[transform,opacity,width,height] duration-200 ease-[cubic-bezier(0.2,0,0,1)] data-[redimensionando]:transition-none";
 
 // px — padrão = o painel de sempre; expandido = leitura confortável de
 // gráfico e tabela; os limites seguram o mínimo legível e o máximo útil
@@ -129,119 +129,6 @@ const limitar = (t: { w: number; h: number }) => ({
   w: Math.round(Math.min(TAM_MAX.w, Math.max(TAM_MIN.w, t.w))),
   h: Math.round(Math.min(TAM_MAX.h, Math.max(TAM_MIN.h, t.h))),
 });
-
-// física do arrasto da sheet (alça + overscroll do corpo): o dedo manda 1:1
-// no sentido de fechar; empurrando no contrário a borracha resiste (band
-// estilo iOS) e a soltura devolve com mola. O release decide por distância
-// + velocidade e CONTINUA o slide de onde o dedo soltou via WAAPI —
-// limpar o transform e chamar mudar direto teleportava a sheet pro
-// descanso antes da saída animada (o "pulo" anti-físico)
-const BORRACHA_MAX = 72; // px de overshoot máximo empurrando a sheet pra cima
-const borracha = (d: number) =>
-  Math.round((1 - 1 / ((d * 0.6) / BORRACHA_MAX + 1)) * BORRACHA_MAX);
-
-// velocidade instantânea de release: cauda do gesto (~100ms), não a
-// média — arrasto lento desde longe não pode "flickar" no final, e um
-// flick curto fecha mesmo sem percorrer os 88px
-const velocidadeDe = (amostras: { t: number; dy: number }[]) => {
-  const fim = amostras[amostras.length - 1];
-  if (!fim) return 0;
-  let ini = amostras[0];
-  for (let i = amostras.length - 2; i >= 0; i--) {
-    if (fim.t - amostras[i].t > 100) break;
-    ini = amostras[i];
-  }
-  const dt = ini ? fim.t - ini.t : 0;
-  // floor baixo: dt>0 já protege de /0 — dy>24 no caller filtra o jitter
-  return dt > 0 ? (fim.dy - ini.dy) / dt : 0; // px/ms
-};
-
-const overlayDaSheet = (popup: HTMLElement) =>
-  popup.parentElement?.querySelector<HTMLElement>(
-    "[data-slot='sheet-overlay']",
-  ) ?? null;
-
-// aplica o dedo: desce 1:1 (dy>0) ou sobe com resistência (dy<0); o scrim
-// afrouxa junto, proporcional ao quanto já desceu
-function aplicarArrastoSheet(popup: HTMLElement, dy: number) {
-  const t = dy >= 0 ? dy : -borracha(-dy);
-  popup.style.transform = `translateY(${t}px)`;
-  const ov = overlayDaSheet(popup);
-  if (ov)
-    ov.style.opacity = String(
-      Math.min(1, Math.max(0, 1 - Math.max(0, t) / popup.offsetHeight)),
-    );
-}
-
-// soltura: fecha (distância ou flick pra baixo — jogar pra cima cancela)
-// deslizando do ponto atual, senão volta com mola leve pro descanso
-function soltarArrastoSheet(
-  popup: HTMLElement,
-  dy: number,
-  v: number,
-  fechar: () => void,
-) {
-  const ov = overlayDaSheet(popup);
-  const t = dy >= 0 ? dy : -borracha(-dy);
-  const fecha = (dy > 88 || (dy > 24 && v > 0.45)) && v > -0.35;
-  const limpar = () => {
-    if (!popup.isConnected) return;
-    popup.style.transition = "";
-    popup.style.transform = "";
-    if (ov?.isConnected) {
-      ov.style.opacity = "";
-      ov.style.transition = "";
-    }
-  };
-  if (fecha) {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      fechar();
-      limpar();
-      return;
-    }
-    const dur = Math.min(
-      340,
-      Math.round(150 + (popup.offsetHeight - Math.max(0, t)) * 0.25),
-    );
-    const anim = popup.animate(
-      [
-        { transform: `translateY(${t}px)` },
-        { transform: "translateY(115%)" },
-      ],
-      {
-        duration: dur,
-        easing: "cubic-bezier(0.32,0.72,0,1)",
-        fill: "forwards",
-      },
-    );
-    anim.onfinish = () => {
-      fechar(); // o data-closed assume por baixo do fill do WAAPI
-      // o fill segura a sheet fora da tela durante TODA a saída CSS — a
-      // slide-out interpola do valor base (~descanso), então soltar o fill
-      // cedo re-exibia a sheet aberta por alguns frames (o flash do double
-      // close). 450ms > duration-300 da saída
-      setTimeout(() => {
-        anim.cancel();
-        limpar();
-      }, 450);
-    };
-  } else {
-    // mola de volta — overshoot leve no ease + duração pela distância
-    popup.style.transition = `transform ${Math.min(
-      340,
-      Math.round(160 + Math.abs(t) * 1.2),
-    )}ms cubic-bezier(0.34,1.25,0.64,1)`;
-    popup.style.transform = "";
-    if (ov) {
-      ov.style.transition = "opacity 180ms cubic-bezier(0.2,0,0,1)";
-      ov.style.opacity = "";
-    }
-    setTimeout(() => {
-      if (popup.isConnected) popup.style.transition = "";
-      if (ov?.isConnected) ov.style.transition = "";
-    }, 400);
-  }
-}
 
 /** Alças de redimensionar do painel ancorado embaixo à direita: ele cresce
  *  pra cima e pra esquerda, então as alças moram na borda esquerda, no topo
@@ -858,166 +745,11 @@ export function AssistenteBolha({
     </>
   );
 
-  // arrastar p/ baixo fecha — a alça no topo da sheet rastreia o dedo via
-  // transform (compositor, 60fps) com a física compartilhada: borracha no
-  // contrário, scrim proporcional, velocidade decide o release. Só
-  // toque/stylus: mouse usa X/Esc/backdrop como sempre. Os refs ficam
-  // antes do effect do teclado (o lint proíbe mutar ref lido em effect).
+  // refs da sheet mobile: a física de arrasto e alça agora moram no
+  // SheetContent compartilhado (src/lib/sheet-drag.ts); aqui mantemos
+  // popupRef (foco do composer) e arrastandoRef (congela updates do teclado).
   const popupRef = useRef<HTMLDivElement | null>(null);
-  const arrastoRef = useRef<{
-    y0: number;
-    dy: number;
-    amostras: { t: number; dy: number }[];
-  } | null>(null);
-  // gesto de sheet em curso — congela os updates do teclado (o bottom do
-  // iOS mudaria a base enquanto o translate carrega o dedo: dois escritores
-  // de posição = o flicker de "volta uns frames")
   const arrastandoRef = useRef(false);
-  const iniciarArrasto = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === "mouse") return;
-    arrastoRef.current = {
-      y0: e.clientY,
-      dy: 0,
-      amostras: [{ t: performance.now(), dy: 0 }],
-    };
-    arrastandoRef.current = true;
-    const el = popupRef.current;
-    if (el) {
-      // re-grab no meio da mola de volta: mata a transição, resposta
-      // imediata; e cancela animações em curso (a enter de abertura
-      // sobrescrevia o inline por frame — a sheet "ignorava" o dedo e
-      // saltava no fim da animação)
-      el.style.transition = "none";
-      el.getAnimations().forEach((a) => a.cancel());
-    }
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const moverArrasto = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const a = arrastoRef.current;
-    const el = popupRef.current;
-    if (!a || !el) return;
-    a.dy = e.clientY - a.y0; // cru — negativo vira a borracha contrária
-    a.amostras.push({ t: performance.now(), dy: a.dy });
-    if (a.amostras.length > 8) a.amostras.shift();
-    aplicarArrastoSheet(el, a.dy);
-  };
-  const soltarArrasto = () => {
-    const a = arrastoRef.current;
-    arrastoRef.current = null;
-    arrastandoRef.current = false;
-    const el = popupRef.current;
-    if (!a || !el) return;
-    soltarArrastoSheet(el, a.dy, velocidadeDe(a.amostras), () => mudar(false));
-  };
-
-  // puxar p/ baixo no corpo com o scroll no topo também arrasta a sheet —
-  // overscroll vira gesto de bottom-sheet, não só a alça. Pointer events
-  // não bastam: com pan-y o browser assume o gesto como scroll e emite
-  // pointercancel — então é listener de touch nativa no popup, com move
-  // não-passivo p/ preventDefault. O scrollável mais próximo do dedo manda:
-  // scrollTop>0 = scroll normal; no topo (ou área sem scroll) = puxa a sheet
-  useEffect(() => {
-    if (desktop || !aberto) return;
-    const el = popupRef.current;
-    if (!el) return;
-    let g: {
-      y0: number;
-      x0: number;
-      dy: number;
-      scroller: HTMLElement | null;
-      engatou: boolean;
-      amostras: { t: number; dy: number }[];
-    } | null = null;
-    const inicio = (e: TouchEvent) => {
-      // arrastoRef set = a alça pegou este toque no pointerdown (vem antes
-      // do touchstart) — um gesto por vez
-      if (e.touches.length !== 1 || arrastoRef.current) return;
-      const t = e.touches[0];
-      let scroller: HTMLElement | null = null;
-      for (
-        let n = e.target as HTMLElement | null;
-        n && n !== el;
-        n = n.parentElement
-      ) {
-        if (
-          /(auto|scroll)/.test(getComputedStyle(n).overflowY) &&
-          n.scrollHeight > n.clientHeight
-        ) {
-          scroller = n;
-          break;
-        }
-      }
-      // re-grab no meio da mola de volta: mata a transição, resposta imediata
-      el.style.transition = "none";
-      g = {
-        y0: t.clientY,
-        x0: t.clientX,
-        dy: 0,
-        scroller,
-        engatou: false,
-        amostras: [{ t: performance.now(), dy: 0 }],
-      };
-    };
-    const mover = (e: TouchEvent) => {
-      if (!g || e.touches.length !== 1) {
-        g = null;
-        return;
-      }
-      const t = e.touches[0];
-      const dy = t.clientY - g.y0;
-      const dx = t.clientX - g.x0;
-      if (!g.engatou) {
-        if (dy <= 2) {
-          // subindo ou indeciso — swipe horizontal mata o gesto
-          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) g = null;
-          return;
-        }
-        // o scrollável desceu depois do touchstart (scroll normal pegou) —
-        // pull só engata descendo a partir do topo
-        if (g.scroller && g.scroller.scrollTop > 0) {
-          g = null;
-          return;
-        }
-        g.engatou = true;
-        arrastandoRef.current = true;
-        // cancela animações em curso (a enter de abertura sobrescrevia o
-        // inline por frame — a sheet "ignorava" o dedo e saltava no fim)
-        el.getAnimations().forEach((a) => a.cancel());
-      }
-      e.preventDefault();
-      g.dy = dy; // cru — negativo vira a borracha contrária
-      g.amostras.push({ t: performance.now(), dy });
-      if (g.amostras.length > 8) g.amostras.shift();
-      aplicarArrastoSheet(el, dy);
-    };
-    const soltar = () => {
-      const fim = g;
-      g = null;
-      arrastandoRef.current = false;
-      if (!fim?.engatou) {
-        // o inicio() baixou o transition antes do gesto engatar — sem
-        // devolver aqui um scroll nativo (ou um segundo dedo, que zera
-        // g no mover) deixava a sheet "dura" pra sempre
-        el.style.transition = "";
-        return;
-      }
-      soltarArrastoSheet(el, fim.dy, velocidadeDe(fim.amostras), () =>
-        mudar(false),
-      );
-    };
-    el.addEventListener("touchstart", inicio, { passive: true });
-    el.addEventListener("touchmove", mover, { passive: false });
-    el.addEventListener("touchend", soltar);
-    el.addEventListener("touchcancel", soltar);
-    return () => {
-      g = null;
-      arrastandoRef.current = false;
-      el.removeEventListener("touchstart", inicio);
-      el.removeEventListener("touchmove", mover);
-      el.removeEventListener("touchend", soltar);
-      el.removeEventListener("touchcancel", soltar);
-    };
-  }, [desktop, aberto, mudar]);
 
   // teclado do celular (iOS Safari): a viewport visual encolhe mas a layout
   // não — visualViewport mede a diferença e a sheet sobe junto. Android já
@@ -1252,6 +984,9 @@ export function AssistenteBolha({
           id="painel-assistente"
           side="bottom"
           showCloseButton={false}
+          onArrastoMudar={(v) => {
+            arrastandoRef.current = v;
+          }}
           // idem PopoverContent acima — fechar não órfana o stream
           keepMounted
           style={
@@ -1272,18 +1007,6 @@ export function AssistenteBolha({
           className="h-[min(88svh,760px)] gap-0 overflow-hidden bg-popover text-popover-foreground duration-300"
         >
           <SheetTitle className="sr-only">Assistente</SheetTitle>
-          {/* alça de arrasto: affordance de sheet nativa + gesto p/ fechar
-              (decorativa — X, backdrop e Esc fecham acessível) */}
-          <div
-            onPointerDown={iniciarArrasto}
-            onPointerMove={moverArrasto}
-            onPointerUp={soltarArrasto}
-            onPointerCancel={soltarArrasto}
-            className="grid h-6 shrink-0 cursor-grab touch-none place-items-center pt-1.5"
-            aria-hidden
-          >
-            <span className="h-1 w-10 rounded-full bg-muted-foreground/30" />
-          </div>
           <Cabecalho
             onFechar={() => mudar(false)}
             jovem={soJovem}

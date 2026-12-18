@@ -7,6 +7,7 @@ import {
   emailDocumentoAssinatura,
   emailSenhaAlterada,
   emailEmailAlterado,
+  emailRetrospectivaPronta,
 } from "@/lib/email-templates";
 
 // EMAIL_PREVIEW=1 pnpm vitest run … → grava os HTMLs em /tmp pra olhar no browser
@@ -122,5 +123,20 @@ describe("templates de e-mail", () => {
     expect(html).toContain("<strong>Ana Beatriz Silva</strong>, Mentorado");
     expect(html).not.toContain("sua dupla");
     expect(html).not.toContain("—"); // sem travessão na copy visível
+  });
+
+  it("retrospectiva pronta: capa em stories, chips do papel e CTA", () => {
+    for (const papel of ["jovem", "mentor"] as const) {
+      const html = emailRetrospectivaPronta({
+        primeiroNome: "Bia",
+        papel,
+        href: `https://app.test/${papel === "jovem" ? "jovem/materiais" : "minha-retrospectiva"}`,
+      });
+      dump(`email-retrospectiva-${papel}`, html);
+      expect(html).toContain("Retrospectiva da mentoria");
+      expect(html).toContain("Bia, a sua<br>retrospectiva");
+      expect(html).toContain("Ver minha retrospectiva");
+      expect(html).not.toContain("—");
+    }
   });
 });

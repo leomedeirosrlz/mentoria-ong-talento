@@ -61,7 +61,8 @@ vi.mock("motion/react", async () => {
 
 import { AvaliarTokenFlow } from "@/components/avaliar-token-flow";
 import { AvaliacaoEncontroForm } from "@/components/avaliacao-encontro-form";
-import { clicar, montar, submeter } from "./dom";
+import { submeterAvaliacao } from "@/lib/actions-avaliacao";
+import { botao, clicar, montar, submeter } from "./dom";
 
 const BASE = {
   token: "tok-0123456789abcdef01234567",
@@ -200,5 +201,55 @@ describe("embutido no form de avaliação (FR-004)", () => {
     expect(m2.alvo.querySelectorAll("h1")).toHaveLength(1);
     expect(h1s(m2.alvo)[0].textContent).toBe("Como foi o encontro?");
     m2.desmontar();
+  });
+
+  it("pedido de ajuda fica abaixo do submit em 2 passos e atualiza o CTA", async () => {
+    vi.mocked(submeterAvaliacao).mockClear();
+    const { alvo, desmontar } = montar(
+      <AvaliacaoEncontroForm encontroId="enc-1" trilha="dpp" primeiroNome="Ana" embutido />
+    );
+    const submitBtn = alvo.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const ajudaBtn = botao(alvo, "Pedir ajuda à equipe");
+    expect(submitBtn.textContent).toContain("Enviar avaliação");
+    expect(submitBtn.textContent).not.toContain("pedir ajuda");
+    // canal de ajuda fica DEPOIS do botão de enviar no DOM
+    expect(antes(submitBtn, ajudaBtn)).toBe(true);
+    expect(alvo.querySelector('[role="checkbox"][name="pedir_apoio"]')).toBeNull();
+
+    // passo 1: abrir o bloco calmo de confirmação (ainda desmarcado)
+    const acharCheckAjuda = () =>
+      [...alvo.querySelectorAll("label")]
+        .find((l) => l.textContent?.includes("Preciso de ajuda da equipe"))
+        ?.querySelector<HTMLElement>('[role="checkbox"]') ?? null;
+
+    expect(acharCheckAjuda()).toBeNull();
+
+    act(() => clicar(ajudaBtn));
+    const check = acharCheckAjuda()!;
+    expect(check).toBeTruthy();
+    expect(check.getAttribute("aria-checked")).toBe("false");
+    expect(submitBtn.textContent).not.toContain("pedir ajuda");
+
+    // passo 2: marcar confirmação muda o CTA principal
+    act(() => clicar(check));
+    expect(check.getAttribute("aria-checked")).toBe("true");
+    expect(submitBtn.textContent).toContain("Enviar avaliação e pedir ajuda");
+
+    // cancelar limpa a marcação e recolhe
+    act(() => clicar(botao(alvo, "Cancelar pedido de ajuda")));
+    expect(submitBtn.textContent).not.toContain("pedir ajuda");
+
+    // reabrir, marcar e enviar confirma pedirApoio: true
+    act(() => clicar(botao(alvo, "Pedir ajuda à equipe")));
+    act(() => clicar(acharCheckAjuda()!));
+    act(() => clicar(alvo.querySelector('input[name="estrelas"][value="3"]')!));
+    act(() => submeter(alvo.querySelector("form")!));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(submeterAvaliacao).toHaveBeenCalledWith(
+      expect.objectContaining({ pedirApoio: true, estrelas: 3 })
+    );
+    desmontar();
   });
 });

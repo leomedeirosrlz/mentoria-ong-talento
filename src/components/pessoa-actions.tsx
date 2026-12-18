@@ -33,6 +33,7 @@ import {
   CampoUf,
   SENTINEL_VAZIO,
 } from "@/components/campos-pessoais";
+import { FormSurface } from "@/components/form-surface";
 import { WizardPassos, type PassoWizard } from "@/components/ui/etapa";
 import { formatWhatsApp } from "@/lib/ciclo";
 import { cn, maskWhatsApp } from "@/lib/utils";
@@ -76,6 +77,7 @@ export function PessoaActions({
   podeExcluir: boolean;
 }) {
   const [editOpen, setEditOpen] = useState(false);
+  const [sujo, setSujo] = useState(false);
   const [papelOpen, setPapelOpen] = useState(false);
   const [delOpen, setDelOpen] = useState(false);
   // escopo do auxiliar (REALIZA-32) — "só as duplas dele" × "toda a turma"
@@ -127,6 +129,7 @@ export function PessoaActions({
         else {
           toast.success(`Cadastro de ${primeiroNome} atualizado.`);
           if (res?.aviso) toast.warning(res.aviso);
+          setSujo(false);
           setEditOpen(false);
           router.refresh();
         }
@@ -475,10 +478,11 @@ export function PessoaActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog
+      <FormSurface
         open={editOpen}
         onOpenChange={(o) => {
           setEditOpen(o);
+          setSujo(false);
           // a grade volta zerada na abertura — o fetch do mentor_profiles
           // repovoa (falha nele esconde a seção, nunca zera o banco)
           if (o) {
@@ -487,23 +491,20 @@ export function PessoaActions({
             setUf(pessoa.uf ?? "");
           }
         }}
+        titulo={`Editar ${primeiroNome}`}
+        descricao="Os dados do cadastro em etapas. Salve de qualquer uma."
+        size="2xl"
+        confirmarFechar={sujo && !pending}
       >
-        <DialogContent size="2xl">
-          <DialogHeader>
-            <DialogTitle>Editar {primeiroNome}</DialogTitle>
-            <DialogDescription>
-              Os dados do cadastro em etapas. Salve de qualquer uma.
-            </DialogDescription>
-          </DialogHeader>
-          <WizardPassos
-            passos={passos}
-            pending={pending}
-            submitLabel="Salvar"
-            saveAnywhere
-            onSubmit={submit}
-          />
-        </DialogContent>
-      </Dialog>
+        <WizardPassos
+          passos={passos}
+          pending={pending}
+          submitLabel="Salvar"
+          saveAnywhere
+          onDirtyChange={setSujo}
+          onSubmit={submit}
+        />
+      </FormSurface>
 
       <Dialog open={papelOpen} onOpenChange={setPapelOpen}>
         <DialogContent>

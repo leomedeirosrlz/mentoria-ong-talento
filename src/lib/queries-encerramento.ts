@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { demoRole } from "./demo/mode";
 import {
@@ -15,11 +16,16 @@ import type { Encerramento } from "./types";
  *  Falha degrada pra null (a seção some da ficha) — com log, como as demais
  *  leituras complementares. */
 export const getEncerramentoDaDupla = cache(
-  async (duplaId: string): Promise<Encerramento | null> => {
-    // modo demo: encerramento fake só no escopo do papel
-    const demo = await demoRole();
-    if (demo) return demoEncerramentoDaDupla(demo, duplaId);
-    const supabase = await createClient();
+  async (
+    duplaId: string,
+    cliente?: SupabaseClient
+  ): Promise<Encerramento | null> => {
+    if (!cliente) {
+      // modo demo: encerramento fake só no escopo do papel
+      const demo = await demoRole();
+      if (demo) return demoEncerramentoDaDupla(demo, duplaId);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase
       .from("encerramentos")
       .select(

@@ -64,9 +64,19 @@ describe("CardCampanhaAdulto (T028)", () => {
     );
     expect(html).toContain(EXEMPLO_ADULTO_INELEGIVEL.motivoInelegivel!);
     expect(html).toContain("Participação");
-    expect(html).toContain("Ver mais");
+    expect(html).toContain("Conheça a campanha");
+    expect(html).toContain("Ver campanha");
     expect(html).not.toContain("data-trilha-marcos");
     assertSemTermosProibidos(html);
+
+    const htmlFallback = renderToStaticMarkup(
+      <CardCampanhaAdulto
+        resumo={{ ...EXEMPLO_ADULTO_INELEGIVEL, motivoInelegivel: null }}
+      />
+    );
+    expect(htmlFallback).toContain(
+      "Você acompanha esta edição pela equipe, sem kit individual."
+    );
   });
 
   it("fase ativa com pendências usa trilha de marcos e uma linha de estado, sem copy de espera", () => {
@@ -79,7 +89,8 @@ describe("CardCampanhaAdulto (T028)", () => {
     expect(html).toContain("Kit padrão: 2 de 3 passos");
     expect(html).toContain("Falta: assinar o termo");
     expect(html).toContain("65 de 170 pts");
-    expect(html).toContain("Ver mais");
+    expect(html).toContain("Complete os passos e garanta seu kit");
+    expect(html).toContain("Abrir campanha");
     expect(html).not.toContain("em confirmação");
     expect(html).not.toContain("Inclui:");
     expect(html).not.toContain("Explorar kit em 3D");
@@ -130,7 +141,12 @@ describe("CardCampanhaAdulto (T028)", () => {
       <CardCampanhaAdulto resumo={EXEMPLO_ADULTO_SEM_DUPLA} />
     );
     expect(semDuplaHtml).toContain("Via coordenação");
-    expect(semDuplaHtml).toContain("Kit padrão desbloqueado");
+    expect(semDuplaHtml).toContain(
+      "Kit padrão desbloqueado. A coordenação libera o kit completo."
+    );
+    expect(semDuplaHtml).toContain("Confira seu kit padrão");
+    expect(semDuplaHtml).not.toContain("Confira seu kit padrão da campanha");
+    expect(semDuplaHtml).not.toContain("bg-white/[0.06]");
     assertSemTermosProibidos(semDuplaHtml);
 
     const posTravaHtml = renderToStaticMarkup(
@@ -171,7 +187,8 @@ describe("CardCampanhaJovem (T029)", () => {
     expect(html).toContain("35 de 70 pts");
     expect(html).toContain("Falta: assinar o documento próprio");
     expect(html).toContain("12 de 16 passos");
-    expect(html).toContain("Ver mais");
+    expect(html).toContain("Complete os passos e garanta seu kit");
+    expect(html).toContain("Abrir campanha");
     expect(html).not.toContain("em confirmação");
     expect(html).not.toContain("Explorar kit em 3D");
     expect(html).not.toContain("Desbloqueado");
@@ -191,6 +208,7 @@ describe("CardCampanhaJovem (T029)", () => {
       feedbackEnviado: false,
     } as const;
     const encontros12de16 = {
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12],
     } as const;
@@ -239,6 +257,9 @@ describe("CardCampanhaJovem (T029)", () => {
     );
     expect(htmlPadraoPendenteAssinatura).toContain("12 de 16 passos");
     expect(htmlPadraoPendenteAssinatura).toContain(
+      "Falta a assinatura pra liberar seu kit"
+    );
+    expect(htmlPadraoPendenteAssinatura).toContain(
       "Passos concluídos. O envio aguarda a assinatura do responsável."
     );
     expect(htmlPadraoPendenteAssinatura).not.toContain("Desbloqueado");
@@ -248,6 +269,7 @@ describe("CardCampanhaJovem (T029)", () => {
 
     // Estado real derivado B1 (cenário 2): 3/3 passos próprios + 16/16 encontros + autorização pendente
     const encontros16de16 = {
+      esperados: 17,
       numerosRealizados: [1, 2, 3, 4],
       numerosRegularizados: [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
     } as const;
@@ -312,8 +334,9 @@ describe("CardCampanhaJovem (T029)", () => {
     const inelegivel = renderToStaticMarkup(
       <CardCampanhaJovem resumo={{ ...EXEMPLO_JOVEM_60_CONQUISTA, fase: "inelegivel" }} />
     );
-    expect(inelegivel).toContain("Esta edição não está disponível para sua conta.");
-    expect(inelegivel).toContain("Ver mais");
+    expect(inelegivel).toContain("Esta edição não está aberta pro seu perfil.");
+    expect(inelegivel).toContain("Conheça a campanha");
+    expect(inelegivel).toContain("Ver campanha");
     assertSemTermosProibidos(inelegivel);
 
     const encerrada = renderToStaticMarkup(
@@ -608,12 +631,17 @@ describe("WizardRegularizacao (T031)", () => {
         onSelecionar={() => {}}
       />
     );
+    expect(htmlTrilha).toContain("trilha-marcos");
+    expect(htmlTrilha).toContain("trilha-marco-tile");
+    expect(htmlTrilha).toContain("trilha-marco-thumb");
+    expect(htmlTrilha).toContain("trilha-conector-fill");
     expect(htmlTrilha).toContain("items-stretch");
-    expect(htmlTrilha).toContain("grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)]");
-    expect(htmlTrilha).toContain("gap-1.5");
+    expect(htmlTrilha).toContain("grid-rows-subgrid");
+    expect(htmlTrilha).toContain("gap-x-1.5");
     expect(htmlTrilha).toContain("break-words");
     expect(htmlTrilha).toContain("self-start");
-    expect(htmlTrilha).toContain("p-2");
+    expect(htmlTrilha).not.toContain("max-w-[107px]");
+    expect(htmlTrilha).not.toContain("mt-12");
 
     const m = montar(
       <WizardRegularizacao

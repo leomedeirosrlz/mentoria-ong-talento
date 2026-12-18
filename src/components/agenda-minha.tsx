@@ -2,26 +2,37 @@
 
 import { type CSSProperties, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Collapsible } from "@base-ui/react/collapsible";
 import {
   ArrowUpRight,
   CalendarPlus,
+  CaretDown,
   CheckCircle,
-  ClockCounterClockwise,
   Eye,
   Flag,
   GraduationCap,
   PauseCircle,
-  Sparkle,
+  PencilSimple,
+  UserCheck,
   Users,
   VideoCamera,
   Warning,
   WarningOctagon,
 } from "@phosphor-icons/react";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
+import { EditarLinkDialog } from "@/components/editar-link-dialog";
 import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
 import { Avatar } from "@/components/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { avatarPublicUrl } from "@/lib/avatar";
 import {
   deriveAgendaMinha,
@@ -69,7 +80,7 @@ function Tag({ tom, children }: { tom?: string | null; children: React.ReactNode
 
 const ICONE_TIPO = {
   encontro: Users,
-  sessao_esp: Sparkle,
+  sessao_esp: UserCheck,
   programa: Flag,
   a_agendar: CalendarPlus,
 } as const;
@@ -94,32 +105,13 @@ function iconeDoItem(
 // item com o da linha (mesma norma do ICONE do DuplaLinhaMenu)
 const ICONE_MENU = "size-4 shrink-0 text-muted-foreground";
 
-type DialogoItem = "agendar" | "remarcar";
+type DialogoItem = "agendar" | "remarcar" | "link";
 
-// ordem fixa de urgência do "1 primário + ⋯" — a 1ª ação presente fica
-// visível, o resto recolhe pro menu (remarcar é ajuste, nunca a decisão)
-const ORDEM_ACOES: AgendaAcaoTipo[] = [
-  "entrar",
-  "registrar",
-  "agendar",
-  "remarcar",
-];
+// ordem fixa de urgência do CTA em 1 clique — só ação urgente/ativa (entrar
+// na janela, registrar vencido ou agendar passo previsto) fica à vista;
+// remarcar, editar link e ver ficha moram no ⋯ no canto direito
+const ORDEM_PRIMARIA: AgendaAcaoTipo[] = ["entrar", "registrar", "agendar"];
 
-/** Ações do item — "1 primário + ⋯": a derivação manda marcadores e aqui
- *  eles viram controles reais numa ordem fixa de urgência (entrar na
- *  chamada rolando → registrar → agendar → remarcar). Só a PRIMEIRA sai
- *  como controle visível; as demais recolhem pro AcoesMenu — a linha que
- *  chegava a 4 botões agora respira a 390px. `primario` vem da página:
- *  só UM CTA decisivo por agenda fica preenchido (o warnrow do topo tem
- *  precedência) — vale pro Registrar/Agendar quando eles são o visível.
- *
- *  Os AgendarEncontroDialog (mesmos da ficha/agenda semanal — nada de
- *  fluxo paralelo) ficam fora do popup, controlados por `dialogo`: fechar
- *  o menu não desmonta e o foco volta pro ⋯. A coluna é o 3º trilho da
- *  grade da linha — w-full no celular joga os controles pra uma linha
- *  própria, indentada sob o texto (ps = trilho w-14 + gap-x-3, mesmo
- *  alinhamento do EncontroLinha); em sm+ encolhe pro conteúdo e se
- *  centraliza na altura da linha. */
 function AcoesItem({
   item,
   dupla,
@@ -129,6 +121,7 @@ function AcoesItem({
   dupla: Dupla | undefined;
   primario: boolean;
 }) {
+  const router = useRouter();
   const [dialogo, setDialogo] = useState<DialogoItem | null>(null);
   const jovemNome = dupla ? primeiroNomeDaDupla(dupla) : undefined;
   const ocupadosDupla = ocupadosAgendados(dupla?.encontros ?? [], (e) => {
@@ -137,9 +130,7 @@ function AcoesItem({
     return { rotulo: n, rotuloArtigo: esp ? `a ${n}` : `o ${n}` };
   });
 
-  // filtrada pelas mesmas condições que cada controle exigia solto —
-  // a 1ª que sobra é a visível
-  const acoes = ORDEM_ACOES.filter((a) => item.acoes.includes(a)).filter((a) => {
+  const acoesDisponiveis = item.acoes.filter((a) => {
     switch (a) {
       case "entrar":
         return item.link != null;
@@ -150,41 +141,61 @@ function AcoesItem({
         return item.duplaId != null && item.numero != null;
     }
   });
-  const [primaria, ...resto] = acoes;
-  if (item.acoes.length === 0 || primaria == null) return null;
+  const primaria = ORDEM_PRIMARIA.find((a) => acoesDisponiveis.includes(a)) ?? null;
+  const podeEditarLink =
+    item.encontro != null &&
+    item.duplaId != null &&
+    dupla?.status === "ativa" &&
+    (item.encontro.status === "agendado" || item.encontro.status === "remarcado");
+  const mostraFicha =
+    item.duplaId != null && (item.tipo === "encontro" || item.tipo === "a_agendar");
 
-  const itensMenu: AcaoMenuItem[] = resto
-    .filter((a) => a !== "entrar")
-    .map((a) => {
-      switch (a) {
-        case "registrar":
-          return {
-            id: a,
-            rotulo: "Registrar como foi",
-            icone: <CheckCircle aria-hidden className={ICONE_MENU} />,
-            href: `/duplas/${item.duplaId}#registrar-${item.encontro!.id}`,
-          };
-        case "agendar":
-          return {
-            id: a,
-            rotulo: "Agendar",
-            icone: <CalendarPlus aria-hidden className={ICONE_MENU} />,
-            onEscolher: () => setDialogo("agendar"),
-          };
-        default:
-          // "remarcar" — único sobrando além dos de cima
-          return {
-            id: a,
-            rotulo: "Remarcar",
-            icone: <CalendarPlus aria-hidden className={ICONE_MENU} />,
-            onEscolher: () => setDialogo("remarcar"),
-          };
-      }
+  const itensMenu: AcaoMenuItem[] = [];
+  if (acoesDisponiveis.includes("registrar") && primaria !== "registrar") {
+    itensMenu.push({
+      id: "registrar",
+      rotulo: "Registrar como foi",
+      icone: <CheckCircle aria-hidden className={ICONE_MENU} />,
+      onEscolher: () =>
+        router.push(`/duplas/${item.duplaId}#registrar-${item.encontro!.id}`),
     });
+  }
+  if (acoesDisponiveis.includes("remarcar")) {
+    itensMenu.push({
+      id: "remarcar",
+      rotulo: "Remarcar",
+      icone: <CalendarPlus aria-hidden className={ICONE_MENU} />,
+      onEscolher: () => setDialogo("remarcar"),
+    });
+  }
+  if (podeEditarLink) {
+    itensMenu.push({
+      id: "editar-link",
+      rotulo: item.link ? "Editar link" : "Adicionar link",
+      icone: <PencilSimple aria-hidden className={ICONE_MENU} />,
+      onEscolher: () => setDialogo("link"),
+    });
+  }
+  if (mostraFicha) {
+    itensMenu.push({
+      id: "ficha",
+      rotulo: "Ver ficha da dupla",
+      icone: <ArrowUpRight aria-hidden className={ICONE_MENU} />,
+      onEscolher: () => router.push(`/duplas/${item.duplaId}`),
+    });
+  }
+
+  if (primaria == null && itensMenu.length === 0) return null;
 
   return (
     <>
-      <div className="flex w-full flex-wrap items-center justify-start gap-2 ps-[4.25rem] sm:ms-auto sm:w-auto sm:shrink-0 sm:justify-end sm:self-center sm:ps-0">
+      <div
+        className={cn(
+          primaria
+            ? "flex w-full flex-wrap items-center justify-start gap-2 ps-[4.25rem] sm:ms-auto sm:w-auto sm:shrink-0 sm:justify-end sm:self-center sm:ps-0"
+            : "ms-auto flex shrink-0 items-center self-start"
+        )}
+      >
         {primaria === "entrar" && item.link && (
           <a
             href={item.link}
@@ -221,22 +232,12 @@ function AcoesItem({
             Agendar
           </Button>
         )}
-        {primaria === "remarcar" && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setDialogo("remarcar")}
-          >
-            <CalendarPlus aria-hidden />
-            Remarcar
-          </Button>
-        )}
         <AcoesMenu itens={itensMenu} label="Ações" />
       </div>
 
       {/* fora do popup, controlados — fechar o menu não desmonta o dialog
           e o foco volta pro ⋯ ao sair */}
-      {item.acoes.includes("remarcar") && item.encontro && item.duplaId && (
+      {acoesDisponiveis.includes("remarcar") && item.encontro && item.duplaId && (
         <AgendarEncontroDialog
           ocupados={ocupadosDupla}
           duplaId={item.duplaId}
@@ -249,7 +250,16 @@ function AcoesItem({
           onOpenChange={(o) => setDialogo(o ? "remarcar" : null)}
         />
       )}
-      {item.acoes.includes("agendar") &&
+      {podeEditarLink && item.encontro && (
+        <EditarLinkDialog
+          encontroId={item.encontro.id}
+          linkAtual={item.encontro.link}
+          trigger={null}
+          open={dialogo === "link"}
+          onOpenChange={(o) => setDialogo(o ? "link" : null)}
+        />
+      )}
+      {acoesDisponiveis.includes("agendar") &&
         item.duplaId &&
         item.numero != null && (
           <AgendarEncontroDialog
@@ -286,7 +296,7 @@ function LinhaItem({
     >
       <article
         className={cn(
-          "rounded-xl border bg-card px-4 py-3 sm:px-5",
+          "max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:bg-card sm:px-5 sm:py-3",
           // convidado/a_agendar: tracejada é o marcador — "você não
           // participa" é info, não alerta (warn mentia urgência)
           (item.convidado || item.tipo === "a_agendar") && "border-dashed"
@@ -350,46 +360,29 @@ function LinhaItem({
   );
 }
 
-/** Warnrow do topo do "Hoje" — a pendência é tarefa do mentor (registrar o
- *  encontro, resolver o combinado), não só um evento do dia. Limbo traz
- *  "Remarcar" além do registro porque a pergunta real é "rolou?". Mesma
- *  grade de 3 colunas das linhas comuns; `destaque` = só o 1º aviso carrega
- *  o CTA preenchido (um lima por contexto — o resto fica em outline). */
+/** Item plano dentro da faixa recolhível de pendências anteriores — sem
+ *  coluna morta à esquerda e sem fundo marrom pesado. */
 function LinhaAviso({
   aviso,
   dupla,
-  destaque,
 }: {
   aviso: AvisoAgenda;
   dupla: Dupla | undefined;
-  destaque: boolean;
 }) {
   const [remarcarAberto, setRemarcarAberto] = useState(false);
   const limbo = aviso.remarcar;
   return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/[0.07] px-4 py-3 sm:flex-nowrap sm:px-5">
-      <div className="w-18 shrink-0 pt-0.5 text-center">
-        <ClockCounterClockwise
-          size={20}
-          aria-hidden
-          className="inline text-[var(--warn-text)]"
-        />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold leading-snug">{aviso.titulo}</p>
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+      <div className="min-w-0 flex-1 basis-52">
+        <p className="text-sm font-medium leading-snug">{aviso.titulo}</p>
         <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
           {aviso.detalhe}
         </p>
       </div>
-      {/* "1 primário + ⋯": o registro é a resposta decisiva; a remarcação
-          recolhe pro menu — mesmo padrão das linhas comuns */}
-      <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0 sm:self-center">
+      <div className="flex shrink-0 items-center gap-1.5">
         <Link
           href={aviso.href}
-          className={buttonVariants({
-            variant: destaque ? "default" : "outline",
-            size: "sm",
-          })}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           {limbo ? "Registrar como foi" : aviso.cta}
         </Link>
@@ -407,8 +400,6 @@ function LinhaAviso({
           />
         )}
       </div>
-      {/* fora do popup, controlado — fechar o menu não desmonta o dialog
-          e o foco volta pro ⋯ ao sair */}
       {limbo && aviso.encontro && (
         <AgendarEncontroDialog
           ocupados={ocupadosAgendados(dupla?.encontros ?? [], (e) => ({
@@ -425,22 +416,75 @@ function LinhaAviso({
           onOpenChange={setRemarcarAberto}
         />
       )}
-    </div>
+    </li>
+  );
+}
+
+/** Faixa compacta recolhível de 1 linha acima de Hoje — mantém o backlog
+ *  acessível sem empurrar os encontros do dia para fora da 1ª dobra. */
+function PendenciasBanner({
+  avisos,
+  duplasPorId,
+}: {
+  avisos: AvisoAgenda[];
+  duplasPorId: Map<string, Dupla>;
+}) {
+  const [aberto, setAberto] = useState(false);
+  if (avisos.length === 0) return null;
+  const rotulo =
+    avisos.length === 1
+      ? "1 pendência anterior"
+      : `${avisos.length} pendências anteriores`;
+  return (
+    <Collapsible.Root
+      open={aberto}
+      onOpenChange={setAberto}
+      className="rounded-xl border border-border bg-card"
+    >
+      <Collapsible.Trigger className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3.5 text-left text-sm font-medium transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4">
+        <span
+          aria-hidden
+          className="size-2 shrink-0 rounded-full bg-[var(--warn)]"
+        />
+        <span className="min-w-0 flex-1 truncate">{rotulo}</span>
+        <span className="shrink-0 text-xs font-normal text-muted-foreground">
+          {aberto ? "Ocultar" : "Ver"}
+        </span>
+        <CaretDown
+          size={15}
+          aria-hidden
+          className={cn(
+            "shrink-0 text-muted-foreground transition-transform duration-200",
+            aberto && "rotate-180"
+          )}
+        />
+      </Collapsible.Trigger>
+      <Collapsible.Panel
+        keepMounted
+        className="h-[var(--collapsible-panel-height)] overflow-hidden opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 [&[hidden]:not([hidden='until-found'])]:hidden"
+      >
+        <ul className="divide-y divide-border/60 border-t border-border/60 px-3.5 sm:px-4">
+          {avisos.map((av) => (
+            <LinhaAviso
+              key={av.id}
+              aviso={av}
+              dupla={duplasPorId.get(av.duplaId)}
+            />
+          ))}
+        </ul>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }
 
 function Secao({
   secao,
-  avisos,
   duplasPorId,
   primarioId,
 }: {
   secao: AgendaSecao;
-  /** warnrows — só a seção "hoje" as recebe; as outras passam []. */
-  avisos: AvisoAgenda[];
   duplasPorId: Map<string, Dupla>;
-  /** id do item que renderiza o CTA decisivo preenchido — null quando um
-   *  warnrow já carrega o lima da agenda (o destaque é um por contexto). */
+  /** id do item que renderiza o CTA decisivo preenchido — um por contexto. */
   primarioId: string | null;
 }) {
   const vazia = secao.grupos.length === 0;
@@ -453,16 +497,8 @@ function Secao({
         )}
       </div>
       <div className="mt-2.5 space-y-2">
-        {avisos.map((av, i) => (
-          <LinhaAviso
-            key={av.id}
-            aviso={av}
-            dupla={duplasPorId.get(av.duplaId)}
-            destaque={i === 0}
-          />
-        ))}
-        {vazia && avisos.length === 0 && (
-          <p className="rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground sm:px-5">
+        {vazia && (
+          <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-5 sm:py-3 text-sm text-muted-foreground">
             {secao.id === "hoje"
               ? "Nada para hoje."
               : secao.id === "amanha"
@@ -512,7 +548,7 @@ function Rail({ agenda }: { agenda: AgendaMinhaDerivada }) {
     semana.pendencias === 0;
   return (
     <aside className="space-y-4 lg:pt-1" aria-label="Resumo da agenda">
-      <section className="rounded-xl border bg-card p-4">
+      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:border sm:bg-card sm:p-4">
         <h2 className="font-semibold">Esta semana</h2>
         <div className="mt-2.5 space-y-2.5 text-xs">
           {nadaNaSemana && (
@@ -539,7 +575,7 @@ function Rail({ agenda }: { agenda: AgendaMinhaDerivada }) {
           )}
           {semana.sessoesEsp > 0 && (
             <p className="flex items-start gap-2">
-              <Sparkle size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
+              <UserCheck size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
               <span>
                 <b className="font-medium">
                   {semana.sessoesEsp}{" "}
@@ -569,14 +605,14 @@ function Rail({ agenda }: { agenda: AgendaMinhaDerivada }) {
                   {semana.pendencias}{" "}
                   {semana.pendencias === 1 ? "pendência" : "pendências"}
                 </b>{" "}
-                {semana.pendencias === 1 ? "está" : "estão"} no topo de hoje
+                {semana.pendencias === 1 ? "está" : "estão"} acima de hoje
               </span>
             </p>
           )}
         </div>
       </section>
 
-      <section className="rounded-xl border bg-card p-4">
+      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:border sm:bg-card sm:p-4">
         <h2 className="font-semibold">Suas duplas</h2>
         <ul className="mt-2.5 space-y-1">
           {duplasRail.map((d) => {
@@ -678,62 +714,69 @@ export function AgendaMinha({
     () => new Map(duplas.map((d) => [d.id, d])),
     [duplas]
   );
-  // o CTA preenchido (lima) é um por agenda: o 1º warnrow do "Hoje" leva —
-  // sem warnrow, o destaque cai na 1ª ação decisiva da lista (registrar ou
-  // agendar). Tudo o mais renderiza outline.
+  // o CTA preenchido (lima) é um por agenda: cai na 1ª ação urgente da lista
+  // (registrar ou agendar). Ações secundárias e backlog ficam em outline/⋯.
   const primarioAcaoId = useMemo(() => {
-    if (avisos.length > 0) return null;
     for (const s of secoes)
       for (const g of s.grupos)
         for (const i of g.itens)
           if (i.acoes.includes("registrar") || i.acoes.includes("agendar"))
             return i.id;
     return null;
-  }, [avisos, secoes]);
+  }, [secoes]);
 
   if (duplas.length === 0) {
     return (
-      <div className="rounded-xl bg-card px-5 py-10 text-center shadow-[var(--shadow-border)]">
-        <p className="text-sm text-muted-foreground">
-          Você ainda não está em nenhuma dupla. Quando a coordenação formar
-          uma, seus encontros aparecem aqui, junto com a agenda que seu
-          mentorado tem com os especialistas.
-        </p>
-      </div>
+      <Card mobileFlat="section">
+        <CardContent className="px-5 py-10 text-center">
+          <p className="text-sm text-muted-foreground">
+            Você ainda não está em nenhuma dupla. Quando a coordenação formar
+            uma, seus encontros aparecem aqui, junto com a agenda que seu
+            mentorado tem com os especialistas.
+          </p>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-4">
-      {/* escopo interno — estado local, nunca URL: é um recorte de leitura,
-          não um endereço compartilhável. O "você não participa" dos itens
-          convidados já explica o recorte — sem parágrafo de legenda */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-xs font-medium text-muted-foreground">
-          Agenda de:
+      <div className="flex items-center gap-2">
+        <span
+          id="agenda-escopo-rotulo"
+          className="text-xs font-medium text-muted-foreground"
+        >
+          Mostrando:
         </span>
-        <FilterChipRow role="group" aria-label="Escopo da agenda" className="gap-1.5">
-          {agenda.chips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              aria-pressed={escopo === chip.id}
-              onClick={() => setEscopo(chip.id)}
-              className={filterChipCls(escopo === chip.id)}
-            >
-              {chip.rotulo}
-            </button>
-          ))}
-        </FilterChipRow>
+        <Select
+          value={escopo}
+          onValueChange={(v) => setEscopo((v as EscopoAgenda) ?? "tudo")}
+          items={Object.fromEntries(agenda.chips.map((c) => [c.id, c.rotulo]))}
+        >
+          <SelectTrigger
+            size="sm"
+            aria-label="Escopo da agenda"
+            className="w-auto min-w-40 max-w-full bg-card"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="start">
+            {agenda.chips.map((chip) => (
+              <SelectItem key={chip.id} value={chip.id}>
+                {chip.rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
         <div className="min-w-0 space-y-6">
+          <PendenciasBanner avisos={avisos} duplasPorId={duplasPorId} />
           {secoes.map((s) => (
             <Secao
               key={s.id}
               secao={s}
-              avisos={s.id === "hoje" ? avisos : []}
               duplasPorId={duplasPorId}
               primarioId={primarioAcaoId}
             />

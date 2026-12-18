@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Sparkle } from "@phosphor-icons/react/dist/ssr";
 import { getMe } from "@/lib/queries";
 
 import {
@@ -160,8 +159,8 @@ export default async function JovemEspecialistasPage() {
             Mentores pra temas pontuais: entrevista, prova, projeto, decisão.
           </p>
         </header>
-        <Card>
-          <CardContent className="py-5 text-sm text-muted-foreground">
+        <Card mobileFlat="section">
+          <CardContent className="text-sm text-muted-foreground sm:py-5">
             Seu cadastro ainda não está completo. Quando a equipe vincular
             sua ficha, você pede um especialista por aqui.
           </CardContent>
@@ -229,8 +228,8 @@ export default async function JovemEspecialistasPage() {
           >
             Pedidos em aberto
           </h2>
-          <Card className="animate-enter">
-            <CardContent className="py-2">
+          <Card mobileFlat="section" className="animate-enter">
+            <CardContent className="sm:py-2">
               <ul className="-mx-(--card-spacing) divide-y divide-border/60">
                 {visiveis.map((s) => {
                   const alvoId = s.especialista_id ?? s.especialista_desejado_id;
@@ -266,9 +265,8 @@ export default async function JovemEspecialistasPage() {
       <section aria-labelledby="catalogo-titulo">
         <h2
           id="catalogo-titulo"
-          className="mb-3 flex items-center gap-2 text-base font-semibold"
+          className="mb-3 text-base font-semibold"
         >
-          <Sparkle size={18} className="text-muted-foreground" aria-hidden />
           Quem pode te ajudar
         </h2>
         <CatalogoJovem

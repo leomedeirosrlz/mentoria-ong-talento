@@ -12,7 +12,7 @@ import { demoRoleClient } from "@/lib/demo/shared";
 // próprio entry "supabase-client-demo") e deixar este módulo livre de
 // demo/*.
 import { createDemoClient } from "@/lib/demo/client-stub";
-import { AUTH_COOKIE_NAME } from "@/lib/supabase/config";
+import { AUTH_COOKIE_NAME, usaProxySupabase } from "@/lib/supabase/config";
 
 // Secure follows the real page scheme, not NODE_ENV: a prod build served
 // over http+IP/hostname (Tailscale, LAN) makes the browser drop Secure
@@ -27,11 +27,18 @@ const SECURE =
 // depender de CORS entre localhost/Tailscale e a porta 54321, o browser fala
 // com /supabase no mesmo host e o Next faz o proxy server-side (next.config).
 function supabaseUrl(): string {
-  if (
-    process.env.NEXT_PUBLIC_SUPABASE_PROXY === "1" &&
-    typeof window !== "undefined"
-  ) {
-    return `${window.location.origin}/supabase`;
+  if (typeof window !== "undefined") {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    // Loopback só resolve no aparelho do servidor: preview aberta pela
+    // tailnet/rede fazia o navegador chamar o próprio localhost, o fetch
+    // morria antes do GoTrue e o login respondia erro genérico. URL
+    // loopback usa o proxy same-origin (/supabase, rewrite no next.config)
+    // sem depender da flag de deploy; flag explícita segue valendo. O nome
+    // do cookie (AUTH_COOKIE_NAME) segue a mesma régua.
+    if (usaProxySupabase(process.env.NEXT_PUBLIC_SUPABASE_PROXY, url)) {
+      return `${window.location.origin}/supabase`;
+    }
+    return url;
   }
   return process.env.NEXT_PUBLIC_SUPABASE_URL!;
 }

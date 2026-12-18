@@ -12,7 +12,7 @@ async function loginCoord(page: import("@playwright/test").Page) {
   );
   await page.locator("#email").fill("coord@realiza.test");
   await page.locator("#senha").fill("realiza123");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
 }
 

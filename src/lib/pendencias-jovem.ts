@@ -610,3 +610,77 @@ export function filtrarPendenciasPromovidasHome(
     omitidos: pendencias.length - filtradas.length,
   };
 }
+
+const TIPOS_PENDENCIA_CRITICA: ReadonlySet<TipoPendencia> = new Set([
+  "encontro_sem_desfecho",
+  "registro_retroativo",
+  "termo",
+  "avaliacao",
+]);
+
+/** Pendências que justificam segurar o CTA preenchido da 1ª dobra quando
+ *  não há chamada dentro da janela nem sessão nas próximas 24 h. */
+export function ehPendenciaCritica(
+  pendencia: Pick<PendenciaJovem, "tipo">
+): boolean {
+  return TIPOS_PENDENCIA_CRITICA.has(pendencia.tipo);
+}
+
+/** Informa se o item gera botão acionável em `JovemParaFazer` (para evitar
+ *  que um aviso sem link ou encontro de dupla parada roube o CTA único). */
+export function pendenciaTemAcao(
+  p: PendenciaJovem,
+  ctx: {
+    encontroAtivo: (alvoId: string) => boolean;
+    temRetroativo: boolean;
+    temAvaliacao: (alvoId: string) => boolean;
+  }
+): boolean {
+  switch (p.tipo) {
+    case "encontro_sem_desfecho":
+      return p.acao.alvoId != null && ctx.encontroAtivo(p.acao.alvoId);
+    case "registro_retroativo":
+      return ctx.temRetroativo;
+    case "termo":
+      return Boolean(p.acao.href);
+    case "combinado":
+      return true;
+    case "avaliacao":
+      return p.acao.alvoId != null && ctx.temAvaliacao(p.acao.alvoId);
+    case "especialista":
+    case "aviso":
+    case "chamado":
+      return Boolean(p.acao.href);
+    default:
+      return false;
+  }
+}
+
+/** Garante no máximo e exatamente 1 botão preenchido entre ProximoEncontro e
+ *  o 1º item de JovemParaFazer quando existir pelo menos uma ação. */
+export function decidirCtaPrimeiraDobra({
+  proximoTemCta,
+  chamadaNaJanelaOu24h,
+  pendenciasVisiveis,
+}: {
+  proximoTemCta: boolean;
+  chamadaNaJanelaOu24h: boolean;
+  pendenciasVisiveis: readonly Pick<PendenciaJovem, "tipo">[];
+}): {
+  proximoFilled: boolean;
+  paraFazerFilled: boolean;
+} {
+  if (chamadaNaJanelaOu24h && proximoTemCta) {
+    return { proximoFilled: true, paraFazerFilled: false };
+  }
+  if (pendenciasVisiveis.some(ehPendenciaCritica)) {
+    return { proximoFilled: false, paraFazerFilled: true };
+  }
+  if (proximoTemCta) {
+    return { proximoFilled: true, paraFazerFilled: false };
+  }
+  return {
+    proximoFilled: false,
+    paraFazerFilled: pendenciasVisiveis.length > 0,
+  };
+}

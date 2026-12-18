@@ -33,8 +33,9 @@ import { RodaSvg } from "@/components/instrumentos/roda-svg";
 import { cn } from "@/lib/utils";
 
 // REALIZA-359 — a retrospectiva da jornada: tela derivada (nada se edita,
-// nada se gera) que abre quando o 16º encontro é realizado ou a dupla já
-// fechou. É o bloco de celebração do ciclo — REALIZA-378 deu a ele o
+// nada se gera) que abre com qualquer encontro realizado — sem exigir o
+// 16º nem o fechamento da dupla (a fase "completa" é só rótulo). É o bloco
+// de celebração do ciclo — REALIZA-378 deu a ele o
 // desenho de destaque (faixa amarela da marca, a tira de encontros, a
 // trajetória em estrelas) e recolheu os blocos longos de texto atrás de
 // disclosures: a história inteira fica a um toque, sem mural de parágrafos.

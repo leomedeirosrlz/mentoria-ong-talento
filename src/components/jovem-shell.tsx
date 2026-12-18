@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
   CalendarDots,
@@ -29,6 +29,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { Notificacao, Profile } from "@/lib/types";
+import {
+  PullToRefreshIndicador,
+  usePullToRefresh,
+} from "@/components/pull-to-refresh";
 import { cn } from "@/lib/utils";
 
 /** Lado do jovem (REALIZA-108) — shell próprio, não o AppShell filtrado:
@@ -95,6 +99,8 @@ export function JovemShell({
   const [menuAberto, setMenuAberto] = useState(false);
   // rodapé da sidebar: a pílula "float" da demo se encaixa aqui no desktop
   const [slotDemo, setSlotDemo] = useState<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const indicadorPtrRef = usePullToRefresh(mainRef);
   const visiveis = MOBILE_PRIMEIRO.map((href) => NAV.find((i) => i.href === href)!);
   const menuAtivo = !visiveis.some((i) => ativo(pathname, i.href));
 
@@ -131,11 +137,11 @@ export function JovemShell({
             anatomia do AppShell do mentor (rodada 1125b, item 22). O Sair
             saiu daqui: a 320px o quarteto avatar+sino+sair+pill da demo
             não cabia; a saída mora no Menu, logo abaixo do bloco de perfil */}
-        <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur md:hidden">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] md:hidden">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link
               href="/jovem"
-              className="flex min-h-11 shrink-0 items-center"
+              className="flex min-h-11 shrink-0 items-center [&_img]:h-4 min-[400px]:[&_img]:h-5"
               aria-label="Início"
             >
               <Logo size="sm" />
@@ -149,7 +155,7 @@ export function JovemShell({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <NotificacoesBell side="bottom" align="end" />
             <Link
               href="/jovem/perfil"
@@ -179,7 +185,7 @@ export function JovemShell({
             </p>
           </div>
 
-          <nav aria-label="Navegação principal" className="flex-1 px-3 space-y-1">
+          <nav aria-label="Navegação principal" data-rubber-y-inner="" className="min-h-0 flex-1 overflow-y-auto px-3 space-y-1">
             {NAV.map((item) => {
               const at = ativo(pathname, item.href);
               return (
@@ -188,7 +194,7 @@ export function JovemShell({
                   href={item.href}
                   aria-current={at ? "page" : undefined}
                   className={cn(
-                    "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-9",
                     at
                       ? "text-[var(--destaque-foreground)] font-semibold"
                       : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -247,8 +253,10 @@ export function JovemShell({
         </aside>
 
         {/* coluna de conteúdo */}
-        <div className="flex min-w-0 flex-1 flex-col md:ml-56">
-          <main id="conteudo" tabIndex={-1} className="flex-1">
+        <div className="relative flex min-w-0 flex-1 flex-col md:ml-56">
+          {/* pull-to-refresh: mesma regra do AppShell — fora do <main> */}
+          <PullToRefreshIndicador indicadorRef={indicadorPtrRef} />
+          <main ref={mainRef} id="conteudo" data-rubber-y="" tabIndex={-1} className="flex-1">
             {/* medida mobile-first que abre um degrau por breakpoint no
                 desktop (mesma régua do AppShell, um degrau abaixo — a
                 jornada do jovem é leitura, não planilha) */}

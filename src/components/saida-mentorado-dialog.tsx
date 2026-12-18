@@ -8,14 +8,7 @@ import { marcarSaidaMentorado } from "@/lib/actions";
 import { MOTIVOS_SAIDA, motivoSaida } from "@/lib/ciclo";
 import type { Mentorado, SituacaoMentorado } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -78,6 +71,17 @@ export function SaidaMentoradoDialog({
 
   const bloqueio = duplaVivaId ?? duplaBloqueio;
 
+  const [abertoAntes, setAbertoAntes] = useState(open);
+  if (open !== abertoAntes) {
+    setAbertoAntes(open);
+    if (open) {
+      setSituacao("desistente");
+      setMotivoSel("desistencia");
+      setErro(null);
+      setDuplaBloqueio(null);
+    }
+  }
+
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -113,7 +117,7 @@ export function SaidaMentoradoDialog({
   }
 
   return (
-    <Dialog
+    <FormSurface
       open={open}
       onOpenChange={(o) => {
         onOpenChange(o);
@@ -126,166 +130,169 @@ export function SaidaMentoradoDialog({
           setDuplaBloqueio(null);
         }
       }}
-    >
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>Marcar saída de {primeiroNome}</DialogTitle>
-          <DialogDescription>
-            A pessoa sai da lista principal e da fila de pareamento. O
-            cadastro e o histórico ficam. Dá pra reverter com “Reativar”.
-          </DialogDescription>
-        </DialogHeader>
-
-        {bloqueio ? (
-          <div className="space-y-4">
-            <div className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-3.5 py-3 text-sm">
-              <p className="font-medium">
-                {primeiroNome} tem dupla em andamento.
-              </p>
-              <p className="mt-0.5 text-muted-foreground">
-                Registre o encerramento na ficha da dupla: o checklist e o
-                resumo da jornada ficam guardados lá. A saída do programa vem
-                depois, aqui mesmo.
-              </p>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
-                Voltar
-              </Button>
-              <Button
-                render={<Link href={`/duplas/${bloqueio}`} />}
-                nativeButton={false}
-                onClick={() => onOpenChange(false)}
-              >
-                Abrir a ficha da dupla
-              </Button>
-            </DialogFooter>
-          </div>
+      size="lg"
+      titulo={`Marcar saída de ${primeiroNome}`}
+      descricao="A pessoa sai da lista principal e da fila de pareamento. O cadastro e o histórico ficam. Dá pra reverter com “Reativar”."
+      footer={
+        bloqueio ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Voltar
+            </Button>
+            <Button
+              render={<Link href={`/duplas/${bloqueio}`} />}
+              nativeButton={false}
+              onClick={() => onOpenChange(false)}
+            >
+              Abrir a ficha da dupla
+            </Button>
+          </>
         ) : (
-          <form onSubmit={submit} className="space-y-4">
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">Situação</legend>
-              {OPCOES_SAIDA.map((op) => (
-                <label
-                  key={op.value}
-                  className={
-                    "flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors " +
-                    (op.value === "desistente"
-                      ? "has-checked:border-[var(--warn)]/60 has-checked:bg-[var(--warn)]/5"
-                      : "has-checked:border-[var(--ok)]/60 has-checked:bg-[var(--ok)]/5")
-                  }
-                >
-                  <input
-                    type="radio"
-                    name="situacao"
-                    value={op.value}
-                    checked={situacao === op.value}
-                    onChange={() => {
-                      setSituacao(op.value);
-                      setErro(null);
-                    }}
-                    className="mt-0.5 accent-primary"
-                  />
-                  <span>
-                    <span className="font-medium">{op.titulo}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {op.detalhe}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              {situacao === "desistente" && (
-                <div className="space-y-2">
-                  <Label id="saida-motivo-label" htmlFor="saida-motivo">Motivo</Label>
-                  <Select
-                    value={motivoSel}
-                    items={Object.fromEntries(
-                      MOTIVOS_SAIDA.map((m) => [m.value, m.label])
-                    )}
-                    onValueChange={(v) => {
-                      setMotivoSel(v ?? "desistencia");
-                      setErro(null);
-                    }}
-                  >
-                    <SelectTrigger
-                      id="saida-motivo"
-                      aria-labelledby="saida-motivo-label saida-motivo"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MOTIVOS_SAIDA.map((m) => (
-                        <SelectItem key={m.value} value={m.value}>
-                          {m.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="saida-detalhe">
-                  {situacao === "concluido"
-                    ? "Detalhe (opcional)"
-                    : motivoSel === "outro"
-                      ? "Qual motivo?"
-                      : "Detalhe (opcional)"}
-                </Label>
-                <Textarea
-                  id="saida-detalhe"
-                  name="detalhe"
-                  rows={2}
-                  required={situacao === "desistente" && motivoSel === "outro"}
-                  maxLength={300}
-                  placeholder={
-                    situacao === "concluido"
-                      ? "Ex.: ciclo 2025/2026"
-                      : motivoSel === "outro"
-                        ? "Conte em uma frase"
-                        : "Contexto pra ficha"
-                  }
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="saida-mentorado-form"
+              disabled={pending}
+            >
+              {pending
+                ? "Registrando…"
+                : situacao === "desistente"
+                  ? "Registrar desistência"
+                  : "Marcar como concluída"}
+            </Button>
+          </>
+        )
+      }
+    >
+      {bloqueio ? (
+        <div className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-3.5 py-3 text-sm">
+          <p className="font-medium">
+            {primeiroNome} tem dupla em andamento.
+          </p>
+          <p className="mt-0.5 text-muted-foreground">
+            Registre o encerramento na ficha da dupla: o checklist e o
+            resumo da jornada ficam guardados lá. A saída do programa vem
+            depois, aqui mesmo.
+          </p>
+        </div>
+      ) : (
+        <form id="saida-mentorado-form" onSubmit={submit} className="space-y-4">
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">Situação</legend>
+            {OPCOES_SAIDA.map((op) => (
+              <label
+                key={op.value}
+                className={
+                  "flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm transition-colors " +
+                  (op.value === "desistente"
+                    ? "has-checked:border-[var(--warn)]/60 has-checked:bg-[var(--warn)]/5"
+                    : "has-checked:border-[var(--ok)]/60 has-checked:bg-[var(--ok)]/5")
+                }
+              >
+                <input
+                  type="radio"
+                  name="situacao"
+                  value={op.value}
+                  checked={situacao === op.value}
+                  onChange={() => {
+                    setSituacao(op.value);
+                    setErro(null);
+                  }}
+                  className="mt-0.5 accent-primary"
                 />
+                <span>
+                  <span className="font-medium">{op.titulo}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {op.detalhe}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {situacao === "desistente" && (
+              <div className="space-y-2">
+                <Label id="saida-motivo-label" htmlFor="saida-motivo">Motivo</Label>
+                <Select
+                  value={motivoSel}
+                  items={Object.fromEntries(
+                    MOTIVOS_SAIDA.map((m) => [m.value, m.label])
+                  )}
+                  onValueChange={(v) => {
+                    setMotivoSel(v ?? "desistencia");
+                    setErro(null);
+                  }}
+                >
+                  <SelectTrigger
+                    id="saida-motivo"
+                    aria-labelledby="saida-motivo-label saida-motivo"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {MOTIVOS_SAIDA.map((m) => (
+                      <SelectItem key={m.value} value={m.value}>
+                        {m.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="saida-detalhe">
+                {situacao === "concluido"
+                  ? "Detalhe (opcional)"
+                  : motivoSel === "outro"
+                    ? "Qual motivo?"
+                    : "Detalhe (opcional)"}
+              </Label>
+              <Textarea
+                id="saida-detalhe"
+                name="detalhe"
+                rows={2}
+                required={situacao === "desistente" && motivoSel === "outro"}
+                maxLength={300}
+                placeholder={
+                  situacao === "concluido"
+                    ? "Ex.: ciclo 2025/2026"
+                    : motivoSel === "outro"
+                      ? "Conte em uma frase"
+                      : "Contexto pra ficha"
+                }
+              />
             </div>
+          </div>
 
-            {mentorado.profile_id && (
-              <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                {primeiroNome} tem conta na plataforma. O acesso continua até
-                o cadastro dela ser desativado na seção “Com acesso”.
-              </p>
-            )}
+          {mentorado.profile_id && (
+            <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+              {primeiroNome} tem conta na plataforma. O acesso continua até
+              o cadastro dela ser desativado na seção “Com acesso”.
+            </p>
+          )}
 
-            {erro && (
-              <p
-                role="alert"
-                className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/5 px-3.5 py-3 text-sm"
-              >
-                {erro}
-              </p>
-            )}
-
-            <DialogFooter sticky>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={pending}>
-                {pending
-                  ? "Registrando…"
-                  : situacao === "desistente"
-                    ? "Registrar desistência"
-                    : "Marcar como concluída"}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/5 px-3.5 py-3 text-sm"
+            >
+              {erro}
+            </p>
+          )}
+        </form>
+      )}
+    </FormSurface>
   );
 }

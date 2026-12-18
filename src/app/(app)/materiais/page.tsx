@@ -341,7 +341,7 @@ export default async function MateriaisPage({
             meuNome={me?.nome_social || me?.nome || ""}
           />
         ) : visiveis.length === 0 ? (
-          <div className="flex flex-col items-center gap-1.5 rounded-xl bg-card px-5 py-10 text-center shadow-[var(--shadow-border)]">
+          <div className="flex flex-col items-center gap-1.5 border-t border-border/60 px-4 py-12 text-center">
             <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
               <FolderOpen size={18} aria-hidden />
             </span>
@@ -361,7 +361,7 @@ export default async function MateriaisPage({
               ) : (
                 <Link
                   href="/agenda"
-                  className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2 transition-colors hover:text-muted-foreground sm:min-h-8"
+                  className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-2 transition-colors hover:text-muted-foreground md:pointer-fine:min-h-8"
                 >
                   Ver a agenda
                 </Link>

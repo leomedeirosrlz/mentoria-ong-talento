@@ -15,6 +15,7 @@ import {
   rodarResumoDuplas,
 } from "@/lib/jobs-resumo-dupla";
 import { rodarCampanhaCreditos, rodarCampanhaD0 } from "@/lib/jobs-campanha";
+import { rodarRetrospectivaRascunhos } from "@/lib/jobs-retrospectiva";
 
 export const dynamic = "force-dynamic";
 // o diário cabe folgado; a folga é pro backfill (dias corridos × duplas)
@@ -34,6 +35,9 @@ export const maxDuration = 60;
  *    ?job=<nome>          roda um job só (disparo manual)
  *    ?desde=YYYY-MM-DD    backfill a partir do dia (≤60d sem confirm)
  *    &confirm=1           destrava backfill >60d
+ *    retrospectiva_rascunhos: &modo=dry-run|persistir&cursor=<id>&limite=<n>
+ *      (persistir exige confirm=1 + env de janela no deploy; a rota
+ *      dedicada /api/jobs/retrospectiva-rascunhos é o caminho do cursor)
  */
 const JOBS: Record<string, (ctx: JobContext) => Promise<JobResult>> = {
   saude_snapshots: rodarSaudeSnapshots,
@@ -59,7 +63,14 @@ const JOBS: Record<string, (ctx: JobContext) => Promise<JobResult>> = {
   // e fica fora do run completo sem ?job= explícito (ver filtro abaixo)
   campanha_creditos: rodarCampanhaCreditos,
   campanha_d0: rodarCampanhaD0,
+  // Lote F16 da retrospectiva (manual-first, chunk a chunk pela rota
+  // dedicada ou ?job= aqui): fora do run diário completo de propósito —
+  // dry-run primeiro, persistir só com confirm + env de janela no deploy.
+  retrospectiva_rascunhos: rodarRetrospectivaRascunhos,
 };
+
+/** Jobs que nunca entram no run completo (só com ?job= explícito). */
+const JOBS_MANUAIS = new Set(["campanha_d0", "retrospectiva_rascunhos"]);
 
 async function tick(request: NextRequest): Promise<NextResponse> {
   const negado = autorizarCron(request);
@@ -70,7 +81,8 @@ async function tick(request: NextRequest): Promise<NextResponse> {
 
   const soJob = request.nextUrl.searchParams.get("job");
   const alvos = Object.entries(JOBS).filter(
-    ([nome]) => (!soJob || nome === soJob) && (soJob != null || nome !== "campanha_d0")
+    ([nome]) =>
+      (!soJob || nome === soJob) && (soJob != null || !JOBS_MANUAIS.has(nome)),
   );
   if (soJob && alvos.length === 0) {
     return NextResponse.json(

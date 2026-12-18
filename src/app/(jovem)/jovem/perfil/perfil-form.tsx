@@ -8,16 +8,7 @@ import {
   CampoUf,
 } from "@/components/campos-pessoais";
 import { SignOutButton } from "@/components/signout-button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +22,7 @@ import {
   formatWhatsApp,
 } from "@/lib/ciclo";
 import { maskWhatsApp } from "@/lib/utils";
+import { updateMeuPerfil } from "@/lib/actions";
 import {
   salvarDisponibilidadeJovem,
   salvarFichaJovem,
@@ -51,11 +43,10 @@ import {
   ContaLinha,
   DialogoEmail,
   DialogoSenha,
-  FormSecao,
   Linha,
 } from "@/app/(app)/perfil/perfil-form";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useId, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "@/lib/toast";
 import { TemaToggle } from "@/components/tema-toggle";
 import type { Tema } from "@/lib/tema";
@@ -73,104 +64,158 @@ import type {
  *  escolaridade) vão pela RPC jovem_update_ficha porque
  *  mentorados não tem UPDATE pro papel. */
 function DialogoDados({ me }: { me: Profile }) {
+  const formId = useId();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [sujo, setSujo] = useState(false);
   const [interesses, setInteresses] = useState<string[]>(me.interesses ?? []);
   const [bioLen, setBioLen] = useState(me.bio?.length ?? 0);
 
+  function aoMudarAberto(proximo: boolean) {
+    if (proximo) {
+      setInteresses(me.interesses ?? []);
+      setBioLen(me.bio?.length ?? 0);
+      setSujo(false);
+    }
+    setOpen(proximo);
+  }
+
+  async function salvar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSalvando(true);
+    try {
+      const res = await updateMeuPerfil(new FormData(e.currentTarget));
+      if ("error" in res) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Alterações salvas.");
+      setSujo(false);
+      setOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("Sem conexão. Tente de novo.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <BotaoLapis label="Editar seus dados" className="-mr-1.5 -my-1.5" />
-        }
-      />
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Seus dados</DialogTitle>
-          <DialogDescription>
-            É daqui que seu mentor e a coordenação falam com você. Cidade e
-            interesses também aparecem pros colegas da turma em Pessoas.
-          </DialogDescription>
-        </DialogHeader>
-        <FormSecao aoSalvar={() => setOpen(false)}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="jf-nome-social">Como quer ser chamado(a)</Label>
-              <Input
-                id="jf-nome-social"
-                name="nome_social"
-                maxLength={150}
-                defaultValue={me.nome_social ?? ""}
-                placeholder="Apelido ou nome social"
-                autoComplete="nickname"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="jf-whatsapp">Seu WhatsApp</Label>
-              <Input
-                id="jf-whatsapp"
-                name="whatsapp"
-                inputMode="tel"
-                autoComplete="tel"
-                maxLength={15}
-                defaultValue={formatWhatsApp(me.whatsapp)}
-                onInput={(e) => {
-                  e.currentTarget.value = maskWhatsApp(e.currentTarget.value);
-                }}
-                placeholder="(11) 91234-5678"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="jf-cidade">Cidade</Label>
-              <Input
-                id="jf-cidade"
-                name="cidade"
-                maxLength={100}
-                defaultValue={me.cidade ?? ""}
-                autoComplete="address-level2"
-              />
-            </div>
-            <CampoUf defaultValue={me.uf ?? ""} />
-          </div>
-          <CampoInteresses value={interesses} onChange={setInteresses} />
+    <FormSurface
+      open={open}
+      onOpenChange={aoMudarAberto}
+      trigger={
+        <BotaoLapis label="Editar seus dados" className="-mr-1.5 -my-1.5" />
+      }
+      titulo="Seus dados"
+      descricao="Seu mentor e a coordenação usam esses contatos pra falar com você."
+      size="xl"
+      confirmarFechar={sujo}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => aoMudarAberto(false)}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} disabled={salvando}>
+            {salvando ? "Salvando…" : "Salvar"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={salvar}
+        onChange={() => setSujo(true)}
+        className="space-y-4"
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="jf-bio">Sobre você</Label>
-              <span
-                aria-hidden
-                className="text-xs tabular-nums text-muted-foreground"
-              >
-                {bioLen}/1.000
-              </span>
-            </div>
-            <Textarea
-              id="jf-bio"
-              name="bio"
-              rows={3}
-              maxLength={1000}
-              defaultValue={me.bio ?? ""}
-              onChange={(e) => setBioLen(e.target.value.length)}
-              placeholder="O que você estuda, o que curte fazer, o que quer aprender com a mentoria."
+            <Label htmlFor="jf-nome-social">Como quer ser chamado(a)</Label>
+            <Input
+              id="jf-nome-social"
+              name="nome_social"
+              maxLength={150}
+              defaultValue={me.nome_social ?? ""}
+              placeholder="Apelido ou nome social"
+              autoComplete="nickname"
             />
           </div>
-        </FormSecao>
-      </DialogContent>
-    </Dialog>
+          <div className="space-y-2">
+            <Label htmlFor="jf-whatsapp">Seu WhatsApp</Label>
+            <Input
+              id="jf-whatsapp"
+              name="whatsapp"
+              inputMode="tel"
+              autoComplete="tel"
+              maxLength={15}
+              defaultValue={formatWhatsApp(me.whatsapp)}
+              onInput={(e) => {
+                e.currentTarget.value = maskWhatsApp(e.currentTarget.value);
+              }}
+              placeholder="(11) 91234-5678"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="jf-cidade">Cidade</Label>
+            <Input
+              id="jf-cidade"
+              name="cidade"
+              maxLength={100}
+              defaultValue={me.cidade ?? ""}
+              autoComplete="address-level2"
+            />
+          </div>
+          <CampoUf defaultValue={me.uf ?? ""} />
+        </div>
+        <CampoInteresses
+          value={interesses}
+          onChange={(v) => {
+            setInteresses(v);
+            setSujo(true);
+          }}
+        />
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <Label htmlFor="jf-bio">Sobre você</Label>
+            <span
+              aria-hidden
+              className="text-xs tabular-nums text-muted-foreground"
+            >
+              {bioLen}/1.000
+            </span>
+          </div>
+          <Textarea
+            id="jf-bio"
+            name="bio"
+            rows={3}
+            maxLength={1000}
+            defaultValue={me.bio ?? ""}
+            onChange={(e) => setBioLen(e.target.value.length)}
+            placeholder="O que você estuda, o que curte fazer, o que quer aprender com a mentoria."
+          />
+        </div>
+      </form>
+    </FormSurface>
   );
 }
 
 /** "Seus dados" — o análogo do "Perfil público" de staff: preview em
- *  <dl> sempre visível e edição no Dialog do lápis, nunca inline. */
+ *  <dl> sempre visível e edição na FormSurface do lápis, nunca inline. */
 export function DadosSecao({ me }: { me: Profile }) {
   return (
-    <section className="rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+    <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">
             Seus dados
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            É daqui que seu mentor e a coordenação falam com você.
+            Seu mentor e a coordenação usam esses contatos pra falar com você.
           </p>
         </div>
         <DialogoDados me={me} />
@@ -320,15 +365,17 @@ export function FotoPerfil({
  *  jovem_update_ficha: a escrita é em mentorados, então não usa FormSecao
  *  (que posta pro updateMeuPerfil de profiles). Os 3 campos sempre descem
  *  juntos; vazio vira "limpar" no servidor. */
-function FormFichaJovem({
-  perfil,
-  aoSalvar,
-}: {
-  perfil: JovemPerfil;
-  aoSalvar: () => void;
-}) {
+function DialogoFicha({ perfil }: { perfil: JovemPerfil }) {
+  const formId = useId();
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const [sujo, setSujo] = useState(false);
+
+  function aoMudarAberto(proximo: boolean) {
+    if (proximo) setSujo(false);
+    setOpen(proximo);
+  }
 
   async function salvar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -340,7 +387,8 @@ function FormFichaJovem({
         return;
       }
       toast.success("Alterações salvas.");
-      aoSalvar();
+      setSujo(false);
+      setOpen(false);
       router.refresh();
     } catch {
       toast.error("Sem conexão. Tente de novo.");
@@ -350,60 +398,60 @@ function FormFichaJovem({
   }
 
   return (
-    <form onSubmit={salvar} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="jf-objetivos">Seus objetivos com a mentoria</Label>
-        <Textarea
-          id="jf-objetivos"
-          name="objetivos"
-          rows={3}
-          maxLength={2000}
-          defaultValue={perfil.objetivos ?? ""}
-          placeholder="O que você quer alcançar no programa"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="jf-motivacao">O que te motiva a participar</Label>
-        <Textarea
-          id="jf-motivacao"
-          name="motivacao"
-          rows={3}
-          maxLength={2000}
-          defaultValue={perfil.motivacao ?? ""}
-          placeholder="O que te trouxe até aqui"
-        />
-      </div>
-      <CampoEscolaridade defaultValue={perfil.escolaridade ?? ""} />
-      <DialogFooter sticky>
-        <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancelar
-        </DialogClose>
-        <Button type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : "Salvar"}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
-function DialogoFicha({ perfil }: { perfil: JovemPerfil }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={<BotaoLapis label="Editar sua ficha" className="-my-3" />}
-      />
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Sua ficha no programa</DialogTitle>
-          <DialogDescription>
-            Os campos que contam quem você é no programa. Seu mentor e a
-            coordenação veem a ficha.
-          </DialogDescription>
-        </DialogHeader>
-        <FormFichaJovem perfil={perfil} aoSalvar={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
+    <FormSurface
+      open={open}
+      onOpenChange={aoMudarAberto}
+      trigger={<BotaoLapis label="Editar sua ficha" className="-my-3" />}
+      titulo="Sua ficha no programa"
+      descricao="Um pouco sobre seus objetivos e o que te trouxe ao programa. Só seu mentor e a coordenação veem."
+      size="xl"
+      confirmarFechar={sujo}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => aoMudarAberto(false)}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} disabled={salvando}>
+            {salvando ? "Salvando…" : "Salvar"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={salvar}
+        onChange={() => setSujo(true)}
+        className="space-y-4"
+      >
+        <div className="space-y-2">
+          <Label htmlFor="jf-objetivos">Seus objetivos com a mentoria</Label>
+          <Textarea
+            id="jf-objetivos"
+            name="objetivos"
+            rows={3}
+            maxLength={2000}
+            defaultValue={perfil.objetivos ?? ""}
+            placeholder="O que você quer alcançar no programa"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="jf-motivacao">O que te motiva a participar</Label>
+          <Textarea
+            id="jf-motivacao"
+            name="motivacao"
+            rows={3}
+            maxLength={2000}
+            defaultValue={perfil.motivacao ?? ""}
+            placeholder="O que te trouxe até aqui"
+          />
+        </div>
+        <CampoEscolaridade defaultValue={perfil.escolaridade ?? ""} />
+      </form>
+    </FormSurface>
   );
 }
 
@@ -426,12 +474,12 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
 
   return (
     <details
-      className="group/ficha rounded-xl bg-card shadow-[var(--shadow-border)]"
+      className="group/ficha max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
       open={!perfil || pendentes > 0}
     >
       <summary
         onClick={cliqueSoDoDialog}
-        className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-6 py-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/ficha:rounded-b-none [&::-webkit-details-marker]:hidden"
+        className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:rounded-xl sm:px-6 sm:py-4 sm:group-open/ficha:rounded-b-none [&::-webkit-details-marker]:hidden"
       >
         <span className="text-sm font-semibold">Sua ficha no programa</span>
         {perfil ? (
@@ -450,7 +498,7 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
             variant="outline"
             className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
           >
-            não vinculada
+            em ativação
           </Badge>
         )}
         {perfil && <DialogoFicha perfil={perfil} />}
@@ -460,11 +508,11 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
           className="ml-auto shrink-0 text-muted-foreground transition-transform group-open/ficha:rotate-180"
         />
       </summary>
-      <div className="border-t border-border px-6 pt-5 pb-6">
+      <div className="pt-4 pb-2 sm:border-t sm:border-border sm:px-6 sm:pt-5 sm:pb-6">
         {!perfil ? (
           <p className="text-sm text-muted-foreground">
-            Sua ficha de mentorado ainda não está vinculada à sua conta. A
-            coordenação faz essa conexão no seu cadastro.
+            A coordenação ainda está ativando sua ficha de mentorado. Assim que
+            ficar pronta, seus dados aparecem aqui.
           </p>
         ) : (
           <>
@@ -496,8 +544,8 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
               />
             </dl>
             <p className="mt-4 text-xs text-muted-foreground">
-              Objetivos, motivação e escolaridade você edita no lápis. O
-              resto da ficha a coordenação mantém.
+              Você pode editar objetivos, motivação e escolaridade. Os outros
+              dados são atualizados pela coordenação.
             </p>
           </>
         )}
@@ -510,16 +558,22 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
  *  rascunho descartado não vaza) e Salvar que chama a RPC do jovem: a
  *  escrita é em mentorados, não em profiles — por isso não usa FormSecao
  *  (que posta pro updateMeuPerfil). */
-function FormDisponibilidade({
+export function DisponibilidadeCard({
   grade,
-  aoSalvar,
 }: {
   grade: Disponibilidade | null;
-  aoSalvar: () => void;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [disp, setDisp] = useState<Disponibilidade | null>(grade);
   const [pending, start] = useTransition();
+  const vazia = disponibilidadeVazia(grade);
+  const alterada = JSON.stringify(disp) !== JSON.stringify(grade);
+
+  function aoMudarAberto(proximo: boolean) {
+    if (proximo) setDisp(grade);
+    setOpen(proximo);
+  }
 
   function salvar() {
     start(async () => {
@@ -530,7 +584,7 @@ function FormDisponibilidade({
           return;
         }
         toast.success("Disponibilidade salva.");
-        aoSalvar();
+        setOpen(false);
         router.refresh();
       } catch {
         toast.error("Sem conexão. Tente de novo.");
@@ -539,36 +593,7 @@ function FormDisponibilidade({
   }
 
   return (
-    <div className="space-y-4">
-      <CampoDisponibilidade value={disp} onChange={setDisp} />
-      {/* sticky: a grade de disponibilidade é alta — a ação não rola pra
-          fora da viewport */}
-      <DialogFooter sticky>
-        <Button type="button" variant="outline" onClick={aoSalvar}>
-          Cancelar
-        </Button>
-        <Button type="button" onClick={salvar} disabled={pending}>
-          {pending ? "Salvando…" : "Salvar"}
-        </Button>
-      </DialogFooter>
-    </div>
-  );
-}
-
-/** "Sua disponibilidade" (REALIZA-114) — o campo que o primeiro acesso
- *  coleta e o lembrete da home aponta. Preview em <dl> sempre visível +
- *  edição no Dialog do lápis, mesmo molde do "Seus dados"; grade vazia
- *  marca o chip "pendente" em vez de esconder a linha. */
-export function DisponibilidadeCard({
-  grade,
-}: {
-  grade: Disponibilidade | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const vazia = disponibilidadeVazia(grade);
-
-  return (
-    <section className="rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+    <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold">
@@ -579,27 +604,36 @@ export function DisponibilidadeCard({
             do seu mentor cruza com eles pra marcar os encontros.
           </p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger
-            render={
-              <BotaoLapis
-                label="Editar sua disponibilidade"
-                className="-mr-1.5 -my-1.5"
-              />
-            }
-          />
-          <DialogContent size="2xl">
-            <DialogHeader>
-              <DialogTitle>Sua disponibilidade</DialogTitle>
-              <DialogDescription>
-                Toque nos dias e períodos em que costuma ter tempo livre.
-                Com a sua grade e a do seu mentor, a agenda acha horários
-                em comum pros encontros.
-              </DialogDescription>
-            </DialogHeader>
-            <FormDisponibilidade grade={grade} aoSalvar={() => setOpen(false)} />
-          </DialogContent>
-        </Dialog>
+        <FormSurface
+          open={open}
+          onOpenChange={aoMudarAberto}
+          trigger={
+            <BotaoLapis
+              label="Editar sua disponibilidade"
+              className="-mr-1.5 -my-1.5"
+            />
+          }
+          titulo="Sua disponibilidade"
+          descricao="Toque nos dias e períodos em que costuma ter tempo livre. Com a sua grade e a do seu mentor, a agenda acha horários em comum pros encontros."
+          size="2xl"
+          confirmarFechar={alterada}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => aoMudarAberto(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="button" onClick={salvar} disabled={pending}>
+                {pending ? "Salvando…" : "Salvar"}
+              </Button>
+            </>
+          }
+        >
+          <CampoDisponibilidade value={disp} onChange={setDisp} />
+        </FormSurface>
       </div>
       <dl className="mt-4 space-y-4">
         <Linha
@@ -617,8 +651,8 @@ export function DisponibilidadeCard({
 export function ContaSecao({ me, tema }: { me: Profile; tema: Tema }) {
   return (
     <>
-      <section className="rounded-xl bg-card shadow-[var(--shadow-border)]">
-        <h2 className="px-6 pt-5 text-base font-semibold">
+      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 [&>*:not(h2)]:max-sm:px-0 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
+        <h2 className="text-base font-semibold sm:px-6 sm:pt-5">
           Conta
         </h2>
         <ContaLinha
@@ -636,13 +670,13 @@ export function ContaSecao({ me, tema }: { me: Profile; tema: Tema }) {
             não do programa */}
         <ContaLinha
           titulo="Aparência"
-          descricao="Tema da interface neste dispositivo."
+          descricao="Aparência do app neste aparelho."
           acao={<TemaToggle tema={tema} />}
           borda
         />
         <ContaLinha
           titulo="Sessão"
-          descricao="Encerra o acesso da sua conta neste dispositivo."
+          descricao="Sai da sua conta neste aparelho."
           acao={
             <SignOutButton
               variant="outline"

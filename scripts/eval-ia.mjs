@@ -93,7 +93,8 @@ async function roteador() {
 /** Entra por senha e devolve o header Cookie no formato do app: o
  *  createServerClient do @supabase/ssr escreve os mesmos cookies
  *  (nome sb-<ref>-auth-token, chunks, base64-) que o middleware lê. No
- *  modo proxy local o nome fixo é realiza-auth (lib/supabase/config.ts);
+ *  modo proxy local (flag ou URL loopback) o nome fixo é realiza-auth
+ *  (lib/supabase/config.ts);
  *  sem ele o middleware responde 307 pra todo POST. O token só vive
  *  neste processo. */
 async function cookieDeSessao(papel) {
@@ -115,8 +116,11 @@ async function cookieDeSessao(papel) {
   const jar = new Map();
   const sb = createServerClient(url, anon, {
     cookieOptions: {
+      // mesma régua de nomeDoCookieDeSessao (lib/supabase/config.ts):
+      // flag explícita ou URL loopback
       name:
-        process.env.NEXT_PUBLIC_SUPABASE_PROXY === "1"
+        process.env.NEXT_PUBLIC_SUPABASE_PROXY === "1" ||
+        ["127.0.0.1", "localhost", "[::1]", "::1"].includes(new URL(url).hostname)
           ? "realiza-auth"
           : undefined,
     },

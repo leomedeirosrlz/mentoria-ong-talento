@@ -1,0 +1,40 @@
+.numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.06;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.058em;
+  font-kerning: none;
+  vertical-align: middle;
+}
+/* A janela tem a largura do algarismo final (um "1" é bem mais estreito que
+   um "0"), então "14" não vira "1 4". Só o eixo vertical recorta: um
+   algarismo largo de passagem pode transbordar para os lados sem ser cortado. */
+.janela {
+  position: relative;
+  display: block;
+  height: 1.06em;
+  margin-inline: 0.029em;
+  overflow-x: visible;
+  overflow-y: clip;
+  letter-spacing: normal;
+  text-align: center;
+}
+.janela::before {
+  content: attr(data-digito);
+  display: block;
+  height: 0;
+  visibility: hidden;
+  white-space: pre;
+}
+.rolo {
+  position: absolute;
+  inset: 0;
+}
+.rolo,
+.rolo > span {
+  display: block;
+  height: 100%;
+  white-space: pre;
+}

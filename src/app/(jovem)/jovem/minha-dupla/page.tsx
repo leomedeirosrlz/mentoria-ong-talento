@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CalendarCheck, Compass, Footprints, Handshake, ListChecks } from "@phosphor-icons/react/dist/ssr";
+import { JovemCombinados } from "@/components/jovem-combinados";
 import { ContatoLinha } from "@/components/jovem-rede";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -38,12 +39,6 @@ function statusEncontro(status: EncontroStatus, passado: boolean) {
   if (status === "nao_aconteceu") return "Não aconteceu";
   if (status === "cancelado") return "Cancelado";
   return passado ? "Sem confirmação" : "Agendado";
-}
-
-function statusCombinado(status: string | null, prazo: string | null, hoje: string) {
-  if (status === "feito") return "Feito";
-  if (prazo && prazo < hoje) return "Passou do prazo";
-  return "Pendente";
 }
 
 type ItemFazer = {
@@ -126,10 +121,6 @@ export default async function MinhaDuplaPage() {
       e.data_hora &&
       new Date(e.data_hora).getTime() < agora
   );
-  const pendentes = combinados.filter((c) => c.id != null && c.status !== "feito");
-  const feitosCombinados = combinados
-    .filter((c) => c.id != null && c.status === "feito")
-    .slice(0, 3);
   const pdm = duplaPdm?.id ? await getPdmResumo(duplaPdm.id).catch(() => null) : null;
   const nomeJovem = me.nome_social || me.nome;
   // uma linha por papel, a dupla mais viva carregando o selo — a mesma
@@ -190,18 +181,6 @@ export default async function MinhaDuplaPage() {
       rotulo: "Ver o plano",
     });
   }
-  for (const c of pendentes.slice(0, 6)) {
-    const vencido = c.prazo != null && c.prazo < hoje;
-    fazer.push({
-      id: `combinado-${c.id}`,
-      titulo: c.descricao?.trim() || "Combinado",
-      detalhe: c.prazo
-        ? `até ${formatDiaMes(c.prazo)}${vencido ? ", passou do prazo, vale fazer mesmo assim" : ""}`
-        : "Sem prazo",
-      href: "/jovem#combinados-titulo",
-      rotulo: "Marcar feito",
-    });
-  }
   if (avalPendentes.length > 0) {
     fazer.push({
       id: "avaliacoes",
@@ -219,17 +198,14 @@ export default async function MinhaDuplaPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Minha dupla</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Quem caminha com você, seus encontros e os próximos passos.
-        </p>
       </header>
 
       <section aria-labelledby="mentor-titulo" className="space-y-2.5">
         <h2 id="mentor-titulo" className="flex items-center gap-2 font-semibold">
           <Handshake size={18} className="text-muted-foreground" aria-hidden />
-          Quem caminha com você
+          Sua dupla e apoio
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="px-4 py-4">
             {dupla?.status === "pausada" && (
               <p className="mb-3 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
@@ -287,14 +263,14 @@ export default async function MinhaDuplaPage() {
           <CalendarCheck size={18} className="text-muted-foreground" aria-hidden />
           Encontros
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="space-y-4 px-4 py-4">
             <div>
               <h3 className="text-sm font-medium">Próximos</h3>
               {proximos.length ? (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-2 divide-y divide-border/60">
                   {proximos.map((e) => (
-                    <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                    <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                       <span>{nomeDoPasso(e)} · {formatDiaHora(e.data_hora)}</span>
                       <span className="text-xs font-medium text-muted-foreground">{statusEncontro(e.status, false)}</span>
                     </li>
@@ -307,12 +283,12 @@ export default async function MinhaDuplaPage() {
             <div>
               <h3 className="text-sm font-medium">Anteriores</h3>
               {anteriores.length ? (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-2 divide-y divide-border/60">
                   {anteriores.map((e) => {
                     const quando = e.realizado_em ?? e.data_hora;
                     const passado = quando ? new Date(quando).getTime() < agora : true;
                     return (
-                      <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm odd:bg-muted/40">
+                      <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                         <span>{nomeDoPasso(e)} · {formatDiaMes(quando)}</span>
                         <span className="text-xs font-medium text-muted-foreground">{statusEncontro(e.status, passado)}</span>
                       </li>
@@ -335,11 +311,11 @@ export default async function MinhaDuplaPage() {
           <ListChecks size={18} className="text-muted-foreground" aria-hidden />
           Combinados e plano
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="space-y-4 px-4 py-4">
             {plano ? (
               <div className="rounded-lg bg-muted/50 px-3 py-3">
-                <p className="text-sm font-medium">Plano para ficar em dia · versão {plano.versao}</p>
+                <p className="text-sm font-medium">Pra ficar em dia · proposta {plano.versao}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {leituraPlano === "proposto_staff_falta_meu"
                     ? "Uma proposta espera o seu aceite."
@@ -358,20 +334,15 @@ export default async function MinhaDuplaPage() {
             )}
             <div>
               <h3 className="text-sm font-medium">Seus combinados</h3>
-              {pendentes.length || feitosCombinados.length ? (
-                <ul className="mt-2 space-y-2">
-                  {[...pendentes, ...feitosCombinados].map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm odd:bg-muted/40">
-                      <span>{c.descricao || "Combinado"}</span>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {statusCombinado(c.status, c.prazo, hoje)}{c.prazo ? ` · até ${formatDiaMes(c.prazo)}` : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-muted-foreground">Nenhum combinado no momento.</p>
-              )}
+              <JovemCombinados
+                itens={combinados}
+                hoje={hoje}
+                duplaId={
+                  dupla && (dupla.status === "ativa" || dupla.status === "pausada")
+                    ? dupla.id
+                    : null
+                }
+              />
             </div>
           </CardContent>
         </Card>
@@ -383,12 +354,12 @@ export default async function MinhaDuplaPage() {
             <Compass size={18} className="text-muted-foreground" aria-hidden />
             Meu plano de desenvolvimento
           </h2>
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="px-4 py-4">
               <p className="text-sm text-muted-foreground">
                 {pdm && pdm.total > 0
                   ? `${pdm.atingidas} de ${pdm.total} ${pdm.total === 1 ? "meta atingida" : "metas atingidas"}.`
-                  : "Seu PDM aparece quando você e seu mentor começarem a construir na jornada."}
+                  : "Seu plano aparece aqui quando você e seu mentor começarem a montar suas metas."}
               </p>
               {pdm && pdm.total > 0 && (
                 <div
@@ -418,7 +389,7 @@ export default async function MinhaDuplaPage() {
           <Footprints size={18} className="text-muted-foreground" aria-hidden />
           O que você precisa fazer
         </h2>
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="divide-y divide-border/60 px-4 py-0">
             {fazer.length ? (
               fazer.map((item) => (

@@ -405,6 +405,35 @@ describe("WizardPassos — validação", () => {
     const etapas = alvo.querySelectorAll(".animate-enter-x");
     expect((etapas[1] as HTMLElement).hidden).toBe(false);
     expect(reportar).toHaveBeenCalledTimes(1);
+    // bolinha da etapa 2 marca aria-invalid e exibe banner nomeando a etapa
+    expect(circulos[1].getAttribute("aria-invalid")).toBe("true");
+    expect(alvo.querySelector('[role="alert"]')?.textContent).toContain("Dois");
+    desmontar();
+  });
+
+  it("digitar sinaliza rascunho sujo (onDirtyChange) e voltar preserva o valor", () => {
+    const onDirty = vi.fn();
+    const { alvo, desmontar } = montar(
+      <WizardPassos
+        passos={[
+          { titulo: "Identificação", icone: User, conteudo: <input name="nome" /> },
+          { titulo: "Documentos (termo)", icone: FileText, conteudo: <input name="doc" /> },
+        ]}
+        pending={false}
+        submitLabel="Salvar"
+        onDirtyChange={onDirty}
+        onSubmit={() => {}}
+      />
+    );
+    const circulos = [...alvo.querySelectorAll("button[aria-label^='Etapa']")];
+    expect(circulos[0].textContent).toContain("Identificação");
+    expect(circulos[1].textContent).toContain("Documentos");
+    const nome = alvo.querySelector("input[name=nome]") as HTMLInputElement;
+    act(() => digitar(nome, "Maria"));
+    expect(onDirty).toHaveBeenCalledWith(true);
+    act(() => clicar(botao(alvo, "Avançar")));
+    act(() => clicar(botao(alvo, "Voltar")));
+    expect(nome.value).toBe("Maria");
     desmontar();
   });
 });

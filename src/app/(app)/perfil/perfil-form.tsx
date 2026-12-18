@@ -37,18 +37,10 @@ import {
   CampoPrefGenero,
   CampoUf,
 } from "@/components/campos-pessoais";
+import { FormSurface } from "@/components/form-surface";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
@@ -225,7 +217,11 @@ export function BotaoLapis({
  *  clique interno). Fica no onClick do summary pra rodar DEPOIS do handler
  *  do trigger (o Dialog já abriu quando o default morre aqui). */
 export function cliqueSoDoDialog(e: React.MouseEvent<HTMLElement>) {
-  if ((e.target as HTMLElement).closest("[data-slot='dialog-trigger']")) {
+  if (
+    (e.target as HTMLElement).closest(
+      "[data-slot='dialog-trigger'], [data-slot='sheet-trigger']"
+    )
+  ) {
     e.preventDefault();
   }
 }
@@ -235,9 +231,15 @@ export function cliqueSoDoDialog(e: React.MouseEvent<HTMLElement>) {
  *  FormData não é tocado). Sucesso: toast + refresh + fecha o modal. */
 export function FormSecao({
   aoSalvar,
+  formId,
+  onSalvandoChange,
   children,
 }: {
   aoSalvar: () => void;
+  /** Quando informado, associa o <form> ao footer externo (FormSurface) e
+   *  não renderiza DialogFooter interno. */
+  formId?: string;
+  onSalvandoChange?: (salvando: boolean) => void;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -246,6 +248,7 @@ export function FormSecao({
   async function salvar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSalvando(true);
+    onSalvandoChange?.(true);
     try {
       const res = await updateMeuPerfil(new FormData(e.currentTarget));
       if ("error" in res) {
@@ -259,22 +262,24 @@ export function FormSecao({
       toast.error("Sem conexão. Tente de novo.");
     } finally {
       setSalvando(false);
+      onSalvandoChange?.(false);
     }
   }
 
   return (
-    <form onSubmit={salvar} className="space-y-4">
+    <form id={formId} onSubmit={salvar} className="space-y-4">
       {children}
-      {/* sticky: os dialogs de seção são altos — a ação não rola pra fora
-          da viewport. O Cancelar é DialogClose (sem prop de fecha) */}
-      <DialogFooter sticky>
-        <DialogClose render={<Button type="button" variant="outline" />}>
-          Cancelar
-        </DialogClose>
-        <Button type="submit" disabled={salvando}>
-          {salvando ? "Salvando…" : "Salvar"}
-        </Button>
-      </DialogFooter>
+      {/* fallback legado pros callers em Dialog puro (ex.: jovem/perfil) */}
+      {!formId && (
+        <DialogFooter sticky>
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            Cancelar
+          </DialogClose>
+          <Button type="submit" disabled={salvando}>
+            {salvando ? "Salvando…" : "Salvar"}
+          </Button>
+        </DialogFooter>
+      )}
     </form>
   );
 }
@@ -287,9 +292,13 @@ export function FormSecao({
  *  salvar descarta o rascunho sozinho. */
 function FormPerfilPublico({
   me,
+  formId,
+  onSalvandoChange,
   aoSalvar,
 }: {
   me: Profile;
+  formId: string;
+  onSalvandoChange: (v: boolean) => void;
   aoSalvar: () => void;
 }) {
   const [bioLen, setBioLen] = useState(me.bio?.length ?? 0);
@@ -298,7 +307,7 @@ function FormPerfilPublico({
   const [interesses, setInteresses] = useState<string[]>(me.interesses ?? []);
 
   return (
-    <FormSecao aoSalvar={aoSalvar}>
+    <FormSecao formId={formId} onSalvandoChange={onSalvandoChange} aoSalvar={aoSalvar}>
       <div className="space-y-2">
         <Label htmlFor="nome_social">Nome social</Label>
         <Input
@@ -415,14 +424,18 @@ function FormPerfilPublico({
 function FormCadastro({
   me,
   campos,
+  formId,
+  onSalvandoChange,
   aoSalvar,
 }: {
   me: Profile;
   campos: CampoCadastroSpec[];
+  formId: string;
+  onSalvandoChange: (v: boolean) => void;
   aoSalvar: () => void;
 }) {
   return (
-    <FormSecao aoSalvar={aoSalvar}>
+    <FormSecao formId={formId} onSalvandoChange={onSalvandoChange} aoSalvar={aoSalvar}>
       <div className="space-y-2">
         <Label htmlFor="email">E-mail</Label>
         <Input id="email" value={me.email} disabled />
@@ -446,9 +459,13 @@ function FormCadastro({
  *  experiência/formação; capacidade/tipo/validações seguem só com a coord. */
 function FormMentoria({
   mentorProfile,
+  formId,
+  onSalvandoChange,
   aoSalvar,
 }: {
   mentorProfile: MentorProfile;
+  formId: string;
+  onSalvandoChange: (v: boolean) => void;
   aoSalvar: () => void;
 }) {
   const [disponibilidade, setDisponibilidade] = useState<Disponibilidade | null>(
@@ -456,7 +473,7 @@ function FormMentoria({
   );
 
   return (
-    <FormSecao aoSalvar={aoSalvar}>
+    <FormSecao formId={formId} onSalvandoChange={onSalvandoChange} aoSalvar={aoSalvar}>
       <CampoDisponibilidade value={disponibilidade} onChange={setDisponibilidade} />
       <div className="space-y-2">
         <Label htmlFor="experiencia_previa">Experiência prévia como mentor</Label>
@@ -488,24 +505,38 @@ function FormMentoria({
  *  campos dela, com Salvar próprio (patch parcial no updateMeuPerfil). */
 function DialogoPerfilPublico({ me }: { me: Profile }) {
   const [open, setOpen] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const formId = "form-perfil-publico";
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <BotaoLapis label="Editar perfil público" className="-mr-1.5 -my-1.5" />
-        }
+    <FormSurface
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<BotaoLapis label="Editar perfil público" className="-mr-1.5 -my-1.5" />}
+      titulo="Perfil público"
+      descricao="É o que aparece na sua página em Pessoas, visível pra coordenação e auxiliares executivos."
+      size="xl"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} disabled={salvando}>
+            {salvando ? "Salvando…" : "Salvar"}
+          </Button>
+        </>
+      }
+    >
+      <FormPerfilPublico
+        me={me}
+        formId={formId}
+        onSalvandoChange={setSalvando}
+        aoSalvar={() => setOpen(false)}
       />
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Perfil público</DialogTitle>
-          <DialogDescription>
-            É o que aparece na sua página em Pessoas, visível pra coordenação
-            e auxiliares executivos.
-          </DialogDescription>
-        </DialogHeader>
-        <FormPerfilPublico me={me} aoSalvar={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
+    </FormSurface>
   );
 }
 
@@ -519,51 +550,82 @@ function DialogoCadastro({
   campos: CampoCadastroSpec[];
 }) {
   const [open, setOpen] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const formId = "form-dados-cadastro";
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <BotaoLapis
-            label="Editar dados de cadastro"
-            className="-my-3 ml-auto"
-          />
-        }
+    <FormSurface
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <BotaoLapis
+          label="Editar dados de cadastro"
+          className="-my-3 ml-auto"
+        />
+      }
+      titulo="Dados de cadastro"
+      descricao="Os dados do seu cadastro no programa. A coordenação usa pra contato e pra formar as duplas."
+      size="xl"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} disabled={salvando}>
+            {salvando ? "Salvando…" : "Salvar"}
+          </Button>
+        </>
+      }
+    >
+      <FormCadastro
+        me={me}
+        campos={campos}
+        formId={formId}
+        onSalvandoChange={setSalvando}
+        aoSalvar={() => setOpen(false)}
       />
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Dados de cadastro</DialogTitle>
-          <DialogDescription>
-            Os dados do seu cadastro no programa. A coordenação usa pra
-            contato e pra formar as duplas.
-          </DialogDescription>
-        </DialogHeader>
-        <FormCadastro me={me} campos={campos} aoSalvar={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
+    </FormSurface>
   );
 }
 
 /** Dialog da seção "Mentoria" — idem, lápis dentro do <summary>. */
 function DialogoMentoria({ mentorProfile }: { mentorProfile: MentorProfile }) {
   const [open, setOpen] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const formId = "form-mentoria-perfil";
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={
-          <BotaoLapis label="Editar mentoria" className="-my-3 ml-auto" />
-        }
+    <FormSurface
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<BotaoLapis label="Editar mentoria" className="-my-3 ml-auto" />}
+      titulo="Mentoria"
+      descricao="A coordenação cruza sua disponibilidade com a do mentorado na hora de formar a dupla."
+      size="2xl"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} disabled={salvando}>
+            {salvando ? "Salvando…" : "Salvar"}
+          </Button>
+        </>
+      }
+    >
+      <FormMentoria
+        mentorProfile={mentorProfile}
+        formId={formId}
+        onSalvandoChange={setSalvando}
+        aoSalvar={() => setOpen(false)}
       />
-      <DialogContent size="2xl">
-        <DialogHeader>
-          <DialogTitle>Mentoria</DialogTitle>
-          <DialogDescription>
-            A coordenação cruza sua disponibilidade com a do mentorado na
-            hora de formar a dupla.
-          </DialogDescription>
-        </DialogHeader>
-        <FormMentoria mentorProfile={mentorProfile} aoSalvar={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
+    </FormSurface>
   );
 }
 
@@ -577,17 +639,20 @@ export function ContaLinha({
   descricao,
   acao,
   borda = false,
+  className,
 }: {
   titulo: string;
   descricao: React.ReactNode;
   acao: React.ReactNode;
   borda?: boolean;
+  className?: string;
 }) {
   return (
     <div
       className={cn(
         "@container flex flex-col gap-3 px-6 py-5 @[26rem]:flex-row @[26rem]:flex-wrap @[26rem]:items-center @[26rem]:justify-between",
-        borda && "border-t border-border/60"
+        borda && "border-t border-border/60",
+        className
       )}
     >
       <div className="min-w-0 flex-1">
@@ -735,102 +800,106 @@ export function DialogoSenha({ email }: { email: string }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={aoAbrir}>
-      <DialogTrigger
-        render={
-          <Button variant="outline" size="sm" type="button">
-            {temSenha ? "Trocar senha" : "Criar senha"}
+    <FormSurface
+      open={open}
+      onOpenChange={aoAbrir}
+      trigger={
+        <Button variant="outline" size="sm" type="button">
+          {temSenha ? "Trocar senha" : "Criar senha"}
+        </Button>
+      }
+      titulo={temSenha ? "Trocar senha" : "Criar senha"}
+      descricao="Mínimo 8 caracteres. O link por e-mail continua valendo mesmo com senha definida."
+      size="lg"
+      footer={
+        resetEnviado ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => aoAbrir(false)}
+          >
+            Fechar
           </Button>
-        }
-      />
-      <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle>{temSenha ? "Trocar senha" : "Criar senha"}</DialogTitle>
-          <DialogDescription>
-            Mínimo 8 caracteres. O link por e-mail continua valendo mesmo com
-            senha definida.
-          </DialogDescription>
-        </DialogHeader>
-        {resetEnviado ? (
-          <>
-            <div className="rounded-lg border border-border px-4 py-3">
-              <p className="text-sm font-medium">Link enviado</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Confira {email}: o link abre a página de senha direto, sem
-                precisar da senha atual.
-              </p>
-            </div>
-            <DialogFooter showCloseButton />
-          </>
         ) : (
-          <form onSubmit={salvar} className="min-w-0 space-y-4">
-            {temSenha ? (
-              <div className="space-y-2">
-                <Label htmlFor="senha-atual">Senha atual</Label>
-                <PasswordInput
-                  id="senha-atual"
-                  required
-                  autoComplete="current-password"
-                  value={senhaAtual}
-                  onChange={(e) => setSenhaAtual(e.target.value)}
-                />
-                {/* quem não lembra a atual não preenche o campo — o caminho
-                    do recovery fica aqui, não no rodapé onde ninguém olha */}
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="h-auto px-0 underline"
-                  onClick={() => void esqueci()}
-                  disabled={salvando}
-                >
-                  Esqueci minha senha: enviar link por e-mail
-                </Button>
-              </div>
-            ) : (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Você entra pelo link de e-mail. Por segurança, a sessão
-                precisa ser recente pra criar uma senha.
-              </p>
-            )}
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => aoAbrir(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-trocar-senha" disabled={salvando}>
+              {salvando ? "Salvando…" : "Salvar senha"}
+            </Button>
+          </>
+        )
+      }
+    >
+      {resetEnviado ? (
+        <div className="rounded-lg border border-border px-4 py-3">
+          <p className="text-sm font-medium">Link enviado</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Confira {email}: o link abre a página de senha direto, sem
+            precisar da senha atual.
+          </p>
+        </div>
+      ) : (
+        <form id="form-trocar-senha" onSubmit={salvar} className="min-w-0 space-y-4">
+          {temSenha ? (
             <div className="space-y-2">
-              <Label htmlFor="nova-senha">Nova senha</Label>
+              <Label htmlFor="senha-atual">Senha atual</Label>
               <PasswordInput
-                id="nova-senha"
+                id="senha-atual"
                 required
-                minLength={8}
-                autoComplete="new-password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
+                autoComplete="current-password"
+                value={senhaAtual}
+                onChange={(e) => setSenhaAtual(e.target.value)}
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirma-senha">Confirmar nova senha</Label>
-              <PasswordInput
-                id="confirma-senha"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmacao}
-                onChange={(e) => setConfirmacao(e.target.value)}
-              />
-            </div>
-            <DialogFooter>
+              {/* quem não lembra a atual não preenche o campo — o caminho
+                  do recovery fica aqui, não no rodapé onde ninguém olha */}
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => aoAbrir(false)}
+                variant="link"
+                size="sm"
+                className="min-h-11 px-0 underline md:h-auto md:min-h-0"
+                onClick={() => void esqueci()}
+                disabled={salvando}
               >
-                Cancelar
+                Esqueci minha senha: enviar link por e-mail
               </Button>
-              <Button type="submit" disabled={salvando}>
-                {salvando ? "Salvando…" : "Salvar senha"}
-              </Button>
-            </DialogFooter>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+            </div>
+          ) : (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Você entra pelo link de e-mail. Por segurança, a sessão
+              precisa ser recente pra criar uma senha.
+            </p>
+          )}
+          <div className="space-y-2">
+            <Label htmlFor="nova-senha">Nova senha</Label>
+            <PasswordInput
+              id="nova-senha"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirma-senha">Confirmar nova senha</Label>
+            <PasswordInput
+              id="confirma-senha"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={confirmacao}
+              onChange={(e) => setConfirmacao(e.target.value)}
+            />
+          </div>
+        </form>
+      )}
+    </FormSurface>
   );
 }
 
@@ -897,68 +966,68 @@ export function DialogoEmail({ email }: { email: string }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={aoAbrir}>
-      <DialogTrigger
-        render={
-          <Button variant="outline" size="sm" type="button">
-            Trocar e-mail
+    <FormSurface
+      open={open}
+      onOpenChange={aoAbrir}
+      trigger={
+        <Button variant="outline" size="sm" type="button">
+          Trocar e-mail
+        </Button>
+      }
+      titulo="Trocar e-mail"
+      descricao={
+        temSenha
+          ? "Confirme sua senha pra trocar na hora. O próximo acesso já é pelo endereço novo."
+          : "Sua sessão ativa confirma a posse. A troca aplica na hora e o próximo acesso já é pelo endereço novo."
+      }
+      size="lg"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => aoAbrir(false)}
+          >
+            Cancelar
           </Button>
-        }
-      />
-      <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle>Trocar e-mail</DialogTitle>
-          <DialogDescription>
-            {temSenha
-              ? "Confirme sua senha pra trocar na hora. O próximo acesso já é pelo endereço novo."
-              : "Sua sessão ativa confirma a posse. A troca aplica na hora e o próximo acesso já é pelo endereço novo."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={enviar} className="space-y-4">
+          <Button type="submit" form="form-trocar-email" disabled={enviando}>
+            {enviando ? "Trocando…" : "Trocar e-mail"}
+          </Button>
+        </>
+      }
+    >
+      <form id="form-trocar-email" onSubmit={enviar} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="email-atual">E-mail atual</Label>
+          <Input id="email-atual" value={email} disabled />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="email-novo">Novo e-mail</Label>
+          <Input
+            id="email-novo"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            required
+            value={novo}
+            onChange={(e) => setNovo(e.target.value)}
+            placeholder="novo@exemplo.com"
+          />
+        </div>
+        {temSenha && (
           <div className="space-y-2">
-            <Label htmlFor="email-atual">E-mail atual</Label>
-            <Input id="email-atual" value={email} disabled />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="email-novo">Novo e-mail</Label>
-            <Input
-              id="email-novo"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
+            <Label htmlFor="senha-email">Senha atual</Label>
+            <PasswordInput
+              id="senha-email"
               required
-              value={novo}
-              onChange={(e) => setNovo(e.target.value)}
-              placeholder="novo@exemplo.com"
+              autoComplete="current-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
             />
           </div>
-          {temSenha && (
-            <div className="space-y-2">
-              <Label htmlFor="senha-email">Senha atual</Label>
-              <PasswordInput
-                id="senha-email"
-                required
-                autoComplete="current-password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-              />
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => aoAbrir(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={enviando}>
-              {enviando ? "Trocando…" : "Trocar e-mail"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        )}
+      </form>
+    </FormSurface>
   );
 }
 
@@ -1354,8 +1423,8 @@ export function PerfilForm({
           {/* perfil público — os campos que a ficha em /pessoas/[id] mostra
               a quem alcança a página (pra profile: coordenação e
               supervisão). Preview é sempre a <dl>; a edição acontece no
-              Dialog do lápis, nunca inline */}
-          <section className="rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+              FormSurface do lápis, nunca inline */}
+          <section className="sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-semibold">
@@ -1405,12 +1474,12 @@ export function PerfilForm({
               cruza; a edição é o Dialog do lápis no summary */}
           {mentorProfile && (
             <details
-              className="group/mentoria rounded-xl bg-card shadow-[var(--shadow-border)]"
+              className="group/mentoria max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
               open={mentPendentes > 0}
             >
               <summary
                 onClick={cliqueSoDoDialog}
-                className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-6 py-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/mentoria:rounded-b-none [&::-webkit-details-marker]:hidden"
+                className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-0 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/mentoria:rounded-b-none sm:px-6 sm:py-4 [&::-webkit-details-marker]:hidden"
               >
                 <span className="text-sm font-semibold">Mentoria</span>
                 {mentPendentes > 0 ? (
@@ -1430,7 +1499,7 @@ export function PerfilForm({
                   className="shrink-0 text-muted-foreground transition-transform group-open/mentoria:rotate-180"
                 />
               </summary>
-              <div className="border-t border-border px-6 pb-6 pt-5">
+              <div className="border-t border-border px-0 pb-2 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
                 <dl className="space-y-4">
                   <Linha
                     rotulo="Disponível"
@@ -1470,12 +1539,12 @@ export function PerfilForm({
               da capa ancora aqui (scroll-mt respeita o header) */}
           <details
             id="cadastro"
-            className="group/cadastro scroll-mt-20 rounded-xl bg-card shadow-[var(--shadow-border)]"
+            className="group/cadastro scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
             open={pendentesTotal > 0}
           >
             <summary
               onClick={cliqueSoDoDialog}
-              className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-6 py-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/cadastro:rounded-b-none [&::-webkit-details-marker]:hidden"
+              className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-0 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/cadastro:rounded-b-none sm:px-6 sm:py-4 [&::-webkit-details-marker]:hidden"
             >
               <span className="text-sm font-semibold">Dados de cadastro</span>
               {pendentesTotal > 0 ? (
@@ -1495,7 +1564,7 @@ export function PerfilForm({
                 className="shrink-0 text-muted-foreground transition-transform group-open/cadastro:rotate-180"
               />
             </summary>
-            <div className="border-t border-border px-6 pb-6 pt-5">
+            <div className="border-t border-border px-0 pb-2 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
               {/* ordem fixa no preview: o que falta ganha badge "pendente"
                   inline em vez de mudar de lugar (o split "pendentes × já
                   cadastrados" fazia o campo sumir depois do save) */}
@@ -1567,9 +1636,9 @@ export function PerfilForm({
           </details>
 
           {/* conta — credenciais no mesmo card: e-mail, senha e saída são
-              o mesmo assunto. Cada linha abre um Dialog com o form real */}
-          <section className="rounded-xl bg-card shadow-[var(--shadow-border)]">
-            <h2 className="px-6 pt-5 text-base font-semibold">
+              o mesmo assunto. Cada linha abre um FormSurface com o form real */}
+          <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
+            <h2 className="px-0 text-base font-semibold sm:px-6 sm:pt-5">
               Conta
             </h2>
             <ContaLinha
@@ -1585,12 +1654,14 @@ export function PerfilForm({
                 )
               }
               acao={<DialogoEmail email={me.email} />}
+              className="max-sm:px-0"
             />
             <ContaLinha
               titulo="Senha"
               descricao="O link de e-mail continua valendo mesmo com senha definida."
               acao={<DialogoSenha email={me.email} />}
               borda
+              className="max-sm:px-0"
             />
             {/* aparência é preferência do dispositivo — vive junto das
                 credenciais (Conta), não dos dados do programa */}
@@ -1599,6 +1670,7 @@ export function PerfilForm({
               descricao="Tema da interface neste dispositivo."
               acao={<TemaToggle tema={tema} />}
               borda
+              className="max-sm:px-0"
             />
             {/* saída — junto das outras credenciais */}
             <ContaLinha
@@ -1613,6 +1685,7 @@ export function PerfilForm({
                 />
               }
               borda
+              className="max-sm:px-0"
             />
           </section>
 
@@ -1620,7 +1693,7 @@ export function PerfilForm({
               assunto: acesso). Demo não monta: sem sessão real o insert
               morreria na RLS owner-only */}
           {!demo && papelMcp && (
-            <section className="rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+            <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
               <h2 className="text-base font-semibold">Conectar IA externa</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Um token pessoal conecta um cliente de IA (Claude, Cursor,

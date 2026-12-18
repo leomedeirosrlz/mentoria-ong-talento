@@ -232,10 +232,11 @@ export function JovemTrilhaCard({
 
   return (
     <Card
+      mobileFlat="section"
       className="animate-enter"
       style={{ "--i": indice } as CSSProperties}
     >
-      <CardContent className="space-y-3 py-5">
+      <CardContent className="space-y-3 sm:py-5">
         <div className="flex items-start gap-3">
           <Avatar
             nome={nome}

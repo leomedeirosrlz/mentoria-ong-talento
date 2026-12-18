@@ -786,7 +786,7 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
 
     expect(m.alvo.textContent).toContain("Banner da campanha");
     expect(
-      m.alvo.querySelector('button[aria-label*="Informe seus horários"]')
+      m.alvo.querySelector('button[aria-label*="Marque seus horários livres"]')
     ).toBeNull();
     expect(document.body.querySelector(MODAL_ROOT_SEL)).toBeNull();
     expect(document.body.querySelector(MODAL_SEL)).toBeNull();
@@ -881,7 +881,9 @@ describe("HomeDestaquesCadastro — abertura pelo card e não-montagem quando co
     desmontarAtual = mMob.desmontar;
     const sheet = document.body.querySelector('[data-slot="sheet-content"]') as HTMLElement;
     expect(sheet).not.toBeNull();
-    expect(sheet.querySelector(".w-9.rounded-full.bg-border")).not.toBeNull();
+    // a alça agora é do próprio sheet (fatia C — arrastável, com data-slot
+    // canônico); antes era um div solto da FormSurface com bg-border
+    expect(sheet.querySelector('[data-slot="sheet-handle"]')).not.toBeNull();
     const btnFecharMob = [...sheet.querySelectorAll("button")].find(
       (b) => b.textContent?.trim() === "Fechar"
     );

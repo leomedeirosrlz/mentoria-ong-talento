@@ -49,13 +49,7 @@ import { fade, T } from "@/components/motion";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { filterChipCls } from "@/components/ui/filter-chip";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -2514,7 +2508,7 @@ export function AgendaCalendario({
                   const rotulo = ehMentorUi ? "Como conduzir" : "O que cobre";
                   return (
                     <details className="group rounded-lg transition-colors hover:bg-muted/40">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1 text-sm font-medium text-muted-foreground select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 [&::-webkit-details-marker]:hidden">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1 text-sm font-medium text-muted-foreground select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
                         <CaretDown
                           aria-hidden
                           size={14}
@@ -2616,7 +2610,7 @@ export function AgendaCalendario({
             data (ONG parceira) só existem aqui — fora da grade e da semana */}
         {etapasPreparacao.length > 0 && (
           <details className="group border-b">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-8 sm:px-5 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:pointer-fine:min-h-8 sm:px-5 [&::-webkit-details-marker]:hidden">
               <CaretDown
                 aria-hidden
                 size={14}
@@ -3720,7 +3714,7 @@ export function AgendaCalendario({
             {/* a linha-a-linha completa fica atrás de <details> — a
                 timeline responde "e o ciclo?", a lista prova cada número */}
             <details className="group mt-2" open>
-              <summary className="mx-4 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md py-2 text-xs font-medium text-muted-foreground select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mx-5 sm:min-h-8 [&::-webkit-details-marker]:hidden">
+              <summary className="mx-4 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md py-2 text-xs font-medium text-muted-foreground select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mx-5 md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
                 <CaretDown
                   aria-hidden
                   size={13}
@@ -3876,7 +3870,7 @@ export function AgendaCalendario({
            grid-area, então o painel "mergulhava" sob o card de eventos e
            ainda cortava com scroll próprio (REALIZA-336). Sem travas, a
            coluna cresce junto com o conteúdo */
-        className="scroll-mt-20 rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5 lg:col-start-2 lg:row-start-1"
+        className="scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:px-5 sm:py-4 sm:shadow-[var(--shadow-border)] lg:col-start-2 lg:row-start-1"
       >
         {/* live region enxuta (PV-4): anuncia só data + relativo — a seção
             remonta a cada dia e aria-live nela despejava o painel inteiro */}
@@ -3928,16 +3922,16 @@ export function AgendaCalendario({
         aria-label={`Eventos de ${rotuloMes}`}
         className="lg:col-span-2"
       >
-        <h2 className="mb-3 px-1 text-base font-semibold">
+        <h2 className="mb-3 text-base font-semibold sm:px-1">
           Eventos de {rotuloMes}
         </h2>
         <div
           key={mes}
-          className="animate-enter-x overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]"
+          className="animate-enter-x max-sm:border-t max-sm:border-border max-sm:pt-2 sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
           style={{ "--dir": `${direcao * 8}px` } as CSSProperties}
         >
           {semanasDaLista.length === 0 && (
-            <p className="px-4 py-6 text-sm text-muted-foreground sm:px-5">
+            <p className="py-6 text-sm text-muted-foreground sm:px-5">
               Nenhum evento neste mês.
             </p>
           )}
@@ -3954,7 +3948,7 @@ export function AgendaCalendario({
               {/* um hairline por grupo, no cabeçalho — não por linha */}
               <p
                 className={cn(
-                  "border-t px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground sm:px-5",
+                  "border-t pb-1 pt-3 text-xs font-medium text-muted-foreground sm:px-5",
                   gi === 0 && "border-t-0 pt-2"
                 )}
               >
@@ -4010,7 +4004,7 @@ export function AgendaCalendario({
                       setSelecionado(alvo);
                     }}
                     className={cn(
-                      "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:px-5",
+                      "flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:px-5",
                       passou && "text-muted-foreground"
                     )}
                   >
@@ -4062,7 +4056,7 @@ export function AgendaCalendario({
                       setRegistroAberto(null);
                       setSelecionado(iso);
                     }}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:px-5"
+                    className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-4 sm:px-5"
                   >
                     <span className="w-20 shrink-0 whitespace-nowrap text-sm tabular-nums text-muted-foreground">
                       {diaCompacto(iso)}
@@ -4460,37 +4454,32 @@ function EncontroDuplaRow({
           RevelarApos cobre a aba deixada aberta atravessando o encontro, sem
           depender de re-render (mesmo padrão da ficha). O gate por
           podeTerRegistro evita montar o timer em linhas sem follow-up.
-          O wizard abre em Dialog: o painel lateral é estreito demais pra ele e
-          o modal já é responsivo por si (mobile ocupa a tela útil inteira) */}
+          Superfície única por viewport (spec 022): Dialog 2xl no desktop,
+          Sheet de rodapé no celular (RegistroForm traz o DialogFooter sticky) */}
       {podeTerRegistro && (
-        <Dialog open={aberto} onOpenChange={onAlternarRegistro}>
-          <DialogContent size="2xl">
-            <DialogHeader>
-              <DialogTitle>
-                Como foi o {encontro.numero}º encontro
-              </DialogTitle>
-              <DialogDescription>
-                O follow-up do encontro: atividades, avaliação, dificuldades
-                e próximo passo.
-              </DialogDescription>
-            </DialogHeader>
-            <RegistroFormLazy
-              embutido
-              encontroId={encontro.id}
-              duplaId={dupla.id}
-              evento={evento}
-              trilha={dupla.trilha}
-              combinadosPendentes={combinadosPendentes}
-              // sessão planejada (018): o grupo sessao_id entra travado na
-              // cobertura — o registro é da sessão, não só desta row
-              sessaoGrupo={sessaoGrupo}
-              onSaved={onRegistroSalvo}
-              // telemetria (REALIZA-217): encontro "externo" é o catch-up
-              // retroativo (criado já realizado), não um follow-up novo
-              origem={encontro.origem === "externo" ? "retroativo" : "novo"}
-            />
-          </DialogContent>
-        </Dialog>
+        <FormSurface
+          open={aberto}
+          onOpenChange={onAlternarRegistro}
+          size="2xl"
+          titulo={`Como foi o ${encontro.numero}º encontro`}
+          descricao="O follow-up do encontro: atividades, avaliação, dificuldades e próximo passo."
+        >
+          <RegistroFormLazy
+            embutido
+            encontroId={encontro.id}
+            duplaId={dupla.id}
+            evento={evento}
+            trilha={dupla.trilha}
+            combinadosPendentes={combinadosPendentes}
+            // sessão planejada (018): o grupo sessao_id entra travado na
+            // cobertura — o registro é da sessão, não só desta row
+            sessaoGrupo={sessaoGrupo}
+            onSaved={onRegistroSalvo}
+            // telemetria (REALIZA-217): encontro "externo" é o catch-up
+            // retroativo (criado já realizado), não um follow-up novo
+            origem={encontro.origem === "externo" ? "retroativo" : "novo"}
+          />
+        </FormSurface>
       )}
       {(ctaRegistro || chamada || editarLink || acoesLimbo) && (
         <div className="flex flex-wrap items-center gap-2 px-2 pb-1.5">
@@ -4672,7 +4661,7 @@ function BucketEncontros({
       open={abertoInicial}
       className="group rounded-lg transition-colors hover:bg-muted/50"
     >
-      <summary className="mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1 py-2 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 [&::-webkit-details-marker]:hidden">
+      <summary className="mx-2 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-1 py-2 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-9 [&::-webkit-details-marker]:hidden">
         <CaretDown
           aria-hidden
           size={14}

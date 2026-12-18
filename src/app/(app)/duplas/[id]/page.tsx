@@ -743,10 +743,11 @@ export default async function DuplaPage({
     encerramentoDecidido(encerramento) ||
     !!dupla.encerrada_em;
 
-  // REALIZA-359 — a retrospectiva derivada: destrava no 16º encontro
-  // realizado ou no fechamento da dupla. A ficha é superfície
-  // mentor/staff, então o recorte carrega as notas internas do registro
-  // e o checklist do mentor (a jovem recebe outro payload, pela RPC).
+  // REALIZA-359 — a retrospectiva derivada fica disponível com qualquer
+  // encontro realizado (sem exigir 16º/fechamento); a fase "completa" é
+  // rótulo separado. A ficha é superfície mentor/staff, então o recorte
+  // carrega as notas internas do registro e o checklist do mentor (a jovem
+  // recebe outro payload, pela RPC).
   // A série de estrelas (378): staff/jovem vêem os pontos do embed do RLS
   // na sparkline; pro mentor DPP o recorte segue sendo só a média
   // quantizada — por isso a série nem chega a ser montada pra ele.
@@ -992,7 +993,7 @@ export default async function DuplaPage({
     pedidos.push(
       // o pedido em andamento é assunto da ficha: quem abriu (ou a coord)
       // responde a proposta daqui; a thread mostra a mesa
-      <div key="negociacao" className="rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-border)]">
+      <div key="negociacao" className="text-sm max-sm:border-t max-sm:border-border max-sm:pt-4 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
         <p className="mb-2 text-xs font-semibold text-foreground">Mentor especialista</p>
         {/* papel-no-contexto (WP6b): o componente só habilita o lado
             especialista quando o visitante é o alvo/desejado ou o
@@ -1020,7 +1021,7 @@ export default async function DuplaPage({
   if (!ehEsp && sugestaoPendente) {
     pedidos.push(
       <p key="sugestao" className="rounded-lg bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">
-        Sugestão de especialista enviada ao jovem. Aguardando a resposta dele.
+        Sugestão de especialista enviada. Aguardando resposta.
       </p>
     );
   }
@@ -1273,7 +1274,7 @@ export default async function DuplaPage({
     (ehEsp ? souMentor : true);
   const painelAgora = (
     <>
-      <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
+      <section className="sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
         <TrilhaJornada
           jornada={jornada}
           statusDupla={dupla.status}
@@ -1290,7 +1291,7 @@ export default async function DuplaPage({
               regularizado por resumo ({regularizadosTrilha})
             </span>
             <span>
-              Passos regularizados por resumo não contam como encontros realizados.
+              Encontros fechados por resumo não entram na contagem de realizados.
             </span>
           </div>
         )}
@@ -1298,7 +1299,7 @@ export default async function DuplaPage({
       {souMentor && <MarcoNotifier duplaId={dupla.id} feitos={jornada.feitos} total={jornada.total} />}
 
       {ehEsp && dupla.demanda && (
-        <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
+        <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
           <h2 className="text-base font-semibold">Contexto</h2>
           <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">
             {dupla.demanda}
@@ -1306,7 +1307,7 @@ export default async function DuplaPage({
         </section>
       )}
       {ehEsp && !dupla.demanda && (
-        <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
+        <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
           <h2 className="text-base font-semibold">Contexto</h2>
           <p className="mt-2 text-sm italic text-muted-foreground">
             {souCoord
@@ -1318,7 +1319,7 @@ export default async function DuplaPage({
 
       <section
         aria-labelledby="proximo-encontro"
-        className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]"
+        className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]"
       >
         <h2 id="proximo-encontro" className="text-base font-semibold">
           {ehEsp ? "Próxima sessão" : "Próximo encontro"}
@@ -1402,7 +1403,7 @@ export default async function DuplaPage({
           <p className="mt-2 text-sm text-muted-foreground">
             {dupla.status === "ativa"
               ? operacaoRegularizadaSemCta
-                ? "Sem encontros pendentes de agendamento. Os passos restantes foram regularizados por resumo e não contam como encontros realizados."
+                ? "Nenhum encontro pra agendar. O restante já foi fechado por resumo (sem contar como realizado)."
                 : ehEsp
                   ? "Todas as sessões desta jornada já foram realizadas."
                   : "Todos os encontros desta jornada já foram realizados."
@@ -1482,7 +1483,7 @@ export default async function DuplaPage({
         // próximo encontro. O link "ver todos" da home aponta pra cá
         <section
           id="combinados"
-          className="scroll-mt-20 rounded-xl bg-card p-4 shadow-[var(--shadow-border)]"
+          className="scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]"
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold">Combinados</h2>
@@ -1601,7 +1602,7 @@ export default async function DuplaPage({
             a nota explica o caminho em vez de deixar a trilha sumir */}
         {!ehEsp && !dupla.cronograma_id && souCoord && (
           <p className="text-xs italic text-muted-foreground">
-            Dupla sem cronograma vinculado: escolha um na edição da dupla.
+            Essa dupla ainda não tem calendário definido. Escolha um em Editar dupla.
           </p>
         )}
         {encontrosVisiveis.concat(futurosComPendencia).map(renderEncontro)}
@@ -1623,7 +1624,7 @@ export default async function DuplaPage({
       <ArquivosDupla arquivos={arquivosDaDupla} pdm={ehEsp ? null : pdm} />
 
       {ehEsp && (devolutivasFeed.length > 0 || souMentor) && (
-        <section aria-labelledby="devolutivas-trilha" className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] space-y-3">
+        <section aria-labelledby="devolutivas-trilha" className="space-y-3 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
           <h2 id="devolutivas-trilha" className="text-base font-semibold">
             Devolutivas da trilha
           </h2>
@@ -1791,8 +1792,8 @@ export default async function DuplaPage({
         />
       )}
       {!temInstrumentosDPP && !vozVisivel && (
-        <p className="rounded-xl bg-card p-4 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Esta trilha não tem instrumentos da jornada DPP.
+        <p className="text-sm text-muted-foreground sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
+          A mentoria especializada não usa os instrumentos da jornada principal.
         </p>
       )}
     </>
@@ -1801,7 +1802,7 @@ export default async function DuplaPage({
   // ---------- aba Pessoas ----------
   const painelPessoas = (
     <>
-      <section aria-labelledby="pessoa-mentor" className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
+      <section aria-labelledby="pessoa-mentor" className="sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
         <h2 id="pessoa-mentor" className="text-base font-semibold">
           {ehEsp ? "Mentor especialista" : "Mentor"}
         </h2>
@@ -1838,7 +1839,7 @@ export default async function DuplaPage({
         </div>
       </section>
 
-      <section aria-labelledby="pessoa-mentorado" className="space-y-2 rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-border)]">
+      <section aria-labelledby="pessoa-mentorado" className="space-y-2 text-sm max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
         <h2 id="pessoa-mentorado" className="text-base font-semibold">
           Mentorado
         </h2>
@@ -1915,7 +1916,7 @@ export default async function DuplaPage({
       </section>
 
       {dupla.supervisor && (
-        <section aria-labelledby="pessoa-supervisor" className="rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-border)]">
+        <section aria-labelledby="pessoa-supervisor" className="text-sm max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
           <h2 id="pessoa-supervisor" className="text-base font-semibold">
             Auxiliar executivo
           </h2>
@@ -2052,7 +2053,7 @@ export default async function DuplaPage({
             ) && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warn-border)] bg-[var(--warn-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--warn-text)] sm:text-[11px]">
                 <Warning size={12} aria-hidden />
-                Mentor sem papel de mentor
+                Perfil sem permissão de mentor
                 <span className="font-normal">
                   ·{" "}
                   {temPapel(me, "coordenacao")

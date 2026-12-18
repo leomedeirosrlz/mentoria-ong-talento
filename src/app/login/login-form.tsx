@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type Session } from "@supabase/supabase-js";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
@@ -26,8 +27,10 @@ import {
 } from "@/lib/login-pedido";
 import {
   ehErroInfraSignup,
+  GOOGLE_NAO_LIBERADO,
   INSTAVEL,
   mensagemErro,
+  mensagemErroOauthParam,
   NAO_CADASTRADO,
   pedirAcessoHref,
 } from "@/lib/login-erros";
@@ -47,7 +50,9 @@ export function LoginForm() {
   const [resetEnviando, setResetEnviando] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
+  const [erroOauthDispensado, setErroOauthDispensado] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const alertaErroRef = useRef<HTMLParagraphElement | null>(null);
   const router = useRouter();
   const supabase = useMemo(() => createAuthClient(), []);
@@ -447,17 +452,53 @@ export function LoginForm() {
     }
   }
 
+  const erroParam = params.get("erro");
+  const erroOauthUrl = mensagemErroOauthParam(erroParam);
+  const erroVisivel = erro ?? (erroOauthDispensado === erroParam ? null : erroOauthUrl);
+
+  async function entrarComGoogle() {
+    setGoogleLoading(true);
+    setErro(null);
+    setErroOauthDispensado(erroParam);
+    try {
+      const destino = destinoFinal();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${location.origin}/auth/confirm?next=${encodeURIComponent(destino)}&origem=oauth`,
+        },
+      });
+      if (error) {
+        setErro("Não foi possível iniciar o acesso com o Google. Tente de novo.");
+        setGoogleLoading(false);
+      }
+    } catch {
+      setErro("Sem conexão. Tente de novo.");
+      setGoogleLoading(false);
+    }
+  }
+
+  // se a pessoa voltar pelo histórico (bfcache) após abrir o OAuth, destrava o botão
+  useEffect(() => {
+    const aoMostrar = (e: PageTransitionEvent) => {
+      if (e.persisted) setGoogleLoading(false);
+    };
+    window.addEventListener("pageshow", aoMostrar);
+    return () => window.removeEventListener("pageshow", aoMostrar);
+  }, []);
+
   const mmss = `${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, "0")}`;
   // link expirado/usado chega como ?erro=link-invalido (de /auth/confirm ou
-  // do normalizador de #error=) — merece tela própria, não o form com um aviso
-  const erroLink = params.get("erro") != null;
+  // do normalizador de #error=) — merece tela própria, não o form com um aviso.
+  // Erros ?erro=google* permanecem no formulário para permitir nova tentativa.
+  const erroLink = erroParam != null && !erroParam.startsWith("google");
   const painel = erroLink ? "erro-link" : enviado ? "enviado" : "form";
 
   // erro de autenticação é a saída do submit: sem foco explícito o botão
   // desabilitado devolve document.activeElement pro body e a pessoa perde o fio
   useEffect(() => {
-    if (erro) alertaErroRef.current?.focus();
-  }, [erro, painel]);
+    if (erroVisivel) alertaErroRef.current?.focus();
+  }, [erroVisivel, painel]);
 
   return (
     // flex + m-auto (não place-items-center): com o teclado virtual
@@ -473,22 +514,22 @@ export function LoginForm() {
           gradiente ink→verde, glow lime que respira, wordmark centralizado e
           a colagem de fotos da turma; no lg+ o LoginHero assume esse papel e
           o form traz a própria marca */}
-      <div className="relative overflow-hidden bg-[linear-gradient(165deg,var(--brand-ink),color-mix(in_srgb,var(--brand-ink)_80%,var(--brand-lime)))] px-6 pb-10 pt-[calc(2.5rem+env(safe-area-inset-top))] text-center lg:hidden">
+      <div className="relative overflow-hidden bg-[linear-gradient(165deg,var(--brand-ink),color-mix(in_srgb,var(--brand-ink)_80%,var(--brand-lime)))] px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] text-center sm:px-6 sm:pb-5 sm:pt-[calc(1.25rem+env(safe-area-inset-top))] lg:hidden">
         <motion.div
           aria-hidden
           className="pointer-events-none absolute -top-12 left-1/2 size-72 -translate-x-1/2 rounded-full bg-[var(--brand-lime)]/25 blur-3xl"
           animate={{ scale: [1, 1.15, 1], opacity: [0.55, 0.85, 0.55] }}
           transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
         />
-        <p className="relative text-3xl font-black italic tracking-tight">
+        <p className="relative text-2xl font-black italic tracking-tight sm:text-3xl">
           <span className="text-white">REALIZA</span>
           <span className="text-[var(--role-mentorado)]">.</span>
           <span className="text-[var(--brand-lime)]">VC</span>
         </p>
-        <p className="relative mt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+        <p className="relative mt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60 sm:mt-1.5">
           Programa de Mentoria Social
         </p>
-        <div className="relative mt-6 flex items-end justify-center gap-3">
+        <div className="relative mx-auto mt-2.5 flex max-w-md items-end justify-center gap-2.5 sm:mt-4 sm:gap-3">
           {FOTOS_MOBILE.map((f) => (
             <motion.div
               key={f.fotos[0].src}
@@ -497,13 +538,17 @@ export function LoginForm() {
               transition={{ duration: 0.5, ease: EASE, delay: f.entradaDelay }}
               className={f.cls}
             >
-              <FotoCarrossel fotos={f.fotos} intervalo={f.intervalo} />
+              <FotoCarrossel
+                fotos={f.fotos}
+                intervalo={f.intervalo}
+                imgClassName="rounded-xl object-[50%_22%] sm:rounded-2xl sm:object-center"
+              />
             </motion.div>
           ))}
         </div>
       </div>
 
-      <div className="m-auto w-full max-w-sm pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-6 lg:max-w-md lg:pt-0">
+      <div className="m-auto w-full max-w-sm pb-[calc(0.75rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-3 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pt-5 lg:max-w-md lg:pt-0">
         {/* marca já veio no painel/banda — aqui vai o título da ação */}
         <div className="lg:mb-8">
           <h1 className="text-xl font-semibold tracking-tight max-lg:sr-only">Entrar</h1>
@@ -619,7 +664,7 @@ export function LoginForm() {
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-card shadow-[var(--shadow-border)] p-6">
+            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-6">
               {/* segmento concêntrico: raio externo = interno + padding (8+4=12).
                   escolha excludente → radio com legend (não tablist): setas e
                   estado "selecionado" vêm de graça, sem tabpanel nem roving tabindex */}
@@ -649,6 +694,7 @@ export function LoginForm() {
                         onChange={() => {
                           setModo(id);
                           setErro(null);
+                          setErroOauthDispensado(erroParam);
                         }}
                         className="sr-only"
                       />
@@ -662,7 +708,7 @@ export function LoginForm() {
                           className="absolute inset-0 rounded-lg bg-card shadow-[var(--shadow-border)]"
                         />
                       )}
-                      <span className="relative z-10 flex items-center gap-1.5">
+                      <span className="relative z-10 flex items-center gap-1.5 whitespace-nowrap text-[13px] sm:text-sm">
                         <Icon size={16} aria-hidden="true" />
                         {label}
                       </span>
@@ -673,9 +719,9 @@ export function LoginForm() {
 
               <form
                 onSubmit={modo === "link" ? (e) => { e.preventDefault(); void pedirLink(); } : entrarComSenha}
-                className="mt-5 space-y-4"
+                className="mt-3 space-y-2.5 sm:mt-5 sm:space-y-4"
               >
-                <div className="space-y-2">
+                <div className="space-y-1 sm:space-y-2">
                   <Label htmlFor="email">E-mail</Label>
                   <Input
                     id="email"
@@ -702,7 +748,7 @@ export function LoginForm() {
                       transition={T.panel}
                       className="overflow-hidden"
                     >
-                      <div className="space-y-2">
+                      <div className="space-y-1 sm:space-y-2">
                         <Label htmlFor="senha">Senha</Label>
                         <PasswordInput
                           id="senha"
@@ -716,17 +762,17 @@ export function LoginForm() {
                   )}
                 </AnimatePresence>
 
-                {erro && (
+                {erroVisivel && (
                   <p
                     ref={alertaErroRef}
                     role="alert"
                     tabIndex={-1}
                     className="text-sm text-destructive outline-none"
                   >
-                    {erro}{" "}
+                    {erroVisivel}{" "}
                     {/* allowlist miss gets a real way out: the mailto carries
                         the typed email in the body so it is not retyped (REALIZA-35) */}
-                    {erro === NAO_CADASTRADO && (
+                    {(erroVisivel === NAO_CADASTRADO || erroVisivel === GOOGLE_NAO_LIBERADO) && (
                       <a
                         href={pedirAcessoHref(email)}
                         className="inline-flex min-h-8 items-center font-medium text-foreground underline underline-offset-2"
@@ -737,7 +783,7 @@ export function LoginForm() {
                   </p>
                 )}
 
-                <Button type="submit" className="w-full" disabled={loading}>
+                <Button type="submit" className="min-h-11 w-full" disabled={loading || googleLoading}>
                   {loading
                     ? modo === "link" ? "Enviando…" : "Entrando…"
                     : modo === "link" ? "Receber link de acesso" : "Entrar"}
@@ -755,12 +801,12 @@ export function LoginForm() {
                       que não precisa de senha.
                     </p>
                   ) : (
-                    <div className="space-y-1">
+                    <div className="space-y-0 sm:space-y-1">
                       <Button
                         type="button"
                         variant="link"
                         size="sm"
-                        className="w-full"
+                        className="h-auto min-h-11 w-full whitespace-normal px-1 py-1 text-balance leading-snug md:pointer-fine:min-h-7"
                         onClick={() => {
                           setModo("link");
                           setErro(null);
@@ -772,7 +818,7 @@ export function LoginForm() {
                         type="button"
                         variant="link"
                         size="sm"
-                        className="w-full text-muted-foreground"
+                        className="h-auto min-h-11 w-full whitespace-normal px-1 py-1 text-balance leading-snug text-muted-foreground md:pointer-fine:min-h-7"
                         onClick={() => void esqueciSenha()}
                         disabled={resetEnviando}
                       >
@@ -783,12 +829,82 @@ export function LoginForm() {
                     </div>
                   ))}
               </form>
+
+              <div className="relative my-2.5 flex items-center sm:my-5" aria-hidden="true">
+                <span className="w-full border-t border-border" />
+                <span className="bg-card px-3 text-xs text-muted-foreground">ou</span>
+                <span className="w-full border-t border-border" />
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11 w-full gap-2.5"
+                disabled={loading || googleLoading}
+                onClick={() => void entrarComGoogle()}
+              >
+                {googleLoading ? (
+                  <CircleNotch size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <GoogleIcon />
+                )}
+                {googleLoading ? "Conectando com o Google…" : "Entrar com Google"}
+              </Button>
             </div>
           )}
         </FadeTroca>
-        <SiteFooter className="mt-10" />
+        <p className="mt-2.5 text-center text-xs text-muted-foreground sm:mt-4">
+          <span className="pointer-events-none block -mb-2.5 leading-5 md:pointer-fine:mb-0">
+            Ao continuar, você concorda com os
+          </span>{" "}
+          <span className="inline-flex flex-wrap items-center justify-center gap-x-1">
+            <Link
+              href="/termos"
+              className="inline-flex min-h-11 items-center rounded-sm px-0.5 font-medium text-foreground underline decoration-foreground/60 underline-offset-4 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0 md:pointer-fine:px-0"
+            >
+              Termos de Uso
+            </Link>{" "}
+            <span>e a</span>{" "}
+            <span className="inline-flex items-center">
+              <Link
+                href="/privacidade"
+                className="inline-flex min-h-11 items-center rounded-sm pl-0.5 font-medium text-foreground underline decoration-foreground/60 underline-offset-4 outline-none transition-colors hover:text-foreground/80 focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0 md:pointer-fine:pl-0"
+              >
+                Política de Privacidade
+              </Link>
+              .
+            </span>
+          </span>
+        </p>
+        <SiteFooter
+          linksLegais={false}
+          className="mt-1 border-t border-border/50 pt-2 sm:mt-2 sm:pt-3.5 md:pointer-fine:mt-5 md:pointer-fine:pt-4"
+        />
       </div>
     </div>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3.02c-1.08.72-2.46 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A12 12 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.26A7.2 7.2 0 0 1 4.9 12c0-.78.14-1.54.38-2.26V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.12Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.78c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78Z"
+      />
+    </svg>
   );
 }
 
@@ -872,9 +988,9 @@ const SLOTS: SlotHero[] = [
 
 /** mesmos pools do painel, reduzidos pra 3 slots no mobile */
 const FOTOS_MOBILE: { cls: string; entradaDelay: number; intervalo: number; fotos: Foto[] }[] = [
-  { cls: "aspect-[4/3] w-[46%] rotate-[-2deg]", entradaDelay: 0.05, intervalo: 6500, fotos: [DUPLA, AULA, GRUPO] },
-  { cls: "aspect-[3/4] w-[27%] rotate-[2.5deg]", entradaDelay: 0.18, intervalo: 8000, fotos: [ALUNA, EDUCADOR, RETRATO] },
-  { cls: "aspect-[3/4] w-[27%] rotate-[-3deg]", entradaDelay: 0.31, intervalo: 7300, fotos: [ATIVIDADE, SELFIE, FORMACAO] },
+  { cls: "relative h-[74px] w-[42%] rotate-[-2deg] sm:h-28 sm:w-[46%]", entradaDelay: 0.05, intervalo: 6500, fotos: [DUPLA, AULA, GRUPO] },
+  { cls: "relative h-[74px] w-[29%] rotate-[2.5deg] sm:h-28 sm:w-[27%]", entradaDelay: 0.18, intervalo: 8000, fotos: [ALUNA, EDUCADOR, RETRATO] },
+  { cls: "relative h-[74px] w-[29%] rotate-[-3deg] sm:h-28 sm:w-[27%]", entradaDelay: 0.31, intervalo: 7300, fotos: [ATIVIDADE, SELFIE, FORMACAO] },
 ];
 
 /** Carrossel de crossfade dentro de um slot da colagem: as fotos ficam
@@ -885,10 +1001,12 @@ function FotoCarrossel({
   fotos,
   intervalo,
   legenda,
+  imgClassName,
 }: {
   fotos: Foto[];
   intervalo: number;
   legenda?: boolean;
+  imgClassName?: string;
 }) {
   const [i, setI] = useState(0);
   const reduzir = useReducedMotion();
@@ -911,7 +1029,10 @@ function FotoCarrossel({
           animate={{ opacity: n === i ? 1 : 0 }}
           transition={{ duration: 0.9, ease: "easeInOut" }}
           style={{ zIndex: n === i ? 1 : 0 }}
-          className="absolute inset-0 h-full w-full rounded-2xl object-cover shadow-2xl ring-1 ring-white/15"
+          className={cn(
+            "absolute inset-0 h-full w-full rounded-2xl object-cover shadow-2xl ring-1 ring-white/15",
+            imgClassName
+          )}
         />
       ))}
       {legenda && atual.legenda && (

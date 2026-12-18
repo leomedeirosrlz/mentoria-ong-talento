@@ -185,6 +185,12 @@
   --chart-4: hsl(304 36% 35%);
   --chart-5: hsl(180 45% 34%);
   --radius: 0.75rem;
+  /* harmonia de raios dos banners da home e da trilha de marcos (BACKLOG dez/2026):
+     --radius-banner unifica CartaoDestaque, BannerRetrospectiva e CardCampanha*;
+     --marco-radius e --marco-pad alimentam o cálculo concêntrico dos thumbs */
+  --radius-banner: 1.25rem;
+  --marco-radius: var(--radius-banner);
+  --marco-pad: clamp(0.5rem, 2.5cqi, 0.75rem);
   --sidebar: hsl(75 8% 96.5%);
   --sidebar-foreground: hsl(0 0% 20%);
   --sidebar-primary: hsl(78 54% 52%);
@@ -353,6 +359,8 @@
 @theme {
   /* easing padrão das micro-interações — entrada rápida, sem overshoot */
   --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  /* easing G2-contínuo — desaceleração orgânica para conectores de progresso e entradas */
+  --ease-g2: cubic-bezier(0.22, 1, 0.36, 1);
   /* shimmer do Skeleton — loading é estado transitório: único loop infinito permitido */
   --animate-shimmer: shimmer 1.4s ease-in-out infinite;
   /* ping único de atenção do semáforo em risco — dispara uma vez no mount, nunca em loop */
@@ -501,7 +509,7 @@
   }
 }
 .animate-rise {
-  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise 0.5s var(--ease-g2) both;
 }
 
 /* hatch de "tempo bloqueado" (recesso) nas células da agenda — padrão semântico
@@ -785,9 +793,13 @@
        estoure é cortado na borda em vez de abrir scroll — `clip` não cria
        contexto de scroll, então position:sticky segue funcionando */
     overflow-x: clip;
+    /* substitui o pull-to-refresh nativo pelo rubber band elástico no topo
+       e no fundo (escolha aprovada na rodada 2) */
+    overscroll-behavior-y: contain;
   }
   html {
     @apply font-sans;
+    overscroll-behavior-y: contain;
   }
   /* seleção de texto em lime cheio — craft de marca barato; a tinta da marca
      mantém contraste AA (~6,4:1) sobre o lime */
@@ -834,6 +846,65 @@
     }
   }
 }
+@layer components {
+  /* Overlays Base UI (DropdownMenu, Select, Popover): transição CSS pura
+     orientada a estado (data-starting-style / data-ending-style), 100% GPU
+     (transform + opacity), origem no gatilho e saída ~22% mais curta que a
+     entrada. Funciona também com keepMounted sem travar em animation-name. */
+  .overlay-motion {
+    transform-origin: var(--transform-origin);
+    transition-property: transform, opacity;
+    transition-duration: var(--ov-dur-in, 180ms);
+    transition-timing-function: var(--ease-g2);
+  }
+  .overlay-motion[data-side="bottom"] {
+    --ov-x: 0px;
+    --ov-y: -6px;
+  }
+  .overlay-motion[data-side="top"] {
+    --ov-x: 0px;
+    --ov-y: 6px;
+  }
+  .overlay-motion[data-side="left"],
+  .overlay-motion[data-side="inline-start"] {
+    --ov-x: 6px;
+    --ov-y: 0px;
+  }
+  .overlay-motion[data-side="right"],
+  .overlay-motion[data-side="inline-end"] {
+    --ov-x: -6px;
+    --ov-y: 0px;
+  }
+  .overlay-motion[data-starting-style],
+  .overlay-motion[data-ending-style] {
+    opacity: 0;
+    transform: translate3d(var(--ov-x, 0px), var(--ov-y, -6px), 0)
+      scale(var(--ov-scale, 0.96));
+  }
+  .overlay-motion[data-ending-style] {
+    transition-duration: var(--ov-dur-out, 140ms);
+    pointer-events: none;
+  }
+
+  /* Collapsible.Panel (exceção documentada spec 028): anima altura via
+     --collapsible-panel-height + opacidade em --ease-g2. */
+  .collapsible-motion {
+    height: var(--collapsible-panel-height);
+    overflow: hidden;
+    transition-property: height, opacity;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-g2);
+  }
+  .collapsible-motion[data-starting-style],
+  .collapsible-motion[data-ending-style] {
+    height: 0;
+    opacity: 0;
+  }
+  .collapsible-motion[data-ending-style] {
+    transition-duration: 160ms;
+  }
+}
+
 /* cover panel of the native document (/materiais/documento and
    /jovem/materiais/documento) — ink with two diffuse lime discs in the top
    right corner (pure radial-gradient, no asset). Echo of the logo's dot:
@@ -959,7 +1030,7 @@
   @media (prefers-reduced-motion: no-preference) {
     @keyframes destaque-card-depth {
       0% {
-        opacity: 0.78;
+        opacity: 0.86;
         transform: scale(0.975);
       }
       18%,
@@ -968,7 +1039,7 @@
         transform: scale(1);
       }
       100% {
-        opacity: 0.78;
+        opacity: 0.86;
         transform: scale(0.975);
       }
     }
@@ -978,5 +1049,55 @@
       animation-timeline: view(inline);
       animation-range: cover 0% cover 100%;
     }
+  }
+}
+
+/* === Trilha de marcos e harmonia de raios (BACKLOG UI campanha dez/2026) ===
+   Container query em inline-size para padding e altura proporcionais ao thumb,
+   cálculo concêntrico (externo - padding), easing G2-contínuo no conector e
+   corner-shape: squircle progressivo onde suportado. */
+.trilha-marcos {
+  container-type: inline-size;
+  --marco-thumb-h: clamp(4.5rem, 20cqi, 5.5rem);
+  --marco-pad: clamp(0.5rem, 2.5cqi, 0.75rem);
+}
+
+.trilha-marcos-mini {
+  container-type: inline-size;
+  --marco-thumb-mini-h: clamp(3rem, 13cqi, 3.5rem);
+  --marco-pad: clamp(0.5rem, 2.5cqi, 0.75rem);
+}
+
+.trilha-marco-tile {
+  border-radius: var(--marco-radius);
+  padding: var(--marco-pad);
+}
+
+.trilha-marco-thumb {
+  height: var(--marco-thumb-h);
+  border-radius: calc(var(--marco-radius) - var(--marco-pad));
+}
+
+.trilha-marco-thumb-mini {
+  height: var(--marco-thumb-mini-h);
+  border-radius: calc(var(--marco-radius) - var(--marco-pad));
+}
+
+.trilha-conector-fill {
+  transition: transform 320ms var(--ease-g2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trilha-conector-fill {
+    transition: none;
+  }
+}
+
+@supports (corner-shape: squircle) {
+  .squircle,
+  .trilha-marco-tile,
+  .trilha-marco-thumb,
+  .trilha-marco-thumb-mini {
+    corner-shape: squircle;
   }
 }

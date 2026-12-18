@@ -110,6 +110,8 @@ export type FatosJovemCampanha = {
  *  união entre dupla original e sucessoras; o domínio deduplica e separa
  *  regularizados já realizados para evitar contagem dupla em rematch. */
 export type ProgressoEncontrosJovemCampanha = {
+  /** Encontros oficiais já vencidos na régua da pessoa, sem os descontos do semáforo. */
+  esperados: number;
   /** R: números com fato real (encontro realizado ou coberto por fusão realizada). */
   numerosRealizados: readonly number[];
   /** A: números com regularização viva, ainda sem subtrair os realizados. */

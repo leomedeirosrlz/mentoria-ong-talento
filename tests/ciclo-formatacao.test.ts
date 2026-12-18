@@ -23,9 +23,11 @@ import {
   formatMesAbrev,
   idade,
   linkSeguro,
+  nivelTemporalSessao,
   papelLabel,
   parseDisponibilidade,
   podeEntrarAgora,
+  sessaoNaJanelaOuEmBreve,
   podeSupervisionar,
   registroTardio,
   slotCompativel,
@@ -611,5 +613,50 @@ describe("podeEntrarAgora (QW5)", () => {
     expect(podeEntrarAgora(null)).toBe(false);
     expect(podeEntrarAgora(undefined)).toBe(false);
     expect(podeEntrarAgora("não é data")).toBe(false);
+  });
+});
+
+describe("sessaoNaJanelaOuEmBreve", () => {
+  const inicio = "2025-11-17T19:00:00-03:00";
+
+  it("cobre de 24h antes até +2h depois (America/Sao_Paulo)", () => {
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-16T19:00:00-03:00"))).toBe(true);
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-17T19:10:00-03:00"))).toBe(true);
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-17T21:00:00-03:00"))).toBe(true);
+
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-16T18:59:59-03:00"))).toBe(false);
+    expect(sessaoNaJanelaOuEmBreve(inicio, new Date("2025-11-17T21:00:01-03:00"))).toBe(false);
+    expect(sessaoNaJanelaOuEmBreve(null)).toBe(false);
+  });
+});
+
+describe("nivelTemporalSessao", () => {
+  const inicio = "2025-11-17T19:00:00-03:00";
+
+  it("classifica exatamente as fronteiras distante / em_breve / janela_aberta / passou", () => {
+    const inicioMs = new Date(inicio).getTime();
+    expect(nivelTemporalSessao(inicio, inicioMs - 24 * 3600 * 1000 - 1)).toBe("distante");
+    expect(nivelTemporalSessao(inicio, inicioMs - 24 * 3600 * 1000)).toBe("em_breve");
+    expect(nivelTemporalSessao(inicio, inicioMs - 30 * 60 * 1000 - 1)).toBe("em_breve");
+    expect(nivelTemporalSessao(inicio, inicioMs - 30 * 60 * 1000)).toBe("janela_aberta");
+    expect(nivelTemporalSessao(inicio, inicioMs)).toBe("janela_aberta");
+    expect(nivelTemporalSessao(inicio, inicioMs + 2 * 3600 * 1000)).toBe("janela_aberta");
+    expect(nivelTemporalSessao(inicio, inicioMs + 2 * 3600 * 1000 + 1)).toBe("passou");
+  });
+
+  it("mantém fronteira correta na virada de dia UTC vs America/Sao_Paulo", () => {
+    // 2025-11-18T00:15:00-03:00 == 2025-11-18T03:15:00Z
+    const madrugada = "2025-11-18T00:15:00-03:00";
+    expect(
+      nivelTemporalSessao(madrugada, new Date("2025-11-17T23:50:00-03:00"))
+    ).toBe("janela_aberta");
+    expect(
+      nivelTemporalSessao(madrugada, new Date("2025-11-17T23:00:00-03:00"))
+    ).toBe("em_breve");
+    expect(
+      nivelTemporalSessao(madrugada, new Date("2025-11-16T23:00:00-03:00"))
+    ).toBe("distante");
+    expect(nivelTemporalSessao(null)).toBeNull();
+    expect(nivelTemporalSessao("inválida")).toBeNull();
   });
 });

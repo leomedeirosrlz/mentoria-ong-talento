@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { trackCampanha } from "./telemetria";
 
 export type VitrineKit3DProps = {
+  demo?: "persona" | "previa";
   kit: "padrao" | "completo";
   titulo?: string;
   ocultarTitulo?: boolean;
@@ -103,6 +104,7 @@ function useHidratado(): boolean {
 }
 
 export function VitrineKit3D({
+  demo,
   kit,
   titulo,
   ocultarTitulo = false,
@@ -113,25 +115,14 @@ export function VitrineKit3D({
   const viewerRef = useRef<InstanciaKitViewer3D | null>(null);
   const hidratado = useHidratado();
 
-  const [foco, setFoco] = useState<FocoKit3DId>("conjunto");
+  const [foco, setFoco] = useState<FocoKit3DId | null>(null);
   const [overrideUsuario, setOverrideUsuario] =
-    useState<OverrideViewer3D>("auto");
+    useState<OverrideViewer3D>(demo ? "3d" : "auto");
   const [downgradeParaT1, setDowngradeParaT1] = useState(false);
   const [fallbackMensagem, setFallbackMensagem] = useState<string | null>(null);
   const [carregando3D, setCarregando3D] = useState(false);
   const [prontoPrimeiroQuadro, setProntoPrimeiroQuadro] = useState(false);
   const [anuncioVivo, setAnuncioVivo] = useState("");
-
-  const focoEfetivo = normalizarFocoParaKit(kit, foco);
-  const focos = useMemo(() => focosParaKit(kit), [kit]);
-  const presetAtual = useMemo(
-    () => presetDoFoco(kit, focoEfetivo),
-    [kit, focoEfetivo]
-  );
-  const posterAtual = useMemo(
-    () => imagemStaticaDoFoco(kit, focoEfetivo),
-    [kit, focoEfetivo]
-  );
 
   const webgl2Disponivel = useMemo(
     () => (hidratado ? detectarWebGL2() : false),
@@ -162,6 +153,12 @@ export function VitrineKit3D({
     if (downgradeParaT1 && decisao.nivel === "T2") return "T1" as const;
     return decisao.nivel;
   }, [fallbackMensagem, downgradeParaT1, decisao.nivel]);
+
+  // Em aparelhos leves o conjunto é só uma foto; a demo começa por um item 3D.
+  const focoEfetivo = normalizarFocoParaKit(kit, foco ?? (demo && nivelEfetivo === "T1" ? "caderneta" : "conjunto"));
+  const focos = useMemo(() => focosParaKit(kit), [kit]);
+  const presetAtual = presetDoFoco(kit, focoEfetivo);
+  const posterAtual = imagemStaticaDoFoco(kit, focoEfetivo);
 
   const alvo3D = useMemo(
     () => resolverAlvo3D(nivelEfetivo, kit, focoEfetivo),
@@ -233,6 +230,7 @@ export function VitrineKit3D({
       .then(({ mountKitViewer }) => {
         if (cancelado) return null;
         return mountKitViewer(canvas, {
+          previaPublica: demo === "previa",
           cena: cenaMount,
           kit,
           nivelInicial: nivelMontagem,
@@ -308,7 +306,7 @@ export function VitrineKit3D({
       setProntoPrimeiroQuadro(false);
       setCarregando3D(false);
     };
-  }, [hidratado, kit, cenaKey, cenaMount, nivelEfetivo]);
+  }, [demo, hidratado, kit, cenaKey, cenaMount, nivelEfetivo]);
 
   useEffect(() => {
     if (alvoModo === "conjunto" && prontoPrimeiroQuadro) {
@@ -372,6 +370,7 @@ export function VitrineKit3D({
   return (
     <figure
       data-vitrine-kit={kit}
+      data-nivel={nivelEfetivo}
       className={cn(
         "overflow-hidden rounded-2xl bg-card p-3 shadow-[var(--shadow-border)] sm:p-4",
         className

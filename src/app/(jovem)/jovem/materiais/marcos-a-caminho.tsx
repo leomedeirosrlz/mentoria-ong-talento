@@ -36,10 +36,10 @@ export function MarcosACaminho({
       className={
         embutido
           ? "border-t border-border/60 pt-3"
-          : "animate-enter rounded-xl bg-card p-5 shadow-[var(--shadow-border)] sm:p-6"
+          : "animate-enter max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]"
       }
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h2
           id="proximo-marco-titulo"
           className={cn(
@@ -51,7 +51,7 @@ export function MarcosACaminho({
         </h2>
         <Link
           href="/jovem/perfil#conquistas"
-          className="inline-flex items-center gap-1 rounded-md px-1 py-2 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
         >
           Ver conquistas
           <CaretRight size={14} aria-hidden />

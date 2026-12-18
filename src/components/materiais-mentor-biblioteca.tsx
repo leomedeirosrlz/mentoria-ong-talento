@@ -121,7 +121,7 @@ function LinhaMaterial({ m, lido = false }: { m: Material; lido?: boolean }) {
   );
   // padding uniforme em toda linha: px-4/py-3 (sm:px-5), alvo ≥44px no
   // toque via min-h-11
-  const cls = "flex min-h-11 items-center gap-x-3 px-4 py-3 sm:px-5";
+  const cls = "flex min-h-11 items-center gap-x-3 px-0 py-3 sm:px-5";
   if (!href) {
     return (
       <div className={cls}>
@@ -139,7 +139,7 @@ function LinhaMaterial({ m, lido = false }: { m: Material; lido?: boolean }) {
       externo={!ehDoc}
       className={cn(
         cls,
-        "transition-colors hover:bg-muted/50 active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        "transition-colors hover:bg-muted/50 active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:-mx-2 max-sm:rounded-lg max-sm:px-2"
       )}
     >
       {conteudo}
@@ -189,10 +189,10 @@ function CardSemana({
   return (
     <section
       aria-labelledby={id}
-      className="animate-enter overflow-hidden rounded-xl border border-border border-l-[3px] border-l-[var(--destaque)] bg-card text-foreground"
+      className="animate-enter text-foreground border-l-[3px] border-l-[var(--destaque)] max-sm:pl-3.5 sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:border-l-[3px] sm:border-l-[var(--destaque)] sm:bg-card"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
-      <div className="px-4 pb-3.5 pt-4 sm:px-5">
+      <div className="pb-3 pt-1 sm:px-5 sm:pb-3.5 sm:pt-4">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <p
             id={id}
@@ -236,7 +236,7 @@ function CardSemana({
             ))}
           </div>
         ) : (
-          <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
+          <p className="py-3 text-sm text-muted-foreground sm:px-5">
             Nada publicado pra esse encontro por enquanto.
           </p>
         )}

@@ -28,7 +28,7 @@ export function RoteiroDoc({
     <div className="mx-auto w-full max-w-3xl space-y-5 pb-10">
       <Link
         href={voltar.href}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
       >
         <ArrowLeft size={14} aria-hidden />
         {voltar.rotulo}

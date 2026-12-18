@@ -29,6 +29,7 @@ import {
   datasOficiaisDe,
   encCorrenteDe,
   estacoesJornada,
+  temStoriesDaJovem,
   momentoRefazerRoda,
   parRoda,
   resumoJornada,
@@ -61,6 +62,7 @@ import {
 } from "@/lib/queries-jovem";
 import { getPdmResumo } from "@/lib/queries-pdm";
 import { dadosRetrospectivaJovem } from "@/lib/retrospectiva";
+import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
 import { RetrospectivaJornada } from "@/components/retrospectiva-jornada";
 import { getConsolidadoTerceirosJovem } from "@/lib/terceiros/queries";
 import { MateriaisLista } from "@/components/materiais-jovem-lista";
@@ -85,7 +87,11 @@ export const metadata: Metadata = { title: "Materiais" };
 // (0071) e o 360º chega por `jornada.avaliacao_360`: os dois não têm
 // item em `instrumentos`.
 
-export default async function JovemMateriais() {
+export default async function JovemMateriais({
+  searchParams,
+}: {
+  searchParams: Promise<{ retrospectiva?: string | string[]; edicao?: string | string[] }>;
+}) {
   const [
     me,
     jornada,
@@ -347,11 +353,12 @@ export default async function JovemMateriais() {
   });
 
   // ---------- retrospectiva (REALIZA-359) ----------
-  // destravada pela RPC (16º realizado ou dupla fechada); as fontes são as
-  // que já são dela — a timeline do payload, os encontros/combinados das
-  // views dela e o PDM (a RPC dele também escopa por papel). O checklist
-  // do mentor nem chega no payload — a autoavaliação é recorte de staff.
-  const retroAberto = jornada.retrospectiva?.desbloqueada === true;
+  // disponível com qualquer encontro realizado (sem exigir 16º nem dupla
+  // fechada — mesma régua da RPC 0258); as fontes são as que já são dela —
+  // a timeline do payload, os encontros/combinados das views dela e o PDM
+  // (a RPC dele também escopa por papel). O checklist do mentor nem chega
+  // no payload — a autoavaliação é recorte de staff.
+  const retroAberto = encontrosDpp.some((e) => e.status === "realizado");
   const pdmResumo = retroAberto
     ? await getPdmResumo(jornada.dupla_id).catch(() => null)
     : null;
@@ -366,6 +373,7 @@ export default async function JovemMateriais() {
             dupla.mentor_nome_social ?? dupla.mentor_nome ?? "Seu mentor",
         },
         mentoradoNome: me.nome_social || me.nome,
+        inicioTurma: jornada.retrospectiva?.inicio_turma,
         cronograma: jornada.cronograma,
         encontros: encontrosDpp,
         temas: jornada.retrospectiva?.encontros ?? [],
@@ -391,17 +399,59 @@ export default async function JovemMateriais() {
           entregas: i.entregas,
         })),
         pdm: pdmResumo,
-        desbloqueada: true,
       })
     : null;
+
+  const temStories = temStoriesDaJovem(duplas, encontros);
+  if (retroJovem && temStories && (await searchParams).retrospectiva === "stories") {
+    // Edição agregada (D6/Fatia D): com `edicao=agregada` na query o caminho
+    // tenta a composição multi-capítulo (carga + copy por capítulo +
+    // conectores v7 + adaptador) antes do legado. A flag segue o mecanismo
+    // de entrada da própria página — searchParam, como `retrospectiva=`
+    // — porque o repo não tem padrão de feature flag; qualquer ausência,
+    // falha ou sequência vazia cai no legado intacto abaixo.
+    if ((await searchParams).edicao === "agregada") {
+      const [{ tentarSequenciaEdicaoAgregadaJovem }, { EdicaoAgregadaPrivada }] =
+        await Promise.all([
+          import("@/lib/retrospectiva-edicao-agregada"),
+          import("@/components/retrospectiva/edicao-agregada"),
+        ]);
+      // null em qualquer ausência/falha — o legado abaixo segue intacto
+      const cenas = await tentarSequenciaEdicaoAgregadaJovem();
+      if (cenas) {
+        return <EdicaoAgregadaPrivada cenas={cenas} seed={me.id} />;
+      }
+    }
+    const [{ EdicaoPrivada }, { carregarAtividadeRetro }, { dadosStoriesDaJovem }] =
+      await Promise.all([
+        import("@/components/retrospectiva/edicao-privada"),
+        import("@/lib/retrospectiva-atividade-carga"),
+        import("@/lib/retrospectiva-stories"),
+      ]);
+    const datas = retroJovem.encontros.flatMap(e => e.data ? [e.data] : []).sort();
+    const fechada = dupla.status === "concluida" || dupla.status === "encerrada";
+    const fim = dupla.encerrada_em ?? (fechada ? datas.at(-1) ?? null : null);
+    const inicio = retroJovem.inicioTurma ?? dupla.iniciada_em ?? datas[0] ?? null;
+    const stories = dadosStoriesDaJovem(
+      retroJovem,
+      encontrosDpp,
+      dupla.turma ? turmaLonga(dupla.turma) : "",
+    );
+    const atividade = await carregarAtividadeRetro(
+      fechada && !fim ? null : inicio,
+      fim,
+      { metas: retroJovem.pdm, areas: stories.roda?.areas },
+    );
+    return <EdicaoPrivada dados={{ ...stories, atividade }} />;
+  }
 
   return (
     <div className="space-y-6">
       {/* ---------- hero slim (anti-extensão mobile): UM card só ----------
           528: o "Próximo marco" virou zona embutida aqui dentro — hero +
           faixa eram dois cards seguidos (~390px de dobra no mobile). */}
-      <Card className="animate-enter">
-        <CardContent className="space-y-3 pt-2 sm:space-y-4 sm:pt-5">
+      <Card mobileFlat className="animate-enter">
+        <CardContent className="space-y-3 max-sm:pt-0 sm:space-y-4 sm:pt-5">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold tracking-tight">
@@ -538,7 +588,7 @@ export default async function JovemMateriais() {
             </span>
           </div>
         )}
-        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 items-start max-sm:divide-y max-sm:divide-border/60 max-sm:border-t max-sm:border-border/60 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
           {/* ordem do guia: as 4 de construção e as duas de fechamento —
               a recorrente mora no banner/histórico, não aqui. O "Ler o
               guia" é a tira de rodapé dentro da borda do card (486) —
@@ -568,7 +618,20 @@ export default async function JovemMateriais() {
       {/* REALIZA-359 — a retrospectiva DELA: mesma tela derivada da
           ficha, alimentada só pelo recorte mentee (sem notas do mentor,
           sem a autoavaliação dele — o bloco nem renderiza) */}
-      {retroJovem && <RetrospectivaJornada dados={retroJovem} />}
+      {retroJovem && (
+        <div id="retrospectiva" className="space-y-3">
+          {temStories && (
+            <Link
+              href={CONVITE_RETROSPECTIVA.acaoPrincipal.href}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--brand-lime)] px-5 font-medium text-[var(--brand-ink)]"
+            >
+              Ver minha retrospectiva <CaretRight size={16} aria-hidden />
+            </Link>
+          )}
+          <RetrospectivaJornada dados={retroJovem} />
+        </div>
+      )}
 
       {/* Como as pessoas próximas te veem (0103): a síntese anônima que o
           mentor publica. A coleta ficou fora da plataforma (decisão Leo,
@@ -582,7 +645,7 @@ export default async function JovemMateriais() {
             <UsersThree size={18} className="text-muted-foreground" aria-hidden />
             Como as pessoas próximas te veem
           </h2>
-          <Card className="animate-enter">
+          <Card mobileFlat="section" className="animate-enter">
             <CardContent>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
                 {consolidadoTerc.consolidado}
@@ -752,13 +815,17 @@ function InstrumentoCard({
     est.chave === "pdm" && !linkavel && !reveravel && !trancada;
   const gesto = linkavel || reveravel || pdmSolto;
 
+  const sub = SUB_ESTACAO[est.chave];
+  const mostrarSub =
+    Boolean(sub) && !est.titulo.toLowerCase().includes(sub.toLowerCase());
+
   const conteudo = (
     <>
       {/* capa: lombada de 56px no mobile, capa desenhada h-24 no desktop */}
       <span
         aria-hidden
         className={cn(
-          "relative flex w-14 shrink-0 items-center justify-center bg-[var(--ict)] sm:block sm:h-24 sm:w-auto",
+          "relative flex shrink-0 items-center justify-center bg-[var(--ict)] max-sm:mt-3 max-sm:size-10 max-sm:rounded-xl sm:block sm:h-24 sm:w-auto sm:rounded-none",
           trancada && "opacity-75"
         )}
       >
@@ -786,12 +853,14 @@ function InstrumentoCard({
           </span>
         )}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col p-3 sm:p-3.5">
+      <span className="flex min-w-0 flex-1 flex-col py-3 pl-3 pr-0 sm:p-3.5">
         <h3 className="text-sm font-semibold leading-snug tracking-tight">
           {est.titulo}
-          <span className="mt-0.5 block text-xs font-normal text-muted-foreground sm:text-[11px]">
-            {SUB_ESTACAO[est.chave]}
-          </span>
+          {mostrarSub && (
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground sm:text-[11px]">
+              {sub}
+            </span>
+          )}
         </h3>
         <p className="mt-1 hidden line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:block">
           {est.descricao}
@@ -819,8 +888,8 @@ function InstrumentoCard({
   // opacos e a capa/lombada cobriam o anel — outline sai por cima deles e
   // segue o radius
   const shell = cn(
-    "relative flex min-w-0 flex-col overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]",
-    trancada && "border border-dashed border-border/70",
+    "relative flex min-w-0 flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:shadow-none sm:overflow-hidden sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]",
+    trancada && "sm:border sm:border-dashed sm:border-border/70",
     gesto &&
       "hover:outline-2 hover:-outline-offset-2 hover:outline-[var(--ic)]/50 has-[.gesto:focus-visible]:outline-2 has-[.gesto:focus-visible]:-outline-offset-2 has-[.gesto:focus-visible]:outline-ring"
   );
@@ -831,7 +900,7 @@ function InstrumentoCard({
     <Link
       href={guiaHref}
       prefetch={false}
-      className="flex min-h-11 items-center gap-1.5 border-t border-border/60 px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-3.5"
+      className="flex min-h-11 items-center gap-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-sm:pl-[52px] max-sm:pr-0 max-sm:pb-2 max-sm:pt-0 sm:border-t sm:border-border/60 sm:px-3.5"
     >
       <BookOpen size={13} aria-hidden />
       Ler o guia

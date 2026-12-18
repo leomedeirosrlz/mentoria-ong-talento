@@ -9,10 +9,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "react";
 
-const marcarCombinadoFeito = vi.fn(async (..._a: unknown[]) => ({ ok: true }));
+const marcarCombinadoFeito = vi.fn(async (id: string, feito: boolean) => ({ ok: true, id, feito }));
 const toastSuccess = vi.fn();
 vi.mock("@/lib/actions", () => ({
-  marcarCombinadoFeito: (...a: unknown[]) => marcarCombinadoFeito(...a),
+  marcarCombinadoFeito: (id: string, feito: boolean) => marcarCombinadoFeito(id, feito),
   criarCombinadoJovem: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/toast", () => ({
@@ -72,6 +72,35 @@ describe("JovemCombinados — marcar feito", () => {
     await assentar();
 
     expect(marcarCombinadoFeito).toHaveBeenCalledWith(ITEM.id, true);
+    desmontar();
+  });
+
+  it("respeita limiteAbertos e expande todos inline ao clicar em '+N mais · ver todos'", () => {
+    const itens = Array.from({ length: 6 }, (_, i) => ({
+      ...ITEM,
+      id: `e2e00000-0000-4000-8000-0000000000c${i + 1}`,
+      descricao: `Combinado ${i + 1}`,
+      prazo: `2026-12-0${i + 1}`,
+    }));
+    const { alvo, desmontar } = montar(
+      <JovemCombinados
+        itens={itens}
+        hoje="2026-11-25"
+        duplaId={null}
+        limiteAbertos={4}
+      />
+    );
+    expect(alvo.querySelectorAll("li")).toHaveLength(4);
+    const verTodos = [...alvo.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("+2 mais · ver todos")
+    );
+    expect(verTodos).toBeDefined();
+
+    act(() => {
+      verTodos!.click();
+    });
+    expect(alvo.querySelectorAll("li")).toHaveLength(6);
+    expect(alvo.textContent).not.toContain("ver todos");
     desmontar();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
@@ -9,6 +9,7 @@ import {
   ChalkboardTeacher,
   ChartLineUp,
   ClipboardText,
+  ClockCounterClockwise,
   FolderOpen,
   Lifebuoy,
   List,
@@ -34,6 +35,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import type { Notificacao, Profile } from "@/lib/types";
+import {
+  PullToRefreshIndicador,
+  usePullToRefresh,
+} from "@/components/pull-to-refresh";
 import { cn } from "@/lib/utils";
 
 /** Seção de trabalho da sidebar. Visão geral fica sem grupo (null); Ajuda
@@ -48,6 +53,9 @@ const NAV = [
   // 0084: a fila de chamados é casa nova da coordenação/auxiliar — badge =
   // chamados sem dono (quem assumir primeiro trata)
   { href: "/chamados", label: "Chamados", curto: "Chamados", icon: Lifebuoy, roles: ["coordenacao", "supervisor"], grupo: "Acompanhar" },
+  // Fatia E3: a fila de revisão das retrospectivas agregadas é exclusiva da
+  // coordenação — quem monta/revisa/publica. Rota dedicada em (app).
+  { href: "/retrospectivas", label: "Retrospectivas", curto: "Retro", icon: ClockCounterClockwise, roles: ["coordenacao"], grupo: "Acompanhar" },
   { href: "/materiais", label: "Materiais", curto: "Materiais", icon: FolderOpen, roles: null, grupo: "Programa" },
   { href: "/formularios", label: "Formulários", curto: "Forms", icon: ListChecks, roles: ["coordenacao"], grupo: "Programa" },
   { href: "/turmas", label: "Turmas", curto: "Turmas", icon: ChalkboardTeacher, roles: ["coordenacao"], grupo: "Programa" },
@@ -110,7 +118,7 @@ function NavLista({
                 href={item.href}
                 aria-current={ativo ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-0",
+                  "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0",
                   ativo
                     ? "text-[var(--brand-ink)] font-semibold"
                     : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -182,6 +190,8 @@ export function AppShell({
   const [menuAberto, setMenuAberto] = useState(false);
   // rodapé da sidebar: a pílula "float" da demo se encaixa aqui no desktop
   const [slotDemo, setSlotDemo] = useState<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const indicadorPtrRef = usePullToRefresh(mainRef);
 
   // barra do celular: 4 destinos fixos do papel + Menu (a navegação inteira
   // num painel lateral — o drop-up "Mais" saiu, REALIZA-221)
@@ -228,10 +238,15 @@ export function AppShell({
 
       {/* top bar — só mobile; min-h + safe-area: com viewportFit=cover o
           sticky top-0 ficaria sob o notch em standalone */}
-      <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur md:hidden">
-        <div className="flex min-w-0 items-center gap-3">
-          {/* convenção logo→home; min-h-11 garante os 44px de toque */}
-          <Link href="/" className="flex min-h-11 shrink-0 items-center">
+      <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))] md:hidden">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {/* convenção logo→home; min-h-11 garante os 44px de toque. Abaixo de
+              400px o PNG desce para h-4 (~118px) pra pílula Demo e o sino nunca
+              colidirem em 360px (inclusive com scrollbar clássica) */}
+          <Link
+            href="/"
+            className="flex min-h-11 shrink-0 items-center [&_img]:h-4 min-[400px]:[&_img]:h-5"
+          >
             <Logo size="sm" />
           </Link>
           {demo ?? (
@@ -240,7 +255,7 @@ export function AppShell({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <NotificacoesBell side="bottom" align="end" />
           <Link
             href="/perfil"
@@ -265,7 +280,7 @@ export function AppShell({
 
         {/* min-h-0 + overflow: com os grupos a lista passa da altura em telas
             baixas — ela rola e o rodapé (demo + usuário) fica sempre visível */}
-        <nav aria-label="Navegação principal" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        <nav aria-label="Navegação principal" data-rubber-y-inner="" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
 
           <NavLista
             secoes={secoesSidebar}
@@ -307,10 +322,13 @@ export function AppShell({
       {/* coluna de conteúdo: único filho in-flow do flex row no desktop —
           md:ml-56 e flex-1 min-w-0 moram aqui pra main e footer não
           disputarem largura na row; no mobile é um flex-col comum */}
-      <div className="flex min-w-0 flex-1 flex-col md:ml-56">
+      <div className="relative flex min-w-0 flex-1 flex-col md:ml-56">
+        {/* pull-to-refresh: pílula fora do <main> pra não descer junto com o
+            elástico — o gesto estica o conteúdo e ela aparece parada no topo */}
+        <PullToRefreshIndicador indicadorRef={indicadorPtrRef} />
         {/* tabIndex=-1: o skip-link consegue mover o foco pro main, não só rolar;
             flex-1 empurra o footer pro rodapé quando a página é curta */}
-        <main id="conteudo" tabIndex={-1} className="flex-1">
+        <main ref={mainRef} id="conteudo" data-rubber-y="" tabIndex={-1} className="flex-1">
           {/* medida de scan: 5xl até xl, abre um degrau por breakpoint —
               7xl é o teto absoluto (linha longa demais quebra a leitura) */}
           <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:py-8 xl:max-w-6xl 2xl:max-w-7xl">

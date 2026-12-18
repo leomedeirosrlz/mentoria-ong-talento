@@ -31,6 +31,7 @@ const publicas = [
   "/api/jobs/tick",
   "/api/mcp",
   "/privacidade",
+  "/termos",
 ];
 
 beforeEach(() => {

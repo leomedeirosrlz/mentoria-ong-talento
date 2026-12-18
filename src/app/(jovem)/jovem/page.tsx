@@ -52,10 +52,13 @@ import {
   formatDate,
   formatDateTime,
   formatDiaMes,
+  linkSeguro,
   maxEncontros,
+  nivelTemporalSessao,
   passoEsp,
   progressoTrilha,
   rotuloEncontro as rotuloDoEncontro,
+  sessaoNaJanelaOuEmBreve,
   toDateStr,
 } from "@/lib/ciclo";
 import { hrefMaterial } from "@/lib/materiais";
@@ -64,6 +67,7 @@ import {
   datasOficiaisDe,
   encCorrenteDe,
   materialLiberadoParaJovem,
+  temStoriesDaJovem,
 } from "@/lib/jornada";
 import { avatarPublicUrl } from "@/lib/avatar";
 import {
@@ -86,8 +90,10 @@ import { getJovemAvaliacoes } from "@/lib/queries-avaliacao";
 import { getChamados, getChamadoDetalhe } from "@/lib/queries-chamados";
 import {
   chamadoPendencia,
+  decidirCtaPrimeiraDobra,
   derivarPendencias,
   filtrarPendenciasPromovidasHome,
+  pendenciaTemAcao,
 } from "@/lib/pendencias-jovem";
 import {
   combinadoDoJovem,
@@ -590,13 +596,12 @@ export default async function JovemHome({
     chamadosVivos[0] ??
     null;
 
-  // o lápis "trocar link" do próximo encontro — mesmo recorte da agenda:
-  // agendado de dupla ativa e DPP (a RPC do jovem não escreve na trilha esp)
+  // "trocar link" do próximo encontro: agendado ou remarcado de dupla ativa
+  // (inclusive trilha especialista, conforme liberação aprovada)
   const linkEditavelProximo =
     proximo != null &&
-    proximo.status === "agendado" &&
-    duplas.find((d) => d.id === proximo.dupla_id)?.status === "ativa" &&
-    (trilhaPorDupla.get(proximo.dupla_id) ?? "dpp") !== "especialista";
+    (proximo.status === "agendado" || proximo.status === "remarcado") &&
+    duplas.find((d) => d.id === proximo.dupla_id)?.status === "ativa";
 
   // documentos: pendente com token vencido conta como expirado na UI (a
   // expiração é lazy no banco — quem abre o link carimba, a lista já avisa)
@@ -771,6 +776,8 @@ export default async function JovemHome({
 
   const resultadoDestaques = montarDestaques({
     superficie: "jovem",
+    retrospectivaLiberada: temStoriesDaJovem(duplas, encontros),
+    retrospectivaDemo: papelDemo === "mentorado",
     disponibilidadePendente: gradeVazia,
     cadastroDinamico: resumoCadastroModal,
     campanha: campanhaDestaques,
@@ -903,23 +910,67 @@ export default async function JovemHome({
         : `${docsPendentes.length} pendentes`
       : null;
 
+  const ocultarCombinados = duplaEmCurso || encaminhamentos.length > 0;
+  const pendenciasAcionaveisHome = pendenciasHome.filter(
+    (p) =>
+      (!ocultarCombinados || p.tipo !== "combinado") &&
+      pendenciaTemAcao(p, {
+        encontroAtivo: (id) => Boolean(ctxPorEncontro[id]?.ativa),
+        temRetroativo: duplaDppId != null && numerosRetro.length > 0,
+        temAvaliacao: (id) =>
+          avaliacoesPendentes.some((a) => a.encontroId === id),
+      })
+  );
+  const linkProximo = proximo ? linkSeguro(proximo.link) : null;
+  const nivelProximo = proximo
+    ? nivelTemporalSessao(proximo.data_hora, agora)
+    : null;
+  const riscoLinkProximo = Boolean(
+    proximo &&
+      !linkProximo &&
+      linkEditavelProximo &&
+      (nivelProximo === "em_breve" || nivelProximo === "janela_aberta")
+  );
+  const ctaPrimeiraDobra = decidirCtaPrimeiraDobra({
+    proximoTemCta: Boolean(
+      linkProximo || riscoLinkProximo || (!proximo && agendar != null)
+    ),
+    chamadaNaJanelaOu24h:
+      proximo != null &&
+      (linkProximo != null || riscoLinkProximo) &&
+      sessaoNaJanelaOuEmBreve(proximo.data_hora, agora),
+    pendenciasVisiveis: pendenciasAcionaveisHome,
+  });
+
   return (
     <div className="grid grid-cols-1 gap-5">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">
           Olá, {primeiroNome}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {duplaEmCurso
-            ? duplaAtual.trilha === "especialista"
-              ? "Seus encontros com o especialista, combinados e próximos passos."
-              : "Seus encontros, combinados e próximos passos, num lugar só."
-            : "Seus encontros, combinados e próximos passos."}
-        </p>
       </header>
 
-      {/* o próximo encontro é o motivo de abrir o app: vem logo depois da
-          saudação, com uma única ação conforme o estado */}
+      {/* destaques abaixo da saudação e acima do card do próximo encontro */}
+      {resultadoDestaques.itens.length > 0 &&
+        (dadosCadastroJovem && resumoCadastroModal ? (
+          <HomeDestaquesCadastro
+            itens={resultadoDestaques.itens}
+            superficie="jovem"
+            cadastroDinamico={resumoCadastroModal}
+            dadosCadastroDinamico={dadosCadastroJovem}
+            campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
+            perfilHref="/jovem/perfil"
+            campanha={campanhaHome}
+          />
+        ) : (
+          <BannerCarousel
+            itens={resultadoDestaques.itens}
+            superficie="jovem"
+            campanha={campanhaHome ?? undefined}
+          />
+        ))}
+
+      {/* card principal amarelo de encontros: fica logo abaixo dos destaques */}
       <ProximoEncontro
         proximo={proximo}
         adiantado={
@@ -934,18 +985,24 @@ export default async function JovemHome({
             : !temDpp
         }
         hoje={hoje}
+        agora={agora}
+        acaoPrincipal={ctaPrimeiraDobra.proximoFilled}
         agendar={agendar}
         linkEditavel={linkEditavelProximo}
         emCurso={duplaEmCurso}
         concluida={concluida}
         primeiroNome={primeiroNome}
         plano={
-          // "Sua semana" (520): o combinado no MESMO cartão do próximo
-          // encontro — nunca um segundo hero
+          // Proposta C: o combinado vive como faixa própria logo abaixo da
+          // caixa do próximo encontro, mantendo um único CTA preenchido na dobra
           semanaJovem && duplaAtual ? (
             <SuaSemanaPlano
               semana={semanaJovem}
               perspectiva="jovem"
+              superficie="faixa"
+              acaoSecundaria={Boolean(
+                proximo?.link || agendar || ctaPrimeiraDobra.paraFazerFilled
+              )}
               outro={
                 (duplaAtual.mentor_nome_social ?? duplaAtual.mentor_nome ?? "")
                   .split(" ")[0] || "seu mentor"
@@ -967,25 +1024,6 @@ export default async function JovemHome({
         }
       />
 
-      {resultadoDestaques.itens.length > 0 &&
-        (dadosCadastroJovem && resumoCadastroModal ? (
-          <HomeDestaquesCadastro
-            itens={resultadoDestaques.itens}
-            superficie="jovem"
-            cadastroDinamico={resumoCadastroModal}
-            dadosCadastroDinamico={dadosCadastroJovem}
-            campanhaAbsorveDisponibilidade={campanhaAbsorveDisponibilidade}
-            perfilHref="/jovem/perfil"
-            campanha={campanhaHome}
-          />
-        ) : (
-          <BannerCarousel
-            itens={resultadoDestaques.itens}
-            superficie="jovem"
-            campanha={campanhaHome ?? undefined}
-          />
-        ))}
-
       <JovemParaFazer
         pendencias={pendenciasHome}
         totalAntesPromocao={totalPendenciasAntesPromocao}
@@ -994,7 +1032,40 @@ export default async function JovemHome({
         retro={{ duplaId: duplaDppId, numeros: numerosRetro }}
         primeiroNome={primeiroNome}
         mediaPorDupla={mediaPorDupla}
+        ocultarCombinados={ocultarCombinados}
+        acaoPrincipal={ctaPrimeiraDobra.paraFazerFilled}
       />
+
+      {/* Combinados — sempre visíveis/abertos com 1 clique logo abaixo de
+          ProximoEncontro / JovemParaFazer (limitados a 4 abertos por padrão) */}
+      {(duplaEmCurso || encaminhamentos.length > 0) && (
+        <section aria-labelledby="combinados-titulo" className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2
+              id="combinados-titulo"
+              className="flex scroll-mt-20 items-center gap-2 font-semibold"
+            >
+              <ListChecks size={18} className="text-muted-foreground" aria-hidden />
+              Meus combinados
+            </h2>
+            {resumoCombinados && (
+              <span className="text-xs font-medium text-muted-foreground">
+                {resumoCombinados}
+              </span>
+            )}
+          </div>
+          <Card mobileFlat="section">
+            <CardContent className="px-4 py-0 sm:px-5">
+              <JovemCombinados
+                itens={encaminhamentos}
+                hoje={hoje}
+                duplaId={duplaEmCurso ? (duplaAtual?.id ?? null) : null}
+                limiteAbertos={4}
+              />
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       {/* canal de segurança sempre à mão, sem competir com o encontro: a
           linha é ciente do pedido em curso e leva pra conversa em #apoio */}
@@ -1030,7 +1101,7 @@ export default async function JovemHome({
         >
           {/* jornada compacta: o progresso inteiro num card de uma linha —
               contexto bom, mas nunca o assunto da visita */}
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <h2 id="jornada-titulo" className="text-sm font-semibold">
@@ -1083,7 +1154,7 @@ export default async function JovemHome({
           </Link>
         </div>
         {!duplaAtual ? (
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="py-8 text-center">
               <span aria-hidden className="mx-auto inline-flex">
                 <span className="size-8 rounded-full bg-[var(--brand-lime)] ring-2 ring-card" />
@@ -1099,7 +1170,7 @@ export default async function JovemHome({
             </CardContent>
           </Card>
         ) : (
-          <Card className="animate-enter">
+          <Card mobileFlat="section" className="animate-enter">
             <CardContent className="space-y-3 px-4 py-2">
               {duplaAtual.status === "pausada" && (
                 <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
@@ -1126,8 +1197,7 @@ export default async function JovemHome({
                 ))}
                 {!contatosResumo.length && (
                   <li className="py-3 text-sm text-muted-foreground">
-                    A equipe aparece aqui quando a coordenação conectar seu
-                    cadastro à plataforma.
+                    A equipe aparece aqui assim que seu acesso estiver pronto.
                   </li>
                 )}
               </ul>
@@ -1161,26 +1231,6 @@ export default async function JovemHome({
         trilha={trilhaResumo}
       />
 
-      {/* Combinados — a lista que o jovem controla, agora recolhida: a
-          pendência que pede gesto já está no Para fazer; o contador fica
-          no header e a âncora #combinados-titulo abre a seção sozinha */}
-      <JovemSecaoRecolhivel
-        ancora="combinados-titulo"
-        titulo="Meus combinados"
-        icone={<ListChecks size={18} className="text-muted-foreground" aria-hidden />}
-        resumo={resumoCombinados}
-      >
-        <Card>
-          <CardContent className="px-4 py-0 sm:px-5">
-            <JovemCombinados
-              itens={encaminhamentos}
-              hoje={hoje}
-              duplaId={duplaEmCurso ? (duplaAtual?.id ?? null) : null}
-            />
-          </CardContent>
-        </Card>
-      </JovemSecaoRecolhivel>
-
       {/* Suas avaliações (0071) — as pendentes e as duas últimas respondidas;
           o resto recolhe em "Ver todas as avaliações" dentro do componente.
           Com dupla viva a seção entra mesmo vazia: o rodapé explica por que
@@ -1192,7 +1242,7 @@ export default async function JovemHome({
           icone={<Star size={18} className="text-muted-foreground" aria-hidden />}
           resumo={resumoAvaliacoes}
         >
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="p-0">
               <JovemAvaliacoes
                 pendentes={avaliacoesPendentes}
@@ -1232,19 +1282,19 @@ export default async function JovemHome({
         icone={<Signature size={18} className="text-muted-foreground" aria-hidden />}
         resumo={resumoDocs}
       >
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="p-0">
             {assinaturas.length === 0 ? (
-              <p className="px-4 py-3 text-sm text-muted-foreground">
-                Nenhum documento por enquanto. Quando a coordenação emitir o
-                seu termo ou a autorização do responsável, eles chegam aqui.
+              <p className="py-3 text-sm text-muted-foreground sm:px-4">
+                Nenhum documento por enquanto. Quando seu termo ou a
+                autorização estiverem prontos, aparecem aqui.
               </p>
             ) : (
               <>
                 {docsPendentes.length > 0 && (
                   <div className="divide-y divide-border/60">
                     {docsPendentes.map((a) => (
-                      <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                      <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:px-4">
                         <div className="min-w-0 flex-1 basis-48">
                           <p className="text-sm font-medium">{a.titulo}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1288,7 +1338,7 @@ export default async function JovemHome({
 
                 {docsRecolhidos.length > 0 && (
                   <details className={cn("group", docsPendentes.length > 0 && "border-t border-border/60")}>
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-4 [&::-webkit-details-marker]:hidden">
                       {docsPendentes.length > 0
                         ? `Ver outros documentos (${docsRecolhidos.length})`
                         : `Ver documentos (${docsRecolhidos.length})`}
@@ -1300,7 +1350,7 @@ export default async function JovemHome({
                     </summary>
                     <div className="divide-y divide-border/60 border-t border-border/60">
                       {docsAssinados.map((a) => (
-                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:px-4">
                           <div className="min-w-0 flex-1 basis-48">
                             <p className="text-sm font-medium">{a.titulo}</p>
                             <p className="mt-0.5 text-xs text-[var(--ok-text)]">
@@ -1325,13 +1375,13 @@ export default async function JovemHome({
                         </div>
                       ))}
                       {[...docsExpirados, ...docsOutros].map((a) => (
-                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                        <div key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:px-4">
                           <div className="min-w-0 flex-1 basis-48">
                             <p className="text-sm font-medium">{a.titulo}</p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
                               {a.status === "revogado"
-                                ? "Este documento foi revogado pela coordenação."
-                                : "O prazo deste link terminou. Peça um novo à coordenação."}
+                                ? "Este documento foi cancelado pela coordenação."
+                                : "Esse link venceu. Peça um novo pra coordenação."}
                             </p>
                           </div>
                           <Badge variant="outline" className="text-muted-foreground">
@@ -1360,7 +1410,7 @@ export default async function JovemHome({
             <Megaphone size={18} className="text-muted-foreground" aria-hidden />
             Avisos
           </h2>
-          <Card className="animate-enter">
+          <Card mobileFlat="section" className="animate-enter">
             <CardContent className="p-0">
               {avisosDestacados.map(renderAviso)}
               {avisosComuns.length > 0 && (
@@ -1370,7 +1420,7 @@ export default async function JovemHome({
                     avisosDestacados.length > 0 && "border-t border-border/60"
                   )}
                 >
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 sm:px-4 [&::-webkit-details-marker]:hidden">
                     {avisosDestacados.length > 0
                       ? `Ver outros avisos (${avisosComuns.length})`
                       : avisosComuns.length === 1
@@ -1397,11 +1447,11 @@ export default async function JovemHome({
           progressivo (REALIZA-160) segue na contagem (não anuncia o que o
           acervo ainda não liberou). */}
       {materiaisVisiveis.length > 0 && (
-        <Card className="animate-enter">
+        <Card mobileFlat="section" className="animate-enter">
           <CardContent className="p-0">
             <Link
               href="/jovem/materiais"
-              className="group flex min-h-11 items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="group flex min-h-11 items-center gap-3 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground">
                 <FolderOpen size={15} aria-hidden />
@@ -1430,9 +1480,9 @@ export default async function JovemHome({
           de ajuda e pelos contatos; perfil nulo = vínculo ainda não feito */}
       {!perfil && (
         <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
-          <span className="font-medium">Seu cadastro está sendo conectado.</span>{" "}
-          A coordenação ainda não vinculou sua conta à ficha de mentorado. Se
-          isso não se resolver em alguns dias, use o “Precisa de ajuda?” acima.
+          <span className="font-medium">Seu acesso ainda está sendo liberado.</span>{" "}
+          A coordenação está ativando seu cadastro. Se demorar alguns dias,
+          toque em “Pedir ajuda” acima.
         </p>
       )}
     </div>

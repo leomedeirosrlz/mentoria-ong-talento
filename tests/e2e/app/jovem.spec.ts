@@ -188,23 +188,12 @@ test.describe("mentorado — shell /jovem", () => {
   test("home lista o combinado do jovem e esconde o do mentor", async ({
     page,
   }) => {
-    // a seção nasce recolhida — a âncora abre ao hidratar (mesmo caminho
-    // das pendências do "Para fazer agora")
+    // Meus combinados nasce aberto na home
     await page.goto("/jovem#combinados-titulo");
     const combinados = page.locator(
       'section[aria-labelledby="combinados-titulo"]'
     );
-    // a seção nasce recolhida (hash abre; se o roteador reescrever antes da
-    // hidratação, o trigger é o caminho)
     const itemCombinado = combinados.getByText(COMBINADO_JOVEM);
-    // o hash abre a seção; só clica no trigger se ela estiver FECHADA
-    // (clicar numa seção aberta pelo hash fecha)
-    const gatilhoCombinados = combinados.getByRole("button", {
-      name: /Meus combinados/,
-    });
-    if ((await gatilhoCombinados.getAttribute("aria-expanded")) === "false") {
-      await gatilhoCombinados.click();
-    }
     await expect(itemCombinado).toBeVisible({ timeout: 15_000 });
     await expect(combinados.getByText(COMBINADO_JOVEM)).toBeVisible();
     // o filtro é da view (responsavel='mentorado'): nem no DOM entra
@@ -227,10 +216,23 @@ test.describe("mentorado — shell /jovem", () => {
     await expect(encontros.getByText(/\d+º encontro/).first()).toBeVisible();
 
     // o card consolidado de documentos nos destaques aponta para /assinar/ e
-    // o item promovido não duplica dentro de "Para fazer agora"
+    // o item promovido não duplica dentro de "Para fazer agora".
+    // Com a campanha ativa (o smoke da campanha roda antes deste arquivo
+    // na ordem alfabética e deixa a fixture ativa), o motor ABSORVE os
+    // documentos dela no cartão da campanha por desenho
+    // (documentosAbsorvidosCampanhaJovem) — o consolidado some e quem
+    // representa as pendências é o slot da campanha. Os dois estados são
+    // contrato; o que não pode é nenhum dos dois aparecer.
     const destaqueDocs = page.locator('[data-destaque-card^="documentos-"]');
-    await expect(destaqueDocs).toBeVisible();
-    await expect(destaqueDocs.locator('a[href^="/assinar/"]')).toBeVisible();
+    // o slot da campanha renderiza o CardCampanhaJovem (sem
+    // data-destaque-card — o banner-carousel troca o CartaoDestaque pelo
+    // nó da campanha); o marcador estável dele é data-campanha-card
+    const slotCampanha = page.locator('[data-campanha-card="jovem"]');
+    await expect(destaqueDocs.or(slotCampanha)).toBeVisible();
+    if ((await destaqueDocs.count()) > 0) {
+      await expect(destaqueDocs).toBeVisible();
+      await expect(destaqueDocs.locator('a[href^="/assinar/"]')).toBeVisible();
+    }
     const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
     await expect(fazer.locator('a[href^="/assinar/"]')).toHaveCount(0);
 
@@ -250,39 +252,22 @@ test.describe("mentorado — shell /jovem", () => {
   test("marcar combinado persiste via RPC marcar_combinado", async ({
     page,
   }) => {
-    // âncora abre a seção recolhida (o reload adiante mantém o hash e
-    // reabre sozinha — prova o caminho que uma pendência usa)
     await page.goto("/jovem#combinados-titulo");
     const combinados = page.locator(
       'section[aria-labelledby="combinados-titulo"]'
     );
     // o input é sr-only — o clique honesto é no label que o embrulha.
-    // Checkbox é controlado: um clique pré-hidratação fica só no DOM e o
-    // React desfaz ao ligar — repete até a action disparar o toast. O
-    // click tem teto: o input desabilita enquanto a action roda
-    // espera a hidratação: clique antes dela é desfeito pelo React
+    // Checkbox é controlado: espera a hidratação antes de marcar
     await expect(combinados.getByText(COMBINADO_JOVEM)).toBeVisible({
       timeout: 15_000,
     });
     // a confirmação é a mudança de estado (o item sai dos abertos e
-    // recolhe em "Ver N feitos"); o toast é passageiro e o refresh pode
-    // recolher a seção junto
-    const reabreCombinados = async () => {
-      const gatilho = combinados.getByRole("button", {
-        name: /Meus combinados/,
-      });
-      if ((await gatilho.getAttribute("aria-expanded")) === "false") {
-        await gatilho.click();
-      }
-    };
+    // recolhe em "Ver N feitos")
     await expect(async () => {
-      // abre antes (o refresh pode recolher), clica se o item está à vista
-      await reabreCombinados();
       const alvo = combinados.locator("label", { hasText: COMBINADO_JOVEM });
       if (await alvo.isVisible().catch(() => false)) {
         await alvo.click({ timeout: 5_000 }).catch(() => {});
       }
-      await reabreCombinados();
       expect(
         await combinados.getByRole("button", { name: /Ver \d+ feito/ }).count()
       ).toBeGreaterThan(0);
@@ -308,14 +293,6 @@ test.describe("mentorado — shell /jovem", () => {
     const recarregados = page.locator(
       'section[aria-labelledby="combinados-titulo"]'
     );
-    // depois do reload a seção pode nascer fechada (hash) — abre antes
-    const gatilhoReload = recarregados.getByRole("button", {
-      name: /Meus combinados/,
-    });
-    await expect(gatilhoReload).toBeVisible({ timeout: 15_000 });
-    if ((await gatilhoReload.getAttribute("aria-expanded")) === "false") {
-      await gatilhoReload.click();
-    }
     const verFeitos = recarregados.getByRole("button", {
       name: /Ver \d+ feito/,
     });
@@ -333,14 +310,14 @@ test.describe("mentorado — shell /jovem", () => {
   }) => {
     await page.goto("/jovem");
     // o botão solto virou a linha discreta de ajuda — sem pedido vivo o
-    // trigger cheio é "Pedir ajuda / Precisa de ajuda? Fale com a equipe";
+    // trigger cheio é "Pedir ajuda / Fale direto com a equipe";
     // com pedido em curso (o teste pode herdar um de runs anteriores) o
     // gesto encolhe no ghost "Pedir ajuda". Os dois abrem o mesmo chamado.
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
       () =>
         page
-          .getByRole("button", { name: /Pedir ajuda|Precisa de ajuda/ })
+          .getByRole("button", { name: /Pedir ajuda|Fale direto com a equipe/ })
           .click(),
       () => dialog.isVisible()
     );
@@ -358,7 +335,14 @@ test.describe("mentorado — shell /jovem", () => {
     await dialog
       .locator("#chamado-mensagem")
       .fill("E2E: preciso falar com meu mentor");
-    await dialog.getByRole("button", { name: "Enviar pedido" }).click();
+    // mesmo padrão dos cliques acima: clique pré-hidratação é no-op
+    // silencioso (o form fica aberto, preenchido e sem toast) — repetir
+    // o gesto até o aviso confirmar, nunca seguir com um clique só
+    await agirComConfirma(
+      () =>
+        dialog.getByRole("button", { name: "Enviar pedido" }).click(),
+      () => page.getByText(/equipe foi avisada/).isVisible()
+    );
 
     await expect(page.getByText(/equipe foi avisada/)).toBeVisible({
       timeout: 15_000,

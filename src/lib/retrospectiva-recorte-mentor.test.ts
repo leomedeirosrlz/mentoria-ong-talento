@@ -1,0 +1,54 @@
+// Recorte do mentor: a Roda da Vida da jovem fica de fora e a tela "Que
+// palavras você deixou no papel?" só cita o que o mentor escreveu à mão.
+import { describe, expect, it } from "vitest";
+
+import type { DadosRetrospectiva } from "./retrospectiva";
+import {
+  podarDadosDoRecorteMentor,
+  podarMomentosDoRecorteMentor,
+} from "./retrospectiva-edicao";
+import type { RetroMomento } from "./retrospectiva-momentos";
+
+const registros = (
+  trechos: { rotulo: string; texto: string }[],
+  origem?: "resumo-notas",
+): RetroMomento => ({
+  tipo: "registros",
+  sessao: false,
+  encontros: [{ numero: 1, trechos }],
+  ...(origem ? { origem } : {}),
+});
+
+describe("recorte do mentor", () => {
+  it("tira a Roda da Vida dos momentos e dos dados", () => {
+    const roda: RetroMomento = { tipo: "roda", inicial: null, formal: null, deltas: [] };
+    expect(podarMomentosDoRecorteMentor([roda])).toEqual([]);
+    const dados = {
+      roda: { campos: [], inicial: null, formal: null },
+      resumo: { mentoradoNome: "Ana" },
+    } as unknown as DadosRetrospectiva;
+    expect(podarDadosDoRecorteMentor(dados).roda).toBeNull();
+  });
+
+  it("atividade da lista fixa não é citação; a escrita à mão fica", () => {
+    const [m] = podarMomentosDoRecorteMentor([
+      registros([
+        { rotulo: "O que rolou", texto: "Conversa de acompanhamento · Montamos o portfólio" },
+        { rotulo: "Reflexões", texto: "nota interna" },
+      ]),
+    ]);
+    expect(m).toMatchObject({
+      encontros: [{ trechos: [{ rotulo: "O que rolou", texto: "Montamos o portfólio" }] }],
+    });
+    expect(
+      podarMomentosDoRecorteMentor([
+        registros([{ rotulo: "O que rolou", texto: "Orientação individual · Atividade prática" }]),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("o resumo revisado atravessa como está", () => {
+    const resumo = registros([{ rotulo: "Ensaio", texto: "Vocês ensaiaram a entrevista." }], "resumo-notas");
+    expect(podarMomentosDoRecorteMentor([resumo])).toEqual([resumo]);
+  });
+});

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, PencilSimple, Sparkle } from "@phosphor-icons/react";
+import { Check, PencilSimple } from "@phosphor-icons/react";
 import { ConquistaEmblema } from "@/components/conquista-emblema";
 import { FaixaDetalhe } from "@/components/faixa-detalhe";
 import { DetalheConquista } from "@/components/selos/detalhes";
@@ -37,14 +37,16 @@ export function VitrineSelos({
   escolhidas: string[];
   nivel: NiveisJornada | null;
 }) {
-  // Fora do fluxo, ancorado no topo-direita do bloco: a vitrine não empurra
-  // foto, nome nem botão. `-me-1` fecha a tinta da última peça na linha do
-  // padding.
+  // Fora do fluxo, ancorado no topo-direita do bloco respeitando o padding
+  // horizontal (px-4 / sm:px-6) do container: a vitrine não empurra foto,
+  // nome nem botão e não vaza da borda quando o header faz bleed no mobile.
+  // `-me-1.5` compensa o respiro do botão de lápis, alinhando-o com os demais
+  // botões de edição da página.
   return (
     <div
       role="group"
       aria-label="Selos do perfil"
-      className="absolute top-0 right-0 -me-1 flex flex-nowrap items-start gap-0.5"
+      className="absolute top-0 end-4 -me-1.5 flex flex-nowrap items-start gap-0.5 sm:end-6"
     >
       {pecas.map((p) => (
         <Dialog key={p.chave}>
@@ -150,7 +152,6 @@ export function EscolherSelos({
             <Button variant="ghost" size="sm" className="-mr-2 shrink-0" />
           }
         >
-          <Sparkle size={14} aria-hidden />
           Escolher selos do perfil
         </DialogTrigger>
       )}

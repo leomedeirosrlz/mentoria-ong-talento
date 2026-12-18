@@ -1,3 +1,4 @@
+import { aberturaDaTurma, conversasDaDupla, type ConversasRetro } from "./retrospectiva-conversas";
 import { DIFICULDADE_LABEL, PROXIMO_PASSO_LABEL } from "./ciclo";
 import {
   resumoAvaliacaoJovem,
@@ -40,6 +41,9 @@ import type { PassoGuia } from "./ciclo";
 export type TrechoRegistro = { rotulo: string; texto: string };
 
 export type RetroEncontro = {
+  /** id da row de encontro quando a fonte já o expõe — âncora de
+   *  deduplicação da timeline agregada. Null/ausente só em fixtures antigos. */
+  id?: string | null;
   numero: number;
   data: string | null;
   tema: string | null;
@@ -64,7 +68,12 @@ export type RetroAplicacao = {
   respondidoEm: string | null;
 };
 
+export type FaseRetrospectiva = "zerada" | "inicial" | "parcial" | "completa";
+
 export type DadosRetrospectiva = {
+  inicioTurma?: string | null;
+  conversas?: ConversasRetro;
+  fase: FaseRetrospectiva;
   desbloqueada: boolean;
   resumo: ResumoJornada;
   /** every realized encounter, ascending — the full timeline, not the
@@ -106,6 +115,7 @@ type DuplaParaRetro = Omit<
   > &
     Partial<Pick<Encaminhamento, "responsavel" | "numero" | "feito_em">>)[];
   encontros: (Omit<DuplaParaResumo["encontros"][number], "registro"> & {
+    id?: string | null;
     registro?: (NonNullable<
       DuplaParaResumo["encontros"][number]["registro"]
     > & {
@@ -114,10 +124,26 @@ type DuplaParaRetro = Omit<
       observacoes?: string | null;
       dificuldade?: Dificuldade | null;
       proximo_passo?: ProximoPasso | null;
+      proximo_passo_detalhe?: string | null;
       precisa_apoio?: boolean;
     }) | null;
   })[];
 };
+
+/** O formulário do registro já abre em "continuar", e o autosave trata esse
+ *  valor como vazio: ele não diz nada sobre o encontro e não vira trecho.
+ *  "Outro" só vale com o que o mentor escreveu no detalhe. */
+export function textoDoProximoPasso(
+  registro:
+    | { proximo_passo?: ProximoPasso | null; proximo_passo_detalhe?: string | null }
+    | null
+    | undefined,
+): string | null {
+  const passo = registro?.proximo_passo;
+  if (!passo || passo === "continuar") return null;
+  if (passo === "outro") return registro?.proximo_passo_detalhe?.trim() || null;
+  return PROXIMO_PASSO_LABEL[passo] ?? passo;
+}
 
 /** Minimal delivery shape — satisfied by both InstrumentoEntrega
  *  (instrumentos_da_dupla) and EntregaJornada (jovem_jornada). */
@@ -136,18 +162,83 @@ function retroAplicacao(e: EntregaRetro | null): RetroAplicacao | null {
   };
 }
 
-/** Derives the whole retrospective. `desbloqueada` mirrors the unlock
- *  rule: the 16th realized encounter opens it for everyone; a closed
- *  dupla (concluída/encerrada, or a legacy `encerrada_em` stamp from the
- *  specialist track) opens it too — the retrospective is history, not a
- *  gate of the checklist rite. Sections degrade gracefully: missing
- *  instrument/PDM data simply returns null and the UI omits the block. */
+/** Disponibilidade da retrospectiva: basta ao menos um encontro/sessão
+ *  realizado. Não há mais trava de 16º encontro, dupla fechada ou prazo da
+ *  especialista para abrir a leitura/geração — jornada sem conteúdo segue
+ *  fora. A fase "completa" é decisão separada de `retrospectivaCompleta`. */
+export function retrospectivaDesbloqueada(dupla: {
+  encontros: readonly { numero: number; status: string }[];
+}): boolean {
+  return dupla.encontros.some((e) => e.status === "realizado");
+}
+
+/** Marco de completude (só rotula, não trava a retrospectiva): 16º
+ *  realizado, dupla fechada (concluída/encerrada ou `encerrada_em`) ou o
+ *  marco de 3 meses da trilha especialista. */
+export function retrospectivaCompleta(
+  dupla: {
+    trilha: DuplaParaResumo["trilha"];
+    status: DuplaParaResumo["status"];
+    iniciada_em: string | null;
+    encerrada_em?: string | null;
+    encontros: { numero: number; status: string }[];
+  },
+  hoje: Date = new Date()
+): boolean {
+  const enc16 = dupla.encontros.some(
+    (e) => e.numero === 16 && e.status === "realizado"
+  );
+  const fechada =
+    dupla.status === "concluida" ||
+    dupla.status === "encerrada" ||
+    !!dupla.encerrada_em;
+  // trilha especialista (spec item 4): sem encontro 16, o fechamento ou o
+  // marco de 3 meses da trilha fecham a fase — ela é história
+  const prazoPassou =
+    dupla.trilha === "especialista" &&
+    prazoTrilhaEspecialista(dupla.iniciada_em, hoje)?.estado === "passou";
+  return enc16 || fechada || prazoPassou;
+}
+
+/** Classifica o estágio da retrospectiva de uma dupla:
+ *  - "zerada": 0 encontros/sessões realizados (sem conteúdo, fica fora);
+ *  - "completa": >= 1 realizado e marco de completude atingido (16º
+ *    encontro, fechamento ou marco de 3 meses da especialista);
+ *  - "inicial": 1 encontro/sessão realizado (abaixo do corte de significância);
+ *  - "parcial": >= 2 encontros/sessões realizados, ainda em andamento. */
+export function faseRetrospectiva(
+  dupla: {
+    trilha: DuplaParaResumo["trilha"];
+    status: DuplaParaResumo["status"];
+    iniciada_em: string | null;
+    encerrada_em?: string | null;
+    encontros: { numero: number; status: string }[];
+  },
+  hoje: Date = new Date()
+): FaseRetrospectiva {
+  const realizados = dupla.encontros.filter(
+    (e) => e.status === "realizado"
+  ).length;
+  if (realizados === 0) return "zerada";
+  if (retrospectivaCompleta(dupla, hoje)) return "completa";
+  if (realizados === 1) return "inicial";
+  return "parcial";
+}
+
+/** Derives the whole retrospective. `desbloqueada` means available to the
+ *  reader/generator: at least one realized encounter (any stage). The
+ *  `fase` keeps the honest stage, including "completa" only at the
+ *  completion mark. Sections degrade gracefully: missing instrument/PDM
+ *  data simply returns null and the UI omits the block. */
 export function dadosRetrospectiva(input: {
   dupla: DuplaParaRetro;
   passos: PassoGuia[];
   /** espelha a assinatura alargada de dadosResumoJornada (0190): o jovem
    *  alimenta com o cronograma da própria RPC, sem row completa */
-  eventos: Pick<CicloEvento, "tipo" | "data">[];
+  eventos: (Pick<CicloEvento, "tipo" | "data"> & {
+    titulo?: string | null;
+    numero?: number | null;
+  })[];
   /** closure stamp — encerramentos.created_at or encerrada_em */
   fim: string | null;
   hoje?: Date;
@@ -167,22 +258,15 @@ export function dadosRetrospectiva(input: {
   starSeries?: { numero: number; estrelas: number }[];
   /** mentor/staff view → include internal record fields; mentee → false */
   comNotasInternas: boolean;
+  /** Edição do mentor: o tema que só repete o título do encontro no
+   *  cronograma (o padrão do formulário) não é assunto da conversa. */
+  semTituloDoCronograma?: boolean;
 }): DadosRetrospectiva {
   const { dupla } = input;
   const hoje = input.hoje ?? new Date();
-
-  const enc16 = dupla.encontros.some(
-    (e) => e.numero === 16 && e.status === "realizado"
-  );
-  const fechada =
-    dupla.status === "concluida" ||
-    dupla.status === "encerrada" ||
-    !!dupla.encerrada_em;
-  // trilha especialista (spec item 4): sem encontro 16, o fechamento ou o
-  // marco de 3 meses da trilha abrem a retrospectiva — ela é história
-  const prazoPassou =
-    dupla.trilha === "especialista" &&
-    prazoTrilhaEspecialista(dupla.iniciada_em, hoje)?.estado === "passou";
+  const titulosDoCronograma = input.semTituloDoCronograma
+    ? titulosDeEncontro(input.eventos)
+    : null;
 
   const encontros: RetroEncontro[] = dupla.encontros
     .filter((e) => e.status === "realizado")
@@ -196,12 +280,8 @@ export function dadosRetrospectiva(input: {
           texto: r.atividades.join(" · "),
         });
       }
-      if (r?.proximo_passo) {
-        trechos.push({
-          rotulo: "Próximo passo",
-          texto: PROXIMO_PASSO_LABEL[r.proximo_passo] ?? r.proximo_passo,
-        });
-      }
+      const proximo = textoDoProximoPasso(r);
+      if (proximo) trechos.push({ rotulo: "Próximo passo", texto: proximo });
       if (input.comNotasInternas && r) {
         if (r.reflexoes) {
           trechos.push({ rotulo: "Reflexões", texto: r.reflexoes });
@@ -220,9 +300,13 @@ export function dadosRetrospectiva(input: {
         }
       }
       return {
+        id: e.id ?? null,
         numero: e.numero,
         data: e.realizado_em ?? e.data_hora,
-        tema: r?.tema ?? null,
+        tema:
+          titulosDoCronograma && ehTituloDoCronograma(r?.tema, titulosDoCronograma)
+            ? null
+            : (r?.tema ?? null),
         avaliacao: r?.avaliacao ?? null,
         trechos,
       };
@@ -295,8 +379,13 @@ export function dadosRetrospectiva(input: {
       )
     : null;
 
+  const fase = faseRetrospectiva(dupla, hoje);
+
   return {
-    desbloqueada: enc16 || fechada || prazoPassou,
+    fase,
+    desbloqueada: retrospectivaDesbloqueada(dupla),
+    inicioTurma: aberturaDaTurma(input.eventos),
+    conversas: conversasDaDupla(encontros),
     resumo,
     encontros,
     combinados,
@@ -305,6 +394,37 @@ export function dadosRetrospectiva(input: {
     pdm: input.pdm ?? null,
     starSeries,
   };
+}
+
+function chaveDeTitulo(texto: string) {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Títulos dos encontros no cronograma da turma, como chave de comparação. */
+export function titulosDeEncontro(
+  eventos: readonly { tipo: string; titulo?: string | null }[],
+): Set<string> {
+  return new Set(
+    eventos.flatMap((e) =>
+      e.tipo === "encontro" && e.titulo?.trim() ? [chaveDeTitulo(e.titulo)] : [],
+    ),
+  );
+}
+
+/** O tema só repete o título de um encontro do cronograma, ou é um
+ *  "Encontro 3" genérico: não diz sobre o que a dupla conversou. */
+export function ehTituloDoCronograma(
+  tema: string | null | undefined,
+  titulos: ReadonlySet<string>,
+): boolean {
+  if (!tema?.trim()) return false;
+  const chave = chaveDeTitulo(tema);
+  return titulos.has(chave) || /^encontro \d+$/.test(chave);
 }
 
 /** One derived checklist line appended to the resumo snapshot — keeps
@@ -338,6 +458,7 @@ export function linhaChecklistResumo(checklist: {
  *  rows; declaring the real imported types here would couple the helper
  *  to three different modules for zero behavioral gain. */
 type JovemRetroInput = {
+  inicioTurma?: string | null;
   /** jornada.dupla — the jovem_duplas view row fields the summary needs */
   dupla: {
     trilha: DuplaParaResumo["trilha"];
@@ -349,6 +470,7 @@ type JovemRetroInput = {
   mentoradoNome: string;
   /** cronograma da RPC (EventoJornada) — dá `passos` e `eventos` */
   cronograma: {
+    titulo?: string | null;
     numero: number | null;
     data: string | null;
     tipo: string;
@@ -357,6 +479,7 @@ type JovemRetroInput = {
   }[];
   /** encontros reais dela (getJovemEncontros filtrado pra dupla) */
   encontros: {
+    id?: string | null;
     numero: number;
     status: string;
     data_hora: string | null;
@@ -383,8 +506,6 @@ type JovemRetroInput = {
     temas?: string[] | null;
   }[];
   pdm?: PdmResumo | null;
-  /** a RPC decide quem destrava — a lib não repete a régua */
-  desbloqueada: boolean;
   hoje?: Date;
 };
 
@@ -422,6 +543,7 @@ export function dadosRetrospectivaJovem(
       mentor: { nome: input.dupla.mentorNome },
       mentorado: { nome: input.mentoradoNome },
       encontros: input.encontros.map((e) => ({
+        id: e.id ?? null,
         numero: e.numero,
         status: e.status as DuplaParaResumo["encontros"][number]["status"],
         data_hora: e.data_hora,
@@ -443,6 +565,7 @@ export function dadosRetrospectivaJovem(
     eventos: input.cronograma.map((e) => ({
       tipo: e.tipo as Pick<CicloEvento, "tipo">["tipo"],
       data: e.data,
+      titulo: e.titulo,
     })),
     fim: input.dupla.encerrada_em,
     hoje: input.hoje,
@@ -459,8 +582,13 @@ export function dadosRetrospectivaJovem(
     comNotasInternas: false,
   });
 
-  // a régua destrava no banco (a RPC conta com o estado real); a derivação
-  // local só cobre o que a jovem carrega — sem a trava da RPC o recorte
-  // poderia abrir cedo com dados parciais
-  return { ...dados, desbloqueada: input.desbloqueada };
+  // Disponibilidade e fase derivam do conteúdo real: qualquer encontro
+  // realizado abre a retrospectiva; "completa" continua reservada ao marco
+  // de completude (16º/fechada/prazo especialista). A leitura publicada
+  // usa esta mesma derivação viva.
+  return {
+    ...dados,
+    inicioTurma: input.inicioTurma ?? dados.inicioTurma,
+    conversas: conversasDaDupla(dados.encontros, input.avaliacoes),
+  };
 }

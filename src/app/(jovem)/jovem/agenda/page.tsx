@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import {
   CalendarBlank,
+  CalendarPlus,
+  CaretDown,
   ClockCounterClockwise,
-  Sparkle,
   SunHorizon,
   WhatsappLogo,
 } from "@phosphor-icons/react/dist/ssr";
@@ -573,6 +574,34 @@ export default async function JovemAgenda() {
           />
         )}
 
+      {/* Próximos encontros logo abaixo do Próximo passo */}
+      {encontros.length > 0 && futuros.length > 0 && (
+        <section aria-labelledby="agenda-proximos" className="space-y-2">
+          <h2 id="agenda-proximos" className="text-base font-semibold">
+            Próximos
+          </h2>
+          <Card mobileFlat="section">
+            <CardContent className="divide-y divide-border/60 p-0">
+              {futuros.map((e) => (
+                <EncontroLinha
+                  key={e.id}
+                  e={e}
+                  futuro
+                  agora={agora}
+                  duplaAtiva={ativaPorDupla.get(e.dupla_id) ?? false}
+                  trilha={trilhaPorDupla.get(e.dupla_id) ?? "dpp"}
+                  rotulo={rotuloDaLinha(e)}
+                  adiantado={e.adiantado}
+                  sugestoes={
+                    e.dupla_id === duplaDpp?.id ? sugestoesAgendar : null
+                  }
+                />
+              ))}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
       {/* o que a agenda pede do jovem — a mesma lista da home, no recorte
           daqui (sem desfecho, retroativo, avaliação). Some quando não há
           pedido: a agenda segue sendo consulta */}
@@ -593,7 +622,7 @@ export default async function JovemAgenda() {
           pergunta na agenda dele — o jovem também é lado e responde pela
           dupla (a RPC é a mesma do mentor) */}
       {recessosDaAgenda.length > 0 && duplaDpp?.id != null && (
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="space-y-3 p-4">
             <div className="flex items-start gap-3">
               <span
@@ -636,15 +665,15 @@ export default async function JovemAgenda() {
           abre o "Combinar o plano" — qualquer um dos quatro papéis
           propõe (US4) */}
       {(combinadoPlano != null || mostrarCombinarPlano) && (
-        <Card id="plano" className="scroll-mt-20">
+        <Card id="plano" mobileFlat="section" className="scroll-mt-20">
           <CardContent className="space-y-3 p-4">
             <h2 className="text-base font-semibold">Pra ficar em dia</h2>
             {combinadoPlano ? (
               <>
                 <p className="text-sm text-muted-foreground">
                   {combinadoPlano.status === "contestado"
-                    ? "O plano anterior não serviu. Uma nova versão pode ser combinada."
-                    : "O plano pra colocar vocês em dia."}
+                    ? "O plano anterior não funcionou. Vocês podem montar outro juntos."
+                    : "Os próximos passos pra colocar os encontros em dia."}
                 </p>
                 <PlanoAcordosCard
                   plano={combinadoPlano}
@@ -665,18 +694,41 @@ export default async function JovemAgenda() {
                       : null
                   }
                   combinadoHref="/jovem/combinado"
+                  agruparSecundarias
                 />
                 {(combinadoPlano.status === "aceito" ||
                   combinadoPlano.status === "ativo") &&
-                  roteirosJovem && (
-                    <RoteirosPlano
-                      roteiros={roteirosJovem.roteiros.filter(
-                        (r) => r.plano_id === combinadoPlano.id
-                      )}
-                      planoVersao={combinadoPlano.versao}
-                      hrefDe={(n) => `/jovem/roteiro/${n}`}
-                    />
-                  )}
+                  roteirosJovem &&
+                  (() => {
+                    const roteirosDoPlano = roteirosJovem.roteiros.filter(
+                      (r) =>
+                        r.plano_id === combinadoPlano.id &&
+                        r.status !== "substituido"
+                    );
+                    if (roteirosDoPlano.length === 0) return null;
+                    return (
+                      <details className="group/roteiros border-t border-foreground/10 pt-2">
+                        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
+                          <span>
+                            Roteiros do plano ({roteirosDoPlano.length})
+                          </span>
+                          <CaretDown
+                            aria-hidden
+                            size={14}
+                            className="transition-transform group-open/roteiros:rotate-180"
+                          />
+                        </summary>
+                        <div className="pt-2">
+                          <RoteirosPlano
+                            roteiros={roteirosDoPlano}
+                            planoVersao={combinadoPlano.versao}
+                            hrefDe={(n) => `/jovem/roteiro/${n}`}
+                            semCabecalho
+                          />
+                        </div>
+                      </details>
+                    );
+                  })()}
                 {combinadoPlano.status === "contestado" &&
                   duplaDppId != null && (
                     <CombinarPlano
@@ -689,8 +741,8 @@ export default async function JovemAgenda() {
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">
-                  Atrasaram? Vocês podem combinar um plano pra ficar em
-                  dia. A proposta sai respondendo uma pergunta por vez.
+                  A agenda apertou? Vocês podem montar um plano pra ficar em dia
+                  em poucas perguntas.
                 </p>
                 {duplaDppId != null && (
                   <CombinarPlano duplaId={duplaDppId} lado="mentorado" />
@@ -720,7 +772,7 @@ export default async function JovemAgenda() {
                 d.mentor_id
               );
               return (
-                <Card key={d.id}>
+                <Card key={d.id} mobileFlat="section">
                   <CardContent className="space-y-3 p-5">
                     <div className="flex flex-wrap items-center gap-3">
                       <Avatar
@@ -750,7 +802,7 @@ export default async function JovemAgenda() {
                           aria-label={`Chamar ${esp.nome} no WhatsApp`}
                           className={cn(
                             buttonVariants({ variant: "outline", size: "sm" }),
-                            "shrink-0"
+                            "min-h-11 min-w-11 shrink-0 md:pointer-fine:min-h-7 md:pointer-fine:min-w-0"
                           )}
                         >
                           <WhatsappLogo size={15} aria-hidden />
@@ -779,9 +831,9 @@ export default async function JovemAgenda() {
                       <div className="space-y-2">
                         <p className="text-sm text-muted-foreground">
                           {esp.primeiro ?? "Seu especialista"} ainda não
-                          abriu horários livres. Pede por aqui que quem
-                          aceitar propõe um horário com você
-                          {esp.wa ? ", ou chama no WhatsApp" : ""}.
+                          abriu horários livres. Envie o pedido por aqui pra
+                          combinarem um horário
+                          {esp.wa ? ", ou chame no WhatsApp" : ""}.
                         </p>
                         <PedirEspecialistaDialog
                           especialistas={pedidosEsp.catalogo}
@@ -790,22 +842,34 @@ export default async function JovemAgenda() {
                           preEspId={d.mentor_id}
                           trigger={
                             <Button variant="outline" size="sm">
-                              <Sparkle size={15} aria-hidden />
+                              <CalendarPlus size={15} aria-hidden />
                               Pedir sessão com {esp.quem}
                             </Button>
                           }
                         />
                       </div>
                     ) : (
-                      <JovemEspSlots
-                        espId={d.mentor_id!}
-                        slots={slots}
-                        especialistas={pedidosEsp.catalogo}
-                        trilhasAtivas={trilhasAtivasEsp}
-                        slotsPorEsp={{ [d.mentor_id!]: slots }}
-                        disponibilidade={dispJovem}
-                        ocupados={ocupadosRotulados}
-                      />
+                      <details className="group/slots">
+                        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
+                          <span>Ver horários {esp.deQuem}</span>
+                          <CaretDown
+                            aria-hidden
+                            size={14}
+                            className="text-muted-foreground transition-transform group-open/slots:rotate-180"
+                          />
+                        </summary>
+                        <div className="mt-3">
+                          <JovemEspSlots
+                            espId={d.mentor_id!}
+                            slots={slots}
+                            especialistas={pedidosEsp.catalogo}
+                            trilhasAtivas={trilhasAtivasEsp}
+                            slotsPorEsp={{ [d.mentor_id!]: slots }}
+                            disponibilidade={dispJovem}
+                            ocupados={ocupadosRotulados}
+                          />
+                        </div>
+                      </details>
                     )}
                   </CardContent>
                 </Card>
@@ -816,7 +880,7 @@ export default async function JovemAgenda() {
       )}
 
       {encontros.length === 0 ? (
-        <Card>
+        <Card mobileFlat="section">
           <CardContent className="flex flex-col items-center gap-2.5 py-10 text-center text-sm text-muted-foreground">
             <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
               <CalendarBlank size={18} aria-hidden />
@@ -828,38 +892,8 @@ export default async function JovemAgenda() {
           </CardContent>
         </Card>
       ) : (
-        <>
-          {futuros.length > 0 && (
-            <section aria-labelledby="agenda-proximos" className="space-y-2">
-              <h2
-                id="agenda-proximos"
-                className="text-base font-semibold"
-              >
-                Próximos
-              </h2>
-              <Card>
-                <CardContent className="divide-y divide-border/60 p-0">
-                  {futuros.map((e) => (
-                    <EncontroLinha
-                      key={e.id}
-                      e={e}
-                      futuro
-                      agora={agora}
-                      duplaAtiva={ativaPorDupla.get(e.dupla_id) ?? false}
-                      trilha={trilhaPorDupla.get(e.dupla_id) ?? "dpp"}
-                      rotulo={rotuloDaLinha(e)}
-                      adiantado={e.adiantado}
-                      sugestoes={
-                        e.dupla_id === duplaDpp?.id ? sugestoesAgendar : null
-                      }
-                    />
-                  ))}
-                </CardContent>
-              </Card>
-            </section>
-          )}
-          {passados.length > 0 && (
-            <section aria-labelledby="agenda-historico" className="space-y-2">
+        passados.length > 0 && (
+          <section aria-labelledby="agenda-historico" className="space-y-2">
               <h2
                 id="agenda-historico"
                 className="text-base font-semibold"
@@ -929,8 +963,7 @@ export default async function JovemAgenda() {
                 }
               />
             </section>
-          )}
-        </>
+          )
       )}
     </div>
   );

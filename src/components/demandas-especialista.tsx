@@ -167,7 +167,7 @@ export function DemandasEspecialista({
               <Input
                 value={busca}
                 onChange={(e) => setBusca(e.currentTarget.value)}
-                placeholder="Buscar por jovem, demanda ou motivo…"
+                placeholder="Buscar por jovem ou assunto…"
                 aria-label="Buscar pedidos"
                 className="pl-8"
               />
@@ -208,7 +208,7 @@ export function DemandasEspecialista({
         )}
 
         {emAberto.length === 0 && aceitas.length === 0 ? (
-          <Card>
+          <Card mobileFlat="section">
             <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
               <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
                 <HandHeart aria-hidden size={18} />
@@ -220,8 +220,7 @@ export function DemandasEspecialista({
           </Card>
         ) : emAberto.length > 0 && visiveis.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhum pedido bate com a busca. Limpa o filtro pra ver o mural
-            inteiro.
+            Nenhum pedido com esses filtros. Limpe a busca pra ver todos.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -232,8 +231,8 @@ export function DemandasEspecialista({
               const tomada = tomadas.has(s.id);
               return (
                 <li key={s.id}>
-                  <Card>
-                    <CardContent className="space-y-3 py-4">
+                  <Card mobileFlat="section">
+                    <CardContent className="space-y-3 sm:py-4">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">
@@ -247,7 +246,7 @@ export function DemandasEspecialista({
                               variant="outline"
                               className="border-[var(--warn)]/60 text-[var(--warn-text)]"
                             >
-                              Direcionada a você
+                              Direcionado a você
                             </Badge>
                           )}
                           {s.origem === "jovem" && (
@@ -272,7 +271,7 @@ export function DemandasEspecialista({
                           sem ações até o refresh tirá-lo do mural */}
                       {tomada ? (
                         <p className="text-sm text-muted-foreground">
-                          Já foi aceita por outro especialista.
+                          Outro especialista já aceitou este pedido.
                         </p>
                       ) : (
                         <SolicitacaoNegociacao
@@ -297,8 +296,8 @@ export function DemandasEspecialista({
         )}
 
         {aceitas.length > 0 && (
-          <Card>
-            <CardContent className="space-y-1 py-4">
+          <Card mobileFlat="section">
+            <CardContent className="space-y-1 sm:py-4">
               <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 Sessões confirmadas
               </p>

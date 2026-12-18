@@ -2858,8 +2858,8 @@ export async function desfazerNaoAconteceu(encontroId: string, duplaId: string) 
 /** Troca SÓ o link da chamada de um encontro agendado — sem tocar data,
  *  status ou motivo (o campo morava dentro do fluxo de remarcar). O mentor
  *  da dupla escreve direto (a RLS escopa à dupla dele); o mentorado passa
- *  pela RPC definer da 0072 com a MESMA data — data igual não é remarcação,
- *  então motivo não é cobrado. `link` vazio/null remove o link (gesto
+ *  pela RPC definer da 0256, que vale pras duas trilhas e valida vínculo,
+ *  status e futuro no banco. `link` vazio/null remove o link (gesto
  *  legítimo: a chamada migrou pra fora da plataforma). */
 export async function salvarLinkEncontro(encontroId: string, link: string | null) {
   if (await demoAtivo()) return { error: DEMO_MSG };
@@ -2894,18 +2894,13 @@ export async function salvarLinkEncontro(encontroId: string, link: string | null
   }
 
   if (eu.role === "mentorado") {
-    // a RPC exige data futura ("agendamento é sempre pra frente") — encontro
-    // já passado não tem como trocar só o link por ela; a saída honesta é a
-    // remarcação, que edita data e link juntos
-    if (encontro.data_hora == null || new Date(encontro.data_hora).getTime() <= Date.now()) {
-      return { error: "Esse encontro já passou. Pra trocar o link, remarque a data junto." };
-    }
-    const { data, error } = await supabase.rpc("agendar_encontro_mentorado", {
-      p_dupla: encontro.dupla_id,
-      p_numero: encontro.numero,
-      p_data_hora: encontro.data_hora,
+    // 0256: RPC própria do gesto, uniforme pras duas trilhas — antes o ramo
+    // pegava carona na agendar_encontro_mentorado, que trava trilha dpp e
+    // deixava sessão com especialista sem caminho. Futuro, status e vínculo
+    // são validados lá dentro, com as mesmas mensagens da leitura acima
+    const { data, error } = await supabase.rpc("salvar_link_encontro_mentorado", {
+      p_encontro: encontroId,
       p_link: linkLimpo,
-      p_motivo: null,
     });
     if (error) return { error: erroAmigavel(error) };
     const ret = retornoRpc(data);

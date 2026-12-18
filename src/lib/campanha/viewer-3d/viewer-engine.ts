@@ -53,6 +53,7 @@ export type ModoCenaKit3D =
   | { tipo: "unico"; modelo: ModeloItem3D; url: string };
 
 export interface OpcoesMountKitViewer3D {
+  previaPublica?: boolean;
   cena: ModoCenaKit3D;
   kit: KitTipo3D;
   nivelInicial: Exclude<NivelViewer3D, "T0">;
@@ -360,6 +361,7 @@ export async function mountKitViewer(
   let disposed = false;
   let contextLost = false;
   let firstFrameSent = false;
+  let modelosNaCena = false;
   let firstFrameMs: number | null = null;
   let renderCalls = 0;
   let rafId: number | null = null;
@@ -506,7 +508,7 @@ export async function mountKitViewer(
     if (disposed || contextLost) return;
     renderer.render(scene, camera);
     renderCalls += 1;
-    if (!firstFrameSent) {
+    if (modelosNaCena && !firstFrameSent) {
       firstFrameSent = true;
       firstFrameMs = Math.round(performance.now() - tInicio);
       opcoes.onFirstFrame?.(lerTelemetria());
@@ -753,10 +755,11 @@ export async function mountKitViewer(
 
   const grupoRaiz = new THREE.Group();
   scene.add(grupoRaiz);
+  const carregar = (url: string) => loader.loadAsync(opcoes.previaPublica ? `/demo${url}` : url);
 
   try {
     if (opcoes.cena.tipo === "unico") {
-      const gltf = await loader.loadAsync(opcoes.cena.url);
+      const gltf = await carregar(opcoes.cena.url);
       if (disposed) {
         descartarObjeto3D(gltf.scene);
       } else {
@@ -771,11 +774,11 @@ export async function mountKitViewer(
       }
     } else {
       const urls = [
-        loader.loadAsync(MODELO_3D_URLS.caderneta),
-        loader.loadAsync(MODELO_3D_URLS.estojo),
-        loader.loadAsync(MODELO_3D_URLS.canetas),
+        carregar(MODELO_3D_URLS.caderneta),
+        carregar(MODELO_3D_URLS.estojo),
+        carregar(MODELO_3D_URLS.canetas),
         ...(opcoes.cena.kit === "completo"
-          ? [loader.loadAsync(MODELO_3D_URLS.copo)]
+          ? [carregar(MODELO_3D_URLS.copo)]
           : []),
       ];
       const carregados = await Promise.all(urls);
@@ -833,6 +836,7 @@ export async function mountKitViewer(
     }
 
     if (!disposed) {
+      modelosNaCena = true;
       renderOnce();
       if (sweepActive) {
         requestRender();

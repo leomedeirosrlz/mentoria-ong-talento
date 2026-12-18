@@ -31,13 +31,14 @@ import {
   formatarIntervaloJanela,
 } from "../shared/formatadores";
 import { TrilhaMarcosCampanha } from "../shared/trilha-marcos-campanha";
-import { VitrineKit3D } from "../shared/vitrine-kit-3d";
+import { VitrineKit3D, type VitrineKit3DProps } from "../shared/vitrine-kit-3d";
 import type {
   ItemChecklistCampanhaVM,
   PaginaCampanhaJovemVM,
 } from "../shared/tipos";
 
 export type PaginaCampanhaJovemProps = {
+  demo?: VitrineKit3DProps["demo"];
   dados: PaginaCampanhaJovemVM;
   visual3dPadrao?: ReactNode;
   visual3dCompleto?: ReactNode;
@@ -53,14 +54,15 @@ export type PaginaCampanhaJovemProps = {
 type KitSelecionado = "padrao" | "completo";
 
 function textoProgressoPassos(progresso: ProgressoKitCompletoJovem): string {
-  return `${Math.min(progresso.totalQuitados, progresso.meta)} de ${progresso.meta} passos`;
+  if (!progresso.elegivel) return progresso.texto;
+  return `${Math.min(progresso.totalQuitados, progresso.meta)} de ${progresso.meta} ${progresso.meta === 1 ? "passo" : "passos"}`;
 }
 
 function notaSeguraJovem(
   item: ItemChecklistCampanhaVM,
   progresso: ProgressoKitCompletoJovem
 ): string | null {
-  if (item.chave === "jovem:encontros_16_12") {
+  if (item.chave === "jovem:encontros_esperados_menos_um") {
     if (item.cumprido) return `${Math.min(progresso.totalQuitados, progresso.meta)} de ${progresso.meta} · desbloqueado`;
     return textoProgressoPassos(progresso);
   }
@@ -71,10 +73,10 @@ function pluralPassos(quantidade: number, singular: string, plural: string) {
   return `${quantidade} ${quantidade === 1 ? singular : plural}`;
 }
 
-/** Cartão discreto do requisito 16/12. Só aparece enquanto falta passo:
+/** Cartão discreto da régua de encontros. Só aparece enquanto falta passo:
  *  completo ele volta à linha comum do checklist para não competir com a
  *  celebração do kit desbloqueado. */
-function ItemPassos16Jovem({
+function ItemPassosKitCompletoJovem({
   item,
   progresso,
   mostrarAcoes,
@@ -95,6 +97,7 @@ function ItemPassos16Jovem({
   const faltam = Math.max(meta - total, 0);
   const restantes = Math.max(meta - realizados - regularizados, 0);
   const textoRegularizados = pluralPassos(regularizados, "regularizado", "regularizados");
+  const minimosComRegistro = Math.max(meta - progresso.limiteRegularizados, 0);
   return (
     <li className="py-3">
       <div className="rounded-xl border border-border/70 bg-card/70 p-4">
@@ -108,10 +111,14 @@ function ItemPassos16Jovem({
             <div className="min-w-0">
               <h4 className="text-sm font-medium text-foreground">{item.titulo}</h4>
               <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
-                {total} de {meta} passos · {faltam === 1 ? "falta 1" : `faltam ${faltam}`}
+                {progresso.elegivel
+                  ? `${total} de ${meta} ${meta === 1 ? "passo" : "passos"} · ${faltam === 1 ? "falta 1" : `faltam ${faltam}`}`
+                  : progresso.texto}
               </p>
               <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                {realizados} com registro · {textoRegularizados} (até {progresso.limiteRegularizados})
+                {progresso.elegivel
+                  ? `${realizados} com registro · ${textoRegularizados} (até ${progresso.limiteRegularizados})`
+                  : "A régua abre depois do primeiro encontro oficial vencido."}
               </p>
             </div>
           </div>
@@ -130,7 +137,7 @@ function ItemPassos16Jovem({
         </div>
 
         <div className="mt-3 sm:pl-[30px]">
-          <BarraSegmentada
+          {progresso.elegivel && <BarraSegmentada
             denominador={meta}
             altura="sm"
             segmentos={[
@@ -146,8 +153,10 @@ function ItemPassos16Jovem({
               },
               { valor: restantes, rotulo: "restantes" },
             ]}
-            ariaLabel={`${total} de ${meta} passos: ${realizados} com registro, ${textoRegularizados} e ${restantes} restantes`}
-          />
+            ariaLabel={progresso.elegivel
+              ? `${total} de ${meta} passos: ${realizados} com registro, ${textoRegularizados} e ${restantes} restantes`
+              : progresso.texto}
+          />}
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Até {progresso.limiteRegularizados} passos regularizados contam; o plano organiza a retomada e não vira passo.
           </p>
@@ -172,7 +181,7 @@ function ItemPassos16Jovem({
               <ul className="list-disc space-y-1 pl-4">
                 <li>Encontros que aconteceram e foram registrados contam.</li>
                 <li>
-                  Até {progresso.limiteRegularizados} passos regularizados também contam, então pelo menos {progresso.meta - progresso.limiteRegularizados} passos do total vêm de encontros registrados.
+                  Até {progresso.limiteRegularizados} passos regularizados também contam{minimosComRegistro > 0 ? `, então pelo menos ${minimosComRegistro} passos do total vêm de encontros registrados` : ""}.
                 </li>
                 <li>
                   A regularização é feita com seu mentor ou com a equipe. O plano para ficar em dia organiza a retomada, mas não conta como passo.
@@ -205,9 +214,9 @@ function ItensChecklistJovem({
       )}
     >
       {itens.map((item) => {
-        if (item.chave === "jovem:encontros_16_12" && !item.cumprido) {
+        if (item.chave === "jovem:encontros_esperados_menos_um" && !item.cumprido) {
           return (
-            <ItemPassos16Jovem
+            <ItemPassosKitCompletoJovem
               key={item.chave}
               item={item}
               progresso={progresso}
@@ -297,6 +306,7 @@ function ItensChecklistJovem({
 
 /** Página dedicada da campanha para o jovem mentorado (T043). */
 export function PaginaCampanhaJovem({
+  demo,
   dados,
   visual3dPadrao,
   visual3dCompleto,
@@ -554,6 +564,7 @@ export function PaginaCampanhaJovem({
               <div className="min-w-0 lg:col-span-7">
                 {slotVisual ?? (
                   <VitrineKit3D
+                    demo={demo}
                     kit={kitSelecionado}
                     titulo={
                       kitSelecionado === "padrao"

@@ -136,7 +136,8 @@ export async function loginComSenha(
   // "E-mail" (strict mode violation)
   await page.locator("#email").fill(email);
   await page.locator("#senha").fill(senha);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  // exact: true — o botão "Entrar com Google" também contém "Entrar"
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     // login + redirect do middleware em preview frio passa dos 15s às vezes
     timeout: 30_000,
@@ -170,6 +171,21 @@ export async function agirComConfirma(
       }
       await new Promise((r) => setTimeout(r, 600));
     }
+  }
+}
+
+/** /jovem/agenda, "Mentoria especializada": desde a agenda enxuta (265fd567)
+ *  os chips de horário de cada especialista moram num <details> fechado
+ *  ("Ver horários de …"), então ficam no DOM mas invisíveis até abrir.
+ *  Abre todos os da seção; o que já está aberto fica como está. */
+export async function abrirHorariosEspecialista(page: Page) {
+  const detalhes = page.locator(
+    'section[aria-labelledby="agenda-esp"] details'
+  );
+  await expect(detalhes.first()).toBeVisible({ timeout: 15_000 });
+  for (const d of await detalhes.all()) {
+    if (await d.evaluate((el) => (el as HTMLDetailsElement).open)) continue;
+    await d.locator(":scope > summary").click();
   }
 }
 

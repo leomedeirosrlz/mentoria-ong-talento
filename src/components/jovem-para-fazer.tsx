@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   CalendarDots,
@@ -17,8 +18,15 @@ import {
   Star,
   XCircle,
 } from "@phosphor-icons/react";
+import { marcarCombinadoFeito } from "@/lib/actions";
 import { maxEncontros } from "@/lib/ciclo";
-import type { PendenciaJovem, TipoPendencia } from "@/lib/pendencias-jovem";
+import { demoAtivoClient } from "@/lib/demo/shared";
+import { toast } from "@/lib/toast";
+import {
+  pendenciaTemAcao,
+  type PendenciaJovem,
+  type TipoPendencia,
+} from "@/lib/pendencias-jovem";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import {
   AvaliarPendenteButton,
@@ -85,6 +93,8 @@ export function JovemParaFazer({
   maxVisiveis = 3,
   mediaPorDupla,
   totalAntesPromocao,
+  ocultarCombinados = false,
+  acaoPrincipal = true,
 }: {
   pendencias: PendenciaJovem[];
   /** alvoId → row + régua da dupla (só encontros viram gesto na tela). */
@@ -106,14 +116,38 @@ export function JovemParaFazer({
    *  promovido (`pendencias.length === 0 && totalAntesPromocao > 0`), oculta
    *  a seção para não exibir o falso vazio "Nada pendente por agora". */
   totalAntesPromocao?: number;
+  /** Evita repetir combinados abertos quando Meus combinados já está aberto na tela. */
+  ocultarCombinados?: boolean;
+  /** Permite rebaixar o 1º item para outline quando o card do próximo encontro
+   *  segura o CTA preenchido na 1ª dobra. */
+  acaoPrincipal?: boolean;
 }) {
-  if (pendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
+  const listaPendencias = ocultarCombinados
+    ? pendencias.filter((p) => p.tipo !== "combinado")
+    : pendencias;
+
+  if (listaPendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
     return null;
   }
 
-  const visiveis = pendencias.slice(0, maxVisiveis);
-  const resto = pendencias.slice(maxVisiveis);
-  const ctxItem = { encontros, pendentes, retro, primeiroNome, mediaPorDupla };
+  const visiveis = listaPendencias.slice(0, maxVisiveis);
+  const resto = listaPendencias.slice(maxVisiveis);
+  const ctxItem = {
+    encontros,
+    pendentes,
+    retro,
+    primeiroNome,
+    mediaPorDupla,
+  };
+  // Único botão preenchido: destaque do motor com ação; sem ele, a primeira
+  // acionável. Encerrar a tarefa (ação real da linha) tira o item da lista
+  // e o próximo assume — sem botão que só troca a cor do CTA.
+  const temBotao = (p: PendenciaJovem) =>
+    pendenciaTemBotao(p, encontros, pendentes, retro);
+  const idEmDestaque = !acaoPrincipal
+    ? null
+    : (listaPendencias.find((p) => p.destaque && temBotao(p)) ??
+        listaPendencias.find(temBotao))?.id ?? null;
 
   return (
     <section aria-labelledby={id} className="space-y-3">
@@ -122,7 +156,7 @@ export function JovemParaFazer({
       </h2>
       <Card className="animate-enter" style={{ "--i": 1 } as React.CSSProperties}>
         <CardContent className="p-0">
-          {pendencias.length === 0 ? (
+          {listaPendencias.length === 0 ? (
             <p className="flex items-center gap-3 px-5 py-3.5 text-sm text-muted-foreground">
               <CheckCircle
                 size={18}
@@ -130,13 +164,18 @@ export function JovemParaFazer({
                 className="shrink-0 text-[var(--ok-text)]"
                 aria-hidden
               />
-              Nada pendente por agora. Bom trabalho!
+              Tudo em dia por aqui.
             </p>
           ) : (
             <>
               <ul className="divide-y divide-border/60">
                 {visiveis.map((p) => (
-                  <PendenciaItem key={p.id} p={p} {...ctxItem} />
+                  <PendenciaItem
+                    key={p.id}
+                    p={p}
+                    emDestaque={p.id === idEmDestaque}
+                    {...ctxItem}
+                  />
                 ))}
               </ul>
               {resto.length > 0 && (
@@ -152,7 +191,12 @@ export function JovemParaFazer({
                   <Collapsible.Panel>
                     <ul className="divide-y divide-border/60 border-t border-border/60">
                       {resto.map((p) => (
-                        <PendenciaItem key={p.id} p={p} {...ctxItem} />
+                        <PendenciaItem
+                          key={p.id}
+                          p={p}
+                          emDestaque={p.id === idEmDestaque}
+                          {...ctxItem}
+                        />
                       ))}
                     </ul>
                   </Collapsible.Panel>
@@ -166,8 +210,22 @@ export function JovemParaFazer({
   );
 }
 
+function pendenciaTemBotao(
+  p: PendenciaJovem,
+  encontros: Record<string, EncontroCtx>,
+  pendentes: AvaliacaoPendente[],
+  retro: { duplaId: string | null; numeros: number[] }
+): boolean {
+  return pendenciaTemAcao(p, {
+    encontroAtivo: (id) => Boolean(encontros[id]?.ativa),
+    temRetroativo: retro.duplaId != null && retro.numeros.length > 0,
+    temAvaliacao: (id) => pendentes.some((a) => a.encontroId === id),
+  });
+}
+
 function PendenciaItem({
   p,
+  emDestaque,
   encontros,
   pendentes,
   retro,
@@ -175,6 +233,7 @@ function PendenciaItem({
   mediaPorDupla,
 }: {
   p: PendenciaJovem;
+  emDestaque: boolean;
   encontros: Record<string, EncontroCtx>;
   pendentes: AvaliacaoPendente[];
   retro: { duplaId: string | null; numeros: number[] };
@@ -182,7 +241,15 @@ function PendenciaItem({
   mediaPorDupla?: ReadonlyMap<string, boolean>;
 }) {
   const { Icone, cls } = ICONE[p.tipo];
-  const acoes = acoesPendencia({ p, encontros, pendentes, retro, primeiroNome, mediaPorDupla });
+  const acoes = acoesPendencia({
+    p,
+    emDestaque,
+    encontros,
+    pendentes,
+    retro,
+    primeiroNome,
+    mediaPorDupla,
+  });
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
       <span
@@ -202,7 +269,12 @@ function PendenciaItem({
       </div>
       {acoes && (
         <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-          {acoes}
+          <span
+            className="inline-flex flex-wrap items-center gap-2"
+            data-telemetry-alvo={`jovem-cta-fazer:${p.tipo}:${emDestaque ? "primario" : "secundario"}`}
+          >
+            {acoes}
+          </span>
         </div>
       )}
     </li>
@@ -213,6 +285,7 @@ function PendenciaItem({
  *  única variante preenchida; os demais gestos ficam em outline/ghost. */
 function acoesPendencia({
   p,
+  emDestaque,
   encontros,
   pendentes,
   retro,
@@ -220,13 +293,14 @@ function acoesPendencia({
   mediaPorDupla,
 }: {
   p: PendenciaJovem;
+  emDestaque: boolean;
   encontros: Record<string, EncontroCtx>;
   pendentes: AvaliacaoPendente[];
   retro: { duplaId: string | null; numeros: number[] };
   primeiroNome: string;
   mediaPorDupla?: ReadonlyMap<string, boolean>;
 }) {
-  const cheio = p.destaque ? "default" : "outline";
+  const cheio = emDestaque ? "default" : "outline";
 
   switch (p.tipo) {
     case "encontro_sem_desfecho": {
@@ -281,12 +355,11 @@ function acoesPendencia({
 
     case "combinado":
       return (
-        <Link
-          href={p.acao.href ?? "/jovem#combinados-titulo"}
-          className={buttonVariants({ variant: cheio, size: "sm" })}
-        >
-          Ver combinado
-        </Link>
+        <MarcarCombinadoButton
+          combinadoId={p.acao.alvoId}
+          href={p.acao.href}
+          variant={cheio}
+        />
       );
 
     case "avaliacao": {
@@ -411,5 +484,62 @@ function PendenciaEncontroAcoes({
         onOpenChange={(o) => setDialog(o ? "nao" : null)}
       />
     </>
+  );
+}
+
+function MarcarCombinadoButton({
+  combinadoId,
+  href,
+  variant,
+}: {
+  combinadoId?: string;
+  href?: string;
+  variant: "default" | "outline";
+}) {
+  const [pending, start] = useTransition();
+  const [marcadoDemo, setMarcadoDemo] = useState(false);
+  const [demo] = useState(demoAtivoClient);
+  const router = useRouter();
+
+  if (!combinadoId) {
+    return (
+      <Link
+        href={href ?? "/jovem#combinados-titulo"}
+        className={buttonVariants({ variant, size: "sm" })}
+      >
+        Ver combinado
+      </Link>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size="sm"
+      disabled={pending || marcadoDemo}
+      onClick={() => {
+        if (demo) {
+          setMarcadoDemo(true);
+          toast.success("Combinado marcado como feito.");
+          return;
+        }
+        start(async () => {
+          try {
+            const res = await marcarCombinadoFeito(combinadoId, true);
+            if (res?.error) {
+              toast.error(res.error);
+            } else {
+              toast.success("Combinado marcado como feito.");
+              router.refresh();
+            }
+          } catch {
+            toast.error("Sem conexão. Tente de novo.");
+          }
+        });
+      }}
+    >
+      {marcadoDemo ? "Feito" : pending ? "Salvando…" : "Marcar feito"}
+    </Button>
   );
 }

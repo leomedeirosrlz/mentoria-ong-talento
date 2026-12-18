@@ -1,0 +1,223 @@
+.album {
+  width: min(93%, 47dvh, 26rem);
+  display: grid;
+  gap: min(1.8dvh, 18px);
+  justify-items: center;
+  min-width: 0;
+  text-shadow: none;
+  color: var(--retro-texto);
+}
+.lote,
+.fichas {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lote {
+  white-space: normal;
+  border: none;
+  cursor: pointer;
+}
+.fichas {
+  position: relative;
+  gap: min(1dvh, 9px);
+  filter: drop-shadow(0.13rem 0.32rem 0.18rem #0c190f47);
+}
+.ingresso {
+  --papel: #ffda61;
+  --angulo: -3deg;
+  --x: -2%;
+  position: relative;
+  min-height: max(44px, min(11.4dvh, 6.3rem));
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: 24% 1fr;
+  background-color: var(--papel);
+  color: #14362e;
+  transform: translateX(var(--x)) rotate(var(--angulo));
+  transform-origin: 50% 50%;
+  border-radius: 5px;
+  mask:
+    radial-gradient(circle at 24% 0, transparent 0 5px, #000 5.5px) top/100% 51%
+      no-repeat,
+    radial-gradient(circle at 24% 100%, transparent 0 5px, #000 5.5px)
+      bottom/100% 51% no-repeat;
+}
+.ingresso::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/demo/retrospectiva-grao.png");
+  background-size: 105px;
+  mix-blend-mode: multiply;
+  opacity: 0.12;
+}
+.ingresso:nth-child(2) {
+  --papel: #fff5d7;
+  --angulo: 2deg;
+  --x: 2.8%;
+}
+.ingresso:nth-child(3) {
+  --papel: #cafa94;
+  --angulo: -1.9deg;
+  --x: -3.5%;
+}
+.ingresso:nth-child(4) {
+  --papel: #9ce4d7;
+  --angulo: 2.7deg;
+  --x: 1%;
+}
+.album[data-sessao] .ingresso {
+  --papel: #fff5d7;
+  grid-template-columns: 27% 1fr;
+  border-radius: 4px 12px 12px 4px;
+  mask: none;
+}
+.album[data-sessao] .ingresso:nth-child(2n) {
+  --papel: #d4f0f3;
+}
+.album[data-sessao] .ingresso:nth-child(3n) {
+  --papel: #e6f3c2;
+}
+.album[data-sessao] .canhoto {
+  margin: 0;
+  background: #1a4766;
+  color: #fff5d7;
+  border-right: 3px dotted #fff5d7aa;
+  border-radius: 4px 0 0 4px;
+}
+.numeroSessao {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+.numeroSessao small {
+  font-size: clamp(0.62rem, 2.8vw, 0.8rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.numeroSessao b {
+  margin-top: 0.12em;
+  font-size: clamp(1.7rem, min(8vw, 4.4dvh), 2.5rem);
+  font-weight: 700;
+  color: #ffd531;
+}
+.canhoto {
+  margin: 0.48rem 0;
+  display: grid;
+  place-items: center;
+  border-right: 2px dashed #15372d56;
+}
+.canhoto .selo.selo {
+  width: min(76%, 8.2dvh);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(1px 2px 0 #15372c33);
+}
+.titulo {
+  display: block;
+  text-align: left;
+  align-self: center;
+  padding: 0.56em 0.75em;
+  font-size: clamp(1rem, min(4.8vw, 2.65dvh), 1.5rem);
+  line-height: 1.13;
+  letter-spacing: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ingresso[data-grande] .titulo {
+  font-size: clamp(0.89rem, min(4.2vw, 2.35dvh), 1.27rem);
+}
+.navegacao {
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+}
+.navegacao button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  cursor: pointer;
+}
+.navegacao button svg {
+  width: 23px;
+  height: 23px;
+}
+.navegacao i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+}
+.navegacao [data-atual] {
+  background: var(--retro-tinta);
+  opacity: 1;
+  transform: scale(1.4);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .album:not([data-estatico]) .ingresso {
+    animation: depositar 0.5s cubic-bezier(0.19, 0.82, 0.28, 1.12) backwards;
+    animation-delay: calc(var(--entrada, 0ms) + var(--espera, 0ms));
+  }
+  .album[data-inicio] {
+    --entrada: 430ms;
+  }
+  .album[data-inicio][data-sessao] {
+    --entrada: 1.4s;
+  }
+  .ingresso:nth-child(2) {
+    --espera: 100ms;
+  }
+  .ingresso:nth-child(3) {
+    --espera: 200ms;
+  }
+  .ingresso:nth-child(4) {
+    --espera: 300ms;
+  }
+}
+@keyframes depositar {
+  from {
+    transform: translate(35%, -25%) rotate(13deg) scale(0.86);
+    opacity: 0;
+  }
+  55% {
+    opacity: 1;
+  }
+}
+@media (max-height: 620px) {
+  .album {
+    width: min(93%, 49dvh);
+    gap: 10px;
+  }
+  .ingresso {
+    min-height: 10.7dvh;
+  }
+  .titulo {
+    padding: 0.48em 0.65em;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .album {
+    width: 90%;
+    gap: 0.5dvh;
+  }
+  .ingresso {
+    min-height: 12.5dvh;
+  }
+  .titulo,
+  .ingresso[data-grande] .titulo {
+    font-size: min(4dvh, 1rem);
+    padding: 0.25em 0.6em;
+  }
+  .canhoto {
+    margin: 0.1rem;
+  }
+  .navegacao button {
+    height: 9dvh;
+  }
+}

@@ -519,7 +519,7 @@ function NovoLinkForm({
                                 ? "Pelo menos uma coluna sai no link"
                                 : undefined
                             }
-                            className="flex min-h-6 items-center gap-2 py-1 text-sm has-[:disabled]:opacity-60"
+                            className="flex min-h-11 items-center gap-2 py-1 text-sm has-[:disabled]:opacity-60 md:min-h-6"
                           >
                             <Checkbox
                               checked={colunasEfetivas.has(c.id)}
@@ -777,7 +777,10 @@ function NovoLinkForm({
               </p>
             )}
 
-            <DialogFooter>
+            <DialogFooter sticky>
+              <Button variant="outline" onClick={fechar} disabled={pendente}>
+                Cancelar
+              </Button>
               <Button onClick={publicar} disabled={pendente}>
                 {pendente ? "Criando…" : "Criar link"}
               </Button>

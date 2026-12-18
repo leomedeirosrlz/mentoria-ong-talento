@@ -53,6 +53,7 @@ export function MateriaisAbas({
         <div
           role="tablist"
           aria-label="Seções de materiais"
+          data-rubber-x=""
           ref={ref}
           style={maskStyle}
           className="flex items-center gap-1 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:px-0"
@@ -74,7 +75,7 @@ export function MateriaisAbas({
                 scroll={false}
                 onKeyDown={(e) => onKeyDown(e, i)}
                 className={cn(
-                  "relative inline-flex min-h-11 shrink-0 items-center rounded-t-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10",
+                  "relative inline-flex min-h-11 shrink-0 items-center rounded-t-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-10",
                   selecionada
                     ? "text-foreground after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-[var(--brand-lime)]"
                     : "text-muted-foreground hover:text-foreground"

@@ -299,7 +299,7 @@ describe("fraseDoCombinado", () => {
     expect(f.cta).toBe("Ver e responder");
   });
 
-  it("valendo sem o meu carimbo: 'Fulano combinou', avisado em data — sem pedir aceite", () => {
+  it("valendo sem o meu carimbo: 'Fulano montou um plano', enviado em data — sem pedir aceite", () => {
     const f = fraseDoCombinado(
       {
         ...resumoBase,
@@ -310,9 +310,9 @@ describe("fraseDoCombinado", () => {
       "Paulo"
     );
     expect(f.pill).toBe("Plano valendo");
-    expect(f.texto).toMatch(/Paulo combinou/);
-    expect(f.texto).toMatch(/avisado em/);
-    expect(f.texto).toMatch(/contestar/);
+    expect(f.texto).toMatch(/Paulo montou um plano/);
+    expect(f.texto).toMatch(/enviado em/);
+    expect(f.texto).toMatch(/avisar por aqui/);
     expect(`${f.texto} ${f.cta} ${f.pill}`).not.toMatch(/aceit/i);
     expect(f.cta).toBe("Ver o plano");
   });

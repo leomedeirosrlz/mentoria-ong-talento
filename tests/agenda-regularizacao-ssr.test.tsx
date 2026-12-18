@@ -72,7 +72,9 @@ describe("regularização total — copy dos consumidores", () => {
     expect(html).not.toContain("sessões concluídas");
     expect(html).not.toContain("º encontro ainda não agendado");
     expect(html).toContain("Sem encontros a agendar agora");
-    expect(html).toContain("regularizados por resumo, sem virar encontros realizados");
+    expect(html).toContain(
+      "fechado por resumo com a coordenação (sem contar como encontro realizado)"
+    );
   });
 
   it("AgendaPorMentorado com regularização parcial exibe selo neutro sem contar como realizado", () => {

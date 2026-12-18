@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { List, SquaresFour } from "@phosphor-icons/react";
 import { filterChipCls } from "@/components/ui/filter-chip";
+import { cn } from "@/lib/utils";
 
 // Alternador Cartões/Lista da biblioteca (spec 029): o mesmo controle
 // serve jovem, mentor e coordenação. A preferência é por SUPERFÍCIE e
@@ -94,7 +95,7 @@ const VIEW_LABEL: Record<ViewBiblioteca, string> = {
  *  cada botão é aria-pressed; a região de status anuncia modo + total
  *  quando mudam (live region — o texto inicial não é lido). Visual: o idioma
  *  canônico de toggle de lista (filterChipCls — pill escuro ativo,
- *  min-h-11 no toque / sm:min-h-8 no desktop), não um segmentado novo.
+ *  min-h-11 no toque / md:pointer-fine:min-h-8 no desktop com mouse), não um segmentado novo.
  *  528: abaixo de sm o rótulo some do layout (sr-only sm:not-sr-only) —
  *  o controle encolhe pra dois ícones e o nome acessível continua no
  *  botão. */
@@ -123,7 +124,10 @@ export function BibliotecaViewToggle({
           type="button"
           aria-pressed={view === id}
           onClick={() => trocar(id)}
-          className={filterChipCls(view === id)}
+          className={cn(
+            filterChipCls(view === id),
+            "min-w-11 justify-center sm:min-w-0"
+          )}
         >
           <Icone size={15} aria-hidden />
           <span className="sr-only sm:not-sr-only">{rotulo}</span>

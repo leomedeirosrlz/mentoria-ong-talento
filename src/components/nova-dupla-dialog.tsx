@@ -10,10 +10,8 @@ import { createDupla } from "@/lib/actions";
 import { cronogramaVigente, foraDoPrograma, podeSupervisionar, rotuloCronograma } from "@/lib/ciclo";
 import { AfinidadePar } from "@/components/matching-afinidade";
 import { CapacidadeMentorDialog } from "@/components/capacidade-mentor-dialog";
+import { FormSurface } from "@/components/form-surface";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -394,39 +392,51 @@ export function NovaDuplaDialog({
   }
 
   return (
-    <Dialog
+    <FormSurface
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        // Select desmonta com o dialog — a trilha rederiva do próximo mentor
+        // Select desmonta com a superfície — a trilha rederiva do próximo mentor
         if (o) {
           setMentorSel(null);
           setMentoradoSel(null);
           setFalha(false);
         }
       }}
+      trigger={
+        trigger ?? (
+          <Button
+            size="sm"
+            className="max-sm:w-full"
+            data-telemetry-alvo="nova-dupla"
+          >
+            <Plus size={16} /> Nova dupla
+          </Button>
+        )
+      }
+      titulo="Formar dupla"
+      descricao="Escolha o mentor e o mentorado pra formar a dupla de mentoria."
+      size="xl"
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            form="nova-dupla-form"
+            disabled={pending || mentorLotado || !pronto}
+          >
+            {pending ? "Salvando…" : "Formar dupla"}
+          </Button>
+        </>
+      }
     >
-      <DialogTrigger
-        render={
-          trigger ?? (
-            <Button
-              size="sm"
-              className="max-sm:w-full"
-              data-telemetry-alvo="nova-dupla"
-            >
-              <Plus size={16} /> Nova dupla
-            </Button>
-          )
-        }
-      />
-      <DialogContent size="xl">
-        <DialogHeader>
-          <DialogTitle>Formar dupla</DialogTitle>
-          <DialogDescription>
-            Escolha o mentor e o mentorado pra formar a dupla de mentoria.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+      <form id="nova-dupla-form" onSubmit={submit} className="space-y-4">
           {falha && !pronto ? (
             // fetch das opções falhou — melhor um erro honesto com retry que
             // selects vazios fingindo "ninguém cadastrado"
@@ -502,7 +512,7 @@ export function NovaDuplaDialog({
               }}
               id="mentor"
               aria-labelledby="mentor-label mentor"
-              placeholder="Selecione"
+              placeholder="Selecione o mentor"
               vazio="Nenhum mentor cadastrado"
             />
             {mentorSelObj && mentorLotado && (
@@ -566,7 +576,7 @@ export function NovaDuplaDialog({
                   }
                 >
                   <SelectTrigger id="trilha" aria-labelledby="trilha-label trilha">
-                    <SelectValue />
+                    <SelectValue placeholder="Selecione o tipo" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="dpp">Mentoria DPP (ciclo)</SelectItem>
@@ -609,7 +619,7 @@ export function NovaDuplaDialog({
               onValueChange={setMentoradoSel}
               id="mentorado"
               aria-labelledby="mentorado-label mentorado"
-              placeholder="Selecione"
+              placeholder="Selecione o mentorado"
               vazio="Nenhum mentorado cadastrado"
             />
             {mentorados.length === 0 && (
@@ -683,7 +693,7 @@ export function NovaDuplaDialog({
                 ]}
                 id="supervisor"
                 aria-labelledby="supervisor-label supervisor"
-                placeholder="Nenhum"
+                placeholder="Selecione o auxiliar"
                 vazio="Nenhum auxiliar cadastrado"
               />
             </div>
@@ -715,7 +725,9 @@ export function NovaDuplaDialog({
                   cronogramas.map((c) => [c.id, rotuloCronograma(c)])
                 )}
               >
-                <SelectTrigger id="cronograma" aria-labelledby="cronograma-label cronograma"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="cronograma" aria-labelledby="cronograma-label cronograma">
+                  <SelectValue placeholder="Selecione o cronograma" />
+                </SelectTrigger>
                 <SelectContent>
                   {cronogramas.map((c) => (
                     <SelectItem key={c.id} value={c.id}>{rotuloCronograma(c)}</SelectItem>
@@ -738,23 +750,8 @@ export function NovaDuplaDialog({
           </div>
           </>
           )}
-          {/* sticky: o form é alto — a ação não pode rolar pra fora da
-              viewport (o DialogContent é o scrollport) */}
-          <DialogFooter sticky>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={pending || mentorLotado || !pronto}>
-              {pending ? "Salvando…" : "Formar dupla"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      </form>
+    </FormSurface>
   );
 }
 

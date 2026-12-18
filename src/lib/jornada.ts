@@ -22,6 +22,7 @@ import {
   type RodaArea,
 } from "./forms/schema";
 import { toDateStr, TRILHA_LEN } from "./ciclo";
+import { retroLiberadaParaPessoa } from "./retrospectiva-gate";
 import { turmaCurta, turmaLonga } from "./turma";
 
 export type EstacaoChave =
@@ -131,6 +132,7 @@ export type JovemJornadaDados = {
    *  fora do payload definer). */
   retrospectiva?: {
     desbloqueada: boolean;
+    inicio_turma?: string | null;
     encontros: {
       numero: number;
       data: string | null;
@@ -138,6 +140,37 @@ export type JovemJornadaDados = {
     }[];
   } | null;
 };
+
+/** Gate por PESSOA: home e Materiais não dependem mais da dupla única
+ *  escolhida pela RPC `jovem_jornada` — contam as jornadas com conteúdo
+ *  realizado de TODAS as duplas visíveis em `jovem_duplas` (rematch
+ *  anterior + corrente + especialista). Qualquer jornada com ao menos um
+ *  encontro realizado entra, sem trava de 16º/fechamento; 0 realizados
+ *  fica fora. Tudo deriva de dados que a jovem já lê — sem SQL novo. */
+export function temStoriesDaJovem(
+  duplas: readonly {
+    id: string | null;
+    trilha?: string | null;
+    status: string | null;
+    iniciada_em?: string | null;
+    encerrada_em?: string | null;
+  }[],
+  encontros: readonly {
+    dupla_id: string | null;
+    status: string | null;
+    numero?: number | null;
+  }[],
+): boolean {
+  return retroLiberadaParaPessoa(
+    duplas
+      .filter((d): d is typeof d & { id: string } => d.id != null)
+      .map((d) => ({
+        encontros: encontros
+          .filter((e) => e.dupla_id === d.id)
+          .map((e) => ({ numero: e.numero ?? 0, status: e.status ?? "" })),
+      })),
+  );
+}
 
 /** Encontro mínimo pra estação "avaliação do encontro" — mesmo shape de
  *  JovemEncontro (queries-jovem.ts) usado pela home. */

@@ -1,0 +1,513 @@
+.cena {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: max(68px, 10dvh) clamp(16px, 5vw, 64px) max(22px, 5dvh);
+  color: var(--retro-texto);
+}
+
+.miolo {
+  display: flex;
+  width: min(100%, 40rem);
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2.5dvh, 24px);
+  text-align: center;
+}
+
+.tituloMedio {
+  max-width: min(22ch, 100%);
+  font-size: clamp(1.6rem, min(6.5vw, 5.2dvh), 2.95rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.tituloMedio em {
+  display: block;
+  margin-top: 0.08em;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--retro-tinta);
+}
+
+.fala {
+  max-width: min(40ch, 100%);
+  font-size: clamp(1.06rem, min(4vw, 2.6dvh), 1.36rem);
+  font-weight: 500;
+  line-height: 1.44;
+  text-wrap: pretty;
+}
+
+.abre,
+.valor {
+  max-width: 100%;
+  font-size: min(14vw, 11dvh, 6.5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+.valor {
+  color: var(--retro-tinta);
+  font-size: min(28vw, 20dvh, 11rem);
+}
+.lembrete {
+  max-width: 24ch;
+  font-size: clamp(1.1rem, min(5.65vw, 4dvh), 2rem);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-wrap: balance;
+  line-height: 1.24;
+}
+.fracao {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.18em;
+}
+.fracao small {
+  font-size: 0.36em;
+  font-weight: 600;
+  opacity: 0.86;
+}
+.rotulo {
+  font-size: clamp(0.95rem, min(4vw, 2.6dvh), 1.2rem);
+  font-weight: 500;
+  color: var(--retro-tinta);
+}
+.afirmacao {
+  max-width: min(14ch, 100%);
+  font-size: clamp(2.1rem, min(10vw, 7dvh), 4.6rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+/* O recado das metas fala com a pessoa: mais leve que o número, na tinta. */
+.recadoMetas {
+  max-width: 26ch;
+  color: var(--retro-tinta);
+  font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.45rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.afirmacao[data-tema] {
+  max-width: min(18ch, 100%);
+  font-size: clamp(1.8rem, min(8.2vw, 5.8dvh), 3.6rem);
+}
+.retrato {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: min(100%, 34rem);
+  min-width: 0;
+  gap: min(2.5dvh, 1.6rem);
+  text-align: center;
+}
+
+.cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: min(1dvh, 10px);
+}
+.objeto {
+  display: block;
+  width: min(63vw, 34dvh, 20rem);
+  transform: rotate(-4deg);
+}
+.total {
+  display: grid;
+  justify-items: center;
+  font-size: min(10vw, 6.5dvh, 4rem);
+  line-height: 1.12;
+  letter-spacing: 0;
+  font-weight: 600;
+  gap: min(1dvh, 10px);
+}
+.total strong {
+  font-size: min(41vw, 23dvh, 14rem);
+  line-height: 1.06;
+  letter-spacing: 0.055em;
+  white-space: nowrap;
+}
+.total strong[data-longo] {
+  font-size: min(29vw, 18dvh, 10rem);
+}
+.retrato[data-lista] {
+  gap: min(3dvh, 1.9rem);
+}
+.retrato[data-lista] .cabeca {
+  flex-direction: row;
+  gap: min(9vw, 4rem);
+}
+.retrato[data-lista] .objeto {
+  width: min(36vw, 18dvh, 10.5rem);
+}
+.retrato[data-lista] .total {
+  font-size: min(6.5vw, 4.6dvh, 2.3rem);
+  gap: 0;
+}
+.retrato[data-lista] .total strong {
+  font-size: min(22vw, 12.8dvh, 7.4rem);
+}
+.retrato[data-lista] .total strong[data-longo] {
+  font-size: min(14vw, 9dvh, 5rem);
+}
+.dica {
+  display: block;
+  font-size: clamp(1rem, 3.9vw, 1.12rem);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--retro-texto);
+  text-wrap: balance;
+}
+.pilha {
+  display: grid;
+  justify-items: center;
+  gap: 5dvh;
+  cursor: pointer;
+}
+.recorte {
+  display: block;
+  background:
+    linear-gradient(#fffae4cc, #fff5d6d9),
+    url("/demo/retrospectiva-grao.png") #fff5d6;
+  text-shadow: none;
+  color: #18362b;
+  font-size: clamp(1.08rem, min(5.7vw, 3.9dvh), 1.85rem);
+  line-height: 1.22;
+  font-weight: 500;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  text-align: left;
+}
+.recorte {
+  width: min(78vw, 32rem);
+  padding: 2.25em 1.1em;
+  box-shadow:
+    0.2rem 0.3rem #cee18a,
+    0.5rem 0.65rem #f5c642,
+    0 1.2rem 3rem #0004;
+  transform: rotate(-3deg);
+}
+.recorte::before {
+  content: "";
+  position: absolute;
+  top: -0.65em;
+  left: 29%;
+  width: 42%;
+  height: 1.4em;
+  background: #ffe578c9;
+  rotate: 5deg;
+}
+.recorteRotulo {
+  display: block;
+  margin-bottom: 0.35em;
+  font-size: 0.62em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3f694c;
+}
+.recorteTitulo {
+  display: block;
+  margin-bottom: 0.4em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.recorte[data-longo] {
+  font-size: clamp(1.06rem, min(4.7vw, 3.1dvh), 1.36rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-tela-tipo]:not([data-sem-movimento])) .recorte {
+    animation: virar 0.53s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@keyframes virar {
+  from {
+    opacity: 0;
+    transform: translateX(20%) rotate(11deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .objeto {
+    transition: none !important;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .retrato {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+  }
+  .retrato[data-lista] {
+    grid-template-columns: 30% 1fr;
+    width: min(96%, 52rem);
+  }
+  .retrato[data-lista] .cabeca {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .retrato:not([data-lista]) {
+    display: flex;
+  }
+  .retrato:not([data-lista]) .cabeca {
+    flex-direction: row;
+    gap: 3rem;
+  }
+  .recorte,
+  .recorte[data-longo] {
+    font-size: min(3.8dvh, 1rem);
+  }
+}
+
+.metricaBloco {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.metricaNumero {
+  font-size: clamp(3.5rem, min(17vw, 12.5dvh), 6.5rem);
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.metricaUnidade {
+  font:
+    500 0.84rem/1.3 var(--font-jbmono),
+    monospace;
+  color: var(--retro-tinta);
+}
+
+.estrelas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px min(3vw, 1rem);
+  max-width: min(100%, 22rem);
+  margin-top: 2dvh;
+}
+.estrelas > * {
+  position: relative;
+  width: clamp(44px, min(14vw, 9dvh), 4.6rem);
+  aspect-ratio: 1;
+  display: block;
+  color: #ffe885;
+  opacity: 0.5;
+  rotate: -9deg;
+  transition:
+    scale 0.3s,
+    opacity 0.2s,
+    rotate 0.35s;
+}
+.estrelas button {
+  cursor: pointer;
+}
+.estrelas > [data-alcancada] {
+  opacity: 1;
+}
+.estrelas > :nth-child(even) {
+  rotate: 9deg;
+}
+/* A seleção é um sublinhado: o brilho da estrela é só de meta alcançada. */
+.estrelas button[aria-pressed="true"] {
+  scale: 1.12;
+  rotate: 0deg;
+}
+.estrelas button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  bottom: -9px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--retro-texto);
+}
+.estrelas > * svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.metaEscolhida {
+  margin-top: 1.8dvh;
+  min-height: 13dvh;
+  font-size: clamp(1rem, min(5.6vw, 3.8dvh), 1.7rem);
+  line-height: 1.15;
+  max-width: min(100%, 28ch);
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estrelas button {
+    transition: none;
+  }
+}
+/* Roda fallback (quando só 1 ponta existe e há deltas) */
+.deltasLista {
+  display: grid;
+  width: min(100%, 28rem);
+  gap: 10px;
+}
+
+.deltaLinha {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  font-size: clamp(1.06rem, 3.6vw, 1.2rem);
+  font-weight: 500;
+}
+
+.deltaNota {
+  font:
+    600 0.95rem/1.2 var(--font-jbmono),
+    monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--retro-tinta);
+}
+
+@media (max-height: 620px) {
+  .cena {
+    padding-top: 56px;
+    padding-bottom: 16px;
+  }
+  .miolo {
+    gap: 10px;
+  }
+}
+
+/* A chamada vem antes dos dados. Os blocos ocupam seu espaço desde o início. */
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-tela-tipo]:not([data-sem-movimento]))
+    .miolo
+    > :is(.estrelas, .fala) {
+    animation: entrarBloco 440ms 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  :global([data-tela-tipo]:not([data-sem-movimento])) .miolo > .fala {
+    animation-delay: 520ms;
+  }
+}
+
+@keyframes entrarBloco {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.recado.recado h2 {
+  max-width: 21ch;
+  font-size: clamp(1.5rem, min(8vw, 5.4dvh), 3.6rem);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.pilha,
+.objeto {
+  white-space: normal;
+  border: none;
+  border-radius: 0;
+}
+.objeto.objeto svg {
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+.pilha {
+  width: 100%;
+  max-width: 100%;
+}
+
+/* Fecho: a Liza de frente, sem moldura de carta, para não repetir o recado. */
+.fecho {
+  display: flex;
+  width: min(100%, 34rem);
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2dvh, 20px);
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.fechoLiza {
+  width: clamp(84px, min(26vw, 15dvh), 128px);
+  aspect-ratio: 1;
+}
+.fechoAssinatura {
+  font-size: clamp(1rem, min(4vw, 2.5dvh), 1.12rem);
+  font-weight: 500;
+  color: var(--retro-tinta);
+}
+.fechoContexto {
+  max-width: 30ch;
+  font-size: clamp(1.02rem, min(4.6vw, 3dvh), 1.45rem);
+  line-height: 1.35;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.fechoPergunta {
+  max-width: 19ch;
+  font-size: clamp(1.7rem, min(8.4vw, 5.6dvh), 3.4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* A frase que comenta o dado, no fim de cada story. */
+.conclusao {
+  max-width: 26ch;
+  margin-top: 2.2dvh;
+  color: var(--retro-tinta);
+  font-size: clamp(1rem, min(4.6vw, 3.1dvh), 1.45rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+/* Nota média: cinco estrelas de papel que pousam em voo. */
+.estrelasNota {
+  display: flex;
+  justify-content: center;
+  gap: min(2.4vw, 0.8rem);
+  margin-block: 1.6dvh 0.4dvh;
+}
+.estrelaNota {
+  position: relative;
+  display: block;
+  width: clamp(38px, min(12vw, 7.6dvh), 4rem);
+  aspect-ratio: 1;
+  color: #ffe885;
+}
+.estrelaNota svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.estrelaAcesa {
+  position: absolute;
+  inset: 0;
+}

@@ -71,6 +71,7 @@ import { SaudePrograma } from "@/components/saude-programa";
 import { AvaliacaoBadge } from "@/components/semaforo";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { FormSurface } from "@/components/form-surface";
 import { FiltrosButton } from "@/components/ui/filtros-button";
 import { OVERLINE } from "@/components/ui/filtro-opcoes";
@@ -379,7 +380,7 @@ function LinhaMini({
   return (
     <div
       style={{ "--i": Math.min(i, 10) } as CSSProperties}
-      className="relative animate-enter grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-border/60 px-3 py-2 text-[13px] transition-colors hover:bg-muted/50 @4xl:grid-cols-[minmax(190px,1.4fr)_150px_minmax(150px,1fr)_auto_auto] @4xl:px-5 @4xl:py-2.5"
+      className="relative animate-enter grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-border/60 px-3 py-2 text-[13px] transition-colors hover:bg-muted/50 @4xl:grid-cols-[minmax(190px,1.4fr)_150px_minmax(150px,1fr)_auto_auto] @4xl:px-5 @4xl:py-2.5 md:pointer-fine:min-h-0"
     >
       {/* linha inteira abre a ficha (mesmo stretched link da DuplaLinha):
           o WA sobe pra z-20 e o "Ver ficha" vira decorativo — 1 tab por linha */}
@@ -438,7 +439,10 @@ function LinhaMini({
           {saude.esperado > 0 && ` · esp. ${saude.esperado}`}
         </span>
       </span>
-      <span className="hidden truncate text-xs text-muted-foreground @4xl:inline">
+      <span
+        title={rec ?? undefined}
+        className="hidden truncate text-xs text-muted-foreground @4xl:inline"
+      >
         {rec}
       </span>
       {/* na tabela o span some (@4xl:contents) e WA+ficha ocupam as duas
@@ -453,7 +457,7 @@ function LinhaMini({
             aria-hidden
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
-              "pointer-events-none w-11 shrink-0 px-0 text-muted-foreground md:w-auto md:px-2.5"
+              "pointer-events-none min-w-11 w-11 shrink-0 px-0 text-muted-foreground md:w-auto md:px-2.5 md:pointer-fine:min-w-0"
             )}
           >
             <span className="hidden whitespace-nowrap md:inline">Ações</span>
@@ -729,54 +733,60 @@ function EstadoVazio({
             ? "Quando você aceitar uma trilha no mural, ela aparece aqui."
             : "A coordenação monta as duplas; elas aparecem aqui.";
     return (
-      <div className="animate-enter rounded-xl bg-card px-5 py-12 text-center shadow-[var(--shadow-border)]">
-        <div aria-hidden className="flex justify-center">
-          <span className="size-8 rounded-full bg-[var(--brand-lime)]" />
-          <span className="-ml-2.5 size-8 rounded-full bg-[var(--role-mentorado)]" />
-        </div>
-        <p className="mt-3 font-medium text-foreground">
-          {visao === "especialista"
-            ? "Nenhuma trilha ativa ainda."
-            : "Nenhuma dupla formada ainda."}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">{texto}</p>
-        {podeCriar && (
-          <div className="mt-4 flex justify-center">
-            <NovaDuplaDialog />
+      <Card mobileFlat="section" className="animate-enter">
+        <CardContent className="px-5 py-12 text-center">
+          <div aria-hidden className="flex justify-center">
+            <span className="size-8 rounded-full bg-[var(--brand-lime)]" />
+            <span className="-ml-2.5 size-8 rounded-full bg-[var(--role-mentorado)]" />
           </div>
-        )}
-      </div>
+          <p className="mt-3 font-medium text-foreground">
+            {visao === "especialista"
+              ? "Nenhuma trilha ativa ainda."
+              : "Nenhuma dupla formada ainda."}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{texto}</p>
+          {podeCriar && (
+            <div className="mt-4 flex justify-center">
+              <NovaDuplaDialog />
+            </div>
+          )}
+        </CardContent>
+      </Card>
     );
   }
   if (busca) {
     return (
-      <div className="animate-enter rounded-xl bg-card px-5 py-12 text-center shadow-[var(--shadow-border)]">
-        <span className="mx-auto grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
-          <MagnifyingGlass aria-hidden size={18} weight="regular" />
-        </span>
-        <p className="mt-3 font-medium text-foreground">
-          Nenhum resultado para “{busca.trim()}”.
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">Tente outro nome.</p>
-        <Button variant="outline" size="sm" className="mt-4" onClick={onLimparBusca}>
-          Limpar busca
-        </Button>
-      </div>
+      <Card mobileFlat="section" className="animate-enter">
+        <CardContent className="px-5 py-12 text-center">
+          <span className="mx-auto grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
+            <MagnifyingGlass aria-hidden size={18} weight="regular" />
+          </span>
+          <p className="mt-3 font-medium text-foreground">
+            Nenhum resultado para “{busca.trim()}”.
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Tente outro nome.</p>
+          <Button variant="outline" size="sm" className="mt-4" onClick={onLimparBusca}>
+            Limpar busca
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
   if (filtroAtivo) {
     return (
-      <div className="animate-enter rounded-xl bg-card px-5 py-12 text-center shadow-[var(--shadow-border)]">
-        <span className="mx-auto grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
-          <Funnel aria-hidden size={18} weight="regular" />
-        </span>
-        <p className="mt-3 font-medium text-foreground">
-          Nenhuma dupla nessa situação.
-        </p>
-        <Button variant="outline" size="sm" className="mt-4" onClick={onLimparFiltro}>
-          Limpar filtro
-        </Button>
-      </div>
+      <Card mobileFlat="section" className="animate-enter">
+        <CardContent className="px-5 py-12 text-center">
+          <span className="mx-auto grid size-11 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Funnel aria-hidden size={18} weight="regular" />
+          </span>
+          <p className="mt-3 font-medium text-foreground">
+            Nenhuma dupla nessa situação.
+          </p>
+          <Button variant="outline" size="sm" className="mt-4" onClick={onLimparFiltro}>
+            Limpar filtro
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
   return null;
@@ -1616,7 +1626,7 @@ function VisaoCoordenacao({
             type="button"
             onClick={ciclarTodas}
             title="Ordenar a lista"
-            className="cursor-pointer underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
           >
             {ordem
               ? `por ${ORDEM_ROTULO[ordem.col][String(ordem.dir) as "1" | "-1"]}`
@@ -1669,7 +1679,7 @@ function VisaoCoordenacao({
                 {antes.map((d) => linha(d, i++))}
                 {usarMassa && (
                   <details className="group/massa border-t border-border/60">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-5 py-3 text-sm font-semibold text-muted-foreground marker:hidden hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 px-3 py-3 text-sm font-semibold text-muted-foreground marker:hidden hover:text-foreground @4xl:px-5 md:pointer-fine:min-h-9 [&::-webkit-details-marker]:hidden">
                       <span
                         aria-hidden
                         className="text-[10px] transition-transform group-open/massa:rotate-90"
@@ -1964,7 +1974,7 @@ function VisaoSupervisor({
             type="button"
             onClick={ciclarTodas}
             title="Ordenar a lista"
-            className="cursor-pointer underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
           >
             <span aria-hidden>· </span>
             {ordem

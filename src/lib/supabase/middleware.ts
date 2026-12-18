@@ -88,7 +88,16 @@ export async function updateSession(request: NextRequest) {
     // das crons. A autenticação é o Bearer rlz_mcp_* dentro da rota
     // (ia_mcp_autorizar), que responde 401 JSON — nunca redirect.
     p === "/api/mcp" ||
-    p === "/privacidade";
+    // /.well-known/oauth-protected-resource (+ variante /api/mcp) —
+    // metadados públicos RFC 9728 do MCP, buscados por cliente sem
+    // cookie; barrar aqui devolveria redirect em vez do JSON do AS.
+    p.startsWith("/.well-known/") ||
+    // /oauth/consent — a página trata a própria sessão (sem login,
+    // manda pro /login preservando o retorno com authorization_id);
+    // pública aqui pro redirect ser o dela, não o genérico do proxy.
+    p.startsWith("/oauth/") ||
+    p === "/privacidade" ||
+    p === "/termos";
 
   let user: { id: string } | null = null;
   try {

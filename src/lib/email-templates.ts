@@ -593,3 +593,95 @@ export function emailChamadoAtualizacao({
     rodapeExtra: `Você está recebendo este e-mail porque abriu um ${pedido} na Mentoria Social.`,
   });
 }
+
+/** O que a pessoa vai encontrar na edição, por papel de leitura — só o
+ *  tipo de capítulo, nunca número, nome de dupla ou nota: o e-mail é
+ *  convite, o conteúdo mora na plataforma (LGPD, minimização). */
+const RETROSPECTIVA_CAPITULOS: Record<
+  "jovem" | "mentor",
+  { rotulo: string; cor: string; texto: string }[]
+> = {
+  jovem: [
+    { rotulo: "Os encontros", cor: AMARELO, texto: INK },
+    { rotulo: "As conversas", cor: LIME, texto: INK },
+    { rotulo: "O seu crescimento", cor: INK, texto: "#ffffff" },
+  ],
+  mentor: [
+    { rotulo: "As suas duplas", cor: AMARELO, texto: INK },
+    { rotulo: "As conversas", cor: LIME, texto: INK },
+    { rotulo: "A sua avaliação", cor: INK, texto: "#ffffff" },
+  ],
+};
+
+/** "Sua retrospectiva está pronta" — sai uma vez por edição, na primeira
+ *  publicação individual depois da revisão manual da coordenação. A capa
+ *  imita os stories da própria retrospectiva (barrinhas de progresso no
+ *  topo de um cartão amarelo); a única informação pessoal é o primeiro
+ *  nome da saudação. */
+export function emailRetrospectivaPronta({
+  primeiroNome,
+  papel,
+  href,
+}: {
+  primeiroNome: string;
+  papel: "jovem" | "mentor";
+  href: string;
+}): string {
+  const nome = primeiroNome.trim();
+  const capitulos = RETROSPECTIVA_CAPITULOS[papel];
+  const barras = capitulos
+    .map(
+      (_, i) =>
+        `<td style="padding:0 ${i < capitulos.length - 1 ? 6 : 0}px 0 0;"><div style="height:4px;line-height:4px;font-size:1px;border-radius:999px;background:${INK};opacity:${i === 0 ? "0.9" : "0.22"};">&nbsp;</div></td>`,
+    )
+    .join("");
+  const capa = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;">
+  <tr>
+    <td bgcolor="${AMARELO}" style="background:${AMARELO};border-radius:18px;padding:18px 22px 24px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${barras}</tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;">
+        <tr>
+          <td valign="top">
+            <p style="margin:0;font-family:${FONT};font-size:13px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:${INK};opacity:0.72;">Mentoria Social</p>
+            <p style="margin:6px 0 0;font-family:${FONT};font-size:30px;line-height:1.15;font-weight:700;color:${INK};">${nome ? `${esc(nome)}, a sua` : "A sua"}<br>retrospectiva</p>
+          </td>
+          <td valign="top" align="right" width="64" style="width:64px;">
+            <span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:${LIME};">&nbsp;</span><br>
+            <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${INK};margin:8px 18px 0 0;">&nbsp;</span>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>`;
+  const chips = capitulos
+    .map(
+      (c) =>
+        `<span style="display:inline-block;margin:0 6px 8px 0;padding:8px 14px;border-radius:999px;background:${c.cor};color:${c.texto};font-family:${FONT};font-size:13px;font-weight:600;line-height:1.2;">${c.rotulo}</span>`,
+    )
+    .join("");
+  const intro =
+    papel === "jovem"
+      ? "Juntamos o que aconteceu na sua mentoria numa história curtinha, contada em telas, do primeiro encontro até aqui."
+      : "Juntamos o que aconteceu nas suas mentorias numa história curtinha, contada em telas, de dupla em dupla.";
+  const conteudoHtml =
+    capa +
+    `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">${nome ? `Oi, ${esc(nome)}!` : "Oi!"}</p>` +
+    `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">${intro}</p>` +
+    `<p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:${MUTED};">O que você vai encontrar:</p>` +
+    `<div style="margin:0 0 6px;">${chips}</div>` +
+    `<p style="margin:12px 0 0;font-size:14px;line-height:1.55;color:${INK};">É só tocar pra passar de uma tela pra outra, como nos stories.</p>`;
+  return emailLayout({
+    titulo: "Sua retrospectiva está pronta",
+    tagline: "Retrospectiva da mentoria",
+    conteudoHtml,
+    ctaLabel: "Ver minha retrospectiva",
+    ctaHref: href,
+    preheader:
+      papel === "jovem"
+        ? "A história da sua mentoria, do primeiro encontro até aqui, em poucas telas."
+        : "A história das suas mentorias, de dupla em dupla, em poucas telas.",
+    rodapeExtra:
+      "A retrospectiva fica na sua conta da plataforma: você pode voltar a ela quando quiser.",
+  });
+}

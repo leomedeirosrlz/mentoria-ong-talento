@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "./supabase/server";
 import { demoRole } from "./demo/mode";
 import { demoPdmDaDupla, demoPdmResumo } from "./demo/pdm-data";
@@ -14,10 +15,12 @@ import { resumoPdm } from "./pdm";
  *  (a RPC lança) ou a dupla não existe; doc vazio quando ainda não há
  *  PDM escrito (mesma semântica da RPC: null ≠ vazio). */
 export const getPdmDaDupla = cache(
-  async (duplaId: string): Promise<PdmDoc | null> => {
-    const demo = await demoRole();
-    if (demo) return demoPdmDaDupla(demo, duplaId);
-    const supabase = await createClient();
+  async (duplaId: string, cliente?: SupabaseClient): Promise<PdmDoc | null> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoPdmDaDupla(demo, duplaId);
+    }
+    const supabase = cliente ?? (await createClient());
     const { data, error } = await supabase.rpc("pdm_da_dupla", {
       p_dupla_id: duplaId,
     });
@@ -33,9 +36,14 @@ export const getPdmDaDupla = cache(
  *  documento, sem RPC extra: totais + a lista de metas atingidas. Null
  *  quando não há PDM ou nenhuma meta (o bloco não renderiza). */
 export const getPdmResumo = cache(
-  async (duplaId: string): Promise<PdmResumo | null> => {
-    const demo = await demoRole();
-    if (demo) return demoPdmResumo(demo, duplaId);
-    return resumoPdm(await getPdmDaDupla(duplaId));
+  async (
+    duplaId: string,
+    cliente?: SupabaseClient
+  ): Promise<PdmResumo | null> => {
+    if (!cliente) {
+      const demo = await demoRole();
+      if (demo) return demoPdmResumo(demo, duplaId);
+    }
+    return resumoPdm(await getPdmDaDupla(duplaId, cliente));
   }
 );

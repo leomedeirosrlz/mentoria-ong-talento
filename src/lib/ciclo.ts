@@ -25,7 +25,11 @@ import type {
 } from "./types";
 import { temPapel } from "./types";
 import { turmaLonga } from "./turma";
-import { encontrosPrevistos, type Previsto } from "./proximo-encontro";
+import {
+  JANELA_CHAMADA_DEPOIS_MS,
+  encontrosPrevistos,
+  type Previsto,
+} from "./proximo-encontro";
 
 export type Semaforo = "ok" | "atencao" | "risco";
 
@@ -328,6 +332,12 @@ export const TEMAS_AVALIACAO = [
 
 export const TEMA_AVALIACAO_LABEL: Record<string, string> =
   Object.fromEntries(TEMAS_AVALIACAO.map((o) => [o.value, o.label]));
+
+/** Traduz a chave técnica do tema (ex.: "pdm", "bem_estar") para o rótulo
+ *  da avaliação; texto livre ou chave desconhecida volta como veio. */
+export function rotuloTemaAvaliacao(tema: string): string {
+  return TEMA_AVALIACAO_LABEL[tema] ?? tema;
+}
 
 /** Texto curto da nota em estrelas — aria-label e resumo pra quem lê a
  *  avaliação (coord, jovem, especialista). "3 de 5 estrelas". */
@@ -3059,7 +3069,8 @@ export function linkSeguro(url: string | null | undefined): string | null {
  *  segue acessível mas discreto — um "Entrar" preenchido o dia inteiro
  *  ensinava a ignorar o botão. Uma régua só pra home, agenda e ficha. */
 const ENTRAR_ANTES_MS = 30 * 60 * 1000;
-const ENTRAR_DEPOIS_MS = 2 * 3600 * 1000;
+const ENTRAR_DEPOIS_MS = JANELA_CHAMADA_DEPOIS_MS;
+const CHAMADA_EM_BREVE_MS = 24 * 3600 * 1000;
 
 export function podeEntrarAgora(
   dataHora: string | null | undefined,
@@ -3070,6 +3081,57 @@ export function podeEntrarAgora(
   if (Number.isNaN(inicio)) return false;
   const a = typeof agora === "number" ? agora : agora.getTime();
   return inicio - ENTRAR_ANTES_MS <= a && a <= inicio + ENTRAR_DEPOIS_MS;
+}
+
+/** Verdadeiro na janela da chamada (-30 min a +2 h) ou quando a sessão
+ *  começa em até 24 h: define quando o card do próximo encontro segura o
+ *  CTA preenchido na 1ª dobra da Home do jovem. */
+export function sessaoNaJanelaOuEmBreve(
+  dataHora: string | null | undefined,
+  agora: number | Date = Date.now()
+): boolean {
+  if (!dataHora) return false;
+  const inicio = new Date(dataHora).getTime();
+  if (Number.isNaN(inicio)) return false;
+  const a = typeof agora === "number" ? agora : agora.getTime();
+  return inicio - CHAMADA_EM_BREVE_MS <= a && a <= inicio + ENTRAR_DEPOIS_MS;
+}
+
+export type NivelTemporalSessao =
+  | "janela_aberta"
+  | "em_breve"
+  | "distante"
+  | "passou";
+
+/** Classificação determinística da distância até a próxima sessão:
+ *  - `janela_aberta`: -30 min até +2 h (hora de entrar na chamada)
+ *  - `em_breve`: > 30 min e <= 24 h (hoje/amanhã — chamada ganha destaque)
+ *  - `distante`: > 24 h (calmo; cede destaque a pendência crítica)
+ *  - `passou`: > +2 h (já saiu da janela; desfecho mora em JovemParaFazer) */
+export function nivelTemporalSessao(
+  dataHora: string | null | undefined,
+  agora: number | Date = Date.now()
+): NivelTemporalSessao | null {
+  if (!dataHora) return null;
+  const inicio = new Date(dataHora).getTime();
+  if (Number.isNaN(inicio)) return null;
+  const a = typeof agora === "number" ? agora : agora.getTime();
+  if (a > inicio + ENTRAR_DEPOIS_MS) return "passou";
+  if (a >= inicio - ENTRAR_ANTES_MS) return "janela_aberta";
+  if (a >= inicio - CHAMADA_EM_BREVE_MS) return "em_breve";
+  return "distante";
+}
+
+/** Verdadeiro quando o horário agendado já chegou e a sessão segue na janela (+2 h). */
+export function sessaoEmAndamento(
+  dataHora: string | null | undefined,
+  agora: number | Date = Date.now()
+): boolean {
+  if (!dataHora) return false;
+  const inicio = new Date(dataHora).getTime();
+  if (Number.isNaN(inicio)) return false;
+  const a = typeof agora === "number" ? agora : agora.getTime();
+  return inicio <= a && a <= inicio + ENTRAR_DEPOIS_MS;
 }
 
 /** Link externo digitado/colado → URL http(s), teto de 300 chars. Sem

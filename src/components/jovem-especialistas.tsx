@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Sparkle } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import { efetivoDe, pedidoEmAberto } from "@/lib/jovem-especialista";
 import type { SolicitacaoEspecialista } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,8 +45,8 @@ export function JovemEspecialistas({
     );
   } else if (contraproposta) {
     acao = (
-      <Acao href="/jovem/especialistas#pedidos" titulo="1 negociação esperando você">
-        Seu pedido está em negociação de horário. Veja a proposta.
+      <Acao href="/jovem/especialistas#pedidos" titulo="1 proposta de horário pra você">
+        Sugeriram um horário pro seu pedido. Veja e responda.
       </Acao>
     );
   } else if (trilha && !trilha.pausada && !trilha.proxima) {
@@ -64,8 +64,7 @@ export function JovemEspecialistas({
 
   return (
     <section aria-labelledby="esp-titulo" className="space-y-3">
-      <h2 id="esp-titulo" className="flex items-center gap-2 font-semibold">
-        <Sparkle size={18} className="text-muted-foreground" aria-hidden />
+      <h2 id="esp-titulo" className="font-semibold">
         Especialistas
       </h2>
       <Card className="animate-enter">

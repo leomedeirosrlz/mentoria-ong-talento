@@ -256,8 +256,14 @@ test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", ()
       month: "long",
       timeZone: TZ,
     }).format(new Date(`${qui}T12:00:00-03:00`));
+    // o nome da coluna abre com o evento oficial do dia quando existe
+    // ("Recesso de fim de ano, quinta-feira, …" nas semanas do recesso) —
+    // a data vem no começo ou logo depois dele, nunca depois de "na "
+    // (o "Agendar encontro na …" da grade horária)
     await page
-      .getByRole("button", { name: new RegExp(`^${completaDe(qui)}`) })
+      .getByRole("button", {
+        name: new RegExp(`(?:^|, )${completaDe(qui)}`),
+      })
       .click();
     const detalhe = page.locator(
       'section[aria-label="Detalhe do dia selecionado"]'

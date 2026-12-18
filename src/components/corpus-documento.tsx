@@ -192,7 +192,7 @@ function TituloGrupo({
   if (tom) {
     return (
       <h2 id={grupo.anchor} className="group scroll-mt-20 md:scroll-mt-8">
-        <div className={cn("rounded-xl px-4 py-4 sm:px-5", tom.banda)}>
+        <div className={cn("rounded-lg px-3.5 py-3 sm:rounded-xl sm:px-5 sm:py-4", tom.banda)}>
           <span
             className={cn(
               "mb-1 block text-[11px] font-bold uppercase tracking-[0.14em]",
@@ -328,10 +328,10 @@ function SumarioItem({
     <a
       href={`#${anchor}`}
       className={cn(
-        "flex items-baseline gap-2.5 rounded-md hover:bg-muted/60",
+        "flex items-center gap-2.5 rounded-md hover:bg-muted/60",
         sub
-          ? "py-1.5 pl-4 pr-3 text-[13px] leading-snug text-muted-foreground hover:text-foreground"
-          : "px-3 py-2.5 text-sm"
+          ? "min-h-11 py-2 pl-3 pr-2 text-[13px] leading-snug text-muted-foreground hover:text-foreground md:pointer-fine:min-h-0 md:pointer-fine:py-1.5 md:pointer-fine:pl-4 md:pointer-fine:pr-3"
+          : "min-h-11 px-2.5 py-2.5 text-sm md:pointer-fine:min-h-0 md:pointer-fine:px-3"
       )}
     >
       {num != null ? (
@@ -463,7 +463,8 @@ function JornadaStrip({ jornada }: { jornada: CorpusJornada }) {
   return (
     <nav
       aria-label={`Mapa dos ${jornada.total} encontros`}
-      className="mt-4 overflow-x-auto rounded-xl border border-border/60 bg-card px-4 py-3.5 shadow-[var(--shadow-border)] print:hidden"
+      data-rubber-x=""
+      className="mt-4 overflow-x-auto border-y border-border/60 py-3.5 print:hidden"
     >
       <ol className="flex w-max items-start">
         {jornada.fases.map((f, i) => {
@@ -471,12 +472,12 @@ function JornadaStrip({ jornada }: { jornada: CorpusJornada }) {
           return (
             <li key={f.rotulo} className="flex items-start">
               {i > 0 ? (
-                // mt-[15px] = center of the size-8 dot row, so the link
-                // between phase groups sits on the same line as the
-                // intra-group connectors
+                // mt-[21px] = center of the size-11 dot row (md:pointer-fine
+                // mt-[15px] = size-8), so the link between phase groups
+                // sits on the same line as the intra-group connectors
                 <span
                   aria-hidden
-                  className="mx-2.5 mt-[15px] h-0.5 w-3.5 shrink-0 rounded-full bg-border"
+                  className="mx-2.5 mt-[21px] h-0.5 w-3.5 shrink-0 rounded-full bg-border md:pointer-fine:mt-[15px]"
                 />
               ) : null}
               <div>
@@ -497,7 +498,7 @@ function JornadaStrip({ jornada }: { jornada: CorpusJornada }) {
                         title={`${p.numero}º encontro · ${p.titulo}`}
                         aria-label={`${p.numero}º encontro · ${p.titulo}`}
                         className={cn(
-                          "grid size-8 shrink-0 place-items-center rounded-full border-2 text-xs font-bold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "grid size-11 shrink-0 place-items-center rounded-full border-2 text-xs font-bold transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:size-8",
                           t.dot
                         )}
                       >
@@ -603,12 +604,14 @@ export function CorpusDocumento({
   ponte?: { href: string; rotulo: string; dica: string };
 }) {
   const sistema = sistemaDoDoc(doc.slug);
+  // singular real: template curto tem "1 seção", não "1 seções"
+  const totalSecoes = totalSumario(gruposCorpus(doc.secoes));
   const meta = [
     // the frontmatter version carries parenthesized editorial notes
     // ("documento nativo em /materiais/...") — meta shows only the status
     doc.versao ? capitalizar(doc.versao.replace(/\s*\([^)]*\)/g, "").trim()) : null,
     doc.natureza ? (NATUREZA_ROTULO[doc.natureza] ?? null) : null,
-    `${totalSumario(gruposCorpus(doc.secoes))} seções`,
+    totalSecoes === 1 ? "1 seção" : `${totalSecoes} seções`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -616,7 +619,7 @@ export function CorpusDocumento({
   return (
     <div
       className={cn(
-        "mx-auto max-w-3xl px-4 py-6 print:px-0",
+        "mx-auto w-full max-w-3xl print:px-0",
         // wider reading surface on desktop — long docs also carry a 15rem
         // TOC rail inside this container
         doc.secoes.length <= TOC_MINIMO && "xl:max-w-4xl",
@@ -625,7 +628,7 @@ export function CorpusDocumento({
     >
       <Link
         href={voltar.href}
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground print:hidden"
+        className="mb-3 -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 md:pointer-fine:text-xs print:hidden"
       >
         <ArrowLeft size={13} aria-hidden />
         {voltar.rotulo}
@@ -642,21 +645,26 @@ export function CorpusDocumento({
       {sistema && ponte && (
         <div
           style={instrumentoVars(sistema)}
-          className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)] print:hidden"
+          className="mt-4 flex flex-col gap-3 border-y border-border/60 py-3.5 sm:flex-row sm:items-center sm:gap-x-3 print:hidden"
         >
-          <InstrumentoEmblema instrumento={sistema} size={34} />
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="text-sm font-semibold leading-snug">
-              {INSTRUMENTO_INFO[sistema].titulo}
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {ponte.dica}
-            </p>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <InstrumentoEmblema instrumento={sistema} size={34} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-snug">
+                {INSTRUMENTO_INFO[sistema].titulo}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {ponte.dica}
+              </p>
+            </div>
           </div>
           <Link
             href={ponte.href}
             prefetch={false}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-full sm:w-auto sm:shrink-0"
+            )}
           >
             {ponte.rotulo}
           </Link>

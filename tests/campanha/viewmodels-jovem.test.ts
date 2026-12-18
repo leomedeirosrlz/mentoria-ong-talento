@@ -13,7 +13,7 @@ import {
 } from "@/components/campanha/shared/formatadores";
 
 describe("contrato compartilhado do jovem com dois kits", () => {
-  it("ResumoCampanhaJovemVM expõe kitPadrao, kitCompleto, espera e progresso 16/12", () => {
+  it("ResumoCampanhaJovemVM expõe kitPadrao, kitCompleto, espera e progresso da régua dinâmica", () => {
     expect(EXEMPLO_JOVEM_70_PENDENTE.kitPadrao.nivel).toBe("padrao");
     expect(EXEMPLO_JOVEM_70_PENDENTE.kitCompleto.nivel).toBe("completo");
     expect(EXEMPLO_JOVEM_70_PENDENTE.esperaKitCompleto.estado).toBe("pendente_requisitos");
@@ -39,7 +39,7 @@ describe("contrato compartilhado do jovem com dois kits", () => {
     expect(EXEMPLO_PAGINA_JOVEM_70.checklistKitPadrao).toHaveLength(3);
     expect(EXEMPLO_PAGINA_JOVEM_70.resumo.kitPadrao.total).toBe(3);
     expect(EXEMPLO_PAGINA_JOVEM_70.checklistKitCompleto[0]).toMatchObject({
-      chave: "jovem:encontros_16_12",
+      chave: "jovem:encontros_esperados_menos_um",
       cumprido: false,
     });
     expect(EXEMPLO_PAGINA_JOVEM_60.checklistKitCompleto[0]?.cumprido).toBe(true);

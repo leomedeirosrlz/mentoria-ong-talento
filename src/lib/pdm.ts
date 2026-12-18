@@ -321,6 +321,9 @@ export type PdmResumo = {
   atingidas: number;
   /** Metas cumpridas com data — retro alimentada sozinha. */
   atingidasLista: { titulo: string; atingidaEm: string | null }[];
+  /** Metas ativas ainda não cumpridas, na ordem de prioridade. Opcional:
+   *  resumos montados antes do campo existir seguem válidos. */
+  emAndamentoLista?: { titulo: string }[];
 };
 
 /** O recorte do PDM pro resumo da jornada/relatório final: metas totais
@@ -333,7 +336,16 @@ export function resumoPdm(doc: PdmDoc | null): PdmResumo | null {
     .filter((m) => m.status === "atingida")
     .sort((a, b) => a.ordem - b.ordem)
     .map((m) => ({ titulo: m.titulo, atingidaEm: m.atingidaEm }));
-  return { total: metas.length, atingidas: atingidas.length, atingidasLista: atingidas };
+  const emAndamento = metas
+    .filter((m) => m.status !== "atingida")
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((m) => ({ titulo: m.titulo }));
+  return {
+    total: metas.length,
+    atingidas: atingidas.length,
+    atingidasLista: atingidas,
+    emAndamentoLista: emAndamento,
+  };
 }
 
 // ---------- parser do mapa de submetas (espelho de pdm_parse_submetas) ----------

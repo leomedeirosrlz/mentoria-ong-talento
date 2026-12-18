@@ -664,11 +664,16 @@ export function montarPlanoEmDia(input: {
       }
       // 518: grade em comum como preferência forte — até uma semana à
       // frente procurando um dia que passe nas MESMAS restrições duras;
-      // sem encaixe, a data fica onde coube e o passo marca foraDaGrade
+      // sem encaixe, a data fica onde coube e o passo marca foraDaGrade.
+      // O encerramento é o limite duro: a preferência nunca empurra pra
+      // depois dele uma data que cabia antes (senão a grade, que é só
+      // preferência, decidia sozinha que o plano não fecha)
       if (diasComuns.size && !diasComuns.has(diaSemanaDe(data))) {
         let cand = data;
         for (let k = 0; k < 7; k++) {
           cand = addDias(cand, 1);
+          if (encerramento && data <= encerramento && cand > encerramento)
+            break;
           if (!diasComuns.has(diaSemanaDe(cand))) continue;
           if (dentroRecesso(cand) || feriadoNacional(cand) || ocupados.has(cand))
             continue;

@@ -98,7 +98,7 @@ function TriggerAcoes({ titulo, pending }: { titulo: string; pending?: boolean }
       aria-busy={pending || undefined}
       className={cn(
         buttonVariants({ variant: "ghost", size: "icon" }),
-        "size-11 shrink-0 sm:size-8"
+        "size-11 shrink-0 md:pointer-fine:size-8"
       )}
     >
       {pending ? (

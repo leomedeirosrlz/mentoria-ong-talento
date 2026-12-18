@@ -6,6 +6,7 @@ import {
   rpcViaServiceRole,
   test,
 } from "../helpers";
+import { baseEphemeraLocal } from "../campanha-ephemera";
 
 // Smoke das rotas reais da campanha 031 ("Deixa em dia") contra backend
 // real: /campanha (adulto/equipe), /campanha/coordenacao (painel),
@@ -23,10 +24,11 @@ import {
 // campanha_config_eventos. Idempotente e não destrutivo: D0 já carimbado
 // pula a congelação (um snapshot novo seria recusado pela RPC), a ativação
 // é no-op em repetição e nada aqui apaga campanha, participantes, pontos
-// ou estoque. Se outra campanha concorrente já segurar a vaga de "ativa"
-// (o índice campanhas_uma_ativa_uk admite uma só), o smoke segue — as
-// páginas leem a campanha mais recente por inicio e os estados assertados
-// cobrem tanto o conteúdo real quanto o neutro.
+// ou estoque. Na efêmera LOCAL o bootstrap ainda toma a vaga única
+// (campanhas_uma_ativa_uk) desativando via RPC qualquer ativa estrangeira
+// herdada de runs anteriores — sem isso, run sem reset nunca ativava a
+// fixture. Fora do localhost a estrangeira é real: nada é desativado e o
+// retry de ativação segue o desenho original.
 const MENTOR_EMAIL = process.env.E2E_MENTOR_EMAIL ?? "e2e-mentor@realiza.test";
 const COORD_EMAIL = process.env.E2E_COORD_EMAIL ?? "e2e-coord@realiza.test";
 const JOVEM_EMAIL = process.env.E2E_JOVEM_EMAIL ?? "jovem-e2e@realiza.test";
@@ -167,7 +169,31 @@ async function bootstrapCampanha() {
     });
   }
 
-  // 4) ativar — idempotente na repetição exata. Se outra campanha segurar a
+  // 4) vaga única — na efêmera local, campanha ativa de runs anteriores
+  //    (ex.: a `deixa-em-dia` que os specs SQL restauram ao fim) segura o
+  //    índice campanhas_uma_ativa_uk para sempre; sem reset entre runs o
+  //    bootstrap desistia após as tentativas. A fixture toma a vaga via
+  //    RPC auditada (desativar = kill switch, não apaga nada). Fora do
+  //    localhost (nightly contra staging) nada é desativado: lá quem
+  //    segura a vaga é campanha real e o retry abaixo segue o desenho.
+  const baseUrl = process.env.E2E_SUPABASE_URL ?? "";
+  // Só o efêmero realiza-e2e (localhost:55321) libera desativar estrangeira:
+  // o persistente local (54321) também é localhost e tem campanha real lá.
+  const isLocal = baseEphemeraLocal(baseUrl);
+  if (isLocal) {
+    const estrangeiras = await buscarViaServiceRole<{ id: string }[]>(
+      "campanhas",
+      `select=id&ativa=eq.true&id=neq.${CAMPANHA_ID}`
+    );
+    for (const c of estrangeiras) {
+      await rpcViaServiceRole("campanha_desativar", {
+        p_campanha: c.id,
+        p_motivo: "Bootstrap e2e do smoke: vaga única da fixture efêmera",
+      });
+    }
+  }
+
+  // 5) ativar — idempotente na repetição exata. Se outra campanha segurar a
   //    vaga única neste instante, re-tenta algumas vezes: os specs SQL da
   //    campanha passam pelo advisory lock e liberam a vaga em segundos.
   let ativou = false;
