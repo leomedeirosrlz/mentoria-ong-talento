@@ -3124,12 +3124,44 @@ export async function salvarRegistro(formData: FormData) {
     return { error: "Revise os campos: um dos valores não é válido." };
   }
 
-  const { data: d } = await supabase.from("duplas").select("status, trilha, cronograma_id").eq("id", dupla_id).single();
+  // data em que o encontro aconteceu de fato — quem remarca e só realiza
+  // dias depois informava a data agendada (o flip caía em data_hora). O
+  // campo é opcional: ausente/vazio preserva o fallback atual abaixo.
+  const dataRealizadaRaw = String(formData.get("data_realizada") ?? "").trim();
+  const dataRealizada = dataRealizadaRaw ? parseDataHora(dataRealizadaRaw) : null;
+  if (dataRealizadaRaw && !dataRealizada) {
+    return { error: "Confira a data em que aconteceu." };
+  }
+  if (dataRealizada && dataRealizada.getTime() > Date.now()) {
+    return { error: "A data em que aconteceu não pode ser no futuro." };
+  }
+
+  const { data: d } = await supabase.from("duplas").select("status, trilha, cronograma_id, iniciada_em").eq("id", dupla_id).single();
   // 'concluida' entra junto: o fechamento automático (0102) vira status no
   // instante do último encontro — trancar aqui impediria até editar o
   // registro que acabou de fechar a jornada. Pausada/encerrada seguem fora.
   if (d && d.status !== "ativa" && d.status !== "concluida") {
     return { error: "Essa dupla não está ativa." };
+  }
+
+  // piso da data informada = início da mentoria — mesma régua do encontro
+  // retroativo (registrarEncontroRetroativo): iniciada_em ou, sem ela, o
+  // primeiro passo do cronograma da dupla
+  if (dataRealizada) {
+    let piso = d?.iniciada_em ?? null;
+    if (!piso && d && d.trilha !== "especialista" && d.cronograma_id) {
+      const { data: ev0 } = await supabase
+        .from("ciclo_eventos").select("data")
+        .eq("tipo", "encontro")
+        .eq("cronograma_id", d.cronograma_id)
+        .order("numero", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      piso = ev0?.data ?? null;
+    }
+    if (piso && dataRealizada < new Date(`${piso}T00:00:00-03:00`)) {
+      return { error: "A data não pode ser antes do início da mentoria." };
+    }
   }
 
   // só registra encontro da própria dupla que já aconteceu (ou foi marcado realizado)
@@ -3251,7 +3283,11 @@ export async function salvarRegistro(formData: FormData) {
   // rows cobertas: existentes esperam o flip; faltantes são criadas já na
   // sessão. `quando` é a data do FATO — a mesma pra todo o grupo (mesma
   // sessão física); o fallback é defensivo.
-  const quando = encDb.realizado_em ?? encDb.data_hora ?? new Date().toISOString();
+  const quando =
+    dataRealizada?.toISOString() ??
+    encDb.realizado_em ??
+    encDb.data_hora ??
+    new Date().toISOString();
   type Coberta = {
     id: string | null;
     numero: number;
@@ -3511,7 +3547,7 @@ export async function salvarRegistro(formData: FormData) {
     .from("encontros")
     .update({
       status: "realizado",
-      realizado_em: encDb.realizado_em ?? encDb.data_hora,
+      realizado_em: dataRealizada?.toISOString() ?? encDb.realizado_em ?? encDb.data_hora,
       ...(duracaoRaw ? { duracao_min: duracaoMin } : {}),
       // com sessão combinada o sessao_id entra JUNTO do flip — o trigger de
       // avaliação lê o grupo na mesma transição e minta só na âncora

@@ -79,6 +79,15 @@ export const REGISTRO_DURACAO_OPCOES: Record<string, string> = {
   "240": "4h",
 };
 
+/** ISO do banco → valor do input datetime-local no fuso do programa
+ *  (America/Sao_Paulo é UTC-3 fixo — mesma régua do parseDataHora). */
+function paraDatetimeLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
+
 const ETAPAS = ["Como foi", "Atividades e desempenho", "Combinados"] as const;
 
 /** Rascunho local do form — autosave no localStorage pra refresh não perder tudo. */
@@ -87,6 +96,7 @@ type RegistroDraft = {
   tema: string;
   ferramenta: string;
   duracaoMin: string;
+  dataRealizada?: string;
   reflexoes: string;
   observacoes: string;
   atividades: string[];
@@ -131,6 +141,7 @@ export function RegistroForm({
   titulo = true,
   irParaAposSalvar,
   onEncadear,
+  encontroDataHora = null,
 }: {
   encontroId: string;
   duplaId: string;
@@ -140,6 +151,10 @@ export function RegistroForm({
    *  repassa (ficha), o form resolve sozinho pela dupla. */
   trilha?: Trilha | null;
   registro?: Registro | null;
+  /** data_hora agendada do encontro — default do campo "data em que
+   *  aconteceu" no registro novo; host sem a row deixa o campo vazio e o
+   *  servidor mantém o fallback atual. */
+  encontroDataHora?: string | null;
   /** Encaminhamentos da dupla ainda não feitos (status !== "feito"), por prazo. */
   combinadosPendentes?: Encaminhamento[];
   /** Combinados gravados por ESTE registro (só edição) — hidratam a etapa 3
@@ -197,6 +212,10 @@ export function RegistroForm({
   // duracao_min mora em `encontros`, não em `registros` — o form não recebe o
   // encontro, então o default é o padrão do guia (60). O salvarRegistro grava.
   const [duracaoMin, setDuracaoMin] = useState("60");
+  // data em que aconteceu de fato — nasce na data_hora agendada e o mentor
+  // corrige quando o encontro remarcado só se realizou dias depois
+  const dataRealizadaPadrao = paraDatetimeLocal(encontroDataHora);
+  const [dataRealizada, setDataRealizada] = useState(dataRealizadaPadrao);
   // sessão combinada (018): nºs marcados como cobertos — controlado pra o
   // aviso de prática reagir na hora e a duração sugerir 2h no primeiro check.
   // O grupo planejado nasce dentro: a sessão dele já está decidida no plano
@@ -264,6 +283,7 @@ export function RegistroForm({
       numero: number;
       shared: {
         duracaoMin: string;
+        dataRealizada: string;
         avaliacao: string;
         dificuldade: string;
         proximoPasso: string;
@@ -423,6 +443,7 @@ export function RegistroForm({
         tema: String(fd.get("tema") ?? ""),
         ferramenta: String(fd.get("ferramenta") ?? ""),
         duracaoMin: String(fd.get("duracao_min") ?? ""),
+        dataRealizada: String(fd.get("data_realizada") ?? ""),
         reflexoes: String(fd.get("reflexoes") ?? ""),
         observacoes: String(fd.get("observacoes") ?? ""),
         atividades: fd.getAll("atividade").map(String),
@@ -443,6 +464,7 @@ export function RegistroForm({
         (!draft.dificuldade || draft.dificuldade === "nenhuma") &&
         (!draft.proximoPasso || draft.proximoPasso === "continuar") &&
         (!draft.duracaoMin || draft.duracaoMin === "60") &&
+        (!draft.dataRealizada || draft.dataRealizada === dataRealizadaPadrao) &&
         !draft.encaminhamentos.some((t) => t.descricao.trim()) &&
         !draft.concluirIds.length;
       // rascunho vazio não vale guardar (e evita banner fantasma na próxima abertura)
@@ -457,7 +479,7 @@ export function RegistroForm({
     } catch {
       // modo privado pode negar localStorage — falha silenciosa é ok aqui
     }
-  }, [demo, draftKey, encaminhamentos, concluirIds, registro]);
+  }, [demo, draftKey, encaminhamentos, concluirIds, registro, dataRealizadaPadrao]);
 
   const scheduleSave = useCallback(() => {
     // toda mudança no form passa por aqui — a mesma marca alimenta o
@@ -472,7 +494,7 @@ export function RegistroForm({
 
   useEffect(() => {
     scheduleSave();
-  }, [scheduleSave, dificuldade, proximoPasso, duracaoMin]);
+  }, [scheduleSave, dificuldade, proximoPasso, duracaoMin, dataRealizada]);
 
   // a versão atual do save pro cleanup de desmonte (efeito com [] capturaria
   // a primeira — o ref sempre aponta pra última)
@@ -531,6 +553,11 @@ export function RegistroForm({
             ? d.duracaoMin
             : "60"
         );
+        setDataRealizada(
+          typeof d.dataRealizada === "string" && d.dataRealizada
+            ? d.dataRealizada
+            : dataRealizadaPadrao
+        );
         setEncaminhamentos(
           (Array.isArray(d.encaminhamentos) ? d.encaminhamentos : [])
             .filter((t) => t && typeof t === "object" && typeof t.id === "string")
@@ -547,7 +574,7 @@ export function RegistroForm({
         setConcluirIds(new Set(ids.filter((id) => pendentes.has(id))));
         setRestored({
           savedAt: new Date().toISOString(),
-          tema: "", ferramenta: "", duracaoMin: "", reflexoes: "", observacoes: "",
+          tema: "", ferramenta: "", duracaoMin: "", dataRealizada: "", reflexoes: "", observacoes: "",
           atividades: [], atividadeOutro: "", avaliacao: "",
           dificuldade: "", dificuldadeDetalhe: "",
           proximoPasso: "", proximoPassoDetalhe: "",
@@ -559,7 +586,7 @@ export function RegistroForm({
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [demo, draftKey, registro, combinadosPendentes]);
+  }, [demo, draftKey, registro, combinadosPendentes, dataRealizadaPadrao]);
 
   function discardDraft() {
     try {
@@ -571,6 +598,7 @@ export function RegistroForm({
     setDificuldade(registro?.dificuldade ?? "nenhuma");
     setProximoPasso(registro?.proximo_passo ?? "continuar");
     setDuracaoMin("60");
+    setDataRealizada(dataRealizadaPadrao);
     setEncaminhamentos([]);
     setConcluirIds(new Set());
     setErroAvaliacao(false);
@@ -722,6 +750,7 @@ export function RegistroForm({
                       numero: proximoPendente.numero,
                       shared: {
                         duracaoMin: String(fd.get("duracao_min") ?? "60"),
+                        dataRealizada: String(fd.get("data_realizada") ?? ""),
                         avaliacao: String(fd.get("avaliacao") ?? ""),
                         dificuldade,
                         proximoPasso,
@@ -779,6 +808,7 @@ export function RegistroForm({
           }),
           savedAt: new Date().toISOString(),
           duracaoMin: chain.shared.duracaoMin,
+          dataRealizada: chain.shared.dataRealizada,
           avaliacao: chain.shared.avaliacao,
           dificuldade: chain.shared.dificuldade,
           proximoPasso: chain.shared.proximoPasso,
@@ -956,6 +986,24 @@ export function RegistroForm({
               </SelectContent>
             </Select>
           </div>
+
+          {!registro && (
+            <div className="space-y-2 sm:max-w-xs">
+              <Label htmlFor="data-realizada">
+                {sessao ? "Data em que aconteceu a sessão" : "Data em que aconteceu"}
+              </Label>
+              <Input
+                id="data-realizada"
+                type="datetime-local"
+                name="data_realizada"
+                value={dataRealizada}
+                onChange={(e) => setDataRealizada(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Se o encontro foi remarcado, vale a data em que ele realmente aconteceu.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="reflexoes">Principais reflexões</Label>

@@ -802,6 +802,7 @@ export function EncontroRow({
               evento={passo}
               trilha={ehEsp ? "especialista" : "dpp"}
               registro={reg ?? null}
+              encontroDataHora={encontro.data_hora}
               combinadosPendentes={combinadosPendentes}
               // telemetria (REALIZA-217): o encontro "externo" nasceu no
               // fluxo retroativo — a sessão do form é catch-up, não novo

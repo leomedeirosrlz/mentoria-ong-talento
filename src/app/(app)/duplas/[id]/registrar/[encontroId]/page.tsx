@@ -352,6 +352,7 @@ export default async function RegistrarEncontroPage({
         // meio dele): o form recebe a row e abre em modo edição em vez de
         // um create vazio que sobrescreveria campos com null no submit
         registro={encontro.registro ?? null}
+        encontroDataHora={encontro.data_hora}
         combinadosDoRegistro={
           encontro.registro
             ? (dupla.encaminhamentos ?? []).filter(

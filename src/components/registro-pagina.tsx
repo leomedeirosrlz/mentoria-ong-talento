@@ -23,6 +23,7 @@ export function RegistroPagina({
   cobertura,
   sessaoGrupo,
   origem,
+  encontroDataHora = null,
 }: {
   encontroId: string;
   duplaId: string;
@@ -32,6 +33,8 @@ export function RegistroPagina({
    *  (pós-save re-renderizado pela action, ou refresh no meio dele): o
    *  form nasce em modo edição, mesma régua da ficha. */
   registro?: Registro | null;
+  /** data_hora agendada — default do campo "data em que aconteceu". */
+  encontroDataHora?: string | null;
   combinadosDoRegistro?: Encaminhamento[];
   combinadosPendentes: Encaminhamento[];
   /** Fila do "Registrar o Nº também" — a página passa só os encontros que
@@ -70,6 +73,7 @@ export function RegistroPagina({
       evento={evento}
       trilha={trilha}
       registro={registro}
+      encontroDataHora={encontroDataHora}
       combinadosDoRegistro={combinadosDoRegistro}
       combinadosPendentes={combinadosPendentes}
       proximosRegistros={proximosRegistros}
