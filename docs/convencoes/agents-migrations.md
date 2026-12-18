@@ -24,6 +24,7 @@ O Thiago autorizou **manter** o que já foi produzido, mas tudo entra na revisã
 |---|---|---|---|
 | `0223_pdm_metas_extras.sql` | agente 011 (PDM) | integrada; aplicada **só no Supabase local**; ledger `0223` | revisada em `docs/reviews/2026-11-23-migrations-0223-0224.md`; sem bloqueio P0/P1 |
 | `0224_plano_aceite_bilateral.sql` | agente 013 (ficar em dia) | integrada; aplicada **só no Supabase local**; ledger `0224` | revisada no mesmo doc; sem bloqueio P0/P1 |
+| `0263_push_subscriptions.sql` | worker, autorizada pelo orchestrator em 18/12/2026 (Thiago delegou a decisão) | **só branch** `feat/push-navegador-real` + Supabase **efêmero local**; nada em staging/produção | **pendente** de reviewer/gate antes de integrar; foco: RLS por dono, grants, rollback, gatilho central em `notificacoes` (pg_net + Vault) sem bypass. Consolidação na ordem 0261 (036) → 0262 (sino) → 0263 |
 
 - Hashes de origem em 23/11/2026:
   - `0223`: `440e4e5d36d0f04525ee1e885592e17d053f9e2de35baeeb02c4abb65d68ca61`

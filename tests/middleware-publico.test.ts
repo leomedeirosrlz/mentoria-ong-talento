@@ -32,6 +32,10 @@ const publicas = [
   "/api/mcp",
   "/privacidade",
   "/termos",
+  // service worker do push: o navegador rebusca sem sessão pra checar versão
+  "/sw.js",
+  // disparo do push: pg_net sem sessão, auth é o bearer dentro da rota
+  "/api/push/disparo",
 ];
 
 beforeEach(() => {

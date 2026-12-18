@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { me } from "./sessao-action";
 import { redirect, RedirectType } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { apagarInscricaoPushDoNavegador } from "@/lib/push/sair";
 import { AVATAR_MAX_BYTES, avisoImagemGrande } from "@/lib/avatar";
 import {
   COR_RACAS,
@@ -5053,6 +5054,7 @@ export async function signOut() {
     redirect("/login");
   }
   const supabase = await createClient();
+  await apagarInscricaoPushDoNavegador(supabase);
   await supabase.auth.signOut();
   redirect("/login");
 }

@@ -45,6 +45,7 @@ import {
   registrarAberturaNotificacoes,
 } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
+import { AvisosNavegador } from "@/components/avisos-navegador";
 import { ExpandirTexto } from "@/components/expandir-texto";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { tempoRelativo } from "@/lib/ciclo";
@@ -489,6 +490,7 @@ export function NotificacoesBell({
             })}
           </ul>
         )}
+        <AvisosNavegador />
       </PopoverContent>
     </Popover>
   );

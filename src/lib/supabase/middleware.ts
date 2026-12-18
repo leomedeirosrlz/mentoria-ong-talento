@@ -97,7 +97,15 @@ export async function updateSession(request: NextRequest) {
     // pública aqui pro redirect ser o dela, não o genérico do proxy.
     p.startsWith("/oauth/") ||
     p === "/privacidade" ||
-    p === "/termos";
+    p === "/termos" ||
+    // service worker do push: o navegador rebusca o script sozinho pra
+    // checar versão, inclusive sem sessão — redirect pro /login quebraria
+    // a atualização. É estático, sem dado nenhum
+    p === "/sw.js" ||
+    // /api/push/disparo — chamado pelo gatilho da 0263 via pg_net, sem
+    // sessão. A autenticação é o bearer PUSH_DISPARO_SEGREDO dentro da rota,
+    // que responde 401 JSON — nunca redirect
+    p === "/api/push/disparo";
 
   let user: { id: string } | null = null;
   try {
