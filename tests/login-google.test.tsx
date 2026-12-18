@@ -61,7 +61,7 @@ import { assentar, botao, clicar, digitar, montar, submeter } from "./dom";
 beforeEach(() => {
   vi.clearAllMocks();
   nav.params = new URLSearchParams();
-  document.cookie = "login_ultimo=; Path=/; Max-Age=0";
+  document.cookie = "ultimo_metodo_login=; Path=/; Max-Age=0";
   history.replaceState(null, "", "/login");
   auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: vi.fn() } },
@@ -231,14 +231,14 @@ describe("LoginForm — selo 'Usado por último'", () => {
   });
 
   it("valor desconhecido no cookie não mostra selo", () => {
-    document.cookie = "login_ultimo=facebook; Path=/";
+    document.cookie = "ultimo_metodo_login=facebook; Path=/";
     const { alvo, desmontar } = montar(<LoginForm />);
     expect(selos(alvo)).toHaveLength(0);
     desmontar();
   });
 
   it("cookie google → selo só no botão do Google", () => {
-    document.cookie = "login_ultimo=google; Path=/";
+    document.cookie = "ultimo_metodo_login=google; Path=/";
     const { alvo, desmontar } = montar(<LoginForm />);
     expect(selos(alvo)).toHaveLength(1);
     expect(botao(alvo, "Entrar com Google").textContent).toContain("Usado por último");
@@ -248,7 +248,7 @@ describe("LoginForm — selo 'Usado por último'", () => {
   });
 
   it("cookie senha → selo só no controle Senha", () => {
-    document.cookie = "login_ultimo=senha; Path=/";
+    document.cookie = "ultimo_metodo_login=senha; Path=/";
     const { alvo, desmontar } = montar(<LoginForm />);
     expect(selos(alvo)).toHaveLength(1);
     expect(labelDe(alvo, "senha").textContent).toContain("Usado por último");
@@ -257,14 +257,14 @@ describe("LoginForm — selo 'Usado por último'", () => {
   });
 
   it("cookie link → selo só no controle Link por e-mail", () => {
-    document.cookie = "login_ultimo=link; Path=/";
+    document.cookie = "ultimo_metodo_login=link; Path=/";
     const { alvo, desmontar } = montar(<LoginForm />);
     expect(selos(alvo)).toHaveLength(1);
     expect(labelDe(alvo, "link").textContent).toContain("Usado por último");
     desmontar();
   });
 
-  it("entrar com senha com sucesso grava login_ultimo=senha (só o método)", async () => {
+  it("entrar com senha com sucesso grava ultimo_metodo_login=senha (só o método)", async () => {
     auth.signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null });
     const { alvo, desmontar } = montar(<LoginForm />);
     act(() => clicar(alvo.querySelector('input[name="modo-login"][value="senha"]')!));
@@ -274,7 +274,7 @@ describe("LoginForm — selo 'Usado por último'", () => {
     await assentar();
 
     expect(nav.push).toHaveBeenCalled();
-    expect(document.cookie).toContain("login_ultimo=senha");
+    expect(document.cookie).toContain("ultimo_metodo_login=senha");
     expect(document.cookie).not.toContain("pessoa");
     desmontar();
   });
@@ -291,7 +291,7 @@ describe("LoginForm — selo 'Usado por último'", () => {
     act(() => submeter(alvo.querySelector("form")!));
     await assentar();
 
-    expect(document.cookie).not.toContain("login_ultimo=");
+    expect(document.cookie).not.toContain("ultimo_metodo_login=");
     desmontar();
   });
 });

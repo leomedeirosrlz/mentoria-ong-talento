@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { CircleNotch, SignIn, WarningCircle } from "@phosphor-icons/react";
 import { createAuthClient } from "@/lib/supabase/client";
 import { limparCookiesDemo } from "@/lib/demo/shared";
-import { gravarUltimoMetodoClient } from "@/lib/login-ultimo";
 import { pathInterno } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -140,7 +139,6 @@ export function LinkLanding() {
         return;
       }
       limparCookiesDemo();
-      gravarUltimoMetodoClient("link");
       const meta = data.session.user.user_metadata;
       const resolveuSenha = !!meta?.senha_em || !!meta?.senha_dispensada;
       router.replace(

@@ -41,7 +41,7 @@ import { assentar, botao, clicar, montar } from "./dom";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  document.cookie = "login_ultimo=; Path=/; Max-Age=0";
+  document.cookie = "ultimo_metodo_login=; Path=/; Max-Age=0";
 });
 
 describe("ConfirmPage (/auth/confirm)", () => {
@@ -198,7 +198,7 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     await assentar();
 
     expect(nav.replace).toHaveBeenCalledWith("/login?erro=google-instavel&next=%2Fduplas%2F123");
-    expect(document.cookie).not.toContain("login_ultimo=");
+    expect(document.cookie).not.toContain("ultimo_metodo_login=");
     desmontar();
   });
 
@@ -233,11 +233,11 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     await assentar();
 
     expect(nav.replace).toHaveBeenCalledWith("/login?erro=google-expirado&next=%2Fagenda");
-    expect(document.cookie).not.toContain("login_ultimo=");
+    expect(document.cookie).not.toContain("ultimo_metodo_login=");
     desmontar();
   });
 
-  it("exchange ok grava o selo login_ultimo=google (só o método)", async () => {
+  it("exchange ok grava o selo ultimo_metodo_login=google (só o método)", async () => {
     auth.exchangeCodeForSession.mockResolvedValue({
       data: { session: { user: { id: "u1", email: "x@y.z", user_metadata: {} } } },
       error: null,
@@ -248,12 +248,12 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     );
     await assentar();
 
-    expect(document.cookie).toContain("login_ultimo=google");
+    expect(document.cookie).toContain("ultimo_metodo_login=google");
     expect(document.cookie).not.toContain("x@y.z");
     desmontar();
   });
 
-  it("gesto do magic link ok (sem origemOauth) grava login_ultimo=link", async () => {
+  it("gesto do magic link ok (sem origemOauth) grava ultimo_metodo_login=link", async () => {
     auth.verifyOtp.mockResolvedValue({
       data: { session: { user: { id: "u1", user_metadata: { senha_em: "x" } } } },
       error: null,
@@ -265,7 +265,7 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     await assentar();
 
     expect(nav.replace).toHaveBeenCalledWith("/agenda");
-    expect(document.cookie).toContain("login_ultimo=link");
+    expect(document.cookie).toContain("ultimo_metodo_login=link");
     desmontar();
   });
 

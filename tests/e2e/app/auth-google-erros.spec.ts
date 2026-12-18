@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "../helpers";
+import { appEnvOk, expect, loginComSenha, pularOnboarding, test } from "../helpers";
 
 // o alerta inline do form — o route announcer do Next também é role=alert
 const alertaLogin = (page: Page) => page.locator('p[role="alert"]');
@@ -136,7 +136,7 @@ test.describe("login — selo 'Usado por último' (cookie local)", () => {
 
   test("cookie google marca só o botão do Google", async ({ page, context, baseURL }) => {
     await context.addCookies([
-      { name: "login_ultimo", value: "google", url: baseURL ?? "http://localhost:3000" },
+      { name: "ultimo_metodo_login", value: "google", url: baseURL ?? "http://localhost:3000" },
     ]);
     await page.goto("/login");
     const google = page.getByRole("button", { name: /Entrar com Google/ });
@@ -146,7 +146,7 @@ test.describe("login — selo 'Usado por último' (cookie local)", () => {
 
   test("cookie senha marca só o controle Senha", async ({ page, context, baseURL }) => {
     await context.addCookies([
-      { name: "login_ultimo", value: "senha", url: baseURL ?? "http://localhost:3000" },
+      { name: "ultimo_metodo_login", value: "senha", url: baseURL ?? "http://localhost:3000" },
     ]);
     await page.goto("/login");
     await expect(page.getByRole("radio", { name: /Senha/ })).toBeVisible();
@@ -156,5 +156,32 @@ test.describe("login — selo 'Usado por último' (cookie local)", () => {
     await expect(page.getByRole("button", { name: /Entrar com Google/ })).not.toContainText(
       "Usado por último"
     );
+  });
+});
+
+test.describe("login — selo gravado no sucesso real e mantido no logout", () => {
+  test.skip(!appEnvOk(), "sem credenciais de teste (E2E_*) — pula o login real");
+
+  test("login por senha grava ultimo_metodo_login=senha e o selo sobrevive ao Sair", async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(90_000);
+    await context.clearCookies();
+    await loginComSenha(page, process.env.E2E_MENTOR_EMAIL!, process.env.E2E_MENTOR_PASSWORD!);
+    const cookie = (await context.cookies()).find((c) => c.name === "ultimo_metodo_login");
+    expect(cookie?.value).toBe("senha");
+    expect(cookie?.httpOnly).toBe(false);
+    expect(cookie?.sameSite).toBe("Lax");
+
+    await pularOnboarding(page);
+    await page.getByRole("button", { name: "Sair", exact: true }).first().click();
+    await page.waitForURL(/\/login/, { timeout: 30_000 });
+
+    const depois = (await context.cookies()).find((c) => c.name === "ultimo_metodo_login");
+    expect(depois?.value).toBe("senha");
+    await expect(
+      page.locator("label", { has: page.getByRole("radio", { name: /Senha/ }) })
+    ).toContainText("Usado por último");
   });
 });

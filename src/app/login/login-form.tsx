@@ -40,7 +40,7 @@ import {
   lerUltimoMetodoClient,
   SELO_ULTIMO,
   type MetodoLogin,
-} from "@/lib/login-ultimo";
+} from "@/lib/ultimo-metodo";
 
 // janela do resend do supabase — quando o 429 traz "after N seconds" usa o N real
 const COOLDOWN = 60;
@@ -771,7 +771,9 @@ export function LoginForm() {
                         <Icon size={16} aria-hidden="true" />
                         {label}
                       </span>
-                      {ultimoMetodo === id && <SeloUltimo />}
+                      {ultimoMetodo === id && (
+                        <SeloUltimo className="-top-2.5 right-2 z-10" />
+                      )}
                     </label>
                   ))}
                 </div>
@@ -909,7 +911,7 @@ export function LoginForm() {
                   <GoogleIcon />
                 )}
                 {googleLoading ? "Conectando com o Google…" : "Entrar com Google"}
-                {ultimoMetodo === "google" && <SeloUltimo />}
+                {ultimoMetodo === "google" && <SeloUltimo className="-top-2 right-3" />}
               </Button>
             </div>
           )}
@@ -946,17 +948,19 @@ export function LoginForm() {
   );
 }
 
-/** Selo "Usado por último": pílula no canto do controle do método (absolute
- *  — não empurra o layout nem o skeleton). O texto entra no nome acessível
- *  do controle (label/botão), então leitor de tela também ouve. */
-function SeloUltimo() {
+/** Selo "Usado por último": chip no canto do controle do método (absolute
+ *  — não empurra o layout nem o pill deslizante). aria-hidden: é reforço
+ *  visual; o controle já é acessível pelo próprio rótulo. */
+function SeloUltimo({ className }: { className: string }) {
   return (
     <span
+      aria-hidden="true"
       data-selo-ultimo=""
-      className="pointer-events-none absolute -top-2 right-2 z-20 rounded-full bg-[var(--brand-lime)] px-1.5 py-px text-[10px] font-semibold leading-4 text-[var(--brand-ink)] shadow-sm"
+      className={cn(
+        "pointer-events-none absolute rounded-full bg-[var(--brand-lime)] px-1.5 py-px text-[10px] font-semibold leading-4 text-[var(--brand-ink)] shadow-sm",
+        className
+      )}
     >
-      {/* separa do rótulo no nome acessível ("Senha, Usado por último") */}
-      <span className="sr-only">, </span>
       {SELO_ULTIMO}
     </span>
   );

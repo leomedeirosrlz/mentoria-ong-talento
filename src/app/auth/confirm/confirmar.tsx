@@ -7,7 +7,7 @@ import { CircleNotch, SignIn, WarningCircle } from "@phosphor-icons/react";
 import { createAuthClient } from "@/lib/supabase/client";
 import { limparCookiesDemo } from "@/lib/demo/shared";
 import { erroOauthDeExchange } from "@/lib/login-erros";
-import { gravarUltimoMetodoClient } from "@/lib/login-ultimo";
+import { gravarUltimoMetodoClient } from "@/lib/ultimo-metodo";
 import { Button } from "@/components/ui/button";
 
 // /auth/confirm sem ?h=: o link não prova que foi pedido nesta aba, então o
