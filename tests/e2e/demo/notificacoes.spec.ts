@@ -51,11 +51,13 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await expect(popover).toBeVisible();
     expect(page.url()).toBe(urlAntes);
 
-    // e segue sem mexer na leitura: o "Marcar como lida" do item continua
-    // (expandir não é gesto de leitura) e o link dele aponta pra navegação
+    // abrir o sino já leu tudo (2026-12-18): o item segue destacado como
+    // novo nesta abertura, sem o "Marcar como lida" individual, e o link
+    // dele aponta pra navegação
     await expect(
       item.getByRole("button", { name: "Marcar como lida" })
-    ).toBeVisible();
+    ).toHaveCount(0);
+    await expect(item.getByText(/^Nova ·/)).toHaveCount(1);
     await expect(item.locator('a[href="/#avisos"]')).toHaveCount(1);
 
     // recolhe de volta — o clamp retorna
@@ -75,6 +77,31 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await expect(
       curto.getByRole("button", { name: /Ler mais|Ler menos/ })
     ).toHaveCount(0);
+  });
+
+  test("abrir o sino marca tudo como lido e zera o badge (demo: só cookie)", async ({
+    page,
+  }) => {
+    await entrarNaDemo(page, "mentorado");
+    await page.goto("/jovem");
+
+    const sino = page
+      .getByRole("button", { name: /^Notificações(, \d+ não lidas?)?$/ })
+      .first();
+    // a persona da demo nasce com não-lidas
+    await expect(sino).toHaveAccessibleName(/não lidas?$/);
+    await sino.click();
+    const popover = page.getByRole("dialog", { name: "Notificações" });
+    await expect(popover).toBeVisible();
+    await expect(popover.getByRole("button", { name: "Marcar como lida" })).toHaveCount(0);
+    await expect(sino).toHaveAccessibleName("Notificações");
+
+    // a leitura ficou no cookie da sessão demo: recarregar não traz de volta
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: /^Notificações(, \d+ não lidas?)?$/ }).first()
+    ).toHaveAccessibleName("Notificações");
   });
 
   test("título ambíguo mostra quem confirmou e o quê (releitura demo)", async ({
