@@ -894,15 +894,13 @@ export function RegistroForm({
               e semáforo: melhor que o planejado = excelente, sim = boa,
               em parte = regular, não = baixa. Fica no passo 1 porque é a
               única resposta obrigatória — o portão do Avançar cobre aqui */}
-          <fieldset className="min-w-0 space-y-2">
+          <fieldset
+            className="min-w-0 space-y-2"
+            aria-describedby={erroAvaliacao ? `avaliacao-erro-${encontroId}` : undefined}
+            onChange={() => setErroAvaliacao(false)}
+          >
             <legend className="text-sm font-medium">Aconteceu como planejado?</legend>
-            <div
-              role="radiogroup"
-              aria-invalid={erroAvaliacao || undefined}
-              aria-describedby={erroAvaliacao ? `avaliacao-erro-${encontroId}` : undefined}
-              onChange={() => setErroAvaliacao(false)}
-              className="flex flex-wrap gap-2"
-            >
+            <div className="flex flex-wrap gap-2">
               {(["excelente", "boa", "regular", "baixa"] as const).map((v) => (
                 <label key={v} className="cursor-pointer">
                   <input
@@ -1243,7 +1241,7 @@ export function RegistroForm({
 
           <fieldset className="min-w-0 space-y-2 sm:max-w-2xl">
             <legend className="text-sm font-medium">Próximo passo do acompanhamento</legend>
-            <div role="radiogroup" className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
               {([
                 ["continuar", "Continuar normalmente"],
                 ["reforcar", "Reforçar conteúdo"],

@@ -62,6 +62,7 @@ describe("registro com roteiro (036)", () => {
     expect(html).toContain("Continuar normalmente");
     expect(html).toContain("Acompanhar de perto");
     expect(html).not.toContain("proximo-passo-select");
+    expect(html).not.toContain('role="radiogroup"');
   });
 
   it("remove copy técnica de evidências e explica cobertura sem trecho confuso", () => {
