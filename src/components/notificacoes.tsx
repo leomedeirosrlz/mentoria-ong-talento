@@ -56,9 +56,6 @@ type Ctx = Estado & {
   marcar: (id: string) => void;
   marcarTodas: () => void;
   recarregar: () => void;
-  /** Abriu o sino: busca o fresco e marca tudo como lido de uma vez.
-   *  Devolve os ids que estavam não-lidos (o destaque "Nova" da abertura). */
-  lerAoAbrir: () => Promise<string[]>;
 };
 
 const NotificacoesCtx = createContext<Ctx | null>(null);
@@ -117,8 +114,8 @@ export function NotificacoesProvider({
     });
   }
 
-  const recarregar = useCallback(async (): Promise<Estado | null> => {
-    if (emVoo.current) return null;
+  const recarregar = useCallback(async () => {
+    if (emVoo.current) return;
     emVoo.current = true;
     try {
       const r = await listarNotificacoes();
@@ -132,27 +129,17 @@ export function NotificacoesProvider({
             ? { ...n, lida_em: new Date().toISOString() }
             : n
         );
-        const fresco = {
+        setEstado({
           itens,
           naoLidas: Math.max(0, (r.naoLidas ?? 0) - locais),
-        };
-        setEstado(fresco);
-        return fresco;
+        });
       }
     } catch (e) {
       console.error("notificacoes poll:", e);
     } finally {
       emVoo.current = false;
     }
-    return null;
   }, []);
-
-  // espelho do estado pra ler depois de um await (o handler de abertura
-  // roda fora do render); sincronizado em efeito, nunca durante o render
-  const estadoRef = useRef(estado);
-  useEffect(() => {
-    estadoRef.current = estado;
-  }, [estado]);
 
   // aria-live: anuncia só quando a contagem sobe — decremento é ação do próprio
   // usuário (já tem feedback no clique), não precisa de live region
@@ -204,7 +191,7 @@ export function NotificacoesProvider({
     });
   }, [recarregar]);
 
-  const marcarTodas = useCallback((opcoes?: { silencioso?: boolean }) => {
+  const marcarTodas = useCallback(() => {
     setEstado((s) => {
       s.itens.forEach((i) => marcadas.current.add(i.id));
       return {
@@ -215,39 +202,18 @@ export function NotificacoesProvider({
         naoLidas: 0,
       };
     });
-    void marcarTodasNotificacoesLidas().then(
-      (r) => {
-        if (r?.error) {
-          marcadas.current.clear();
-          // na leitura automática a falha é silenciosa: o badge volta no
-          // recarregar e a pessoa não leva um toast só por abrir o sino
-          if (opcoes?.silencioso) console.error("notificacoes leitura ao abrir:", r.error);
-          else toast.error(r.error);
-          void recarregar();
-        }
-      },
-      (e) => {
+    void marcarTodasNotificacoesLidas().then((r) => {
+      if (r?.error) {
         marcadas.current.clear();
-        console.error("notificacoes marcar todas:", e);
+        toast.error(r.error);
         void recarregar();
       }
-    );
+    });
   }, [recarregar]);
-
-  // abrir o sino = ler: uma escrita por abertura (chamado do handler de
-  // abertura, não de efeito — sem loop), e só quando há não-lida. A action
-  // em lote já escopa no profile da sessão (e na demo só grava o cookie)
-  const lerAoAbrir = useCallback(async (): Promise<string[]> => {
-    const base = (await recarregar()) ?? estadoRef.current;
-    const ids = base.itens.filter((i) => !i.lida_em).map((i) => i.id);
-    if (base.naoLidas <= 0 && ids.length === 0) return [];
-    marcarTodas({ silencioso: true });
-    return ids;
-  }, [recarregar, marcarTodas]);
 
   return (
     <NotificacoesCtx.Provider
-      value={{ ...estado, marcar, marcarTodas: () => marcarTodas(), recarregar, lerAoAbrir }}
+      value={{ ...estado, marcar, marcarTodas, recarregar }}
     >
       {children}
       <p aria-live="polite" className="sr-only">
@@ -323,10 +289,6 @@ export function NotificacoesBell({
   const ctx = useContext(NotificacoesCtx);
   const pathname = usePathname();
   const [aberto, setAberto] = useState(false);
-  // não-lidas no momento da abertura: viram lidas na hora, mas seguem com o
-  // destaque "Nova" enquanto o painel está aberto (senão a pessoa perde
-  // qual chegou desde a última vez)
-  const [novas, setNovas] = useState<ReadonlySet<string>>(() => new Set());
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
   const naoLidas = ctx?.naoLidas ?? 0;
   // o badge dá um pop só quando a contagem SOBE (mesmo gatilho do anúncio
@@ -339,7 +301,7 @@ export function NotificacoesBell({
     prevNaoLidas.current = naoLidas;
   }, [naoLidas]);
   if (!ctx) return null;
-  const { itens, marcar, marcarTodas, lerAoAbrir } = ctx;
+  const { itens, marcar, marcarTodas, recarregar } = ctx;
 
   return (
     <Popover
@@ -348,9 +310,7 @@ export function NotificacoesBell({
         setAberto(o);
         if (o) {
           setAgoraMs(Date.now());
-          void lerAoAbrir().then((ids) => setNovas(new Set(ids)));
-        } else {
-          setNovas(new Set());
+          recarregar();
         }
       }}
     >
@@ -413,12 +373,8 @@ export function NotificacoesBell({
             {itens.map((n) => {
               const Icone = ICONE[n.tipo] ?? Bell;
               const lida = !!n.lida_em;
-              const nova = novas.has(n.id);
               return (
-                <li
-                  key={n.id}
-                  className={cn("flex items-stretch", (!lida || nova) && "bg-muted/40")}
-                >
+                <li key={n.id} className={cn("flex items-stretch", !lida && "bg-muted/40")}>
                   {/* coluna: link/botão (ícone+título+tempo) em cima e o corpo
                       fora dele embaixo — expandir é gesto próprio, nunca
                       navega nem marca lida (027 FR-008/009) */}
@@ -437,19 +393,10 @@ export function NotificacoesBell({
                             <Icone size={14} aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
-                            {!lida ? (
-                              <span className="sr-only">Não lida · </span>
-                            ) : (
-                              nova && <span className="sr-only">Nova · </span>
-                            )}
+                            {!lida && <span className="sr-only">Não lida · </span>}
                             {/* título em 2 linhas + horário na linha própria —
                                 o par truncate+shrink-0 comia títulos longos */}
-                            <span
-                              className={cn(
-                                "line-clamp-2 text-sm leading-snug",
-                                (!lida || nova) && "font-medium"
-                              )}
-                            >
+                            <span className={cn("line-clamp-2 text-sm leading-snug", !lida && "font-medium")}>
                               {n.titulo}
                             </span>
                             <span className="mt-0.5 block text-xs text-muted-foreground sm:text-[11px]">
