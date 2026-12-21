@@ -375,9 +375,19 @@ test.describe("especialista — mural com busca e filtros", () => {
     await expect(
       secao.getByRole("heading", { name: "Pedidos de especialista" })
     ).toBeVisible();
-    // o mural fica recolhido com o contador no título — a lista de
-    // trabalho abre sob gesto (home enxuta por desenho)
-    await secao.locator("summary").click();
+    // o mural do especialista abre direto no trabalho dela (wfix da
+    // grade); se estiver recolhido, abre sob gesto. Clicar no summary
+    // de um <details> já aberto FECHA o mural e tira a lista da árvore
+    // acessível — por isso o clique é condicional ao estado atual.
+    const muralDetails = secao.locator("details#mural-especialista");
+    if (
+      !(await muralDetails.evaluate(
+        (el) => (el as HTMLDetailsElement).open
+      ))
+    ) {
+      await secao.locator("summary").click();
+    }
+    await expect(muralDetails).toHaveJSProperty("open", true);
     // a lista de pedidos é a primeira da região (a segunda é "Sessões
     // confirmadas" — fora do filtro)
     const lista = secao.getByRole("list").first();
