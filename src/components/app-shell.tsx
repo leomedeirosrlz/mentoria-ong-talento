@@ -220,7 +220,7 @@ export function AppShell({
   }
 
   return (
-    <NotificacoesProvider inicial={notificacoes}>
+    <NotificacoesProvider inicial={notificacoes} contaId={me.id}>
     <DemoSlotProvider alvo={slotDemo}>
     {/* coluna no mobile, linha no desktop — o flex sem gate é o que estica
         a coluna de conteúdo (flex-1) a 100dvh em qualquer viewport e põe o

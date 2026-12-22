@@ -45,7 +45,7 @@ import {
   registrarAberturaNotificacoes,
 } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
-import { AvisosNavegador } from "@/components/avisos-navegador";
+import { AvisosNavegador, LembretePushNavegador } from "@/components/avisos-navegador";
 import { ExpandirTexto } from "@/components/expandir-texto";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { tempoRelativo } from "@/lib/ciclo";
@@ -79,9 +79,12 @@ export function hrefChamadoDoJovem(href: string): string {
  *  otimistas: nada de router.refresh() re-renderizando a página inteira. */
 export function NotificacoesProvider({
   inicial,
+  contaId,
   children,
 }: {
   inicial: Estado;
+  /** conta da sessão — chave da marca do lembrete de push por conta */
+  contaId?: string;
   children: React.ReactNode;
 }) {
   const [estado, setEstado] = useState<Estado>(inicial);
@@ -91,6 +94,9 @@ export function NotificacoesProvider({
   const emVoo = useRef<Promise<Estado | null> | null>(null);
   const ultimoAnunciado = useRef(inicial.novas);
   const [anuncio, setAnuncio] = useState("");
+  // sobe junto do anúncio aria-live: é o sinal reaproveitado pelo lembrete
+  // de push quando chega aviso com o app aberto (sem polling novo)
+  const [sinalPush, setSinalPush] = useState(0);
 
   // navegação traz dados frescos do SSR — ajusta durante o render (padrão
   // oficial pra "props mudaram"), sem efeito cascata
@@ -171,6 +177,7 @@ export function NotificacoesProvider({
   // usuário (já tem feedback no clique), não precisa de live region
   useEffect(() => {
     if (estado.novas > ultimoAnunciado.current) {
+      setSinalPush((n) => n + 1);
       setAnuncio(
         estado.novas === 1
           ? "1 notificação nova"
@@ -246,6 +253,7 @@ export function NotificacoesProvider({
       value={{ ...estado, marcar, marcarTodas, reconhecerAbertura }}
     >
       {children}
+      <LembretePushNavegador contaId={contaId} sinal={sinalPush} />
       <p aria-live="polite" className="sr-only">
         {anuncio}
       </p>
