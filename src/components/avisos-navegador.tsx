@@ -1,8 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BellRinging, BellSlash } from "@phosphor-icons/react";
+import { Bell, BellRinging, BellSlash, ChatCircleText } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { demoAtivoClient } from "@/lib/demo/shared";
 import { toast } from "@/lib/toast";
 import {
@@ -116,14 +123,83 @@ function gravarDispensado(contaId?: string) {
   }
 }
 
-/** Soft prompt NOSSO na entrada do app — não é popup nativo: o Chrome só
- *  mostra o pedido dele no clique em "Ativar avisos" (ativarPush, como no
- *  sino). Monta uma vez no NotificacoesProvider (shell autenticado dos
- *  dois lados), então login nunca vê e demo/sem-suporte ficam de fora pela
- *  mesma checagem do opt-in. `sinal` sobe quando chega notificação nova
- *  com o app aberto (poll do provider): recheca a elegibilidade em vez de
- *  empilhar polling novo. "Agora não"/Esc grava a marca por conta e só
- *  reinsinua após 30 dias; ativou ou dispensou o pedido nativo, encerra. */
+// ---------- fallback por navegador (puro, testável) ----------
+
+export type FamiliaNavegadorPush =
+  | "chromium-desktop"
+  | "chrome-android"
+  | "firefox"
+  | "safari-macos"
+  | "ios-app"
+  | "desconhecido";
+
+/** Família do navegador pela UA — pura, sem rede e sem globals (quem chama
+ *  lê `navigator.userAgent`). A ordem importa: iOS e Android carregam
+ *  tokens dos outros (Safari/Chromium) na mesma string. */
+export function navegadorPushDe(ua: string): FamiliaNavegadorPush {
+  if (/iphone|ipad|ipod/i.test(ua)) return "ios-app";
+  if (/android/i.test(ua)) return "chrome-android";
+  if (/firefox|fxios/i.test(ua)) return "firefox";
+  if (/edg|opr|brave|chrome|chromium|crios/i.test(ua)) return "chromium-desktop";
+  if (/safari/i.test(ua)) return "safari-macos";
+  return "desconhecido";
+}
+
+const PASSOS_PUSH: Record<FamiliaNavegadorPush, readonly string[]> = {
+  "chromium-desktop": [
+    "Toque no ícone de sino ou cadeado na barra de endereços.",
+    "Escolha Notificações e depois Permitir.",
+    "Volte aqui e toque em Já permiti, ativar agora.",
+  ],
+  "chrome-android": [
+    "Toque no cadeado ao lado do endereço.",
+    "Entre em Permissões do site e depois Notificações.",
+    "Escolha Permitir, volte aqui e toque em Já permiti, ativar agora.",
+  ],
+  firefox: [
+    "Toque no cadeado na barra de endereços.",
+    "Entre em Permissões deste site e depois Notificações.",
+    "Escolha Permitir, volte aqui e toque em Já permiti, ativar agora.",
+  ],
+  "safari-macos": [
+    "No Safari, abra Ajustes e entre em Sites.",
+    "Escolha Notificações e Mentoria Realiza.",
+    "Marque Permitir, volte aqui e toque em Já permiti, ativar agora.",
+  ],
+  "ios-app": [
+    "Abra os Ajustes do aparelho e toque no app Mentoria Realiza.",
+    "Entre em Notificações e permita os avisos.",
+    "Volte aqui e toque em Já permiti, ativar agora.",
+  ],
+  desconhecido: [
+    "Na barra de endereços, abra as configurações do site.",
+    "Libere as Notificações para este site.",
+    "Volte aqui e toque em Já permiti, ativar agora.",
+  ],
+};
+
+/** Passos curtos pra liberar a permissão no navegador detectado. */
+export function passosPush(familia: FamiliaNavegadorPush): readonly string[] {
+  return PASSOS_PUSH[familia];
+}
+
+const BENEFICIOS_PUSH = [
+  { icone: Bell, texto: "O aviso chega mesmo com o app fechado" },
+  { icone: ChatCircleText, texto: "Tocar no aviso abre a conversa indicada" },
+  { icone: BellSlash, texto: "Dá para desligar quando quiser, no sininho" },
+] as const;
+
+/** Soft prompt NOSSO na entrada do app, no Dialog do kit — não é popup
+ *  nativo: o navegador só mostra o pedido dele no clique em ativar
+ *  (ativarPush, como no sino), e pode ser um prompt silencioso (ícone na
+ *  barra) em vez de janela. Se a tentativa volta sem conceder
+ *  (disponivel/negada), o mesmo popup troca para os passos do navegador
+ *  detectado, com retry — só dentro desta sessão. Monta uma vez no
+ *  NotificacoesProvider (shell autenticado dos dois lados), então login
+ *  nunca vê e demo/sem-suporte ficam de fora. `sinal` sobe quando chega
+ *  notificação nova com o app aberto (poll do provider): recheca a
+ *  elegibilidade em vez de empilhar polling novo. "Agora não", Esc e
+ *  clique fora gravam a marca por conta e só reinsinuam após 30 dias. */
 export function LembretePushNavegador({
   contaId,
   sinal = 0,
@@ -133,7 +209,7 @@ export function LembretePushNavegador({
 }) {
   const [visivel, setVisivel] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const caixaRef = useRef<HTMLDivElement | null>(null);
+  const [etapa, setEtapa] = useState<"convite" | "fallback">("convite");
   const sinalAnterior = useRef(sinal);
 
   const verificar = useCallback(() => {
@@ -162,46 +238,28 @@ export function LembretePushNavegador({
 
   const dispensar = useCallback(() => {
     gravarDispensado(contaId);
+    setEtapa("convite");
     setVisivel(false);
   }, [contaId]);
-
-  // Esc dispensa como "Agora não"; Tab cicla entre os botões do card.
-  useEffect(() => {
-    if (!visivel) return;
-    function aoTeclar(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        dispensar();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const botoes = [
-        ...(caixaRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []),
-      ];
-      if (!botoes.length) return;
-      const primeiro = botoes[0];
-      const ultimo = botoes[botoes.length - 1];
-      if (e.shiftKey && document.activeElement === primeiro) {
-        e.preventDefault();
-        ultimo.focus();
-      } else if (!e.shiftKey && document.activeElement === ultimo) {
-        e.preventDefault();
-        primeiro.focus();
-      }
-    }
-    document.addEventListener("keydown", aoTeclar);
-    return () => document.removeEventListener("keydown", aoTeclar);
-  }, [visivel, dispensar]);
 
   async function ativar() {
     setOcupado(true);
     try {
       const resultado = await ativarPush();
-      // Respondeu (ativou ou dispensou o pedido nativo): encerra e ganha a
-      // mesma marca do "Agora não" pra não reinsinuar ao desinscrever logo
-      // depois. Negada/sem-suporte já ficam inelegíveis pelo estado.
-      if (resultado === "inscrita" || resultado === "disponivel") gravarDispensado(contaId);
-      setVisivel(false);
+      if (resultado === "inscrita") {
+        // Respondeu ativando: encerra e ganha a mesma marca do "Agora não"
+        // pra não reinsinuar logo depois de uma desinscrição no sino.
+        gravarDispensado(contaId);
+        setEtapa("convite");
+        setVisivel(false);
+      } else if (resultado === "disponivel" || resultado === "negada") {
+        // O navegador não mostrou o pedido (quieto) ou bloqueou: o mesmo
+        // popup vira os passos do navegador detectado, com retry aqui.
+        setEtapa("fallback");
+      } else {
+        // sem-suporte no meio do caminho: inelegível, encerra sem marca.
+        setVisivel(false);
+      }
     } catch (e) {
       toast.error((e as Error).message || "Não foi possível ativar os avisos agora.");
     } finally {
@@ -209,39 +267,93 @@ export function LembretePushNavegador({
     }
   }
 
-  if (!visivel) return null;
+  const familia = navegadorPushDe(
+    typeof navigator === "undefined" ? "" : navigator.userAgent,
+  );
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4">
-      <div
-        ref={caixaRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="lembrete-push-titulo"
-        aria-describedby="lembrete-push-corpo"
-        className="w-full max-w-sm rounded-xl bg-background p-5 text-foreground shadow-lg"
+    <Dialog
+      open={visivel}
+      onOpenChange={(aberto) => {
+        // Esc, clique fora e gesto de voltar fecham pelo kit: dispensar
+        // como "Agora não" (com marca), nunca durante o pedido em voo.
+        if (!aberto && !ocupado) dispensar();
+      }}
+    >
+      <DialogContent
+        size="sm"
+        showCloseButton={false}
+        className="max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:-translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none"
       >
-        <h2 id="lembrete-push-titulo" className="text-base font-semibold">
-          Receber avisos fora do app?
-        </h2>
-        <p id="lembrete-push-corpo" className="mt-2 text-sm leading-snug text-muted-foreground">
-          Ao tocar em Ativar avisos, o navegador pede permissão. Se nenhuma janela aparecer, toque
-          no ícone de sino na barra de endereços e escolha Permitir.
-        </p>
-        <div className="mt-4 flex items-center justify-end gap-2">
-          <Button type="button" variant="ghost" autoFocus disabled={ocupado} onClick={() => dispensar()}>
-            Agora não
-          </Button>
-          <Button
-            type="button"
-            disabled={ocupado}
-            aria-busy={ocupado || undefined}
-            onClick={() => void ativar()}
-          >
-            Ativar avisos
-          </Button>
-        </div>
-      </div>
-    </div>
+        {etapa === "convite" ? (
+          <>
+            <div className="flex flex-col items-center text-center">
+              <span className="grid size-12 place-items-center rounded-full bg-muted text-foreground">
+                <BellRinging size={24} aria-hidden />
+              </span>
+              <DialogTitle className="mt-3">
+                Receba notificações mesmo com o site fechado
+              </DialogTitle>
+              <DialogDescription className="mt-1.5">
+                Fique por dentro dos avisos das suas duplas sem precisar abrir o app.
+              </DialogDescription>
+            </div>
+            <ul className="space-y-2.5 text-sm">
+              {BENEFICIOS_PUSH.map(({ icone: Icone, texto }) => (
+                <li key={texto} className="flex items-center gap-2.5">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                    <Icone size={16} aria-hidden />
+                  </span>
+                  {texto}
+                </li>
+              ))}
+            </ul>
+            <DialogFooter>
+              <Button type="button" variant="ghost" disabled={ocupado} onClick={() => dispensar()}>
+                Agora não
+              </Button>
+              <Button
+                type="button"
+                disabled={ocupado}
+                aria-busy={ocupado || undefined}
+                onClick={() => void ativar()}
+              >
+                Ativar avisos
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-col items-center text-center">
+              <span className="grid size-12 place-items-center rounded-full bg-muted text-foreground">
+                <BellSlash size={24} aria-hidden />
+              </span>
+              <DialogTitle className="mt-3">Falta um toque no seu navegador</DialogTitle>
+              <DialogDescription className="mt-1.5">
+                O pedido não apareceu ou foi bloqueado. Libere assim:
+              </DialogDescription>
+            </div>
+            <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+              {passosPush(familia).map((passo) => (
+                <li key={passo}>{passo}</li>
+              ))}
+            </ol>
+            <DialogFooter>
+              <Button type="button" variant="ghost" disabled={ocupado} onClick={() => dispensar()}>
+                Agora não
+              </Button>
+              <Button
+                type="button"
+                disabled={ocupado}
+                aria-busy={ocupado || undefined}
+                onClick={() => void ativar()}
+              >
+                Já permiti, ativar agora
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
