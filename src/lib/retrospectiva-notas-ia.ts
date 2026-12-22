@@ -46,7 +46,9 @@ export type NotaEncontroIa = {
   proximoPassoDetalhe: string | null;
   /** Trecho higienizado de documento PDF anexado pelo mentor neste
    *  encontro (só entra quando RETROSPECTIVA_ANEXOS_IA=1, via a mescla
-   *  de retrospectiva-anexos-ia.ts). Ausente: o prompt não muda nada. */
+   *  de retrospectiva-anexos-ia.ts). É complemento da anotação do mesmo
+   *  encontro, para detalhar o que ela traz pobre ou genérico; a voz do
+   *  resumo continua nas anotações. Ausente: o prompt não muda nada. */
   documento?: string | null;
 };
 
@@ -158,14 +160,14 @@ export function montarPromptNotas(
         `Você ajuda a montar a retrospectiva de uma pessoa voluntária que foi mentora de um jovem. Abaixo estão as anotações internas que ela escreveu depois de cada ${unidade}.`,
         ...(temDocumento
           ? [
-              "Alguns encontros trazem o campo documento, com um trecho de um documento que ela anexou como evidência naquele encontro. Use documento e anotações juntos como fonte do resumo, sem dizer que ela escreveu o documento.",
+              "Alguns encontros trazem o campo documento, com um trecho de um documento que ela anexou como evidência naquele encontro. As anotações que ela escreveu são a fonte principal da voz do resumo. Use o documento só como complemento para detalhar o que as anotações trazem pobre, omisso ou genérico: atividades realizadas, listas, pontuações e descrições concretas de instrumentos preenchidos que só estão no documento. Onde as anotações já detalham bem, siga a narrativa delas: o documento não atropela nem substitui o que ela escreveu. Não diga que ela escreveu o documento.",
             ]
           : []),
         `Escolha de ${temDocumento ? 1 : MIN_RESUMOS} a ${MAX_RESUMOS} ${sessao ? "sessões" : "encontros"} mais marcantes e escreva, para cada um, um título curto (até ${TITULO_MAX} caracteres) e um resumo de uma ou duas frases (até ${RESUMO_MAX} caracteres).`,
         `Espalhe a escolha pela jornada: quando houver notas no começo, no meio e no fim, pegue ${sessao ? "sessões" : "encontros"} de cada parte, sem deixar de fora os primeiros só porque são de apresentação.`,
         "Escreva em português do Brasil, falando com a pessoa mentora na segunda pessoa (você), sobre o trabalho da dupla: o que vocês conversaram, o que você percebeu e o que combinaram.",
         "Chame o jovem só de 'a pessoa mentorada'. Não use nomes, marcadores entre colchetes, contatos, datas, números de documento nem detalhes de saúde, família, dinheiro, religião, sexualidade, situação legal ou violência. Se uma nota só fala disso, pule esse encontro.",
-        "Não invente nada que não esteja nas notas. Sem travessão, sem aspas, sem emoji.",
+        `Não invente nada que não esteja ${temDocumento ? "nas anotações e no documento" : "nas notas"}. Sem travessão, sem aspas, sem emoji.`,
         'Responda só com JSON, sem texto em volta: {"encontros":[{"numero":1,"titulo":"...","resumo":"..."}]}',
       ].join("\n"),
     },

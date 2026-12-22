@@ -188,6 +188,105 @@ describe("(a) documento no payload das notas, sem nome/contato/nome-de-arquivo",
   });
 });
 
+describe("adendo: documento enriquece nota rasa sem atropelar a voz", () => {
+  const notasRasas = (): NotasDaDupla => ({
+    duplaId: "d1",
+    sessao: false,
+    nomes: ["Ana Luiza Souza", "Marta Mentor"],
+    encontros: [
+      {
+        numero: 1,
+        tema: "Plano de estudos",
+        reflexoes: "Foi um encontro bom.",
+        observacoes: null,
+        proximoPassoDetalhe: null,
+      },
+      {
+        numero: 2,
+        tema: "Revisão da semana",
+        reflexoes: "Revisamos o plano de estudos da semana com calma e combinamos a leitura seguinte.",
+        observacoes: null,
+        proximoPassoDetalhe: null,
+      },
+    ],
+  });
+  const anexoComDetalhe = (): AnexosDaDupla => ({
+    duplaId: "d1",
+    sessao: false,
+    nomes: ["Ana Luiza Souza", "Marta Mentor"],
+    anexos: [
+      {
+        numero: 1,
+        mime: "application/pdf",
+        texto:
+          "Dinâmica de grupo: a dupla montou cartazes coloridos e votou nas três prioridades do plano de estudos.",
+      },
+    ],
+  });
+
+  it("nota rasa + documento detalhado no mesmo encontro: detalhe chega ao resumo validado", async () => {
+    // as duas flags: as notas são a fonte da voz, o documento enriquece
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
+    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    // Modelo mockado devolve o detalhe que está no documento, no tom de
+    // segunda pessoa das notas. O teste prova a fiação (instrução,
+    // payload por encontro e validação), não a inteligência do modelo.
+    m.chamarModelo.mockResolvedValue(
+      resposta(
+        JSON.stringify({
+          encontros: [
+            {
+              numero: 1,
+              titulo: "Cartazes e prioridades",
+              resumo:
+                "Vocês montaram cartazes coloridos e votaram nas prioridades do plano de estudos, num encontro bom e participativo.",
+            },
+          ],
+        }),
+      ),
+    );
+    const registrar = vi.fn<RegistrarGeracao>(async () => ({ id: "v1" }));
+    await executarLoteRetrospectiva(
+      [{ pessoaId: "p1", papel: "mentor" as const, carga: cargaMentor() }],
+      {
+        persistir: true,
+        registrar,
+        geradoEm: "2026-12-22T00:00:00.000Z",
+        carregarNotas: async () => [notasRasas()],
+        carregarAnexos: async () => [anexoComDetalhe()],
+      },
+    );
+    expect(m.chamarModelo).toHaveBeenCalledTimes(1);
+    const mensagens = m.chamarModelo.mock.calls[0][0] as { role: string; content: string }[];
+    const sistema = mensagens[0].content;
+    // diretriz do adendo: notas são a voz principal; documento detalha
+    expect(sistema).toContain("fonte principal da voz do resumo");
+    expect(sistema).toContain("só como complemento para detalhar o que as anotações trazem pobre");
+    expect(sistema).toContain("não atropela nem substitui");
+    expect(sistema).toContain("Não invente nada que não esteja nas anotações e no documento");
+    // documento como campo do MESMO encontro da nota rasa, não bloco solto
+    const usuario = JSON.parse(mensagens[1].content) as {
+      encontros: { numero: number; reflexoes?: string; documento?: string }[];
+    };
+    const encontro1 = usuario.encontros.find((e) => e.numero === 1)!;
+    expect(encontro1.reflexoes).toBe("Foi um encontro bom.");
+    expect(encontro1.documento).toContain("cartazes coloridos");
+    // o resumo final validado carrega o detalhe do documento, em tom de notas
+    const montagem = JSON.stringify(registrar.mock.calls[0][0].montagem);
+    expect(montagem).toContain("resumo-anexos");
+    expect(montagem).toContain("Vocês montaram cartazes coloridos");
+    expect(montagem).toContain("encontro bom e participativo");
+  });
+
+  it("sem documento, a instrução de enriquecimento não existe no prompt", () => {
+    const prompt = montarPromptNotas(encontrosDoPrompt(notasRasas()), false);
+    const sistema = prompt[0].content as string;
+    expect(sistema).not.toContain("fonte principal da voz");
+    expect(sistema).not.toContain("campo documento");
+    expect(sistema).toContain("Não invente nada que não esteja nas notas.");
+  });
+});
+
 describe("(b) skips com contador na seleção", () => {
   it("imagem, sem texto, ilegível, não-PDF, excedido por teto", () => {
     const entrada: AnexosDaDupla = {
