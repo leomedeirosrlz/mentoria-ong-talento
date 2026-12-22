@@ -214,6 +214,52 @@ describe("(b) skips com contador na seleção", () => {
   });
 });
 
+describe("E1/T5 cortes sem viés", () => {
+  it("teto de caracteres mantém o fim do ano", () => {
+    // 20 encontros de ~600 chars higienizados: cabem ~10 no teto de 6000.
+    const entrada: AnexosDaDupla = {
+      ...anexos(),
+      anexos: Array.from({ length: 20 }, (_, i) => ({
+        numero: i + 1,
+        mime: "application/pdf",
+        texto: `Documento do encontro ${i + 1} sobre o plano de estudos construído em conjunto pela dupla ao longo do ano. `.repeat(6),
+      })),
+    };
+    const { encontros, contadores } = anexosDoPrompt(entrada);
+    const numeros = encontros.map((e) => e.numero);
+    expect(numeros).toContain(20);
+    expect(numeros).toContain(1);
+    expect(contadores.excedidosPorTeto).toBeGreaterThan(0);
+    const total = encontros.reduce((s, e) => s + e.texto.length, 0);
+    expect(total).toBeLessThanOrEqual(6000);
+  });
+});
+
+describe("E1/T7 sensível na entrada", () => {
+  it("texto de saúde não vai ao provedor e é contado", () => {
+    const entrada: AnexosDaDupla = {
+      ...anexos(),
+      anexos: [
+        {
+          numero: 1,
+          mime: "application/pdf",
+          texto: "Relatório de terapia: diagnóstico de ansiedade e depressão, uso de medicamento controlado.",
+        },
+        {
+          numero: 2,
+          mime: "application/pdf",
+          texto: "Plano de estudos construído em conjunto, com leitura semanal combinada.",
+        },
+      ],
+    };
+    const { encontros, contadores } = anexosDoPrompt(entrada);
+    expect(encontros.map((e) => e.numero)).toEqual([2]);
+    expect(contadores.sensiveisPulados).toBe(1);
+    const payload = JSON.stringify(encontros);
+    expect(payload).not.toMatch(/ansiedade|terapia/i);
+  });
+});
+
 describe("validador conforme a origem", () => {
   it("anexo: um resumo só vale e sai resumo-anexos; notas: exige dois", () => {
     const comAnexo = resumosValidos(UM_ITEM, notas(), [1, 3], "resumo-anexos");

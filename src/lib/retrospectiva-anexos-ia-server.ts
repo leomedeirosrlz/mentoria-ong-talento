@@ -24,9 +24,30 @@ import { conteudoQuaseVazio, extrairConteudo } from "./importar-cronograma/extra
 import { getMeComCliente, getMinhasDuplas } from "./queries";
 import {
   ANEXOS_DOWNLOAD_MAX,
+  ordemEspalhada,
   type AnexoParaPrompt,
   type AnexosDaDupla,
 } from "./retrospectiva-anexos-ia";
+
+/** Prazos do loader (E1/T6): cada download tem o seu e a carga inteira
+ *  do mentor tem um orçamento — download travado vira skip contado,
+ *  nunca derruba o lote nem come o chunk inteiro sozinho. */
+export const DOWNLOAD_PRAZO_MS = 10_000;
+export const CARGA_PRAZO_MS = 30_000;
+
+export type OpcoesCargaAnexos = {
+  prazoMs?: number;
+  prazoDownloadMs?: number;
+  maxDownloads?: number;
+};
+
+function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([promessa, prazo]).finally(() => clearTimeout(timer));
+}
 
 // Espelha o teto de extrairConteudo (8 MB): acima disso a extração já
 // recusa, então cortamos antes do download.
@@ -46,13 +67,17 @@ type AnexoRow = {
 async function textoDoPdf(
   cliente: SupabaseClient,
   row: AnexoRow,
+  prazoDownloadMs: number,
 ): Promise<{ texto: string | null; ilegivel?: boolean }> {
   if (row.tamanho != null && row.tamanho > PDF_MAX_BYTES) {
     return { texto: null, ilegivel: true };
   }
-  const { data: blob, error } = await cliente.storage
-    .from(BUCKET)
-    .download(row.path);
+  const baixado = await comPrazo(
+    cliente.storage.from(BUCKET).download(row.path),
+    prazoDownloadMs,
+  );
+  if (!baixado) return { texto: null, ilegivel: true };
+  const { data: blob, error } = baixado;
   if (error || !blob) return { texto: null, ilegivel: true };
   // Nome fixo e neutro: extrairConteudo só usa a extensão (.pdf) — o
   // nome original do arquivo jamais entra no caminho do prompt.
@@ -69,10 +94,19 @@ async function textoDoPdf(
 
 /** Anexos das duplas em que o leitor é o mentor, sob a sessão efêmera
  *  dele. Só os enviados por ele; imagem e não-PDF nem são baixados.
- *  Falha de leitura de uma dupla esvazia só ela — o lote segue. */
+ *  Falha de leitura de uma dupla esvazia só ela — o lote segue.
+ *  Downloads distribuídos entre começo, meio e fim do ano (E1/T5):
+ *  uma rodada por encontro antes de baixar o segundo PDF de qualquer
+ *  um. Com o orçamento de prazo estourado, o resto nem é baixado e
+ *  conta como excedido por teto. */
 export async function carregarAnexosDoMentor(
   cliente: SupabaseClient,
+  opcoes: OpcoesCargaAnexos = {},
 ): Promise<AnexosDaDupla[]> {
+  const prazoMs = opcoes.prazoMs ?? CARGA_PRAZO_MS;
+  const prazoDownloadMs = opcoes.prazoDownloadMs ?? DOWNLOAD_PRAZO_MS;
+  const maxDownloads = opcoes.maxDownloads ?? ANEXOS_DOWNLOAD_MAX;
+  const inicio = Date.now();
   const [me, duplas] = await Promise.all([
     getMeComCliente(cliente),
     getMinhasDuplas(cliente),
@@ -97,28 +131,48 @@ export async function carregarAnexosDoMentor(
     if (error) continue;
     const rows = (data ?? []) as AnexoRow[];
     const anexos: AnexoParaPrompt[] = [];
-    let downloads = 0;
+    const pdfsPorNumero = new Map<number, AnexoRow[]>();
     for (const row of rows) {
       const numero = numeroPorRegistro.get(row.registro_id);
       if (numero == null) continue;
       const mime = row.mime?.toLowerCase() ?? "";
-      if (mime === "application/pdf" && downloads >= ANEXOS_DOWNLOAD_MAX) {
-        // Teto de downloads: nem baixa (conta como excedido por teto na
-        // seleção, nunca como ilegível).
-        anexos.push({ numero, mime: row.mime, texto: null, excedidoTeto: true });
-        continue;
-      }
       if (mime !== "application/pdf") {
         // Imagem/não-PDF: entra só o mime para o contador de skip, sem
         // download (imagem nunca é baixada nesta fase).
         anexos.push({ numero, mime: row.mime, texto: null });
         continue;
       }
+      pdfsPorNumero.set(numero, [...(pdfsPorNumero.get(numero) ?? []), row]);
+    }
+    // Sequência de downloads espalhada: rodada por encontro na ordem
+    // começo/meio/fim, até o teto ou o prazo da carga.
+    const ordemDownloads: AnexoRow[] = [];
+    const numerosOrdenados = ordemEspalhada([...pdfsPorNumero.keys()]);
+    for (let rodada = 0; ; rodada++) {
+      let algum = false;
+      for (const numero of numerosOrdenados) {
+        const row = pdfsPorNumero.get(numero)?.[rodada];
+        if (row) {
+          algum = true;
+          ordemDownloads.push(row);
+        }
+      }
+      if (!algum) break;
+    }
+    let downloads = 0;
+    for (const row of ordemDownloads) {
+      const numero = numeroPorRegistro.get(row.registro_id)!;
+      const estourouOrcamento =
+        downloads >= maxDownloads || Date.now() - inicio > prazoMs;
+      if (estourouOrcamento) {
+        // Teto/prazo: nem baixa (conta como excedido por teto na
+        // seleção, nunca como ilegível).
+        anexos.push({ numero, mime: row.mime, texto: null, excedidoTeto: true });
+        continue;
+      }
       downloads += 1;
-      const { texto, ilegivel } = await textoDoPdf(cliente, row).catch(() => ({
-        texto: null,
-        ilegivel: true,
-      }));
+      const { texto, ilegivel } = await textoDoPdf(cliente, row, prazoDownloadMs)
+        .catch(() => ({ texto: null, ilegivel: true }));
       anexos.push({ numero, mime: row.mime, texto, ilegivel });
     }
     saida.push({

@@ -32,8 +32,10 @@
 // a chamada e o validador são os de retrospectiva-notas-ia(-server).ts.
 
 import {
+  SENSIVEL,
   higienizarNota,
   partesDosNomes,
+  semAcento,
   type NotaEncontroIa,
   type NotasDaDupla,
 } from "./retrospectiva-notas-ia";
@@ -106,6 +108,25 @@ export function somarContadores(
   return destino;
 }
 
+/** Ordem de prioridade que espalha começo, meio e fim: as pontas
+ *  primeiro, depois a bissecção do miolo (meio, quartos, oitavos).
+ *  Com teto estourado, o fim do ano não é o primeiro a cair (nem o
+ *  começo, nem o meio). */
+export function ordemEspalhada(numeros: readonly number[]): number[] {
+  const ordenados = [...numeros].sort((a, b) => a - b);
+  if (ordenados.length <= 2) return ordenados;
+  const saida = [ordenados[0], ordenados[ordenados.length - 1]];
+  const fila: [number, number][] = [[1, ordenados.length - 2]];
+  while (fila.length) {
+    const [ini, fim] = fila.shift()!;
+    if (ini > fim) continue;
+    const meio = Math.floor((ini + fim) / 2);
+    saida.push(ordenados[meio]);
+    fila.push([ini, meio - 1], [meio + 1, fim]);
+  }
+  return saida;
+}
+
 const PDF_MIME = "application/pdf";
 // Pré-corte do texto cru antes da higiene (que já apara em 600): trava o
 // custo das regex sobre um PDF de texto longo.
@@ -149,19 +170,30 @@ export function anexosDoPrompt(anexos: AnexosDaDupla): {
       contadores.pdfsSemTexto += 1;
       continue;
     }
+    // E1/T7: o filtro de assunto sensível olha a ENTRADA também. Saúde,
+    // família, dinheiro etc. de documento não vão ao provedor nem como
+    // insumo — e contam como pulado. Reduz o risco, não zera (a saída
+    // continua validada pelo mesmo filtro).
+    if (SENSIVEL.test(semAcento(limpo).toLowerCase())) {
+      contadores.sensiveisPulados += 1;
+      continue;
+    }
     porNumero.set(anexo.numero, [...(porNumero.get(anexo.numero) ?? []), limpo]);
   }
 
+  // Vários PDFs no mesmo encontro viram um texto só, re-aparado no teto
+  // por encontro da higiene (higienizarNota corta em 600).
+  const juntados = new Map<number, string>();
+  for (const [numero, textos] of porNumero) {
+    const juntado = higienizarNota(textos.join(" "), partes);
+    if (juntado) juntados.set(numero, juntado);
+  }
+  // E1/T5: o teto de caracteres corta em ordem espalhada (começo, meio
+  // e fim por rodada), nunca do fim para trás em ordem crescente.
   const encontros: EncontroAnexoNoPrompt[] = [];
   let total = 0;
-  for (const numero of [...porNumero.keys()].sort((a, b) => a - b)) {
-    // Vários PDFs no mesmo encontro viram um texto só, re-aparado no teto
-    // por encontro da higiene (higienizarNota corta em 600).
-    const juntado = higienizarNota(
-      (porNumero.get(numero) ?? []).join(" "),
-      partes,
-    );
-    if (!juntado) continue;
+  for (const numero of ordemEspalhada([...juntados.keys()])) {
+    const juntado = juntados.get(numero)!;
     if (total + juntado.length > ANEXOS_PROMPT_MAX_CHARS) {
       contadores.excedidosPorTeto += 1;
       continue;
@@ -169,6 +201,7 @@ export function anexosDoPrompt(anexos: AnexosDaDupla): {
     total += juntado.length;
     encontros.push({ numero, texto: juntado });
   }
+  encontros.sort((a, b) => a.numero - b.numero);
   contadores.usados = encontros.length;
   return { encontros, contadores };
 }
