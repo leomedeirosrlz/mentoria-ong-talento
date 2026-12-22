@@ -22,6 +22,7 @@
 | E-mail transacional (Resend) e magic link (Supabase Auth) | Adulto/Jovem/Responsável | Execução da relação + legítimo interesse | ok; ver subprocessadores §4 |
 | Terceiros indicados (`terceiros_contatos`) | Terceiro | **sem base hoje** — lacuna L-1; mitigação proposta: legítimo interesse + aviso + exclusão a pedido | pendente — §5 |
 | Caderneta privada (`pessoa_notas`) | Jovem/Adulto | Legítimo interesse do autor | decisão deliberada — só o autor lê (0017) |
+| Anexos de registro (`registro_anexos`, PDF de evidência) como insumo da retrospectiva do mentor | Jovem (conteúdo pode citar o jovem) + Mentor (autor) | **pendente de parecer jurídico (§6)** | flag `RETROSPECTIVA_ANEXOS_IA` default-off; desenho atual: só PDF com texto do mentor da dupla, extração local, higiene antes do envio ao provedor, resumo revisado pela coordenação. Sem cobertura registrada hoje (L-2/L-7) |
 | Sentry (telemetria de erro) | Adulto/Jovem (metadados) | Legítimo interesse — scrub de PII, sem replay | ok |
 
 ## 2. Consentimento — mecanismos existentes
@@ -106,4 +107,9 @@ A ata de alinhamento (`docs/planos/README.md:75`, decisão 6) já condiciona
 **IA sobre texto livre de menores** (REALIZA-178/179/180) a parecer
 jurídico — gate mantido: a revisão deste documento é pré-requisito para
 ligar qualquer flag de IA que leia `registros`, `formulario_respostas`,
-`pessoa_notas`, `chamados` ou `avaliacoes_encontro`.
+`pessoa_notas`, `chamados` ou `avaliacoes_encontro`. O gate se estende a
+`registro_anexos` (anexos PDF de evidência usados como insumo da
+retrospectiva do mentor, adendo E1 da spec 034/US6): **pendente de
+parecer**, com a flag desligada por padrão. Nenhuma autorização nova é
+redigida aqui; o parecer precisa cobrir dado de menor e de terceiros,
+envio ao provedor e o resumo guardado na versão publicada.

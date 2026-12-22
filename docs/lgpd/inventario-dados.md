@@ -77,7 +77,7 @@ coord+supervisor.
 | `duplas` | vínculo mentor×mentorado×supervisor, turma, status, `demanda`, `devolutiva_pdm`, motivo_encerramento | Jovem+Adulto | potencial | coord/mentor/supervisor da dupla (0001); jovem via `jovem_duplas` (colunas reduzidas) | C + C14 † | permanente |
 | `encontros` | data/hora, status, link, motivo_reagendamento | Jovem+Adulto | baixo | escopo dupla + jovem via `jovem_duplas`; `realizado` imutável (0043) | C + C14 † | permanente |
 | `registros` | reflexões/observações do mentor sobre o jovem (≤20000) | Jovem | potencial | coord + mentor + supervisor da dupla | C14 † | permanente |
-| `registro_anexos` + bucket `registro-anexos` | evidências (foto/doc) — **pode conter rosto de menor** | Jovem | **A11** (imagem) | escopo dupla; bucket privado, signed URL | Cs † | permanente |
+| `registro_anexos` + bucket `registro-anexos` | evidências (foto/doc) — **pode conter rosto de menor**. PDF com texto enviado pelo mentor pode virar insumo da retrospectiva do mentor (extração local, higiene, resumo revisado; flag default-off, **pendente de parecer** — `base-legal.md` §1/§6) | Jovem | **A11** (imagem) | escopo dupla; bucket privado, signed URL | Cs † | permanente |
 | `encaminhamentos` | combinados da dupla | Jovem+Adulto | baixo | escopo dupla; jovem lê os dele via `jovem_encaminhamentos` | C + C14 † | permanente |
 | `encontro_notas` | anotação pré-encontro do mentor | Jovem | potencial | escopo dupla | C14 † | permanente |
 | `pessoa_notas` (0016/0017) | caderneta privada sobre uma pessoa | Jovem/Adulto | potencial | **só o autor** — nem coord lê (decisão deliberada 0017) | LI (anotação do voluntário) | permanente |
