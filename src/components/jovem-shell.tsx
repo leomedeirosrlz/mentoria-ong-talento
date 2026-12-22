@@ -118,7 +118,7 @@ export function JovemShell({
   const primeiroNome = nomeTela.split(" ")[0];
 
   return (
-    <NotificacoesProvider inicial={notificacoes}>
+    <NotificacoesProvider inicial={notificacoes} contaId={me.id}>
     <DemoSlotProvider alvo={slotDemo}>
       {/* coluna no mobile, linha no desktop — o flex sem gate estica a
           coluna de conteúdo (flex-1) a 100dvh e ancora o footer na borda
