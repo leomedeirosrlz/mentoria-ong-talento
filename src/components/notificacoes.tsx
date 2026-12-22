@@ -42,20 +42,22 @@ import {
   listarNotificacoes,
   marcarNotificacaoLida,
   marcarTodasNotificacoesLidas,
+  registrarAberturaNotificacoes,
 } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
+import { AvisosNavegador } from "@/components/avisos-navegador";
 import { ExpandirTexto } from "@/components/expandir-texto";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { tempoRelativo } from "@/lib/ciclo";
 import { cn, pathInterno } from "@/lib/utils";
-import type { Notificacao } from "@/lib/types";
+import type { Notificacao, NotificacoesEstado } from "@/lib/types";
 
-type Estado = { itens: Notificacao[]; naoLidas: number };
+type Estado = NotificacoesEstado;
 
 type Ctx = Estado & {
   marcar: (id: string) => void;
   marcarTodas: () => void;
-  recarregar: () => void;
+  reconhecerAbertura: () => void;
 };
 
 const NotificacoesCtx = createContext<Ctx | null>(null);
@@ -86,8 +88,8 @@ export function NotificacoesProvider({
   // ids marcados localmente — o poll/refetch nunca reverte lida_em pra null
   // (resposta emitida antes do UPDATE commitar chegaria com o item não-lido)
   const marcadas = useRef(new Set<string>());
-  const emVoo = useRef(false);
-  const ultimoAnunciado = useRef(inicial.naoLidas);
+  const emVoo = useRef<Promise<Estado | null> | null>(null);
+  const ultimoAnunciado = useRef(inicial.novas);
   const [anuncio, setAnuncio] = useState("");
 
   // navegação traz dados frescos do SSR — ajusta durante o render (padrão
@@ -100,63 +102,87 @@ export function NotificacoesProvider({
     setEstado((s) => {
       const lidaLocal = (id: string) =>
         s.itens.find((i) => i.id === id)?.lida_em;
-      const locais = inicial.itens.filter(
-        (n) => !n.lida_em && lidaLocal(n.id)
-      ).length;
       return {
         itens: inicial.itens.map((n) =>
           !n.lida_em && lidaLocal(n.id)
             ? { ...n, lida_em: lidaLocal(n.id)! }
             : n
         ),
-        naoLidas: Math.max(0, inicial.naoLidas - locais),
+        novas: inicial.novas,
+        baselineEm: inicial.baselineEm,
       };
     });
   }
 
-  const recarregar = useCallback(async () => {
-    if (emVoo.current) return;
-    emVoo.current = true;
-    try {
-      const r = await listarNotificacoes();
-      if (r.ok) {
-        const raw = r.itens ?? [];
-        const locais = raw.filter(
-          (n) => !n.lida_em && marcadas.current.has(n.id)
-        ).length;
-        const itens = raw.map((n) =>
-          !n.lida_em && marcadas.current.has(n.id)
-            ? { ...n, lida_em: new Date().toISOString() }
-            : n
-        );
-        setEstado({
-          itens,
-          naoLidas: Math.max(0, (r.naoLidas ?? 0) - locais),
-        });
+  const recarregar = useCallback((): Promise<Estado | null> => {
+    // abrir o painel durante o poll reusa a mesma promise — null aqui é erro
+    // real de carga, nunca apenas "já tinha leitura em voo"
+    if (emVoo.current) return emVoo.current;
+    const voo = (async () => {
+      try {
+        const r = await listarNotificacoes();
+        if (r.ok) {
+          const raw = r.itens ?? [];
+          const itens = raw.map((n) =>
+            !n.lida_em && marcadas.current.has(n.id)
+              ? { ...n, lida_em: new Date().toISOString() }
+              : n
+          );
+          const proximo = {
+            itens,
+            novas: r.novas ?? 0,
+            baselineEm: r.baselineEm ?? null,
+          };
+          setEstado(proximo);
+          return proximo;
+        }
+        if (r.error) console.error("notificacoes reload:", r.error);
+      } catch (e) {
+        console.error("notificacoes poll:", e);
       }
-    } catch (e) {
-      console.error("notificacoes poll:", e);
-    } finally {
-      emVoo.current = false;
-    }
+      return null;
+    })();
+    emVoo.current = voo;
+    void voo.finally(() => {
+      if (emVoo.current === voo) emVoo.current = null;
+    });
+    return voo;
   }, []);
+
+  const reconhecerAbertura = useCallback(async () => {
+    const atual = await recarregar();
+    if (!atual) {
+      toast.error("Não deu para carregar suas notificações agora. Tente de novo.");
+      return;
+    }
+    const vistoAteEm = atual.itens[0]?.created_at ?? null;
+    if (!vistoAteEm) return; // painel vazio: não há leva para reconhecer
+    const r = await registrarAberturaNotificacoes(vistoAteEm);
+    if (r?.error) {
+      toast.error(r.error);
+      return;
+    }
+    // relê depois da gravação: a contagem exata já considera a corrida de
+    // chegada posterior ao vistoAteEm que o servidor reconheceu
+    await recarregar();
+  }, [recarregar]);
 
   // aria-live: anuncia só quando a contagem sobe — decremento é ação do próprio
   // usuário (já tem feedback no clique), não precisa de live region
   useEffect(() => {
-    if (estado.naoLidas > ultimoAnunciado.current) {
+    if (estado.novas > ultimoAnunciado.current) {
       setAnuncio(
-        estado.naoLidas === 1
-          ? "1 notificação não lida"
-          : `${estado.naoLidas} notificações não lidas`
+        estado.novas === 1
+          ? "1 notificação nova"
+          : `${estado.novas} notificações novas`
       );
       // esvazia depois de anunciar — texto idêntico não re-anuncia na live
       // region, então "3 não lidas" → lê → 3 novas precisa do reset pra soar
       const t = setTimeout(() => setAnuncio(""), 2000);
       return () => clearTimeout(t);
     }
-    ultimoAnunciado.current = estado.naoLidas;
-  }, [estado.naoLidas]);
+    ultimoAnunciado.current = estado.novas;
+  }, [estado.novas]);
 
   useEffect(() => {
     const t = setInterval(recarregar, POLL_MS);
@@ -176,10 +202,10 @@ export function NotificacoesProvider({
       const alvo = s.itens.find((i) => i.id === id);
       if (!alvo || alvo.lida_em) return s;
       return {
+        ...s,
         itens: s.itens.map((i) =>
           i.id === id ? { ...i, lida_em: new Date().toISOString() } : i
         ),
-        naoLidas: Math.max(0, s.naoLidas - 1),
       };
     });
     void marcarNotificacaoLida(id).then((r) => {
@@ -192,28 +218,32 @@ export function NotificacoesProvider({
   }, [recarregar]);
 
   const marcarTodas = useCallback(() => {
+    const vistoAteEm = estado.itens[0]?.created_at ?? null;
     setEstado((s) => {
       s.itens.forEach((i) => marcadas.current.add(i.id));
       return {
+        ...s,
         itens: s.itens.map((i) => ({
           ...i,
           lida_em: i.lida_em ?? new Date().toISOString(),
         })),
-        naoLidas: 0,
+        novas: 0,
       };
     });
-    void marcarTodasNotificacoesLidas().then((r) => {
+    void marcarTodasNotificacoesLidas(vistoAteEm).then((r) => {
       if (r?.error) {
         marcadas.current.clear();
         toast.error(r.error);
         void recarregar();
+      } else {
+        void recarregar();
       }
     });
-  }, [recarregar]);
+  }, [estado.itens, recarregar]);
 
   return (
     <NotificacoesCtx.Provider
-      value={{ ...estado, marcar, marcarTodas, recarregar }}
+      value={{ ...estado, marcar, marcarTodas, reconhecerAbertura }}
     >
       {children}
       <p aria-live="polite" className="sr-only">
@@ -290,18 +320,18 @@ export function NotificacoesBell({
   const pathname = usePathname();
   const [aberto, setAberto] = useState(false);
   const [agoraMs, setAgoraMs] = useState(() => Date.now());
-  const naoLidas = ctx?.naoLidas ?? 0;
+  const novas = ctx?.novas ?? 0;
   // o badge dá um pop só quando a contagem SOBE (mesmo gatilho do anúncio
   // aria-live do provider) — decremento é ação do próprio usuário, já tem
   // feedback no clique. popEm guarda a contagem que já disparou o pop.
   const [popEm, setPopEm] = useState<number | null>(null);
-  const prevNaoLidas = useRef(naoLidas);
+  const prevNovas = useRef(novas);
   useEffect(() => {
-    if (naoLidas > prevNaoLidas.current) setPopEm(naoLidas);
-    prevNaoLidas.current = naoLidas;
-  }, [naoLidas]);
+    if (novas > prevNovas.current) setPopEm(novas);
+    prevNovas.current = novas;
+  }, [novas]);
   if (!ctx) return null;
-  const { itens, marcar, marcarTodas, recarregar } = ctx;
+  const { itens, marcar, marcarTodas, reconhecerAbertura } = ctx;
 
   return (
     <Popover
@@ -310,34 +340,36 @@ export function NotificacoesBell({
         setAberto(o);
         if (o) {
           setAgoraMs(Date.now());
-          recarregar();
+          void reconhecerAbertura();
         }
       }}
     >
       <PopoverTrigger
         aria-label={
-          naoLidas > 0
-            ? `Notificações, ${naoLidas} não ${naoLidas === 1 ? "lida" : "lidas"}`
+          novas > 0
+            ? novas === 1
+              ? "Notificações, 1 nova"
+              : `Notificações, ${novas} novas`
             : "Notificações"
         }
         className="relative grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <Bell size={20} weight={naoLidas > 0 ? "fill" : "regular"} aria-hidden />
+        <Bell size={20} weight={novas > 0 ? "fill" : "regular"} aria-hidden />
         {/* lime, não danger — contagem não-lida não é alerta; o vermelho
             fica reservado a apoio/risco */}
-        {naoLidas > 0 && (
-          // key={naoLidas} + popEm===naoLidas: a classe confirm-pop (keyframes
+        {novas > 0 && (
+          // key={novas} + popEm===novas: a classe confirm-pop (keyframes
           // do /auth/confirmado) entra só no render em que a contagem subiu
           // — decremento remonta o número sem animação
           <span
-            key={naoLidas}
+            key={novas}
             aria-hidden
             className={cn(
               "absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-[var(--brand-lime)] px-1 text-[11px] font-semibold leading-4 text-[var(--brand-ink)] tabular-nums",
-              popEm === naoLidas && "confirm-pop"
+              popEm === novas && "confirm-pop"
             )}
           >
-            {naoLidas > 9 ? "9+" : naoLidas}
+            {novas > 9 ? "9+" : novas}
           </span>
         )}
       </PopoverTrigger>
@@ -349,7 +381,7 @@ export function NotificacoesBell({
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <PopoverTitle className="text-sm">Notificações</PopoverTitle>
-          {naoLidas > 0 && (
+          {itens.some((n) => !n.lida_em) && (
             <Button
               type="button"
               variant="ghost"
@@ -374,7 +406,7 @@ export function NotificacoesBell({
               const Icone = ICONE[n.tipo] ?? Bell;
               const lida = !!n.lida_em;
               return (
-                <li key={n.id} className={cn("flex items-stretch", !lida && "bg-muted/40")}>
+                <li key={n.id} className={cn("flex items-stretch", !lida && "bg-muted/40", lida && "opacity-65")}>
                   {/* coluna: link/botão (ícone+título+tempo) em cima e o corpo
                       fora dele embaixo — expandir é gesto próprio, nunca
                       navega nem marca lida (027 FR-008/009) */}
@@ -393,7 +425,7 @@ export function NotificacoesBell({
                             <Icone size={14} aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
-                            {!lida && <span className="sr-only">Não lida · </span>}
+                            <span className="sr-only">{lida ? "Lida. " : "Não lida. "}</span>
                             {/* título em 2 linhas + horário na linha própria —
                                 o par truncate+shrink-0 comia títulos longos */}
                             <span className={cn("line-clamp-2 text-sm leading-snug", !lida && "font-medium")}>
@@ -411,7 +443,7 @@ export function NotificacoesBell({
                       );
                       const aoClicar = () => {
                         if (!lida) marcar(n.id);
-                        setAberto(false);
+                        if (hrefOk) setAberto(false);
                       };
                       return hrefOk ? (
                         <Link href={hrefOk} prefetch={false} onClick={aoClicar} className={classe}>
@@ -428,7 +460,7 @@ export function NotificacoesBell({
                     {n.corpo && (
                       <div className="pe-4 ps-14 pb-3">
                         <ExpandirTexto
-                          linhas={2}
+                          linhas={1}
                           title={n.corpo}
                           rotuloMais="Ler mais"
                           rotuloMenos="Ler menos"
@@ -458,6 +490,7 @@ export function NotificacoesBell({
             })}
           </ul>
         )}
+        <AvisosNavegador />
       </PopoverContent>
     </Popover>
   );

@@ -366,7 +366,7 @@ export function mapDuracao(v: string): number | null {
   if (hm) min = Number(hm[1]) * 60 + Number(hm[2]);
   else if (h) min = Math.round(Number(h[1].replace(",", ".")) * 60);
   else if (m) min = Number(m[1]);
-  return min != null && [30, 45, 60, 90, 120].includes(min) ? min : null;
+  return min != null && [30, 45, 60, 90, 120, 150, 180, 240].includes(min) ? min : null;
 }
 
 // ---------- linha → payload ----------

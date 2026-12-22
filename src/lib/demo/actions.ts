@@ -9,6 +9,7 @@ import {
   desmarcarOnboardingDemo,
   limparDemo,
   limparDemoEval,
+  limparDemoBaselinesAvisos,
   limparDemoLidas,
   limparDemoMateriaisLidos,
   limparTermoSimulado,
@@ -23,6 +24,7 @@ export async function entrarNaDemo(papel: AppRole) {
   await definirPapelDemo(papel);
   await resetarOnboardingDemo();
   await limparDemoLidas();
+  await limparDemoBaselinesAvisos();
   await limparDemoEval();
   await limparDemoMateriaisLidos();
   await limparTermoSimulado();

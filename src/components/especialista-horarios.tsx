@@ -6,25 +6,16 @@ import { toast } from "@/lib/toast";
 import { CircleNotch, Plus, X } from "@phosphor-icons/react";
 import {
   adicionarExcecao,
-  adicionarJanela,
   removerExcecao,
-  removerJanela,
 } from "@/lib/actions-especialista";
-import { DIAS_SEMANA, DIAS_SEMANA_LABELS, toDateStr } from "@/lib/ciclo";
+import { toDateStr } from "@/lib/ciclo";
 import { cn } from "@/lib/utils";
-import { diaPlural, faixa, resumoExcecao } from "@/lib/horarios-especialista";
+import { resumoExcecao } from "@/lib/horarios-especialista";
 import { useFadeX } from "@/lib/use-fade-x";
 import type { ExcecaoEspecialista, GradeJanela } from "@/lib/types";
+import { EspecialistaGradeSemanal } from "@/components/especialista-grade-semanal";
 import { Button } from "@/components/ui/button";
 import { FaixaHorario } from "@/components/roda-horario";
-
-/** Dias da semana como botões — o valor é o dow do Postgres (0=domingo …
- *  6=sábado) mas a ordem de leitura é a brasileira: DIAS_SEMANA abre em seg. */
-const DIAS_OPCOES = DIAS_SEMANA.map((d, i) => ({
-  dow: (i + 1) % 7,
-  curto: d === "sab" ? "sáb" : d,
-  longo: DIAS_SEMANA_LABELS[d],
-}));
 
 /** Janela da faixa de datas das exceções: as próximas 8 semanas. */
 const DIAS_FAIXA_DATAS = 56;
@@ -136,12 +127,6 @@ export function EspecialistaHorarios({
   const router = useRouter();
   const [pending, start] = useTransition();
 
-  // faixa recorrente
-  const [dias, setDias] = useState<number[]>([]);
-  const [deFaixa, setDeFaixa] = useState(DE_PADRAO);
-  const [ateFaixa, setAteFaixa] = useState(ATE_PADRAO);
-  const [erroFaixa, setErroFaixa] = useState<string | null>(null);
-
   // exceção datada — bloqueio é o caso comum, já vem marcado
   const [tipo, setTipo] = useState<"bloqueio" | "extra">("bloqueio");
   const [data, setData] = useState("");
@@ -151,49 +136,6 @@ export function EspecialistaHorarios({
 
   // "hoje" no fuso do programa — piso do date e da validação de exceção
   const hoje = toDateStr(new Date());
-
-  // uma linha por faixa, seg→dom e por hora — (dow + 6) % 7 reordena o dow
-  // do Postgres (dom=0) na ordem de leitura (seg=0 … dom=6)
-  const janelas = [...grade].sort(
-    (a, b) =>
-      ((a.dia_semana + 6) % 7) - ((b.dia_semana + 6) % 7) ||
-      a.hora_inicio.localeCompare(b.hora_inicio)
-  );
-
-  function submitFaixa(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (dias.length === 0) {
-      setErroFaixa("Escolha ao menos um dia.");
-      return;
-    }
-    if (ateFaixa <= deFaixa) {
-      setErroFaixa("O fim precisa ser depois do início.");
-      return;
-    }
-    setErroFaixa(null);
-    start(async () => {
-      try {
-        // um dia por chamada — a action valida sobreposição por dia
-        for (const dow of dias) {
-          const fd = new FormData();
-          fd.set("dia_semana", String(dow));
-          fd.set("hora_inicio", deFaixa);
-          fd.set("hora_fim", ateFaixa);
-          const res = await adicionarJanela(fd);
-          if ("error" in res) {
-            toast.error(res.error);
-            router.refresh();
-            return;
-          }
-        }
-        toast.success(dias.length > 1 ? "Horários adicionados." : "Horário adicionado.");
-        setDias([]);
-        router.refresh();
-      } catch {
-        toast.error("Sem conexão. Tente de novo.");
-      }
-    });
-  }
 
   function submitExcecao(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -237,22 +179,6 @@ export function EspecialistaHorarios({
     });
   }
 
-  function removerFaixa(j: GradeJanela) {
-    start(async () => {
-      try {
-        const res = await removerJanela(j.id);
-        if ("error" in res) {
-          toast.error(res.error);
-          return;
-        }
-        toast.success("Horário removido.");
-        router.refresh();
-      } catch {
-        toast.error("Sem conexão. Tente de novo.");
-      }
-    });
-  }
-
   function removerData(x: ExcecaoEspecialista) {
     start(async () => {
       try {
@@ -282,97 +208,10 @@ export function EspecialistaHorarios({
       </p>
 
       <div className="mt-5 space-y-6">
-        {/* ---------- faixas fixas da semana ---------- */}
-        <section>
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Toda semana
-          </h3>
-          {janelas.length === 0 ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              Nenhum horário ainda. Adicione o primeiro.
-            </p>
-          ) : (
-            <ul className="mt-1 divide-y divide-border/60">
-              {janelas.map((j) => {
-                const texto = `${diaPlural(j.dia_semana)} ${faixa(j.hora_inicio, j.hora_fim)}`;
-                return (
-                  <li
-                    key={j.id}
-                    className="flex items-center justify-between gap-3 py-1.5"
-                  >
-                    <span className="min-w-0 text-sm">{texto}</span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      disabled={pending}
-                      onClick={() => removerFaixa(j)}
-                      aria-label={`Remover ${texto.charAt(0).toLowerCase()}${texto.slice(1)}`}
-                      className="-my-1.5 -mr-1.5 text-muted-foreground hover:text-foreground"
-                    >
-                      <X aria-hidden />
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <form onSubmit={submitFaixa} className="mt-4 space-y-3">
-            <div
-              role="group"
-              aria-label="Dias da semana"
-              className="flex flex-wrap gap-1.5"
-            >
-              {DIAS_OPCOES.map((d) => {
-                const on = dias.includes(d.dow);
-                return (
-                  <button
-                    key={d.dow}
-                    type="button"
-                    aria-pressed={on}
-                    aria-label={d.longo}
-                    disabled={pending}
-                    onClick={() =>
-                      setDias((v) =>
-                        on ? v.filter((x) => x !== d.dow) : [...v, d.dow]
-                      )
-                    }
-                    className={cn(
-                      "h-11 min-w-12 rounded-xl border px-2 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9",
-                      on
-                        ? "border-transparent bg-primary text-primary-foreground"
-                        : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-                    )}
-                  >
-                    {d.curto}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <FaixaHorario
-                de={deFaixa}
-                ate={ateFaixa}
-                onDe={setDeFaixa}
-                onAte={setAteFaixa}
-                disabled={pending}
-              />
-              <Button type="submit" variant="outline" disabled={pending}>
-                {pending ? (
-                  <CircleNotch className="animate-spin" aria-hidden />
-                ) : (
-                  <Plus aria-hidden />
-                )}
-                Adicionar
-              </Button>
-            </div>
-            {erroFaixa && (
-              <p role="alert" className="text-sm text-destructive">
-                {erroFaixa}
-              </p>
-            )}
-          </form>
-        </section>
+        <EspecialistaGradeSemanal
+          key={grade.map((j) => `${j.id}:${j.hora_inicio}:${j.hora_fim}`).join("|")}
+          grade={grade}
+        />
 
         {/* ---------- exceções datadas ---------- */}
         <section>

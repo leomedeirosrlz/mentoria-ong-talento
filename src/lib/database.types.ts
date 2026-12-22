@@ -6187,6 +6187,64 @@ export type Database = {
           },
         ]
       }
+      notificacao_painel_estado: {
+        Row: {
+          profile_id: string
+          ultima_abertura_em: string | null
+        }
+        Insert: {
+          profile_id: string
+          ultima_abertura_em?: string | null
+        }
+        Update: {
+          profile_id?: string
+          ultima_abertura_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notificacao_painel_estado_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_painel_estado_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_painel_estado_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_painel_estado_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_painel_estado_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notificacao_painel_estado_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notificacoes: {
         Row: {
           comunicado_id: string | null
@@ -7113,6 +7171,82 @@ export type Database = {
           whatsapp?: string | null
         }
         Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          updated_at: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          updated_at?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "especialistas_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "jovem_especialistas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_acesso"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_contato"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_pessoal"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       registro_anexos: {
         Row: {
@@ -12028,6 +12162,10 @@ export type Database = {
         Args: { p_encontro: string }
         Returns: Json
       }
+      marcar_todas_notificacoes_lidas: {
+        Args: { p_visto_ate_em: string }
+        Returns: string
+      }
       match_ia_chunks: {
         Args: { p_embedding?: string; p_limit?: number; p_query: string }
         Returns: {
@@ -12191,6 +12329,10 @@ export type Database = {
       }
       refazer_instrumento_jovem: { Args: { p_sistema: string }; Returns: Json }
       regenerar_token_assinatura: { Args: { p_id: string }; Returns: string }
+      registrar_abertura_notificacoes: {
+        Args: { p_visto_ate_em: string }
+        Returns: string
+      }
       registrar_email_apoio_avaliacao: {
         Args: {
           p_assunto: string

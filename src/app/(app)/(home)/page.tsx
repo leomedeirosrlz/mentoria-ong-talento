@@ -19,6 +19,7 @@ import { calcularResumoCadastroAdulto } from "@/lib/cadastro-lacunas";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { getUltimasInteracoes } from "@/lib/interacoes";
 import {
+  getMinhaGrade,
   getPropostasMap,
   getSlotsLivres,
   getSolicitacoesVisiveis,
@@ -245,6 +246,7 @@ export default async function HomePage({
                 )
                 .map((d) => d.mentorado?.id)
                 .filter((id): id is string => id != null)}
+              inicialAberto
             />
           </Suspense>
         )}
@@ -354,6 +356,7 @@ export default async function HomePage({
                 )
                 .map((d) => d.mentorado?.id)
                 .filter((id): id is string => id != null)}
+              inicialAberto
             />
           </Suspense>
         )}
@@ -390,12 +393,15 @@ export default async function HomePage({
       (s.status_efetivo ?? s.status) === "aberta" ||
       (s.status_efetivo ?? s.status) === "contra_proposta"
   );
-  const [propostas, meusSlots] = await Promise.all([
+  const [propostas, meusSlots, minhaGrade] = await Promise.all([
     emNegociacao.length
       ? getPropostasMap(emNegociacao.map((s) => s.id))
       : Promise.resolve({}),
     temPapel(me, "mentor_especialista")
       ? getSlotsLivres(me!.id)
+      : Promise.resolve([]),
+    temPapel(me, "mentor_especialista")
+      ? getMinhaGrade()
       : Promise.resolve([]),
   ]);
   const duplasOpcoes = duplasOpcoesChamado(duplas, me!.id);
@@ -445,11 +451,7 @@ export default async function HomePage({
             campanhaMeta={campanhaMeta}
           />
         }
-      />
-      <MeusChamadosCard
-        chamados={meusChamados.itens}
-        duplas={duplasOpcoes}
-        papel={me?.role ?? ""}
+        gradeEspecialista={minhaGrade}
       />
       {temPapel(me, "mentor_especialista") && (
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>
@@ -467,9 +469,15 @@ export default async function HomePage({
               )
               .map((d) => d.mentorado?.id)
               .filter((id): id is string => id != null)}
+            inicialAberto
           />
         </Suspense>
       )}
+      <MeusChamadosCard
+        chamados={meusChamados.itens}
+        duplas={duplasOpcoes}
+        papel={me?.role ?? ""}
+      />
       <AvisosSection avisos={avisos} souCoord={false} />
     </div>
   );

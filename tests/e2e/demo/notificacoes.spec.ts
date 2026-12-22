@@ -13,7 +13,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await page.goto("/jovem");
 
     await page
-      .getByRole("button", { name: /^Notificações(, \d+ não lidas)?$/ })
+      .getByRole("button", { name: /^Notificações(, \d+ novas)?$/ })
       .first()
       .click();
     // o painel do assistente divide o data-slot popover-content — o nome
@@ -25,12 +25,12 @@ test.describe("notificações — corpo longo e título contextual", () => {
       hasText: "Semana da avaliação por terceiros",
     });
     await expect(item).toBeVisible();
-    // o corpo nasce clampado em 2 linhas — o texto segue no DOM (leitor de
+    // o corpo nasce clampado em 1 linha — o texto segue no DOM (leitor de
     // tela já lê), então a asserção do fechado é a classe do clamp — e o
     // toggle só existe porque o overflow é real
     const toggle = item.getByRole("button", { name: "Ler mais" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(item.locator("p.line-clamp-2")).toHaveCount(1);
+    await expect(item.locator("p.line-clamp-1")).toHaveCount(1);
     // title com o corpo completo é o piso sem hover/teclado (FR-010)
     await expect(
       item.locator("p[title*='convidar as 3 pessoas']")
@@ -46,7 +46,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
       "aria-expanded",
       "true"
     );
-    await expect(item.locator("p.line-clamp-2")).toHaveCount(0);
+    await expect(item.locator("p.line-clamp-1")).toHaveCount(0);
     await expect(item.getByText(/a gente lembra na quinta/)).toBeVisible();
     await expect(popover).toBeVisible();
     expect(page.url()).toBe(urlAntes);
@@ -64,10 +64,10 @@ test.describe("notificações — corpo longo e título contextual", () => {
       "aria-expanded",
       "false"
     );
-    await expect(item.locator("p.line-clamp-2")).toHaveCount(1);
+    await expect(item.locator("p.line-clamp-1")).toHaveCount(1);
 
     // item de corpo curto não promete expansão que não existe — "Formação
-    // confirmada" cabe nas 2 linhas do clamp, então nenhum toggle renderiza
+    // confirmada" cabe na linha do clamp, então nenhum toggle renderiza
     const curto = popover.locator("li", {
       hasText: "Formação confirmada",
     });
@@ -84,7 +84,7 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await page.goto("/");
 
     await page
-      .getByRole("button", { name: /^Notificações(, \d+ não lidas)?$/ })
+      .getByRole("button", { name: /^Notificações(, \d+ novas)?$/ })
       .first()
       .click();
     const popover = page.getByRole("dialog", { name: "Notificações" });
@@ -102,5 +102,106 @@ test.describe("notificações — corpo longo e título contextual", () => {
     await expect(
       popover.getByText("Sugestão confirmada", { exact: true })
     ).toHaveCount(0);
+  });
+});
+
+test.describe("notificações — badge por abertura e leitura por item", () => {
+  test("abrir zera o badge sem marcar itens e o reload preserva a baseline", async ({
+    page,
+  }) => {
+    await entrarNaDemo(page, "mentorado");
+    await page.goto("/jovem");
+
+    const sino = page.getByRole("button", { name: /^Notificações/ }).first();
+    await expect(sino).toHaveAttribute("aria-label", /Notificações, \d+ novas/);
+    await sino.click();
+
+    const popover = page.getByRole("dialog", { name: "Notificações" });
+    await expect(popover).toBeVisible();
+    await expect(sino).toHaveAttribute("aria-label", "Notificações");
+
+    // zerar o painel não é marcar tudo como lido: os gestos item a item
+    // continuam disponíveis depois da abertura
+    await expect(
+      popover.getByRole("button", { name: "Marcar como lida" }).first()
+    ).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Notificações", exact: true }).first()
+    ).toBeVisible();
+  });
+
+  test("item sem href marca só ele e mantém o painel aberto", async ({ page }) => {
+    await entrarNaDemo(page, "mentorado");
+    await page.goto("/jovem");
+
+    await page.getByRole("button", { name: /^Notificações/ }).first().click();
+    const popover = page.getByRole("dialog", { name: "Notificações" });
+    await expect(popover).toBeVisible();
+
+    const item = popover.locator("li", {
+      hasText: "Recado da equipe de mentoria",
+    });
+    await expect(item).toBeVisible();
+    const urlAntes = page.url();
+    // sem href o gesto principal é button, não link; o primeiro botão da
+    // linha é o corpo principal, o check lateral fica depois dele no DOM
+    await item.locator("button").first().click();
+
+    await expect(popover).toBeVisible();
+    expect(page.url()).toBe(urlAntes);
+    await expect(item).toHaveClass(/opacity-65/);
+    await expect(
+      item.getByRole("button", { name: "Marcar como lida" })
+    ).toHaveCount(0);
+    // vizinhos não são marcados junto
+    const vizinho = popover.locator("li", {
+      hasText: "Seu mentor sugeriu um especialista",
+    });
+    await expect(
+      vizinho.getByRole("button", { name: "Marcar como lida" })
+    ).toBeVisible();
+  });
+
+  test("check lateral marca sem navegar e mantém o painel aberto", async ({ page }) => {
+    await entrarNaDemo(page, "mentorado");
+    await page.goto("/jovem");
+
+    await page.getByRole("button", { name: /^Notificações/ }).first().click();
+    const popover = page.getByRole("dialog", { name: "Notificações" });
+    const item = popover.locator("li", {
+      hasText: "Seu mentor sugeriu um especialista",
+    });
+    const urlAntes = page.url();
+    await item.getByRole("button", { name: "Marcar como lida" }).click();
+
+    await expect(popover).toBeVisible();
+    expect(page.url()).toBe(urlAntes);
+    await expect(item).toHaveClass(/opacity-65/);
+  });
+
+  test("shell de staff zera pelo mesmo contrato e mobile mantém alvo de toque", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await entrarNaDemo(page, "mentor_dpp");
+    await page.goto("/");
+
+    const sino = page.getByRole("button", { name: /^Notificações/ }).first();
+    const box = await sino.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await sino.focus();
+    await page.keyboard.press("Enter");
+    const popover = page.getByRole("dialog", { name: "Notificações" });
+    await expect(popover).toBeVisible();
+    await expect(sino).toHaveAttribute("aria-label", "Notificações");
+
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+    await expect(sino).toBeFocused();
   });
 });

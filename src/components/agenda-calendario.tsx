@@ -4470,6 +4470,7 @@ function EncontroDuplaRow({
             duplaId={dupla.id}
             evento={evento}
             trilha={dupla.trilha}
+            encontroDataHora={encontro.data_hora}
             combinadosPendentes={combinadosPendentes}
             // sessão planejada (018): o grupo sessao_id entra travado na
             // cobertura — o registro é da sessão, não só desta row

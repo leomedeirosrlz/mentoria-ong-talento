@@ -47,6 +47,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { concluirOnboarding, salvarOnboarding } from "@/lib/actions";
+import { adicionarJanelaOnboarding, removerJanelaOnboarding } from "@/lib/actions-especialista";
 import { recomecarDemo } from "@/lib/demo/actions";
 import { assinarTermoDemo } from "@/lib/demo/shared";
 import { assinarTermo } from "@/lib/actions-assinaturas";
@@ -81,9 +82,11 @@ import type {
   Assinatura,
   DadosCivis,
   Disponibilidade,
+  GradeJanela,
   MentorProfile,
   Profile,
 } from "@/lib/types";
+import { EspecialistaGradeSemanal } from "@/components/especialista-grade-semanal";
 import { Logo } from "@/components/logo";
 import { LizaOnboarding } from "@/components/liza/liza-onboarding";
 import {
@@ -194,6 +197,7 @@ export function OnboardingFlow({
   mentorProfile,
   civis,
   assinaturaTermo,
+  gradeEspecialista = [],
   demo,
 }: {
   me: Profile;
@@ -212,13 +216,16 @@ export function OnboardingFlow({
   /** assinatura mais recente do termo de voluntariado — status "assinado"
    *  tira o passo do termo do wizard (não há o que reassinar) */
   assinaturaTermo?: Assinatura | null;
+  /** Grade real de atendimento especializado (overlay vazio na demo de primeiro acesso). */
+  gradeEspecialista?: GradeJanela[];
   /** pill da DemoBar dockada no header do wizard (demo ativa) — clicável em
    *  todos os passos sem cobrir campo nenhum */
   demo?: React.ReactNode;
 }) {
   const router = useRouter();
-  const ehMentor =
-    temPapel(me, "mentor_dpp") || temPapel(me, "mentor_especialista");
+  const ehMentorDpp = temPapel(me, "mentor_dpp");
+  const ehEspecialista = temPapel(me, "mentor_especialista");
+  const ehMentor = ehMentorDpp || ehEspecialista;
   // a declaração do passo 1 (não a prop) decide se o termo existe no fim:
   // desmarcar "Sou voluntário(a)" ali encolhe o wizard na hora e o termo
   // nunca renderiza. O status da prop é congelado no mount: o revalidatePath
@@ -233,7 +240,9 @@ export function OnboardingFlow({
   // em 3 sub-passos + fechamento (7); mentores: + foto, apresentação, os 2
   // passos "Sobre você" fundidos (497) e a disponibilidade (11); termo
   // pendente adiciona 1 passo
-  const total = (ehMentor ? 11 : 7) + (temTermo ? 1 : 0);
+  const total =
+    (ehMentor ? 11 + (ehMentorDpp && ehEspecialista ? 1 : 0) : 7) +
+    (temTermo ? 1 : 0);
   // wizard pelo kit (ui/etapa): o índice já vem clampado — o total encolhe
   // quando a pessoa desmarca "voluntário" (e o status da prop pode chegar
   // assinado depois), sem o valuenow > valuemax do bug. A direção alimenta
@@ -300,6 +309,7 @@ export function OnboardingFlow({
   const [disponibilidade, setDisponibilidade] = useState<Disponibilidade | null>(
     mentorProfile?.disponibilidade ?? null
   );
+  const [gradeEsp, setGradeEsp] = useState<GradeJanela[]>(gradeEspecialista);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const objUrl = useRef<string | null>(null);
@@ -330,10 +340,14 @@ export function OnboardingFlow({
   // grade do mentor fica logo depois dos sub-passos — era um índice fixo
   // quando o "Sobre você" tinha 4 telas
   const passoDisponibilidadeIdx = passoSobre + subpassosSobre;
+  const passoGradeEspecialistaIdx = ehEspecialista
+    ? passoDisponibilidadeIdx + (ehMentorDpp ? 1 : 0)
+    : -1;
   const ultimoComCampos = ehMentor
-    ? passoDisponibilidadeIdx
+    ? passoDisponibilidadeIdx + (ehMentorDpp && ehEspecialista ? 1 : 0)
     : passoSobre + subpassosSobre - 1;
-  const passoComCampos = step >= 3 && step <= ultimoComCampos;
+  const passoComCampos =
+    step >= 3 && step <= ultimoComCampos && step !== passoGradeEspecialistaIdx;
   // o termo é penúltimo (antes do "Tudo certo") e fica FORA do <form>
   // compartilhado: o AssinaturaForm tem form e submit próprios. -1 quando a
   // assinatura já existe (assinado) — o passo some do wizard inteiro
@@ -759,7 +773,8 @@ export function OnboardingFlow({
         ? "Sobre você: o que ajuda a formar sua dupla"
         : "Sobre você: seu trabalho";
     if (!ehMentor && step === passoSobre + 2) return "Sobre você: o que te move";
-    if (ehMentor && step === passoDisponibilidadeIdx) return "Quando você pode encontrar sua dupla";
+    if (ehEspecialista && step === passoGradeEspecialistaIdx) return "Quando você pode atender";
+    if (ehMentorDpp && step === passoDisponibilidadeIdx) return "Quando você pode encontrar sua dupla";
     if (ehPassoTermo) return "Termo de adesão ao trabalho voluntário";
     switch (step) {
       case 0:
@@ -794,7 +809,11 @@ export function OnboardingFlow({
         : "Cargo, empresa e como você chegou: contexto rápido pra equipe te conhecer.";
     if (!ehMentor && step === passoSobre + 2)
       return "Interesses e motivação ajudam a equipe a te conhecer; a motivação fica só com a coordenação.";
-    if (ehMentor && step === passoDisponibilidadeIdx)
+    if (ehEspecialista && step === passoGradeEspecialistaIdx)
+      return ehMentorDpp
+        ? "Estes horários são do atendimento especializado. Eles não substituem a disponibilidade de pareamento que você acabou de informar."
+        : "Os jovens só conseguem marcar sessões dentro destes horários. Abra pelo menos uma faixa pra aparecer disponível.";
+    if (ehMentorDpp && step === passoDisponibilidadeIdx)
       return "Toque nos dias e períodos em que você costuma ter agenda livre. A coordenação cruza com a do mentorado.";
     if (ehPassoTermo)
       return demo
@@ -831,8 +850,18 @@ export function OnboardingFlow({
   // home, pela linha do /perfil ou direto em /assinar. Só no último passo:
   // o default do switch é o índice final, mas o boas-vindas (step 0) cai
   // nele também — sem o gate a nag aparecia antes da jornada começar
+  const avisoGradeFechamento =
+    ultimo && ehEspecialista && gradeEsp.length === 0 ? (
+      <p role="alert" className="rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] px-4 py-3 text-sm leading-relaxed text-[var(--warn-text)]">
+        Antes de concluir, volte e abra pelo menos um horário de atendimento.
+      </p>
+    ) : null;
+
   const corpoFechamento =
-    ultimo && temTermo && !termoOk ? (
+    ultimo && (temTermo && !termoOk || avisoGradeFechamento) ? (
+      <div className="space-y-3">
+        {avisoGradeFechamento}
+        {temTermo && !termoOk ? (
       <p className="rounded-2xl border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
         Falta só o termo de adesão ao voluntariado: assine quando puder pelo
         banner da sua home ou pela página{" "}
@@ -843,7 +872,9 @@ export function OnboardingFlow({
           Assinar
         </Link>
         .
-      </p>
+          </p>
+        ) : null}
+      </div>
     ) : null;
 
   const corpo = (() => {
@@ -854,7 +885,23 @@ export function OnboardingFlow({
         ? resumoSobre(sub)
         : PASSOS_SOBRE[sub];
     }
-    if (ehMentor && step === passoDisponibilidadeIdx) return passoDisponibilidade;
+    if (ehEspecialista && step === passoGradeEspecialistaIdx) {
+      return (
+        <div className="space-y-3">
+          <EspecialistaGradeSemanal
+            key={gradeEspecialista.map((j) => `${j.id}:${j.hora_inicio}:${j.hora_fim}`).join("|")}
+            grade={gradeEspecialista}
+            adicionar={adicionarJanelaOnboarding}
+            remover={removerJanelaOnboarding}
+            onChange={setGradeEsp}
+          />
+          <p className="text-sm text-muted-foreground">
+            Bloqueios pontuais e horários extras ficam no seu perfil depois do cadastro.
+          </p>
+        </div>
+      );
+    }
+    if (ehMentorDpp && step === passoDisponibilidadeIdx) return passoDisponibilidade;
     // o termo tem form próprio (AssinaturaForm dentro do PassoTermo) —
     // intercepta antes do switch porque o índice colide com o case 6
     // (linkedin) pra coord/supervisor. Na demo o fluxo é o real inteiro —
@@ -1202,8 +1249,10 @@ export function OnboardingFlow({
               {/* saída honesta pros passos opcionais acumulados: conclui o
                   onboarding direto (mesmo concluirOnboarding do último
                   passo) — a ficha pode ser completada depois no Perfil. No
-                  termo some: "Assinar depois" já é a saída desse passo */}
-              {!ehPassoTermo && (
+                  termo some: "Assinar depois" já é a saída desse passo.
+                  Especialista com grade vazia também fica sem o atalho em
+                  qualquer passo opcional; o bloqueio final continua no server */}
+              {!ehPassoTermo && !(ehEspecialista && gradeEsp.length === 0) && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -1256,7 +1305,7 @@ export function OnboardingFlow({
                   avancar();
                 }
               }}
-              disabled={pending}
+              disabled={pending || (ultimo && ehEspecialista && gradeEsp.length === 0)}
               className="h-11 w-full font-semibold sm:flex-1"
             >
               {pending

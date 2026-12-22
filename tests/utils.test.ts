@@ -27,7 +27,17 @@ describe("pathInterno — guarda contra open redirect", () => {
   it("aceita só '/' e '/caminho' com segundo char válido", () => {
     expect(pathInterno("/")).toBe("/");
     expect(pathInterno("/duplas/123")).toBe("/duplas/123");
-    expect(pathInterno("/login?next=/agenda")).toBe("/login?next=/agenda");
+    expect(pathInterno("/agenda?next=/duplas")).toBe("/agenda?next=/duplas");
+    expect(pathInterno("/loginx")).toBe("/loginx");
+    expect(pathInterno("/auth/definir-senha?next=/")).toBe("/auth/definir-senha?next=/");
+  });
+
+  it("/login e /auth/confirm nunca são destino (loop /login→/login)", () => {
+    expect(pathInterno("/login")).toBeNull();
+    expect(pathInterno("/login?next=/agenda")).toBeNull();
+    expect(pathInterno("/login#x")).toBeNull();
+    expect(pathInterno("/auth/confirm")).toBeNull();
+    expect(pathInterno("/auth/confirm?code=x&origem=oauth")).toBeNull();
   });
 
   it("'//host' e '/\\host' são externos — null", () => {

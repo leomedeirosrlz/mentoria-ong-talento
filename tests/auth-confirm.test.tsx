@@ -36,10 +36,12 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import ConfirmPage from "@/app/auth/confirm/page";
 import { ConfirmarAqui } from "@/app/auth/confirm/confirmar";
-import { assentar, montar } from "./dom";
+import { act } from "react";
+import { assentar, botao, clicar, montar } from "./dom";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  document.cookie = "ultimo_metodo_login=; Path=/; Max-Age=0";
 });
 
 describe("ConfirmPage (/auth/confirm)", () => {
@@ -82,6 +84,44 @@ describe("ConfirmPage (/auth/confirm)", () => {
     });
   });
 
+  it("origem=oauth sem code e sem error → ?erro=google-expirado (não o painel de link)", async () => {
+    await expect(
+      ConfirmPage({
+        searchParams: Promise.resolve({ origem: "oauth", next: "/agenda" }),
+      })
+    ).rejects.toThrow("NEXT_REDIRECT:/login?erro=google-expirado&next=%2Fagenda");
+  });
+
+  it("origem=oauth com ?h= colado: trata como OAuth antes do ramo h (não queima nonce)", async () => {
+    await expect(
+      ConfirmPage({
+        searchParams: Promise.resolve({
+          h: "nonce-x",
+          origem: "oauth",
+          error: "server_error",
+          error_description: "Database error saving new user",
+          next: "/agenda",
+        }),
+      })
+    ).rejects.toThrow("NEXT_REDIRECT:/login?erro=google-nao-liberado&next=%2Fagenda");
+    expect(serverMock.rpc).not.toHaveBeenCalled();
+    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
+  });
+
+  it("access_denied com error_code=signup_disabled não vira 'cancelado'", async () => {
+    await expect(
+      ConfirmPage({
+        searchParams: Promise.resolve({
+          origem: "oauth",
+          error: "access_denied",
+          error_code: "signup_disabled",
+          error_description: "Signups not allowed for this instance",
+          next: "/agenda",
+        }),
+      })
+    ).rejects.toThrow("NEXT_REDIRECT:/login?erro=google-nao-cadastrado&next=%2Fagenda");
+  });
+
   it("sem origem=oauth mantém origemOauth=false (exige gesto explícito)", async () => {
     const el = await ConfirmPage({
       searchParams: Promise.resolve({
@@ -122,7 +162,7 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     desmontar();
   });
 
-  it("redireciona para /login?erro=google quando exchangeCodeForSession falha", async () => {
+  it("redireciona para /login?erro=google quando exchangeCodeForSession falha sem causa conhecida", async () => {
     auth.exchangeCodeForSession.mockResolvedValue({
       data: { session: null },
       error: { message: "invalid grant" },
@@ -143,8 +183,8 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     desmontar();
   });
 
-  it("redireciona para /login?erro=google quando exchangeCodeForSession lança exceção", async () => {
-    auth.exchangeCodeForSession.mockRejectedValue(new Error("network error"));
+  it("exceção de rede no exchange → ?erro=google-instavel (não o genérico)", async () => {
+    auth.exchangeCodeForSession.mockRejectedValue(new TypeError("Failed to fetch"));
 
     const { desmontar } = montar(
       <ConfirmarAqui
@@ -157,7 +197,75 @@ describe("ConfirmarAqui — retorno OAuth PKCE", () => {
     );
     await assentar();
 
-    expect(nav.replace).toHaveBeenCalledWith("/login?erro=google&next=%2Fduplas%2F123");
+    expect(nav.replace).toHaveBeenCalledWith("/login?erro=google-instavel&next=%2Fduplas%2F123");
+    expect(document.cookie).not.toContain("ultimo_metodo_login=");
+    desmontar();
+  });
+
+  it("erro retryable do SDK (status 0) devolvido em error → ?erro=google-instavel", async () => {
+    auth.exchangeCodeForSession.mockResolvedValue({
+      data: { session: null },
+      error: { name: "AuthRetryableFetchError", message: "Failed to fetch", status: 0 },
+    });
+
+    const { desmontar } = montar(
+      <ConfirmarAqui code="c" tokenHash={null} type={null} next="/agenda" origemOauth />
+    );
+    await assentar();
+
+    expect(nav.replace).toHaveBeenCalledWith("/login?erro=google-instavel&next=%2Fagenda");
+    desmontar();
+  });
+
+  it("verifier PKCE ausente/code vencido → ?erro=google-expirado", async () => {
+    auth.exchangeCodeForSession.mockResolvedValue({
+      data: { session: null },
+      error: {
+        name: "AuthPKCECodeVerifierMissingError",
+        code: "pkce_code_verifier_not_found",
+        message: "PKCE code verifier not found in storage.",
+      },
+    });
+
+    const { desmontar } = montar(
+      <ConfirmarAqui code="c" tokenHash={null} type={null} next="/agenda" origemOauth />
+    );
+    await assentar();
+
+    expect(nav.replace).toHaveBeenCalledWith("/login?erro=google-expirado&next=%2Fagenda");
+    expect(document.cookie).not.toContain("ultimo_metodo_login=");
+    desmontar();
+  });
+
+  it("exchange ok grava o selo ultimo_metodo_login=google (só o método)", async () => {
+    auth.exchangeCodeForSession.mockResolvedValue({
+      data: { session: { user: { id: "u1", email: "x@y.z", user_metadata: {} } } },
+      error: null,
+    });
+
+    const { desmontar } = montar(
+      <ConfirmarAqui code="c" tokenHash={null} type={null} next="/agenda" origemOauth />
+    );
+    await assentar();
+
+    expect(document.cookie).toContain("ultimo_metodo_login=google");
+    expect(document.cookie).not.toContain("x@y.z");
+    desmontar();
+  });
+
+  it("gesto do magic link ok (sem origemOauth) grava ultimo_metodo_login=link", async () => {
+    auth.verifyOtp.mockResolvedValue({
+      data: { session: { user: { id: "u1", user_metadata: { senha_em: "x" } } } },
+      error: null,
+    });
+    const { alvo, desmontar } = montar(
+      <ConfirmarAqui code={null} tokenHash="th" type="magiclink" next="/agenda" />
+    );
+    act(() => clicar(botao(alvo, "Entrar neste navegador")));
+    await assentar();
+
+    expect(nav.replace).toHaveBeenCalledWith("/agenda");
+    expect(document.cookie).toContain("ultimo_metodo_login=link");
     desmontar();
   });
 

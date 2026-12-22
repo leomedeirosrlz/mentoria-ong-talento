@@ -1,10 +1,12 @@
 import { cookies, headers } from "next/headers";
-import type { AppRole } from "@/lib/types";
+import type { AppRole, GradeJanela } from "@/lib/types";
+import { baselineMonotonica } from "@/lib/notificacoes-core";
 import {
   DEMO_EVAL_COOKIE,
   DEMO_ROLE_COOKIE,
   DEMO_ROLES,
   DEMO_TERMO_COOKIE,
+  demoGradeObCookie,
   demoObCookie,
   papelDemoValido,
   type TermoSimulado,
@@ -49,6 +51,42 @@ export async function definirPapelDemo(papel: AppRole) {
   (await cookies()).set(DEMO_ROLE_COOKIE, papel, await demoCookieOpts());
 }
 
+
+/** Grade criada no onboarding demo da persona. O dataset maduro da Sofia já
+ *  tem grade; este overlay começa vazio para exercitar o primeiro acesso e
+ *  some ao entrar/sair da demo. */
+export async function demoGradeOnboarding(papel: AppRole): Promise<GradeJanela[]> {
+  const raw = (await cookies()).get(demoGradeObCookie(papel))?.value;
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(decodeURIComponent(raw));
+    return Array.isArray(parsed)
+      ? parsed.filter(
+          (x): x is GradeJanela =>
+            typeof x === "object" && x != null &&
+            typeof (x as GradeJanela).id === "string" &&
+            Number.isInteger((x as GradeJanela).dia_semana) &&
+            typeof (x as GradeJanela).hora_inicio === "string" &&
+            typeof (x as GradeJanela).hora_fim === "string"
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function salvarGradeOnboardingDemo(papel: AppRole, grade: GradeJanela[]) {
+  (await cookies()).set(
+    demoGradeObCookie(papel),
+    encodeURIComponent(JSON.stringify(grade)),
+    await demoCookieOpts()
+  );
+}
+
+export async function limparGradeOnboardingDemo(papel: AppRole) {
+  (await cookies()).delete(demoGradeObCookie(papel));
+}
+
 export async function marcarOnboardingDemo(papel: AppRole) {
   (await cookies()).set(demoObCookie(papel), "1", await demoCookieOpts());
 }
@@ -61,7 +99,10 @@ export async function desmarcarOnboardingDemo(papel: AppRole) {
  *  cada papel passa pelo wizard de novo, uma vez por entrada. */
 export async function resetarOnboardingDemo() {
   const store = await cookies();
-  for (const papel of DEMO_ROLES) store.delete(demoObCookie(papel));
+  for (const papel of DEMO_ROLES) {
+    store.delete(demoObCookie(papel));
+    store.delete(demoGradeObCookie(papel));
+  }
 }
 
 /** Notificações marcadas como lidas nesta sessão demo — cookie com os ids
@@ -96,6 +137,63 @@ export async function marcarDemoLidas(ids: string[]) {
 /** "Lidas" é estado da sessão — entrar na demo de novo recomeça zerado. */
 export async function limparDemoLidas() {
   (await cookies()).delete(DEMO_LIDAS_COOKIE);
+}
+
+/** Baseline do painel por persona — objeto pequeno keyed por papel. Trocar
+ *  de persona não zera a baseline da anterior; entrar/sair da demo zera a
+ *  sessão inteira como as lidas. */
+const DEMO_AVISO_BASELINE_COOKIE = "demo_aviso_baselines";
+
+type DemoBaselines = Partial<Record<AppRole, string>>;
+
+async function demoBaselinesAvisos(): Promise<DemoBaselines> {
+  const raw = (await cookies()).get(DEMO_AVISO_BASELINE_COOKIE)?.value;
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([papel, iso]) => papelDemoValido(papel) && typeof iso === "string"
+      )
+    ) as DemoBaselines;
+  } catch {
+    return {};
+  }
+}
+
+export async function demoBaselineAvisos(papel: AppRole): Promise<string | null> {
+  return (await demoBaselinesAvisos())[papel] ?? null;
+}
+
+/** `tetoDataset` = created_at mais novo do dataset do papel. O dataset ancora
+ *  itens em "hoje às HH:MM" (haDias(0, ...)), que antes do horário ficam no
+ *  futuro; com o clamp só no relógio, abrir o painel não zeraria o badge
+ *  até lá. Na demo o teto da régua é o maior entre agora e esse created_at —
+ *  continua limitado ao que existe no dataset, nunca ao que o client manda. */
+export async function registrarDemoBaselineAvisos(
+  papel: AppRole,
+  vistoAteEm: string | null,
+  tetoDataset: string | null = null
+): Promise<string | null> {
+  const todas = await demoBaselinesAvisos();
+  const agora = new Date().toISOString();
+  const efetiva = baselineMonotonica({
+    atual: todas[papel] ?? null,
+    vistoAteEm,
+    agora: tetoDataset && tetoDataset > agora ? tetoDataset : agora,
+  });
+  if (efetiva) todas[papel] = efetiva;
+  (await cookies()).set(
+    DEMO_AVISO_BASELINE_COOKIE,
+    JSON.stringify(todas),
+    await demoCookieOpts()
+  );
+  return efetiva;
+}
+
+export async function limparDemoBaselinesAvisos() {
+  (await cookies()).delete(DEMO_AVISO_BASELINE_COOKIE);
 }
 
 /** Leituras de material marcadas na sessão demo (0196) — mesma mecânica
@@ -161,8 +259,10 @@ export async function limparDemo() {
   const store = await cookies();
   store.delete(DEMO_ROLE_COOKIE);
   store.delete(DEMO_LIDAS_COOKIE);
+  store.delete(DEMO_AVISO_BASELINE_COOKIE);
   store.delete(DEMO_TERMO_COOKIE);
   store.delete(DEMO_MAT_LIDOS_COOKIE);
+  for (const papel of DEMO_ROLES) store.delete(demoGradeObCookie(papel));
   await limparDemoEval();
   await resetarOnboardingDemo();
 }

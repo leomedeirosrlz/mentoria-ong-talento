@@ -53,6 +53,7 @@ export function DemandasEspecialista({
   meuId,
   minhasAreas,
   mentoradosProprios,
+  inicialAberto = false,
 }: {
   solicitacoes: SolicitacaoEspecialista[];
   /** solicitacao_id → thread — só as negociações em andamento vêm da query. */
@@ -66,6 +67,8 @@ export function DemandasEspecialista({
    *  de negociação pra esconder o lado especialista no pedido do próprio
    *  mentorado (a RPC 0097 barra o aceite; aqui a mesa nem oferece). */
   mentoradosProprios?: string[];
+  /** Especialista abre direto no trabalho dela; coordenação/supervisor seguem recolhidos. */
+  inicialAberto?: boolean;
 }) {
   const router = useRouter();
   const [busca, setBusca] = useState("");
@@ -134,7 +137,7 @@ export function DemandasEspecialista({
   // e o supervisor só abrem quando precisam. O contador no título resume
   return (
     <section aria-label="Pedidos de mentoria especializada">
-      <details id="mural-especialista" className="group scroll-mt-20">
+      <details id="mural-especialista" className="group scroll-mt-20" open={inicialAberto || undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg py-2 pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <h2 className="text-base font-semibold">
             Pedidos de especialista{" "}

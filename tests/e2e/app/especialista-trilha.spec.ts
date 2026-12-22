@@ -48,7 +48,6 @@ const IDS = {
   espProfile: "e2e00000-0000-4000-8000-000000000060",
 } as const;
 
-const TEMA = "E2E-510: portfolio de design — primeira peça publicada";
 const DEVOLUTIVA =
   "E2E-510: metas alcançadas — a Bia publicou a primeira peça e segue com o plano de estudos do PDM. Recomendação: revisar o portfólio a cada ciclo.";
 const MOTIVO = "E2E-510: objetivos alcançados na 4ª sessão";
@@ -149,7 +148,7 @@ test.describe("trilha de especialista — registro, devolutiva e encerramento", 
       () => form.getByRole("button", { name: "Avançar" }).click(),
       () => form.getByRole("heading", { name: /Passo 2 de 3/ }).isVisible()
     );
-    await form.locator("#tema").fill(TEMA);
+    await form.getByText("Conversa de acompanhamento", { exact: true }).click();
     await agirComConfirma(
       () => form.getByRole("button", { name: "Avançar" }).click(),
       () => form.getByRole("heading", { name: /Passo 3 de 3/ }).isVisible()

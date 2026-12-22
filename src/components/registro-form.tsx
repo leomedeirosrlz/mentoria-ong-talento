@@ -17,7 +17,6 @@ import {
   ATIVIDADES_ENCONTRO,
   formatDiaMes,
   formatTamanho,
-  PROXIMO_PASSO_LABEL,
   toDateStr,
   type PassoGuia,
 } from "@/lib/ciclo";
@@ -69,13 +68,25 @@ const RESPONSAVEL_OPCOES: Record<string, string> = {
 
 // encontros.duracao_min — o guia fixa 1h por sessão, mas o registro é onde a
 // duração real é informada (default 60 = o que o banco já assume)
-const DURACAO_OPCOES: Record<string, string> = {
+export const REGISTRO_DURACAO_OPCOES: Record<string, string> = {
   "30": "30 min",
   "45": "45 min",
   "60": "1h",
   "90": "1h30",
   "120": "2h",
+  "150": "2h30",
+  "180": "3h",
+  "240": "4h",
 };
+
+/** ISO do banco → valor do input datetime-local no fuso do programa
+ *  (America/Sao_Paulo é UTC-3 fixo — mesma régua do parseDataHora). */
+function paraDatetimeLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
 
 const ETAPAS = ["Como foi", "Atividades e desempenho", "Combinados"] as const;
 
@@ -85,6 +96,7 @@ type RegistroDraft = {
   tema: string;
   ferramenta: string;
   duracaoMin: string;
+  dataRealizada?: string;
   reflexoes: string;
   observacoes: string;
   atividades: string[];
@@ -129,6 +141,7 @@ export function RegistroForm({
   titulo = true,
   irParaAposSalvar,
   onEncadear,
+  encontroDataHora = null,
 }: {
   encontroId: string;
   duplaId: string;
@@ -138,6 +151,10 @@ export function RegistroForm({
    *  repassa (ficha), o form resolve sozinho pela dupla. */
   trilha?: Trilha | null;
   registro?: Registro | null;
+  /** data_hora agendada do encontro — default do campo "data em que
+   *  aconteceu" no registro novo; host sem a row deixa o campo vazio e o
+   *  servidor mantém o fallback atual. */
+  encontroDataHora?: string | null;
   /** Encaminhamentos da dupla ainda não feitos (status !== "feito"), por prazo. */
   combinadosPendentes?: Encaminhamento[];
   /** Combinados gravados por ESTE registro (só edição) — hidratam a etapa 3
@@ -195,6 +212,10 @@ export function RegistroForm({
   // duracao_min mora em `encontros`, não em `registros` — o form não recebe o
   // encontro, então o default é o padrão do guia (60). O salvarRegistro grava.
   const [duracaoMin, setDuracaoMin] = useState("60");
+  // data em que aconteceu de fato — nasce na data_hora agendada e o mentor
+  // corrige quando o encontro remarcado só se realizou dias depois
+  const dataRealizadaPadrao = paraDatetimeLocal(encontroDataHora);
+  const [dataRealizada, setDataRealizada] = useState(dataRealizadaPadrao);
   // sessão combinada (018): nºs marcados como cobertos — controlado pra o
   // aviso de prática reagir na hora e a duração sugerir 2h no primeiro check.
   // O grupo planejado nasce dentro: a sessão dele já está decidida no plano
@@ -262,6 +283,7 @@ export function RegistroForm({
       numero: number;
       shared: {
         duracaoMin: string;
+        dataRealizada: string;
         avaliacao: string;
         dificuldade: string;
         proximoPasso: string;
@@ -281,6 +303,15 @@ export function RegistroForm({
   const [trilhaForm, setTrilhaForm] = useState<Trilha | null>(trilha);
   // substantivo dos rótulos: "sessão" na trilha esp, "encontro" na DPP
   const sessao = trilhaForm === "especialista";
+  // tema/instrumento são fatos do roteiro quando ele existe — o registro
+  // carrega os valores sem cobrar digitação. Um desvio já salvo (ou um
+  // rascunho legado) segue preservado no hidden; criar desvio novo não é
+  // gesto do fluxo principal
+  const temaRoteiro = evento ? (evento.foco ?? evento.titulo) : "";
+  const instrumentosRoteiro = evento?.instrumentos.join(", ") ?? "";
+  const temaManual = restored?.tema?.trim() || registro?.tema?.trim() || "";
+  const ferramentaManual =
+    restored?.ferramenta?.trim() || registro?.ferramenta?.trim() || "";
 
   // ---------- telemetria do preenchimento (REALIZA-217, fase 1) ----------
   // Uma linha por abertura do form; fire-and-forget — a RPC pode falhar ou
@@ -412,6 +443,7 @@ export function RegistroForm({
         tema: String(fd.get("tema") ?? ""),
         ferramenta: String(fd.get("ferramenta") ?? ""),
         duracaoMin: String(fd.get("duracao_min") ?? ""),
+        dataRealizada: String(fd.get("data_realizada") ?? ""),
         reflexoes: String(fd.get("reflexoes") ?? ""),
         observacoes: String(fd.get("observacoes") ?? ""),
         atividades: fd.getAll("atividade").map(String),
@@ -432,6 +464,7 @@ export function RegistroForm({
         (!draft.dificuldade || draft.dificuldade === "nenhuma") &&
         (!draft.proximoPasso || draft.proximoPasso === "continuar") &&
         (!draft.duracaoMin || draft.duracaoMin === "60") &&
+        (!draft.dataRealizada || draft.dataRealizada === dataRealizadaPadrao) &&
         !draft.encaminhamentos.some((t) => t.descricao.trim()) &&
         !draft.concluirIds.length;
       // rascunho vazio não vale guardar (e evita banner fantasma na próxima abertura)
@@ -446,7 +479,7 @@ export function RegistroForm({
     } catch {
       // modo privado pode negar localStorage — falha silenciosa é ok aqui
     }
-  }, [demo, draftKey, encaminhamentos, concluirIds, registro]);
+  }, [demo, draftKey, encaminhamentos, concluirIds, registro, dataRealizadaPadrao]);
 
   const scheduleSave = useCallback(() => {
     // toda mudança no form passa por aqui — a mesma marca alimenta o
@@ -461,7 +494,7 @@ export function RegistroForm({
 
   useEffect(() => {
     scheduleSave();
-  }, [scheduleSave, dificuldade, proximoPasso, duracaoMin]);
+  }, [scheduleSave, dificuldade, proximoPasso, duracaoMin, dataRealizada]);
 
   // a versão atual do save pro cleanup de desmonte (efeito com [] capturaria
   // a primeira — o ref sempre aponta pra última)
@@ -516,9 +549,14 @@ export function RegistroForm({
         // fora das faixas conhecidas (rascunho editado à mão) cai no default —
         // valor solto renderizaria cru no Select
         setDuracaoMin(
-          typeof d.duracaoMin === "string" && d.duracaoMin in DURACAO_OPCOES
+          typeof d.duracaoMin === "string" && d.duracaoMin in REGISTRO_DURACAO_OPCOES
             ? d.duracaoMin
             : "60"
+        );
+        setDataRealizada(
+          typeof d.dataRealizada === "string" && d.dataRealizada
+            ? d.dataRealizada
+            : dataRealizadaPadrao
         );
         setEncaminhamentos(
           (Array.isArray(d.encaminhamentos) ? d.encaminhamentos : [])
@@ -536,7 +574,7 @@ export function RegistroForm({
         setConcluirIds(new Set(ids.filter((id) => pendentes.has(id))));
         setRestored({
           savedAt: new Date().toISOString(),
-          tema: "", ferramenta: "", duracaoMin: "", reflexoes: "", observacoes: "",
+          tema: "", ferramenta: "", duracaoMin: "", dataRealizada: "", reflexoes: "", observacoes: "",
           atividades: [], atividadeOutro: "", avaliacao: "",
           dificuldade: "", dificuldadeDetalhe: "",
           proximoPasso: "", proximoPassoDetalhe: "",
@@ -548,7 +586,7 @@ export function RegistroForm({
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [demo, draftKey, registro, combinadosPendentes]);
+  }, [demo, draftKey, registro, combinadosPendentes, dataRealizadaPadrao]);
 
   function discardDraft() {
     try {
@@ -560,6 +598,7 @@ export function RegistroForm({
     setDificuldade(registro?.dificuldade ?? "nenhuma");
     setProximoPasso(registro?.proximo_passo ?? "continuar");
     setDuracaoMin("60");
+    setDataRealizada(dataRealizadaPadrao);
     setEncaminhamentos([]);
     setConcluirIds(new Set());
     setErroAvaliacao(false);
@@ -711,6 +750,7 @@ export function RegistroForm({
                       numero: proximoPendente.numero,
                       shared: {
                         duracaoMin: String(fd.get("duracao_min") ?? "60"),
+                        dataRealizada: String(fd.get("data_realizada") ?? ""),
                         avaliacao: String(fd.get("avaliacao") ?? ""),
                         dificuldade,
                         proximoPasso,
@@ -768,6 +808,7 @@ export function RegistroForm({
           }),
           savedAt: new Date().toISOString(),
           duracaoMin: chain.shared.duracaoMin,
+          dataRealizada: chain.shared.dataRealizada,
           avaliacao: chain.shared.avaliacao,
           dificuldade: chain.shared.dificuldade,
           proximoPasso: chain.shared.proximoPasso,
@@ -821,7 +862,7 @@ export function RegistroForm({
         )}
         {evento && (
           <p className="text-xs text-muted-foreground mt-0.5">
-            Sugestão do guia: {evento.titulo}
+            Roteiro: {evento.titulo}
             {evento.instrumentos.length > 0 && ` · instrumentos: ${evento.instrumentos.join(", ")}`}
             {evento.foco ? ` · ${evento.foco}` : ""}
           </p>
@@ -883,15 +924,13 @@ export function RegistroForm({
               e semáforo: melhor que o planejado = excelente, sim = boa,
               em parte = regular, não = baixa. Fica no passo 1 porque é a
               única resposta obrigatória — o portão do Avançar cobre aqui */}
-          <fieldset className="min-w-0 space-y-2">
+          <fieldset
+            className="min-w-0 space-y-2"
+            aria-describedby={erroAvaliacao ? `avaliacao-erro-${encontroId}` : undefined}
+            onChange={() => setErroAvaliacao(false)}
+          >
             <legend className="text-sm font-medium">Aconteceu como planejado?</legend>
-            <div
-              role="radiogroup"
-              aria-invalid={erroAvaliacao || undefined}
-              aria-describedby={erroAvaliacao ? `avaliacao-erro-${encontroId}` : undefined}
-              onChange={() => setErroAvaliacao(false)}
-              className="flex flex-wrap gap-2"
-            >
+            <div className="flex flex-wrap gap-2">
               {(["excelente", "boa", "regular", "baixa"] as const).map((v) => (
                 <label key={v} className="cursor-pointer">
                   <input
@@ -931,7 +970,7 @@ export function RegistroForm({
             <Select
               name="duracao_min"
               value={duracaoMin}
-              items={DURACAO_OPCOES}
+              items={REGISTRO_DURACAO_OPCOES}
               onValueChange={(v) => setDuracaoMin(v ?? "60")}
             >
               <SelectTrigger id="duracao-select" aria-labelledby="duracao-label duracao-select"><SelectValue /></SelectTrigger>
@@ -941,9 +980,30 @@ export function RegistroForm({
                 <SelectItem value="60">1h</SelectItem>
                 <SelectItem value="90">1h30</SelectItem>
                 <SelectItem value="120">2h</SelectItem>
+                <SelectItem value="150">2h30</SelectItem>
+                <SelectItem value="180">3h</SelectItem>
+                <SelectItem value="240">4h</SelectItem>
               </SelectContent>
             </Select>
           </div>
+
+          {!registro && (
+            <div className="space-y-2 sm:max-w-xs">
+              <Label htmlFor="data-realizada">
+                {sessao ? "Data em que aconteceu a sessão" : "Data em que aconteceu"}
+              </Label>
+              <Input
+                id="data-realizada"
+                type="datetime-local"
+                name="data_realizada"
+                value={dataRealizada}
+                onChange={(e) => setDataRealizada(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Se o encontro foi remarcado, vale a data em que ele realmente aconteceu.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="reflexoes">Principais reflexões</Label>
@@ -964,6 +1024,34 @@ export function RegistroForm({
 
       <Etapa ativa={etapa === 1} direcao={direcao}>
         <div className="space-y-5">
+          {evento && (
+            <>
+              <input type="hidden" name="tema_roteiro" defaultValue={temaRoteiro} />
+              {temaManual && (
+                <input
+                  key={`tema-${temaManual}`}
+                  type="hidden"
+                  name="tema"
+                  defaultValue={temaManual}
+                />
+              )}
+              {instrumentosRoteiro && (
+                <input
+                  type="hidden"
+                  name="ferramenta_roteiro"
+                  defaultValue={instrumentosRoteiro}
+                />
+              )}
+              {ferramentaManual && (
+                <input
+                  key={`ferramenta-${ferramentaManual}`}
+                  type="hidden"
+                  name="ferramenta"
+                  defaultValue={ferramentaManual}
+                />
+              )}
+            </>
+          )}
           <fieldset className="min-w-0 space-y-2">
             <legend className="text-sm font-medium">
               {sessao
@@ -1001,18 +1089,18 @@ export function RegistroForm({
             ((cobertura?.length ?? 0) > 0 || (sessaoGrupo?.length ?? 0) > 0) && (
             <fieldset className="min-w-0 space-y-2">
               <legend className="text-sm font-medium">
-                A sessão cobriu outro encontro do guia?
+                A sessão cobriu mais encontros do guia?
               </legend>
               <p className="text-xs text-muted-foreground">
                 {sessaoGrupo && sessaoGrupo.length > 0
-                  ? `Os encontros ${listaEncontros(sessaoGrupo.map((g) => g.numero))} fazem parte da mesma sessão combinada. Todos ficam realizados e este registro vale pelo grupo.${
+                  ? `Os encontros ${listaEncontros(sessaoGrupo.map((g) => g.numero))} fazem parte da mesma sessão. Todos contam como realizados e mostram este mesmo registro, sem repetir o texto.${
                       (cobertura ?? []).filter(
                         (c) => !sessaoGrupo.some((g) => g.numero === c.numero)
                       ).length > 0
                         ? " Marque se a mesma sessão cobriu mais passos do guia."
                         : ""
                     }`
-                  : "Marque os encontros que esta mesma sessão cobriu. Todos ficam realizados e este registro vale pelos dois. O conteúdo aparece uma vez só, no primeiro deles."}
+                  : "Marque os encontros que esta mesma sessão cobriu. Todos contam como realizados e passam a mostrar este mesmo registro, sem repetir o texto."}
               </p>
               <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
                 {(sessaoGrupo ?? []).map((g) => (
@@ -1085,6 +1173,7 @@ export function RegistroForm({
             </fieldset>
           )}
 
+          {!temaRoteiro && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="tema">Tema trabalhado</Label>
@@ -1121,6 +1210,7 @@ export function RegistroForm({
               </Select>
             </div>
           </div>
+          )}
 
           <div className="space-y-2 sm:max-w-sm">
             <Label id="dificuldade-label">Dificuldade que precisa de atenção</Label>
@@ -1197,19 +1287,32 @@ export function RegistroForm({
             </fieldset>
           )}
 
-          <div className="space-y-2 sm:max-w-sm">
-            <Label id="proximo-passo-label">Próximo passo do acompanhamento</Label>
-            <Select name="proximo_passo" value={proximoPasso} items={PROXIMO_PASSO_LABEL} onValueChange={(v) => setProximoPasso(v ?? "continuar")}>
-              <SelectTrigger id="proximo-passo-select" aria-labelledby="proximo-passo-label proximo-passo-select"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="continuar">Continuar o acompanhamento normalmente</SelectItem>
-                <SelectItem value="reforcar">Reforçar o conteúdo/atividade</SelectItem>
-                <SelectItem value="novo_feedback">Realizar novo feedback</SelectItem>
-                <SelectItem value="acompanhar_de_perto">Fazer um acompanhamento mais próximo</SelectItem>
-                <SelectItem value="conversa_individual">Conversar individualmente com o mentorado</SelectItem>
-                <SelectItem value="outro">Outro</SelectItem>
-              </SelectContent>
-            </Select>
+          <fieldset className="min-w-0 space-y-2 sm:max-w-2xl">
+            <legend className="text-sm font-medium">Próximo passo do acompanhamento</legend>
+            <div className="flex flex-wrap gap-2">
+              {([
+                ["continuar", "Continuar normalmente"],
+                ["reforcar", "Reforçar conteúdo"],
+                ["novo_feedback", "Novo feedback"],
+                ["acompanhar_de_perto", "Acompanhar de perto"],
+                ["conversa_individual", "Conversa individual"],
+                ["outro", "Outro"],
+              ] as const).map(([v, rotulo]) => (
+                <label key={v} className="cursor-pointer">
+                  <input
+                    type="radio"
+                    name="proximo_passo"
+                    value={v}
+                    checked={proximoPasso === v}
+                    onChange={() => setProximoPasso(v)}
+                    className="peer sr-only"
+                  />
+                  <span className="inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 py-2.5 text-sm font-medium transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring md:min-h-9 md:py-1.5">
+                    {rotulo}
+                  </span>
+                </label>
+              ))}
+            </div>
             <Input
               name="proximo_passo_detalhe"
               placeholder="Qual próximo passo?"
@@ -1218,7 +1321,7 @@ export function RegistroForm({
               disabled={proximoPasso !== "outro"}
               defaultValue={restored?.proximoPassoDetalhe ?? registro?.proximo_passo_detalhe ?? ""}
             />
-          </div>
+          </fieldset>
 
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
@@ -1306,8 +1409,7 @@ export function RegistroForm({
                   <p className="text-sm font-medium">Evidências</p>
                   <p className="text-xs text-muted-foreground">
                     {sessao ? "Foto da sessão" : "Foto do encontro"}, print ou
-                    atividade feita: PDF ou imagem até 50&nbsp;MB. Fotos são
-                    comprimidas automaticamente. Opcional.
+                    atividade feita. Opcional.
                   </p>
                 </div>
                 <Button
@@ -1529,9 +1631,8 @@ function PosSaveRegistro({
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {sessao ? "Foto da sessão" : "Foto do encontro"}, print, atividade
-            feita: PDF ou imagem até 10&nbsp;MB. Dá pra anexar depois na ficha
-            da dupla também.
+            {sessao ? "Foto da sessão" : "Foto do encontro"}, print ou atividade
+            feita. Dá pra anexar depois na ficha da dupla também.
           </p>
         )}
         {aviso && <p className="text-xs text-muted-foreground">{aviso}</p>}

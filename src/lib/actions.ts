@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { me } from "./sessao-action";
 import { redirect, RedirectType } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { apagarInscricaoPushDoNavegador } from "@/lib/push/sair";
 import { AVATAR_MAX_BYTES, avisoImagemGrande } from "@/lib/avatar";
 import {
   COR_RACAS,
@@ -75,7 +76,7 @@ import {
   dispararComunicadoEmail,
   dispararMaterialEmail,
 } from "./actions-email";
-import { demoAtivo, demoLidas, demoRole, limparDemo, marcarDemoLidas, marcarDemoMaterialLido, marcarOnboardingDemo } from "./demo/mode";
+import { demoAtivo, demoBaselineAvisos, demoGradeOnboarding, demoLidas, demoRole, limparDemo, marcarDemoLidas, marcarDemoMaterialLido, marcarOnboardingDemo, registrarDemoBaselineAvisos } from "./demo/mode";
 import { DEMO_MSG } from "./demo/shared";
 import { getDemoData } from "./demo/data";
 import { demoNotificacoes } from "./demo/queries";
@@ -3092,7 +3093,7 @@ const AVALIACOES = ["excelente", "boa", "regular", "baixa"] as const;
 const DIFICULDADES = ["nenhuma", "aprendizagem", "participacao", "comportamental", "organizacao", "outro"] as const;
 const PROXIMOS_PASSOS = ["continuar", "reforcar", "novo_feedback", "acompanhar_de_perto", "conversa_individual", "outro"] as const;
 // mesmas opções do select do registro-form — duracao_min mora em `encontros`
-const DURACOES_MIN = [30, 45, 60, 90, 120] as const;
+const DURACOES_MIN = [30, 45, 60, 90, 120, 150, 180, 240] as const;
 
 export async function salvarRegistro(formData: FormData) {
   if (await demoAtivo()) return { error: DEMO_MSG };
@@ -3123,12 +3124,44 @@ export async function salvarRegistro(formData: FormData) {
     return { error: "Revise os campos: um dos valores não é válido." };
   }
 
-  const { data: d } = await supabase.from("duplas").select("status, trilha, cronograma_id").eq("id", dupla_id).single();
+  // data em que o encontro aconteceu de fato — quem remarca e só realiza
+  // dias depois informava a data agendada (o flip caía em data_hora). O
+  // campo é opcional: ausente/vazio preserva o fallback atual abaixo.
+  const dataRealizadaRaw = String(formData.get("data_realizada") ?? "").trim();
+  const dataRealizada = dataRealizadaRaw ? parseDataHora(dataRealizadaRaw) : null;
+  if (dataRealizadaRaw && !dataRealizada) {
+    return { error: "Confira a data em que aconteceu." };
+  }
+  if (dataRealizada && dataRealizada.getTime() > Date.now()) {
+    return { error: "A data em que aconteceu não pode ser no futuro." };
+  }
+
+  const { data: d } = await supabase.from("duplas").select("status, trilha, cronograma_id, iniciada_em").eq("id", dupla_id).single();
   // 'concluida' entra junto: o fechamento automático (0102) vira status no
   // instante do último encontro — trancar aqui impediria até editar o
   // registro que acabou de fechar a jornada. Pausada/encerrada seguem fora.
   if (d && d.status !== "ativa" && d.status !== "concluida") {
     return { error: "Essa dupla não está ativa." };
+  }
+
+  // piso da data informada = início da mentoria — mesma régua do encontro
+  // retroativo (registrarEncontroRetroativo): iniciada_em ou, sem ela, o
+  // primeiro passo do cronograma da dupla
+  if (dataRealizada) {
+    let piso = d?.iniciada_em ?? null;
+    if (!piso && d && d.trilha !== "especialista" && d.cronograma_id) {
+      const { data: ev0 } = await supabase
+        .from("ciclo_eventos").select("data")
+        .eq("tipo", "encontro")
+        .eq("cronograma_id", d.cronograma_id)
+        .order("numero", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      piso = ev0?.data ?? null;
+    }
+    if (piso && dataRealizada < new Date(`${piso}T00:00:00-03:00`)) {
+      return { error: "A data não pode ser antes do início da mentoria." };
+    }
   }
 
   // só registra encontro da própria dupla que já aconteceu (ou foi marcado realizado)
@@ -3161,16 +3194,32 @@ export async function salvarRegistro(formData: FormData) {
   const atividadeOutro = String(formData.get("atividade_outro") ?? "").trim();
   if (atividadeOutro) atividades.push(atividadeOutro);
 
-  const tema = String(formData.get("tema") ?? "").trim() || null;
-  const ferramenta = String(formData.get("ferramenta") ?? "").trim() || null;
+  const temaInformado = String(formData.get("tema") ?? "").trim() || null;
+  const temaRoteiro = String(formData.get("tema_roteiro") ?? "").trim() || null;
+  const tema = temaInformado ?? temaRoteiro;
+  const ferramentaInformada =
+    String(formData.get("ferramenta") ?? "").trim() || null;
+  const ferramentaRoteiro =
+    String(formData.get("ferramenta_roteiro") ?? "").trim() || null;
+  const ferramenta = ferramentaInformada ?? ferramentaRoteiro;
   const reflexoes = String(formData.get("reflexoes") ?? "").trim() || null;
   const observacoes = String(formData.get("observacoes") ?? "").trim() || null;
   // registro só de defaults não é entrega: sem conteúdo o encontro segue
-  // pendente (mesma régua do ciclo), então recusa antes de qualquer escrita
-  if (!registroTemConteudo({ tema, reflexoes, observacoes, atividades })) {
+  // pendente (mesma régua do ciclo), então recusa antes de qualquer escrita.
+  // O tema herdado do roteiro é contexto gravado, não relato do mentor — na
+  // criação ele não fecha essa régua sozinho. Na edição um tema igual ao
+  // roteiro já podia ser o conteúdo legado que manteve o registro válido.
+  const edicaoMarcada = formData.get("combinados_completos") === "1";
+  const temaConteudo =
+    temaInformado &&
+    (edicaoMarcada || !temaRoteiro || temaInformado !== temaRoteiro)
+      ? temaInformado
+      : null;
+  if (!registroTemConteudo({ tema: temaConteudo, reflexoes, observacoes, atividades })) {
     return {
-      error:
-        "Preencha ao menos um campo do registro: tema, reflexões, observações ou atividade.",
+      error: temaRoteiro
+        ? "Marque ao menos uma atividade ou escreva uma reflexão ou observação."
+        : "Preencha ao menos um campo do registro: tema, reflexões, observações ou atividade.",
     };
   }
 
@@ -3234,7 +3283,11 @@ export async function salvarRegistro(formData: FormData) {
   // rows cobertas: existentes esperam o flip; faltantes são criadas já na
   // sessão. `quando` é a data do FATO — a mesma pra todo o grupo (mesma
   // sessão física); o fallback é defensivo.
-  const quando = encDb.realizado_em ?? encDb.data_hora ?? new Date().toISOString();
+  const quando =
+    dataRealizada?.toISOString() ??
+    encDb.realizado_em ??
+    encDb.data_hora ??
+    new Date().toISOString();
   type Coberta = {
     id: string | null;
     numero: number;
@@ -3494,7 +3547,7 @@ export async function salvarRegistro(formData: FormData) {
     .from("encontros")
     .update({
       status: "realizado",
-      realizado_em: encDb.realizado_em ?? encDb.data_hora,
+      realizado_em: dataRealizada?.toISOString() ?? encDb.realizado_em ?? encDb.data_hora,
       ...(duracaoRaw ? { duracao_min: duracaoMin } : {}),
       // com sessão combinada o sessao_id entra JUNTO do flip — o trigger de
       // avaliação lê o grupo na mesma transição e minta só na âncora
@@ -4972,6 +5025,9 @@ export async function salvarOnboarding(formData: FormData) {
   if (ehMentor) {
     const mentorCampos = camposMentor(formData, { parcial: true });
     if ("error" in mentorCampos) return { error: mentorCampos.error };
+    // a grade semanal de mentor_profiles é só pareamento DPP; especialista
+    // pura abre agenda real em especialista_grade e não tem esse dado derivado
+    if (!temPapel(eu, "mentor_dpp")) delete mentorCampos.disponibilidade;
     if (Object.keys(mentorCampos).length > 0) {
       const { error: mpErr } = await supabase
         .from("mentor_profiles").update(mentorCampos).eq("profile_id", eu.id);
@@ -5014,11 +5070,30 @@ export async function concluirOnboarding() {
   // na demo o "concluído" mora num cookie por papel, não em profiles.onboarded_em
   const demo = await demoRole();
   if (demo) {
+    const data = getDemoData();
+    const persona = data.personas[demo];
+    const papeis = data.profilePapeis
+      .filter((r) => r.profile_id === persona?.id)
+      .map((r) => r.papel);
+    const ehEspecialista =
+      persona?.role === "mentor_especialista" || papeis.includes("mentor_especialista");
+    if (ehEspecialista && (await demoGradeOnboarding(demo)).length === 0) {
+      return { error: "Antes de concluir, abra pelo menos um horário de atendimento." };
+    }
     await marcarOnboardingDemo(demo);
     return { ok: true };
   }
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
+  if (temPapel(eu, "mentor_especialista")) {
+    const { count, error: gradeErr } = await supabase
+      .from("especialista_grade")
+      .select("id", { count: "exact", head: true })
+      .eq("profile_id", eu.id);
+    if (gradeErr || !count) {
+      return { error: "Antes de concluir, abra pelo menos um horário de atendimento." };
+    }
+  }
   const { error } = await supabase
     .from("profiles")
     .update({ onboarded_em: new Date().toISOString() })
@@ -5037,6 +5112,7 @@ export async function signOut() {
     redirect("/login");
   }
   const supabase = await createClient();
+  await apagarInscricaoPushDoNavegador(supabase);
   await supabase.auth.signOut();
   redirect("/login");
 }
@@ -5132,15 +5208,22 @@ export async function excluirComunicado(id: string) {
  *  no intervalo do client sem navegação. */
 export async function listarNotificacoes() {
   // leitura — o sino faz poll mesmo na demo; devolve o dataset do papel
-  // ativo com as "lidas" da sessão aplicadas (cookie demo_lidas)
+  // ativo com as "lidas" e a baseline da sessão aplicadas
   const demo = await demoRole();
   if (demo) {
-    const { itens, naoLidas } = demoNotificacoes(demo, await demoLidas());
-    return { ok: true, itens, naoLidas };
+    const r = demoNotificacoes(
+      demo,
+      await demoLidas(),
+      await demoBaselineAvisos(demo)
+    );
+    return { ok: true, ...r };
   }
   const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  const [{ data, error: errItens }, { count, error: errCount }] = await Promise.all([
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
+
+  // rodada 1: itens e baseline em paralelo; rodada 2: contagem condicionada
+  // pela baseline + a única releitura possível de plano. Sem query por item.
+  const [{ data, error: errItens }, estado] = await Promise.all([
     supabase
       .from("notificacoes")
       .select("id, tipo, titulo, corpo, href, lida_em, created_at, created_by")
@@ -5148,22 +5231,69 @@ export async function listarNotificacoes() {
       .order("created_at", { ascending: false })
       .limit(15),
     supabase
-      .from("notificacoes")
-      .select("*", { count: "exact", head: true })
+      .from("notificacao_painel_estado")
+      .select("ultima_abertura_em")
       .eq("profile_id", eu.id)
-      .is("lida_em", null),
+      .maybeSingle(),
   ]);
-  if (errItens || errCount) {
-    console.error("listarNotificacoes:", errItens ?? errCount);
-    return { error: "Não foi possível carregar as notificações." };
+  if (errItens || estado.error) {
+    console.error("listarNotificacoes:", errItens ?? estado.error);
+    return { error: "Não deu para carregar suas notificações agora. Tente de novo." };
+  }
+  const baselineEm = estado.data?.ultima_abertura_em ?? null;
+  let contagem = supabase
+    .from("notificacoes")
+    .select("*", { count: "exact", head: true })
+    .eq("profile_id", eu.id);
+  contagem = baselineEm
+    ? contagem.gt("created_at", baselineEm)
+    : contagem.is("lida_em", null);
+  const [{ count, error: errCount }, itensRe] = await Promise.all([
+    contagem,
+    relerPlanoPropostoDeMembro(supabase, eu, data ?? []),
+  ]);
+  if (errCount) {
+    console.error("listarNotificacoes count:", errCount);
+    return { error: "Não deu para carregar suas notificações agora. Tente de novo." };
   }
   return {
     ok: true,
-    itens: relerTitulosNotificacao(
-      await relerPlanoPropostoDeMembro(supabase, eu, data ?? [])
-    ),
-    naoLidas: count ?? 0,
+    itens: relerTitulosNotificacao(itensRe),
+    novas: count ?? 0,
+    baselineEm,
   };
+}
+
+/** created_at mais novo do dataset demo do papel — teto da baseline demo
+ *  (ver registrarDemoBaselineAvisos). */
+function tetoDemoNotificacoes(papel: AppRole): string | null {
+  return (getDemoData().notificacoes[papel] ?? []).reduce<string | null>(
+    (max, n: Notificacao) => (max == null || n.created_at > max ? n.created_at : max),
+    null
+  );
+}
+
+export async function registrarAberturaNotificacoes(vistoAteEm: string | null) {
+  const demo = await demoRole();
+  if (demo) {
+    const baselineEm = await registrarDemoBaselineAvisos(
+      demo,
+      vistoAteEm,
+      tetoDemoNotificacoes(demo)
+    );
+    return { ok: true, baselineEm };
+  }
+  const { supabase, me: eu } = await me();
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
+  const { data, error } = await supabase.rpc(
+    "registrar_abertura_notificacoes",
+    { p_visto_ate_em: vistoAteEm }
+  );
+  if (error) {
+    console.error("registrarAberturaNotificacoes:", error);
+    return { error: "Não deu para atualizar suas notificações agora. Tente abrir de novo." };
+  }
+  return { ok: true, baselineEm: data };
 }
 
 export async function marcarNotificacaoLida(id: string) {
@@ -5174,37 +5304,45 @@ export async function marcarNotificacaoLida(id: string) {
     return { ok: true };
   }
   const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
   const { error } = await supabase
     .from("notificacoes")
     .update({ lida_em: new Date().toISOString() })
     .eq("id", id)
     .eq("profile_id", eu.id)
     .is("lida_em", null);
-  if (error) return { error: "Não foi possível marcar como lida." };
+  if (error) return { error: "Não deu para marcar esta notificação como lida. Tente de novo." };
   return { ok: true };
 }
 
-export async function marcarTodasNotificacoesLidas() {
+export async function marcarTodasNotificacoesLidas(vistoAteEm: string | null) {
   const demo = await demoRole();
   if (demo) {
     // grava todas as não-lidas do papel ativo — ids são por persona, então
-    // trocar de papel não estraga o cookie
+    // trocar de papel não estraga o cookie. A baseline reconhece só a leva
+    // carregada; chegada posterior volta a contar.
     const ids = (getDemoData().notificacoes[demo] ?? [])
       .filter((n: Notificacao) => !n.lida_em)
       .map((n: Notificacao) => n.id);
     await marcarDemoLidas(ids);
-    return { ok: true };
+    const baselineEm = await registrarDemoBaselineAvisos(
+      demo,
+      vistoAteEm,
+      tetoDemoNotificacoes(demo)
+    );
+    return { ok: true, baselineEm };
   }
   const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  const { error } = await supabase
-    .from("notificacoes")
-    .update({ lida_em: new Date().toISOString() })
-    .eq("profile_id", eu.id)
-    .is("lida_em", null);
-  if (error) return { error: "Não foi possível marcar como lidas." };
-  return { ok: true };
+  if (!eu) return { error: "Sua sessão expirou. Entre de novo." };
+  const { data, error } = await supabase.rpc(
+    "marcar_todas_notificacoes_lidas",
+    { p_visto_ate_em: vistoAteEm }
+  );
+  if (error) {
+    console.error("marcarTodasNotificacoesLidas:", error);
+    return { error: "Não deu para marcar todas como lidas. Tente de novo." };
+  }
+  return { ok: true, baselineEm: data };
 }
 
 /** Registra a abertura do material (0196) — chamada pelo clique do card, pela

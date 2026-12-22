@@ -34,7 +34,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import type { Notificacao, Profile } from "@/lib/types";
+import type { NotificacoesEstado, Profile } from "@/lib/types";
 import {
   PullToRefreshIndicador,
   usePullToRefresh,
@@ -174,7 +174,7 @@ export function AppShell({
   /** Gravatar do próprio usuário já confirmado no server — null = iniciais
    *  direto, sem o /_next/image?d=404 condenado. */
   gravatarUrl: string | null;
-  notificacoes: { itens: Notificacao[]; naoLidas: number };
+  notificacoes: NotificacoesEstado;
   /** badge do item Chamados — fila sem dono (0084) */
   chamadosSemDono?: number;
   /** pill compacta da DemoBar dockada no header mobile (substitui o span de

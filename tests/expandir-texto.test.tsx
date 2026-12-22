@@ -16,4 +16,13 @@ describe("ExpandirTexto — contrato SSR", () => {
     expect(html).not.toContain("<button");
     expect(html).not.toContain("Ler tudo");
   });
+
+  it("respeita o clamp de 1 linha do corpo de aviso", () => {
+    const html = renderToStaticMarkup(
+      <ExpandirTexto className="text-sm" linhas={1}>um texto</ExpandirTexto>
+    );
+    expect(html).toContain("line-clamp-1");
+    expect(html).not.toContain("line-clamp-2");
+    expect(html).not.toContain("line-clamp-3");
+  });
 });

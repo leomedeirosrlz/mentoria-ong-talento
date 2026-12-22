@@ -2,6 +2,7 @@ import { AppShell } from "@/components/app-shell";
 import { AssistenteBolhaLazy } from "@/components/assistente-bolha-lazy";
 import { DemoBar } from "@/components/demo-bar";
 import { OnboardingFlowLazy } from "@/components/onboarding-flow-lazy";
+import { getMinhaGradeOnboarding } from "@/lib/queries-especialista";
 import { ProdutoTelemetry } from "@/components/produto-telemetry";
 import { TelaConta } from "@/components/telas-conta";
 import { getDemoData } from "@/lib/demo/data";
@@ -15,6 +16,7 @@ import { providerConfigurado } from "@/lib/ia/provider";
 import { pedirAcessoHref } from "@/lib/login-erros";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { gravatarUrlSeExiste } from "@/lib/gravatar";
+import { temPapel } from "@/lib/types";
 import type { AppRole } from "@/lib/types";
 import { Children } from "react";
 import { redirect } from "next/navigation";
@@ -149,13 +151,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // civis + assinatura do termo alimentam o passo opcional de assinatura:
     // "assinado" tira o passo do wizard, pendência mostra o termo pra
     // ler/assinar. Não-voluntário não tem termo — nem busca
-    const [pessoal, mentorProfile, civis, assinaturaTermo] = await Promise.all([
+    const [pessoal, mentorProfile, civis, assinaturaTermo, gradeEspecialista] = await Promise.all([
       getMeusDadosPessoais(),
       getMeuMentorProfile(),
       getMeusDadosCivis(),
       me.voluntario === false
         ? Promise.resolve(null)
         : getMinhaAssinaturaTermo(),
+      temPapel(me, "mentor_especialista")
+        ? getMinhaGradeOnboarding()
+        : Promise.resolve([]),
     ]);
     // o dock vai dentro do header do wizard (prop demo) — clicável em todos
     // os passos pra trocar de papel / rever a apresentação / sair da demo
@@ -168,6 +173,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           mentorProfile={mentorProfile}
           civis={civis}
           assinaturaTermo={assinaturaTermo}
+          gradeEspecialista={gradeEspecialista}
           demo={demoDock}
         />
         {demoFloat}

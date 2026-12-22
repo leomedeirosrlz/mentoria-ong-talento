@@ -11,6 +11,7 @@ import type { DiaSaude } from "../relatorios/dados";
 import type { RecorteCsv } from "../relatorios/csv-core";
 import { slotsLivresEspecialista } from "./agenda";
 import { relerTitulosNotificacao } from "../notificacao-releitura";
+import { contagemBadge } from "@/lib/notificacoes-core";
 import {
   numerosMarcadosDe,
   numerosRealizadosDe,
@@ -844,10 +845,12 @@ export function demoMeuMentorProfile(role: AppRole): MentorProfile | null {
  *  o dataset em si não muda. */
 export function demoNotificacoes(
   role: AppRole,
-  lidas: ReadonlySet<string> = new Set()
+  lidas: ReadonlySet<string> = new Set(),
+  baselineEm: string | null = null
 ): {
   itens: Notificacao[];
-  naoLidas: number;
+  novas: number;
+  baselineEm: string | null;
 } {
   const agora = new Date().toISOString();
   const lista = relerTitulosNotificacao(
@@ -859,7 +862,12 @@ export function demoNotificacoes(
   );
   return {
     itens: lista.slice(0, 15),
-    naoLidas: lista.filter((n) => n.lida_em == null).length,
+    novas: contagemBadge({
+      baselineEm,
+      naoLidas: lista.filter((n) => n.lida_em == null).length,
+      createdAts: lista.map((n) => n.created_at),
+    }),
+    baselineEm,
   };
 }
 

@@ -16,7 +16,7 @@ import {
   veMaterialDaTurma,
 } from "./materiais";
 import { turmaDaDupla, turmaNumero } from "./turma";
-import { demoLidas, demoLidosMateriais, demoOnboarded, demoRole } from "./demo/mode";
+import { demoBaselineAvisos, demoLidas, demoLidosMateriais, demoOnboarded, demoRole } from "./demo/mode";
 import {
   demoAlertasRegistros,
   demoCicloEventos,
@@ -69,7 +69,7 @@ import {
 } from "./registros";
 import { temPapel } from "./types";
 import { gravatarMapa, gravatarUrlDo } from "./gravatar";
-import type { AppRole, AvaliacaoEncontro, AvaliacaoJovem, CicloEvento, Comunicado, CorRaca, Cronograma, DadosCivis, DocumentoPessoa, DocumentoTemplate, Dupla, DuplaPlanoRoteiro, DuplaResumo, DuplaStatus, Encontro, EncontroStatus, EspecialistaEvento, Genero, Material, Mentorado, MentorProfile, Notificacao, PessoaNota, PrefGeneroPar, Profile, Registro, ResponsavelCivis, Trilha } from "./types";
+import type { AppRole, AvaliacaoEncontro, AvaliacaoJovem, CicloEvento, Comunicado, CorRaca, Cronograma, DadosCivis, DocumentoPessoa, DocumentoTemplate, Dupla, DuplaPlanoRoteiro, DuplaResumo, DuplaStatus, Encontro, EncontroStatus, EspecialistaEvento, Genero, Material, Mentorado, MentorProfile, Notificacao, NotificacoesEstado, PessoaNota, PrefGeneroPar, Profile, Registro, ResponsavelCivis, Trilha } from "./types";
 
 /** mentor_profiles — re-export do tipo canônico (types.ts): os callers da
  *  página de pessoas/board importam daqui historicamente. */
@@ -1051,39 +1051,63 @@ export const getMeusDadosPessoais = cache(
   }
 );
 
-/** Notificações do usuário logado — as 15 mais recentes + contagem exata de
- *  não-lidas (o badge pode passar de 15 mesmo com a lista paginada). */
+/** Avisos do usuário logado — as 15 mais recentes, a baseline do painel e
+ *  a contagem exata de chegadas desde ela (sem depender do limite da lista). */
 export const getNotificacoes = cache(
-  async (): Promise<{ itens: Notificacao[]; naoLidas: number }> => {
+  async (): Promise<NotificacoesEstado> => {
     const demo = await demoRole();
-    if (demo) return demoNotificacoes(demo, await demoLidas());
+    if (demo) {
+      return demoNotificacoes(
+        demo,
+        await demoLidas(),
+        await demoBaselineAvisos(demo)
+      );
+    }
     const supabase = await createClient();
-    const [{ data, error }, { count, error: e2 }] = await Promise.all([
+    const [{ data, error }, estado] = await Promise.all([
       supabase
         .from("notificacoes")
         .select("id, tipo, titulo, corpo, href, lida_em, created_at, created_by")
         .order("created_at", { ascending: false })
         .limit(15),
       supabase
-        .from("notificacoes")
-        .select("*", { count: "exact", head: true })
-        .is("lida_em", null),
+        .from("notificacao_painel_estado")
+        .select("ultima_abertura_em")
+        .maybeSingle(),
     ]);
     // tabela ausente/falha de leitura degrada pra lista vazia em vez de
     // derrubar a página inteira — mas loga: erro silencioso esconde bug
-    if (error || e2) {
-      console.error("getNotificacoes:", error ?? e2);
-      return { itens: [], naoLidas: 0 };
+    if (error || estado.error) {
+      console.error("getNotificacoes:", error ?? estado.error);
+      return { itens: [], novas: 0, baselineEm: null };
     }
+    const baselineEm = estado.data?.ultima_abertura_em ?? null;
+    let contagem = supabase
+      .from("notificacoes")
+      .select("*", { count: "exact", head: true });
+    contagem = baselineEm
+      ? contagem.gt("created_at", baselineEm)
+      : contagem.is("lida_em", null);
     const me = await getMe();
-    const itens = me
-      ? await relerPlanoPropostoDeMembro(
-          supabase,
-          me,
-          (data ?? []) as Notificacao[]
-        )
-      : ((data ?? []) as Notificacao[]);
-    return { itens: relerTitulosNotificacao(itens), naoLidas: count ?? 0 };
+    const [{ count, error: e2 }, itensRe] = await Promise.all([
+      contagem,
+      me
+        ? relerPlanoPropostoDeMembro(
+            supabase,
+            me,
+            (data ?? []) as Notificacao[]
+          )
+        : Promise.resolve((data ?? []) as Notificacao[]),
+    ]);
+    if (e2) {
+      console.error("getNotificacoes count:", e2);
+      return { itens: [], novas: 0, baselineEm };
+    }
+    return {
+      itens: relerTitulosNotificacao(itensRe),
+      novas: count ?? 0,
+      baselineEm,
+    };
   }
 );
 
