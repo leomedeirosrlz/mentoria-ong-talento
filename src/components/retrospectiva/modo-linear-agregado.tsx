@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Cards, X } from "@phosphor-icons/react";
+import { ArrowLeft, Cards, ShareNetwork, X } from "@phosphor-icons/react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LizaBlob } from "@/components/liza/liza-blob";
 import type {
@@ -16,7 +18,13 @@ import { medidaDeTempo } from "@/lib/retrospectiva-stories";
 import { leituraDasCompetencias } from "@/lib/retrospectiva-competencias";
 import { rotuloTemaAvaliacao } from "@/lib/ciclo";
 import { fraseDoApelido } from "@/lib/retrospectiva-conversas";
+import {
+  agruparCenasEmTelas,
+  type DestaquesCartaoAgregado,
+  type TelaAgregada,
+} from "@/lib/retrospectiva-agregada-telas";
 import { formatarPeriodoCartaz, tituloCartaz } from "./cartaz-agregado";
+import { compartilharArquivo, gerarPngAgregado } from "./cartaz-compartilhar";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
 
 function dataCurta(iso: string | null | undefined): string | null {
@@ -412,11 +420,31 @@ function ConectorLinear({
 
 function CardLinear({
   payload,
+  destaques,
   onVerCartazes,
 }: {
   payload: CartaoEdicao;
+  /** Destaques derivados das cenas (mesma conta do player), pro PNG sair
+   *  igual ao da cena final dos stories. Ausente: sem botão compartilhar. */
+  destaques?: DestaquesCartaoAgregado;
   onVerCartazes?: () => void;
 }) {
+  const [compartilhando, setCompartilhando] = useState(false);
+
+  // O linear não monta canvas na tela: gera o PNG sob demanda com a mesma
+  // impressão da cena final e a mesma ação de compartilhar/baixar dela.
+  async function compartilhar() {
+    if (!destaques || compartilhando) return;
+    setCompartilhando(true);
+    try {
+      const png = await gerarPngAgregado(payload, destaques);
+      await compartilharArquivo(png, tituloCartaz(payload));
+    } catch {
+      toast.error("Não foi possível salvar o cartaz. Tente de novo.");
+    } finally {
+      setCompartilhando(false);
+    }
+  }
   const descricao =
     payload.sessoesEspecialista > 0 && payload.encontrosDpp > 0
       ? `${payload.encontrosDpp} ${payload.encontrosDpp === 1 ? "encontro" : "encontros"} e ${payload.sessoesEspecialista} ${payload.sessoesEspecialista === 1 ? "sessão" : "sessões"}`
@@ -441,17 +469,33 @@ function CardLinear({
         {formatarPeriodoCartaz(payload.periodo)}
         {payload.rotuloFase ? ` · ${payload.rotuloFase}` : ""}
       </p>
-      {onVerCartazes && (
-        <div className="pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onVerCartazes}
-            className="min-h-11 rounded-md border-[#a0c644]/50 bg-[#a0c644]/15 px-5 text-sm font-medium text-[#FAF8F0] hover:bg-[#a0c644]/25"
-          >
-            <Cards size={17} className="mr-2" aria-hidden />
-            Abrir cartazes para salvar PNG
-          </Button>
+      {(destaques || onVerCartazes) && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+          {destaques && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Compartilhar cartaz"
+              disabled={compartilhando}
+              aria-busy={compartilhando || undefined}
+              onClick={() => void compartilhar()}
+              className="min-h-11 rounded-md border-[#a0c644]/50 bg-[#a0c644]/15 px-5 text-sm font-medium text-[#FAF8F0] hover:bg-[#a0c644]/25"
+            >
+              <ShareNetwork size={17} className="mr-2" aria-hidden />
+              Compartilhar
+            </Button>
+          )}
+          {onVerCartazes && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onVerCartazes}
+              className="min-h-11 rounded-md border-[#a0c644]/50 bg-[#a0c644]/15 px-5 text-sm font-medium text-[#FAF8F0] hover:bg-[#a0c644]/25"
+            >
+              <Cards size={17} className="mr-2" aria-hidden />
+              Abrir cartazes para salvar PNG
+            </Button>
+          )}
         </div>
       )}
     </footer>
@@ -475,6 +519,15 @@ export function ModoLinearAgregado({
   const parado = useMovimentoReduzido();
   const papel =
     cenas.find((c): c is Extract<CenaSpec, { tipo: "card" }> => c.tipo === "card")?.payload.papel ?? "jovem";
+  // Mesmos destaques que o player deriva das cenas para o cartaz final —
+  // é daí que sai o PNG do botão compartilhar do card linear.
+  const destaquesCartao = useMemo(
+    () =>
+      agruparCenasEmTelas(cenas).find(
+        (t): t is Extract<TelaAgregada, { tipo: "card" }> => t.tipo === "card",
+      )?.destaques,
+    [cenas],
+  );
 
   const capitulos = new Map<number, number>();
   const quebras = new Set<string>();
@@ -560,6 +613,7 @@ export function ModoLinearAgregado({
                 return (
                   <CardLinear
                     payload={cena.payload}
+                    destaques={destaquesCartao}
                     onVerCartazes={onVerCartazes}
                   />
                 );

@@ -312,6 +312,7 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
 
     const btnSalvar = m.alvo.querySelector<HTMLButtonElement>('[aria-label^="Salvar PNG"]')!;
     expect(btnSalvar.getAttribute("data-sem-hover")).toBeNull();
+    expect(btnSalvar.textContent).toContain("Salvar PNG");
 
     // Abre ajustes e confirma ausência do toggle "Meu nome" para mentor (S1)
     const btnAjustar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Ajustar cartaz"]')!;
@@ -326,8 +327,10 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(m.alvo.textContent).toContain("PNG salvo");
 
-    // Compartilhar cartaz chama navigator.share
+    // Compartilhar cartaz chama navigator.share — com texto visível ao
+    // lado do Salvar PNG (paridade com o botão da demo), não só ícone
     const btnShare = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Compartilhar cartaz"]')!;
+    expect(btnShare.textContent).toContain("Compartilhar");
     await act(async () => {
       clicar(btnShare);
     });
