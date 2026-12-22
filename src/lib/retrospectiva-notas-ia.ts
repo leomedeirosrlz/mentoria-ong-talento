@@ -23,7 +23,9 @@ import type { MsgChat } from "./ia/provider";
 import type { RetroCarga } from "./retrospectiva-carga";
 import type { RetroMomento } from "./retrospectiva-momentos";
 
-export const TIMEOUT_NOTAS_MS = 12000;
+// 60s: a geração real estoura 12s (medido no piloto e no lote em prod);
+// falha de prazo continua virando "sem resumo", nunca erro do lote.
+export const TIMEOUT_NOTAS_MS = 60_000;
 export const MAX_RESUMOS = 5;
 export const MIN_RESUMOS = 2;
 export const TITULO_MAX = 40;
