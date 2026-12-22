@@ -26,7 +26,13 @@ import {
 } from "./retrospectiva-geracoes-core";
 import type { PapelRetro } from "./retrospectiva-momentos";
 import type { RetroCarga } from "./retrospectiva-carga";
-import type { AnexosDaDupla } from "./retrospectiva-anexos-ia";
+import {
+  contadoresAnexosZerados,
+  mesclarNotasComAnexos,
+  somarContadores,
+  type AnexosDaDupla,
+  type ContadoresAnexos,
+} from "./retrospectiva-anexos-ia";
 import type { NotasDaDupla } from "./retrospectiva-notas-ia";
 
 export interface PessoaElegivelLote {
@@ -83,14 +89,50 @@ export type CarregadorNotasPessoa = (
   pessoa: PessoaElegivelLote,
 ) => Promise<readonly NotasDaDupla[] | null>;
 
-/** Passo assíncrono dos resumos das notas do mentor. Desligado por padrão;
- *  o módulo (e o provider) só carregam com a flag. Falha de uma pessoa
- *  nunca derruba o lote: o par segue sem resumo. */
+/** Anexos (PDF) do mentor, carregados sob a sessão dele só quando a flag
+ *  dos anexos está ligada. O texto extraído fica neste passo: o par
+ *  recebe só o resumo validado, com o documento mesclado nas notas. */
+export type CarregadorAnexosPessoa = (
+  pessoa: PessoaElegivelLote,
+) => Promise<readonly AnexosDaDupla[] | null>;
+
+/** Passo assíncrono dos resumos das notas do mentor, com o documento de
+ *  anexo mesclado por encontro (desenho A): uma chamada por dupla, um
+ *  validador só. Desligado por padrão; o módulo do provider só carrega
+ *  fora do ensaio. Falha de uma pessoa nunca derruba o lote: o par
+ *  segue sem resumo.
+ *
+ *  Ensaio (dry-run, `persistir: false`): baixa e extrai pelos mesmos
+ *  carregadores, soma os contadores de seleção dos anexos em
+ *  `contadoresAnexos` (sem id, nome ou texto) e NÃO chama o modelo —
+ *  nem para as notas. Os pares voltam intactos. */
 async function comResumoDasNotas(
   pares: readonly RetroDryRunPar[],
-  carregarNotas?: CarregadorNotasPessoa,
+  carregarNotas: CarregadorNotasPessoa | undefined,
+  carregarAnexos: CarregadorAnexosPessoa | undefined,
+  opcoes: { persistir: boolean; contadoresAnexos: ContadoresAnexos },
 ): Promise<readonly RetroDryRunPar[]> {
-  if (process.env.RETROSPECTIVA_NOTAS_IA !== "1" || !carregarNotas) return pares;
+  const notasOn = process.env.RETROSPECTIVA_NOTAS_IA === "1";
+  const anexosOn = process.env.RETROSPECTIVA_ANEXOS_IA === "1";
+  if (!notasOn && !anexosOn) return pares;
+
+  if (!opcoes.persistir) {
+    if (!anexosOn || !carregarAnexos) return pares;
+    for (const par of pares) {
+      if (par.papel !== "mentor" || !par.carga) continue;
+      const anexos = await carregarAnexos({ pessoaId: par.pessoaId, papel: par.papel })
+        .catch(() => null);
+      if (anexos?.length) {
+        somarContadores(
+          opcoes.contadoresAnexos,
+          mesclarNotasComAnexos([], anexos).contadores,
+        );
+      }
+    }
+    return pares;
+  }
+
+  if (!carregarNotas && !carregarAnexos) return pares;
   const { gerarResumosDasNotas } = await import("./retrospectiva-notas-ia-server");
   const saida: RetroDryRunPar[] = [];
   for (const par of pares) {
@@ -99,45 +141,27 @@ async function comResumoDasNotas(
       continue;
     }
     const carga = par.carga;
-    const resumos = await carregarNotas({ pessoaId: par.pessoaId, papel: par.papel })
-      .then((notas) => (notas?.length ? gerarResumosDasNotas(carga, notas) : null))
-      .catch(() => null);
+    const pessoa = { pessoaId: par.pessoaId, papel: par.papel };
+    const notas = notasOn && carregarNotas
+      ? await carregarNotas(pessoa).catch(() => null)
+      : null;
+    const anexos = anexosOn && carregarAnexos
+      ? await carregarAnexos(pessoa).catch(() => null)
+      : null;
+    if (!notas?.length && !anexos?.length) {
+      saida.push(par);
+      continue;
+    }
+    const mescladas = mesclarNotasComAnexos(notas ?? [], anexos ?? []);
+    somarContadores(opcoes.contadoresAnexos, mescladas.contadores);
+    const resumos = await gerarResumosDasNotas(carga, mescladas.notas, {
+      anexos: anexosOn,
+    }).catch(() => null);
     saida.push(resumos ? { ...par, registrosResumidos: resumos } : par);
   }
   return saida;
 }
 
-/** Anexos (PDF) do mentor, carregados sob a sessão dele só quando a flag
- *  dos anexos está ligada. O texto extraído fica neste passo: o par
- *  recebe só o resumo validado. */
-export type CarregadorAnexosPessoa = (
-  pessoa: PessoaElegivelLote,
-) => Promise<readonly AnexosDaDupla[] | null>;
-
-/** Passo assíncrono dos resumos "como foi o ano" dos anexos do mentor.
- *  Desligado por padrão (RETROSPECTIVA_ANEXOS_IA); roda depois das notas
- *  e vence a tela de registros da dupla quando os dois rendem. Falha de
- *  uma pessoa nunca derruba o lote: o par segue sem resumo de anexo. */
-async function comResumoDosAnexos(
-  pares: readonly RetroDryRunPar[],
-  carregarAnexos?: CarregadorAnexosPessoa,
-): Promise<readonly RetroDryRunPar[]> {
-  if (process.env.RETROSPECTIVA_ANEXOS_IA !== "1" || !carregarAnexos) return pares;
-  const { gerarResumosDosAnexos } = await import("./retrospectiva-anexos-ia-server");
-  const saida: RetroDryRunPar[] = [];
-  for (const par of pares) {
-    if (par.papel !== "mentor" || !par.carga) {
-      saida.push(par);
-      continue;
-    }
-    const carga = par.carga;
-    const resumos = await carregarAnexos({ pessoaId: par.pessoaId, papel: par.papel })
-      .then((anexos) => (anexos?.length ? gerarResumosDosAnexos(carga, anexos) : null))
-      .catch(() => null);
-    saida.push(resumos ? { ...par, anexosResumidos: resumos } : par);
-  }
-  return saida;
-}
 
 export interface ResultadoLoteRetrospectiva {
   modo: "dry-run" | "persistido";
@@ -145,12 +169,17 @@ export interface ResultadoLoteRetrospectiva {
   dryRun: RetroDryRunResultado[];
   /** null em dry-run: nada foi registrado, por construção. */
   persistencia: ResultadoPersistencia[] | null;
+  /** Soma dos contadores de seleção dos anexos (sem id, nome ou texto).
+   *  No ensaio é o produto dele; no persistido, o rastro do que entrou. */
+  contadoresAnexos: ContadoresAnexos;
 }
 
 /** Executa o lote. Dry-run é o comportamento padrão: monta todos os
- *  rascunhos em memória e NÃO chama o registrar. Persistir exige
- *  `persistir: true` mais o registrar real — a segunda execução com as
- *  mesmas fontes é no-op pela hash (idempotente, sem versão nova). */
+ *  rascunhos em memória, NÃO chama o registrar e NÃO chama o modelo
+ *  para notas/anexos (ensaio: só baixa, extrai e devolve contadores).
+ *  Persistir exige `persistir: true` mais o registrar real — a segunda
+ *  execução com as mesmas fontes é no-op pela hash (idempotente, sem
+ *  versão nova). */
 export async function executarLoteRetrospectiva(
   pares: readonly RetroDryRunPar[],
   opcoes: {
@@ -161,13 +190,22 @@ export async function executarLoteRetrospectiva(
     carregarAnexos?: CarregadorAnexosPessoa;
   } = {},
 ): Promise<ResultadoLoteRetrospectiva> {
-  const paresComCopy = await comResumoDosAnexos(
-    await comResumoDasNotas(await comApelidoDoModelo(pares), opcoes.carregarNotas),
+  const contadoresAnexos = contadoresAnexosZerados();
+  const paresComCopy = await comResumoDasNotas(
+    await comApelidoDoModelo(pares),
+    opcoes.carregarNotas,
     opcoes.carregarAnexos,
+    { persistir: opcoes.persistir === true, contadoresAnexos },
   );
   const dryRun = executarDryRunRetro(paresComCopy, { geradoEm: opcoes.geradoEm });
   if (!opcoes.persistir) {
-    return { modo: "dry-run", total: pares.length, dryRun, persistencia: null };
+    return {
+      modo: "dry-run",
+      total: pares.length,
+      dryRun,
+      persistencia: null,
+      contadoresAnexos,
+    };
   }
   if (!opcoes.registrar) {
     throw new Error(
@@ -179,5 +217,5 @@ export async function executarLoteRetrospectiva(
     opcoes.registrar,
     { geradoEm: opcoes.geradoEm },
   );
-  return { modo: "persistido", total: pares.length, dryRun, persistencia };
+  return { modo: "persistido", total: pares.length, dryRun, persistencia, contadoresAnexos };
 }

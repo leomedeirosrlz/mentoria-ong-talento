@@ -1,7 +1,7 @@
-// Anexos PDF do mentor como insumo do "como foi o ano" (Fase 1):
-// higiene do prompt (nome/contato/nome-de-arquivo fora), skips com
-// contador, validador anti-PII, edição do jovem sem anexo e flag
-// desligada sem efeito. Molde de retrospectiva-notas-ia.test.ts.
+// Anexos PDF do mentor como campo documento das notas (desenho A,
+// E1/T1+T4): higiene do payload, prompt byte a byte sem anexo, uma
+// chamada por dupla com as duas fontes, jovem sem anexo, ensaio sem
+// provedor com contadores. Molde de retrospectiva-notas-ia.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cargaComPersona, dadosComPersona } from "./retrospectiva-apelido-ia.fixture";
@@ -21,11 +21,16 @@ vi.mock("./ia/provider", () => ({
 
 import {
   anexosDoPrompt,
-  montarPromptAnexos,
-  resumosAnexosValidos,
+  mesclarNotasComAnexos,
   type AnexosDaDupla,
 } from "./retrospectiva-anexos-ia";
-import { gerarResumosDosAnexos } from "./retrospectiva-anexos-ia-server";
+import {
+  encontrosDoPrompt,
+  montarPromptNotas,
+  resumosValidos,
+  type NotasDaDupla,
+} from "./retrospectiva-notas-ia";
+import { gerarResumosDasNotas } from "./retrospectiva-notas-ia-server";
 import { executarLoteRetrospectiva } from "./retrospectiva-lote";
 import type { RegistrarGeracao } from "./retrospectiva-geracoes-core";
 
@@ -71,6 +76,30 @@ function cargaMentor(duplaId = "d1"): RetroCarga {
   } as unknown as RetroCarga;
 }
 
+function notas(duplaId = "d1"): NotasDaDupla {
+  return {
+    duplaId,
+    sessao: false,
+    nomes: ["Ana Luiza Souza", "Marta Mentor"],
+    encontros: [
+      {
+        numero: 1,
+        tema: "Currículo",
+        reflexoes: "A Ana chegou travada, mas topou reescrever o resumo do currículo comigo.",
+        observacoes: "Contato dela: ana.souza@exemplo.com e (11) 98888-7777.",
+        proximoPassoDetalhe: null,
+      },
+      {
+        numero: 3,
+        tema: "Entrevista",
+        reflexoes: "Ensaiamos a entrevista em voz alta e ela respondeu com calma.",
+        observacoes: null,
+        proximoPassoDetalhe: "Simular a dinâmica de grupo",
+      },
+    ],
+  };
+}
+
 function anexos(duplaId = "d1"): AnexosDaDupla {
   return {
     duplaId,
@@ -81,13 +110,13 @@ function anexos(duplaId = "d1"): AnexosDaDupla {
         numero: 1,
         mime: "application/pdf",
         texto:
-          "A Ana Luiza Souza reescreveu o currículo. Contato: ana.souza@exemplo.com, (11) 98888-7777. Veja https://exemplo.com/caso e o74251. CPF 123.456.789-09.",
+          "A Ana Luiza Souza reescreveu o currículo. Contato: ana.souza@exemplo.com, (11) 98888-7777. Veja https://exemplo.com/caso. CPF 123.456.789-09.",
       },
       {
-        numero: 3,
+        numero: 2,
         mime: "application/pdf",
         texto:
-          "Ensaiaram a entrevista em voz alta e a pessoa mentorada respondeu com mais calma ao final do encontro.",
+          "Plano de estudos construído em conjunto, com leitura semanal combinada entre a dupla.",
       },
     ],
   };
@@ -100,114 +129,134 @@ const JSON_BOM = JSON.stringify({
   ],
 });
 
+const UM_ITEM = JSON.stringify({
+  encontros: [
+    { numero: 1, titulo: "Currículo reescrito", resumo: "Você ajudou a destravar o resumo do currículo, reescrito em conjunto." },
+  ],
+});
+
 beforeEach(() => {
   vi.resetAllMocks();
   m.providerConfigurado.mockReturnValue(true);
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe("(a) prompt sem nome, contato nem nome de arquivo", () => {
-  it("higieniza o texto do PDF e ignora campo de nome plantado", () => {
+describe("(a) documento no payload das notas, sem nome/contato/nome-de-arquivo", () => {
+  it("mescla higienizado, encontro só com documento entra, nome plantado não vaza", () => {
     const entrada = {
       ...anexos(),
       anexos: anexos().anexos.map((a, i) =>
-        // Campo extra plantado de propósito: o tipo nem aceita nome de
-        // arquivo — se um dia ele vazar para cá, não pode chegar ao prompt.
-        i === 0 ? { ...a, nomeArquivo: "relatorio-secreto-ana-luiza.pdf" } : a,
+        i === 0 ? ({ ...a, nomeArquivo: "relatorio-secreto-ana-luiza.pdf" } as never) : a,
       ),
     } as unknown as AnexosDaDupla;
-    const { encontros, contadores } = anexosDoPrompt(entrada);
-    expect(contadores.usados).toBe(2);
-    const prompt = JSON.stringify(montarPromptAnexos(encontros, false));
-    expect(prompt).not.toMatch(/Ana|Luiza|Souza|Marta|exemplo\.com|98888|123\.456|relatorio-secreto/i);
-    expect(prompt).toContain("[pessoa]");
-    expect(prompt).toContain("[contato]");
-    expect(prompt).toContain("reescreveu o currículo");
+    const { notas: mescladas } = mesclarNotasComAnexos([notas()], [entrada]);
+    const encontros = encontrosDoPrompt(mescladas[0]);
+    // encontro 2 só tinha documento: entra com o campo
+    expect(encontros.map((e) => e.numero)).toEqual([1, 2, 3]);
+    expect(encontros.find((e) => e.numero === 2)?.documento).toContain(
+      "Plano de estudos construído em conjunto",
+    );
+    const payload = JSON.stringify(montarPromptNotas(encontros, false));
+    // \bAna\b de propósito: "anotações" do system prompt não é nome.
+    expect(payload).not.toMatch(/\bAna\b|Luiza|Souza|Marta|exemplo\.com|98888|123\.456|relatorio-secreto/i);
+    expect(payload).toContain("[pessoa]");
+    expect(payload).toContain("[contato]");
+    expect(payload).toContain("campo documento");
   });
 
-  it("teto por pessoa corta a pilha do prompt", () => {
-    const muitos: AnexosDaDupla = {
-      ...anexos(),
-      anexos: Array.from({ length: 20 }, (_, i) => ({
-        numero: i + 1,
-        mime: "application/pdf",
-        texto: `Documento ${i} sobre o trabalho da dupla com o currículo e a entrevista.` ,
-      })),
-    };
-    const { encontros, contadores } = anexosDoPrompt(muitos);
-    const total = encontros.reduce((s, e) => s + e.texto.length, 0);
-    expect(total).toBeLessThanOrEqual(6000);
-    expect(contadores.usados).toBe(encontros.length);
+  it("sem anexo, o prompt é byte a byte o das notas", () => {
+    const encontros = encontrosDoPrompt(notas());
+    const prompt = montarPromptNotas(encontros, false);
+    const esperado = [
+      {
+        numero: 1,
+        tema: "Currículo",
+        reflexoes: "A [pessoa] chegou travada, mas topou reescrever o resumo do currículo comigo.",
+        observacoes: "Contato dela: [contato] e ([contato].",
+      },
+      {
+        numero: 3,
+        tema: "Entrevista",
+        reflexoes: "Ensaiamos a entrevista em voz alta e ela respondeu com calma.",
+        proximo_passo: "Simular a dinâmica de grupo",
+      },
+    ];
+    expect(prompt[1].content).toBe(JSON.stringify({ encontros: esperado }));
+    // system idêntico ao de um prompt sem documento (lista vazia)
+    expect(prompt[0].content).toBe(montarPromptNotas([], false)[0].content);
+    expect(prompt[0].content).not.toContain("campo documento");
   });
 });
 
-describe("(b) skips com contador", () => {
-  it("imagem, PDF sem texto, ilegível e não-PDF saem sem quebrar", () => {
+describe("(b) skips com contador na seleção", () => {
+  it("imagem, sem texto, ilegível, não-PDF, excedido por teto", () => {
     const entrada: AnexosDaDupla = {
       ...anexos(),
       anexos: [
         { numero: 1, mime: "image/png", texto: null },
         { numero: 2, mime: "application/pdf", texto: "   " },
         { numero: 3, mime: "application/pdf", texto: null, ilegivel: true },
-        { numero: 4, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", texto: "docx não entra" },
-        { numero: 5, mime: "application/pdf", texto: "Texto útil sobre o plano de estudos construído em conjunto." },
+        { numero: 4, mime: "application/pdf", texto: null, excedidoTeto: true },
+        { numero: 5, mime: "text/plain", texto: "não entra" },
+        { numero: 6, mime: "application/pdf", texto: "Texto útil sobre o plano de estudos construído em conjunto." },
       ],
     };
     const { encontros, contadores } = anexosDoPrompt(entrada);
-    expect(encontros.map((e) => e.numero)).toEqual([5]);
+    expect(encontros.map((e) => e.numero)).toEqual([6]);
     expect(contadores).toMatchObject({
       usados: 1,
       imagensPuladas: 1,
       pdfsSemTexto: 1,
       pdfsIlegiveis: 1,
       outrosPulados: 1,
+      excedidosPorTeto: 1,
     });
   });
 });
 
-describe("validador da resposta", () => {
-  it("aceita e ordena; recusa nome e assunto sensível na saída", () => {
-    const r = resumosAnexosValidos(JSON_BOM, anexos().nomes, [1, 3], false);
-    expect(r).toMatchObject({ tipo: "registros", origem: "resumo-anexos", sessao: false });
-    expect(r!.encontros.map((e) => e.numero)).toEqual([1, 3]);
-
+describe("validador conforme a origem", () => {
+  it("anexo: um resumo só vale e sai resumo-anexos; notas: exige dois", () => {
+    const comAnexo = resumosValidos(UM_ITEM, notas(), [1, 3], "resumo-anexos");
+    expect(comAnexo).toMatchObject({ tipo: "registros", origem: "resumo-anexos" });
+    expect(resumosValidos(UM_ITEM, notas(), [1, 3])).toBeNull();
     const venenoso = JSON.stringify({
       encontros: [
         { numero: 1, titulo: "Conversa com Ana", resumo: "Você conversou longamente sobre o currículo da pessoa mentorada." },
-        { numero: 3, titulo: "Crise de ansiedade", resumo: "A pessoa mentorada contou da ansiedade antes das provas da escola." },
       ],
     });
-    expect(resumosAnexosValidos(venenoso, anexos().nomes, [1, 3], false)).toBeNull();
-    expect(resumosAnexosValidos("não sei", anexos().nomes, [1, 3], false)).toBeNull();
+    expect(resumosValidos(venenoso, notas(), [1, 3], "resumo-anexos")).toBeNull();
   });
 });
 
-describe("(c) edição do jovem não recebe anexo", () => {
-  it("gerarResumosDosAnexos recusa carga de jovem antes de tudo", async () => {
+describe("(c) edição do jovem sem anexo, nas três camadas", () => {
+  it("lote nem chama os carregadores para papel jovem", async () => {
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
     vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
-    const jovem = cargaComPersona();
-    expect(await gerarResumosDosAnexos(jovem, [anexos()])).toBeNull();
-    expect(m.chamarModelo).not.toHaveBeenCalled();
-  });
-
-  it("lote nem chama o carregador para papel jovem", async () => {
-    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    const carregarNotas = vi.fn(async () => [notas()]);
     const carregarAnexos = vi.fn(async () => [anexos()]);
     await executarLoteRetrospectiva(
       [{ pessoaId: "p1", papel: "jovem" as const, carga: cargaComPersona() }],
-      { carregarAnexos },
+      { persistir: true, registrar: async () => ({ id: "v1" }), carregarNotas, carregarAnexos },
     );
+    expect(carregarNotas).not.toHaveBeenCalled();
     expect(carregarAnexos).not.toHaveBeenCalled();
   });
 
-  it("dry-run ignora anexosResumidos numa carga de jovem (defesa em profundidade)", () => {
-    const resumo = resumosAnexosValidos(JSON_BOM, anexos().nomes, [1, 3], false)!;
+  it("gerarResumosDasNotas recusa carga de jovem antes do modelo", async () => {
+    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    const { notas: mescladas } = mesclarNotasComAnexos([notas()], [anexos()]);
+    expect(await gerarResumosDasNotas(cargaComPersona(), mescladas, { anexos: true })).toBeNull();
+    expect(m.chamarModelo).not.toHaveBeenCalled();
+  });
+
+  it("dry-run descarta resumo-anexos numa carga de jovem", () => {
+    const resumo = resumosValidos(JSON_BOM, notas(), [1, 3], "resumo-anexos")!;
     const rascunho = montarRascunhoDryRun(
       {
         pessoaId: "p1",
         papel: "jovem",
         carga: cargaComPersona(),
-        anexosResumidos: { d1: resumo },
+        registrosResumidos: { d1: resumo },
       },
       { geradoEm: "2026-12-22T00:00:00.000Z" },
     );
@@ -217,7 +266,7 @@ describe("(c) edição do jovem não recebe anexo", () => {
   });
 });
 
-describe("(d) flag desligada = comportamento idêntico", () => {
+describe("(d) flags, uma chamada e ensaio sem provedor", () => {
   const parMentor = () => ({
     pessoaId: "p1",
     papel: "mentor" as const,
@@ -225,21 +274,25 @@ describe("(d) flag desligada = comportamento idêntico", () => {
   });
   const GERADO = "2026-12-22T00:00:00.000Z";
 
-  it("sem a flag, o carregador nem é chamado e o rascunho é o mesmo", async () => {
+  it("flags desligadas: carregadores nem são chamados e o rascunho é idêntico", async () => {
+    const carregarNotas = vi.fn(async () => [notas()]);
     const carregarAnexos = vi.fn(async () => [anexos()]);
     const semCarregador = await executarLoteRetrospectiva([parMentor()], {
       geradoEm: GERADO,
     });
     const comCarregador = await executarLoteRetrospectiva([parMentor()], {
       geradoEm: GERADO,
+      carregarNotas,
       carregarAnexos,
     });
+    expect(carregarNotas).not.toHaveBeenCalled();
     expect(carregarAnexos).not.toHaveBeenCalled();
     expect(m.chamarModelo).not.toHaveBeenCalled();
     expect(comCarregador.dryRun).toEqual(semCarregador.dryRun);
+    expect(comCarregador.contadoresAnexos.usados).toBe(0);
   });
 
-  it("com a flag, o rascunho leva o resumo de anexo e a hash muda", async () => {
+  it("só a flag de anexos basta: uma chamada, origem resumo-anexos, hash nova", async () => {
     vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
     m.chamarModelo.mockResolvedValue(resposta(JSON_BOM));
     const registrar = vi.fn<RegistrarGeracao>(async () => ({ id: "v1" }));
@@ -251,21 +304,76 @@ describe("(d) flag desligada = comportamento idêntico", () => {
       carregarAnexos: async () => [anexos()],
     });
     expect(m.chamarModelo).toHaveBeenCalledTimes(1);
-    expect(m.chamarModelo.mock.calls[0][1]).toBe("retro-anexos:d1");
+    expect(m.chamarModelo.mock.calls[0][1]).toBe("retro-notas:d1");
     const montagem = JSON.stringify(registrar.mock.calls[0][0].montagem);
     expect(montagem).toContain("resumo-anexos");
-    expect(montagem).toContain("Ensaio em voz alta");
-    // texto cru do PDF nunca vai para a montagem
+    // o anexo tinha os encontros 1 e 2: só o item 1 da resposta é permitido
+    expect(montagem).toContain("Currículo reescrito");
     expect(montagem).not.toMatch(/exemplo\.com|98888/);
     const d0 = sem.dryRun[0];
     if (!d0.ok) throw new Error(d0.erro);
     expect(registrar.mock.calls[0][0].fontesHash).not.toBe(d0.rascunho.fontes_hash);
   });
 
-  it("modelo falha: fica sem resumo de anexo, sem quebrar o lote", async () => {
+  it("com as duas fontes, ambas vão no mesmo payload, numa chamada só", async () => {
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
+    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    m.chamarModelo.mockResolvedValue(resposta(JSON_BOM));
+    await executarLoteRetrospectiva([parMentor()], {
+      persistir: true,
+      registrar: async () => ({ id: "v1" }),
+      geradoEm: GERADO,
+      carregarNotas: async () => [notas()],
+      carregarAnexos: async () => [anexos()],
+    });
+    expect(m.chamarModelo).toHaveBeenCalledTimes(1);
+    const payload = JSON.stringify(m.chamarModelo.mock.calls[0][0]);
+    // texto das notas…
+    expect(payload).toContain("Simular a dinâmica de grupo");
+    // …e documento do anexo, no mesmo payload
+    expect(payload).toContain("Plano de estudos construído em conjunto");
+    expect(payload).toContain("documento");
+  });
+
+  it("ensaio (dry-run): baixa/extrai via carregador, zero modelo, devolve contadores", async () => {
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
+    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    const carregarNotas = vi.fn(async () => [notas()]);
+    const carregarAnexos = vi.fn(async () => [
+      {
+        ...anexos(),
+        anexos: [
+          ...anexos().anexos,
+          { numero: 4, mime: "image/jpeg", texto: null },
+          { numero: 5, mime: "application/pdf", texto: "" },
+        ],
+      },
+    ]);
+    const r = await executarLoteRetrospectiva([parMentor()], {
+      geradoEm: GERADO,
+      carregarNotas,
+      carregarAnexos,
+    });
+    expect(m.chamarModelo).not.toHaveBeenCalled();
+    expect(carregarAnexos).toHaveBeenCalledTimes(1);
+    // ensaio não precisa das notas: nem as carrega
+    expect(carregarNotas).not.toHaveBeenCalled();
+    expect(r.contadoresAnexos).toMatchObject({
+      usados: 2,
+      imagensPuladas: 1,
+      pdfsSemTexto: 1,
+    });
+    const d = r.dryRun[0];
+    if (!d.ok) throw new Error(d.erro);
+    expect(JSON.stringify(d.rascunho.sequencia)).not.toContain("resumo-anexos");
+  });
+
+  it("modelo falha no persistir: fica sem resumo, lote inteiro de pé", async () => {
     vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
     m.chamarModelo.mockRejectedValueOnce(new Error("rede"));
     const r = await executarLoteRetrospectiva([parMentor()], {
+      persistir: true,
+      registrar: async () => ({ id: "v1" }),
       geradoEm: GERADO,
       carregarAnexos: async () => [anexos()],
     });

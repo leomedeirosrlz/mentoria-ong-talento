@@ -36,7 +36,8 @@ function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
 
 async function resumirDupla(notas: NotasDaDupla): Promise<MomentoRegistros | null> {
   const encontros = encontrosDoPrompt(notas);
-  if (encontros.length < MIN_RESUMOS) return null;
+  const temDocumento = encontros.some((e) => e.documento);
+  if (encontros.length < (temDocumento ? 1 : MIN_RESUMOS)) return null;
   try {
     const resposta = await comPrazo(
       chamarModelo(
@@ -57,19 +58,28 @@ async function resumirDupla(notas: NotasDaDupla): Promise<MomentoRegistros | nul
       resposta.mensagem.content,
       notas,
       encontros.map((e) => e.numero),
+      temDocumento ? "resumo-anexos" : "resumo-notas",
     );
   } catch {
     return null;
   }
 }
 
-/** Resumos por dupla do mentor (chave duplaId). Null quando a flag está
- *  desligada, a carga não é de mentor ou nenhuma dupla rendeu resumo. */
+/** Resumos por dupla do mentor (chave duplaId). Null quando nenhuma flag
+ *  de insumo está ligada, a carga não é de mentor ou nenhuma dupla rendeu
+ *  resumo. `anexos: true` autoriza a chamada mesmo sem a flag das notas —
+ *  é o caso de dupla só com documento de anexo, que entra pelo mesmo
+ *  prompt (campo documento) e sai com origem "resumo-anexos". */
 export async function gerarResumosDasNotas(
   carga: RetroCarga,
   notas: readonly NotasDaDupla[],
+  opcoes: { anexos?: boolean } = {},
 ): Promise<Record<string, MomentoRegistros> | null> {
-  if (carga.papel !== "mentor" || !(await notasIaLigado())) return null;
+  if (carga.papel !== "mentor") return null;
+  const ligado =
+    (await notasIaLigado()) ||
+    (opcoes.anexos === true && process.env.RETROSPECTIVA_ANEXOS_IA === "1" && providerConfigurado());
+  if (!ligado) return null;
   const capitulos = new Set(carga.edicao.jornadas.map((b) => b.duplaId));
   const saida: Record<string, MomentoRegistros> = {};
   for (const dupla of notas) {
