@@ -138,6 +138,63 @@ export function contarAlertasChecklist(montagemCenas: Json): number {
   ).length;
 }
 
+/** Capítulos cujo resumo nasceu com documento de anexo (E1/T3): a fila
+ *  mostra ao revisor onde o modelo leu PDF, para ele conferir contra o
+ *  documento na ficha antes de aprovar. Estrutural de propósito: lê a
+ *  montagem persistida sem importar o grafo das cenas. */
+export type CapituloComAnexo = {
+  indiceCapitulo: number;
+  numeros: number[];
+};
+
+type CenaMomentoEstrutural = {
+  tipo?: unknown;
+  indiceCapitulo?: unknown;
+  momento?: {
+    tipo?: unknown;
+    origem?: unknown;
+    encontros?: { numero?: unknown }[];
+  };
+};
+
+export function capitulosComAnexo(
+  sequencia: readonly CenaMomentoEstrutural[],
+): CapituloComAnexo[] {
+  const porCapitulo = new Map<number, Set<number>>();
+  for (const cena of sequencia) {
+    const momento = cena?.momento;
+    if (cena?.tipo !== "momento" || momento?.tipo !== "registros") continue;
+    if (momento.origem !== "resumo-anexos") continue;
+    const indice = cena.indiceCapitulo;
+    if (typeof indice !== "number") continue;
+    const numeros = porCapitulo.get(indice) ?? new Set<number>();
+    for (const encontro of momento.encontros ?? []) {
+      if (typeof encontro?.numero === "number") numeros.add(encontro.numero);
+    }
+    porCapitulo.set(indice, numeros);
+  }
+  return [...porCapitulo.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([indiceCapitulo, numeros]) => ({
+      indiceCapitulo,
+      numeros: [...numeros].sort((a, b) => a - b),
+    }))
+    .filter((capitulo) => capitulo.numeros.length > 0);
+}
+
+/** Frase única do aviso da fila, ou null quando nenhum capítulo usou
+ *  anexo. Copy pt-BR sem travessão (convenção do repo). */
+export function rotuloAnexoNaFila(
+  capitulos: readonly CapituloComAnexo[],
+): string | null {
+  if (!capitulos.length) return null;
+  const partes = capitulos.map(
+    (capitulo) =>
+      `capítulo ${capitulo.indiceCapitulo + 1} (encontros ${capitulo.numeros.join(", ")})`,
+  );
+  return `Documento de anexo usado nos resumos: ${partes.join("; ")}. Confira o documento na ficha antes de aprovar.`;
+}
+
 export type VersaoCoordenacaoBruta = {
   id: string;
   leitor_profile_id: string;
