@@ -357,18 +357,6 @@
   color: #e0e8b9;
 }
 
-/* Compartilhar com texto ao lado do Salvar PNG: a mesma pele do
-   `.secundario` (anel, fundo e toque), em formato de pílula. */
-.acoes .compartilhar {
-  width: auto;
-  min-width: 44px;
-  padding: 0 14px;
-  border-radius: 12px;
-  gap: 8px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 .secundario {
   display: inline-flex;
   align-items: center;
