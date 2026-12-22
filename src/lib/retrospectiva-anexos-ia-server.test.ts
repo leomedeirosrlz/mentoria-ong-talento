@@ -83,7 +83,9 @@ function clienteFalso(
 }
 
 const pdfBom = async () => ({
-  data: new Blob([demoPdf("Plano de estudos", "Documento construído em conjunto ao longo do ano.")]),
+  data: new Blob([
+    new Uint8Array(demoPdf("Plano de estudos", "Documento construído em conjunto ao longo do ano.")),
+  ]),
   error: null,
 });
 

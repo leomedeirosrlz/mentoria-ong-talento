@@ -153,7 +153,7 @@ type CenaMomentoEstrutural = {
   momento?: {
     tipo?: unknown;
     origem?: unknown;
-    encontros?: { numero?: unknown }[];
+    encontros?: unknown;
   };
 };
 
@@ -168,7 +168,10 @@ export function capitulosComAnexo(
     const indice = cena.indiceCapitulo;
     if (typeof indice !== "number") continue;
     const numeros = porCapitulo.get(indice) ?? new Set<number>();
-    for (const encontro of momento.encontros ?? []) {
+    const encontros = Array.isArray(momento.encontros)
+      ? (momento.encontros as { numero?: unknown }[])
+      : [];
+    for (const encontro of encontros) {
       if (typeof encontro?.numero === "number") numeros.add(encontro.numero);
     }
     porCapitulo.set(indice, numeros);
