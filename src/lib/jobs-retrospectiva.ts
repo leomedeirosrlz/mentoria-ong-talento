@@ -25,9 +25,11 @@ import {
 import {
   executarLoteRetrospectiva,
   montarParesDoUniverso,
+  type CarregadorAnexosPessoa,
   type CarregadorNotasPessoa,
   type PessoaElegivelLote,
 } from "./retrospectiva-lote";
+import type { AnexosDaDupla } from "./retrospectiva-anexos-ia";
 import type { NotasDaDupla } from "./retrospectiva-notas-ia";
 import {
   normalizarLimiteChunk,
@@ -69,6 +71,9 @@ export interface DependenciasChunkRetrospectiva {
   /** Notas internas do mentor para o resumo por modelo (só com
    *  RETROSPECTIVA_NOTAS_IA=1; o lote nem chama sem a flag). */
   carregarNotasPessoa?: CarregadorNotasPessoa;
+  /** Anexos PDF do mentor para o "como foi o ano" (só com
+   *  RETROSPECTIVA_ANEXOS_IA=1; o lote nem chama sem a flag). */
+  carregarAnexosPessoa?: CarregadorAnexosPessoa;
 }
 
 const CONTADORES_ZERADOS: ContadoresChunkRetrospectiva = {
@@ -128,6 +133,7 @@ export async function executarChunkRetrospectiva(
     registrar: deps.registrar,
     geradoEm: opcoes.geradoEm,
     carregarNotas: deps.carregarNotasPessoa,
+    carregarAnexos: deps.carregarAnexosPessoa,
   });
   contadores.rascunhosOk = resultado.dryRun.filter((d) => d.ok).length;
   for (const r of resultado.persistencia ?? []) {
@@ -179,6 +185,25 @@ export async function carregarNotasPessoaReal(
   );
 }
 
+/** Anexos PDF do mentor sob a sessão efêmera dele, descartada ao fim da
+ *  leitura. Só mentor: a edição do jovem nunca recebe insumo de anexo. */
+export async function carregarAnexosPessoaReal(
+  pessoa: PessoaElegivelLote,
+  admin: SupabaseClient = createAdminClient(),
+): Promise<readonly AnexosDaDupla[] | null> {
+  if (pessoa.papel !== "mentor") return null;
+  const { data: perfil, error } = await admin
+    .from("profiles")
+    .select("user_id")
+    .eq("id", pessoa.pessoaId)
+    .maybeSingle();
+  if (error || !perfil?.user_id) return null;
+  const { carregarAnexosDoMentor } = await import("./retrospectiva-anexos-ia-server");
+  return comSessaoEfemera(perfil.user_id, (cliente) =>
+    carregarAnexosDoMentor(cliente),
+  );
+}
+
 export const ERRO_PERSISTIR_RECUSADO =
   "persistir recusado: exige confirm=1 e RETROSPECTIVA_LOTE_PERSISTIR=1 no deploy";
 
@@ -186,6 +211,7 @@ export const DEPS_REAIS_LOTE: DependenciasChunkRetrospectiva = {
   montarUniverso: () => montarUniversoElegivel(),
   carregarCargaPessoa: (p) => carregarCargaPessoaReal(p),
   carregarNotasPessoa: (p) => carregarNotasPessoaReal(p),
+  carregarAnexosPessoa: (p) => carregarAnexosPessoaReal(p),
 };
 
 /** Núcleo pelo contexto do tick: gate de persistência + chunk completo

@@ -163,7 +163,7 @@ const SENSIVEL =
 const PRIMEIRA_PESSOA = /\b(?:minha|minhas|meu|meus|mim|comigo)\b/i;
 const PROIBIDO = /[—–"“”‘’«»`*#_[\]{}<>|@\\]|https?:|www\.|\d{4,}|[\p{Extended_Pictographic}]/u;
 
-function textoValido(texto: unknown, min: number, max: number, partes: readonly string[]) {
+export function textoValido(texto: unknown, min: number, max: number, partes: readonly string[]) {
   if (typeof texto !== "string") return null;
   const limpo = texto.replace(/\s+/g, " ").trim();
   if (limpo.length < min || limpo.length > max) return null;
@@ -176,7 +176,7 @@ function textoValido(texto: unknown, min: number, max: number, partes: readonly 
   return limpo;
 }
 
-function jsonDaResposta(bruto: string): unknown {
+export function jsonDaResposta(bruto: string): unknown {
   const sem = bruto.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   const inicio = sem.indexOf("{");
   const fim = sem.lastIndexOf("}");
@@ -270,7 +270,12 @@ export function resumosDaMontagemPublicada(
   for (const cena of sequencia as { tipo?: unknown; indiceCapitulo?: unknown; momento?: unknown }[]) {
     const momento = cena?.momento as Partial<MomentoRegistros> | undefined;
     if (cena?.tipo !== "momento" || momento?.tipo !== "registros") continue;
-    if (momento.origem !== "resumo-notas" || !Array.isArray(momento.encontros)) continue;
+    if (
+      (momento.origem !== "resumo-notas" && momento.origem !== "resumo-anexos") ||
+      !Array.isArray(momento.encontros)
+    ) {
+      continue;
+    }
     const duplaId = (copyPorCapitulo as { indiceCapitulo?: unknown; duplaId?: unknown }[]).find(
       (b) => b?.indiceCapitulo === cena.indiceCapitulo,
     )?.duplaId;
@@ -287,7 +292,7 @@ export function resumosDaMontagemPublicada(
     saida[duplaId] = {
       tipo: "registros",
       sessao: momento.sessao === true,
-      origem: "resumo-notas",
+      origem: momento.origem,
       encontros,
     };
   }

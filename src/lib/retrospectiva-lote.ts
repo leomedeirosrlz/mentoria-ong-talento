@@ -26,6 +26,7 @@ import {
 } from "./retrospectiva-geracoes-core";
 import type { PapelRetro } from "./retrospectiva-momentos";
 import type { RetroCarga } from "./retrospectiva-carga";
+import type { AnexosDaDupla } from "./retrospectiva-anexos-ia";
 import type { NotasDaDupla } from "./retrospectiva-notas-ia";
 
 export interface PessoaElegivelLote {
@@ -106,6 +107,38 @@ async function comResumoDasNotas(
   return saida;
 }
 
+/** Anexos (PDF) do mentor, carregados sob a sessão dele só quando a flag
+ *  dos anexos está ligada. O texto extraído fica neste passo: o par
+ *  recebe só o resumo validado. */
+export type CarregadorAnexosPessoa = (
+  pessoa: PessoaElegivelLote,
+) => Promise<readonly AnexosDaDupla[] | null>;
+
+/** Passo assíncrono dos resumos "como foi o ano" dos anexos do mentor.
+ *  Desligado por padrão (RETROSPECTIVA_ANEXOS_IA); roda depois das notas
+ *  e vence a tela de registros da dupla quando os dois rendem. Falha de
+ *  uma pessoa nunca derruba o lote: o par segue sem resumo de anexo. */
+async function comResumoDosAnexos(
+  pares: readonly RetroDryRunPar[],
+  carregarAnexos?: CarregadorAnexosPessoa,
+): Promise<readonly RetroDryRunPar[]> {
+  if (process.env.RETROSPECTIVA_ANEXOS_IA !== "1" || !carregarAnexos) return pares;
+  const { gerarResumosDosAnexos } = await import("./retrospectiva-anexos-ia-server");
+  const saida: RetroDryRunPar[] = [];
+  for (const par of pares) {
+    if (par.papel !== "mentor" || !par.carga) {
+      saida.push(par);
+      continue;
+    }
+    const carga = par.carga;
+    const resumos = await carregarAnexos({ pessoaId: par.pessoaId, papel: par.papel })
+      .then((anexos) => (anexos?.length ? gerarResumosDosAnexos(carga, anexos) : null))
+      .catch(() => null);
+    saida.push(resumos ? { ...par, anexosResumidos: resumos } : par);
+  }
+  return saida;
+}
+
 export interface ResultadoLoteRetrospectiva {
   modo: "dry-run" | "persistido";
   total: number;
@@ -125,11 +158,12 @@ export async function executarLoteRetrospectiva(
     registrar?: RegistrarGeracao;
     geradoEm?: string;
     carregarNotas?: CarregadorNotasPessoa;
+    carregarAnexos?: CarregadorAnexosPessoa;
   } = {},
 ): Promise<ResultadoLoteRetrospectiva> {
-  const paresComCopy = await comResumoDasNotas(
-    await comApelidoDoModelo(pares),
-    opcoes.carregarNotas,
+  const paresComCopy = await comResumoDosAnexos(
+    await comResumoDasNotas(await comApelidoDoModelo(pares), opcoes.carregarNotas),
+    opcoes.carregarAnexos,
   );
   const dryRun = executarDryRunRetro(paresComCopy, { geradoEm: opcoes.geradoEm });
   if (!opcoes.persistir) {

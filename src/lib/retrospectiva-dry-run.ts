@@ -46,6 +46,11 @@ export type RetroDryRunPar = {
    *  lote preencheu com RETROSPECTIVA_NOTAS_IA=1. As notas em si nunca
    *  chegam ao par: só o que passou no validador. */
   registrosResumidos?: Readonly<Record<string, MomentoRegistros>>;
+  /** Resumos "como foi o ano" dos anexos PDF do mentor por dupla, já
+   *  validados, que o lote preencheu com RETROSPECTIVA_ANEXOS_IA=1.
+   *  Vale só para edição de mentor (guard em montarRascunhoDryRun): a
+   *  edição do jovem nunca recebe insumo de anexo. */
+  anexosResumidos?: Readonly<Record<string, MomentoRegistros>>;
 };
 
 export type RetroDryRunChecklistItem = {
@@ -283,10 +288,18 @@ export function checklistDaEdicao(input: {
 function hashComResumos(
   base: string,
   resumos: RetroDryRunPar["registrosResumidos"],
+  anexos?: RetroDryRunPar["anexosResumidos"],
 ): string {
-  const duplas = Object.keys(resumos ?? {}).sort();
+  const duplas = [...new Set([...Object.keys(resumos ?? {}), ...Object.keys(anexos ?? {})])].sort();
   if (!duplas.length) return base;
-  return sha256Canonico({ base, notas_ia: 1, duplas }).slice(0, 24);
+  // Forma antiga (só notas) fica bit a bit a mesma; o marcador de anexos
+  // só entra quando há resumo de anexo aplicado.
+  return sha256Canonico({
+    base,
+    ...(Object.keys(resumos ?? {}).length ? { notas_ia: 1 } : {}),
+    ...(Object.keys(anexos ?? {}).length ? { anexos_ia: 1 } : {}),
+    duplas,
+  }).slice(0, 24);
 }
 
 /** Monta o rascunho de UMA edição — lança em falha inesperada; quem isola
@@ -301,10 +314,16 @@ export function montarRascunhoDryRun(
   const geradoEm = opcoes.geradoEm ?? new Date().toISOString();
   const entrada = montarEntradaDaCarga(par.carga, geradoEm);
   // Os resumos trocam só a tela de registros; fatos e hash saem da carga.
-  const cargaDaSequencia = cargaComRegistrosResumidos(
-    par.carga,
-    par.registrosResumidos,
-  );
+  // Anexo é insumo da edição do mentor apenas: numa carga de jovem o
+  // campo é ignorado mesmo se o lote o tiver preenchido por engano. Com
+  // as duas flags, o resumo de anexo vence a tela da dupla (é a fonte
+  // mais rica do "como foi o ano" e chegou depois no lote).
+  const anexosAplicados =
+    par.carga.papel === "mentor" ? par.anexosResumidos : undefined;
+  const cargaDaSequencia = cargaComRegistrosResumidos(par.carga, {
+    ...par.registrosResumidos,
+    ...anexosAplicados,
+  });
   // O raw do lote é só o apelido: as outras cenas não viram omissões.
   const sequenciaCompleta = montarSequenciaDaEdicao(cargaDaSequencia, {
     rawPorCapitulo: par.copyRaw,
@@ -319,7 +338,7 @@ export function montarRascunhoDryRun(
     pessoaId: par.pessoaId,
     papel: par.papel,
     edicao_key: entrada.edicao_key,
-    fontes_hash: hashComResumos(entrada.fontes_hash, par.registrosResumidos),
+    fontes_hash: hashComResumos(entrada.fontes_hash, par.registrosResumidos, anexosAplicados),
     geradoEm,
     sequencia: sequenciaCompleta.cenas,
     conectores: sequenciaCompleta.conectores,
