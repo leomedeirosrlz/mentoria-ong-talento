@@ -79,12 +79,144 @@ describe("Regenerar todas", () => {
       confirmado: true,
       forcar: true,
       cursorToken: null,
+      limite: 1,
     });
     expect(mocks.rodar.mock.calls[1][0].cursorToken).toBe("t1");
     expect(document.body.textContent).toContain("Retrospectivas regeneradas");
     expect(document.body.textContent).toContain("3 de 3 leitores");
     expect(document.body.textContent).toContain("3 versões novas");
     expect(mocks.refresh).toHaveBeenCalled();
+    desmontar();
+  });
+
+  it("rejeição da conexão sai do carregando, mostra erro e permite continuar", async () => {
+    mocks.rodar
+      .mockRejectedValueOnce(new Error("network timeout"))
+      .mockResolvedValueOnce({
+        ok: true,
+        resultado: { modo: "persistir", contadores: contadores(3, 3), cursorToken: null },
+      });
+    const { desmontar } = montar(<RegenerarTodasRetrospectivas />);
+    act(() => clicar(botao("Regenerar todas")!));
+    await esperar();
+    const confirmar = [...document.querySelectorAll("[role=dialog] button")].find(
+      (b) => b.textContent?.trim() === "Regenerar todas",
+    )!;
+    act(() => clicar(confirmar));
+    await esperar();
+    await esperar();
+
+    expect(mocks.rodar).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(
+      "conexão com o servidor caiu",
+    );
+    // Não ficou preso em "rodando": sem botão Parar, com Fechar/Continuar.
+    expect(botao("Parar")).toBeUndefined();
+    expect(botao("Continuar")).toBeTruthy();
+    expect(botao("Fechar")).toBeTruthy();
+
+    act(() => clicar(botao("Continuar")!));
+    await esperar();
+    await esperar();
+    expect(mocks.rodar).toHaveBeenCalledTimes(2);
+    expect(mocks.rodar.mock.calls[1][0]).toMatchObject({
+      cursorToken: null,
+      limite: 1,
+      forcar: true,
+    });
+    expect(document.body.textContent).toContain("Retrospectivas regeneradas");
+    desmontar();
+  });
+
+  it("rejeição depois de um trecho guarda o cursor e continua dele", async () => {
+    mocks.rodar
+      .mockResolvedValueOnce({
+        ok: true,
+        resultado: { modo: "persistir", contadores: contadores(1, 1), cursorToken: "t1" },
+      })
+      .mockRejectedValueOnce(new Error("aborted"))
+      .mockResolvedValueOnce({
+        ok: true,
+        resultado: { modo: "persistir", contadores: contadores(2, 2), cursorToken: null },
+      });
+    const { desmontar } = montar(<RegenerarTodasRetrospectivas />);
+    act(() => clicar(botao("Regenerar todas")!));
+    await esperar();
+    const confirmar = [...document.querySelectorAll("[role=dialog] button")].find(
+      (b) => b.textContent?.trim() === "Regenerar todas",
+    )!;
+    act(() => clicar(confirmar));
+    await esperar();
+    await esperar();
+    await esperar();
+
+    expect(mocks.rodar).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(
+      "conexão com o servidor caiu",
+    );
+    expect(botao("Continuar")).toBeTruthy();
+
+    act(() => clicar(botao("Continuar")!));
+    await esperar();
+    await esperar();
+    expect(mocks.rodar.mock.calls[2][0]).toMatchObject({
+      cursorToken: "t1",
+      limite: 1,
+    });
+    expect(document.body.textContent).toContain("3 de 3 leitores");
+    expect(document.body.textContent).toContain("Retrospectivas regeneradas");
+    desmontar();
+  });
+
+  it("cursor que não avança para com erro visível em vez de repetir o trecho", async () => {
+    mocks.rodar
+      .mockResolvedValueOnce({
+        ok: true,
+        resultado: { modo: "persistir", contadores: contadores(1, 1), cursorToken: "t1" },
+      })
+      .mockResolvedValue({
+        ok: true,
+        resultado: { modo: "persistir", contadores: contadores(1, 1), cursorToken: "t1" },
+      });
+    const { desmontar } = montar(<RegenerarTodasRetrospectivas />);
+    act(() => clicar(botao("Regenerar todas")!));
+    await esperar();
+    const confirmar = [...document.querySelectorAll("[role=dialog] button")].find(
+      (b) => b.textContent?.trim() === "Regenerar todas",
+    )!;
+    act(() => clicar(confirmar));
+    await esperar();
+    await esperar();
+    await esperar();
+
+    expect(mocks.rodar).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(
+      "não avançou neste trecho",
+    );
+    expect(botao("Parar")).toBeUndefined();
+    desmontar();
+  });
+
+  it("trecho com zero processados e cursor novo também para com erro", async () => {
+    mocks.rodar.mockResolvedValueOnce({
+      ok: true,
+      resultado: { modo: "persistir", contadores: contadores(0, 0), cursorToken: "t1" },
+    });
+    const { desmontar } = montar(<RegenerarTodasRetrospectivas />);
+    act(() => clicar(botao("Regenerar todas")!));
+    await esperar();
+    const confirmar = [...document.querySelectorAll("[role=dialog] button")].find(
+      (b) => b.textContent?.trim() === "Regenerar todas",
+    )!;
+    act(() => clicar(confirmar));
+    await esperar();
+    await esperar();
+
+    expect(mocks.rodar).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(
+      "não avançou neste trecho",
+    );
+    expect(botao("Parar")).toBeUndefined();
     desmontar();
   });
 

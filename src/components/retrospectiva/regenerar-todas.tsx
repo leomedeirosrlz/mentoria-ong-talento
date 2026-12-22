@@ -38,6 +38,21 @@ const SEM_PROGRESSO: Progresso = {
   falhas: 0,
 };
 
+// Trecho de 1 leitor de propósito: o lote roda em sequência e, com o
+// resumo das notas ligado, cada mentor pode levar até o teto da IA
+// (60s). Um trecho grande passa muito do timeout da conexão antes de
+// responder — e a resposta nunca chega para a tela sair do "rodando".
+// Com 1 por vez, cada resposta volta bem antes de qualquer timeout e
+// o progresso anda a cada leitor.
+const LIMITE_TRECHO_REGENERAR = 1;
+
+const ERRO_CONEXAO =
+  "A conexão com o servidor caiu no meio de um trecho. O que já foi gerado está salvo — continue daqui.";
+const ERRO_SEM_AVANCO =
+  "O lote não avançou neste trecho. Feche e tente de novo; o que já foi gerado está salvo.";
+const ERRO_RESPOSTA_INESPERADA =
+  "Resposta inesperada do servidor. Continue daqui — o que já foi gerado está salvo.";
+
 export function RegenerarTodasRetrospectivas({
   desabilitado = false,
 }: {
@@ -61,32 +76,66 @@ export function RegenerarTodasRetrospectivas({
     setFase("rodando");
     let token = inicio;
     let acumulado = base;
-    do {
-      const r = await rodarChunkLoteRetrospectiva({
-        modo: "persistir",
-        confirmado: true,
-        forcar: true,
-        cursorToken: token,
-      });
-      if ("error" in r && r.error) {
-        setErro(r.error);
+    try {
+      do {
+        const r = await rodarChunkLoteRetrospectiva({
+          modo: "persistir",
+          confirmado: true,
+          forcar: true,
+          cursorToken: token,
+          limite: LIMITE_TRECHO_REGENERAR,
+        });
+        if ("error" in r && r.error) {
+          setErro(r.error);
+          setCursor(token);
+          setFase(acumulado.processados > 0 ? "parado" : "erro");
+          router.refresh();
+          return;
+        }
+        if (!("ok" in r) || !r.ok) {
+          setErro(ERRO_RESPOSTA_INESPERADA);
+          setCursor(token);
+          setProgresso(acumulado);
+          setFase("parado");
+          router.refresh();
+          return;
+        }
+        const c = r.resultado.contadores;
+        const proximo = r.resultado.cursorToken;
+        // Trava de término: cursor que não avança (mesmo token, ou
+        // trecho sem processar nenhum leitor) repetiria o mesmo
+        // trecho para sempre. Para com erro visível em vez disso.
+        if (proximo && (proximo === token || c.processados === 0)) {
+          setErro(ERRO_SEM_AVANCO);
+          setCursor(token);
+          setProgresso(acumulado);
+          setFase(acumulado.processados > 0 ? "parado" : "erro");
+          router.refresh();
+          return;
+        }
+        acumulado = {
+          elegiveis: c.elegiveis,
+          processados: acumulado.processados + c.processados,
+          criadas: acumulado.criadas + c.versaoCriada,
+          falhas: acumulado.falhas + c.falhasMint + c.falhasCarga,
+        };
+        token = proximo;
+        setProgresso(acumulado);
         setCursor(token);
-        setFase(acumulado.processados > 0 ? "parado" : "erro");
-        router.refresh();
-        return;
-      }
-      if (!("ok" in r) || !r.ok) return;
-      const c = r.resultado.contadores;
-      acumulado = {
-        elegiveis: c.elegiveis,
-        processados: acumulado.processados + c.processados,
-        criadas: acumulado.criadas + c.versaoCriada,
-        falhas: acumulado.falhas + c.falhasMint + c.falhasCarga,
-      };
-      token = r.resultado.cursorToken;
-      setProgresso(acumulado);
+      } while (token && !pararRef.current);
+    } catch {
+      // Timeout/rejeição da conexão (túnel, navegador, servidor): o
+      // trecho pode ter terminado no servidor mesmo sem a resposta —
+      // continuar do mesmo cursor é o caminho seguro (o lote é
+      // idempotente por cursor/hash), e a tela nunca fica presa em
+      // "rodando" sem erro nem saída.
+      setErro(ERRO_CONEXAO);
       setCursor(token);
-    } while (token && !pararRef.current);
+      setProgresso(acumulado);
+      setFase("parado");
+      router.refresh();
+      return;
+    }
     setFase(token ? "parado" : "concluido");
     router.refresh();
   }
