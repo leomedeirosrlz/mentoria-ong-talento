@@ -17,7 +17,9 @@
 //   · antes do prompt, o texto passa pela mesma higiene das notas
 //     (nomes da dupla, e-mails, telefones, links e números longos viram
 //     marcadores) com tetos duros por encontro e por dupla — o teto é
-//     POR DUPLA, porque o prompt é montado por dupla;
+//     POR DUPLA, porque o prompt é montado por dupla — e as frases
+//     sensíveis saem antes do envio, contadas (registro genérico:
+//     detalhe não sensível enriquece, problema pessoal não detalha);
 //   · o texto extraído cru nunca é persistido: vive só em memória no
 //     lote e o que chega ao rascunho é só o resumo validado, que a
 //     coordenação revisa antes da primeira publicação;
@@ -32,10 +34,9 @@
 // a chamada e o validador são os de retrospectiva-notas-ia(-server).ts.
 
 import {
-  SENSIVEL,
   higienizarNota,
   partesDosNomes,
-  semAcento,
+  removerFrasesSensiveis,
   type NotaEncontroIa,
   type NotasDaDupla,
 } from "./retrospectiva-notas-ia";
@@ -74,6 +75,8 @@ export type ContadoresAnexos = {
   pdfsIlegiveis: number;
   outrosPulados: number;
   excedidosPorTeto: number;
+  /** Frases sensíveis removidas antes do prompt (documento todo
+   *  sensível conta todas as suas frases, e nenhuma entra). */
   sensiveisPulados: number;
 };
 
@@ -170,15 +173,17 @@ export function anexosDoPrompt(anexos: AnexosDaDupla): {
       contadores.pdfsSemTexto += 1;
       continue;
     }
-    // E1/T7: o filtro de assunto sensível olha a ENTRADA também. Saúde,
-    // família, dinheiro etc. de documento não vão ao provedor nem como
-    // insumo — e contam como pulado. Reduz o risco, não zera (a saída
-    // continua validada pelo mesmo filtro).
-    if (SENSIVEL.test(semAcento(limpo).toLowerCase())) {
-      contadores.sensiveisPulados += 1;
-      continue;
-    }
-    porNumero.set(anexo.numero, [...(porNumero.get(anexo.numero) ?? []), limpo]);
+    // E1/T7 + adendo genérico: o filtro de assunto sensível olha a
+    // ENTRADA também, frase a frase. A frase sensível (saúde, família,
+    // conflito, diagnóstico e afins) sai antes do provedor e conta em
+    // sensiveisPulados; o resto do documento, detalhe não sensível,
+    // continua valendo como enriquecimento. Se nada sobra, o anexo não
+    // entra. Reduz o risco, não zera (a saída continua validada pelo
+    // mesmo filtro).
+    const { texto: semSensivel, removidas } = removerFrasesSensiveis(limpo);
+    if (removidas) contadores.sensiveisPulados += removidas;
+    if (!semSensivel) continue;
+    porNumero.set(anexo.numero, [...(porNumero.get(anexo.numero) ?? []), semSensivel]);
   }
 
   // Vários PDFs no mesmo encontro viram um texto só, re-aparado no teto

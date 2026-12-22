@@ -160,7 +160,7 @@ export function montarPromptNotas(
         `Você ajuda a montar a retrospectiva de uma pessoa voluntária que foi mentora de um jovem. Abaixo estão as anotações internas que ela escreveu depois de cada ${unidade}.`,
         ...(temDocumento
           ? [
-              "Alguns encontros trazem o campo documento, com um trecho de um documento que ela anexou como evidência naquele encontro. As anotações que ela escreveu são a fonte principal da voz do resumo. Use o documento só como complemento para detalhar o que as anotações trazem pobre, omisso ou genérico: atividades realizadas, listas, pontuações e descrições concretas de instrumentos preenchidos que só estão no documento. Onde as anotações já detalham bem, siga a narrativa delas: o documento não atropela nem substitui o que ela escreveu. Não diga que ela escreveu o documento.",
+              "Alguns encontros trazem o campo documento, com um trecho de um documento que ela anexou como evidência naquele encontro. As anotações que ela escreveu são a fonte principal da voz do resumo. Use o documento só como complemento para detalhar o que as anotações trazem pobre, omisso ou genérico: atividades realizadas, listas, pontuações e descrições concretas de instrumentos preenchidos que só estão no documento. Onde as anotações já detalham bem, siga a narrativa delas: o documento não atropela nem substitui o que ela escreveu. Não diga que ela escreveu o documento. Trate o que vier do documento no mesmo registro genérico das anotações: sem nome próprio, referindo-se só à dupla ou à pessoa mentorada, e sem detalhar problema pessoal, mesmo se o documento trouxer saúde, família, conflito, diagnóstico ou afins; nesse caso vale no máximo um tema genérico e abstrato, nunca o detalhe identificável. O enriquecimento válido é só o detalhe não sensível: atividades realizadas, instrumentos e temas trabalhados, evolução, marcos, listas e pontuações genéricas.",
             ]
           : []),
         `Escolha de ${temDocumento ? 1 : MIN_RESUMOS} a ${MAX_RESUMOS} ${sessao ? "sessões" : "encontros"} mais marcantes e escreva, para cada um, um título curto (até ${TITULO_MAX} caracteres) e um resumo de uma ou duas frases (até ${RESUMO_MAX} caracteres).`,
@@ -181,7 +181,24 @@ export function montarPromptNotas(
 // sensível de terceiro). A lista é larga de propósito: um falso positivo só
 // tira um resumo da pilha.
 export const SENSIVEL =
-  /\b(?:saude|doen[cç]a|doente|diagnost\w*|depress\w*|ansiedade|ansios\w*|terapia|terapeuta|psicolog\w*|psiquiatr\w*|remedio\w*|medicament\w*|gravid\w*|gestante|aborto|luto|falec\w*|morte|morreu|suicid\w*|autolesao|automutila\w*|violencia|abuso|agress\w*|assedio|policia|preso|presa|prisao|processo judicial|droga\w*|alcool\w*|divida\w*|salario|renda familiar|religi\w*|igreja|sexual\w*|orientacao sexual|transi[cç]ao|imigra\w*|deficiencia|laudo)\b/;
+  /\b(?:saude|doen[cç]a|doente|diagnost\w*|depress\w*|ansiedade|ansios\w*|terapia|terapeuta|psicolog\w*|psiquiatr\w*|remedio\w*|medicament\w*|gravid\w*|gestante|aborto|luto|falec\w*|morte|morreu|suicid\w*|autolesao|automutila\w*|violencia|abuso|agress\w*|assedio|policia|preso|presa|prisao|processo judicial|droga\w*|alcool\w*|divida\w*|salario|renda familiar|famili\w*|conflit\w*|brig\w*|problema pessoal|problemas pessoais|religi\w*|igreja|sexual\w*|orientacao sexual|transi[cç]ao|imigra\w*|deficiencia|laudo)\b/;
+
+/** Tira, frase a frase, o que casa com o filtro sensível ANTES de ir ao
+ *  provedor (adendo genérico): o detalhe pessoal específico nunca vira
+ *  insumo; o resto do texto, não sensível, continua valendo. Sem
+ *  pontuação, o bloco inteiro é uma frase só e cai junto se casar
+ *  (falha para o lado seguro). Quem chama conta `removidas`. */
+export function removerFrasesSensiveis(texto: string): { texto: string; removidas: number } {
+  const ficam: string[] = [];
+  let removidas = 0;
+  for (const frase of texto.split(/(?<=[.!?])\s+/)) {
+    const limpa = frase.trim();
+    if (!limpa) continue;
+    if (SENSIVEL.test(semAcento(limpa).toLowerCase())) removidas += 1;
+    else ficam.push(limpa);
+  }
+  return { texto: ficam.join(" "), removidas };
+}
 const PRIMEIRA_PESSOA = /\b(?:minha|minhas|meu|meus|mim|comigo)\b/i;
 const PROIBIDO = /[—–"“”‘’«»`*#_[\]{}<>|@\\]|https?:|www\.|\d{4,}|[\p{Extended_Pictographic}]/u;
 

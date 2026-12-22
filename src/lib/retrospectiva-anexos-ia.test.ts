@@ -287,6 +287,137 @@ describe("adendo: documento enriquece nota rasa sem atropelar a voz", () => {
   });
 });
 
+describe("adendo 2 genérico: nome e problema pessoal do documento ficam fora", () => {
+  const notasGenericas = (): NotasDaDupla => ({
+    duplaId: "d1",
+    sessao: false,
+    nomes: ["Ana Luiza Souza", "Marta Mentor"],
+    encontros: [
+      {
+        numero: 1,
+        tema: "Plano de estudos",
+        reflexoes: "Foi um encontro bom.",
+        observacoes: null,
+        proximoPassoDetalhe: null,
+      },
+      {
+        numero: 2,
+        tema: "Revisão da semana",
+        reflexoes: "Revisamos o plano de estudos da semana com calma e combinamos a leitura seguinte.",
+        observacoes: null,
+        proximoPassoDetalhe: null,
+      },
+    ],
+  });
+  // Nome da jovem na frase genérica; detalhe pessoal identificável plantado
+  // na frase seguinte do MESMO documento. O detalhe genérico (atividade)
+  // tem de sobreviver; nome e problema pessoal, não.
+  const anexoGenerico = (): AnexosDaDupla => ({
+    duplaId: "d1",
+    sessao: false,
+    nomes: ["Ana Luiza Souza", "Marta Mentor"],
+    anexos: [
+      {
+        numero: 1,
+        mime: "application/pdf",
+        texto:
+          "Ana Luiza Souza montou cartazes coloridos com a dupla e votou nas três prioridades do plano de estudos. Em casa houve um conflito familiar grave e a Ana Luiza Souza começou acompanhamento de terapia por ansiedade, com diagnóstico registrado.",
+      },
+    ],
+  });
+  const VAZAMENTO = /\bAna\b|Luiza|Souza|terapia|ansiedade|conflito familiar|diagnóstico/i;
+
+  it("seleção: frase sensível sai contada, detalhe genérico fica, nome vira marcador", () => {
+    const { encontros, contadores } = anexosDoPrompt(anexoGenerico());
+    expect(contadores.sensiveisPulados).toBe(1);
+    expect(encontros).toHaveLength(1);
+    expect(encontros[0].texto).toContain("cartazes coloridos");
+    expect(encontros[0].texto).toContain("[pessoa]");
+    expect(encontros[0].texto).not.toMatch(VAZAMENTO);
+  });
+
+  it("prompt e resumo final: sem nome nem detalhe pessoal, com o genérico", async () => {
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
+    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    m.chamarModelo.mockResolvedValue(
+      resposta(
+        JSON.stringify({
+          encontros: [
+            {
+              numero: 1,
+              titulo: "Cartazes e prioridades",
+              resumo:
+                "Vocês montaram cartazes coloridos e votaram nas prioridades do plano de estudos, num encontro bom e participativo.",
+            },
+          ],
+        }),
+      ),
+    );
+    const registrar = vi.fn<RegistrarGeracao>(async () => ({ id: "v1" }));
+    const r = await executarLoteRetrospectiva(
+      [{ pessoaId: "p1", papel: "mentor" as const, carga: cargaMentor() }],
+      {
+        persistir: true,
+        registrar,
+        geradoEm: "2026-12-22T00:00:00.000Z",
+        carregarNotas: async () => [notasGenericas()],
+        carregarAnexos: async () => [anexoGenerico()],
+      },
+    );
+    expect(m.chamarModelo).toHaveBeenCalledTimes(1);
+    const mensagens = m.chamarModelo.mock.calls[0][0] as { role: string; content: string }[];
+    // instrução do registro genérico presente no system (só com documento)
+    expect(mensagens[0].content).toContain("registro genérico");
+    expect(mensagens[0].content).toContain("sem nome próprio");
+    expect(mensagens[0].content).toContain("sem detalhar problema pessoal");
+    // payload que vai ao provedor: nem nome, nem o detalhe pessoal plantado
+    expect(mensagens[1].content).not.toMatch(VAZAMENTO);
+    expect(mensagens[1].content).toContain("cartazes coloridos");
+    expect(r.contadoresAnexos.sensiveisPulados).toBe(1);
+    // resumo final validado: genérico presente, vazamento ausente
+    const montagem = JSON.stringify(registrar.mock.calls[0][0].montagem);
+    expect(montagem).toContain("resumo-anexos");
+    expect(montagem).toContain("Vocês montaram cartazes coloridos");
+    expect(montagem).not.toMatch(VAZAMENTO);
+  });
+
+  it("modelo devolve nome e problema: o validador barra e nada vaza para o rascunho", async () => {
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
+    vi.stubEnv("RETROSPECTIVA_ANEXOS_IA", "1");
+    m.chamarModelo.mockResolvedValue(
+      resposta(
+        JSON.stringify({
+          encontros: [
+            {
+              numero: 1,
+              titulo: "Conversa com Ana",
+              resumo:
+                "A pessoa mentorada contou da ansiedade dela antes das provas da escola com a dupla.",
+            },
+          ],
+        }),
+      ),
+    );
+    const r = await executarLoteRetrospectiva(
+      [{ pessoaId: "p1", papel: "mentor" as const, carga: cargaMentor() }],
+      {
+        persistir: true,
+        registrar: async () => ({ id: "v1" }),
+        geradoEm: "2026-12-22T00:00:00.000Z",
+        carregarNotas: async () => [notasGenericas()],
+        carregarAnexos: async () => [anexoGenerico()],
+      },
+    );
+    const mensagens = m.chamarModelo.mock.calls[0][0] as { role: string; content: string }[];
+    expect(mensagens[1].content).not.toMatch(VAZAMENTO);
+    const d = r.dryRun[0];
+    if (!d.ok) throw new Error(d.erro);
+    const sequencia = JSON.stringify(d.rascunho.sequencia);
+    expect(sequencia).not.toContain("resumo-anexos");
+    expect(sequencia).not.toMatch(/Conversa com Ana|ansiedade/i);
+  });
+});
+
 describe("(b) skips com contador na seleção", () => {
   it("imagem, sem texto, ilegível, não-PDF, excedido por teto", () => {
     const entrada: AnexosDaDupla = {
