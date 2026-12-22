@@ -15,6 +15,7 @@ import {
   getMinhasDuplas,
 } from "@/lib/queries";
 import { getMeuEnderecoCivil } from "@/lib/queries-cadastro";
+import { lerPublicadaDoLeitor } from "@/lib/retrospectiva-geracoes";
 import { calcularResumoCadastroAdulto } from "@/lib/cadastro-lacunas";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { getUltimasInteracoes } from "@/lib/interacoes";
@@ -410,6 +411,11 @@ export default async function HomePage({
   // deduplicadas por React.cache e as regras de kit/pontos ficam no adaptador
   // único de dados-campanha.
   const papelDemo = await demoRole();
+  // Banner real do mentor só com edição publicada (mesma fonte do gate de
+  // /minha-retrospectiva); na demo quem liga o banner é a fixture.
+  const retrospectivaPublicada = papelDemo
+    ? false
+    : (await lerPublicadaDoLeitor("mentor").catch(() => null)) != null;
   const dadosCampanhaReal = papelDemo
     ? null
     : await getDadosPaginaCampanhaAdulto();
@@ -442,6 +448,7 @@ export default async function HomePage({
           <HomeDestaques
             superficie="equipe"
             retrospectivaDemo={papelDemo === "mentor_dpp" || papelDemo === "mentor_especialista"}
+            retrospectivaPublicada={retrospectivaPublicada}
             termoPendente={termoPendente}
             disponibilidadePendente={disponibilidadePendente}
             cadastroDinamico={resumoCadastro}

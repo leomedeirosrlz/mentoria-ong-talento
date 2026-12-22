@@ -127,6 +127,9 @@ export type MontarDestaquesInput = {
   avisos?: AvisoDestaqueInput[];
   campanha?: CampanhaDestaqueInput | null;
   retrospectivaLiberada?: boolean;
+  /** Mentor (equipe): existe edição publicada do leitor — a mesma fonte
+   *  do gate de /minha-retrospectiva. Separada da liberada da jovem. */
+  retrospectivaPublicada?: boolean;
   retrospectivaDemo?: boolean;
   maxCards?: number;
 };
@@ -604,6 +607,13 @@ export function montarDestaques(
     });
   } else if (input.superficie === "jovem" && input.retrospectivaLiberada) {
     candidatos.push(CONVITE_RETROSPECTIVA);
+  } else if (input.superficie === "equipe" && input.retrospectivaPublicada) {
+    // Mentor: o destino é a retrospectiva agregada dele, não o convite
+    // da jovem (href de materiais é inútil fora da home da jovem).
+    candidatos.push({
+      ...CONVITE_RETROSPECTIVA,
+      acaoPrincipal: { ...CONVITE_RETROSPECTIVA.acaoPrincipal, href: "/minha-retrospectiva" },
+    });
   }
 
   // 2. Slot da campanha (nunca entra em coordenação/supervisão pura)

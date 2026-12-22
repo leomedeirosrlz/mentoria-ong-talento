@@ -103,6 +103,64 @@ describe("convite para a retrospectiva na home", () => {
     }
     expect(montarDestaques({ superficie: "jovem" }).itens).toHaveLength(0);
   });
+
+  it("mentor (equipe) com publicada entra com href próprio, na mesma posição do convite da jovem", () => {
+    const comPublicada = montarDestaques({
+      superficie: "equipe",
+      retrospectivaPublicada: true,
+      avisos: [aviso("agora", "urgente", "Aviso")],
+      campanha: { ativa: true },
+    });
+    expect(comPublicada.itens.map((i) => i.kind)).toEqual([
+      "aviso_urgente",
+      "retrospectiva",
+      "campanha_slot",
+    ]);
+    const banner = comPublicada.itens.find((i) => i.kind === "retrospectiva");
+    if (banner?.kind !== "retrospectiva") throw new Error("banner ausente");
+    expect(banner.acaoPrincipal.href).toBe("/minha-retrospectiva");
+    expect(banner.titulo).toBe("Tenho uma coisa pra você");
+  });
+
+  it("mentor sem publicada não entra; coordenação com publicada também não", () => {
+    for (const retrospectivaPublicada of [undefined, false]) {
+      expect(
+        montarDestaques({ superficie: "equipe", retrospectivaPublicada }).itens.some(
+          (i) => i.kind === "retrospectiva",
+        ),
+      ).toBe(false);
+    }
+    expect(
+      montarDestaques({ superficie: "coordenacao", retrospectivaPublicada: true }).itens.some(
+        (i) => i.kind === "retrospectiva",
+      ),
+    ).toBe(false);
+    // a flag do mentor não destrava a jovem: lá o gate segue a liberada
+    expect(
+      montarDestaques({ superficie: "jovem", retrospectivaPublicada: true }).itens.some(
+        (i) => i.kind === "retrospectiva",
+      ),
+    ).toBe(false);
+  });
+
+  it("demo intacta: banner de demo tem precedência e coordenação segue fora", () => {
+    const demoEquipe = montarDestaques({
+      superficie: "equipe",
+      retrospectivaDemo: true,
+      retrospectivaPublicada: true,
+    });
+    const banner = demoEquipe.itens.find((i) => i.kind === "retrospectiva");
+    if (banner?.kind !== "retrospectiva") throw new Error("banner demo ausente");
+    expect(banner.acaoPrincipal.href).toBe("/demo/minha-retrospectiva");
+
+    expect(
+      montarDestaques({
+        superficie: "coordenacao",
+        retrospectivaDemo: true,
+        retrospectivaPublicada: true,
+      }).itens.some((i) => i.kind === "retrospectiva"),
+    ).toBe(false);
+  });
 });
 
 function aviso(
