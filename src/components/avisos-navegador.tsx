@@ -134,12 +134,16 @@ export type FamiliaNavegadorPush =
   | "desconhecido";
 
 /** Família do navegador pela UA — pura, sem rede e sem globals (quem chama
- *  lê `navigator.userAgent`). A ordem importa: iOS e Android carregam
- *  tokens dos outros (Safari/Chromium) na mesma string. */
-export function navegadorPushDe(ua: string): FamiliaNavegadorPush {
+ *  lê `navigator.userAgent`/`maxTouchPoints`). A ordem importa: Firefox
+ *  antes de Android (a UA do Firefox Android traz os dois tokens, e
+ *  Chrome Android não contém "firefox"); FxiOS no iPhone segue caindo em
+ *  `ios-app` pela regra de iPhone primeiro. iPadOS se anuncia como Mac —
+ *  o toque desempata, mesma heurística de `dispositivo.ts`. */
+export function navegadorPushDe(ua: string, maxTouchPoints = 0): FamiliaNavegadorPush {
   if (/iphone|ipad|ipod/i.test(ua)) return "ios-app";
-  if (/android/i.test(ua)) return "chrome-android";
+  if (/macintosh/i.test(ua) && maxTouchPoints > 1) return "ios-app";
   if (/firefox|fxios/i.test(ua)) return "firefox";
+  if (/android/i.test(ua)) return "chrome-android";
   if (/edg|opr|brave|chrome|chromium|crios/i.test(ua)) return "chromium-desktop";
   if (/safari/i.test(ua)) return "safari-macos";
   return "desconhecido";
@@ -257,7 +261,9 @@ export function LembretePushNavegador({
         // popup vira os passos do navegador detectado, com retry aqui.
         setEtapa("fallback");
       } else {
-        // sem-suporte no meio do caminho: inelegível, encerra sem marca.
+        // sem-suporte no meio do caminho: inelegível, encerra sem marca e
+        // volta a etapa ao convite, como os outros encerramentos.
+        setEtapa("convite");
         setVisivel(false);
       }
     } catch (e) {
@@ -269,6 +275,7 @@ export function LembretePushNavegador({
 
   const familia = navegadorPushDe(
     typeof navigator === "undefined" ? "" : navigator.userAgent,
+    typeof navigator === "undefined" ? 0 : (navigator.maxTouchPoints ?? 0),
   );
 
   return (

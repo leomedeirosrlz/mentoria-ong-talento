@@ -330,6 +330,25 @@ describe("LembretePushNavegador — soft prompt de entrada (nunca popup nativo a
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
       ),
     ).toBe("firefox");
+    // P2-1 (review E2): Firefox Android traz Android e Firefox na mesma UA
+    expect(
+      navegadorPushDe(
+        "Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0",
+      ),
+    ).toBe("firefox");
+    // FxiOS no iPhone continua em ios-app (regra de iPhone primeiro)
+    expect(
+      navegadorPushDe(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/131.0 Mobile/15E148 Safari/000.0",
+      ),
+    ).toBe("ios-app");
+    // P3-1: iPadOS se anuncia como Mac; o toque desempata (dispositivo.ts)
+    expect(
+      navegadorPushDe(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
+        5,
+      ),
+    ).toBe("ios-app");
     expect(
       navegadorPushDe(
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15",
