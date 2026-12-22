@@ -7,9 +7,7 @@
 // escrita direta nas tabelas da retrospectiva.
 
 import { revalidatePath } from "next/cache";
-import { demoAtivo } from "./demo/mode";
-import { DEMO_MSG } from "./demo/shared";
-import { me } from "./sessao-action";
+import { contextoFila } from "./retrospectiva-fila-contexto";
 import { erroAmigavel } from "./utils";
 import {
   MOTIVO_REGENERACAO,
@@ -22,7 +20,6 @@ import { avisarRetrospectivaPublicada } from "./retrospectiva-aviso-email";
 import {
   codificarCursor,
   ERRO_CURSOR_INVALIDO,
-  ERRO_SOMENTE_COORDENACAO,
   executarDisparoFila,
   lerCursor,
 } from "./retrospectiva-lote-fila";
@@ -34,16 +31,12 @@ function erroRpc(error: { message: string; code?: string }): string {
   return erroAmigavel(error);
 }
 
+// A regra de autorização mora em retrospectiva-fila-contexto.ts,
+// compartilhada com a rota SSE — aqui só o recorte {error} das actions.
 async function contexto() {
-  if (await demoAtivo()) return { error: DEMO_MSG } as const;
-  const { supabase, me: eu } = await me();
-  if (!eu) return { error: "Sessão expirada. Entre de novo." } as const;
-  // Fail-closed no servidor, além das RPCs: só o papel primário
-  // coordenacao (espelho do my_role() da 0003, ativo incluso) opera a fila.
-  if (eu.role !== "coordenacao" || eu.ativo === false) {
-    return { error: ERRO_SOMENTE_COORDENACAO } as const;
-  }
-  return { supabase, eu } as const;
+  const ctx = await contextoFila();
+  if ("error" in ctx) return { error: ctx.error } as const;
+  return { supabase: ctx.supabase, eu: ctx.me } as const;
 }
 
 // Publicar ou despublicar muda também o que o jovem e o mentor leem:
