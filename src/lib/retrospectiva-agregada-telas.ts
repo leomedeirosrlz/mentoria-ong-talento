@@ -283,9 +283,13 @@ export function perguntaDaTela(t: TelaAgregada): [string, string] {
             ? ["Que nota você deu", "às conversas?"]
             : ["Que tema você", "mais mencionou?"];
     case "registros":
+      // Anexo não é anotação do mentor: a pergunta não diz que ele
+      // escreveu o documento (e nada de travessão na copy).
       return t.registros.origem === "resumo-notas"
         ? ["Das suas anotações,", "o que mais marcou?"]
-        : ["Que palavras", "você deixou no papel?"];
+        : t.registros.origem === "resumo-anexos"
+          ? ["Dos seus registros,", "o que mais marcou?"]
+          : ["Que palavras", "você deixou no papel?"];
     case "competencias":
       return ["E você,", "como se avaliou?"];
     case "roda":
@@ -956,7 +960,8 @@ export function agruparCenasEmTelas(
         trilha,
         papel,
         tituloAcessivel:
-          registrosCena.momento.origem === "resumo-notas"
+          registrosCena.momento.origem === "resumo-notas" ||
+          registrosCena.momento.origem === "resumo-anexos"
             ? "Momentos que mais marcaram"
             : "Registros dos encontros",
         chavesOrigem: [registrosCena.chave],

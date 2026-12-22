@@ -212,9 +212,13 @@ function abertura(
   if (mentor && fatos.cenas.some((m) => m.tipo === "registros"))
     return [
       "registro",
-      fatos.cenas.some((m) => m.tipo === "registros" && m.origem === "resumo-notas")
-        ? "Você anotou o que ouviu. Resumi os momentos que mais marcaram."
-        : "Você anotou o que ouviu. Guardei alguns trechos.",
+      // Documento de anexo não é anotação do mentor: copy neutra, sem
+      // dizer que ele escreveu o que veio do PDF.
+      fatos.cenas.some((m) => m.tipo === "registros" && m.origem === "resumo-anexos")
+        ? "Dos seus registros, guardei os momentos que mais marcaram."
+        : fatos.cenas.some((m) => m.tipo === "registros" && m.origem === "resumo-notas")
+          ? "Você anotou o que ouviu. Resumi os momentos que mais marcaram."
+          : "Você anotou o que ouviu. Guardei alguns trechos.",
     ];
   return [
     "estreia",
@@ -321,11 +325,20 @@ export function narrarCapitulo(
             : LEMBRANCA_JOVEM),
       );
     } else if (mentor && temRegistro) {
+      // Se todos os registros nasceram de documento de anexo, ninguém
+      // "escreveu sobre o que ouviu": pergunta neutra, sem a afirmação.
+      const soAnexo = !historia.some((f) =>
+        f.cenas.some(
+          (m) => m.tipo === "registros" && m.origem !== "resumo-anexos",
+        ),
+      );
       incluir(
         "fecho",
         "registro",
         tempo +
-          "Você escreveu sobre o que ouviu. E sobre você, o que escreveria hoje?",
+          (soAnexo
+            ? "Dos seus registros, o que ficou de você?"
+            : "Você escreveu sobre o que ouviu. E sobre você, o que escreveria hoje?"),
       );
     } else if (!mentor && temVisao) {
       const arco = historia.some(temArcoDeEntrevista)
