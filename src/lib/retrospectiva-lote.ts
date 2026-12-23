@@ -33,7 +33,12 @@ import {
   type AnexosDaDupla,
   type ContadoresAnexos,
 } from "./retrospectiva-anexos-ia";
-import type { NotasDaDupla } from "./retrospectiva-notas-ia";
+import {
+  contadoresResumoIAZerados,
+  somarMotivoResumoIA,
+  type ContadoresResumoIA,
+  type NotasDaDupla,
+} from "./retrospectiva-notas-ia";
 
 export interface PessoaElegivelLote {
   pessoaId: string;
@@ -110,7 +115,11 @@ async function comResumoDasNotas(
   pares: readonly RetroDryRunPar[],
   carregarNotas: CarregadorNotasPessoa | undefined,
   carregarAnexos: CarregadorAnexosPessoa | undefined,
-  opcoes: { persistir: boolean; contadoresAnexos: ContadoresAnexos },
+  opcoes: {
+    persistir: boolean;
+    contadoresAnexos: ContadoresAnexos;
+    contadoresResumoIA: ContadoresResumoIA;
+  },
 ): Promise<readonly RetroDryRunPar[]> {
   const notasOn = process.env.RETROSPECTIVA_NOTAS_IA === "1";
   const anexosOn = process.env.RETROSPECTIVA_ANEXOS_IA === "1";
@@ -142,6 +151,20 @@ async function comResumoDasNotas(
     }
     const carga = par.carga;
     const pessoa = { pessoaId: par.pessoaId, papel: par.papel };
+    const antesResumo = { ...opcoes.contadoresResumoIA };
+    const logarMotivosDaPessoa = () => {
+      const delta: Partial<ContadoresResumoIA> = {};
+      for (const motivo of Object.keys(opcoes.contadoresResumoIA) as (
+        keyof ContadoresResumoIA
+      )[]) {
+        const diff =
+          opcoes.contadoresResumoIA[motivo] - antesResumo[motivo];
+        if (diff > 0) delta[motivo] = diff;
+      }
+      if (Object.keys(delta).length) {
+        console.info(`retro-resumo-ia: ${JSON.stringify(delta)}`);
+      }
+    };
     const notas = notasOn && carregarNotas
       ? await carregarNotas(pessoa).catch(() => null)
       : null;
@@ -149,14 +172,23 @@ async function comResumoDasNotas(
       ? await carregarAnexos(pessoa).catch(() => null)
       : null;
     if (!notas?.length && !anexos?.length) {
+      somarMotivoResumoIA(opcoes.contadoresResumoIA, "sem_notas");
+      logarMotivosDaPessoa();
       saida.push(par);
       continue;
     }
     const mescladas = mesclarNotasComAnexos(notas ?? [], anexos ?? []);
     somarContadores(opcoes.contadoresAnexos, mescladas.contadores);
-    const resumos = await gerarResumosDasNotas(carga, mescladas.notas, {
-      anexos: anexosOn,
-    }).catch(() => null);
+    let resumos: Awaited<ReturnType<typeof gerarResumosDasNotas>> = null;
+    try {
+      resumos = await gerarResumosDasNotas(carga, mescladas.notas, {
+        anexos: anexosOn,
+        contadoresResumoIA: opcoes.contadoresResumoIA,
+      });
+    } catch {
+      somarMotivoResumoIA(opcoes.contadoresResumoIA, "excecao");
+    }
+    logarMotivosDaPessoa();
     saida.push(resumos ? { ...par, registrosResumidos: resumos } : par);
   }
   return saida;
@@ -172,6 +204,9 @@ export interface ResultadoLoteRetrospectiva {
   /** Soma dos contadores de seleção dos anexos (sem id, nome ou texto).
    *  No ensaio é o produto dele; no persistido, o rastro do que entrou. */
   contadoresAnexos: ContadoresAnexos;
+  /** Motivos da tentativa de resumo de IA por dupla (sem id, nome ou
+   *  texto). Zero no ensaio: lá o modelo nunca é chamado. */
+  contadoresResumoIA: ContadoresResumoIA;
 }
 
 /** Executa o lote. Dry-run é o comportamento padrão: monta todos os
@@ -191,11 +226,12 @@ export async function executarLoteRetrospectiva(
   } = {},
 ): Promise<ResultadoLoteRetrospectiva> {
   const contadoresAnexos = contadoresAnexosZerados();
+  const contadoresResumoIA = contadoresResumoIAZerados();
   const paresComCopy = await comResumoDasNotas(
     await comApelidoDoModelo(pares),
     opcoes.carregarNotas,
     opcoes.carregarAnexos,
-    { persistir: opcoes.persistir === true, contadoresAnexos },
+    { persistir: opcoes.persistir === true, contadoresAnexos, contadoresResumoIA },
   );
   const dryRun = executarDryRunRetro(paresComCopy, { geradoEm: opcoes.geradoEm });
   if (!opcoes.persistir) {
@@ -205,6 +241,7 @@ export async function executarLoteRetrospectiva(
       dryRun,
       persistencia: null,
       contadoresAnexos,
+      contadoresResumoIA,
     };
   }
   if (!opcoes.registrar) {
@@ -217,5 +254,5 @@ export async function executarLoteRetrospectiva(
     opcoes.registrar,
     { geradoEm: opcoes.geradoEm },
   );
-  return { modo: "persistido", total: pares.length, dryRun, persistencia, contadoresAnexos };
+  return { modo: "persistido", total: pares.length, dryRun, persistencia, contadoresAnexos, contadoresResumoIA };
 }

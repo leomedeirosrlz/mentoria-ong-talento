@@ -15,7 +15,10 @@ import {
   encontrosDoPrompt,
   montarPromptNotas,
   resumosValidos,
+  somarMotivoResumoIA,
+  type ContadoresResumoIA,
   type MomentoRegistros,
+  type MotivoResumoIA,
   type NotasDaDupla,
 } from "./retrospectiva-notas-ia";
 
@@ -34,34 +37,47 @@ function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([promessa, prazo]).finally(() => clearTimeout(timer));
 }
 
-async function resumirDupla(notas: NotasDaDupla): Promise<MomentoRegistros | null> {
+async function resumirDupla(
+  notas: NotasDaDupla,
+): Promise<{ resumo: MomentoRegistros | null; motivo: MotivoResumoIA }> {
   const encontros = encontrosDoPrompt(notas);
   const temDocumento = encontros.some((e) => e.documento);
-  if (encontros.length < (temDocumento ? 1 : MIN_RESUMOS)) return null;
+  if (encontros.length < (temDocumento ? 1 : MIN_RESUMOS)) {
+    return { resumo: null, motivo: "poucos_encontros_prompt" };
+  }
   try {
-    const resposta = await comPrazo(
-      chamarModelo(
-        montarPromptNotas(encontros, notas.sessao),
-        `retro-notas:${notas.duplaId}`,
-        {
-          papeis: [],
-          tools: [],
-          esforco: "baixo",
-          maxTokens: 900,
-          timeoutMs: TIMEOUT_NOTAS_MS,
-        },
-      ),
-      TIMEOUT_NOTAS_MS + 500,
-    );
-    if (!resposta || !resposta.ok || resposta.truncado) return null;
-    return resumosValidos(
+    let concluiu = false;
+    const chamada = chamarModelo(
+      montarPromptNotas(encontros, notas.sessao),
+      `retro-notas:${notas.duplaId}`,
+      {
+        papeis: [],
+        tools: [],
+        esforco: "baixo",
+        maxTokens: 900,
+        timeoutMs: TIMEOUT_NOTAS_MS,
+      },
+    ).then((r) => {
+      concluiu = true;
+      return r;
+    });
+    const resposta = await comPrazo(chamada, TIMEOUT_NOTAS_MS + 500);
+    // Prazo vencido com a chamada ainda pendurada é timeout; resposta
+    // entregue vazia ou não-ok é erro do provedor.
+    if (!resposta) {
+      return { resumo: null, motivo: concluiu ? "provedor_erro" : "timeout" };
+    }
+    if (!resposta.ok) return { resumo: null, motivo: "provedor_erro" };
+    if (resposta.truncado) return { resumo: null, motivo: "truncado" };
+    const resumo = resumosValidos(
       resposta.mensagem.content,
       notas,
       encontros.map((e) => e.numero),
       temDocumento ? "resumo-anexos" : "resumo-notas",
     );
+    return { resumo, motivo: resumo ? "ok" : "validador_recusou" };
   } catch {
-    return null;
+    return { resumo: null, motivo: "excecao" };
   }
 }
 
@@ -73,18 +89,26 @@ async function resumirDupla(notas: NotasDaDupla): Promise<MomentoRegistros | nul
 export async function gerarResumosDasNotas(
   carga: RetroCarga,
   notas: readonly NotasDaDupla[],
-  opcoes: { anexos?: boolean } = {},
+  opcoes: { anexos?: boolean; contadoresResumoIA?: ContadoresResumoIA } = {},
 ): Promise<Record<string, MomentoRegistros> | null> {
   if (carga.papel !== "mentor") return null;
   const ligado =
     (await notasIaLigado()) ||
     (opcoes.anexos === true && process.env.RETROSPECTIVA_ANEXOS_IA === "1" && providerConfigurado());
-  if (!ligado) return null;
+  if (!ligado) {
+    if (opcoes.contadoresResumoIA) {
+      somarMotivoResumoIA(opcoes.contadoresResumoIA, "provedor_desligado");
+    }
+    return null;
+  }
   const capitulos = new Set(carga.edicao.jornadas.map((b) => b.duplaId));
   const saida: Record<string, MomentoRegistros> = {};
   for (const dupla of notas) {
     if (!capitulos.has(dupla.duplaId)) continue;
-    const resumo = await resumirDupla(dupla);
+    const { resumo, motivo } = await resumirDupla(dupla);
+    if (opcoes.contadoresResumoIA) {
+      somarMotivoResumoIA(opcoes.contadoresResumoIA, motivo);
+    }
     if (resumo) saida[dupla.duplaId] = resumo;
   }
   return Object.keys(saida).length ? saida : null;

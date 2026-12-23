@@ -33,6 +33,43 @@ export const MAX_RESUMOS = 5;
 export const MIN_RESUMOS = 2;
 export const TITULO_MAX = 40;
 export const RESUMO_MAX = 170;
+
+/** Motivo da tentativa de resumo por dupla, somado em contadores agregados
+ *  (sem id, nome ou texto): separa timeout/erro do modelo da recusa do
+ *  validador sem expor a nota. */
+export type MotivoResumoIA =
+  | "ok"
+  | "poucos_encontros_prompt"
+  | "timeout"
+  | "provedor_erro"
+  | "truncado"
+  | "validador_recusou"
+  | "excecao"
+  | "provedor_desligado"
+  | "sem_notas";
+
+export type ContadoresResumoIA = Record<MotivoResumoIA, number>;
+
+export function contadoresResumoIAZerados(): ContadoresResumoIA {
+  return {
+    ok: 0,
+    poucos_encontros_prompt: 0,
+    timeout: 0,
+    provedor_erro: 0,
+    truncado: 0,
+    validador_recusou: 0,
+    excecao: 0,
+    provedor_desligado: 0,
+    sem_notas: 0,
+  };
+}
+
+export function somarMotivoResumoIA(
+  contadores: ContadoresResumoIA,
+  motivo: MotivoResumoIA,
+): void {
+  contadores[motivo] += 1;
+}
 const NOTA_MAX = 600;
 const ENCONTROS_MAX = 24;
 
