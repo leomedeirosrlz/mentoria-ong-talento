@@ -26,10 +26,14 @@ interface BotaoShaderProps {
   onRipple?: (x: number, y: number, forca?: number) => void;
   className?: string;
   ariaLabel?: string;
+  title?: string;
   captureDrag?: boolean;
   disabled?: boolean;
   estatico?: boolean;
   semHover?: boolean;
+  /** Em listas longas (ex.: /duplas), desmonta o canvas WebGL2 fora da tela
+   *  pra não estourar o limite de contextos do navegador. */
+  liberarForaDaTela?: boolean;
 }
 
 const HALO_PX = 16;
@@ -312,17 +316,21 @@ export function BotaoShader({
   onRipple,
   className,
   ariaLabel,
+  title,
   captureDrag = false,
   disabled = false,
   estatico = false,
   semHover = false,
+  liberarForaDaTela = false,
 }: BotaoShaderProps) {
   const reduzirMovimento = useMovimentoReduzido();
   const reduced = estatico || reduzirMovimento;
   const ehCetim = variante === "cetim";
+  const botaoRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [fallbackCss, setFallbackCss] = useState(false);
   const [prismaVivo, setPrismaVivo] = useState(false);
+  const [emTela, setEmTela] = useState(true);
 
   const ptrRef = useRef({ x: 0.5, y: 0.5, hover: 0, press: 0 });
   const bordaRef = useRef(borda);
@@ -335,7 +343,25 @@ export function BotaoShader({
   }, [borda]);
 
   useEffect(() => {
-    if (reduced || fallbackCss) {
+    if (!liberarForaDaTela || reduced || fallbackCss) return;
+    const alvo = botaoRef.current;
+    if (!alvo || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const intersecta = entries.some((entry) => entry.isIntersecting);
+        setEmTela(intersecta);
+        if (!intersecta) setPrismaVivo(false);
+      },
+      { rootMargin: "120px 0px", threshold: 0.01 },
+    );
+    io.observe(alvo);
+    return () => io.disconnect();
+  }, [liberarForaDaTela, reduced, fallbackCss]);
+
+  const precisaCanvas = !reduced && !fallbackCss && (!liberarForaDaTela || emTela);
+
+  useEffect(() => {
+    if (!precisaCanvas) {
       queueMicrotask(() => setPrismaVivo(false));
       return;
     }
@@ -586,7 +612,7 @@ export function BotaoShader({
         if (!canvas.isConnected) gl.getExtension?.("WEBGL_lose_context")?.loseContext();
       }, 0);
     };
-  }, [reduced, fallbackCss, ehCetim]);
+  }, [precisaCanvas, ehCetim]);
 
   const atualizarPtr = (e: PointerEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -616,9 +642,11 @@ export function BotaoShader({
 
   return (
     <motion.button
+      ref={botaoRef}
       type="button"
       disabled={disabled}
       aria-label={ariaLabel}
+      title={title}
       data-no-story-tap="true"
       data-capture-drag={captureDrag ? "true" : undefined}
       data-prisma={estadoPrisma}
@@ -675,7 +703,7 @@ export function BotaoShader({
           <span aria-hidden="true" className={styles.prismaFace} />
         </>
       )}
-      {!reduced && !fallbackCss && (
+      {precisaCanvas && (
         <canvas
           ref={canvasRef}
           aria-hidden="true"

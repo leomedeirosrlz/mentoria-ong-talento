@@ -5,8 +5,9 @@
 // 2) Avatar/DuplaAvatares: anel de papel abraçando a circunferência (sem
 //    ring-offset-2) para mentor (verde) e mentorado (amarelo), sem ring-card
 //    sobrescrevendo o anel via tailwind-merge.
-// 3) DuplaWaAcao: size="sm" + md:w-auto sem colidir com md:pointer-fine:size-8
-//    (que travava o botão em 32x32px no desktop e cortava o rótulo).
+// 3) DuplaWaAcao: reusa BotaoShader (variante="borda", borda="continua") do
+//    Salvar PNG da retrospectiva, mantendo 44px no toque e largura fluida
+//    no desktop sem cortar o rótulo.
 
 import { describe, expect, it, vi } from "vitest";
 import { Avatar } from "@/components/avatar";
@@ -72,7 +73,7 @@ describe("Avatar e DuplaAvatares", () => {
 });
 
 describe("DuplaWaAcao", () => {
-  it("não usa md:pointer-fine:size-8 que travava o rótulo em 32px no desktop", () => {
+  it("reusa BotaoShader (prisma borda continua) sem travar largura no desktop", () => {
     const { alvo, desmontar } = montar(
       <DuplaWaAcao
         duplaId="d1"
@@ -91,9 +92,15 @@ describe("DuplaWaAcao", () => {
     const btn = alvo.querySelector("button")!;
     expect(btn).not.toBeNull();
     expect(btn.textContent).toContain("Lembrar");
+    expect(btn.getAttribute("data-borda")).toBe("continua");
+    expect(btn.getAttribute("data-prisma")).toBeTruthy();
+    expect(btn.getAttribute("title")).toBe("Lembrar Mentor");
+    expect(btn.className).toContain("overflow-visible");
+    expect(btn.className).toContain("rounded-[12px]");
+    expect(btn.className).toContain("h-11");
     expect(btn.className).toContain("w-11");
     expect(btn.className).toContain("md:w-auto");
-    expect(btn.className).toContain("md:pointer-fine:h-7");
+    expect(btn.className).toContain("md:pointer-fine:h-8");
     expect(btn.className).not.toContain("md:pointer-fine:size-8");
     desmontar();
   });
