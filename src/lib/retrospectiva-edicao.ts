@@ -218,7 +218,8 @@ function palavrasDoMentor(trecho: { rotulo: string; texto: string }) {
  *  notas internas; este filtro cobre o contrato mesmo quando o caller passou
  *  `momentos` prontos — nome de jovem some sempre e trechos internos não
  *  atravessam por acidente. A Roda da Vida é instrumento da jovem e não entra
- *  na edição do mentor. O resumo revisado das notas já passou pela fila e
+ *  na edição do mentor. O resumo revisado das notas (e o resumo com
+ *  documento de anexo, mesma origem validada) já passou pela fila e
  *  atravessa como está. */
 export function podarMomentosDoRecorteMentor(
   momentos: RetroMomento[],
@@ -229,7 +230,12 @@ export function podarMomentosDoRecorteMentor(
     }
     if (momento.tipo === "roda") return [];
     if (momento.tipo === "registros") {
-      if (momento.origem === "resumo-notas") return [momento];
+      if (
+        momento.origem === "resumo-notas" ||
+        momento.origem === "resumo-anexos"
+      ) {
+        return [momento];
+      }
       const encontros = momento.encontros.flatMap((encontro) => {
         const trechos = encontro.trechos.flatMap((trecho) => {
           if (ROTULOS_NOTAS_INTERNAS.has(trecho.rotulo)) return [];

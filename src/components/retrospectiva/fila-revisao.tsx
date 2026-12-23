@@ -25,6 +25,7 @@ import {
   CircleDashed,
   Eye,
   FastForward,
+  Paperclip,
   PaperPlaneTilt,
   Scissors,
   WarningOctagon,
@@ -42,9 +43,11 @@ import {
   type MontagemPersistida,
 } from "@/lib/retrospectiva-geracoes-core";
 import {
+  capitulosComAnexo,
   indiceInicialDaFila,
   indiceProximaPendente,
   resumoProgressoFila,
+  rotuloAnexoNaFila,
   rotuloEstadoItem,
   rotuloPapelLeitura,
   type ItemFilaRevisao,
@@ -58,6 +61,20 @@ import {
 } from "@/lib/actions-retrospectiva-fila";
 import type { Json } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
+
+/** Aviso de origem (E1/T3): o revisor vê que o capítulo resumiu com
+ *  documento de anexo e em quais encontros, para conferir o PDF na
+ *  ficha. Exportado para o teste de render da fixture sintética. */
+export function AvisoAnexosNaFila({ sequencia }: { sequencia: CenaSpec[] }) {
+  const rotulo = rotuloAnexoNaFila(capitulosComAnexo(sequencia));
+  if (!rotulo) return null;
+  return (
+    <p className="flex items-start gap-2 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+      <Paperclip size={16} className="mt-0.5 shrink-0" aria-hidden />
+      <span>{rotulo}</span>
+    </p>
+  );
+}
 
 const ROTULOS_CHECKLIST: Record<string, string> = {
   totais_batem: "Totais batem com a fonte",
@@ -529,6 +546,8 @@ export function FilaRevisaoRetrospectivas({
           </ul>
         </div>
       )}
+
+      <AvisoAnexosNaFila sequencia={montagem?.sequencia ?? []} />
 
       {diff && item.publicadaAnterior && (
         <p className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-muted-foreground">

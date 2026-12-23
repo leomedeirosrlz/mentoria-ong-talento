@@ -1,10 +1,13 @@
 "use client";
 
 // "Regenerar todas": refaz a retrospectiva de cada leitor com o motor
-// atual, numa confirmação só. Por baixo é o mesmo lote da fila, em
-// trechos, com a versão nova forçada mesmo quando os fatos não mudaram.
-// A tela encadeia os trechos sozinha e mostra o progresso; "Parar" espera
-// o trecho em curso terminar e guarda o ponto para continuar depois.
+// atual, numa confirmação só, com a versão nova forçada mesmo quando os
+// fatos não mudaram. O servidor processa e SALVA leitor a leitor,
+// transmitindo o progresso por SSE (stream) — nada de esperar um trecho
+// inteiro: a barra anda a cada pessoa e o heartbeat segura as esperas
+// longas da IA. "Parar" aborta a conexão e guarda o último cursor para
+// continuar; se a conexão cair, o que já salvou fica salvo e o caminho
+// é continuar do mesmo ponto (nunca loading infinito).
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -19,7 +22,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { rodarChunkLoteRetrospectiva } from "@/lib/actions-retrospectiva-fila";
 import { cn } from "@/lib/utils";
 
 type Fase = "confirmar" | "rodando" | "parado" | "concluido" | "erro";
@@ -38,6 +40,24 @@ const SEM_PROGRESSO: Progresso = {
   falhas: 0,
 };
 
+const ERRO_CONEXAO =
+  "A conexão com o servidor caiu no meio. O que já foi gerado está salvo — continue daqui.";
+const ERRO_SEM_FIM =
+  "A conexão foi encerrada antes do fim. O que já foi gerado está salvo — continue daqui.";
+
+interface ContadoresEvento {
+  elegiveis: number;
+  processados: number;
+  versaoCriada: number;
+  falhasMint: number;
+  falhasCarga: number;
+  falhasEscrita: number;
+}
+
+type EventoStream =
+  | { tipo: "progresso" | "concluido" | "parado"; contadores: ContadoresEvento; cursorToken: string | null }
+  | { tipo: "erro"; mensagem: string; cursorToken: string | null };
+
 export function RegenerarTodasRetrospectivas({
   desabilitado = false,
 }: {
@@ -49,45 +69,120 @@ export function RegenerarTodasRetrospectivas({
   const [progresso, setProgresso] = useState<Progresso>(SEM_PROGRESSO);
   const [cursor, setCursor] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const pararRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
   const [parando, setParando] = useState(false);
 
   const rodando = fase === "rodando";
 
   async function rodar(inicio: string | null, base: Progresso) {
-    pararRef.current = false;
     setParando(false);
     setErro(null);
     setFase("rodando");
-    let token = inicio;
+    const ctl = new AbortController();
+    abortRef.current = ctl;
     let acumulado = base;
-    do {
-      const r = await rodarChunkLoteRetrospectiva({
-        modo: "persistir",
-        confirmado: true,
-        forcar: true,
-        cursorToken: token,
+    let ultimoToken: string | null = inicio;
+    let fim: "concluido" | "parado" | null = null;
+    let falhaStream: string | null = null;
+    try {
+      const res = await fetch("/api/retrospectivas/regenerar-stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cursorToken: inicio }),
+        signal: ctl.signal,
       });
-      if ("error" in r && r.error) {
-        setErro(r.error);
-        setCursor(token);
-        setFase(acumulado.processados > 0 ? "parado" : "erro");
+      const tipo = res.headers.get("content-type") ?? "";
+      // Erro pré-stream (auth/gate/cursor) responde JSON — vira erro visível.
+      if (!res.ok || !res.body || !tipo.includes("text/event-stream")) {
+        const data = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        // redirect silencioso pro login = sessão caída (mesmo gesto do chat)
+        const mensagem =
+          res.redirected && res.ok
+            ? "Sua sessão expirou. Entre de novo pelo login."
+            : (data?.error ?? ERRO_CONEXAO);
+        setErro(mensagem);
+        setCursor(inicio);
+        setFase("erro");
         router.refresh();
         return;
       }
-      if (!("ok" in r) || !r.ok) return;
-      const c = r.resultado.contadores;
-      acumulado = {
-        elegiveis: c.elegiveis,
-        processados: acumulado.processados + c.processados,
-        criadas: acumulado.criadas + c.versaoCriada,
-        falhas: acumulado.falhas + c.falhasMint + c.falhasCarga,
-      };
-      token = r.resultado.cursorToken;
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let aberto = true;
+      while (aberto) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let corte: number;
+        while (aberto && (corte = buf.indexOf("\n\n")) !== -1) {
+          const bloco = buf.slice(0, corte);
+          buf = buf.slice(corte + 2);
+          for (const linha of bloco.split("\n")) {
+            if (!linha.startsWith("data:")) continue;
+            let ev: EventoStream | null = null;
+            try {
+              ev = JSON.parse(linha.slice(5)) as EventoStream;
+            } catch {
+              continue; // comentário/linha não-JSON: ignora
+            }
+            if (!ev) continue;
+            if (ev.tipo === "erro") {
+              falhaStream = ev.mensagem;
+              ultimoToken = ev.cursorToken;
+              aberto = false;
+              break;
+            }
+            const c = ev.contadores;
+            acumulado = {
+              elegiveis: c.elegiveis,
+              processados: base.processados + c.processados,
+              criadas: base.criadas + c.versaoCriada,
+              falhas:
+                base.falhas + c.falhasMint + c.falhasCarga + c.falhasEscrita,
+            };
+            ultimoToken = ev.cursorToken;
+            setProgresso(acumulado);
+            setCursor(ev.cursorToken);
+            if (ev.tipo === "concluido") fim = "concluido";
+            else if (ev.tipo === "parado") fim = "parado";
+          }
+        }
+      }
+    } catch {
+      // Rede caiu ou o fetch foi abortado. Abort intencional (Parar) sai
+      // limpo como "parado"; queda de conexão vira erro visível com
+      // Continuar do último cursor recebido — nunca "rodando" eterno.
+      if (!ctl.signal.aborted) {
+        falhaStream = ERRO_CONEXAO;
+      } else {
+        fim = "parado";
+      }
+    } finally {
+      if (abortRef.current === ctl) abortRef.current = null;
+      setParando(false);
+    }
+    if (falhaStream) {
+      setErro(falhaStream);
+      setCursor(ultimoToken);
       setProgresso(acumulado);
-      setCursor(token);
-    } while (token && !pararRef.current);
-    setFase(token ? "parado" : "concluido");
+      setFase("parado");
+    } else if (fim === "concluido") {
+      setCursor(null);
+      setFase("concluido");
+    } else if (fim === "parado") {
+      setCursor(ultimoToken);
+      setProgresso(acumulado);
+      setFase("parado");
+    } else {
+      // Stream fechou sem evento final (servidor caiu no meio).
+      setErro(ERRO_SEM_FIM);
+      setCursor(ultimoToken);
+      setProgresso(acumulado);
+      setFase("parado");
+    }
     router.refresh();
   }
 
@@ -199,12 +294,12 @@ export function RegenerarTodasRetrospectivas({
               variant="outline"
               disabled={parando}
               onClick={() => {
-                pararRef.current = true;
                 setParando(true);
+                abortRef.current?.abort();
               }}
             >
               <CircleNotch size={14} aria-hidden className="animate-spin" />
-              {parando ? "Parando no fim do trecho…" : "Parar"}
+              {parando ? "Parando…" : "Parar"}
             </Button>
           )}
           {fase === "parado" && (

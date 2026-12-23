@@ -163,7 +163,11 @@ export function CenaRegistrosEditorial({
   tela: Extract<TelaAgregada, { tipo: "registros" }>;
   parado: boolean;
 }) {
-  const resumo = tela.registros.origem === "resumo-notas";
+  // Resumo de notas e resumo com documento de anexo saem sem aspas:
+  // foram escritos pelo modelo no lote, não são fala literal do mentor.
+  const resumo =
+    tela.registros.origem === "resumo-notas" ||
+    tela.registros.origem === "resumo-anexos";
   const notas = tela.registros.encontros.flatMap((e) =>
     e.trechos.map((trecho) => ({ ...trecho, numero: e.numero })),
   );

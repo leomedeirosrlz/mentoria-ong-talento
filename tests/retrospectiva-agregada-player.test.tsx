@@ -310,8 +310,26 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     expect(canvas).not.toBeNull();
     if (canvas) canvas.dataset.pronto = "true";
 
+    // Ordem da dock: Compartilhar proeminente (com texto) · Salvar PNG
+    // (círculo só com ícone) · Ajustes por último.
+    const botoesAcoes = [...m.alvo.querySelectorAll<HTMLButtonElement>("footer button")].filter(
+      (b) => b.getAttribute("aria-label"),
+    );
+    const rotulosAcoes = botoesAcoes.map((b) => b.getAttribute("aria-label"));
+    const iCompartilhar = rotulosAcoes.indexOf("Compartilhar cartaz");
+    const iSalvar = rotulosAcoes.findIndex((r) => r?.startsWith("Salvar PNG"));
+    const iAjustar = rotulosAcoes.indexOf("Ajustar cartaz");
+    expect(iCompartilhar).toBeGreaterThanOrEqual(0);
+    expect(iSalvar).toBe(iCompartilhar + 1);
+    expect(iAjustar).toBe(iSalvar + 1);
+
+    const btnShare = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Compartilhar cartaz"]')!;
+    expect(btnShare.getAttribute("data-sem-hover")).toBeNull();
+    expect(btnShare.textContent).toContain("Compartilhar");
+
     const btnSalvar = m.alvo.querySelector<HTMLButtonElement>('[aria-label^="Salvar PNG"]')!;
-    expect(btnSalvar.getAttribute("data-sem-hover")).toBeNull();
+    expect(btnSalvar.textContent?.trim()).toBe("");
+    expect(btnSalvar.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
 
     // Abre ajustes e confirma ausência do toggle "Meu nome" para mentor (S1)
     const btnAjustar = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Ajustar cartaz"]')!;
@@ -326,8 +344,8 @@ describe("CenaCardFinalAgregado e StoriesPlayerAgregado", () => {
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     expect(m.alvo.textContent).toContain("PNG salvo");
 
-    // Compartilhar cartaz chama navigator.share
-    const btnShare = m.alvo.querySelector<HTMLButtonElement>('[aria-label="Compartilhar cartaz"]')!;
+    // Compartilhar cartaz chama navigator.share — é o botão proeminente
+    // com texto visível (o download virou o círculo ao lado).
     await act(async () => {
       clicar(btnShare);
     });

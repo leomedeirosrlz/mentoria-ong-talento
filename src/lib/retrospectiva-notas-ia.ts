@@ -1,7 +1,10 @@
 // Títulos e resumos das notas internas do mentor (spec 034, US6). Roda só no
-// lote, nunca na visita, e só com RETROSPECTIVA_NOTAS_IA=1. É a ÚNICA
-// exceção ao contrato do provedor da engine (retrospectiva-engine-fatos.ts),
-// e vale só para a edição do mentor, com as notas que ele mesmo escreveu:
+// lote, nunca na visita, e só com RETROSPECTIVA_NOTAS_IA=1 — ou com
+// RETROSPECTIVA_ANEXOS_IA=1 quando há documento de anexo no payload (o
+// anexo é insumo deste mesmo prompt, campo documento por encontro, não
+// uma segunda chamada). É a ÚNICA exceção ao contrato do provedor da
+// engine (retrospectiva-engine-fatos.ts), e vale só para a edição do
+// mentor, com as notas que ele mesmo escreveu:
 //
 //   · entram no prompt tema, reflexões, observações e o detalhe do próximo
 //     passo "outro" de cada encontro realizado, aparados e com nomes,
@@ -41,6 +44,12 @@ export type NotaEncontroIa = {
   reflexoes: string | null;
   observacoes: string | null;
   proximoPassoDetalhe: string | null;
+  /** Trecho higienizado de documento PDF anexado pelo mentor neste
+   *  encontro (só entra quando RETROSPECTIVA_ANEXOS_IA=1, via a mescla
+   *  de retrospectiva-anexos-ia.ts). É complemento da anotação do mesmo
+   *  encontro, para detalhar o que ela traz pobre ou genérico; a voz do
+   *  resumo continua nas anotações. Ausente: o prompt não muda nada. */
+  documento?: string | null;
 };
 
 /** Notas de UMA dupla do mentor, carregadas sob a sessão dele. Ficam só em
@@ -61,7 +70,7 @@ const CONTATO = [
   /(?:\+?\d[\d\s().-]{7,}\d)/g, // telefone, CPF, conta
 ];
 
-function semAcento(texto: string) {
+export function semAcento(texto: string) {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
 
@@ -108,6 +117,7 @@ type EncontroNoPrompt = {
   reflexoes?: string;
   observacoes?: string;
   proximo_passo?: string;
+  documento?: string;
 };
 
 export function encontrosDoPrompt(notas: NotasDaDupla): EncontroNoPrompt[] {
@@ -118,16 +128,19 @@ export function encontrosDoPrompt(notas: NotasDaDupla): EncontroNoPrompt[] {
       const reflexoes = higienizarNota(e.reflexoes, partes);
       const observacoes = higienizarNota(e.observacoes, partes);
       const proximo = higienizarNota(e.proximoPassoDetalhe, partes);
+      const documento = higienizarNota(e.documento ?? null, partes);
       return {
         numero: e.numero,
         ...(tema ? { tema } : {}),
         ...(reflexoes ? { reflexoes } : {}),
         ...(observacoes ? { observacoes } : {}),
         ...(proximo ? { proximo_passo: proximo } : {}),
+        ...(documento ? { documento } : {}),
       };
     })
     // tema sozinho já tem tela própria (trilha): só vale com nota escrita
-    .filter((e) => e.reflexoes || e.observacoes || e.proximo_passo)
+    // ou com documento anexado pelo mentor
+    .filter((e) => e.reflexoes || e.observacoes || e.proximo_passo || e.documento)
     .slice(-ENCONTROS_MAX);
 }
 
@@ -136,16 +149,25 @@ export function montarPromptNotas(
   sessao: boolean,
 ): MsgChat[] {
   const unidade = sessao ? "sessão" : "encontro";
+  // Com documento anexado no payload, o prompt ganha a explicação do
+  // campo e aceita um resumo só. Sem documento, as mensagens são byte a
+  // byte as do desenho original das notas (teste trava isso).
+  const temDocumento = encontros.some((e) => e.documento);
   return [
     {
       role: "system",
       content: [
         `Você ajuda a montar a retrospectiva de uma pessoa voluntária que foi mentora de um jovem. Abaixo estão as anotações internas que ela escreveu depois de cada ${unidade}.`,
-        `Escolha de ${MIN_RESUMOS} a ${MAX_RESUMOS} ${sessao ? "sessões" : "encontros"} mais marcantes e escreva, para cada um, um título curto (até ${TITULO_MAX} caracteres) e um resumo de uma ou duas frases (até ${RESUMO_MAX} caracteres).`,
+        ...(temDocumento
+          ? [
+              "Alguns encontros trazem o campo documento, com um trecho de um documento que ela anexou como evidência naquele encontro. As anotações que ela escreveu são a fonte principal da voz do resumo. Use o documento só como complemento para detalhar o que as anotações trazem pobre, omisso ou genérico: atividades realizadas, listas, pontuações e descrições concretas de instrumentos preenchidos que só estão no documento. Onde as anotações já detalham bem, siga a narrativa delas: o documento não atropela nem substitui o que ela escreveu. Não diga que ela escreveu o documento. Trate o que vier do documento no mesmo registro genérico das anotações: sem nome próprio, referindo-se só à dupla ou à pessoa mentorada, e sem detalhar problema pessoal, mesmo se o documento trouxer saúde, família, conflito, diagnóstico ou afins; nesse caso vale no máximo um tema genérico e abstrato, nunca o detalhe identificável. O enriquecimento válido é só o detalhe não sensível: atividades realizadas, instrumentos e temas trabalhados, evolução, marcos, listas e pontuações genéricas.",
+            ]
+          : []),
+        `Escolha de ${temDocumento ? 1 : MIN_RESUMOS} a ${MAX_RESUMOS} ${sessao ? "sessões" : "encontros"} mais marcantes e escreva, para cada um, um título curto (até ${TITULO_MAX} caracteres) e um resumo de uma ou duas frases (até ${RESUMO_MAX} caracteres).`,
         `Espalhe a escolha pela jornada: quando houver notas no começo, no meio e no fim, pegue ${sessao ? "sessões" : "encontros"} de cada parte, sem deixar de fora os primeiros só porque são de apresentação.`,
         "Escreva em português do Brasil, falando com a pessoa mentora na segunda pessoa (você), sobre o trabalho da dupla: o que vocês conversaram, o que você percebeu e o que combinaram.",
         "Chame o jovem só de 'a pessoa mentorada'. Não use nomes, marcadores entre colchetes, contatos, datas, números de documento nem detalhes de saúde, família, dinheiro, religião, sexualidade, situação legal ou violência. Se uma nota só fala disso, pule esse encontro.",
-        "Não invente nada que não esteja nas notas. Sem travessão, sem aspas, sem emoji.",
+        `Não invente nada que não esteja ${temDocumento ? "nas anotações e no documento" : "nas notas"}. Sem travessão, sem aspas, sem emoji.`,
         'Responda só com JSON, sem texto em volta: {"encontros":[{"numero":1,"titulo":"...","resumo":"..."}]}',
       ].join("\n"),
     },
@@ -158,12 +180,29 @@ export function montarPromptNotas(
 // Assuntos que não saem da nota para a tela, mesmo resumidos (LGPD, dado
 // sensível de terceiro). A lista é larga de propósito: um falso positivo só
 // tira um resumo da pilha.
-const SENSIVEL =
-  /\b(?:saude|doen[cç]a|doente|diagnost\w*|depress\w*|ansiedade|ansios\w*|terapia|terapeuta|psicolog\w*|psiquiatr\w*|remedio\w*|medicament\w*|gravid\w*|gestante|aborto|luto|falec\w*|morte|morreu|suicid\w*|autolesao|automutila\w*|violencia|abuso|agress\w*|assedio|policia|preso|presa|prisao|processo judicial|droga\w*|alcool\w*|divida\w*|salario|renda familiar|religi\w*|igreja|sexual\w*|orientacao sexual|transi[cç]ao|imigra\w*|deficiencia|laudo)\b/;
+export const SENSIVEL =
+  /\b(?:saude|doen[cç]a|doente|diagnost\w*|depress\w*|ansiedade|ansios\w*|terapia|terapeuta|psicolog\w*|psiquiatr\w*|remedio\w*|medicament\w*|gravid\w*|gestante|aborto|luto|falec\w*|morte|morreu|suicid\w*|autolesao|automutila\w*|violencia|abuso|agress\w*|assedio|policia|preso|presa|prisao|processo judicial|droga\w*|alcool\w*|divida\w*|salario|renda familiar|famili\w*|conflit\w*|brig\w*|problema pessoal|problemas pessoais|religi\w*|igreja|sexual\w*|orientacao sexual|transi[cç]ao|imigra\w*|deficiencia|laudo)\b/;
+
+/** Tira, frase a frase, o que casa com o filtro sensível ANTES de ir ao
+ *  provedor (adendo genérico): o detalhe pessoal específico nunca vira
+ *  insumo; o resto do texto, não sensível, continua valendo. Sem
+ *  pontuação, o bloco inteiro é uma frase só e cai junto se casar
+ *  (falha para o lado seguro). Quem chama conta `removidas`. */
+export function removerFrasesSensiveis(texto: string): { texto: string; removidas: number } {
+  const ficam: string[] = [];
+  let removidas = 0;
+  for (const frase of texto.split(/(?<=[.!?])\s+/)) {
+    const limpa = frase.trim();
+    if (!limpa) continue;
+    if (SENSIVEL.test(semAcento(limpa).toLowerCase())) removidas += 1;
+    else ficam.push(limpa);
+  }
+  return { texto: ficam.join(" "), removidas };
+}
 const PRIMEIRA_PESSOA = /\b(?:minha|minhas|meu|meus|mim|comigo)\b/i;
 const PROIBIDO = /[—–"“”‘’«»`*#_[\]{}<>|@\\]|https?:|www\.|\d{4,}|[\p{Extended_Pictographic}]/u;
 
-function textoValido(texto: unknown, min: number, max: number, partes: readonly string[]) {
+export function textoValido(texto: unknown, min: number, max: number, partes: readonly string[]) {
   if (typeof texto !== "string") return null;
   const limpo = texto.replace(/\s+/g, " ").trim();
   if (limpo.length < min || limpo.length > max) return null;
@@ -176,7 +215,7 @@ function textoValido(texto: unknown, min: number, max: number, partes: readonly 
   return limpo;
 }
 
-function jsonDaResposta(bruto: string): unknown {
+export function jsonDaResposta(bruto: string): unknown {
   const sem = bruto.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   const inicio = sem.indexOf("{");
   const fim = sem.lastIndexOf("}");
@@ -189,11 +228,14 @@ function jsonDaResposta(bruto: string): unknown {
 }
 
 /** Devolve o momento de registros resumidos ou null. Cada item inválido sai
- *  sozinho; com menos de MIN_RESUMOS válidos, a dupla fica sem resumo. */
+ *  sozinho; com menos de MIN_RESUMOS válidos, a dupla fica sem resumo.
+ *  Quando o anexo participou do prompt, a origem é "resumo-anexos" e um
+ *  resumo só já vale: documento bom é raro e não se desperdiça. */
 export function resumosValidos(
   bruto: string | null | undefined,
   notas: NotasDaDupla,
   numerosNoPrompt: readonly number[],
+  origem: MomentoRegistros["origem"] = "resumo-notas",
 ): MomentoRegistros | null {
   if (!bruto) return null;
   const json = jsonDaResposta(bruto) as { encontros?: unknown } | null;
@@ -213,12 +255,12 @@ export function resumosValidos(
     itens.push({ numero, titulo: t, resumo: r });
     if (itens.length === MAX_RESUMOS) break;
   }
-  if (itens.length < MIN_RESUMOS) return null;
+  if (itens.length < (origem === "resumo-anexos" ? 1 : MIN_RESUMOS)) return null;
   itens.sort((a, b) => a.numero - b.numero);
   return {
     tipo: "registros",
     sessao: notas.sessao,
-    origem: "resumo-notas",
+    origem,
     encontros: itens.map(({ numero, titulo, resumo }) => ({
       numero,
       trechos: [{ rotulo: titulo, texto: resumo }],
@@ -270,7 +312,12 @@ export function resumosDaMontagemPublicada(
   for (const cena of sequencia as { tipo?: unknown; indiceCapitulo?: unknown; momento?: unknown }[]) {
     const momento = cena?.momento as Partial<MomentoRegistros> | undefined;
     if (cena?.tipo !== "momento" || momento?.tipo !== "registros") continue;
-    if (momento.origem !== "resumo-notas" || !Array.isArray(momento.encontros)) continue;
+    if (
+      (momento.origem !== "resumo-notas" && momento.origem !== "resumo-anexos") ||
+      !Array.isArray(momento.encontros)
+    ) {
+      continue;
+    }
     const duplaId = (copyPorCapitulo as { indiceCapitulo?: unknown; duplaId?: unknown }[]).find(
       (b) => b?.indiceCapitulo === cena.indiceCapitulo,
     )?.duplaId;
@@ -287,7 +334,7 @@ export function resumosDaMontagemPublicada(
     saida[duplaId] = {
       tipo: "registros",
       sessao: momento.sessao === true,
-      origem: "resumo-notas",
+      origem: momento.origem,
       encontros,
     };
   }

@@ -39,6 +39,12 @@ import {
   type ModeloCartazAgregado,
   type PreferenciasCartazAgregado,
 } from "./cartaz-agregado";
+import {
+  baixarArquivo,
+  compartilharArquivo,
+  ehCancelamentoShare,
+  nomeArquivoCartazAgregado,
+} from "./cartaz-compartilhar";
 import styles from "./cartaz.module.css";
 import { BotaoShader } from "./botao-shader";
 
@@ -49,31 +55,8 @@ interface Props {
   onRipple?: (x: number, y: number, forca?: number) => void;
 }
 
-function baixar(arquivo: File) {
-  const url = URL.createObjectURL(arquivo);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = arquivo.name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-}
-
-function nomeArquivoCartaz(
-  modelo: ModeloCartazAgregado,
-  formato: PreferenciasCartazAgregado["formato"],
-) {
-  return `realiza-${modelo}-${formato.replace(":", "x")}.png`;
-}
-
-function ehCancelamentoShare(erro: unknown) {
-  return (
-    (erro instanceof Error ||
-      (typeof DOMException !== "undefined" && erro instanceof DOMException)) &&
-    erro.name === "AbortError"
-  );
-}
+// baixar/nome de arquivo/cancelamento de share moram em
+// cartaz-compartilhar.ts, compartilhados com o modo linear.
 
 type CachePng = {
   modelo: ModeloCartazAgregado;
@@ -323,7 +306,7 @@ export function CenaCardFinalAgregado({
           destaques,
           arquivo: new File(
             [blob],
-            nomeArquivoCartaz(modelo.id, preferencias.formato),
+            nomeArquivoCartazAgregado(modelo.id, preferencias.formato),
             { type: "image/png" },
           ),
         };
@@ -381,14 +364,10 @@ export function CenaCardFinalAgregado({
     if (!blob) throw new Error("png");
     return new File(
       [blob],
-      nomeArquivoCartaz(modelo.id, preferencias.formato),
+      nomeArquivoCartazAgregado(modelo.id, preferencias.formato),
       { type: "image/png" },
     );
   };
-
-  const podeCompartilharArquivo = (png: File) =>
-    typeof navigator.share === "function" &&
-    Boolean(navigator.canShare?.({ files: [png] }));
 
   const salvar = async (compartilhar: boolean) => {
     try {
@@ -396,15 +375,10 @@ export function CenaCardFinalAgregado({
       // Mantém navigator.share síncrono no gesto do clique quando o PNG já está em cache.
       const png = pngCache ?? (await gerarPng());
       if (compartilhar) {
-        if (podeCompartilharArquivo(png)) {
-          await navigator.share({ title: modelo.nome, files: [png] });
-        } else {
-          baixar(png);
-          setSalvo(modelo.id);
-          toast.info("Compartilhamento não disponível aqui — imagem baixada.");
-        }
+        const resultado = await compartilharArquivo(png, modelo.nome);
+        if (resultado === "baixou") setSalvo(modelo.id);
       } else {
-        baixar(png);
+        baixarArquivo(png);
         setSalvo(modelo.id);
       }
     } catch (erro) {
@@ -574,31 +548,41 @@ export function CenaCardFinalAgregado({
           )}
         </AnimatePresence>
         <div className={styles.acoes}>
+          {/* compartilhar é a ação principal (mesmo layout do card
+              não-agregado); baixar o PNG vira o ícone secundário — o
+              fallback do share já baixa quando não há suporte */}
           <BotaoShader
             variante="borda"
             borda="continua"
             estatico={parado}
             onRipple={onRipple}
-            ariaLabel={`Salvar PNG ${preferencias.formato}`}
+            ariaLabel="Compartilhar cartaz"
             className={styles.salvar}
-            onClick={() => void salvar(false)}
+            onClick={() => void salvar(true)}
           >
-            {salvo === modelo.id ? <Check size={18} /> : <ArrowDown size={18} />}
-            <span role="status">
-              {salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}
-            </span>
+            <ShareNetwork size={18} aria-hidden="true" />
+            <span>Compartilhar</span>
           </BotaoShader>
           <Button
             variant={null}
             size={null}
             type="button"
             className={styles.secundario}
-            aria-label="Compartilhar cartaz"
-            title="Compartilhar"
-            onClick={() => void salvar(true)}
+            aria-label={`${salvo === modelo.id ? "PNG salvo" : "Salvar PNG"} ${preferencias.formato}`}
+            title={salvo === modelo.id ? "PNG salvo" : "Salvar PNG"}
+            onClick={() => void salvar(false)}
           >
-            <ShareNetwork size={19} aria-hidden="true" />
+            {salvo === modelo.id ? (
+              <Check size={19} aria-hidden="true" />
+            ) : (
+              <ArrowDown size={19} aria-hidden="true" />
+            )}
           </Button>
+          {/* o "PNG salvo" saía no texto do botão; sem texto visível, o
+              anúncio continua numa região de status só pro leitor de tela */}
+          <span role="status" className="sr-only">
+            {salvo === modelo.id ? "PNG salvo" : ""}
+          </span>
           <Button
             variant={null}
             size={null}
