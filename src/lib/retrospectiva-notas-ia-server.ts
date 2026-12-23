@@ -66,7 +66,7 @@ async function resumirDupla(
         modelo: cfg ? modeloDoTier(cfg, "forte") : undefined,
         fallbacks: cfg ? fallbacksDoTier(cfg, "forte") : undefined,
         esforco: cfg ? esforcoDoTier(cfg, "forte") : "baixo",
-        maxTokens: 4096,
+        maxTokens: 10000,
         timeoutMs: TIMEOUT_NOTAS_MS,
       },
     ).then((r) => {

@@ -251,7 +251,7 @@ describe("lote com resumo das notas", () => {
     expect(m.chamarModelo.mock.calls[0][1]).toBe("retro-notas:d1");
     // Teto de geração das notas: 60s (a geração real estourava os 12s antigos).
     expect(TIMEOUT_NOTAS_MS).toBe(60_000);
-    expect(m.chamarModelo.mock.calls[0][2]).toMatchObject({ timeoutMs: TIMEOUT_NOTAS_MS, maxTokens: 4096 });
+    expect(m.chamarModelo.mock.calls[0][2]).toMatchObject({ timeoutMs: TIMEOUT_NOTAS_MS, maxTokens: 10000 });
     // Tier forte da Liza: modelo/fallbacks/esforço vêm da cfg injetada, e
     // o loader roda uma vez por lote, nunca por dupla.
     expect(carregarIaConfig).toHaveBeenCalledTimes(1);
