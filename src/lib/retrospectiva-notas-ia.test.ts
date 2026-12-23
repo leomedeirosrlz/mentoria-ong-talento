@@ -258,6 +258,40 @@ describe("lote com resumo das notas", () => {
     expect(temRegistros(fora)).toBe(false);
   });
 
+  it("motivo observável: validador_recusou e poucos encontros nos contadores e no log", async () => {
+    vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    try {
+      m.chamarModelo.mockResolvedValueOnce(resposta("não sei"));
+      const recusado = await executarLoteRetrospectiva([par()], {
+        persistir: true,
+        registrar: async () => ({ id: "v1" }),
+        carregarNotas: async () => [notas()],
+      });
+      expect(recusado.contadoresResumoIA.validador_recusou).toBe(1);
+      expect(recusado.contadoresResumoIA.ok).toBe(0);
+      const linha = log.mock.calls
+        .map((c) => String(c[0]))
+        .find((s) => s.startsWith("retro-resumo-ia:"));
+      expect(linha).toBe('retro-resumo-ia: {"validador_recusou":1}');
+
+      log.mockClear();
+      const poucas = {
+        ...notas(),
+        encontros: [notas().encontros[0]],
+      };
+      const semEncontros = await executarLoteRetrospectiva([par()], {
+        persistir: true,
+        registrar: async () => ({ id: "v1" }),
+        carregarNotas: async () => [poucas],
+      });
+      expect(m.chamarModelo).toHaveBeenCalledTimes(1);
+      expect(semEncontros.contadoresResumoIA.poucos_encontros_prompt).toBe(1);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("jovem nunca passa pelo resumo", async () => {
     vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
     const carregarNotas = vi.fn(async () => [notas()]);
