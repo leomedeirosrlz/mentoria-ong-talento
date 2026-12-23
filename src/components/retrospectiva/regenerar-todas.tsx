@@ -97,7 +97,12 @@ export function RegenerarTodasRetrospectivas({
         const data = (await res.json().catch(() => null)) as {
           error?: string;
         } | null;
-        setErro(data?.error ?? ERRO_CONEXAO);
+        // redirect silencioso pro login = sessão caída (mesmo gesto do chat)
+        const mensagem =
+          res.redirected && res.ok
+            ? "Sua sessão expirou. Entre de novo pelo login."
+            : (data?.error ?? ERRO_CONEXAO);
+        setErro(mensagem);
         setCursor(inicio);
         setFase("erro");
         router.refresh();

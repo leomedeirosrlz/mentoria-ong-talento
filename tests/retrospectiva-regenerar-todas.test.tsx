@@ -155,6 +155,28 @@ describe("Regenerar todas (stream SSE)", () => {
     desmontar();
   });
 
+  it("redirect pro login (sessão caída) vira mensagem de sessão expirada", async () => {
+    mocks.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      redirected: true,
+      headers: { get: () => "text/html" },
+      body: {},
+      json: async () => {
+        throw new Error("not json");
+      },
+    });
+    const { desmontar } = montar(<RegenerarTodasRetrospectivas />);
+    await abrirEConfirmar();
+    await esperar();
+
+    expect(document.querySelector("[role=alert]")?.textContent).toContain(
+      "sessão expirou",
+    );
+    expect(botao("Parar")).toBeUndefined();
+    desmontar();
+  });
+
   it("evento de erro no meio: erro visível e Continuar retoma do último cursor", async () => {
     mocks.fetch
       .mockResolvedValueOnce(
