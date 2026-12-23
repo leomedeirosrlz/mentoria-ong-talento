@@ -50,9 +50,18 @@ describe("Ritmo e textos da história do jovem", () => {
   });
 
   it("toda cena depois da abertura tem a sua pergunta, curta", () => {
-    const pausas = telas.slice(1).map(tempoDaPergunta);
+    const pausas = telas.slice(1).map((t) => tempoDaPergunta(t));
     expect(Math.min(...pausas)).toBeGreaterThanOrEqual(1500);
     expect(Math.max(...pausas)).toBeLessThanOrEqual(2400);
+    const pausasDesktop = telas.slice(1).map((t) => tempoDaPergunta(t, true));
+    for (let i = 0; i < pausas.length; i++) {
+      expect(pausasDesktop[i]).toBe(pausas[i] + 900);
+    }
+    expect(tempoDaPergunta(telas[0], true)).toBe(0);
+    const tempoJuntos = de(telas, "tempo_juntos")!;
+    expect(duracaoDaTelaAgregada(tempoJuntos, true)).toBeGreaterThan(
+      duracaoDaTelaAgregada(tempoJuntos, false),
+    );
   });
 
   it("pergunta pelo primeiro dia e responde com a data", () => {

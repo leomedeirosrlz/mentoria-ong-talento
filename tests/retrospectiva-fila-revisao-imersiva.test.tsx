@@ -353,6 +353,9 @@ describe("modo de revisão imersivo na fila", () => {
     expect(mostrar.textContent).toContain("Mentor Um");
     expect(mostrar.textContent).toContain("Mentor");
     expect(mostrar.textContent).not.toMatch(/pendente/i);
+    // O fundo escuro de CRISTAL precisa vencer bg-white/8 de PILULA no merge.
+    expect(mostrar.className).toContain("bg-[rgba(14,22,22,0.78)]");
+    expect(mostrar.className).not.toContain("bg-white/8");
 
     // Rejeitar por atalho com os controles recolhidos ainda mostra o motivo.
     await act(async () => {

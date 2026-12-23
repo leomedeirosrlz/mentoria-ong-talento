@@ -443,9 +443,11 @@ export function periodoPorExtenso(inicio: string, fim: string) {
 export function CenaTempoJuntos({
   tela,
   parado,
+  desktop = false,
 }: {
   tela: Extract<TelaAgregada, { tipo: "tempo_juntos" }>;
   parado: boolean;
+  desktop?: boolean;
 }) {
   const meses = useMemo(
     () => mesesEntre(tela.inicio, tela.fim),
@@ -454,7 +456,7 @@ export function CenaTempoJuntos({
   const texto = duracaoTexto(tela.duracao);
   const [numero, ...resto] = texto.split(" ");
   const periodo = periodoPorExtenso(tela.inicio, tela.fim);
-  const { duracaoMs, pousoMs } = cronogramaFolhas(meses.length);
+  const { duracaoMs, pousoMs } = cronogramaFolhas(meses.length, desktop);
   const valor = Number(numero);
   // A frase do período chega junto com o pouso da última folha.
   const pouso = Math.max(0.3, (pousoMs - 350) / 1000);
@@ -464,7 +466,7 @@ export function CenaTempoJuntos({
         <div className={styles.cabeca}>
           {meses.length > 0 && (
             <div className={styles.objeto}>
-              <ArteCalendario meses={meses} parado={parado} />
+              <ArteCalendario meses={meses} parado={parado} desktop={desktop} />
             </div>
           )}
           <h2 className={styles.total}>

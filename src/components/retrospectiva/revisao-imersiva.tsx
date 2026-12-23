@@ -449,9 +449,9 @@ export function RevisaoImersivaDialog({
             onClick={() => setRecolhido(false)}
             aria-label="Mostrar controles da revisão"
             className={cn(
-              CRISTAL,
               PILULA,
-              "pointer-events-auto max-w-[calc(100vw-1.5rem)] gap-2 pl-3 pr-4",
+              CRISTAL,
+              "pointer-events-auto max-w-[calc(100vw-1.5rem)] gap-2 pl-3 pr-4 hover:bg-[rgba(14,22,22,0.9)]",
             )}
           >
             <CaretUp size={16} weight="bold" />
@@ -468,13 +468,13 @@ export function RevisaoImersivaDialog({
             )}
           </Button>
         ) : (
-          <div className="pointer-events-none flex w-full max-w-5xl flex-wrap items-center justify-center gap-2 [@media(max-height:560px)]:gap-1.5">
+          <div className="pointer-events-none flex w-full max-w-[calc(100vw-1.5rem)] flex-wrap items-center justify-center gap-2 [@media(max-height:560px)]:gap-1.5">
             {/* Identidade: posição, nome e papel têm prioridade; sem caixa-mãe. */}
             <div
               data-cluster-revisao="identidade"
               className={cn(
                 CRISTAL,
-                "pointer-events-auto flex min-w-0 max-w-full flex-1 basis-[min(100%,19rem)] items-center gap-1.5 rounded-2xl p-1.5 sm:basis-auto",
+                "pointer-events-auto flex min-w-0 max-w-full flex-1 basis-[min(100%,19rem)] items-center gap-1.5 rounded-2xl p-1.5 sm:flex-none sm:basis-auto",
               )}
             >
               <Button

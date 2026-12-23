@@ -100,4 +100,16 @@ describe("folhas do tempo juntos", () => {
     expect(folhas.at(-1)?.dia).toBe("OUT");
     expect(mesesEntre("2025-12-01", "2026-01-31")).toHaveLength(2);
   });
+
+  it("dá ritmo de leitura mais calmo no desktop sem alterar o mobile", () => {
+    const mobileFolhas = cronogramaFolhas(3);
+    const desktopFolhas = cronogramaFolhas(3, true);
+    expect(mobileFolhas.duracaoMs).toBe(1600);
+    expect(desktopFolhas.duracaoMs).toBe(2740);
+    expect(desktopFolhas.pousoMs).toBe(600 + desktopFolhas.duracaoMs);
+    expect(duracaoTempoJuntosMs("2026-10-08", "2026-12-17")).toBe(4800);
+    expect(duracaoTempoJuntosMs("2026-10-08", "2026-12-17", true)).toBe(7000);
+    expect(cronogramaFolhas(9, true).duracaoMs).toBe(4400);
+    expect(duracaoTempoJuntosMs("2026-02-12", "2026-10-29", true)).toBe(8600);
+  });
 });

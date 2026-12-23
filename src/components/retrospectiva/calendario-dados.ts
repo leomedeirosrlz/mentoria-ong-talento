@@ -88,9 +88,11 @@ const FOLHAS_VISIVEIS_NA_PILHA = 3;
  * número do título: `passoDaContagem(ms, alvo, duracaoMs).posicao`. Poucos
  * meses voam devagar; muitos, em revoada, sem passar de 3,2 s.
  */
-export function cronogramaFolhas(n: number) {
+export function cronogramaFolhas(n: number, desktop = false) {
   const folhas = Math.max(1, Math.floor(n));
-  const duracaoMs = Math.min(3200, 1100 + 250 * (folhas - 1));
+  const duracaoMs = desktop
+    ? Math.min(4400, 1900 + 420 * (folhas - 1))
+    : Math.min(3200, 1100 + 250 * (folhas - 1));
   return {
     duracaoMs,
     alvo: folhas > 1 ? folhas - 2 + VOO_DA_FOLHA : 0,
@@ -148,7 +150,10 @@ export function estadoDaFolha(
  * folhas voando e a frase 1,8 s no pouso, nunca menos de 4,8 s. A cena e a
  * barra de progresso leem daqui para fecharem juntas.
  */
-export function duracaoTempoJuntosMs(inicio: string, fim: string) {
+export function duracaoTempoJuntosMs(inicio: string, fim: string, desktop = false) {
   const folhas = Math.max(1, mesesEntre(inicio, fim).length);
-  return Math.max(4800, cronogramaFolhas(folhas).pousoMs + 1800);
+  const { pousoMs } = cronogramaFolhas(folhas, desktop);
+  return desktop
+    ? Math.max(7000, pousoMs + 3600)
+    : Math.max(4800, pousoMs + 1800);
 }
