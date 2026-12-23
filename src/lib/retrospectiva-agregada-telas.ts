@@ -350,13 +350,13 @@ export function recadoDasMetas({
 // A segunda linha da pergunta entra 0,64 s depois da primeira; o resto é o
 // tempo de lê-la, mais curto que o de uma frase de resposta. A abertura não
 // tem pergunta e resposta: a frase de convite é a cena inteira.
-export function tempoDaPergunta(t: TelaAgregada) {
+export function tempoDaPergunta(t: TelaAgregada, desktop = false) {
   if (t.tipo === "abertura") return 0;
   const palavras = perguntaDaTela(t)
     .join(" ")
     .trim()
     .split(/\s+/u).length;
-  return Math.max(1500, 650 + palavras * 190);
+  return Math.max(1500, 650 + palavras * 190) + (desktop ? 900 : 0);
 }
 
 /** O contador gira 1,35 s por trecho e para 2,2 s em cada marco que
@@ -440,22 +440,22 @@ function primeiroNome(nome: string | null | undefined): string | null {
   return primeiro || null;
 }
 
-export function duracaoDaTelaAgregada(tela: TelaAgregada): number {
-  const espera = tempoDaPergunta(tela);
+export function duracaoDaTelaAgregada(tela: TelaAgregada, desktop = false): number {
+  const espera = tempoDaPergunta(tela, desktop);
   if (tela.tipo === "abertura")
     return ABERTURA.revelar + SAUDACAO_ABERTURA_MS + 3400;
-  return espera + tempoDaResposta(tela);
+  return espera + tempoDaResposta(tela, desktop);
 }
 
-function tempoDaResposta(tela: TelaAgregada): number {
+function tempoDaResposta(tela: TelaAgregada, desktop = false): number {
   // A conclusão chega por último: a tela espera a leitura dela.
   const fechoDaTela = conclusaoDaTela(tela);
   return (
-    tempoDoDado(tela) + (fechoDaTela ? 900 + leitura([fechoDaTela]) : 0)
+    tempoDoDado(tela, desktop) + (fechoDaTela ? 900 + leitura([fechoDaTela]) : 0)
   );
 }
 
-function tempoDoDado(tela: TelaAgregada): number {
+function tempoDoDado(tela: TelaAgregada, desktop = false): number {
   const extra = "copies" in tela ? leitura(tela.copies.map((c) => c.texto)) : 0;
   switch (tela.tipo) {
     case "abertura":
@@ -479,7 +479,7 @@ function tempoDoDado(tela: TelaAgregada): number {
       return 6300 + (tela.destaque === "assuntos" ? leitura([tema]) : 0);
     }
     case "tempo_juntos":
-      return duracaoTempoJuntosMs(tela.inicio, tela.fim);
+      return duracaoTempoJuntosMs(tela.inicio, tela.fim, desktop);
     case "horas":
       return duracaoDasHoras(
         tela.minutos,

@@ -69,6 +69,7 @@ import { RetroShaderCanvas } from "./shader-canvas";
 import { useTransicaoRetrospectiva } from "./transicao-retrospectiva";
 import { TempoDaCena } from "./use-batida";
 import { useMovimentoReduzido } from "./use-movimento-reduzido";
+import { useRitmoDesktop } from "./use-ritmo-desktop";
 import styles from "./edicao.module.css";
 
 const CURVA = [0.24, 0.78, 0.18, 1] as const;
@@ -252,6 +253,7 @@ export function StoriesPlayerAgregado({
   const [pausaManual, setPausaManual] = useState(false);
 
   const parado = useMovimentoReduzido() || forcarBackend === "poster";
+  const ritmoDesktop = useRitmoDesktop();
   const arraste = useMotionValue(0);
   const fundoAtivo =
     !leitura && !segurando && !pausaManual && !expandindoTransicao;
@@ -312,11 +314,11 @@ export function StoriesPlayerAgregado({
     [tela?.id],
   );
   const duracao = useMemo(
-    () => (tela ? duracaoDaTelaAgregada(tela) : 4000),
-    [tela],
+    () => (tela ? duracaoDaTelaAgregada(tela, ritmoDesktop) : 4000),
+    [ritmoDesktop, tela],
   );
   const [inicio, fecho] = tela ? perguntaDaTela(tela) : ["", ""];
-  const espera = tela ? tempoDaPergunta(tela) : 0;
+  const espera = tela ? tempoDaPergunta(tela, ritmoDesktop) : 0;
   const fracao = useTransform(relogio.tempo, [0, duracao], [0, 1]);
 
   const paleta = useMemo(
@@ -960,7 +962,11 @@ export function StoriesPlayerAgregado({
                       <CenaNumerosTrilha tela={tela} parado={parado} />
                     )}
                     {tela.tipo === "tempo_juntos" && (
-                      <CenaTempoJuntos tela={tela} parado={parado} />
+                      <CenaTempoJuntos
+                        tela={tela}
+                        parado={parado}
+                        desktop={ritmoDesktop}
+                      />
                     )}
                     {tela.tipo === "horas" && (
                       <CenaHorasAgregada tela={tela} parado={parado} />

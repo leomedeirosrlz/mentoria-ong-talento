@@ -14,9 +14,11 @@ type Pessoa = {
   gravatar_url?: string | null;
 };
 
-/** Os dois discos sobrepostos que representam a dupla como unidade visual
- *  (mentor em lime à frente, mentorado em amarelo atrás). Com `linkar`, cada
- *  avatar abre o perfil da pessoa; sem, é só o símbolo decorativo. */
+/** Os dois discos lado a lado que representam a dupla como unidade visual
+ *  (mentor com anel verde, mentorado com anel amarelo). Sem sobreposição
+ *  agressiva: os dois rostos e as duas bordas de papel ficam inteiros em
+ *  qualquer largura. Com `linkar`, cada avatar abre o perfil da pessoa;
+ *  sem, é só o símbolo decorativo. */
 export function DuplaAvatares({
   mentor,
   mentorado,
@@ -28,18 +30,18 @@ export function DuplaAvatares({
   size?: number;
   linkar?: boolean;
 }) {
-  // os discos vivem sempre sobre bg-card — o anel casa com a superfície
-  const anel = "ring-2 ring-card";
+  // sem className ring-* aqui: tailwind-merge sobrescreveria o anel de papel
+  // emitido pelo <Avatar> (mentor verde, mentorado amarelo)
   const discos = [
     {
       pessoa: mentor,
       el: (
         <Avatar
+          papel="mentor"
           nome={mentor.nome_social ?? mentor.nome}
           src={mentor.avatar_path ? avatarPublicUrl(mentor.avatar_path) : null}
           fallbackSrc={mentor.gravatar_url ?? undefined}
           size={size}
-          className={anel}
         />
       ),
     },
@@ -51,30 +53,26 @@ export function DuplaAvatares({
           nome={mentorado.nome_social ?? mentorado.nome}
           src={mentorado.avatar_path ? avatarPublicUrl(mentorado.avatar_path) : null}
           size={size}
-          className={anel}
         />
       ),
     },
   ];
   return (
-    <span className="inline-flex shrink-0">
-      {discos.map(({ pessoa, el }, i) => {
-        // overlap ~30% do disco — proporcional pra leitura de "unidade"
-        // ficar igual em qualquer size (classe fixa variava de 20% a 40%)
-        const overlap =
-          i === 0 ? undefined : { marginInlineStart: -Math.round(size * 0.3) };
+    // gap-1.5 (6px) abre 2px de respiro entre os dois anéis externos de 2px;
+    // p-0.5 evita corte da borda em contêineres com overflow
+    <span className="inline-flex shrink-0 items-center gap-1.5 p-0.5">
+      {discos.map(({ pessoa, el }) => {
         return linkar ? (
           <Link
             key={pessoa.id}
             href={`/pessoas/${pessoa.id}`}
             aria-label={`Abrir perfil de ${pessoa.nome_social ?? pessoa.nome}`}
-            style={overlap}
             className="relative rounded-full transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {el}
           </Link>
         ) : (
-          <span key={pessoa.id} style={overlap} className="relative rounded-full">
+          <span key={pessoa.id} className="relative rounded-full">
             {el}
           </span>
         );

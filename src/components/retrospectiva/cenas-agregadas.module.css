@@ -511,3 +511,20 @@
   position: absolute;
   inset: 0;
 }
+
+@media (min-width: 768px) {
+  .conclusao {
+    margin-top: clamp(0px, 0.4dvh, 8px);
+  }
+}
+
+/* No modo imersivo da fila, reserva o pé para o dock/pílula flutuante
+   (precedente de cartaz.module.css). */
+:global([data-revisao-imersiva="true"]) .cena {
+  padding-bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px));
+}
+@media (min-width: 768px) {
+  :global([data-revisao-imersiva="true"]) .cena {
+    padding-bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  }
+}

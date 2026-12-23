@@ -166,3 +166,41 @@
     opacity: 0;
   }
 }
+
+/* No desktop a pilha vertical (calendário + número + período + conclusão)
+   passava de 100dvh; manter o orçamento abaixo de ~82dvh evita corte em
+   1280x720, 1440x900 e 1719x934 sem alterar o layout do celular. */
+@media (min-width: 768px) {
+  .cena {
+    padding-top: max(68px, 8.5dvh);
+    padding-bottom: max(28px, 4.5dvh);
+  }
+  .retrato {
+    gap: clamp(8px, 1.8dvh, 20px);
+  }
+  .objeto {
+    width: min(56vw, 26dvh, 17rem);
+  }
+  .total {
+    gap: clamp(2px, 0.5dvh, 6px);
+    font-size: min(8vw, 5.2dvh, 3.25rem);
+  }
+  .total strong {
+    font-size: min(34vw, 18dvh, 10.5rem);
+  }
+  .sub {
+    max-width: 28ch;
+    font-size: clamp(1.1rem, min(4.2vw, 3.2dvh), 1.8rem);
+  }
+}
+
+/* No modo imersivo da fila, reserva o pé para o dock/pílula flutuante
+   (precedente de cartaz.module.css). */
+:global([data-revisao-imersiva="true"]) .cena {
+  padding-bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px));
+}
+@media (min-width: 768px) {
+  :global([data-revisao-imersiva="true"]) .cena {
+    padding-bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  }
+}

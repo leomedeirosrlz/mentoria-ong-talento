@@ -192,10 +192,12 @@ export function DuplaWaAcao({
   return (
     <>
       {/* a primária abre o preview — o envio escolhe o canal lá dentro.
-          44px no mobile (size icon), rótulo curto no desktop */}
+          Botão outline padrão da casa (size default): 44x44px no toque e
+          32px de altura com largura fluida no desktop pointer:fine pra exibir
+          o rótulo inteiro sem corte (sem colidir com md:pointer-fine:size-8). */}
       <Button
         variant="outline"
-        size="icon"
+        size="default"
         onClick={() => setAberto(true)}
         aria-label={`${rotulo} ${destNome.split(" ")[0]}: ver a mensagem antes de enviar`}
         title={
@@ -204,7 +206,7 @@ export function DuplaWaAcao({
             : `${rotulo} ${destNome.split(" ")[0]} (sem WhatsApp cadastrado)`
         }
         className={cn(
-          "md:w-auto md:px-3",
+          "w-11 shrink-0 px-0 md:w-auto md:px-3",
           !waNudge && !nudge && "opacity-50"
         )}
       >

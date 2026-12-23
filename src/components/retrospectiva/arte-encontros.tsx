@@ -148,9 +148,11 @@ function transformDaFolha(e: EstadoDaFolha) {
 export function ArteCalendario({
   meses,
   parado,
+  desktop = false,
 }: {
   meses: string[];
   parado: boolean;
+  desktop?: boolean;
 }) {
   const grao = useId();
   const tempo = useContext(TempoDaCena);
@@ -158,7 +160,7 @@ export function ArteCalendario({
   const fagulhas = useRef<SVGGElement>(null);
   const folhas = useMemo(() => normalizarMesesCalendario(meses), [meses]);
   const n = folhas.length;
-  const { duracaoMs, alvo } = cronogramaFolhas(n);
+  const { duracaoMs, alvo } = cronogramaFolhas(n, desktop);
   const animar = !!tempo && !parado && n > 0;
   const posicaoInicial = animar ? 0 : alvo;
   useEffect(() => {
