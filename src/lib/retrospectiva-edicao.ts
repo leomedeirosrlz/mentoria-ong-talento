@@ -4,7 +4,7 @@ import {
   type PapelRetro,
   type RetroMomento,
 } from "./retrospectiva-momentos";
-import { ATIVIDADES_ENCONTRO } from "./ciclo";
+import { ATIVIDADES_ENCONTRO, PROXIMO_PASSO_LABEL } from "./ciclo";
 import type { DuplaStatus, Trilha } from "./types";
 
 // Domínio puro da edição multi-jornada (F5): regra de significância
@@ -202,10 +202,22 @@ const ROTULOS_NOTAS_INTERNAS = new Set([
 
 const ATIVIDADES_DA_LISTA = new Set<string>(ATIVIDADES_ENCONTRO);
 
+const PROXIMO_PASSO_DA_LISTA = new Set<string>(
+  Object.values(PROXIMO_PASSO_LABEL),
+);
+
 /** "O que rolou" junta as opções marcadas no registro. As da lista fixa são
  *  rótulos do formulário, não palavras do mentor: só a atividade escrita à
- *  mão continua na tela "Que palavras você deixou no papel?". */
+ *  mão continua na tela "Que palavras você deixou no papel?". O mesmo vale
+ *  para o rótulo fixo de "Próximo passo"; o detalhe "outro" escrito à mão
+ *  não está nos valores da lista e fica. */
 function palavrasDoMentor(trecho: { rotulo: string; texto: string }) {
+  if (
+    trecho.rotulo === "Próximo passo" &&
+    PROXIMO_PASSO_DA_LISTA.has(trecho.texto)
+  ) {
+    return null;
+  }
   if (trecho.rotulo !== "O que rolou") return trecho;
   const proprias = trecho.texto
     .split(" · ")

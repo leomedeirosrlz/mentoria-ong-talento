@@ -47,6 +47,31 @@ describe("recorte do mentor", () => {
     ).toEqual([]);
   });
 
+  it("rótulo fixo de próximo passo não é citação; o detalhe escrito à mão fica", () => {
+    expect(
+      podarMomentosDoRecorteMentor([
+        registros([
+          { rotulo: "Próximo passo", texto: "Reforçar o conteúdo/atividade" },
+        ]),
+      ]),
+    ).toEqual([]);
+    const [m] = podarMomentosDoRecorteMentor([
+      registros([
+        { rotulo: "Próximo passo", texto: "Levar o portfólio pra imprimir" },
+        { rotulo: "Próximo passo", texto: "Continuar o acompanhamento normalmente" },
+      ]),
+    ]);
+    expect(m).toMatchObject({
+      encontros: [
+        {
+          trechos: [
+            { rotulo: "Próximo passo", texto: "Levar o portfólio pra imprimir" },
+          ],
+        },
+      ],
+    });
+  });
+
   it("o resumo revisado atravessa como está", () => {
     const resumo = registros([{ rotulo: "Ensaio", texto: "Vocês ensaiaram a entrevista." }], "resumo-notas");
     expect(podarMomentosDoRecorteMentor([resumo])).toEqual([resumo]);
