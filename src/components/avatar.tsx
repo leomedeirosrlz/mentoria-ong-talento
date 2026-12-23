@@ -9,9 +9,9 @@ import { cn } from "@/lib/utils";
  *  foto; o disco de iniciais segue a mesma cor como fallback. */
 export type PapelVisual = "mentor" | "mentorado" | "equipe";
 
-// offset na cor do card: gap entre foto e anel — o anel lê mesmo quando a
-// borda da foto é da mesma família da cor do papel
-const ANEL_BASE = "ring-2 ring-offset-2 ring-offset-[var(--card)]";
+// anel direto na circunferência (sem offset) — abraça a borda da foto e do
+// disco de iniciais sem comer o rosto nem inflar a pilha de avatares
+const ANEL_BASE = "ring-2";
 const ANEL: Record<PapelVisual, string> = {
   mentor: `${ANEL_BASE} ring-[var(--role-mentor)]`,
   mentorado: `${ANEL_BASE} ring-[var(--role-mentorado)]`,
@@ -68,7 +68,7 @@ export function Avatar({
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold",
+        "grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full font-semibold",
         papel ? cn(ANEL[papel], DISCO[papel]) : "bg-[var(--brand-lime)] text-[var(--brand-ink)]",
         className
       )}

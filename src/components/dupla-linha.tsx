@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
  *  larga que "Lembrar") e a tabela desalinhava. Só dupla e motivo são fluidas.
  *  O cabeçalho da lista usa a mesma grade e a mesma gap (@4xl:gap-x-3). */
 export const GRID_DUPLA_LG =
-  "@4xl:grid-cols-[108px_minmax(180px,1.2fr)_minmax(150px,1.3fr)_104px_76px_176px]";
+  "@4xl:grid-cols-[108px_minmax(212px,1.45fr)_minmax(140px,1.15fr)_104px_76px_156px]";
 
 export type PessoaLinha = {
   id: string;
