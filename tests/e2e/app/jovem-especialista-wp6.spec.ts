@@ -204,12 +204,27 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     // a sugestão vive no "Para fazer agora" — e precisa nomear o autor
     // ("Mentor sugeriu…", o stitch do RLS); sem o stitch cai em "Seu mentor"
     const paraFazer = page.locator('section[aria-labelledby="fazer-titulo"]');
-    // a sugestão pode estar no "e mais N" (a seção mostra 3 por vez)
-    const maisItens = paraFazer.getByRole("button", { name: /^e mais \d+/ });
-    if (await maisItens.count()) await maisItens.first().click();
-    await expect(
-      paraFazer.getByText(/Mentor sugeriu um especialista/)
-    ).toBeVisible();
+    // a sugestão pode estar no "e mais N" (a seção mostra 3 por vez) — e o
+    // painel fechado nem monta o item: count() único lia a seção antes da
+    // montagem/stream e o clique pré-hidratação era no-op, então o expect
+    // de 5s estourava com a sugestão atrás do "e mais". Repetir o gesto até
+    // o item confirmar visível (padrão dos dialogs acima).
+    const alvo = paraFazer.getByText(/Mentor sugeriu um especialista/);
+    if (!(await alvo.isVisible().catch(() => false))) {
+      await agirComConfirma(
+        async () => {
+          const maisItens = paraFazer.getByRole("button", {
+            name: /^e mais \d+/,
+          });
+          if (await maisItens.first().isVisible().catch(() => false)) {
+            await maisItens.first().click().catch(() => {});
+          }
+        },
+        () => alvo.isVisible().catch(() => false),
+        15_000,
+      );
+    }
+    await expect(alvo).toBeVisible();
     await expect(
       paraFazer.getByRole("link", { name: "Ver especialista" }).first()
     ).toHaveAttribute("href", "/jovem/especialistas");

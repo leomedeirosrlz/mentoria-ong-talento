@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
+  agirComConfirma,
   appEnvOk,
   convergirDuplaAtiva,
   expect,
@@ -27,16 +28,27 @@ test.skip(!appEnvOk(), "sem credenciais de teste (E2E_*) — pula specs de app")
 
 /** Card do passo N pode dormir no collapsible "Próximos N encontros" —
  *  o painel fechado mantém o card no DOM, só oculto (hidden-until-found),
- *  então a âncora EXISTE mas não é clicável: o que decide abrir é a
- *  visibilidade, não a contagem. No-op quando o card já está à vista. */
+ *  então a âncora EXISTE mas não é visível: o que decide abrir é a
+ *  visibilidade, não a contagem. No-op quando o card já está à vista.
+ *  Pós-reload o card também pode montar atrasado (stream/troca de aba) —
+ *  isVisible único lia o vão como "escondido atrás do gatilho" e clicava
+ *  no vazio: sem colapsados o gatilho nem existe (o clique pendurava até
+ *  o teto do teste) e, existindo, o clique pré-hidratação era no-op.
+ *  Confirmar a abertura repetindo o gesto (agirComConfirma) cobre os três. */
 async function montarCardDoPasso(page: Page, numero: number) {
   const bloco = page.locator(`#combinados-${numero}`);
-  if (await bloco.isVisible()) return bloco;
-  await page
-    .getByText(/^Próximos \d+ encontros$/)
-    .click()
-    .catch(() => {});
-  await expect(bloco).toBeVisible({ timeout: 15_000 });
+  if (await bloco.isVisible().catch(() => false)) return bloco;
+  await agirComConfirma(
+    async () => {
+      if (await bloco.isVisible().catch(() => false)) return;
+      const gatilho = page.getByText(/^Próximos \d+ encontros$/);
+      if (await gatilho.isVisible().catch(() => false)) {
+        await gatilho.click().catch(() => {});
+      }
+    },
+    () => bloco.isVisible().catch(() => false),
+    15_000,
+  );
   return bloco;
 }
 
@@ -49,12 +61,26 @@ async function abrirCombinados(bloco: Locator) {
     name: "Adicionar combinado",
     exact: true,
   });
-  // painel fechado esconde gatilho e input; aberto, só um dos dois some
-  if (!(await gatilho.isVisible()) && !(await input.isVisible())) {
-    await bloco.getByRole("button", { name: /^Combinados/ }).click();
-  }
-  if (await gatilho.isVisible()) await gatilho.click();
-  await expect(input).toBeVisible();
+  // painel fechado esconde gatilho e input; aberto, só um dos dois some.
+  // Pós-reload não houve clique confirmado antes daqui — repetir o gesto
+  // até o input confirmar (pré-hidratação = no-op), como em montarCardDoPasso.
+  await agirComConfirma(
+    async () => {
+      if (
+        !(await gatilho.isVisible().catch(() => false)) &&
+        !(await input.isVisible().catch(() => false))
+      ) {
+        await bloco
+          .getByRole("button", { name: /^Combinados/ })
+          .click()
+          .catch(() => {});
+      }
+      if (await gatilho.isVisible().catch(() => false)) {
+        await gatilho.click().catch(() => {});
+      }
+    },
+    () => input.isVisible().catch(() => false),
+  );
 }
 
 test.describe("mentor DPP — combinados do encontro (0157)", () => {
