@@ -445,15 +445,19 @@ export async function chamarModelo(
         }
         const json = await res.json();
         const msg = json?.choices?.[0]?.message as MsgChat | undefined;
-        if (!msg || (msg.content == null && !msg.tool_calls?.length)) {
-          console.error("chamarModelo: resposta sem mensagem utilizável");
-          return { ok: false, erro: IA_MSG_INDISPONIVEL, dormindo: true };
-        }
         const finishReason = json?.choices?.[0]?.finish_reason as
           | string
           | undefined;
         const usage = json?.usage as UsoIa | undefined;
         const modelo = cadeia[i] ?? process.env.IA_MODEL;
+        if (!msg || (msg.content == null && !msg.tool_calls?.length)) {
+          // só enum/números, sem texto: separa "raciocínio comeu o teto"
+          // (length, completion perto do maxTokens) de shape inesperado
+          console.error(
+            `chamarModelo: resposta sem mensagem utilizável modelo=${modelo ?? "env"} finishReason=${finishReason ?? "-"} promptTokens=${usage?.prompt_tokens ?? "-"} completionTokens=${usage?.completion_tokens ?? "-"} reasoningTokens=${usage?.opencode?.tokens?.reasoning ?? "-"}`,
+          );
+          return { ok: false, erro: IA_MSG_INDISPONIVEL, dormindo: true };
+        }
         // corte por max_tokens: continua onde parou — ANEXA ao parcial em
         // vez de re-gerar (recomeçar re-imprime texto). Tool_call truncada
         // não continua: o arguments chegou quebrado e não tem remendo
