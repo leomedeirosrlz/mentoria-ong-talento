@@ -39,6 +39,7 @@ import {
   type NotasDaDupla,
 } from "./retrospectiva-notas-ia";
 import { executarLoteRetrospectiva } from "./retrospectiva-lote";
+import type { IaConfig } from "./ia/config";
 import { tentarSequenciaEdicaoAgregadaMentor } from "./retrospectiva-edicao-agregada";
 import type { RegistrarGeracao } from "./retrospectiva-geracoes-core";
 
@@ -226,11 +227,24 @@ describe("lote com resumo das notas", () => {
     vi.stubEnv("RETROSPECTIVA_NOTAS_IA", "1");
     m.chamarModelo.mockResolvedValue(resposta(JSON_BOM));
     const registrar = vi.fn<RegistrarGeracao>(async () => ({ id: "v1" }));
+    const cfgForte: IaConfig = {
+      modelos: {
+        forte: "forte-x",
+        balanceado: "medio-x",
+        fallbacks: ["fb-1", "forte-x"],
+      },
+      esforco: { rapido: "baixo", balanceado: "medio", forte: "alto" },
+      roteamento: true,
+      busca: "hibrida",
+      plano: { plano: "go", diaRenovacao: null, tetos: {} },
+    };
+    const carregarIaConfig = vi.fn(async () => cfgForte);
     const sem = await executarLoteRetrospectiva([par()]);
     await executarLoteRetrospectiva([par()], {
       persistir: true,
       registrar,
       carregarNotas: async () => [notas()],
+      carregarIaConfig,
     });
     expect(m.chamarModelo).toHaveBeenCalledTimes(1);
     // O provedor da preview exige x-opencode-session: vai um id estável da dupla.
@@ -238,6 +252,14 @@ describe("lote com resumo das notas", () => {
     // Teto de geração das notas: 60s (a geração real estourava os 12s antigos).
     expect(TIMEOUT_NOTAS_MS).toBe(60_000);
     expect(m.chamarModelo.mock.calls[0][2]).toMatchObject({ timeoutMs: TIMEOUT_NOTAS_MS, maxTokens: 4096 });
+    // Tier forte da Liza: modelo/fallbacks/esforço vêm da cfg injetada, e
+    // o loader roda uma vez por lote, nunca por dupla.
+    expect(carregarIaConfig).toHaveBeenCalledTimes(1);
+    expect(m.chamarModelo.mock.calls[0][2]).toMatchObject({
+      modelo: "forte-x",
+      esforco: "alto",
+      fallbacks: ["fb-1", "medio-x"],
+    });
     const montagem = JSON.stringify(registrar.mock.calls[0][0].montagem);
     expect(montagem).toContain("resumo-notas");
     expect(montagem).toContain("Ensaio em voz alta");

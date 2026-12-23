@@ -39,6 +39,7 @@ import {
   type ContadoresResumoIA,
   type NotasDaDupla,
 } from "./retrospectiva-notas-ia";
+import type { IaConfig } from "./ia/config";
 
 export interface PessoaElegivelLote {
   pessoaId: string;
@@ -101,6 +102,11 @@ export type CarregadorAnexosPessoa = (
   pessoa: PessoaElegivelLote,
 ) => Promise<readonly AnexosDaDupla[] | null>;
 
+/** Config viva da IA (mesmo loader da Liza), injetada pelo caller de fora:
+ *  o lote não tem client — quem monta as deps reais já carrega com o
+ *  admin dele. Carregada uma vez por lote, nunca por dupla. */
+export type CarregadorIaConfig = () => Promise<IaConfig>;
+
 /** Passo assíncrono dos resumos das notas do mentor, com o documento de
  *  anexo mesclado por encontro (desenho A): uma chamada por dupla, um
  *  validador só. Desligado por padrão; o módulo do provider só carrega
@@ -119,6 +125,7 @@ async function comResumoDasNotas(
     persistir: boolean;
     contadoresAnexos: ContadoresAnexos;
     contadoresResumoIA: ContadoresResumoIA;
+    carregarIaConfig?: CarregadorIaConfig;
   },
 ): Promise<readonly RetroDryRunPar[]> {
   const notasOn = process.env.RETROSPECTIVA_NOTAS_IA === "1";
@@ -143,6 +150,14 @@ async function comResumoDasNotas(
 
   if (!carregarNotas && !carregarAnexos) return pares;
   const { gerarResumosDasNotas } = await import("./retrospectiva-notas-ia-server");
+  // Config do tier forte uma vez por lote, nunca por dupla; sem loader ou
+  // falhando, o resumo segue no comportamento atual (sem modelo/fallbacks).
+  let cfgPromise: Promise<IaConfig | null> | null = null;
+  const obterCfg = (): Promise<IaConfig | null> => {
+    if (!opcoes.carregarIaConfig) return Promise.resolve(null);
+    cfgPromise ??= opcoes.carregarIaConfig().catch(() => null);
+    return cfgPromise;
+  };
   const saida: RetroDryRunPar[] = [];
   for (const par of pares) {
     if (par.papel !== "mentor" || !par.carga) {
@@ -184,6 +199,7 @@ async function comResumoDasNotas(
       resumos = await gerarResumosDasNotas(carga, mescladas.notas, {
         anexos: anexosOn,
         contadoresResumoIA: opcoes.contadoresResumoIA,
+        cfg: await obterCfg(),
       });
     } catch {
       somarMotivoResumoIA(opcoes.contadoresResumoIA, "excecao");
@@ -223,6 +239,7 @@ export async function executarLoteRetrospectiva(
     geradoEm?: string;
     carregarNotas?: CarregadorNotasPessoa;
     carregarAnexos?: CarregadorAnexosPessoa;
+    carregarIaConfig?: CarregadorIaConfig;
   } = {},
 ): Promise<ResultadoLoteRetrospectiva> {
   const contadoresAnexos = contadoresAnexosZerados();
@@ -231,7 +248,12 @@ export async function executarLoteRetrospectiva(
     await comApelidoDoModelo(pares),
     opcoes.carregarNotas,
     opcoes.carregarAnexos,
-    { persistir: opcoes.persistir === true, contadoresAnexos, contadoresResumoIA },
+    {
+      persistir: opcoes.persistir === true,
+      contadoresAnexos,
+      contadoresResumoIA,
+      carregarIaConfig: opcoes.carregarIaConfig,
+    },
   );
   const dryRun = executarDryRunRetro(paresComCopy, { geradoEm: opcoes.geradoEm });
   if (!opcoes.persistir) {
