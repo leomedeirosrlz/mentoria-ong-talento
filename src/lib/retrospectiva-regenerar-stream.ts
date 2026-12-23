@@ -149,6 +149,7 @@ export async function regenerarTodasPorPessoa(
           registrar: deps.registrar,
           geradoEm: opcoes.geradoEm,
           carregarNotas: deps.carregarNotasPessoa,
+          carregarIaConfig: deps.carregarIaConfig,
         },
       );
       contadores.rascunhosOk += resultado.dryRun.filter((d) => d.ok).length;

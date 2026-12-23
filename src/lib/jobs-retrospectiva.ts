@@ -26,9 +26,11 @@ import {
   executarLoteRetrospectiva,
   montarParesDoUniverso,
   type CarregadorAnexosPessoa,
+  type CarregadorIaConfig,
   type CarregadorNotasPessoa,
   type PessoaElegivelLote,
 } from "./retrospectiva-lote";
+import { getIaConfig } from "./ia/config";
 import type { AnexosDaDupla } from "./retrospectiva-anexos-ia";
 import type { NotasDaDupla } from "./retrospectiva-notas-ia";
 import {
@@ -74,6 +76,9 @@ export interface DependenciasChunkRetrospectiva {
   /** Anexos PDF do mentor para o "como foi o ano" (só com
    *  RETROSPECTIVA_ANEXOS_IA=1; o lote nem chama sem a flag). */
   carregarAnexosPessoa?: CarregadorAnexosPessoa;
+  /** Config viva da IA para o tier forte do resumo-notas (mesmo loader
+   *  da Liza). O lote carrega uma vez; sem ele, o resumo fica no piso. */
+  carregarIaConfig?: CarregadorIaConfig;
 }
 
 const CONTADORES_ZERADOS: ContadoresChunkRetrospectiva = {
@@ -134,6 +139,7 @@ export async function executarChunkRetrospectiva(
     geradoEm: opcoes.geradoEm,
     carregarNotas: deps.carregarNotasPessoa,
     carregarAnexos: deps.carregarAnexosPessoa,
+    carregarIaConfig: deps.carregarIaConfig,
   });
   contadores.rascunhosOk = resultado.dryRun.filter((d) => d.ok).length;
   for (const r of resultado.persistencia ?? []) {
@@ -212,6 +218,7 @@ export const DEPS_REAIS_LOTE: DependenciasChunkRetrospectiva = {
   carregarCargaPessoa: (p) => carregarCargaPessoaReal(p),
   carregarNotasPessoa: (p) => carregarNotasPessoaReal(p),
   carregarAnexosPessoa: (p) => carregarAnexosPessoaReal(p),
+  carregarIaConfig: () => getIaConfig(createAdminClient()),
 };
 
 /** Núcleo pelo contexto do tick: gate de persistência + chunk completo

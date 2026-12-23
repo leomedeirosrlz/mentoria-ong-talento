@@ -275,6 +275,43 @@ describe("chamarModelo — truncamento por max_tokens (REALIZA-397)", () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it("sem mensagem utilizável: loga modelo/finishReason/tokens sem texto nem chave", async () => {
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      stubFetch(() =>
+        respostaOpenAi({ role: "assistant", content: null }, 200, {
+          finish_reason: "length",
+          usage: {
+            prompt_tokens: 120,
+            completion_tokens: 900,
+            opencode: { tokens: { reasoning: 880 } },
+          },
+        })
+      );
+      const r = await chamarModelo([
+        { role: "user", content: "nota-secreta-do-mentor" },
+      ]);
+      expect(r).toEqual({
+        ok: false,
+        erro: IA_MSG_INDISPONIVEL,
+        dormindo: true,
+      });
+      const linha = consoleSpy.mock.calls
+        .map((c) => c.map(String).join(" "))
+        .find((s) => s.includes("resposta sem mensagem utilizável"))!;
+      expect(linha).toContain("modelo=modelo-x");
+      expect(linha).toContain("finishReason=length");
+      expect(linha).toContain("promptTokens=120");
+      expect(linha).toContain("completionTokens=900");
+      expect(linha).toContain("reasoningTokens=880");
+      expect(linha).not.toContain("nota-secreta-do-mentor");
+      expect(linha).not.toContain("sk-teste");
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
+
   it("continuação que falha devolve o parcial sinalizado", async () => {
     for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});

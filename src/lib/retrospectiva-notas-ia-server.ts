@@ -7,6 +7,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { chamarModelo, providerConfigurado } from "./ia/provider";
+import {
+  esforcoDoTier,
+  fallbacksDoTier,
+  modeloDoTier,
+  type IaConfig,
+} from "./ia/config";
 import { getMeComCliente, getMinhasDuplas } from "./queries";
 import type { RetroCarga } from "./retrospectiva-carga";
 import {
@@ -39,6 +45,7 @@ function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
 
 async function resumirDupla(
   notas: NotasDaDupla,
+  cfg?: IaConfig | null,
 ): Promise<{ resumo: MomentoRegistros | null; motivo: MotivoResumoIA }> {
   const encontros = encontrosDoPrompt(notas);
   const temDocumento = encontros.some((e) => e.documento);
@@ -53,8 +60,13 @@ async function resumirDupla(
       {
         papeis: [],
         tools: [],
-        esforco: "baixo",
-        maxTokens: 900,
+        // Tier forte com fallbacks, como a Liza; sem cfg injetada, o piso
+        // atual (sem modelo/fallbacks, esforço baixo). Modelo "" é
+        // filtrado pela cadeia do provider e cai no env, igual à Liza.
+        modelo: cfg ? modeloDoTier(cfg, "forte") : undefined,
+        fallbacks: cfg ? fallbacksDoTier(cfg, "forte") : undefined,
+        esforco: cfg ? esforcoDoTier(cfg, "forte") : "baixo",
+        maxTokens: 10000,
         timeoutMs: TIMEOUT_NOTAS_MS,
       },
     ).then((r) => {
@@ -89,7 +101,11 @@ async function resumirDupla(
 export async function gerarResumosDasNotas(
   carga: RetroCarga,
   notas: readonly NotasDaDupla[],
-  opcoes: { anexos?: boolean; contadoresResumoIA?: ContadoresResumoIA } = {},
+  opcoes: {
+    anexos?: boolean;
+    contadoresResumoIA?: ContadoresResumoIA;
+    cfg?: IaConfig | null;
+  } = {},
 ): Promise<Record<string, MomentoRegistros> | null> {
   if (carga.papel !== "mentor") return null;
   const ligado =
@@ -105,7 +121,7 @@ export async function gerarResumosDasNotas(
   const saida: Record<string, MomentoRegistros> = {};
   for (const dupla of notas) {
     if (!capitulos.has(dupla.duplaId)) continue;
-    const { resumo, motivo } = await resumirDupla(dupla);
+    const { resumo, motivo } = await resumirDupla(dupla, opcoes.cfg);
     if (opcoes.contadoresResumoIA) {
       somarMotivoResumoIA(opcoes.contadoresResumoIA, motivo);
     }
