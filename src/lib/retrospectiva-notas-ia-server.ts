@@ -54,7 +54,7 @@ async function resumirDupla(
         papeis: [],
         tools: [],
         esforco: "baixo",
-        maxTokens: 900,
+        maxTokens: 4096,
         timeoutMs: TIMEOUT_NOTAS_MS,
       },
     ).then((r) => {
