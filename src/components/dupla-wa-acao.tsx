@@ -14,7 +14,6 @@ import { superficieDoPath } from "@/lib/produto-eventos";
 import { formatDiaMes, LEMBRETE_INTERVALO_MS, waLink } from "@/lib/ciclo";
 import { cn } from "@/lib/utils";
 import { FormSurface } from "@/components/form-surface";
-import { BotaoShader } from "@/components/retrospectiva/botao-shader";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 export type NudgeWA = {
@@ -186,42 +185,34 @@ export function DuplaWaAcao({
     }
   }
 
-  // Sobre o fundo escuro fixo do BotaoShader (mesmo face/borda do Salvar PNG),
-  // o verde claro do tema escuro mantém contraste em claro e escuro.
   const icone = (
-    <WhatsappLogo
-      weight="fill"
-      size={16}
-      aria-hidden
-      className="shrink-0 text-[hsl(105_45%_74%)]"
-    />
+    <WhatsappLogo weight="fill" aria-hidden className="text-[var(--ok-text)]" />
   );
 
   return (
     <>
       {/* a primária abre o preview — o envio escolhe o canal lá dentro.
-          Reusa literalmente o BotaoShader (variante="borda" borda="continua")
-          do botão Salvar PNG da retrospectiva; 44px no toque e largura fluida
-          no desktop pointer:fine pra exibir o rótulo inteiro sem corte. */}
-      <BotaoShader
-        variante="borda"
-        borda="continua"
-        liberarForaDaTela
+          Botão outline padrão da casa (size default): 44x44px no toque e
+          32px de altura com largura fluida no desktop pointer:fine pra exibir
+          o rótulo inteiro sem corte (sem colidir com md:pointer-fine:size-8). */}
+      <Button
+        variant="outline"
+        size="default"
         onClick={() => setAberto(true)}
-        ariaLabel={`${rotulo} ${destNome.split(" ")[0]}: ver a mensagem antes de enviar`}
+        aria-label={`${rotulo} ${destNome.split(" ")[0]}: ver a mensagem antes de enviar`}
         title={
           waNudge
             ? `${rotulo} ${destNome.split(" ")[0]}`
             : `${rotulo} ${destNome.split(" ")[0]} (sem WhatsApp cadastrado)`
         }
         className={cn(
-          "h-11 w-11 shrink-0 rounded-[12px] px-0 text-[0.8rem] font-medium md:pointer-fine:h-8 md:w-auto md:px-3",
+          "w-11 shrink-0 px-0 md:w-auto md:px-3",
           !waNudge && !nudge && "opacity-50"
         )}
       >
         {icone}
         <span className="hidden md:inline">{rotulo}</span>
-      </BotaoShader>
+      </Button>
 
       {/* o texto antes do envio — a escolha do canal mora aqui, não num
           menu separado: Lembrar é só app, WhatsApp é só wa.me */}
