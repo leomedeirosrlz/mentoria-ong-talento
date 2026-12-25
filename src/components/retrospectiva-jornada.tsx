@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   CaretDown,
-  CheckCircle,
+  Check,
   FlagCheckered,
+  Minus,
   SealCheck,
 } from "@phosphor-icons/react/dist/ssr";
 import {
@@ -313,9 +314,12 @@ export function RetrospectivaJornada({
               />
               Retrospectiva da jornada
             </h2>
-            <p className="mt-1 text-sm font-medium">
-              {resumo.mentorNome} e {resumo.mentoradoNome}
-            </p>
+            {/* na ficha (mentor/equipe) os nomes já estão no cabeçalho */}
+            {!mostrarChecklist && (
+              <p className="mt-1 text-sm font-medium">
+                {resumo.mentorNome} e {resumo.mentoradoNome}
+              </p>
+            )}
             <p className="mt-0.5 text-xs text-muted-foreground">
               Trilha {TRILHA_LABEL[resumo.trilha]} · início{" "}
               {formatDate(resumo.inicio)}
@@ -326,7 +330,8 @@ export function RetrospectivaJornada({
                   : ""}
             </p>
           </div>
-          <ImprimirButton />
+          {/* na ficha quem imprime é o resumo (globals.css): um botão só */}
+          {!mostrarChecklist && <ImprimirButton />}
         </div>
 
         <p className="mt-3">
@@ -342,9 +347,9 @@ export function RetrospectivaJornada({
               : totalSlots === 1
                 ? "encontro realizado"
                 : "encontros realizados"}
-            {resumo.esperados != null &&
+            {!!resumo.esperados &&
               resumo.esperados !== resumo.realizados &&
-              ` · ${resumo.esperados} esperados até hoje`}
+              ` · o guia previa ${resumo.esperados} até hoje`}
           </span>
         </p>
         {totalSlots > 0 && (
@@ -371,7 +376,7 @@ export function RetrospectivaJornada({
       </div>
 
       <div className="space-y-5 p-4 sm:p-5">
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <dl className="space-y-1 text-sm">
           {[
             [
               "Combinados",
@@ -382,32 +387,35 @@ export function RetrospectivaJornada({
               "Avaliação do mentor",
               resumo.mediaAvaliacao != null
                 ? `${resumo.mediaAvaliacao.toFixed(1)}/4`
-                : "—",
+                : "Sem nota ainda",
               resumo.mediaAvaliacao != null
                 ? mediaAvaliacaoLabel(resumo.mediaAvaliacao).toLowerCase()
                 : null,
             ],
             [
               "Metas do PDM",
-              dados.pdm ? `${dados.pdm.atingidas} de ${dados.pdm.total}` : "—",
-              dados.pdm ? "atingidas" : null,
+              dados.pdm?.total
+                ? `${dados.pdm.atingidas} de ${dados.pdm.total}`
+                : "Sem metas ainda",
+              dados.pdm?.total ? "atingidas" : null,
             ],
-          ].map(([rotulo, valor, sub]) => (
-            <div
-              key={rotulo as string}
-              className="rounded-lg bg-muted/40 px-3 py-2.5"
-            >
-              <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                {rotulo}
-              </dt>
-              <dd className="mt-0.5 text-sm font-semibold tabular-nums">
-                {valor}
-              </dd>
-              {sub && (
-                <dd className="text-xs text-muted-foreground">{sub}</dd>
-              )}
-            </div>
-          ))}
+          ]
+            // no recorte da jovem a nota do mentor nem chega: "sem nota"
+            // diria o que não é verdade
+            .filter(
+              ([rotulo]) =>
+                rotulo !== "Avaliação do mentor" ||
+                mostrarChecklist ||
+                resumo.mediaAvaliacao != null
+            )
+            .map(([rotulo, valor, sub]) => (
+              <div key={rotulo as string} className="flex flex-wrap gap-x-1.5">
+                <dt className="text-muted-foreground">{rotulo}:</dt>
+                <dd className="font-medium tabular-nums">
+                  {[valor, sub].filter(Boolean).join(" ")}
+                </dd>
+              </div>
+            ))}
         </dl>
 
         {/* a voz dela — série em estrelas quando o recorte carrega os
@@ -496,17 +504,19 @@ export function RetrospectivaJornada({
             <ul className="space-y-1.5">
               {dados.combinados.map((c, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm">
+                  {/* traço e visto: círculo vazio parecia botão de escolha */}
                   {c.status === "feito" ? (
-                    <CheckCircle
+                    <Check
                       size={15}
-                      weight="fill"
+                      weight="bold"
                       aria-hidden
                       className="mt-0.5 shrink-0 text-[var(--ok-text)]"
                     />
                   ) : (
-                    <span
+                    <Minus
+                      size={15}
                       aria-hidden
-                      className="mt-1 size-3.5 shrink-0 rounded-full border border-muted-foreground/50"
+                      className="mt-0.5 shrink-0 text-muted-foreground"
                     />
                   )}
                   <span className="min-w-0 flex-1 leading-snug">
@@ -607,8 +617,8 @@ export function RetrospectivaJornada({
             <div className="space-y-3">
               {encontrosComTrecho.map((e) => (
                 <div key={e.numero}>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    {sessao ? `sessão ${e.numero}` : `${e.numero}º encontro`}
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    {sessao ? `Sessão ${e.numero}` : `${e.numero}º encontro`}
                   </p>
                   <dl className="mt-1 space-y-1.5">
                     {e.trechos.map((t) => (

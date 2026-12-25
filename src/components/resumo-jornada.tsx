@@ -57,7 +57,7 @@ export function ResumoJornadaSection({
     <>
       <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-5">
         <div className="rounded-lg bg-muted/40 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <dt className="text-xs font-semibold text-muted-foreground">
             {sessao ? "Sessões" : "Encontros"}
           </dt>
           <dd className="mt-0.5 font-mono text-sm tabular-nums">
@@ -70,13 +70,13 @@ export function ResumoJornadaSection({
           )}
         </div>
         <div className="rounded-lg bg-muted/40 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <dt className="text-xs font-semibold text-muted-foreground">
             Avaliação do mentor
           </dt>
           <dd className="mt-0.5 font-mono text-sm tabular-nums">
             {resumo.mediaAvaliacao != null
               ? `${resumo.mediaAvaliacao.toFixed(1)}/4`
-              : "—"}
+              : "Sem nota ainda"}
           </dd>
           {resumo.mediaAvaliacao != null && (
             <dd className="text-xs text-muted-foreground">
@@ -88,7 +88,7 @@ export function ResumoJornadaSection({
             trajectory are qualitative — screen only, off the report */}
         {resumo.avaliacaoJovem && (
           <div className="rounded-lg bg-muted/40 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <dt className="text-xs font-semibold text-muted-foreground">
               Avaliação do jovem
             </dt>
             <dd className="mt-0.5 font-mono text-sm tabular-nums">
@@ -123,7 +123,7 @@ export function ResumoJornadaSection({
           </div>
         )}
         <div className="rounded-lg bg-muted/40 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <dt className="text-xs font-semibold text-muted-foreground">
             Combinados
           </dt>
           <dd className="mt-0.5 font-mono text-sm tabular-nums">
@@ -132,7 +132,7 @@ export function ResumoJornadaSection({
           <dd className="text-xs text-muted-foreground">cumpridos</dd>
         </div>
         <div className="rounded-lg bg-muted/40 px-3 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <dt className="text-xs font-semibold text-muted-foreground">
             Registros
           </dt>
           <dd className="mt-0.5 font-mono text-sm tabular-nums">
@@ -144,7 +144,7 @@ export function ResumoJornadaSection({
         </div>
         {resumo.pdm && (
           <div className="rounded-lg bg-muted/40 px-3 py-2.5">
-            <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <dt className="text-xs font-semibold text-muted-foreground">
               Metas do PDM
             </dt>
             <dd className="mt-0.5 font-mono text-sm tabular-nums">
@@ -204,12 +204,12 @@ export function ResumoJornadaSection({
         <Collapsible.Root>
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-base font-semibold">
-              <span aria-hidden className="size-1.5 rounded-full bg-[var(--brand-lime)]" />
               Resumo da jornada
             </h2>
             <ImprimirButton />
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">
+          {/* só no papel: na tela a retrospectiva logo acima já diz isso */}
+          <p className="mt-1.5 hidden text-xs text-muted-foreground print:block">
             {resumo.mentorNome} e {resumo.mentoradoNome} · Trilha{" "}
             {TRILHA_LABEL[resumo.trilha]} · início {formatDate(resumo.inicio)}
             {resumo.fim
@@ -244,7 +244,6 @@ export function ResumoJornadaSection({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          <span aria-hidden className="size-1.5 rounded-full bg-[var(--brand-lime)]" />
           Resumo da jornada
         </h2>
         <ImprimirButton />

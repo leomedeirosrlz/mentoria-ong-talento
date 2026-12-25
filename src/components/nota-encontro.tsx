@@ -99,8 +99,7 @@ export function NotaEncontro({
     if (!inicial) return null;
     return (
       <div>
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          <span aria-hidden className="size-1.5 rounded-full bg-[var(--brand-lime)]" />
+        <p className="flex items-center text-xs font-semibold text-muted-foreground">
           Anotações{rotulo ? ` · ${rotulo}` : ""}
         </p>
         <p className="mt-1 whitespace-pre-wrap break-words text-sm">{inicial}</p>

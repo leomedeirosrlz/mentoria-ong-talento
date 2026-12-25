@@ -28,7 +28,6 @@ export function ArquivosDupla({
   return (
     <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
       <h2 className="flex items-center gap-2 text-base font-semibold">
-        <span aria-hidden className="size-1.5 rounded-full bg-[var(--brand-lime)]" />
         Documentos da dupla
       </h2>
       <p className="mb-2 mt-1 text-xs text-muted-foreground">
@@ -49,7 +48,7 @@ export function ArquivosDupla({
                 <FileText size={12} className="shrink-0 text-muted-foreground" aria-hidden />
                 <Link
                   href="?aba=instrumentos#pdm"
-                  className="min-w-0 flex-1 truncate underline underline-offset-2 hover:text-foreground"
+                  className="min-w-0 flex-1 truncate py-1 underline underline-offset-2 hover:text-foreground max-sm:py-3"
                 >
                   Plano de desenvolvimento
                 </Link>
@@ -75,7 +74,7 @@ export function ArquivosDupla({
                   target="_blank"
                   rel="noopener noreferrer"
                   title={a.nome}
-                  className="min-w-0 flex-1 truncate underline underline-offset-2 hover:text-foreground"
+                  className="min-w-0 flex-1 truncate py-1 underline underline-offset-2 hover:text-foreground max-sm:py-3"
                 >
                   {a.nome}
                 </a>

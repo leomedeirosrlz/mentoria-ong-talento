@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast";
 import type { Encaminhamento } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -118,6 +118,9 @@ function FormEditarCombinado({
         </div>
       </div>
       <DialogFooter>
+        <DialogClose render={<Button type="button" variant="outline" />}>
+          Cancelar
+        </DialogClose>
         <Button type="submit" disabled={pending}>
           {pending ? "Salvando…" : "Salvar"}
         </Button>

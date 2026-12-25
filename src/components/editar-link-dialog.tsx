@@ -20,7 +20,7 @@ import { Label } from "@/components/ui/label";
 
 /** Troca SÓ o link da chamada de um encontro agendado — o gesto morava
  *  enterrado no fluxo de remarcar, que pede motivo quando a data muda. Aqui
- *  a data não se mexe, então motivo nunca é cobrado. "Remover link" (ghost)
+ *  a data não se mexe, então motivo nunca é cobrado. "Remover link"
  *  só aparece quando há link gravado — esvaziar o campo também remove.
  *  Trigger default: lápis ghost size-11 sm:size-8, a mesma gramática de
  *  slot de linha do CopiarChamada icone. */
@@ -31,6 +31,7 @@ export function EditarLinkDialog({
   onSaved,
   open: openProp,
   onOpenChange,
+  titulo = "Editar link da chamada",
 }: {
   encontroId: string;
   /** Link gravado — o campo abre preenchido; null = ainda não tem link. */
@@ -43,6 +44,8 @@ export function EditarLinkDialog({
   /** Modo controlado (opcional) — o menu de ações abre o dialog direto. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Deve repetir o nome do gatilho ("Adicionar…" quando não há link). */
+  titulo?: string;
 }) {
   const [openInterno, setOpenInterno] = useState(false);
   const open = openProp ?? openInterno;
@@ -94,7 +97,7 @@ export function EditarLinkDialog({
       )}
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Editar link da chamada</DialogTitle>
+          <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>
             O link da videochamada que a dupla usa pra entrar no encontro.
           </DialogDescription>
@@ -121,22 +124,21 @@ export function EditarLinkDialog({
             <p className="text-xs text-muted-foreground">
               O horário continua o mesmo. Só o link muda.
             </p>
-          </div>
-          <DialogFooter>
-            {/* remover é legítimo: a dupla pode ter migrado a chamada pra
-                fora — some quando não há o que remover. Fica à esquerda do
-                footer: ação terciária, longe do submit */}
+            {/* remover é legítimo (a dupla migrou a chamada pra fora), mas
+                mora junto do campo, longe de Salvar */}
             {linkAtual && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-muted-foreground sm:me-auto"
+                variant="link"
+                className="h-11 px-0 text-muted-foreground md:pointer-fine:h-8"
                 disabled={pending}
                 onClick={() => salvar(null)}
               >
                 Remover link
               </Button>
             )}
+          </div>
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
@@ -145,7 +147,7 @@ export function EditarLinkDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Salvando…" : "Salvar"}
+              {pending ? "Salvando…" : "Salvar link"}
             </Button>
           </DialogFooter>
         </form>

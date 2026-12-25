@@ -115,8 +115,11 @@ function primeiroCampo(painel: HTMLElement | null): HTMLElement | null {
 export function RegistroInlineTrigger({
   encontroId,
   primario = true,
+  rotulo = "Registrar encontro",
 }: {
   encontroId: string;
+  /** "Registrar sessão" na trilha especialista. */
+  rotulo?: string;
   /** Pendência dominante é CTA primário; "não aconteceu" o registro é secundário. */
   primario?: boolean;
 }) {
@@ -138,12 +141,14 @@ export function RegistroInlineTrigger({
           abrirAncoraRegistro(encontroId);
         }
       }}
-      className={buttonVariants({
-        variant: primario ? "default" : "outline",
-        size: "sm",
-      })}
+      className={cn(
+        buttonVariants({
+          variant: primario ? "default" : "outline",
+          size: "sm",
+        })
+      )}
     >
-      {aberto ? "Fechar" : "Registrar"}
+      {aberto ? "Fechar" : rotulo}
       <CaretDown className={cn("transition-transform", aberto && "rotate-180")} />
     </a>
   );

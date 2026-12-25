@@ -79,7 +79,7 @@ describe("EncontroRow — estados regularizado por resumo", () => {
     });
 
     expect(html).toContain("Regularizado por resumo");
-    expect(html).toContain("agendado 14 de out.");
+    expect(html).toContain("Estava marcado para 14 de out.");
     expect(html).not.toContain("Remarcar");
     expect(html).not.toContain("Não aconteceu");
     expect(html).not.toContain("Registrar");
@@ -93,7 +93,7 @@ describe("EncontroRow — estados regularizado por resumo", () => {
     });
 
     expect(html).toContain("Regularizado por resumo");
-    expect(html).toContain("realizado 14 de out.");
+    expect(html).toContain("Realizado em 14 de out.");
     expect(html).not.toContain("registro pendente");
     expect(html).not.toContain("border-[var(--warn)]");
     expect(html).not.toContain("bg-[var(--brand-lime)]");
@@ -111,7 +111,7 @@ describe("EncontroRow — estados regularizado por resumo", () => {
     });
 
     expect(html).toContain("Regularizado por resumo");
-    expect(html).toContain("não aconteceu");
+    expect(html).toContain("Não aconteceu");
     expect(html).not.toContain("Remarcar");
     expect(html).not.toContain("Desfazer");
   });
@@ -122,7 +122,7 @@ describe("EncontroRow — estados regularizado por resumo", () => {
     });
 
     expect(html).not.toContain("Regularizado por resumo");
-    expect(html).toContain("agendado 28 de out.");
+    expect(html).toContain("Agendado para 28 de out.");
     expect(html).toContain("Remarcar");
   });
 

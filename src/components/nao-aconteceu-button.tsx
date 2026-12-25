@@ -36,7 +36,7 @@ export function NaoAconteceuButton({
         </DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             variant="destructive"
@@ -57,7 +57,7 @@ export function NaoAconteceuButton({
               })
             }
           >
-            {pending ? "Salvando…" : "Sim, não aconteceu"}
+            {pending ? "Salvando…" : "Marcar como não realizado"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -80,7 +80,7 @@ export function DesfazerNaoAconteceuButton({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={
         <Button variant="outline" size="sm">
-          Desfazer
+          Desfazer não aconteceu
         </Button>
       } />
       <DialogContent size="sm">
@@ -92,7 +92,7 @@ export function DesfazerNaoAconteceuButton({
         </DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             disabled={pending}

@@ -1,10 +1,14 @@
 import {
+  ArrowSquareOut,
   BookOpen,
   CalendarBlank,
   CalendarPlus,
   CaretDown,
+  DownloadSimple,
   FileText,
   HandHeart,
+  LinkSimple,
+  PencilSimple,
   VideoCamera,
 } from "@phosphor-icons/react/dist/ssr";
 import type {
@@ -102,6 +106,7 @@ export function EncontroRow({
   ancora,
   regularizado = false,
   agoraMs,
+  registroPrimario = true,
 }: {
   /** Passo do guia da trilha (data sugerida no DPP; sem data no especialista). */
   passo: PassoGuia;
@@ -181,6 +186,8 @@ export function EncontroRow({
   regularizado?: boolean;
   /** Referência de instante para separar agendado futuro de limbo vencido. */
   agoraMs?: number;
+  /** Só o registro em aberto mais antigo vem preenchido. */
+  registroPrimario?: boolean;
 }) {
   const feito = encontro?.status === "realizado";
   const naoAconteceu = encontro?.status === "nao_aconteceu";
@@ -276,19 +283,31 @@ export function EncontroRow({
   // e avisa quando um passo anterior segue pendente. Antes a linha ficava
   // muda e o único caminho era o cabeçalho, que só opera o alvo
   const podeAgendarPasso = encontro == null && souMentor && ativa && !ehRegularizado;
-  // ≤3 ações por linha: status à esquerda, primária da pendência, o resto ghost
+  const podeMarcarNao =
+    (encontro?.status === "agendado" || encontro?.status === "remarcado") &&
+    podeMarcar &&
+    !ehRegularizado &&
+    !!encontro.data_hora;
+  // chamada de encontro vencido não leva a lugar nenhum: some o link e o
+  // editar. A janela do podeEntrarAgora (até 2h depois) ainda conta
+  const vencido =
+    !chamadaAgora &&
+    (feito ||
+      (encontro?.data_hora != null &&
+        agoraMs != null &&
+        new Date(encontro.data_hora).getTime() < agoraMs &&
+        !podeEntrarAgora(encontro.data_hora, new Date(agoraMs))));
+  const link = vencido ? null : linkSeguro(encontro?.link);
+  const podeTrocarLink = podeRemarcar && !vencido;
+  const temStatus = ehRegularizado || registroPendente || !!reg?.precisa_apoio;
   const temAcoes =
-    ehRegularizado ||
-    registroPendente ||
     podeRegistrar ||
+    (!!link && souMentor && chamadaAgora) ||
     podeRemarcar ||
     podeAgendarPasso ||
-    ((encontro?.status === "agendado" || encontro?.status === "remarcado") &&
-      podeMarcar &&
-      !ehRegularizado &&
-      !!encontro.data_hora) ||
+    podeMarcarNao ||
     (naoAconteceu && podeMarcar && !ehRegularizado) ||
-    !!reg?.precisa_apoio;
+    (!!reg?.precisa_apoio && (souCoord || apoioDestinos.length > 0));
   // linha 1 (data + situação): a 1ª cláusula é a semana que o guia sugere,
   // rotulada — sem o rótulo a data solta não dizia de onde vinha, e a
   // sugestão é de semana, não de terça (REALIZA-343). Depois de realizado
@@ -299,25 +318,33 @@ export function EncontroRow({
   const semanaSugerida = passo.data
     ? semanaBounds(new Date(`${passo.data}T12:00:00`))
     : null;
-  const linha1 = [
-    !(feito && !diverge) &&
-      semanaSugerida &&
-      `semana sugerida ${diaMesCurto(semanaSugerida.seg)} a ${diaMesCurto(semanaSugerida.dom)}`,
-    encontro?.data_hora &&
-      `${feito && !diverge ? "realizado" : encontro.status === "cancelado" ? "cancelado" : "agendado"} ${formatDateTime(encontro.data_hora)}`,
-    naoAconteceu && "não aconteceu",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const linha1 = encontro?.data_hora
+    ? `${
+        feito && !diverge
+          ? "Realizado em"
+          : encontro.status === "cancelado"
+            ? "Cancelado, era em"
+            : vencido
+              ? "Estava marcado para"
+              : "Agendado para"
+      } ${formatDateTime(encontro.data_hora)}${naoAconteceu ? ". Não aconteceu" : ""}`
+    : [
+        !feito &&
+          semanaSugerida &&
+          `Sugestão do guia: semana de ${diaMesCurto(semanaSugerida.seg)} a ${diaMesCurto(semanaSugerida.dom)}`,
+        naoAconteceu && "Não aconteceu",
+      ]
+        .filter(Boolean)
+        .join(". ");
   // linha 2 (secundários — só quando existe): contexto que não é o estado do
   // encontro — divergência de data, origem externa, motivo da remarcação,
   // material sem destino e o foco do passo (trilha especialista)
   const linha2 = [
     diverge && `aconteceu em ${formatDate(encontro?.realizado_em)}`,
-    encontro?.origem === "externo" && "marcado fora da plataforma",
+    encontro?.origem === "externo" && "marcado por fora do painel",
     encontro?.motivo_reagendamento && `remarcado: ${encontro.motivo_reagendamento}`,
     coberto &&
-      `sessão combinada com o ${ancoraDaSessao!.numero}º encontro`,
+      `registrado junto com o ${ancoraDaSessao!.numero}º encontro`,
     tentativasFalhas > 0 &&
       `${tentativasFalhas === 1 ? "1 tentativa anterior não aconteceu" : `${tentativasFalhas} tentativas anteriores não aconteceram`}`,
     !materialHref &&
@@ -358,7 +385,7 @@ export function EncontroRow({
       className={cn(
         // border-transparent: a borda fica reservada pro estado; quem desenha
         // a aresta no estado normal é o anel do shadow-border
-        "scroll-mt-20 overflow-hidden rounded-xl border border-transparent bg-card shadow-[var(--shadow-border)]",
+        "scroll-mt-20 overflow-clip rounded-xl border border-transparent bg-card shadow-[var(--shadow-border)]",
         reg?.precisa_apoio
           ? "border-[var(--danger)]/50"
           : registroPendente && "border-[var(--warn)]/50"
@@ -370,182 +397,122 @@ export function EncontroRow({
         // de rolar, por isso são dois ids em elementos distintos
         id={encontro ? `encontro-${encontro.id}` : undefined}
         className={cn(
-          "flex scroll-mt-20 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5",
+          "flex scroll-mt-20 items-start gap-3 px-4 py-3.5",
           registroPendente && "bg-[var(--warn)]/5"
         )}
       >
-        {/* piso de largura: com min-w-0 o título encolhia até uma palavra
-            por linha no celular em vez de mandar as ações pra baixo */}
-        <div className="flex min-w-[min(100%,16rem)] flex-1 items-center gap-4">
-          <span
-            className={cn(
-              // disco do nº do encontro — regularizado por resumo = neutro tracejado
-              // (nunca lime/ok); lime cheio = aconteceu factualmente; lime de contorno =
-              // compromisso firmado (agendado/remarcado); muted = passo sem data; riscado = não aconteceu
-              "grid size-8 shrink-0 place-items-center rounded-full font-mono text-xs font-semibold tabular-nums",
-              ehRegularizado
-                ? "border border-dashed border-muted-foreground/50 bg-muted text-muted-foreground"
-                : feito
-                  ? "bg-[var(--brand-lime)] text-[var(--brand-ink)]"
-                  : naoAconteceu
-                    ? "bg-muted text-muted-foreground/60 line-through"
-                    : marcado
-                      ? "bg-[var(--brand-lime)]/20 text-foreground ring-1 ring-[var(--brand-lime)]/60"
-                      : "bg-muted text-muted-foreground"
-            )}
-          >
-            {passo.numero}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium line-clamp-2">{passo.titulo}</p>
-            <p className="text-xs text-muted-foreground">
-              {linha1 || "Data a combinar"}
+        <span
+          className={cn(
+            // disco do nº do encontro — regularizado por resumo = neutro tracejado
+            // (nunca lime/ok); lime cheio = aconteceu factualmente; lime de contorno =
+            // compromisso firmado (agendado/remarcado); muted = passo sem data; riscado = não aconteceu
+            "-mt-1 grid size-8 shrink-0 place-items-center rounded-full font-mono text-xs font-semibold tabular-nums",
+            ehRegularizado
+              ? "border border-dashed border-muted-foreground/50 bg-muted text-muted-foreground"
+              : feito
+                ? "bg-[var(--brand-lime)] text-[var(--brand-ink)]"
+                : naoAconteceu
+                  ? "bg-muted text-muted-foreground/60 line-through"
+                  : marcado
+                    ? "bg-[var(--brand-lime)]/20 text-foreground ring-1 ring-[var(--brand-lime)]/60"
+                    : "bg-muted text-muted-foreground"
+          )}
+        >
+          {passo.numero}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium line-clamp-2">{passo.titulo}</p>
+          <p className="text-xs text-muted-foreground">
+            {linha1 || "Data a combinar"}
+          </p>
+          {linha2 && (
+            <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2 first-letter:uppercase">
+              {linha2}
             </p>
-            {linha2 && (
-              <p className="mt-0.5 text-xs text-muted-foreground/75 line-clamp-2">
-                {linha2}
-              </p>
-            )}
-            {/* o lápis do link entra no gate mesmo sem link/material: um
-                agendado SEM link é justamente quem precisa do "adicionar" —
-                colado ao entrar/copiar quando eles existem */}
-            {(linkSeguro(encontro?.link) || materialHref || podeRemarcar) && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {linkSeguro(encontro?.link) &&
-                  // entrar é da dupla (e pode virar CTA primário na janela do
-                  // encontro); quem monitora copia pra repassar — nunca primário
-                  (souMentor ? (
-                    <a
-                      href={linkSeguro(encontro?.link)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={buttonVariants({
-                        variant: chamadaAgora ? "default" : "outline",
-                        size: "sm",
-                      })}
-                    >
-                      <VideoCamera />
-                      {chamadaAgora ? "Entrar na chamada" : "Link da chamada"}
-                    </a>
-                  ) : (
-                    <CopiarChamada url={linkSeguro(encontro?.link)!} />
-                  ))}
-                {podeRemarcar && encontro && (
-                  <EditarLinkDialog
+          )}
+          {temStatus && (
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {ehRegularizado && (
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-border bg-muted text-muted-foreground"
+                >
+                  <FileText aria-hidden size={12} />
+                  Regularizado por resumo
+                </Badge>
+              )}
+              {registroPendente && (
+                <Badge variant="outline" className="border-[var(--warn)] text-[var(--warn-text)]">
+                  registro pendente
+                </Badge>
+              )}
+              {reg?.precisa_apoio && !souCoord && (
+                <Badge variant="outline" className="border-[var(--danger)] text-[var(--danger)]">
+                  <HandHeart size={13} /> apoio solicitado
+                </Badge>
+              )}
+            </div>
+          )}
+
+          {/* a decisão do encontro: a primária, depois remarcar e o "não
+              aconteceu" */}
+          {temAcoes && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 max-sm:[&>*]:grow">
+              {encontro && !reg && podeEditar && !ehRegularizado &&
+                liberadoNoHorario(
+                  <RegistroInlineTrigger
                     encontroId={encontro.id}
-                    linkAtual={encontro.link}
+                    primario={registroPrimario && !naoAconteceu}
+                    rotulo={ehEsp ? "Registrar sessão" : undefined}
                   />
                 )}
-                {/* um material abre direto; mais de um vira lista — o "+N"
-                    antes prometia vários e abria só o primeiro */}
-                {materialHref && materiaisComDestino.length <= 1 && (
-                  <a
-                    href={materialHref}
-                    {...(ehDoc(material!)
-                      ? {}
-                      : { target: "_blank", rel: "noopener noreferrer" })}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    <BookOpen />
-                    Material de apoio
-                  </a>
-                )}
-                {materiaisComDestino.length > 1 && (
-                  <Popover>
-                    <PopoverTrigger
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      <BookOpen />
-                      Material de apoio ({materiaisComDestino.length})
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-2">
-                      <PopoverTitle className="px-2 pb-1 pt-1 text-sm font-semibold">
-                        Material de apoio
-                      </PopoverTitle>
-                      <ul className="max-h-80 overflow-y-auto">
-                        {materiaisComDestino.map((m) => (
-                          <li key={m.id}>
-                            <a
-                              href={hrefDoMaterial(m)!}
-                              {...(ehDoc(m)
-                                ? {}
-                                : { target: "_blank", rel: "noopener noreferrer" })}
-                              className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
-                            >
-                              <BookOpen aria-hidden size={15} className="shrink-0 text-muted-foreground" />
-                              <span className="min-w-0">{m.titulo}</span>
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </PopoverContent>
-                  </Popover>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-        {temAcoes && (
-          // ml-auto ancora as ações à direita do bloco de título mesmo quando o
-          // wrap joga o grupo pra linha de baixo no mobile
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {ehRegularizado && (
-              <Badge
-                variant="outline"
-                className="shrink-0 gap-1 border-border bg-muted text-muted-foreground"
-              >
-                <FileText aria-hidden size={12} />
-                Regularizado por resumo
-              </Badge>
-            )}
-            {registroPendente && (
-              <Badge variant="outline" className="border-[var(--warn)] text-[var(--warn-text)] shrink-0">
-                registro pendente
-              </Badge>
-            )}
-            {encontro && !reg && podeEditar && !ehRegularizado &&
-              liberadoNoHorario(
-                <RegistroInlineTrigger encontroId={encontro.id} primario={!naoAconteceu} />
+              {/* entrar é da dupla; quem monitora copia (linha de baixo) */}
+              {link && souMentor && chamadaAgora && (
+                <a
+                  href={link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  <VideoCamera />
+                  Entrar na chamada
+                </a>
               )}
-            {/* remarcar mora na linha do próprio encontro — vale pro agendado
-                futuro E pro já passado (limbo): a action move a fonte passada
-                pra um alvo futuro; nº = a tentativa na trilha esp */}
-            {podeRemarcar && encontro && (
-              <AgendarEncontroDialog
-                duplaId={duplaId}
-                numero={encontro.numero}
-                atual={encontro}
-                piso={piso}
-                jovemNome={jovemNome}
-                ocupados={ocupadosAgenda}
-                rotulo={ehEsp ? "sessão de especialista" : undefined}
-                trigger={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-telemetry-alvo="agendar-encontro"
-                  >
-                    <CalendarBlank size={16} />
-                    Remarcar
-                  </Button>
-                }
-              />
-            )}
-            {/* o botão só vale depois do horário — RevelarApos faz ele aparecer
-                pra quem ficou com a aba aberta atravessando o encontro */}
-            {(encontro?.status === "agendado" || encontro?.status === "remarcado") &&
-              podeMarcar &&
-              !ehRegularizado &&
-              encontro.data_hora && (
-              <RevelarApos from={encontro.data_hora}>
-                <NaoAconteceuButton encontroId={encontro.id} duplaId={duplaId} />
-              </RevelarApos>
-            )}
-            {naoAconteceu && podeMarcar && !ehRegularizado && (
-              <DesfazerNaoAconteceuButton encontroId={encontro.id} duplaId={duplaId} />
-            )}
-            {podeAgendarPasso && (
-              <span className="flex flex-col items-end gap-1">
+              {/* remarcar mora na linha do próprio encontro — vale pro agendado
+                  futuro E pro já passado (limbo): a action move a fonte passada
+                  pra um alvo futuro; nº = a tentativa na trilha esp */}
+              {podeRemarcar && encontro && (
+                <AgendarEncontroDialog
+                  duplaId={duplaId}
+                  numero={encontro.numero}
+                  atual={encontro}
+                  piso={piso}
+                  jovemNome={jovemNome}
+                  ocupados={ocupadosAgenda}
+                  rotulo={ehEsp ? "sessão de especialista" : undefined}
+                  trigger={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      data-telemetry-alvo="agendar-encontro"
+                    >
+                      <CalendarBlank size={16} />
+                      {ehEsp ? "Remarcar sessão" : "Remarcar encontro"}
+                    </Button>
+                  }
+                />
+              )}
+              {/* o botão só vale depois do horário — RevelarApos faz ele aparecer
+                  pra quem ficou com a aba aberta atravessando o encontro */}
+              {podeMarcarNao && encontro && (
+                <RevelarApos from={encontro.data_hora!}>
+                  <NaoAconteceuButton encontroId={encontro.id} duplaId={duplaId} />
+                </RevelarApos>
+              )}
+              {encontro && naoAconteceu && podeMarcar && !ehRegularizado && (
+                <DesfazerNaoAconteceuButton encontroId={encontro.id} duplaId={duplaId} />
+              )}
+              {podeAgendarPasso && (
                 <AgendarEncontroDialog
                   duplaId={duplaId}
                   numero={passo.numero}
@@ -570,33 +537,132 @@ export function EncontroRow({
                       data-telemetry-alvo="agendar-encontro"
                     >
                       <CalendarPlus size={16} />
-                      Agendar
+                      {ehEsp ? "Agendar sessão" : "Agendar encontro"}
                     </Button>
                   }
                 />
-                {lacunaAnterior != null && (
-                  <span className="max-w-56 text-right text-xs leading-snug text-muted-foreground sm:text-[11px]">
-                    o {lacunaAnterior}º ainda está pendente, mas você pode agendar
-                    este mesmo assim
-                  </span>
+              )}
+              {reg?.precisa_apoio && souCoord && (
+                <ResolverApoioButton registroId={reg.id} duplaId={duplaId} />
+              )}
+              {/* o pedido partiu do mentor — a resposta de coord/sup é chamar
+                  ele direto, junto do resolver/badge */}
+              {reg?.precisa_apoio && (
+                <WhatsAppRapido duplaId={duplaId} destinos={apoioDestinos} />
+              )}
+            </div>
+          )}
+          {podeAgendarPasso && lacunaAnterior != null && (
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              O {lacunaAnterior}º ainda está pendente, mas você pode agendar este
+              mesmo assim.
+            </p>
+          )}
+
+          {/* apoio do encontro: material, chamada e link */}
+          {(link || materialHref || podeTrocarLink) && (
+            <div className="-ml-2.5 mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
+              {link &&
+                (souMentor ? (
+                  !chamadaAgora && (
+                    <a
+                      href={link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "sm" }),
+                        "text-muted-foreground"
+                      )}
+                    >
+                      <VideoCamera />
+                      Link da chamada
+                    </a>
+                  )
+                ) : (
+                  <CopiarChamada url={link} />
+                ))}
+              {podeTrocarLink && encontro && (
+                <EditarLinkDialog
+                  encontroId={encontro.id}
+                  linkAtual={encontro.link}
+                  titulo={
+                    linkSeguro(encontro.link)
+                      ? undefined
+                      : "Adicionar link da chamada"
+                  }
+                  trigger={
+                    <Button variant="ghost" size="sm" className="text-muted-foreground">
+                      {linkSeguro(encontro.link) ? <PencilSimple /> : <LinkSimple />}
+                      {linkSeguro(encontro.link)
+                        ? "Editar link da chamada"
+                        : "Adicionar link da chamada"}
+                    </Button>
+                  }
+                />
+              )}
+              {/* um material abre direto; mais de um vira lista — o "+N"
+                  antes prometia vários e abria só o primeiro */}
+              {materialHref && materiaisComDestino.length <= 1 && (
+                <a
+                  href={materialHref}
+                  {...(ehDoc(material!)
+                    ? {}
+                    : { target: "_blank", rel: "noopener noreferrer" })}
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "sm" }),
+                    "text-muted-foreground"
+                  )}
+                >
+                  <BookOpen />
+                  Material de apoio
+                </a>
+              )}
+                {materiaisComDestino.length > 1 && (
+                  <Popover>
+                    <PopoverTrigger
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "sm" }),
+                        "text-muted-foreground"
+                      )}
+                    >
+                      <BookOpen />
+                      Material de apoio ({materiaisComDestino.length})
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-[min(20rem,calc(100vw-2rem))] p-2">
+                      <PopoverTitle className="px-2 pb-1 pt-1 text-sm font-semibold">
+                        Material de apoio
+                      </PopoverTitle>
+                      <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto">
+                        {materiaisComDestino.map((m) => {
+                          // o ícone diz o que abre: documento daqui, arquivo
+                          // pra baixar ou página de fora
+                          const Icone = ehDoc(m)
+                            ? FileText
+                            : m.path
+                              ? DownloadSimple
+                              : ArrowSquareOut;
+                          return (
+                            <li key={m.id}>
+                              <a
+                                href={hrefDoMaterial(m)!}
+                                {...(ehDoc(m)
+                                  ? {}
+                                  : { target: "_blank", rel: "noopener noreferrer" })}
+                                className="flex min-h-12 items-center gap-2.5 px-2 py-1.5 text-sm leading-snug transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                              >
+                                <Icone aria-hidden size={16} className="shrink-0 text-muted-foreground" />
+                                <span className="min-w-0 line-clamp-2">{m.titulo}</span>
+                              </a>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </PopoverContent>
+                  </Popover>
                 )}
-              </span>
-            )}
-            {reg?.precisa_apoio && souCoord && (
-              <ResolverApoioButton registroId={reg.id} duplaId={duplaId} />
-            )}
-            {reg?.precisa_apoio && !souCoord && (
-              <Badge variant="outline" className="border-[var(--danger)] text-[var(--danger)] shrink-0">
-                <HandHeart size={13} /> apoio solicitado
-              </Badge>
-            )}
-            {/* o pedido partiu do mentor — a resposta de coord/sup é chamar
-                ele direto, junto do resolver/badge */}
-            {reg?.precisa_apoio && (
-              <WhatsAppRapido duplaId={duplaId} destinos={apoioDestinos} />
-            )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* registro salvo = histórico: linha-resumo (apoio, avaliação, tema) +
@@ -611,7 +677,7 @@ export function EncontroRow({
           (avaliacaoJovem != null ||
             (!ehRegularizado && !souMentor && estrelaJovem == null)))) ? (
         <EncontroDisclosurePar encontroId={encontro.id}>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid lg:grid-cols-2 lg:[&>:only-child]:col-span-2">
           {reg && encontro && (
             <div className="space-y-2">
               <EncontroDisclosure
@@ -728,11 +794,11 @@ export function EncontroRow({
                   autorNome={autorNome}
                 />
               ) : (
-                <div className="rounded-xl border border-dashed border-border/60 bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+                <p className="flex h-full items-center border-t border-border/60 px-4 py-2.5 text-xs text-muted-foreground">
                   {ehEsp
                     ? "Sem avaliação do jovem para esta sessão."
                     : "Sem avaliação do jovem para este encontro."}
-                </div>
+                </p>
               )}
             </div>
           )}
@@ -742,7 +808,7 @@ export function EncontroRow({
       {/* combinados logo abaixo do registro (0157): uma lista só, a do
           registro e a do preparo, marcável aqui mesmo — quem acabou de ler
           o registro não precisa ir à aba Combinados pra dar baixa */}
-      <div className="border-t border-border/60 px-4 py-3 empty:hidden">
+      <div className="border-t border-border/60 px-4 py-0.5 empty:hidden">
         <CombinadosEncontro
           duplaId={duplaId}
           numero={passo.numero}
@@ -759,7 +825,12 @@ export function EncontroRow({
           (REALIZA-343). Pra quem não edita (coord/sup, dupla inativa) a
           nota existente vira leitura */}
       {(podeEditar || nota) && (
-        <div className="border-t border-border/60 px-4 py-3">
+        <div
+          className={cn(
+            "border-t border-border/60 px-4",
+            podeEditar ? "py-0.5" : "py-3"
+          )}
+        >
           <NotaEncontro
             duplaId={duplaId}
             numero={passo.numero}
