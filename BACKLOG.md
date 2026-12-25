@@ -510,3 +510,16 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
       3. Avaliar a deduplicação no retroativo do jovem (mesmo dia, encontro aberto existente, horários sobrepostos) com comportamento degradado honesto: avisar e oferecer reusar o encontro aberto em vez de criar outro, sem apagar nada sozinho.
       4. Avaliar um aviso de conflito quando os dois lados alteram o mesmo encontro numa janela curta, sem gerar ruído nem duplicar avisos (respeitar o dedup por destino + tipo + corpo que o trigger já faz).
   - **Atenção:** o fix em andamento do campo "data em que aconteceu" no registro (branch separada do implementer) é **parcial**. Ele não cobre remarcação pós-horário, edição de data pós-registro nem o encontro seguinte duplicado pelo retroativo do jovem.
+
+## Backlog — sobras da revisão de telas (25/dez/2026, specs 037 e 038)
+
+Achados durante a revisão que ficaram fora do escopo dela (dado, regra ou método), com o ponto do código:
+
+- [ ] **Esqueleto da home é o da coordenação para todos os papéis** — `src/app/(app)/(home)/loading.tsx` imita o painel; o mentor vê duas anatomias em sequência.
+- [ ] **"Em dia" conta a fusão de encontros** — `src/lib/plano-em-dia.ts` (`emDia`) aceita a convergência de 1 encontro por dia como prova de que não há dívida; conferir com a coordenação se é essa a régua.
+- [ ] **Simulação do plano não devolve o recesso já respondido** — `src/lib/actions-plano.ts` (~340); a tela contorna guardando a resposta no cliente.
+- [ ] **Rótulo do próximo passo diverge** — o registro oferece "Dar um novo retorno" e a leitura mostra "Realizar novo feedback" (`PROXIMO_PASSO_LABEL` em `src/lib/ciclo.ts`). A edição da retrospectiva valida pelos rótulos (`src/lib/retrospectiva-edicao.ts:206`), então trocar pede compatibilidade com o que já foi salvo.
+- [ ] **Início do jovem repete assunto** — avaliações pendentes aparecem em "Para fazer agora" e em "Suas avaliações"; pedidos de ajuda, na linha e no card. Decisão de produto: qual dos dois fica.
+- [ ] **Dado de demonstração fora de ordem** — na dupla da Bia o 6º encontro está marcado antes do 5º (`src/lib/demo/data.ts`), o que gera "adiantado" e avisos que confundem quem apresenta.
+- [ ] **Imagens do cadastro do mentor sem uso** — `public/onboarding/mentor_dpp-*` ficaram órfãs com o guia na tela real; `scripts/capturar-onboarding.mjs` ainda as gera.
+- [ ] **Guia da Liza para jovem e coordenação** — o motor (`src/components/guia-liza`) já aceita outros papéis; falta o conteúdo.

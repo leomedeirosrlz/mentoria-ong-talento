@@ -134,7 +134,7 @@ export { blocosParaJovem } from "./roteiro-jovem";
 /** Status legível do roteiro na lista da ficha. */
 export function rotuloStatusRoteiro(r: DuplaPlanoRoteiro): string {
   return r.status === "publicado"
-    ? "Vigente"
+    ? "Em uso"
     : r.status === "rascunho"
       ? "Rascunho"
       : "Versão anterior";
@@ -279,7 +279,7 @@ export function montarDocCombinado(input: {
   if (input.status === "proposto") {
     regras.push(
       "Um aceite da dupla põe o plano pra valer e avisa o outro lado.",
-      "Se não servir, contestar encerra esta versão. Um plano novo pode nascer como versão nova.",
+      "Se não servir, encerre esta proposta. Vocês podem montar outra depois.",
       "Mesmo com encontro marcado, o plano só vale depois do aceite."
     );
   } else if (input.status === "aceito" || input.status === "ativo") {

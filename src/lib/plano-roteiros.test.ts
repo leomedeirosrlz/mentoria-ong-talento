@@ -340,7 +340,7 @@ describe("helpers de status e a troca do link", () => {
     }) as DuplaPlanoRoteiro;
 
   it("rótulos e a marca de versão anterior", () => {
-    expect(rotuloStatusRoteiro(row({ status: "publicado" }))).toBe("Vigente");
+    expect(rotuloStatusRoteiro(row({ status: "publicado" }))).toBe("Em uso");
     expect(rotuloStatusRoteiro(row({ status: "rascunho" }))).toBe("Rascunho");
     expect(rotuloStatusRoteiro(row({ status: "substituido" }))).toBe("Versão anterior");
     expect(roteiroForaDeVersao(row({ plano_versao: 1 }), { versao: 2 })).toBe(true);
