@@ -136,8 +136,8 @@ export function PromoverIntakeButton({ respostaId }: { respostaId: string }) {
             <DialogDescription>
               {pronto
                 ? ehMentorado
-                  ? "A pessoa entrou na base como mentorado(a), pronta pro matching."
-                  : "A pessoa entrou na base como mentor(a) DPP, capacidade 1."
+                  ? "A pessoa entrou na base como mentorado(a), pronta pra formar dupla."
+                  : "A pessoa entrou na base como mentor(a) DPP, com vaga pra uma dupla."
                 : "Confira o que vira cadastro. O restante da inscrição (trajetória, documentos, horários finos) segue gravado na resposta."}
             </DialogDescription>
           </DialogHeader>

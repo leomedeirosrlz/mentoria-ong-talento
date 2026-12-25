@@ -452,9 +452,13 @@ export default async function RegistrosPage({
             : "O que os mentores reportaram em cada encontro · suas duplas"
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {souCoord && <ImportarRegistrosDialog />}
-            <div className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-xs">
+            <div
+              role="group"
+              aria-label="Ver o relato de"
+              className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-xs"
+            >
               {(["mentor", "jovem", "ambos"] as const).map((v) => (
                 <Link
                   key={v}
@@ -463,7 +467,7 @@ export default async function RegistrosPage({
                   scroll={false}
                   aria-current={perspectiva === v ? "page" : undefined}
                   className={cn(
-                    "rounded-full px-2.5 py-1 transition-colors",
+                    "inline-flex min-h-11 items-center rounded-full px-2.5 transition-colors sm:min-h-7",
                     perspectiva === v
                       ? "bg-foreground text-background"
                       : "text-muted-foreground hover:text-foreground"
@@ -485,6 +489,7 @@ export default async function RegistrosPage({
         encontrosComRegistro={encontrosComRegistro}
         ordem={ordem}
         grupo={grupo}
+        perspectiva={perspectiva}
       />
 
       {/* Panorama do ciclo (REALIZA-198): o recorte turma×período é param de
@@ -607,7 +612,7 @@ export default async function RegistrosPage({
             <>
               {" · "}
               <Link
-                href="/registros?apoio=1"
+                href={`/registros?apoio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
                 scroll={false}
                 aria-current={filtros.apoio ? "true" : undefined}
                 className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--danger)] underline underline-offset-4 transition-colors hover:text-[var(--danger)]/80"
@@ -621,7 +626,7 @@ export default async function RegistrosPage({
             <>
               {" · "}
               <Link
-                href="/registros?tardio=1"
+                href={`/registros?tardio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
                 scroll={false}
                 aria-current={filtros.tardio ? "true" : undefined}
                 className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--warn-text)] underline underline-offset-4 transition-colors hover:text-[var(--warn-text)]/80"

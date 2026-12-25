@@ -3,6 +3,7 @@
 import {
   useMemo,
   useOptimistic,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -154,7 +155,7 @@ const ORDEM_STATUS: Record<LinkStatus, number> = {
 type OrdemLinks = "status" | "nome" | "recentes" | "expira";
 
 const ORDEM_LINKS_LABEL: Record<OrdemLinks, string> = {
-  status: "Status",
+  status: "Pendentes primeiro",
   nome: "Nome A–Z",
   recentes: "Mais recentes",
   expira: "Expira antes",
@@ -187,14 +188,14 @@ function ReemitirLinkButton({
         start(async () => {
           const r = await reemitirLinkFormulario(linkId, formularioId);
           if (r.error || !r.token) {
-            toast.error(r.error ?? "Não consegui reemitir. Tente de novo.");
+            toast.error(r.error ?? "Não consegui criar o link. Tente de novo.");
             return;
           }
           try {
             await navigator.clipboard.writeText(urlPublica(r.token));
-            toast.success("Link reemitido e copiado.");
+            toast.success("Novo link criado e copiado.");
           } catch {
-            toast.success("Link reemitido. Copie o novo endereço na lista.");
+            toast.success("Novo link criado. Copie o endereço na lista.");
           }
           router.refresh();
         })
@@ -205,7 +206,7 @@ function ReemitirLinkButton({
       ) : (
         <ArrowClockwise aria-hidden />
       )}
-      Reemitir
+      Criar novo link
     </Button>
   );
 }
@@ -307,8 +308,9 @@ function LinkAcoes({
       <ConfirmDeleteButton
         open={excluindo}
         onOpenChange={setExcluindo}
-        titulo="Excluir link?"
-        descricao={`O link de ${link.dest_nome ?? "uso genérico"} deixa de funcionar na hora.`}
+        titulo={link.dest_nome ? `Excluir o link de ${link.dest_nome}?` : "Excluir o link genérico?"}
+        descricao="O endereço deixa de funcionar na hora e não volta."
+        acao="Excluir link"
         sucesso="Link excluído."
         onConfirm={onExcluir}
       />
@@ -335,6 +337,8 @@ export function FormularioLinks({
   const [open, setOpen] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState("");
+  const [cobrou, setCobrou] = useState(false);
+  const buscaRef = useRef<HTMLInputElement>(null);
   const [validade, setValidade] = useState<string>("0");
   // links emitidos na sessão do dialog — o estado "links prontos" (A2)
   const [prontos, setProntos] = useState<LinkEmitido[] | null>(null);
@@ -494,6 +498,7 @@ export function FormularioLinks({
       setSelecionados(new Set());
       setBusca("");
       setProntos(null);
+      setCobrou(false);
     }
   }
 
@@ -522,7 +527,7 @@ export function FormularioLinks({
     const partes = [];
     if (r.criados)
       partes.push(
-        `${r.criados} ${r.criados === 1 ? "link gerado" : "links gerados"}`
+        `${r.criados} ${r.criados === 1 ? "link criado" : "links criados"}`
       );
     if (r.reutilizados)
       partes.push(
@@ -535,7 +540,11 @@ export function FormularioLinks({
     const destinos: DestinoLink[] = destinatarios
       .filter((d) => selecionados.has(keyDe(d)))
       .map((d) => ({ tipo: d.tipo, id: d.id }) as DestinoLink);
-    if (!destinos.length) return;
+    if (!destinos.length) {
+      setCobrou(true);
+      buscaRef.current?.focus();
+      return;
+    }
     start(async () => {
       const r = await gerarLinksFormulario({
         formularioId,
@@ -576,11 +585,11 @@ export function FormularioLinks({
         <Dialog open={open} onOpenChange={aoAbrir}>
           <DialogTrigger render={<Button size="sm" />}>
             <LinkIcon aria-hidden />
-            Gerar links
+            Criar links
           </DialogTrigger>
           <DialogContent size="2xl">
             <DialogHeader>
-              <DialogTitle>Gerar links de resposta</DialogTitle>
+              <DialogTitle>Criar links de resposta</DialogTitle>
               <DialogDescription>
                 Cada pessoa recebe um link único: a resposta fica vinculada a
                 ela (e à dupla, quando houver).
@@ -599,8 +608,8 @@ export function FormularioLinks({
                 <div className="space-y-4">
                   {!formularioAtivo && (
                     <p className="rounded-lg bg-[var(--warn)]/10 px-3 py-2 text-xs text-[var(--warn-text)]">
-                      O formulário está encerrado: os links gerados só
-                      aceitam resposta depois que você reativar.
+                      O formulário está encerrado: os links só aceitam
+                      resposta depois que você reativar.
                     </p>
                   )}
                   {formularioSistema === "avaliacao_360" && (
@@ -617,6 +626,7 @@ export function FormularioLinks({
                       className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
                     />
                     <Input
+                      ref={buscaRef}
                       type="search"
                       aria-label="Buscar destinatário"
                       placeholder="Buscar por nome"
@@ -709,6 +719,12 @@ export function FormularioLinks({
 
                   <ValidadeLinks value={validade} onChange={setValidade} />
 
+                  {cobrou && selecionados.size === 0 && (
+                    <p role="alert" className="text-sm text-destructive">
+                      Marque pelo menos uma pessoa na lista.
+                    </p>
+                  )}
+
                   <DialogFooter sticky>
                     <Button
                       type="button"
@@ -720,14 +736,14 @@ export function FormularioLinks({
                     <Button
                       type="button"
                       onClick={gerarSelecionados}
-                      disabled={pending || selecionados.size === 0}
+                      disabled={pending}
                     >
                       {pending && (
                         <CircleNotch className="animate-spin" aria-hidden />
                       )}
                       {selecionados.size
-                        ? `Gerar ${selecionados.size} ${selecionados.size === 1 ? "link" : "links"}`
-                        : "Escolha os destinatários"}
+                        ? `Criar ${selecionados.size} ${selecionados.size === 1 ? "link" : "links"}`
+                        : "Criar links"}
                     </Button>
                   </DialogFooter>
                 </div>
@@ -809,7 +825,7 @@ export function FormularioLinks({
             <SelectTrigger
               size="sm"
               aria-label="Ordenar"
-              className="w-auto sm:w-44"
+              className="w-auto sm:w-52"
             >
               <SelectValue />
             </SelectTrigger>
@@ -828,8 +844,7 @@ export function FormularioLinks({
 
       {links.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
-          Nenhum link gerado ainda. Gere links individuais: cada resposta
-          precisa de um destinatário.
+          Nenhum link ainda. Use “Criar links” e escolha quem vai responder.
         </p>
       ) : linksVisiveis.length === 0 && linksView.length === links.length ? (
         <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">

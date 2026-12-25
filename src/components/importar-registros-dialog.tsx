@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   CaretDown,
   FileArrowUp,
+  Paperclip,
   Sparkle,
   UploadSimple,
   Warning,
@@ -48,7 +49,7 @@ const IGNORAR = "__ignorar__";
 const DICAS =
   "O CSV que o Google Forms exporta das respostas da avaliação semanal. " +
   "Cada linha vira um encontro realizado (origem externa) + o registro do mentor: " +
-  'o match sai de "Nome" × "Nome do Mentorando": nome exato ou pedaço do nome cadastrado ' +
+  'a dupla é achada pelas colunas "Nome" e "Nome do Mentorando": nome exato ou pedaço do nome cadastrado ' +
   'resolve sozinho ("Fernando Toledo" acha "Fernando Toledo Martins"); grafia ambígua ou ' +
   "desconhecida cai na fila de revisão pra você apontar a dupla certa. O número vem de " +
   '"Qual encontro/semana está sendo avaliado?" e a data de "Data do encontro". Ano ' +
@@ -62,7 +63,7 @@ const curto = (v: string, max = 56) => {
 };
 
 const duplaLabel = (d: DuplaCandidata) =>
-  `${d.mentoradoNome} × ${d.mentorNome}` +
+  `${d.mentoradoNome} e ${d.mentorNome}` +
   (d.status !== "ativa" ? ` (${d.status})` : "") +
   (d.trilha === "especialista" ? " · especialista" : "") +
   (d.score != null ? ` · ${d.score}` : "");
@@ -139,6 +140,8 @@ export function ImportarRegistrosDialog() {
   // linhas 'manual' além do teto por lote — ficam na revisão de sempre
   const [iaRestantes, setIaRestantes] = useState(0);
   const [pending, start] = useTransition();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [cobrou, setCobrou] = useState(false);
   const [pendingIa, startIa] = useTransition();
   const router = useRouter();
   // fluxo por fase sem índice de etapa: assinalar marca direção + agenda o
@@ -159,6 +162,7 @@ export function ImportarRegistrosDialog() {
     setResultado(null);
     setErroParse(null);
     setBusca("");
+    setCobrou(false);
     setLoteId(novoLoteId());
     setIaOff(null);
     setIaRestantes(0);
@@ -192,7 +196,11 @@ export function ImportarRegistrosDialog() {
   }
 
   function preVisualizar(conteudo = texto) {
-    if (!conteudo.trim()) return;
+    if (!conteudo.trim()) {
+      setCobrou(true);
+      document.getElementById("reg_csv_text")?.focus();
+      return;
+    }
     setErroParse(null);
     start(async () => {
       const res = await previewImportRegistros(conteudo);
@@ -444,7 +452,7 @@ export function ImportarRegistrosDialog() {
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
             <span className="text-xs tabular-nums text-muted-foreground">#{l.n}</span>
             <span className="font-medium">
-              {resolvD || "—"} <span className="text-muted-foreground">×</span> {resolvM || "—"}
+              {resolvD || "—"} <span className="text-muted-foreground">e</span> {resolvM || "—"}
             </span>
             <ConfTag l={l} />
             {encInfo && (
@@ -454,7 +462,7 @@ export function ImportarRegistrosDialog() {
             )}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {mudou ? `no CSV: ${l.mentorTxt} × ${l.mentoradoTxt} · ` : ""}
+            {mudou ? `no CSV: ${l.mentorTxt} e ${l.mentoradoTxt} · ` : ""}
             {l.numero != null ? `${l.numero}º encontro` : "sem número"}
             {l.dataIso && ` · ${formatDate(l.dataIso)}`}
             {!l.dataIso && l.dataTxt && ` · data ilegível: “${curto(l.dataTxt, 20)}”`}
@@ -511,7 +519,7 @@ export function ImportarRegistrosDialog() {
             selectDupla(l, true)
           ) : l.duplaId ? (
             <p className="text-xs text-muted-foreground">
-              <span className="text-foreground">{l.mentoradoNome} × {l.mentorNome}</span>
+              <span className="text-foreground">{l.mentoradoNome} e {l.mentorNome}</span>
               {l.status === "ok" && " · entra direto"}
             </p>
           ) : l.status === "ignorar" ? (
@@ -703,11 +711,24 @@ export function ImportarRegistrosDialog() {
             )}
             <div className="space-y-2">
               <Label htmlFor="reg_csv_file">Arquivo .csv das respostas</Label>
+              {/* mesmo botão dos outros anexos: o input nativo vem em inglês
+                  conforme o navegador */}
               <input
+                ref={fileRef}
                 id="reg_csv_file" type="file" accept=".csv,.txt,.tsv,text/csv"
                 onChange={lerArquivo}
-                className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:py-2.5 file:text-sm file:text-foreground hover:file:bg-muted"
+                tabIndex={-1}
+                className="hidden"
               />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Button type="button" variant="outline" onClick={() => fileRef.current?.click()}>
+                  <Paperclip data-icon="inline-start" aria-hidden />
+                  Escolher arquivo
+                </Button>
+                <p className="min-w-0 truncate text-sm text-muted-foreground" aria-live="polite">
+                  {arquivo ?? "Nenhum arquivo escolhido"}
+                </p>
+              </div>
               <details className="group">
                 <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 [&::-webkit-details-marker]:hidden">
                   Como o CSV é lido
@@ -729,6 +750,11 @@ export function ImportarRegistrosDialog() {
                 onChange={(e) => { setTexto(e.target.value); setErroParse(null); }}
                 className="font-mono text-xs"
               />
+              {cobrou && !texto.trim() && (
+                <p role="alert" className="text-sm text-destructive">
+                  Escolha o arquivo ou cole o conteúdo.
+                </p>
+              )}
             </div>
             <DialogFooter sticky>
               <Button
@@ -737,7 +763,7 @@ export function ImportarRegistrosDialog() {
               >
                 Cancelar
               </Button>
-              <Button disabled={!texto.trim() || pending} onClick={() => preVisualizar()}>
+              <Button disabled={pending} onClick={() => preVisualizar()}>
                 {pending ? "Resolvendo duplas…" : "Pré-visualizar"}
               </Button>
             </DialogFooter>

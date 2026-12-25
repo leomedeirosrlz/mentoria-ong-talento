@@ -186,7 +186,7 @@ export function FormulariosLista({
                   {" · "}
                   {f.linksTotal === 0 ? (
                     <span className="font-medium text-[var(--warn-text)]">
-                      nenhum link gerado ainda
+                      nenhum link criado ainda
                     </span>
                   ) : (
                     <>

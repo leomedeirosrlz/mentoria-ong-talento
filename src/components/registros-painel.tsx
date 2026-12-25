@@ -396,9 +396,6 @@ export function RegistrosPainel({
       >
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
-              Cobertura
-            </p>
             <h3 id="pan-bar-t" className="mt-0.5 text-base font-semibold">
               {met.titulo}
             </h3>
@@ -772,9 +769,6 @@ export function RegistrosPainel({
       >
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
-              Avaliação por encontro
-            </p>
             <h3 id="pan-lin-t" className="mt-0.5 text-base font-semibold">
               {modoLinha === "mentor"
                 ? "Nota média do mentor"

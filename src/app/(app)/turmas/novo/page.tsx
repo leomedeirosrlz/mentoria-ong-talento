@@ -34,8 +34,8 @@ export default async function NovaTurmaPage() {
           </div>
           <p className="mt-3 font-medium">A demo é só leitura.</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            No ambiente real o builder gera o calendário oficial da turma (os
-            encontros, a preparação e o encerramento), editável antes de gravar.
+            Fora da demonstração você monta aqui o calendário oficial da turma
+            (encontros, preparação e encerramento) e revisa antes de gravar.
           </p>
         </div>
       ) : (

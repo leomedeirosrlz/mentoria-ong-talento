@@ -108,13 +108,16 @@ function ConfirmarAcao({
   titulo,
   descricao,
   acao,
+  sucesso,
   onConfirm,
 }: {
   trigger: React.ReactElement;
   titulo: string;
   descricao: string;
-  acao: string;
-  onConfirm: () => Promise<{ error?: string; ok?: boolean }>;
+  /** sem ação é só um aviso: o rodapé fica só com "Voltar" */
+  acao?: string;
+  sucesso?: string;
+  onConfirm?: () => Promise<{ error?: string; ok?: boolean }>;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -131,29 +134,31 @@ function ConfirmarAcao({
         </DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
-          <Button
-            disabled={pending}
-            onClick={() =>
-              start(async () => {
-                try {
-                  const res = await onConfirm();
-                  if ("error" in res && res.error) toast.error(res.error);
-                  else {
-                    toast.success("Pronto.");
-                    setOpen(false);
-                    router.refresh();
+          {onConfirm && (
+            <Button
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  try {
+                    const res = await onConfirm();
+                    if ("error" in res && res.error) toast.error(res.error);
+                    else {
+                      toast.success(sucesso);
+                      setOpen(false);
+                      router.refresh();
+                    }
+                  } catch {
+                    toast.error("Sem conexão. Tente de novo.");
                   }
-                } catch {
-                  toast.error("Sem conexão. Tente de novo.");
-                }
-              })
-            }
-          >
-            {pending && <CircleNotch className="animate-spin" />}
-            {acao}
-          </Button>
+                })
+              }
+            >
+              {pending && <CircleNotch className="animate-spin" />}
+              {acao}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -186,6 +191,17 @@ export function CronogramaAcoes({
       ? ` ${vinculadas} ${vinculadas === 1 ? "dupla segue" : "duplas seguem"} este calendário. Mudanças de datas e números mexem no acompanhamento delas.`
       : "";
 
+  const gatilhoExcluir = (
+    <Button
+      size="icon"
+      variant="ghost"
+      aria-label="Excluir cronograma"
+      className="text-destructive hover:text-destructive"
+    >
+      <Trash size={15} aria-hidden />
+    </Button>
+  );
+
   return (
     <>
       {cronograma.status === "rascunho" && (
@@ -194,8 +210,9 @@ export function CronogramaAcoes({
             <Button size="sm">Ativar cronograma</Button>
           }
           titulo="Ativar este cronograma?"
-          descricao={`Ele passa a aparecer como calendário vigente e pode ser escolhido ao parear novas duplas.${avisoDuplas}`}
-          acao="Ativar"
+          descricao={`Ele vira o calendário atual da turma e pode ser escolhido ao formar novas duplas.${avisoDuplas} Dá pra encerrar depois.`}
+          acao="Ativar cronograma"
+          sucesso="Cronograma ativado."
           onConfirm={() => atualizarCronograma(cronograma.id, { status: "ativo" })}
         />
       )}
@@ -207,8 +224,9 @@ export function CronogramaAcoes({
             </Button>
           }
           titulo="Encerrar este cronograma?"
-          descricao={`Ele sai do lugar de calendário vigente. A agenda das duplas continua apontando pra ele, mas novas duplas não devem mais entrar. Reabrir é possível depois.${avisoDuplas}`}
-          acao="Encerrar"
+          descricao={`Ele deixa de ser o calendário atual da turma e sai do resumo da semana na agenda.${vinculadas > 0 ? ` ${vinculadas === 1 ? "1 dupla continua" : `${vinculadas} duplas continuam`} seguindo estas datas.` : ""} Dá pra reabrir depois.`}
+          acao="Encerrar cronograma"
+          sucesso="Cronograma encerrado."
           onConfirm={() => atualizarCronograma(cronograma.id, { status: "encerrado" })}
         />
       )}
@@ -220,8 +238,9 @@ export function CronogramaAcoes({
             </Button>
           }
           titulo="Reabrir este cronograma?"
-          descricao="Ele volta a participar da disputa de calendário vigente."
-          acao="Reabrir"
+          descricao="Ele volta a poder ser o calendário atual da turma."
+          acao="Reabrir cronograma"
+          sucesso="Cronograma reaberto."
           onConfirm={() => atualizarCronograma(cronograma.id, { status: "ativo" })}
         />
       )}
@@ -330,41 +349,42 @@ export function CronogramaAcoes({
                 ))}
               </SelectContent>
             </Select>
+            {statusSel !== cronograma.status && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {statusSel === "ativo"
+                  ? "Ao salvar, ele pode virar o calendário atual da turma."
+                  : "Ao salvar, ele deixa de ser o calendário atual da turma."}
+                {avisoDuplas}
+              </p>
+            )}
           </div>
         </form>
       </FormSurface>
 
-      <ConfirmDeleteButton
-        dica="Excluir cronograma"
-        titulo={`Excluir "${cronograma.nome}"?`}
-        descricao={
-          totalVinculos > 0
-            ? `A exclusão só é liberada sem duplas vinculadas, e ${totalVinculos === 1 ? "há 1 dupla" : `há ${totalVinculos} duplas`} apontando pra este calendário. Remaneje as duplas ou encerre o cronograma.`
-            : "O cronograma e todos os eventos saem do calendário oficial. A exclusão é definitiva."
-        }
-        sucesso="Cronograma excluído."
-        onConfirm={async () => {
-          const res = await excluirCronograma(cronograma.id);
-          if ("ok" in res) router.push("/turmas");
-          return res;
-        }}
-        trigger={
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Excluir cronograma"
-            className="text-destructive hover:text-destructive"
-          >
-            <TrashIcon />
-          </Button>
-        }
-      />
+      {totalVinculos > 0 ? (
+        // com dupla ligada a exclusão sempre falha: só a explicação
+        <ConfirmarAcao
+          trigger={gatilhoExcluir}
+          titulo="Este cronograma não pode ser excluído"
+          descricao={`${totalVinculos === 1 ? "1 dupla está ligada" : `${totalVinculos} duplas estão ligadas`} a ele. Mude as duplas de calendário ou encerre o cronograma.`}
+        />
+      ) : (
+        <ConfirmDeleteButton
+          dica="Excluir cronograma"
+          titulo={`Excluir "${cronograma.nome}"?`}
+          descricao="O cronograma e todos os eventos saem do calendário oficial. Não dá pra desfazer."
+          acao="Excluir cronograma"
+          sucesso="Cronograma excluído."
+          onConfirm={async () => {
+            const res = await excluirCronograma(cronograma.id);
+            if ("ok" in res) router.push("/turmas");
+            return res;
+          }}
+          trigger={gatilhoExcluir}
+        />
+      )}
     </>
   );
-}
-
-function TrashIcon() {
-  return <Trash size={15} aria-hidden />;
 }
 
 // ---------- lista de eventos ----------
@@ -511,6 +531,7 @@ function EventoAcoes({
         open={excluindo}
         onOpenChange={setExcluindo}
         titulo={`Excluir "${evento.titulo}"?`}
+        acao="Excluir evento"
         descricao={
           evento.tipo === "encontro"
             ? "O encontro oficial sai do calendário da turma. O acompanhamento das duplas recalcula sem ele. A exclusão é definitiva."
@@ -603,16 +624,16 @@ export function CronogramaEventos({
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">
           Calendário oficial
-          <span className="ml-2 font-normal text-muted-foreground">
+          <span className="ml-2 text-sm font-normal text-muted-foreground">
             {eventos.length} {eventos.length === 1 ? "evento" : "eventos"} na
             sequência do guia
           </span>
         </h2>
         {!readOnly && (
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Select
               value={posicao}
               items={opcoesPosicao}
@@ -663,7 +684,7 @@ export function CronogramaEventos({
           <p className="mt-1 text-sm text-muted-foreground">
             {readOnly
               ? "O calendário desta turma está vazio."
-              : "Adicione o primeiro evento, ou apague o rascunho e crie de novo pelo builder."}
+              : "Adicione o primeiro evento, ou apague o rascunho e crie de novo."}
           </p>
         </div>
       ) : (
@@ -747,6 +768,7 @@ export function CronogramaEventos({
           onOpenChange={(o) => !o && setEditando(null)}
           inicial={rascunhoDe(editando)}
           titulo={`Editar "${editando.titulo}"`}
+          salvarLabel="Salvar evento"
           pending={pending}
           onSalvar={(r) =>
             agir(
@@ -767,6 +789,7 @@ export function CronogramaEventos({
         onOpenChange={setNovoAberto}
         inicial={rascunhoNovo(proximoNumero)}
         titulo="Novo evento no cronograma"
+        salvarLabel="Adicionar evento"
         pending={pending}
         onSalvar={(r) =>
           agir(() => {
@@ -798,7 +821,7 @@ export function CronogramaDuplas({ vinculos }: { vinculos: VinculoCronograma[] }
   if (!vinculos.length) return null;
   return (
     <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
         <UsersThree aria-hidden size={16} className="text-muted-foreground" />
         {vinculos.length} {vinculos.length === 1 ? "dupla segue" : "duplas seguem"}{" "}
         este calendário

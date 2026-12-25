@@ -170,10 +170,12 @@ export function CronogramaBuilder({
   function gerar() {
     if (!turma.trim()) {
       toast.error("Dê um nome à turma (ex.: T3 · 2026/2027).");
+      document.getElementById("cb-turma")?.focus();
       return;
     }
     if (!primeiro) {
       toast.error("Informe a data do 1º encontro.");
+      document.getElementById("cb-primeiro")?.focus();
       return;
     }
     const fonte =
@@ -234,6 +236,14 @@ export function CronogramaBuilder({
     const erro = validaEventos(linhas);
     if (erro) {
       toast.error(erro);
+      document
+        .getElementById("cb-erro")
+        ?.scrollIntoView({ block: "center" });
+      return;
+    }
+    if (!turma.trim()) {
+      toast.error("Dê um nome à turma.");
+      document.getElementById("cb-turma")?.focus();
       return;
     }
     start(async () => {
@@ -283,7 +293,7 @@ export function CronogramaBuilder({
             {/* identidade — no fluxo manual vem do passo 1; aqui fica no
                 topo da prévia porque o arquivo já trouxe a sequência */}
             <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
                 <div className="space-y-2">
                   <Label htmlFor="cb-turma">Turma</Label>
                   <Input
@@ -345,6 +355,7 @@ export function CronogramaBuilder({
 
         {erroLista && (
           <p
+            id="cb-erro"
             role="alert"
             className="rounded-lg bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
           >
@@ -365,7 +376,6 @@ export function CronogramaBuilder({
               <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                 {i + 1}
               </span>
-              <Marcador tipo={l.tipo} />
               <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                 <Input
                   aria-label={`Título do item ${i + 1}`}
@@ -383,11 +393,9 @@ export function CronogramaBuilder({
                       atualizarLinha(l.key, { data: e.target.value || null })
                     }
                   />
-                  {l.tipo === "encontro" && (
-                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      nº {l.numero}
-                    </span>
-                  )}
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {l.tipo === "encontro" ? `nº ${l.numero}` : TIPO_CURTO[l.tipo]}
+                  </span>
                   {l.tipo === "etapa_preparacao" && l.status === "concluida" && (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       concluída
@@ -469,7 +477,7 @@ export function CronogramaBuilder({
               <ArrowLeft aria-hidden />
               {importado ? "Importar outro arquivo" : "Voltar aos parâmetros"}
             </Button>
-            <Button size="sm" disabled={pending || !!erroLista} onClick={criar}>
+            <Button size="sm" disabled={pending} onClick={criar}>
               {pending && <CircleNotch className="animate-spin" />}
               {pending ? "Criando…" : "Criar cronograma"}
             </Button>
@@ -482,7 +490,8 @@ export function CronogramaBuilder({
             open
             onOpenChange={(o) => !o && setEditando(null)}
             inicial={editandoLinha}
-            titulo={`Item ${linhas.indexOf(editandoLinha) + 1} da sequência`}
+            titulo={`Editar item ${linhas.indexOf(editandoLinha) + 1}`}
+            salvarLabel="Salvar item"
             onSalvar={(r) => {
               atualizarLinha(editandoLinha.key, r);
               setEditando(null);
@@ -494,6 +503,7 @@ export function CronogramaBuilder({
           onOpenChange={setNovoAberto}
           inicial={novo}
           titulo="Novo evento"
+          salvarLabel="Adicionar evento"
           onSalvar={(r) => {
             setLinhas((ls) => [...ls, { ...r, key: novaChave() }]);
             setNovoAberto(false);
@@ -507,8 +517,8 @@ export function CronogramaBuilder({
   return (
     <Etapa key="config" ref={tituloEtapaRef} direcao={direcao} tabIndex={-1} className="space-y-5 outline-none">
       <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-        <h2 className="text-sm font-semibold">A turma</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <h2 className="text-base font-semibold">A turma</h2>
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
           <div className="space-y-2">
             <Label htmlFor="cb-turma">Turma</Label>
             <Input
@@ -598,7 +608,7 @@ export function CronogramaBuilder({
       </section>
 
       <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-        <h2 className="text-sm font-semibold">Mentoria ativa</h2>
+        <h2 className="text-base font-semibold">Mentoria ativa</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="cb-primeiro">Data do 1º encontro</Label>
@@ -648,8 +658,8 @@ export function CronogramaBuilder({
           {/* rotula o grupo de linhas abaixo — <p> em vez de <Label> órfão */}
           <p className="text-sm font-medium">Exceções de intervalo</p>
           <p className="text-xs text-muted-foreground">
-            Sempre que um par de encontros não segue o intervalo padrão. A
-            folga de 15 dias entre o 8º e o 9º é o exemplo do guia.
+            Pra quando dois encontros não seguem o intervalo padrão. A folga do
+            guia entre o 8º e o 9º já vem preenchida.
           </p>
           {intervalos.map((iv, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2">
@@ -775,8 +785,8 @@ export function CronogramaBuilder({
                 />
               </div>
               <p className="text-xs text-muted-foreground sm:col-span-4">
-                O encontro seguinte cai no primeiro dia-da-semana depois do
-                fim: a retomada do PDF (“1ª terça de janeiro”).
+                O encontro seguinte cai no primeiro mesmo dia da semana depois
+                do fim do recesso.
               </p>
             </div>
           )}
@@ -784,7 +794,7 @@ export function CronogramaBuilder({
       </section>
 
       <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-        <h2 className="text-sm font-semibold">Antes e depois</h2>
+        <h2 className="text-base font-semibold">Antes e depois</h2>
         <div className="mt-3 space-y-3">
           <div className="flex items-center gap-2">
             <Switch
@@ -834,23 +844,11 @@ function encontroCount(linhas: EventoRascunho[]) {
   return linhas.filter((l) => l.tipo === "encontro").length;
 }
 
-/** Glifo do tipo — mini-marcador da prévia, mesma paleta da agenda. */
-function Marcador({ tipo }: { tipo: TipoEvento }) {
-  const cls = "size-2 shrink-0 rounded-full";
-  const title = { encontro: "encontro", recesso: "recesso", formacao: "formação", etapa_preparacao: "etapa", evento_encerramento: "encerramento" }[tipo];
-  return (
-    <span
-      title={title}
-      className={cn(
-        cls,
-        tipo === "encontro" && "bg-[var(--brand-lime)]",
-        tipo === "formacao" && "bg-[var(--warn)]",
-        tipo === "recesso" && "bg-muted-foreground/40",
-        tipo === "etapa_preparacao" && "bg-muted-foreground/60",
-        tipo === "evento_encerramento" && "bg-[var(--ok)]"
-      )}
-    />
-  );
-}
-
-
+/** Tipo da linha da prévia por extenso (encontro mostra o número). */
+const TIPO_CURTO: Record<TipoEvento, string> = {
+  encontro: "encontro",
+  recesso: "recesso",
+  formacao: "formação",
+  etapa_preparacao: "etapa",
+  evento_encerramento: "encerramento",
+};

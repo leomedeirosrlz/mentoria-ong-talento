@@ -196,7 +196,13 @@ export function RegistrosMestreDetalhe({
       </div>
 
       <div className="hidden min-w-0 lg:sticky lg:top-4 lg:block">
-        <RegistroDetalhe key={sel.r.id} entrada={sel} souCoord={souCoord} />
+        <RegistroDetalhe
+          key={sel.r.id}
+          entrada={sel}
+          souCoord={souCoord}
+          souMentor={souMentor}
+          perspectiva={perspectiva}
+        />
       </div>
 
       <Dialog

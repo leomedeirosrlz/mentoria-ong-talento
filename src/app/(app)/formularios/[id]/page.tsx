@@ -181,7 +181,11 @@ export default async function FormularioPage({
               campos={f.campos}
               sistema={f.sistema}
             />
-            <FormularioAcoes id={f.id} ativo={f.ativo} />
+            <FormularioAcoes
+              id={f.id}
+              ativo={f.ativo}
+              pendentes={ehIntake ? 0 : status.pendente}
+            />
           </>
         }
       />
@@ -270,8 +274,7 @@ export default async function FormularioPage({
             // em /materiais e chega aqui pelo "Ver respostas"
             <p className="mb-3 text-xs text-muted-foreground">
               Formulário oficial do programa. As perguntas vêm do guia e não
-              são editáveis. Pra mudar o instrumento, a definição passa por
-              migração.
+              são editáveis. Pra mudar alguma, fale com a equipe técnica.
               {SISTEMAS_REGUA.includes(f.sistema) && (
                 <>
                   {" "}
@@ -298,11 +301,11 @@ export default async function FormularioPage({
                 if (c.tipo === "secao") {
                   return (
                     <li key={c.id} className="pt-2">
-                      <p className="border-l-2 border-[var(--brand-lime)] pl-2.5 text-sm font-semibold">
+                      <p className="text-sm font-semibold">
                         {c.label}
                       </p>
                       {c.descricao && (
-                        <p className="mt-0.5 pl-3 text-xs leading-relaxed text-muted-foreground">
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                           {c.descricao}
                         </p>
                       )}
@@ -412,7 +415,12 @@ export default async function FormularioPage({
             Excluir apaga o formulário junto com todos os links e todas as
             respostas recebidas. Não dá pra desfazer.
           </p>
-          <FormularioExcluir id={f.id} titulo={f.titulo} />
+          <FormularioExcluir
+            id={f.id}
+            titulo={f.titulo}
+            links={links.length}
+            respostas={respondidos}
+          />
         </div>
       )}
     </div>
