@@ -62,7 +62,7 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
     page,
   }) => {
     // o plano precisa FECHAR pra superfície abrir o gesto — "conversa"
-    // (nenhum ritmo fecha) não tem "Combinar". O calendário fixo deixa
+    // (nenhum ritmo fecha) não tem "Combinar plano". O calendário fixo deixa
     // todo passo vencido devendo: cobrir o resto e segurar só os dois
     // 'não aconteceu' deixa a dupla em recuperação, como o spec sempre
     // assumiu — 2 passos remarcáveis, não a trilha inteira
@@ -76,7 +76,7 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
     // a data projetada é o número principal do card — projeção honesta,
     // conta quem vence no caminho, não só o backlog de hoje
     await expect(
-      card.getByText(/Em dia em|Nesse ritmo não fecha/)
+      card.getByText(/Em dia a partir de|Não fecha até o encerramento/)
     ).toBeVisible();
     // 518: o card é leitura — nada de Agendar/Remarcar por passo; o gesto
     // inteiro (ritmo, recesso, grade) mora no "Combinar o plano"
@@ -112,7 +112,7 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
     // sem responder, suposição 0245 coberta no teste abaixo); grade em
     // falta vira pergunta — responde o que aparecer até o gesto final
     const combinar = dialog.getByRole("button", {
-      name: "Combinar",
+      name: "Combinar plano",
       exact: true,
     });
     for (let i = 0; i < 4 && !(await combinar.isVisible()); i++) {
@@ -132,7 +132,7 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
           await r.click();
       }
       const semGrade = dialog.locator("label", {
-        hasText: "Combinar sem a grade",
+        hasText: "Seguir sem os dias livres",
       });
       if (await semGrade.isVisible()) await semGrade.click();
       const avancar = dialog.getByRole("button", { name: "Avançar" });
@@ -194,7 +194,8 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
       () => form3.getByText(/Passo 3 de 3/).isVisible()
     );
     const proximoTambem = linha3.getByRole("button", {
-      name: "Registrar o 4º também",
+      name: "Registrar 4º encontro",
+      exact: true,
     });
     await agirComConfirma(
       () => form3.getByRole("button", { name: "Salvar registro" }).click(),
@@ -277,9 +278,9 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
     expect(encs[0].sessao_id).toBeTruthy();
     expect(encs[0].sessao_id).toBe(encs[1].sessao_id);
 
-    // e o pós-save NÃO oferece "registrar o 7º" — a sessão já deu o dele
+    // e o pós-save NÃO oferece "Registrar 7º encontro" — a sessão já deu o dele
     await expect(
-      linha6.getByRole("button", { name: "Registrar o 7º também" })
+      linha6.getByRole("button", { name: "Registrar 7º encontro", exact: true })
     ).toHaveCount(0);
   });
 
@@ -358,12 +359,12 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
     // autoral da dupla): a suposição aparece como nota na revisão final
     // e as pills de decisão nem montam — o gesto segue sem resposta dela
     const combinar = dialog.getByRole("button", {
-      name: "Combinar",
+      name: "Propor plano",
       exact: true,
     });
     for (let i = 0; i < 5 && !(await combinar.isVisible()); i++) {
       const semGrade = dialog.locator("label", {
-        hasText: "Combinar sem a grade",
+        hasText: "Seguir sem os dias livres",
       });
       if (await semGrade.isVisible()) await semGrade.click();
       const avancar = dialog.getByRole("button", { name: "Avançar" });

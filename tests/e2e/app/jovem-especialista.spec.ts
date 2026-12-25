@@ -330,12 +330,13 @@ test.describe("pedido de especialista pelo jovem (REALIZA-112 PR2)", () => {
     ).toHaveAttribute("aria-pressed", "true");
 
     // os chips são os horários livres reais da grade do esp2 — tocar num
-    // horário abre a confirmação curta (o atalho que o spec mantém)
-    const chips = painel.getByRole("button", { name: / às \d{2}:\d{2}/ });
+    // horário abre a confirmação curta (o atalho que o spec mantém). O chip
+    // mostra só a hora, sob o dia; data e hora completas moram no title
+    const chips = painel.getByTitle(/^Pedir sessão .* às \d{2}:\d{2}$/);
     await expect(chips.first()).toBeVisible({ timeout: 15_000 });
     const qtd = await chips.count();
     const chip = chips.nth(qtd > 1 ? 1 : 0);
-    const rotulo = (await chip.textContent())!.trim();
+    const rotulo = (await chip.getAttribute("title"))!;
     const isoEscolhido = isoDoRotulo(rotulo);
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
@@ -345,7 +346,7 @@ test.describe("pedido de especialista pelo jovem (REALIZA-112 PR2)", () => {
 
     // par novo ⇒ a pergunta é a demanda (mínimo 10), não o motivo-curto
     await expect(
-      dialog.getByText("Por que você quer esse apoio?")
+      dialog.getByText("No que você precisa de ajuda?")
     ).toBeVisible();
     await dialog.locator("#slot-texto").fill(DEMANDA_DIRIGIDA);
     await agirComConfirma(
@@ -412,7 +413,7 @@ test.describe("pedido de especialista pelo jovem (REALIZA-112 PR2)", () => {
     await expect(
       item.getByText("Esperando Esp responder.")
     ).toBeVisible();
-    await expect(item.getByText(/Horário na mesa:/)).toBeVisible();
+    await expect(item.getByText(/Horário proposto:/)).toBeVisible();
     await expect(
       item.getByText("Aguardando Esp Dois E2E responder.")
     ).toBeVisible();
@@ -512,7 +513,7 @@ test.describe("pedido de especialista pelo jovem (REALIZA-112 PR2)", () => {
     );
     await expect(painel.getByText("Pedido para o mural")).toBeVisible();
     // tem trilha ⇒ broadcast não pede demanda — o motivo-curto é opcional
-    await expect(painel.getByText(/Pra que é a sessão\?/)).toBeVisible();
+    await expect(painel.getByText(/O que isso te ajuda a alcançar\?/)).toBeVisible();
     await painel.locator("#pedido-texto").fill(MOTIVO_MURAL);
     await agirComConfirma(
       () => painel.getByRole("button", { name: "Enviar pedido" }).click(),
@@ -610,7 +611,7 @@ test.describe("pedido de especialista pelo jovem (REALIZA-112 PR2)", () => {
     await expect(
       item.getByText("Negociando horário com Esp.")
     ).toBeVisible();
-    await expect(item.getByText(/Horário na mesa:/)).toBeVisible();
+    await expect(item.getByText(/Horário proposto:/)).toBeVisible();
     // a thread conta quem propôs — o especialista, não "Você"
     await expect(item.getByText(/Esp Dois E2E propôs/)).toBeVisible();
 
@@ -711,14 +712,24 @@ test.describe("pedido de especialista pelo jovem (REALIZA-112 PR2)", () => {
     // sem trilha E sem DPP: a demanda rica é exigida (mínimo 10); não há
     // mais aviso de triagem — ninguém aprova no meio (0158)
     await expect(
-      painel.getByText("Por que você quer esse apoio?")
+      painel.getByText("No que você precisa de ajuda?")
     ).toBeVisible();
     await expect(
       painel.getByText(/coordenação dá uma olhada no pedido/)
     ).toHaveCount(0);
     const enviar = painel.getByRole("button", { name: "Enviar pedido" });
     await painel.locator("#pedido-texto").fill("curto");
-    await expect(enviar).toBeDisabled();
+    // o botão fica ativo: o toque cobra o mínimo no campo e nada é enviado
+    await enviar.click();
+    await expect(painel.locator("#pedido-texto-erro")).toContainText(
+      "pelo menos 10 caracteres"
+    );
+    expect(
+      await buscarViaServiceRole(
+        "solicitacoes_especialista",
+        `select=id&mentorado_id=eq.${IDS.mentoradoSemDpp}`
+      )
+    ).toHaveLength(0);
     await painel.locator("#pedido-texto").fill(DEMANDA_SEM_DPP);
     await agirComConfirma(
       () => enviar.click(),

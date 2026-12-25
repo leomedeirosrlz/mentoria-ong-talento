@@ -129,6 +129,10 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     await page.goto(`/duplas/${IDS.duplaDpp}`);
     // review 21/11 (#9): uma primária + ⋯ — "Sugerir" virou menuitem que
     // abre o dialog irmão. O gesto composto é seguro de repetir
+    // sobrando só este item, ele sai do ⋯ e vira botão próprio
+    const inlineSug = page.getByRole("button", {
+      name: /Sugerir especialista pro jovem/,
+    });
     const maisSug = page.getByRole("button", { name: "Mais ações da dupla" });
     const itemSug = page.getByRole("menuitem", {
       name: /Sugerir especialista pro jovem/,
@@ -136,8 +140,12 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     const dialogSug = page.getByRole("dialog");
     await agirComConfirma(
       async () => {
-        await maisSug.click();
-        await itemSug.click();
+        await expect(inlineSug.or(maisSug)).toBeVisible();
+        if (await inlineSug.isVisible()) await inlineSug.click();
+        else {
+          await maisSug.click();
+          await itemSug.click();
+        }
       },
       () => dialogSug.isVisible()
     );
@@ -290,6 +298,9 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     await loginComSenha(page, MENTOR_EMAIL, SENHA);
     await page.goto(`/duplas/${IDS.duplaDpp}`);
     // review #9: o gesto mora no ⋯ — o item abre o dialog irmão
+    const inlineSug2 = page.getByRole("button", {
+      name: /Sugerir especialista pro jovem/,
+    });
     const maisSug2 = page.getByRole("button", { name: "Mais ações da dupla" });
     const itemSug2 = page.getByRole("menuitem", {
       name: /Sugerir especialista pro jovem/,
@@ -297,8 +308,12 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     const dialogSug2 = page.getByRole("dialog");
     await agirComConfirma(
       async () => {
-        await maisSug2.click();
-        await itemSug2.click();
+        await expect(inlineSug2.or(maisSug2)).toBeVisible();
+        if (await inlineSug2.isVisible()) await inlineSug2.click();
+        else {
+          await maisSug2.click();
+          await itemSug2.click();
+        }
       },
       () => dialogSug2.isVisible()
     );
@@ -310,15 +325,19 @@ test.describe("WP6 — especialista do lado do jovem", () => {
       page.getByText(/confirma ou ajusta na página de especialistas/i)
     ).toBeVisible({ timeout: 15_000 });
 
-    // com a sugestão pendente, o gesto some do ⋯ (a RPC também deduplica)
+    // com a sugestão pendente, o gesto some da barra e do ⋯ (a RPC também
+    // deduplica); o ⋯ só existe quando sobram dois itens ou mais
     await page.reload();
-    await page
-      .getByRole("button", { name: "Mais ações da dupla" })
-      .click();
     await expect(
-      page.getByRole("menuitem", { name: /Sugerir especialista pro jovem/ })
-    ).toHaveCount(0);
-    await page.keyboard.press("Escape");
+      page.getByText("Sugestão de especialista enviada. Aguardando resposta.")
+    ).toBeVisible();
+    await expect(inlineSug2).toHaveCount(0);
+    if (await maisSug2.isVisible()) {
+      await maisSug2.click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await expect(itemSug2).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
 
     // o jovem dispensa — a sol vira 'cancelada' e sai de vista
     await relogar(page, JOVEM_EMAIL, SENHA);
@@ -327,6 +346,11 @@ test.describe("WP6 — especialista do lado do jovem", () => {
       page.getByText(/sugeriu um especialista pra você/i)
     ).toBeVisible();
     await page.getByRole("button", { name: /Agora não/ }).click();
+    // dispensar pede confirmação
+    await page
+      .getByRole("dialog", { name: "Dispensar a sugestão?" })
+      .getByRole("button", { name: "Dispensar sugestão" })
+      .click();
     await expect(
       page.getByText(/Sugestão dispensada/i)
     ).toBeVisible({ timeout: 15_000 });

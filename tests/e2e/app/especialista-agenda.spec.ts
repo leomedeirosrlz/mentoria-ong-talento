@@ -283,7 +283,9 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
     await sec.getByRole("button", { name: "Quarta" }).click();
     await roda(sec, 0, "Início", 19);
     await roda(sec, 0, "Fim", 21);
-    await sec.getByRole("button", { name: "Adicionar" }).first().click();
+    await sec
+      .getByRole("button", { name: "Adicionar quarta, 19h às 21h", exact: true })
+      .click();
     // pós-write: server action + refresh (convenção da suite: 15s)
     await expect(sec.getByText("Quartas 19h–21h")).toBeVisible({
       timeout: 15_000,
@@ -300,21 +302,24 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
     expect(janelas[0].hora_fim).toBe("21:00:00");
 
     // ---- horário a mais, datado: amanhã 14–16
+    await sec.getByRole("button", { name: "Mudar um dia específico" }).click();
     await sec.getByText("Posso a mais", { exact: true }).click();
     await datas(sec).getByRole("radio", { name: rotuloData(dataExtra) }).click();
     await roda(sec, 1, "Início", 14);
     await roda(sec, 1, "Fim", 16);
-    await sec.getByRole("button", { name: "Adicionar" }).last().click();
+    await sec.getByRole("button", { name: "Adicionar horário extra" }).click();
     await expect(
       sec.getByText(`Atende também em ${ddmm(dataExtra)}, 14h–16h`)
     ).toBeVisible({ timeout: 15_000 });
 
     // ---- bloqueio: a terça da semana seguinte, na faixa inteira
+    // gravar fecha o formulário de exceção — abre de novo pro bloqueio
+    await sec.getByRole("button", { name: "Mudar um dia específico" }).click();
     await sec.getByText("Não posso", { exact: true }).click();
     await datas(sec).getByRole("radio", { name: rotuloData(isoBloqueio) }).click();
     await roda(sec, 1, "Início", 19);
     await roda(sec, 1, "Fim", 21);
-    await sec.getByRole("button", { name: "Adicionar" }).last().click();
+    await sec.getByRole("button", { name: "Adicionar bloqueio" }).click();
     await expect(
       sec.getByText(`Não atende em ${ddmm(isoBloqueio)}, 19h–21h`)
     ).toBeVisible({ timeout: 15_000 });
@@ -406,10 +411,10 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
     ).toHaveCount(0);
     await abrirMenuEncontro(page, linhaEsp);
     await expect(
-      page.getByRole("menuitem", { name: "Desmarcar" })
+      page.getByRole("menuitem", { name: "Desmarcar sessão" })
     ).toBeVisible();
     await expect(
-      page.getByRole("menuitem", { name: "Editar link da chamada" })
+      page.getByRole("menuitem", { name: "Adicionar link da chamada" })
     ).toBeVisible();
     await expect(
       page.getByRole("menuitem", { name: /^(Remarcar|Outra data)/ })
@@ -422,7 +427,7 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
       .getByText(new RegExp("^8º encontro"))
       .locator("xpath=../..");
     await expect(
-      linhaDpp.getByRole("button", { name: "Remarcar" })
+      linhaDpp.getByRole("button", { name: "Remarcar encontro", exact: true })
     ).toBeVisible();
   });
 });

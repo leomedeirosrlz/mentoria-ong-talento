@@ -186,7 +186,7 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
       page.getByRole("button", { name: "Agendar encontro", exact: true })
     ).toHaveCount(0);
     await expect(
-      page.getByRole("button", { name: "Agendar próximo encontro", exact: true })
+      page.getByRole("button", { name: /^Agendar \d+º encontro$/ })
     ).toHaveCount(0);
     await expect(
       page.getByText(/Quando você aceitar um pedido do jovem ou da coordenação/).first()
@@ -229,15 +229,15 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
     await expect(mural(page).getByText(DEMANDA_EXPIRADA)).toHaveCount(0);
 
     // ficha DPP do autor: o chip conta o que houve (header, toda aba), sem
-    // rail de negociação — o card "Mentor especialista" só nasce com
-    // pedido em aberto dentro de "Pedidos em aberto"
+    // rail de negociação — o card "Pedido de mentor especialista" só nasce
+    // com pedido em aberto dentro de "Pedidos em aberto"
     await relogar(page, MENTOR_EMAIL, SENHA);
     await page.goto(`/duplas/${IDS.dupla}`);
     await expect(page.getByText("Horário expirado")).toBeVisible();
     // exact: o item "Solicitar mentor especialista" do ⋯ contém a frase —
     // a assert é sobre o rail de negociação, não o CTA
     await expect(
-      page.getByText("Mentor especialista", { exact: true })
+      page.getByText("Pedido de mentor especialista", { exact: true })
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: /^Aceitar / })
@@ -514,11 +514,13 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
     // a última proposta da mesa é do especialista
     await relogar(page, COORD_EMAIL, SENHA_COORD);
     await page.goto(`/duplas/${IDS.dupla2}`);
-    // o rail virou o card "Mentor especialista" dentro de "Pedidos em
+    // o rail virou o card "Pedido de mentor especialista" dentro de "Pedidos em
     // aberto" (aba Agora) — mesma mesa de propostas, outra moldura
     const rail = page.locator('section[aria-labelledby="pedidos-abertos"]');
     await expect(rail).toBeVisible();
-    await expect(rail.getByText("Mentor especialista")).toBeVisible();
+    await expect(
+      rail.getByText("Pedido de mentor especialista", { exact: true })
+    ).toBeVisible();
     await agirComConfirma(
       () => rail.getByRole("button", { name: /^Aceitar / }).click(),
       async () => {

@@ -132,7 +132,10 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
 
     // AC-473.1: a home do mentor leva direto pra rota, sem aba e sem hash
     await page.goto("/");
-    await page.getByRole("link", { name: "Registrar como foi" }).first().click();
+    await page
+      .getByRole("link", { name: "Registrar 3º encontro" })
+      .first()
+      .click();
     await expect(page).toHaveURL(
       new RegExp(`/duplas/${DUPLA_ID}/registrar/${enc}`)
     );
@@ -203,7 +206,7 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", {
-        name: "Registrar encontro que já aconteceu",
+        name: "Registrar encontro já realizado",
       })
     ).toBeVisible();
 
@@ -218,7 +221,7 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     );
     expect(new URL(page.url()).searchParams.get("fluxo")).toBe("retroativo");
     await expect(
-      page.getByText(/Passo 2 de 2 · encontro registrado/)
+      page.getByText("Encontro registrado. Agora conte como foi.")
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       page.getByRole("heading", {
@@ -251,13 +254,13 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     );
     await expect(
       page.getByRole("dialog", {
-        name: "Registrar encontro que já aconteceu",
+        name: "Registrar encontro já realizado",
       })
     ).toHaveCount(0);
     await expect(page.getByText("Sem conexão. Tente de novo.")).toHaveCount(0);
   });
 
-  test("'Registrar o 4º também' navega pra rota do próximo com o rascunho", async ({
+  test("'Registrar 4º encontro' navega pra rota do próximo com o rascunho", async ({
     page,
   }) => {
     const e3 = await criarEncontro(3, { dias: -3 });
@@ -269,7 +272,8 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     await avancarAteCombinados(page, form);
 
     const proximoTambem = page.getByRole("button", {
-      name: "Registrar o 4º também",
+      name: "Registrar 4º encontro",
+      exact: true,
     });
     await agirComConfirma(
       () => form.getByRole("button", { name: "Salvar registro" }).click(),
@@ -327,7 +331,7 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
 
     // o pós-save não oferece encadear pro nº que a sessão já cobriu
     await expect(
-      page.getByRole("button", { name: "Registrar o 7º também" })
+      page.getByRole("button", { name: "Registrar 7º encontro", exact: true })
     ).toHaveCount(0);
 
     // Concluir volta pra ficha com o bloco do 6º aberto. 018: o registro
@@ -339,7 +343,7 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     );
     const linha7 = page.locator(`#registrar-${e7}`);
     await expect(
-      linha7.getByText(/sessão combinada com o 6º encontro/)
+      linha7.getByText(/registrado junto com o 6º encontro/)
     ).toBeVisible();
     await expect(
       linha7.getByRole("button", { name: /^Registro/ })

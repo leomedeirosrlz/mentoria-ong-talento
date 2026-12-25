@@ -115,7 +115,7 @@ test("fluxo completo: convite → resposta pública → consolidado pro jovem", 
   await page
     .getByRole("button", { name: "Publicar pro jovem" })
     .click();
-  await expect(page.getByText("publicada")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("publicado", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // ── o jovem lê SÓ a síntese — nome da pessoa indicada nunca aparece ─
   // (o consolidado saiu da home e mora em /jovem/materiais, junto da
@@ -165,17 +165,24 @@ test("registro manual: mentor lança a resposta e a proveniência aparece na fic
   await dialog
     .locator("#manual-melhorar")
     .fill("Some quando a rotina aperta.");
-  // via default "telefone" — o cenário real do contato. O submit só
-  // destrava com o consentimento declarado
+  // via default "telefone" — o cenário real do contato. O envio só
+  // passa com o consentimento declarado
   const submit = dialog.getByRole("button", {
     name: "Registrar resposta",
     exact: true,
   });
-  await expect(submit).toBeDisabled();
+  await submit.click();
+  await expect(
+    dialog.getByText("Marque que a pessoa autorizou o registro.")
+  ).toBeVisible();
+  const respostasSemConsentimento = await buscarViaServiceRole(
+    "terceiros_respostas",
+    `select=id&contato_id=eq.${contato.id}`
+  );
+  expect(respostasSemConsentimento).toHaveLength(0);
   await dialog
     .getByText("A pessoa autorizou o registro desta resposta")
     .click();
-  await expect(submit).toBeEnabled();
   await submit.click();
 
   // a linha vira respondida com o selo de origem — registrante, via e

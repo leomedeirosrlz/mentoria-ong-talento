@@ -198,10 +198,10 @@ test.describe("trilha de especialista — registro, devolutiva e encerramento", 
 
     await loginComSenha(page, ESP_EMAIL, SENHA);
     await page.goto(`/duplas/${IDS.duplaEsp}`);
+    // item único fora das rotinas em linha vira botão próprio, sem ⋯
     await page
-      .getByRole("button", { name: "Mais ações da dupla" })
+      .getByRole("button", { name: "Encerrar trilha", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: "Encerrar trilha" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", {

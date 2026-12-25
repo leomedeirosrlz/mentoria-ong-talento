@@ -356,7 +356,7 @@ test.describe("PDM vivo (REALIZA-181)", () => {
     await page.goto(`/duplas/${DUPLA_ID}?aba=instrumentos`);
     const secao = page.locator(SECAO);
     await expect(
-      secao.getByText("Meta da dupla e2e — revista pela jovem")
+      secao.getByText("Meta da dupla e2e — revista pela jovem", { exact: true })
     ).toBeVisible({ timeout: 15_000 });
     await expect(secao.getByText("Passo da jovem e2e")).toBeVisible();
     // e o autor da escrita é quem escreveu — created_by do banco
@@ -598,7 +598,8 @@ test.describe("PDM vivo (REALIZA-181)", () => {
     const expandir = async (paiTitulo: string, n: number) => {
       await secao
         .getByRole("button", {
-          name: `Expandir ${n} subitens de "${paiTitulo}"`,
+          name: `Ver ${n} ${n === 1 ? "submeta" : "submetas"} de “${paiTitulo}”`,
+          exact: true,
         })
         .click();
     };
@@ -736,7 +737,7 @@ test.describe("PDM vivo (REALIZA-181)", () => {
     await page.goto(`/duplas/${DUPLA_ID}?aba=instrumentos`);
     const secao = page.locator(SECAO);
     await expect(
-      secao.getByText("Conseguir um jovem aprendiz e2e")
+      secao.getByText("Conseguir um jovem aprendiz e2e", { exact: true })
     ).toBeVisible({ timeout: 15_000 });
     await expect(
       secao.getByText("Subir a média de matemática e2e")
@@ -806,7 +807,7 @@ test.describe("PDM vivo (REALIZA-181)", () => {
       secao.getByText(/Em 3 anos, serei uma profissional formada/)
     ).toBeVisible();
     await expect(secao.getByText("Meta atingida e2e")).toBeVisible();
-    await expect(secao.getByText("Meta em andamento e2e")).toBeVisible();
+    await expect(secao.getByText("Meta em andamento e2e", { exact: true })).toBeVisible();
     await expect(secao.getByText("Passo em andamento e2e")).toBeVisible();
     await expect(secao.getByText(/atingida em/)).toBeVisible();
     await expect(

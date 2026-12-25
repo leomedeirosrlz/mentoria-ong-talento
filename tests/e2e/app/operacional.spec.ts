@@ -343,6 +343,9 @@ test.describe("coordenação — fluxos operacionais", () => {
     await expect(
       page.getByRole("button", { name: "Remanejar", exact: true })
     ).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Remanejar dupla", exact: true })
+    ).toHaveCount(0);
   });
 
   test("import CSV de pareamento resolve a prévia e cria a dupla", async ({
@@ -362,7 +365,7 @@ test.describe("coordenação — fluxos operacionais", () => {
 
     await dialog.locator("#importar-tipo-select").click();
     await page
-      .getByRole("option", { name: "Pareamento (duplas)" })
+      .getByRole("option", { name: "Duplas", exact: true })
       .click();
     await dialog
       .locator("#csv_text")
