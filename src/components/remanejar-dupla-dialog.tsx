@@ -251,15 +251,6 @@ export function RemanejarDuplaDialog({
     lado,
     novoNome
   );
-  // o que a dupla nova herda — declarado no resumo pra não ser surpresa;
-  // o histórico (encontros, registros) sempre fica na encerrada
-  const herancas = [
-    !ehEsp && "turma e cronograma",
-    dupla.supervisor && "o auxiliar executivo",
-    ehEsp && "o contexto",
-    lado === "mentor" && "o link do PDM",
-  ].filter(Boolean) as string[];
-
   function trocarLado(v: LadoRemanejo) {
     setLado(v);
     setNovoId(null);
@@ -279,17 +270,20 @@ export function RemanejarDuplaDialog({
           ? "Escolha o novo mentor."
           : "Escolha o novo mentorado."
       );
+      document.getElementById("remanejo-novo")?.focus();
       return;
     }
     if (!motivo) {
       setErro("Conte o motivo da troca. Ele vai pra ficha de quem sai.");
+      document.getElementById("remanejo-detalhe")?.focus();
       return;
     }
     const devolutiva = String(fd.get("devolutiva_pdm") ?? "").trim();
     if (ehEsp && (devolutiva.length < 10 || devolutiva.length > 4000)) {
       setErro(
-        "A devolutiva pro PDM precisa de 10 a 4.000 caracteres: é a entrega de quem sai da trilha."
+        "Conte como foi e o que falta: de 10 a 4.000 caracteres."
       );
+      document.getElementById("remanejo-devolutiva")?.focus();
       return;
     }
     const registrarNota = fd.get("registrar_nota") === "on";
@@ -344,7 +338,7 @@ export function RemanejarDuplaDialog({
             ))
       }
       titulo="Remanejar a dupla"
-      descricao="Troca um lado sem perder o histórico: a dupla atual é encerrada e a sucessora já nasce com o par novo."
+      descricao="Troca uma das pessoas. A dupla atual é encerrada e uma nova começa hoje."
       size="xl"
       footer={
         <>
@@ -358,14 +352,19 @@ export function RemanejarDuplaDialog({
           <Button
             type="submit"
             form="remanejar-dupla-form"
-            disabled={pending || !novoId || !pronto}
+            disabled={pending || !pronto}
           >
             {pending ? "Remanejando…" : "Remanejar a dupla"}
           </Button>
         </>
       }
     >
-      <form id="remanejar-dupla-form" onSubmit={submit} className="space-y-4">
+      <form
+        id="remanejar-dupla-form"
+        noValidate
+        onSubmit={submit}
+        className="space-y-4"
+      >
           {falha && !pronto ? (
             // fetch das opções falhou — erro honesto com retry em vez de
             // selects vazios fingindo "ninguém disponível"
@@ -438,7 +437,6 @@ export function RemanejarDuplaDialog({
                   // o do lado anterior (lista e vocabulário mudam)
                   key={lado}
                   name="novo_id"
-                  required
                   // controlado: a sugestão de remanejo entra com o par já
                   // escolhido — null segue mostrando o placeholder
                   value={novoId}
@@ -539,7 +537,7 @@ export function RemanejarDuplaDialog({
                 <div className="space-y-2">
                   <div className="flex items-baseline justify-between gap-2">
                     <Label htmlFor="remanejo-devolutiva">
-                      Devolutiva pro PDM
+                      Como foi e o que falta
                     </Label>
                     <span
                       aria-hidden
@@ -566,7 +564,7 @@ export function RemanejarDuplaDialog({
                 </div>
               )}
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-sm transition-colors hover:bg-muted/70">
+              <label className="flex cursor-pointer items-start gap-2.5 py-1 text-sm">
                 <Checkbox
                   name="registrar_nota"
                   defaultChecked
@@ -575,24 +573,35 @@ export function RemanejarDuplaDialog({
                 <span>
                   Registrar saída na ficha de quem está saindo
                   <span className="block text-xs text-muted-foreground">
-                    O motivo vira nota no mural da pessoa. Só a coordenação lê.
+                    O motivo vira uma nota na ficha da pessoa. Só a coordenação
+                    lê.
                   </span>
                 </span>
               </label>
 
               {resumo && (
                 // a troca é irreversível — o "antes → depois" fica visível
-                // até o clique final, com o que a dupla nova herda
+                // até o clique final, com o que a dupla nova leva. O RPC
+                // copia os encontros realizados e o PDM nos dois lados
                 <div className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-3.5 py-3 text-sm">
                   <p>
                     <strong>{resumo.antes}</strong> será encerrada e nasce{" "}
                     <strong>{resumo.depois}</strong>.
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    A nova herda{" "}
-                    {herancas.length ? herancas.join(", ") : "a trilha"} e
-                    começa hoje; encontros e registros ficam na antiga.
+                    Encontros realizados, avaliações, registros e plano passam
+                    pra dupla nova. Encontros só marcados não passam. As pessoas
+                    envolvidas são avisadas e não dá para desfazer.
                   </p>
+                  {lado === "mentorado" && (
+                    <p className="mt-1.5 text-sm">
+                      Quem entra passa a ver os encontros, as avaliações e o
+                      plano de{" "}
+                      {dupla.mentorado.nome_social ?? dupla.mentorado.nome}. Se
+                      isso não pode acontecer, encerre esta dupla e forme uma
+                      nova.
+                    </p>
+                  )}
                 </div>
               )}
 

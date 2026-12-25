@@ -34,8 +34,8 @@ import {
 const OPCOES: { value: EscopoAuxiliar; label: string; detalhe: string }[] = [
   {
     value: "duplas",
-    label: "Só as duplas dele",
-    detalhe: "Acompanha só as duplas em que é atribuído como auxiliar.",
+    label: "Só as atribuídas",
+    detalhe: "Acompanha só as duplas que têm essa pessoa como auxiliar.",
   },
   {
     value: "turma",
@@ -56,6 +56,7 @@ export function EscopoAuxiliarDialog({
   profileId,
   nome,
   atribuir = false,
+  aviso,
   open,
   onOpenChange,
 }: {
@@ -63,6 +64,8 @@ export function EscopoAuxiliarDialog({
   nome?: string;
   /** true = o papel supervisor está sendo atribuído junto (veio do select de papel). */
   atribuir?: boolean;
+  /** consequência da troca de papel que vem junto (ex.: apaga a ficha de mentor) */
+  aviso?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -75,6 +78,19 @@ export function EscopoAuxiliarDialog({
   const [pending, start] = useTransition();
   const router = useRouter();
   const primeiroNome = nome?.split(" ")[0];
+
+  // estado fresco por abertura: quem abre é o menu ou o select, por fora, e
+  // o onOpenChange não dispara nesse caminho
+  const [abertoAntes, setAbertoAntes] = useState(false);
+  if (open !== abertoAntes) {
+    setAbertoAntes(open);
+    if (open) {
+      setModo("duplas");
+      setTurma(null);
+      setErro(null);
+      setCarregando(true);
+    }
+  }
 
   // prefill + catálogo de turmas por abertura — o grant vem das linhas de
   // profile_papeis (a fonte); as turmas dos cronogramas, mesma régua do
@@ -126,7 +142,12 @@ export function EscopoAuxiliarDialog({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (modo === "turma" && !turma) {
-      setErro("Escolha a turma que o auxiliar acompanha.");
+      setErro(
+        turmas.length
+          ? "Escolha a turma que o auxiliar acompanha."
+          : "Não há turma pra escolher. Use “Só as atribuídas”."
+      );
+      document.getElementById("escopo-turma")?.focus();
       return;
     }
     setErro(null);
@@ -165,33 +186,27 @@ export function EscopoAuxiliarDialog({
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        onOpenChange(o);
-        if (o) {
-          setModo("duplas");
-          setTurma(null);
-          setErro(null);
-          setCarregando(true);
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
             {atribuir
               ? `Como ${primeiroNome ?? "a pessoa"} acompanha as duplas?`
-              : `Escopo de ${primeiroNome ?? "auxiliar"}`}
+              : `Duplas que ${primeiroNome ?? "o auxiliar"} acompanha`}
           </DialogTitle>
           <DialogDescription>
             {atribuir
-              ? `${primeiroNome ?? "A pessoa"} vai virar auxiliar executivo. Escolha o alcance do acompanhamento; dá pra mudar depois.`
-              : "Escolha o alcance do acompanhamento."}
+              ? `${primeiroNome ?? "A pessoa"} vira auxiliar executivo e o acesso muda na hora. O alcance abaixo pode ser mudado depois.`
+              : "Vale na hora."}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="space-y-4">
+          {aviso && (
+            <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-3.5 py-3 text-sm">
+              {aviso}
+            </p>
+          )}
           {/* segmentado — radios nativos com a barra conectada do app (mesmo
               padrão de especialista-horarios): um tab stop, setas movem */}
           <div
@@ -289,12 +304,10 @@ export function EscopoAuxiliarDialog({
             </Button>
             <Button
               type="submit"
-              disabled={
-                pending || (modo === "turma" && turmas.length === 0)
-              }
+              disabled={pending || (modo === "turma" && carregando)}
             >
               {pending && <CircleNotch className="animate-spin" />}
-              {atribuir ? "Atribuir papel" : "Salvar escopo"}
+              {atribuir ? "Tornar auxiliar executivo" : "Salvar escopo"}
             </Button>
           </DialogFooter>
         </form>

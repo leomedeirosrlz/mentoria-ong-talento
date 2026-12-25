@@ -99,6 +99,7 @@ export function EditarDuplaDialog({
   const [motivoSel, setMotivoSel] = useState<string>(dupla.desfecho_motivo ?? "");
   // mentor escolhido agora — supervisor/demanda reagem à trilha que ele impõe
   const [mentorSel, setMentorSel] = useState<string>(dupla.mentor.id);
+  const [mentoradoSel, setMentoradoSel] = useState<string>(dupla.mentorado.id);
   // trilha escolhida (WP6b): só vale quando o mentor tem os dois papéis —
   // o default é manter a trilha atual da dupla, não o primário dele
   const [trilhaEsc, setTrilhaEsc] = useState<"dpp" | "especialista">(
@@ -117,6 +118,7 @@ export function EditarDuplaDialog({
     if (open) {
       setStatusSel(dupla.status);
       setMentorSel(dupla.mentor.id);
+      setMentoradoSel(dupla.mentorado.id);
       setDesfechoSel(dupla.desfecho ?? "");
       setMotivoSel(dupla.desfecho_motivo ?? "");
       setTrilhaEsc(dupla.trilha === "especialista" ? "especialista" : "dpp");
@@ -406,7 +408,6 @@ export function EditarDuplaDialog({
               ))
         }
         titulo="Editar dupla"
-        descricao="Os vínculos da dupla: mentor, mentorado, trilha, cronograma, auxiliar executivo e status."
         size="xl"
         footer={
           <>
@@ -430,7 +431,11 @@ export function EditarDuplaDialog({
               form="editar-dupla-form"
               disabled={pending || !pronto}
             >
-              {pending ? "Salvando…" : "Salvar"}
+              {pending
+                ? "Salvando…"
+                : statusSel === "encerrada" && dupla.status !== "encerrada"
+                  ? "Encerrar dupla"
+                  : "Salvar"}
             </Button>
           </>
         }
@@ -561,11 +566,7 @@ export function EditarDuplaDialog({
               </div>
             )}
             <div className="space-y-2">
-              <Label id="edit-mentor-label">
-                {/* dot de papel — distinção não-cromática é o texto; a cor é redundância */}
-                <span aria-hidden className="size-1.5 rounded-full bg-[var(--role-mentor)]" />
-                Mentor
-              </Label>
+              <Label id="edit-mentor-label">Mentor</Label>
               <Select
                 name="mentor_id"
                 required
@@ -617,14 +618,12 @@ export function EditarDuplaDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label id="edit-mentorado-label">
-                <span aria-hidden className="size-1.5 rounded-full bg-[var(--role-mentorado)]" />
-                Mentorado
-              </Label>
+              <Label id="edit-mentorado-label">Mentorado</Label>
               <Select
                 name="mentorado_id"
                 required
                 defaultValue={dupla.mentorado.id}
+                onValueChange={(v) => setMentoradoSel(v ?? dupla.mentorado.id)}
                 items={Object.fromEntries(mentoradosOrd.map((m) => [
                   m.id,
                   rotuloOcupado(m.id)
@@ -651,6 +650,18 @@ export function EditarDuplaDialog({
                 </SelectContent>
               </Select>
             </div>
+            {(mentorSel !== dupla.mentor.id ||
+              mentoradoSel !== dupla.mentorado.id) && (
+              // updateDupla mantém a mesma dupla: o histórico acompanha quem entra
+              <p
+                role="status"
+                className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-3.5 py-3 text-sm"
+              >
+                {mentoradoSel !== dupla.mentorado.id
+                  ? `Quem entra passa a ver os encontros, as avaliações e o plano de ${dupla.mentorado.nome_social ?? dupla.mentorado.nome}. Se isso não pode acontecer, encerre esta dupla e forme uma nova.`
+                  : "Encontros e registros continuam nesta dupla e passam a aparecer para quem entra."}
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {/* supervisor só existe na trilha DPP — especialista segue sem */}
               {!ehEsp ? (
@@ -720,28 +731,28 @@ export function EditarDuplaDialog({
                 {/* alto impacto mas reversível: declara o efeito antes de salvar */}
                 {statusSel === "pausada" && (
                   <p className="text-xs text-muted-foreground">
-                    Pausada sai do acompanhamento até voltar pra Ativa.
-                    Pedido de apoio continua visível.
+                    Sai do acompanhamento até voltar para Ativa. Pedidos de
+                    apoio continuam visíveis.
                   </p>
                 )}
                 {statusSel === "concluida" && (
                   <p className="text-xs text-muted-foreground">
-                    Concluída é o fechamento formal. Registrado na seção
-                    Encerramento, com checklist e resumo da jornada.
+                    A conclusão é registrada na seção Encerramento, com
+                    checklist e resumo da jornada.
                   </p>
                 )}
                 {statusSel === "encerrada" && (
                   <p className="text-xs text-muted-foreground">
-                    Encerrada sai do acompanhamento. Nem pedido de apoio
-                    reaparece. O histórico fica salvo; pra desfazer, reabra a edição.
+                    Sai do acompanhamento, inclusive pedidos de apoio. Mentor, jovem
+                    e auxiliar são avisados. O histórico fica e dá para reabrir.
                   </p>
                 )}
               </div>
             </div>
             {(statusSel === "encerrada" || statusSel === "concluida") && (
-              <div className="space-y-4 rounded-lg border border-border/60 p-3">
+              <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label id="edit-desfecho-label">Desfecho</Label>
+                  <Label id="edit-desfecho-label">Como terminou</Label>
                   <Select
                     name="desfecho"
                     required
@@ -759,7 +770,7 @@ export function EditarDuplaDialog({
                       id="edit-desfecho-select"
                       aria-labelledby="edit-desfecho-label edit-desfecho-select"
                     >
-                      <SelectValue placeholder="Selecione o desfecho" />
+                      <SelectValue placeholder="Escolha como terminou" />
                     </SelectTrigger>
                     <SelectContent>
                       {DESFECHOS.map((d) => (
@@ -882,7 +893,8 @@ export function EditarDuplaDialog({
         open={delOpen}
         onOpenChange={setDelOpen}
         titulo="Excluir dupla?"
-        descricao={`Apaga a dupla ${dupla.mentor.nome_social ?? dupla.mentor.nome} e ${dupla.mentorado.nome_social ?? dupla.mentorado.nome} junto com ${dupla.encontros.length} ${dupla.encontros.length === 1 ? "encontro" : "encontros"} e ${registrosCount} ${registrosCount === 1 ? "registro" : "registros"}. Essa ação não tem volta. Se quiser manter o histórico, prefira encerrar a dupla.`}
+        acao="Excluir dupla"
+        descricao={`Apaga a dupla ${dupla.mentor.nome_social ?? dupla.mentor.nome} e ${dupla.mentorado.nome_social ?? dupla.mentorado.nome} com ${dupla.encontros.length} ${dupla.encontros.length === 1 ? "encontro" : "encontros"} e ${registrosCount} ${registrosCount === 1 ? "registro" : "registros"}. Não dá para desfazer. Se já houver encerramento ou formulário, a exclusão é recusada.`}
         sucesso={`Dupla ${dupla.mentor.nome_social ?? dupla.mentor.nome} e ${dupla.mentorado.nome_social ?? dupla.mentorado.nome} excluída.`}
         onConfirm={async () => {
           const res = await deleteDupla(dupla.id);

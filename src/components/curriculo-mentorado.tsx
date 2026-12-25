@@ -4,7 +4,6 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
-  ArrowSquareOut,
   CaretRight,
   CircleNotch,
   FilePdf,
@@ -176,18 +175,9 @@ export function CurriculoMentorado({
                 Ver currículo
               </a>
               <span className="block text-xs text-muted-foreground">
-                Arquivo PDF/imagem · abre em nova aba
+                Abre em nova aba
               </span>
             </span>
-            <a
-              href={`/api/documento/${mentoradoId}?tipo=curriculo`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Abrir currículo em nova aba"
-              className="-my-1.5 inline-flex min-h-11 shrink-0 items-center rounded-md px-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:my-0 sm:min-h-6"
-            >
-              <ArrowSquareOut size={14} aria-hidden />
-            </a>
           </div>
         )}
         {curriculoUrl && (
@@ -206,21 +196,12 @@ export function CurriculoMentorado({
                 {curriculoUrl}
               </span>
             </span>
-            <a
-              href={curriculoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Abrir link do currículo em nova aba"
-              className="-my-1.5 inline-flex min-h-11 shrink-0 items-center rounded-md px-1.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:my-0 sm:min-h-6"
-            >
-              <ArrowSquareOut size={14} aria-hidden />
-            </a>
           </div>
         )}
         {!temAlgo && (
           <p className="text-xs text-muted-foreground">
             {podeEditar
-              ? "Nenhum currículo cadastrado. Anexe o arquivo ou cole o link que veio do form."
+              ? "Nenhum currículo cadastrado. Anexe o arquivo ou cole o link que veio na inscrição."
               : "Nenhum currículo cadastrado."}
           </p>
         )}
@@ -256,9 +237,9 @@ export function CurriculoMentorado({
             {curriculoPath && (
               <ConfirmDeleteButton
                 titulo="Remover o currículo?"
-                descricao="O arquivo é apagado do bucket e some da ficha do(a) jovem."
+                descricao="O arquivo é apagado e sai da ficha. Não dá para desfazer."
                 sucesso="Currículo removido."
-                acao="Remover"
+                acao="Remover currículo"
                 onConfirm={removerArquivo}
                 trigger={
                   <Button
@@ -303,7 +284,7 @@ export function CurriculoMentorado({
                   disabled={pending}
                   aria-busy={pending}
                 >
-                  Salvar
+                  Salvar link
                 </Button>
               </form>
             </Collapsible.Panel>

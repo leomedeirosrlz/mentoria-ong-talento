@@ -8,9 +8,6 @@ import { setPessoaRole } from "@/lib/actions";
 import { EscopoAuxiliarDialog } from "@/components/escopo-auxiliar-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
-import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 
@@ -29,6 +26,19 @@ const ROLE_LABEL: Record<string, string> = {
   mentorado: "Mentorado",
 };
 
+/** Verbo do botão que confirma a troca. */
+const ACAO_PAPEL: Record<string, string> = {
+  sem_papel: "Remover o papel",
+  mentor_dpp: "Tornar mentor DPP",
+  mentor_especialista: "Tornar mentor especialista",
+  mentor_hibrido: "Tornar DPP + especialista",
+  coordenacao: "Dar acesso de coordenação",
+  supervisor: "Tornar auxiliar executivo",
+};
+
+const APAGA_FICHA_MENTOR =
+  "A ficha de mentor é apagada (capacidade, disponibilidade, termo e formação) e não volta.";
+
 export function RoleSelect({ profileId, role, papeis, nome }: { profileId: string; role: string | null; papeis?: string[] | null; nome?: string }) {
   // o valor mostrado é composto: primário + secundários de mentor juntos —
   // sem isso o híbrido aparecia só como "Mentor DPP" e o dropdown não
@@ -36,25 +46,28 @@ export function RoleSelect({ profileId, role, papeis, nome }: { profileId: strin
   const hibrido =
     !!papeis?.includes("mentor_dpp") && !!papeis?.includes("mentor_especialista");
   const valor = hibrido ? "mentor_hibrido" : (role ?? "sem_papel");
+  // setPessoaRole apaga o mentor_profiles quando nenhum papel de mentor sobra
+  const ehMentor = [role, ...(papeis ?? [])].some((p) => p?.startsWith("mentor_"));
   const [pending, start] = useTransition();
-  // coordenação abre tudo — escolher esse papel no select pede confirmação
-  // em vez de aplicar direto; o value controlado segue mostrando o papel
-  // atual até a pessoa confirmar
-  const [confirmaCoord, setConfirmaCoord] = useState(false);
+  // papel escolhido e ainda não aplicado: a consequência aparece na própria
+  // janela e só o botão com o verbo grava
+  const [escolha, setEscolha] = useState<string | null>(null);
   // auxiliar executivo pede o escopo (REALIZA-32): "só as duplas dele" ou
   // "toda a turma" — o dialog aplica papel + escopo juntos
   const [escopoAux, setEscopoAux] = useState(false);
   const router = useRouter();
+  const quem = nome ?? "A pessoa";
 
-  function aplicar(v: string | null) {
+  function aplicar(v: string) {
     start(async () => {
       try {
-        const res = await setPessoaRole(profileId, !v || v === "sem_papel" ? null : v);
+        const res = await setPessoaRole(profileId, v === "sem_papel" ? null : v);
         if (res?.error) toast.error(res.error);
         else {
           // papel aplica na hora — o toast declara o efeito junto com o novo papel
-          const quem = nome ? `${nome} agora é` : "Papel atualizado para";
-          toast.success(`${quem} ${ROLE_LABEL[v ?? "sem_papel"] ?? v}. O acesso muda na hora.`);
+          const sujeito = nome ? `${nome} agora é` : "Papel atualizado para";
+          toast.success(`${sujeito} ${ROLE_LABEL[v] ?? v}. O acesso muda na hora.`);
+          setEscolha(null);
           router.refresh();
         }
       } catch {
@@ -63,17 +76,30 @@ export function RoleSelect({ profileId, role, papeis, nome }: { profileId: strin
     });
   }
 
+  const paraMentor = !!escolha?.startsWith("mentor_");
+  const consequencia = [
+    escolha === "coordenacao" &&
+      "Passa a ver e editar tudo: dados sensíveis, documentos e assinaturas. Confirme só se a pessoa faz parte da equipe.",
+    escolha === "sem_papel" && `${quem} deixa de ver o programa. O cadastro fica.`,
+    escolha && ehMentor && !paraMentor && APAGA_FICHA_MENTOR,
+    valor === "mentor_hibrido" &&
+      paraMentor &&
+      "Sai de uma das trilhas. A ficha de mentor continua.",
+  ].filter(Boolean) as string[];
+
   return (
-    <>
+    <div className="space-y-3">
       <Select
-        value={valor}
+        value={escolha ?? valor}
         disabled={pending}
         // sem items o trigger fechado mostra o enum cru ("mentor_especialista")
         items={ROLE_LABEL}
         onValueChange={(v) => {
-          if (v === "coordenacao" && role !== "coordenacao") setConfirmaCoord(true);
-          else if (v === "supervisor" && role !== "supervisor") setEscopoAux(true);
-          else aplicar(v);
+          const novo = v ?? "sem_papel";
+          if (novo === "supervisor" && role !== "supervisor") {
+            setEscolha(null);
+            setEscopoAux(true);
+          } else setEscolha(novo === valor ? null : novo);
         }}
       >
         <SelectTrigger aria-label="Papel" aria-busy={pending} className="h-11 text-xs md:h-8">
@@ -90,43 +116,36 @@ export function RoleSelect({ profileId, role, papeis, nome }: { profileId: strin
         </SelectContent>
       </Select>
 
-      <Dialog open={confirmaCoord} onOpenChange={setConfirmaCoord}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
-              {nome ? `Elevar ${nome} à coordenação?` : "Elevar à coordenação?"}
-            </DialogTitle>
-          </DialogHeader>
-          <DialogDescription className="leading-relaxed">
-            Coordenação vê e edita tudo no app: dados pessoais sensíveis,
-            documentos, assinaturas e cadastros. Confirme só se essa pessoa
-            faz parte da equipe.
-          </DialogDescription>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmaCoord(false)}>
-              Cancelar
+      {escolha && (
+        <>
+          <div role="status" className="space-y-1 text-sm">
+            {consequencia.map((c) => (
+              <p key={c}>{c}</p>
+            ))}
+            {!consequencia.length && (
+              <p className="text-muted-foreground">O acesso muda na hora.</p>
+            )}
+          </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setEscolha(null)}>
+              Voltar
             </Button>
-            <Button
-              disabled={pending}
-              onClick={() => {
-                setConfirmaCoord(false);
-                aplicar("coordenacao");
-              }}
-            >
+            <Button disabled={pending} onClick={() => aplicar(escolha)}>
               {pending && <CircleNotch className="animate-spin" />}
-              Elevar à coordenação
+              {ACAO_PAPEL[escolha]}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </>
+      )}
 
       <EscopoAuxiliarDialog
         profileId={profileId}
         nome={nome}
         atribuir
+        aviso={ehMentor ? APAGA_FICHA_MENTOR : undefined}
         open={escopoAux}
         onOpenChange={setEscopoAux}
       />
-    </>
+    </div>
   );
 }

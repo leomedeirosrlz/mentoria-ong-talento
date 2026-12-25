@@ -162,7 +162,7 @@ function TermoCheckRow({
               ? "assinado"
               : status === "pendente"
                 ? "link emitido"
-                : "emitir"}
+                : "sem link"}
           </Badge>
           <Link
             href={fichaHref}
@@ -262,6 +262,7 @@ export function EnviarTermosDialog({
   };
 
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
+  const [erro, setErro] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{
     docTitulo: string;
     itens: ItemEmissao[];
@@ -287,11 +288,15 @@ export function EnviarTermosDialog({
     );
   }
 
-  function aoAbrir(o: boolean) {
-    setOpen(o);
-    if (o) {
+  // preparo na renderização em que abre: pelo menu ⋯ quem abre é o dono do
+  // estado e o onOpenChange não dispara
+  const [abertoAntes, setAbertoAntes] = useState(false);
+  if (open !== abertoAntes) {
+    setAbertoAntes(open);
+    if (open) {
       setResultado(null);
       setEnviado(false);
+      setErro(null);
       const d = docsDisponiveis[0] ?? null;
       setSlug(d?.slug ?? "");
       if (d) preencherMarcados(d.slug, d.tipo);
@@ -300,11 +305,13 @@ export function EnviarTermosDialog({
 
   function trocarDoc(novoSlug: string) {
     setSlug(novoSlug);
+    setErro(null);
     const d = docsDisponiveis.find((x) => x.slug === novoSlug);
     if (d) preencherMarcados(d.slug, d.tipo);
   }
 
   function toggle(id: string) {
+    setErro(null);
     setMarcados((s) => {
       const n = new Set(s);
       if (n.has(id)) n.delete(id);
@@ -314,7 +321,14 @@ export function EnviarTermosDialog({
   }
 
   function emitir() {
-    if (!docSel || marcados.size === 0) return;
+    if (!docSel) return;
+    if (marcados.size === 0) {
+      setErro("Marque pelo menos uma pessoa para gerar o link.");
+      document
+        .querySelector<HTMLElement>('[data-lista-termos] [role="checkbox"]:not([aria-disabled="true"])')
+        ?.focus();
+      return;
+    }
     const alvos = [...marcados].map((id) => ({ tipo: docSel.tipo, id }));
     start(async () => {
       let r;
@@ -423,7 +437,7 @@ export function EnviarTermosDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={aoAbrir}>
+    <Dialog open={open} onOpenChange={setOpen}>
       {/* sem trigger no modo controlado — o item do menu ⋯ é quem abre */}
       {openProp === undefined && (
         <DialogTrigger
@@ -439,8 +453,9 @@ export function EnviarTermosDialog({
         <DialogHeader>
           <DialogTitle>Enviar termos pra assinar</DialogTitle>
           <DialogDescription>
-            Cada pessoa recebe um link único por e-mail ou WhatsApp. O link
-            vale 30 dias e abre a página de assinatura sem login.
+            {resultado
+              ? "Passo 2 de 2: envie os links. Valem 30 dias e abrem sem login."
+              : "Passo 1 de 2: escolha o documento e quem assina. Gerar o link ainda não envia nada."}
           </DialogDescription>
         </DialogHeader>
 
@@ -570,7 +585,11 @@ export function EnviarTermosDialog({
                 >
                   Fechar
                 </DialogClose>
-                <Button type="button" onClick={copiarTodos}>
+                <Button
+                  type="button"
+                  variant={comEmail.length && !enviado ? "outline" : "default"}
+                  onClick={copiarTodos}
+                >
                   {copiouTodos ? (
                     <Check aria-hidden className="text-[var(--ok)]" />
                   ) : (
@@ -610,10 +629,30 @@ export function EnviarTermosDialog({
               </div>
 
               <fieldset className="min-w-0">
-                <legend className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <legend className="text-sm font-medium">
                   {docSel?.tipo === "profile" ? "Pessoas" : "Jovens"}
                 </legend>
-                <ul className="scroll-fina max-h-60 space-y-0.5 overflow-y-auto pr-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    {marcados.size} de {pool.length} marcadas
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setErro(null);
+                      if (marcados.size) setMarcados(new Set());
+                      else if (docSel) preencherMarcados(docSel.slug, docSel.tipo);
+                    }}
+                  >
+                    {marcados.size ? "Desmarcar todas" : "Marcar todas"}
+                  </Button>
+                </div>
+                <ul
+                  data-lista-termos
+                  className="scroll-fina max-h-60 space-y-0.5 overflow-y-auto pr-1"
+                >
                   {pool.map((p) => {
                     const emitidos = docSel
                       ? docsDaEmissao(p, docSel.slug, docSel.tipo)
@@ -650,18 +689,24 @@ export function EnviarTermosDialog({
                 hora de assinar. Quem já assinou não recebe link de novo.
               </p>
 
+              {erro && (
+                <p role="alert" className="text-sm text-[var(--danger)]">
+                  {erro}
+                </p>
+              )}
+
               <DialogFooter sticky>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => aoAbrir(false)}
+                  onClick={() => setOpen(false)}
                 >
                   Cancelar
                 </Button>
                 <Button
                   type="button"
                   onClick={emitir}
-                  disabled={pending || !docSel || marcados.size === 0}
+                  disabled={pending || !docSel}
                   aria-busy={pending}
                 >
                   {pending ? (
@@ -673,7 +718,7 @@ export function EnviarTermosDialog({
                     ? `Gerar ${marcados.size} ${
                         marcados.size === 1 ? "link" : "links"
                       }`
-                    : "Escolha as pessoas"}
+                    : "Gerar links"}
                 </Button>
               </DialogFooter>
             </div>

@@ -92,6 +92,7 @@ export function SaidaMentoradoDialog({
         : motivoSaida(motivoSel, detalhe);
     if (situacao === "desistente" && !motivo) {
       setErro("Conte o motivo da saída. Ele aparece na ficha e na lista.");
+      document.getElementById("saida-detalhe")?.focus();
       return;
     }
     setErro(null);
@@ -106,7 +107,7 @@ export function SaidaMentoradoDialog({
         toast.success(
           situacao === "desistente"
             ? `Saída de ${primeiroNome} registrada. O cadastro foi pra "Fora do programa".`
-            : `${primeiroNome} marcada como quem concluiu o programa.`
+            : `Conclusão de ${primeiroNome} registrada.`
         );
         onOpenChange(false);
         router.refresh();
@@ -132,7 +133,7 @@ export function SaidaMentoradoDialog({
       }}
       size="lg"
       titulo={`Marcar saída de ${primeiroNome}`}
-      descricao="A pessoa sai da lista principal e da fila de pareamento. O cadastro e o histórico ficam. Dá pra reverter com “Reativar”."
+      descricao={`${primeiroNome} sai da lista principal e da fila de quem aguarda par. Cadastro e histórico ficam. Dá para desfazer em “Reativar”.`}
       footer={
         bloqueio ? (
           <>
@@ -148,7 +149,7 @@ export function SaidaMentoradoDialog({
               nativeButton={false}
               onClick={() => onOpenChange(false)}
             >
-              Abrir a ficha da dupla
+              Abrir dupla
             </Button>
           </>
         ) : (
@@ -169,7 +170,7 @@ export function SaidaMentoradoDialog({
                 ? "Registrando…"
                 : situacao === "desistente"
                   ? "Registrar desistência"
-                  : "Marcar como concluída"}
+                  : "Registrar conclusão"}
             </Button>
           </>
         )
@@ -181,13 +182,17 @@ export function SaidaMentoradoDialog({
             {primeiroNome} tem dupla em andamento.
           </p>
           <p className="mt-0.5 text-muted-foreground">
-            Registre o encerramento na ficha da dupla: o checklist e o
-            resumo da jornada ficam guardados lá. A saída do programa vem
-            depois, aqui mesmo.
+            Primeiro registre o encerramento da dupla. Depois volte aqui
+            para marcar a saída.
           </p>
         </div>
       ) : (
-        <form id="saida-mentorado-form" onSubmit={submit} className="space-y-4">
+        <form
+          id="saida-mentorado-form"
+          noValidate
+          onSubmit={submit}
+          className="space-y-4"
+        >
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Situação</legend>
             {OPCOES_SAIDA.map((op) => (
@@ -263,7 +268,7 @@ export function SaidaMentoradoDialog({
                 id="saida-detalhe"
                 name="detalhe"
                 rows={2}
-                required={situacao === "desistente" && motivoSel === "outro"}
+                aria-required={situacao === "desistente" && motivoSel === "outro"}
                 maxLength={300}
                 placeholder={
                   situacao === "concluido"
@@ -278,8 +283,8 @@ export function SaidaMentoradoDialog({
 
           {mentorado.profile_id && (
             <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-              {primeiroNome} tem conta na plataforma. O acesso continua até
-              o cadastro dela ser desativado na seção “Com acesso”.
+              {primeiroNome} tem conta na plataforma. Marcar a saída não corta
+              o acesso.
             </p>
           )}
 

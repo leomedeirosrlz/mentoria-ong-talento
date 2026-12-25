@@ -56,6 +56,11 @@ export function CapacidadeMentorDialog({
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!Number.isInteger(cap) || cap < minimo || cap > 10) {
+      setErro(`Informe um número de ${minimo} a 10.`);
+      document.getElementById("cap-mentor")?.focus();
+      return;
+    }
     setErro(null);
     start(async () => {
       try {
@@ -95,11 +100,11 @@ export function CapacidadeMentorDialog({
         <DialogHeader>
           <DialogTitle>Capacidade de {primeiro}</DialogTitle>
           <DialogDescription>
-            Quantas duplas {primeiro} pode cuidar ao mesmo tempo. Ativas e
-            pausadas contam: pausada volta a andar e segura a vaga.
+            Quantas duplas {primeiro} pode cuidar ao mesmo tempo. Duplas
+            pausadas também ocupam vaga.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
+        <form noValidate onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="cap-mentor">Duplas simultâneas</Label>
             <Input
@@ -109,7 +114,10 @@ export function CapacidadeMentorDialog({
               max={10}
               required
               value={cap}
-              onChange={(e) => setCap(Number(e.target.value))}
+              onChange={(e) => {
+                setCap(Number(e.target.value));
+                setErro(null);
+              }}
             />
             <p className="text-xs text-muted-foreground">
               {emUso > 0
@@ -133,7 +141,7 @@ export function CapacidadeMentorDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={pending || cap < minimo}>
+            <Button type="submit" disabled={pending}>
               {pending ? "Salvando…" : "Salvar"}
             </Button>
           </DialogFooter>

@@ -120,6 +120,7 @@ export function NovaDuplaDialog({
   const [pronto, setPronto] = useState(false);
   const [falha, setFalha] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const [erro, setErro] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   // 1ª carga com skeleton; refetch de reabertura usa o cache — falha ali vira
@@ -363,6 +364,12 @@ export function NovaDuplaDialog({
     // mentor lotado não sai do client — o trigger do banco segue sendo a
     // guarda final da corrida (0025/0073), aqui é só o bloqueio honesto
     if (mentorLotado) return;
+    if (!mentorSel || !mentoradoSel) {
+      setErro(!mentorSel ? "Escolha o mentor." : "Escolha o mentorado.");
+      document.getElementById(!mentorSel ? "mentor" : "mentorado")?.focus();
+      return;
+    }
+    setErro(null);
     const fd = new FormData(e.currentTarget);
     if (fd.get("supervisor_id") === NENHUM) fd.set("supervisor_id", "");
     // dupla de especialista nunca leva supervisor — o server força null também
@@ -401,6 +408,7 @@ export function NovaDuplaDialog({
           setMentorSel(null);
           setMentoradoSel(null);
           setFalha(false);
+          setErro(null);
         }
       }}
       trigger={
@@ -415,7 +423,6 @@ export function NovaDuplaDialog({
         )
       }
       titulo="Formar dupla"
-      descricao="Escolha o mentor e o mentorado pra formar a dupla de mentoria."
       size="xl"
       footer={
         <>
@@ -475,18 +482,13 @@ export function NovaDuplaDialog({
           ) : (
           <>
           <div className="space-y-2">
-            <Label id="mentor-label">
-              {/* dot de papel — distinção não-cromática é o texto; a cor é redundância */}
-              <span aria-hidden className="size-1.5 rounded-full bg-[var(--role-mentor)]" />
-              Mentor
-            </Label>
+            <Label id="mentor-label">Mentor</Label>
             {/* seletor com busca (REALIZA-391): dezenas de mentores +
                 vagas no meta — digitar filtra com relevância e marca os
                 trechos; sem vaga segue selecionável (marcar é o convite
                 pra comparar a afinidade e abrir "aumentar capacidade") */}
             <PessoaSelect
               name="mentor_id"
-              required
               value={mentorSel}
               itens={mentoresOrd.map((m) => ({
                 value: m.id,
@@ -495,6 +497,7 @@ export function NovaDuplaDialog({
               }))}
               onValueChange={(id) => {
                 setMentorSel(id);
+                setErro(null);
                 // troca de mentor rederiva a trilha default dos papéis
                 // EFETIVOS dele — papel de mentor só secundário (primário
                 // sup/coord) já nasce na trilha certa; no híbrido o
@@ -600,13 +603,9 @@ export function NovaDuplaDialog({
             )}
           </div>
           <div className="space-y-2">
-            <Label id="mentorado-label">
-              <span aria-hidden className="size-1.5 rounded-full bg-[var(--role-mentorado)]" />
-              Mentorado
-            </Label>
+            <Label id="mentorado-label">Mentorado</Label>
             <PessoaSelect
               name="mentorado_id"
-              required
               value={mentoradoSel}
               itens={mentoradosOrd.map((m) => ({
                 value: m.id,
@@ -616,7 +615,10 @@ export function NovaDuplaDialog({
                 // impede a de especialista; o "por que" fica no meta
                 disabled: ocupadoEm(m.id) != null,
               }))}
-              onValueChange={setMentoradoSel}
+              onValueChange={(id) => {
+                setMentoradoSel(id);
+                setErro(null);
+              }}
               id="mentorado"
               aria-labelledby="mentorado-label mentorado"
               placeholder="Selecione o mentorado"
@@ -748,6 +750,14 @@ export function NovaDuplaDialog({
                 : "Em branco, a dupla conta como existente desde o início do programa. Começando agora? Use a data de hoje."}
             </p>
           </div>
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/5 px-3.5 py-3 text-sm"
+            >
+              {erro}
+            </p>
+          )}
           </>
           )}
       </form>

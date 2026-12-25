@@ -100,6 +100,17 @@ export function MentoradoActions({
     });
   }
 
+  // quem abre é o item do menu, por fora: o reset precisa morar aqui, senão
+  // uma edição abandonada deixa chips, grade, cidade e UF pra próxima
+  function abrirEdicao() {
+    setSujo(false);
+    setInteresses(mentorado.interesses ?? []);
+    setDisponibilidade(mentorado.disponibilidade ?? null);
+    setCidade(mentorado.cidade ?? "");
+    setUf(mentorado.uf ?? "");
+    setEditOpen(true);
+  }
+
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     start(async () => {
@@ -131,7 +142,7 @@ export function MentoradoActions({
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="em_nome">Nome civil</Label>
+              <Label htmlFor="em_nome">Nome completo</Label>
               <Input id="em_nome" name="nome" required autoCapitalize="words" defaultValue={mentorado.nome} />
             </div>
             <div className="space-y-2">
@@ -163,8 +174,8 @@ export function MentoradoActions({
               />
               {mentorado.profile_id && (
                 <p className="text-xs text-muted-foreground">
-                  Já entrou na plataforma. Trocar aqui muda o e-mail de acesso
-                  dela.
+                  Já entrou na plataforma. Trocar aqui muda o e-mail de
+                  acesso.
                 </p>
               )}
             </div>
@@ -327,7 +338,7 @@ export function MentoradoActions({
           <DotsThreeVertical size={18} weight="bold" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>
+          <DropdownMenuItem onClick={abrirEdicao}>
             <PencilSimple size={16} data-icon="inline-start" aria-hidden />{" "}
             Editar
           </DropdownMenuItem>
@@ -397,14 +408,17 @@ export function MentoradoActions({
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
-            disabled={temDupla}
+            disabled={temDupla || !!mentorado.profile_id}
             onClick={() => setDelOpen(true)}
           >
             <Trash size={16} data-icon="inline-start" aria-hidden /> Excluir
+            cadastro
           </DropdownMenuItem>
-          {temDupla && (
+          {(temDupla || mentorado.profile_id) && (
             <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground sm:text-[11px]">
-              Tem dupla no histórico: cadastro vinculado a uma dupla, mesmo encerrada, não pode ser excluído.
+              {temDupla
+                ? "Tem dupla no histórico, mesmo que encerrada. Marque a saída em vez de excluir."
+                : "Já entrou na plataforma. Marque a saída em vez de excluir."}
             </p>
           )}
         </DropdownMenuContent>
@@ -415,15 +429,9 @@ export function MentoradoActions({
         onOpenChange={(o) => {
           setEditOpen(o);
           setSujo(false);
-          if (o) {
-            setInteresses(mentorado.interesses ?? []);
-            setDisponibilidade(mentorado.disponibilidade ?? null);
-            setCidade(mentorado.cidade ?? "");
-            setUf(mentorado.uf ?? "");
-          }
         }}
         titulo={`Editar ${primeiroNome}`}
-        descricao="Os dados do cadastro em etapas. Salve de qualquer uma."
+        descricao="Dá para salvar em qualquer etapa."
         size="2xl"
         confirmarFechar={sujo && !pending}
       >
@@ -456,8 +464,9 @@ export function MentoradoActions({
         open={delOpen}
         onOpenChange={setDelOpen}
         titulo={`Excluir ${mentorado.nome_social || mentorado.nome}?`}
-        descricao="Remove o cadastro do mentorado. Só é possível excluir quem nunca teve dupla: o vínculo fica no histórico mesmo depois de encerrada."
+        descricao="O cadastro, o currículo e os documentos anexados são apagados. Não dá para desfazer."
         sucesso={`Cadastro de ${mentorado.nome_social || mentorado.nome} excluído.`}
+        acao="Excluir cadastro"
         onConfirm={() => deleteMentorado(mentorado.id)}
       />
     </>

@@ -103,13 +103,18 @@ export function EnviarEmailDialog({
   // mudança programática, então a audiência natural é remarcada aqui
   // (padrão "adjust state during render": setState guardado pela comparação
   // com o render anterior, sem efeito)
+  const [erro, setErro] = useState<string | null>(null);
   const [abertoAntes, setAbertoAntes] = useState(false);
   if (open !== abertoAntes) {
     setAbertoAntes(open);
-    if (open) setSelecionados([audienciaPadrao]);
+    if (open) {
+      setSelecionados([audienciaPadrao]);
+      setErro(null);
+    }
   }
 
   function onToggle(valor: string, marcado: boolean) {
+    setErro(null);
     setSelecionados((atual) =>
       marcado ? [...atual, valor] : atual.filter((v) => v !== valor)
     );
@@ -117,6 +122,11 @@ export function EnviarEmailDialog({
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!selecionados.length) {
+      setErro("Marque pelo menos um grupo.");
+      e.currentTarget.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
+      return;
+    }
     const fd = new FormData(e.currentTarget);
     fd.set("material_id", materialId);
     start(async () => {
@@ -207,6 +217,11 @@ export function EnviarEmailDialog({
               })}
             </div>
           </fieldset>
+          {erro && (
+            <p role="alert" className="text-sm text-[var(--danger)]">
+              {erro}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -215,7 +230,7 @@ export function EnviarEmailDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={pending || !selecionados.length}>
+            <Button type="submit" disabled={pending}>
               {pending ? "Enviando…" : "Enviar e-mail"}
             </Button>
           </DialogFooter>

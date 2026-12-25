@@ -173,7 +173,7 @@ export function NovaPessoaDialog() {
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="nome">Nome civil</Label>
+              <Label htmlFor="nome">Nome completo</Label>
               <Input id="nome" name="nome" required autoComplete="off" autoCapitalize="words" />
             </div>
             <div className="space-y-2">
@@ -242,7 +242,7 @@ export function NovaPessoaDialog() {
       ),
     },
     {
-      titulo: ehMentor ? "Motivação e pareamento" : "Motivação",
+      titulo: ehMentor ? "Motivação e preferência" : "Motivação",
       icone: Heart,
       conteudo: (
         <>
@@ -328,11 +328,11 @@ export function NovaPessoaDialog() {
             {/* voluntário é o caso comum (mentores/equipe) — não-voluntário
                 é a exceção que a coord desmarca; desmarcado pula o termo */}
             <Checkbox name="voluntario" defaultChecked />
-            Sou voluntário(a)
+            É voluntário(a)
           </label>
           <CampoConsentimento />
           <p className="text-xs text-muted-foreground">
-            A pessoa entra com o e-mail por link de acesso; o papel define o que ela vê e pode ser alterado depois na lista.
+            O papel define o que a pessoa vê e pode ser alterado depois na lista.
             Nascimento, gênero, cor/raça, motivação e preferência de par ficam visíveis só pra coordenação.
           </p>
         </>
@@ -384,7 +384,7 @@ export function NovaPessoaDialog() {
       }}
       trigger={<Button size="sm"><UserPlus size={16} /> Nova pessoa</Button>}
       titulo="Cadastrar pessoa"
-      descricao="O cadastro em etapas: identificação, contato, interesses e disponibilidade."
+      descricao="A pessoa entra com o e-mail, por link de acesso."
       size="2xl"
       confirmarFechar={sujo && !pending}
     >
@@ -426,7 +426,7 @@ export function NovoMentoradoDialog() {
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="m_nome">Nome civil</Label>
+              <Label htmlFor="m_nome">Nome completo</Label>
               <Input id="m_nome" name="nome" required autoComplete="off" autoCapitalize="words" />
             </div>
             <div className="space-y-2">
@@ -571,7 +571,6 @@ export function NovoMentoradoDialog() {
       }}
       trigger={<Button size="sm" variant="outline"><Plus size={16} /> Novo mentorado</Button>}
       titulo="Cadastrar mentorado"
-      descricao="O cadastro do jovem em etapas: identificação, contato, interesses e disponibilidade."
       size="2xl"
       confirmarFechar={sujo && !pending}
     >

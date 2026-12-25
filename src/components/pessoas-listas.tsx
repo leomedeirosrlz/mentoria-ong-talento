@@ -2193,7 +2193,7 @@ function PessoaRow({
             {usoPrimario === 0
               ? temHistorico
                 ? `Sem dupla em andamento · ${capacidade === 1 ? "1 vaga" : `${capacidade} vagas`} · histórico na ficha`
-                : `Sem dupla em andamento · ${capacidade === 1 ? "1 vaga" : `${capacidade} vagas`} pra parear`
+                : `Sem dupla em andamento · ${capacidade === 1 ? "1 vaga" : `${capacidade} vagas`} para novas duplas`
               : `${usoPrimario}/${capacidade} ${capacidade === 1 ? "dupla" : "duplas"} em andamento${usoPrimario >= capacidade ? " · sem vaga" : ""}`}
             {p.ativo && (
               <>
@@ -2234,7 +2234,7 @@ function PessoaRow({
                 return (
                   <>
                     {uso2 === 0
-                      ? `Sem dupla em andamento · ${cap2 === 1 ? "1 vaga" : `${cap2} vagas`} pra parear`
+                      ? `Sem dupla em andamento · ${cap2 === 1 ? "1 vaga" : `${cap2} vagas`} para novas duplas`
                       : `${uso2}/${cap2} ${cap2 === 1 ? "dupla" : "duplas"} em andamento${uso2 >= cap2 ? " · sem vaga" : ""}`}
                     {p.ativo && (
                       <>
