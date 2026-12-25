@@ -97,7 +97,7 @@ function OpcaoPilula({
   return (
     <label
       className={cn(
-        "relative flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors",
+        "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors",
         "border-border bg-card hover:bg-muted",
         "has-checked:border-foreground has-checked:bg-foreground has-checked:text-background",
         "has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
@@ -112,11 +112,7 @@ function OpcaoPilula({
         className="sr-only"
       />
       {children}
-      {sugerido && (
-        <span className="absolute -top-2 right-2 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold leading-none text-foreground">
-          sugerido
-        </span>
-      )}
+      {sugerido && <span className="text-xs font-normal opacity-75">sugerido</span>}
     </label>
   );
 }
@@ -167,6 +163,7 @@ export function CombinarPlano({
 
   const [ritmoSel, setRitmoSel] = useState<number | "outro" | null>(null);
   const [outroTxt, setOutroTxt] = useState("");
+  const [sugestaoRitmo, setSugestaoRitmo] = useState<number | null>(null);
   const [decisoes, setDecisoes] = useState<Record<string, boolean>>({});
   const [semGrade, setSemGrade] = useState<boolean | null>(null);
   const [gradeNova, setGradeNova] = useState<Disponibilidade | null>(null);
@@ -184,6 +181,7 @@ export function CombinarPlano({
   const [avisoReconhecido, setAvisoReconhecido] = useState<string | null>(
     null
   );
+  const [fusaoRecusada, setFusaoRecusada] = useState(false);
 
   const ritmoNum = useMemo(() => {
     if (ritmoSel === "outro") {
@@ -269,19 +267,21 @@ export function CombinarPlano({
       deb.current = null;
     }
     const n = ++chamada.current;
+    const ritmoEnviado =
+      (p.ritmo !== undefined ? p.ritmo : ritmoNum) ?? undefined;
+    const fusaoEnviada =
+      p.fusao !== undefined
+        ? (p.fusao ?? undefined)
+        : gruposFusao.length
+          ? gruposFusao
+          : undefined;
     iniciarSim(async () => {
       const r = await simularPlano(duplaId, {
-        ritmo:
-          (p.ritmo !== undefined ? p.ritmo : ritmoNum) ?? undefined,
+        ritmo: ritmoEnviado,
         decisoes: decisoesArr(p.decisoes ?? decisoes),
         semGrade:
           (p.semGrade !== undefined ? p.semGrade : semGrade) ?? undefined,
-        fusao:
-          p.fusao !== undefined
-            ? (p.fusao ?? undefined)
-            : gruposFusao.length
-              ? gruposFusao
-              : undefined,
+        fusao: fusaoEnviada,
       });
       if (n !== chamada.current) return;
       if ("error" in r) {
@@ -289,8 +289,43 @@ export function CombinarPlano({
         return;
       }
       setErroSim(null);
-      setSim(r);
+      // com encontros juntos o cálculo pode zerar a dívida e responder
+      // "em dia": sem isto o passo a passo virava um beco sem saída
+      if (fusaoEnviada?.length && r.plano.aplicavel && r.plano.emDia) {
+        setFusaoSel({});
+        setFusaoRecusada(true);
+        simular({
+          ritmo: ritmoEnviado ?? null,
+          decisoes: p.decisoes,
+          semGrade: p.semGrade,
+          fusao: null,
+        });
+        return;
+      }
+      // recesso recém-respondido deixa de ser pendente e ainda não está
+      // gravado, então não volta na resposta: sem segurar aqui, a
+      // pergunta sumia do meio do passo a passo e do resumo
+      const respondidos = p.decisoes ?? decisoes;
+      setSim((ant) => ({
+        ...r,
+        recessos: [
+          ...r.recessos,
+          ...(ant?.recessos.filter(
+            (x) =>
+              x.cicloEventoId in respondidos &&
+              !r.recessos.some((y) => y.cicloEventoId === x.cicloEventoId)
+          ) ?? []),
+        ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
+      }));
       setLado(r.lado);
+      // nasce marcada a sugestão, que é a mesma data do card; quem já
+      // escolheu não é sobrescrito
+      const ap = r.plano.aplicavel ? r.plano : null;
+      if (ritmoEnviado == null && ap?.dataRecuperacao) {
+        setSugestaoRitmo(ap.ritmo);
+        setRitmoSel((v) => v ?? (ap.ritmo <= 5 ? ap.ritmo : "outro"));
+        if (ap.ritmo > 5) setOutroTxt((t) => t || String(ap.ritmo));
+      }
       // decisão já gravada vira valor inicial — a resposta desta
       // sessão (a que gerou a sim) sempre ganha
       setDecisoes((d) => {
@@ -314,6 +349,7 @@ export function CombinarPlano({
       setErroSim(null);
       setGradeSalva(false);
       setFusaoSel({});
+      setFusaoRecusada(false);
       setAvisoReconhecido(null);
     }
   }
@@ -361,9 +397,6 @@ export function CombinarPlano({
     (sim.planoVivo != null ||
       !aplicavel ||
       aplicavel.emDia);
-  const sugestaoRitmo =
-    sim && sim.grade.diasComuns > 0 ? Math.min(sim.grade.diasComuns, 5) : null;
-
   const podeAvancar =
     !simulando &&
     sim != null &&
@@ -389,6 +422,24 @@ export function CombinarPlano({
     !aplicavel.emDia &&
     aplicavel.dataRecuperacao != null;
 
+  const motivoBloqueio = (() => {
+    if (simulando) return "Calculando as datas…";
+    if (passoId === "ritmo" && ritmoNum == null)
+      return "Escolha quantos encontros por semana.";
+    if (passoId === "recesso" && !podeAvancar)
+      return "Responda sobre o recesso para continuar.";
+    if (passoId === "grade" && !podeAvancar)
+      return "Escolha uma das opções sobre os dias livres.";
+    if (passoId === "sessao" && !podeAvancar)
+      return "Toque em “Continuar mesmo assim” ou desmarque a junção.";
+    if (passoId === "confirmar" && !podeCombinar && !enviando) {
+      if (lado !== "staff" && faltaDecisao)
+        return "Falta responder sobre o recesso. Volte um passo.";
+      return "Com essa escolha o plano não fecha. Volte e mude a resposta.";
+    }
+    return null;
+  })();
+
   const salvarGrade = () => {
     setErroEnvio(null);
     iniciarEnvio(async () => {
@@ -397,7 +448,7 @@ export function CombinarPlano({
         setErroEnvio(r.error);
         return;
       }
-      toast.success("Grade salva.");
+      toast.success("Períodos salvos.");
       setGradeSalva(true);
       setSemGrade(false);
       simular({ semGrade: false });
@@ -444,14 +495,9 @@ export function CombinarPlano({
       </h3>
       {sim && sim.grade.diasComuns > 0 && (
         <p className="mt-1 text-sm text-muted-foreground">
-          {lado === "staff"
-            ? `A dupla marcou períodos livres em comum em ${sim.grade.diasComuns} ${
-                sim.grade.diasComuns === 1 ? "dia" : "dias"
-              } da semana`
-            : `Vocês marcaram períodos livres em comum em ${sim.grade.diasComuns} ${
-                sim.grade.diasComuns === 1 ? "dia" : "dias"
-              } da semana`}
-          . Períodos livres não são horários marcados.
+          {lado === "staff" ? "A dupla marcou" : "Vocês marcaram"} dias livres
+          em comum em {sim.grade.diasComuns}{" "}
+          {sim.grade.diasComuns === 1 ? "dia" : "dias"} da semana.
         </p>
       )}
       <fieldset className="mt-3">
@@ -566,9 +612,8 @@ export function CombinarPlano({
             : "O recesso no caminho"}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Vocês decidem se pausam os encontros ou seguem se encontrando
-          em cada período. Uma pessoa da dupla pode responder por
-          vocês.
+          Vocês pausam os encontros ou seguem se encontrando? Um dos
+          dois pode responder pela dupla.
         </p>
         <div className="mt-3 space-y-3">
           {sim.recessos.map((r) => (
@@ -644,7 +689,7 @@ export function CombinarPlano({
           : minhaGradeFalta
             ? "Você ainda não marcou os seus períodos livres."
             : `${nomeOutro} ainda não marcou os períodos livres.`
-        : "As grades dos dois não se cruzam em nenhum dia da semana.";
+        : "Os períodos livres de vocês não coincidem em nenhum dia.";
 
   const perguntaGrade = sim ? (
     <div>
@@ -653,7 +698,7 @@ export function CombinarPlano({
         tabIndex={-1}
         className="text-sm font-semibold outline-none"
       >
-        Os períodos livres da semana
+        Quando vocês podem se encontrar?
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">{copiaGrade}</p>
       {lado !== "staff" && (
@@ -661,7 +706,7 @@ export function CombinarPlano({
           <p className="text-sm font-medium">
             {minhaGradeFalta
               ? "Marque os seus períodos livres:"
-              : "Se quiser, ajuste a sua grade:"}
+              : "Se quiser, ajuste os seus períodos livres:"}
           </p>
           <div className="mt-2">
             <CampoDisponibilidade
@@ -682,18 +727,18 @@ export function CombinarPlano({
               disabled={enviando || simulando}
               onClick={salvarGrade}
             >
-              {enviando ? "Salvando…" : "Salvar minha grade"}
+              {enviando ? "Salvando…" : "Salvar meus períodos"}
             </Button>
             {gradeSalva && (
               <p role="status" className="text-xs text-[var(--ok-text)]">
-                Grade salva. A projeção já usa ela.
+                Períodos salvos. As datas já consideram eles.
               </p>
             )}
           </div>
         </div>
       )}
       <fieldset className="mt-3">
-        <legend className="sr-only">Usar a grade ou combinar sem ela</legend>
+        <legend className="sr-only">Usar os dias livres ou seguir sem eles</legend>
         <div className="grid gap-2">
           {ambasGrades && (
             <OpcaoPilula
@@ -705,7 +750,7 @@ export function CombinarPlano({
                 simular({ semGrade: false });
               }}
             >
-              Usar a grade marcada
+              Usar os dias livres marcados
             </OpcaoPilula>
           )}
           <OpcaoPilula
@@ -717,17 +762,17 @@ export function CombinarPlano({
               simular({ semGrade: true });
             }}
           >
-            Combinar sem a grade
+            Seguir sem os dias livres
           </OpcaoPilula>
         </div>
       </fieldset>
       <p className="mt-2 text-xs text-muted-foreground">
-        A grade é preferência, não bloqueio. Encontro fora dos períodos
-        livres acontece do mesmo jeito.
+        Os dias livres são só uma preferência. Encontro fora deles
+        acontece do mesmo jeito.
       </p>
       {lado === "staff" && (
         <p className="mt-1 text-xs text-muted-foreground">
-          Só cada lado ajusta a própria grade.
+          Cada um ajusta os próprios períodos.
         </p>
       )}
     </div>
@@ -750,6 +795,7 @@ export function CombinarPlano({
   const alternarAresta = (n: number) => {
     const prox = { ...fusaoSel, [n]: !fusaoSel[n] };
     setFusaoSel(prox);
+    setFusaoRecusada(false);
     const grupos = fusaoDeArestas(
       arestasFusao.filter((a) => prox[a] === true)
     );
@@ -807,6 +853,11 @@ export function CombinarPlano({
       </div>
     );
 
+  const pulaPratica = (n: number) =>
+    estadoArestaFusao(n, passosComData, []).motivo?.startsWith(
+      "pula a semana"
+    ) ?? false;
+
   const perguntaSessao = sim ? (
     <div>
       <h3
@@ -817,9 +868,10 @@ export function CombinarPlano({
         Querem juntar encontros numa sessão só?
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
-        Encontros vizinhos podem sair juntos numa sessão de 2h, um dia
-        a menos no calendário. Sem juntar, cada encontro segue no seu
-        dia.
+        É opcional. Dois encontros seguidos podem virar um só, de 2
+        horas. Se não marcar nada, cada um fica no seu dia.
+        {arestasFusao.some(pulaPratica) &&
+          " Juntar onde há tarefa prática tira a semana para praticar."}
       </p>
       <fieldset className="mt-3">
         <legend className="sr-only">
@@ -848,16 +900,18 @@ export function CombinarPlano({
                 )}
               >
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    Juntar o {n}º e o {n + 1}º na mesma sessão
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    Juntar o {n}º e o {n + 1}º
                     {estado.tom === "otima" ? (
-                      <span className="ml-auto rounded-full border border-[var(--ok-border)] bg-[var(--ok-bg)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--ok-text)]">
+                      <span className="rounded-full border border-[var(--ok-border)] bg-[var(--ok-bg)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--ok-text)]">
                         boa pra juntar
                       </span>
                     ) : (
-                      <span className="ml-auto text-xs font-normal text-muted-foreground">
-                        {estado.motivo}
-                      </span>
+                      !pulaPratica(n) && (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          {estado.motivo}
+                        </span>
+                      )
                     )}
                   </span>
                   {/* número + nome do guia + a data sugerida — o "5º e 6º"
@@ -875,6 +929,12 @@ export function CombinarPlano({
           })}
         </div>
       </fieldset>
+      {fusaoRecusada && (
+        <p role="alert" className="mt-2 text-sm text-[var(--warn-text)]">
+          Não conseguimos montar o plano com encontros juntos. Cada um
+          ficou no seu dia.
+        </p>
+      )}
       {gruposFusao.length > 0 && (
         <div className="animate-enter mt-2 space-y-1">
           <ul className="space-y-1">
@@ -939,52 +999,55 @@ export function CombinarPlano({
       >
         Revisar e combinar
       </h3>
-      <ul className="mt-2 space-y-1.5 text-sm">
-        <li className="font-medium">
-          {ritmoNum != null ? rotuloRitmo(ritmoNum) : "…"}
-        </li>
-        {primeiroPasso && ultimoPasso && (
-          <li className="text-muted-foreground">
-            {passosComData.length}{" "}
-            {passosComData.length === 1 ? "encontro" : "encontros"} no plano.
-            De {diaCurto(primeiroPasso.data)} a {diaCurto(ultimoPasso.data)}.
-          </li>
-        )}
-        {sim.recessos.map((r) => (
-          <li key={r.cicloEventoId} className="text-muted-foreground">
-            {r.titulo}:{" "}
-            {recessoUsa(r) == null
-              ? "a dupla ainda não decidiu"
-              : recessoUsa(r)
-                ? "vão pausar os encontros"
-                : "seguem se encontrando"}
-          </li>
-        ))}
-        {semGrade === true && (
-          <li className="text-muted-foreground">
-            Plano sem a grade. As datas podem cair fora dos períodos
-            livres.
-          </li>
-        )}
-        {semGrade === false && ambasGrades && (
-          <li className="text-muted-foreground">
-            Usa a grade marcada. As datas preferem os dias livres em comum.
-          </li>
-        )}
-        {algumaGrade && !ambasGrades && (
-          <li className="text-muted-foreground">
-            Só um lado marcou os períodos livres, então as datas não
-            preferem dia nenhum até a outra grade chegar.
-          </li>
-        )}
-        {gruposFusao.map((g) => (
-          <li key={`fusao-${g.join("-")}`} className="text-muted-foreground">
-            {listaTitulos(g)} na mesma sessão de 2h
-            {dataDoGrupo(g) ? `, em ${diaCurto(dataDoGrupo(g))}` : ""} (
-            {listaEncontros(g)} encontros).
-          </li>
-        ))}
-      </ul>
+      {aplicavel?.dataRecuperacao && (
+        <p role="status" className="mt-2 text-lg font-semibold tracking-tight text-balance">
+          Em dia a partir de {diaCurto(aplicavel.dataRecuperacao)}
+        </p>
+      )}
+      <dl className="mt-2 divide-y divide-border/60 text-sm">
+        {[
+          {
+            rotulo: "Ritmo",
+            valor: ritmoNum != null ? rotuloRitmo(ritmoNum) : "…",
+          },
+          primeiroPasso &&
+            ultimoPasso && {
+              rotulo: "Encontros",
+              valor: `${passosComData.length}, de ${diaCurto(primeiroPasso.data)} a ${diaCurto(ultimoPasso.data)}`,
+            },
+          ...sim.recessos.map((r) => ({
+            rotulo: r.titulo,
+            valor:
+              recessoUsa(r) == null
+                ? "a dupla ainda não decidiu"
+                : recessoUsa(r)
+                  ? "vão pausar os encontros"
+                  : "seguem se encontrando",
+          })),
+          (semGrade === true || algumaGrade) && {
+            rotulo: "Dias livres",
+            valor:
+              semGrade === true
+                ? "sem considerar, as datas podem cair fora deles"
+                : ambasGrades
+                  ? "as datas preferem os dias em comum"
+                  : "só um lado marcou, as datas ainda não preferem dia nenhum",
+          },
+          ...gruposFusao.map((g) => ({
+            rotulo: "Juntos (2h)",
+            valor: `${listaTitulos(g)}${dataDoGrupo(g) ? `, em ${diaCurto(dataDoGrupo(g))}` : ""} (${listaEncontros(g)} encontros)`,
+          })),
+        ]
+          .filter((i) => !!i)
+          .map((i) => (
+            <div key={`${i.rotulo}-${i.valor}`} className="py-2">
+              <dt className="text-xs text-muted-foreground">
+                {i.rotulo}
+              </dt>
+              <dd className="mt-0.5">{i.valor}</dd>
+            </div>
+          ))}
+      </dl>
       {faltaDecisao &&
         (notaSuposicao ? (
           <p
@@ -1007,7 +1070,7 @@ export function CombinarPlano({
       {docPreview && (
         <Collapsible.Root className="mt-3 rounded-lg border border-border/60 px-3.5 py-2.5">
           <Collapsible.Trigger className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-0 [&[aria-expanded=true]>svg]:rotate-180">
-            Ler o documento do plano
+            Ler o plano completo
             <CaretDown
               aria-hidden
               className="size-3.5 shrink-0 transition-transform"
@@ -1038,18 +1101,8 @@ export function CombinarPlano({
 
   // ---------- a projeção viva ----------
 
-  const painel = sim ? (
+  const painel = sim && (ritmoNum != null || !aplicavel || aplicavel.emDia) ? (
     <div className="rounded-lg bg-muted/50 px-3.5 py-3 shadow-[var(--shadow-inset)]">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold">O que a projeção diz</p>
-        {simulando && (
-          <SpinnerGap
-            size={14}
-            aria-hidden
-            className="animate-spin text-muted-foreground"
-          />
-        )}
-      </div>
       {!aplicavel ? (
         <p role="status" className="mt-1.5 text-sm text-muted-foreground">
           {plano && !plano.aplicavel ? plano.motivo : null}
@@ -1067,12 +1120,22 @@ export function CombinarPlano({
             simulando && "opacity-60"
           )}
         >
-          <p role="status" className="text-sm font-medium">
-            {simulando && <span className="sr-only">Atualizando. </span>}
+          <p role="status" className="flex items-start gap-2 text-sm font-medium">
+            {simulando && (
+              <>
+                <SpinnerGap
+                  size={14}
+                  aria-hidden
+                  className="mt-0.5 shrink-0 animate-spin text-muted-foreground"
+                />
+                <span className="sr-only">Atualizando. </span>
+              </>
+            )}
+            <span>
             {aplicavel.dataRecuperacao ? (
               <>
-                Com {rotuloRitmo(ritmoNum ?? aplicavel.ritmo)} ficam em dia
-                em{" "}
+                Com {rotuloRitmo(ritmoNum ?? aplicavel.ritmo)},{" "}
+                {lado === "staff" ? "a dupla fica" : "vocês ficam"} em dia em{" "}
                 <span className="tabular-nums">
                   {diaCurto(aplicavel.dataRecuperacao)}
                 </span>
@@ -1087,6 +1150,7 @@ export function CombinarPlano({
             ) : (
               "Com essa quantidade por semana o plano não fecha até o encerramento."
             )}
+            </span>
           </p>
           {aplicavel.estado === "conversa" && (
             <p className="text-sm text-muted-foreground">
@@ -1100,7 +1164,10 @@ export function CombinarPlano({
                 aria-hidden
                 className="mt-0.5 shrink-0"
               />
-              Se vocês seguirem se encontrando no recesso,{" "}
+              {lado === "staff"
+                ? "Se a dupla seguir"
+                : "Se vocês seguirem"}{" "}
+              se encontrando no recesso,{" "}
               {rotuloRitmo(aplicavel.alternativaRecesso.ritmo)} já basta: em
               dia em {diaCurto(aplicavel.alternativaRecesso.data)}.
             </p>
@@ -1162,8 +1229,7 @@ export function CombinarPlano({
             Já existe um plano valendo pra essa dupla.
           </p>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            O plano novo entra como versão só quando o atual for
-            contestado.
+            Para fazer outro, primeiro é preciso encerrar o atual.
           </p>
         </div>
       </div>
@@ -1204,7 +1270,7 @@ export function CombinarPlano({
             role="status"
           >
             <SpinnerGap size={16} aria-hidden className="animate-spin" />
-            Montando a projeção…
+            Calculando as datas…
           </div>
         )}
         {erroSim && (
@@ -1247,7 +1313,7 @@ export function CombinarPlano({
               <Etapa ativa={passoId === "confirmar"} direcao={direcao}>
                 {perguntaConfirmar}
               </Etapa>
-              {painel}
+              {passoId !== "confirmar" && painel}
               {erroEnvio && (
                 <p role="alert" className="text-sm text-destructive">
                   {erroEnvio}
@@ -1259,49 +1325,72 @@ export function CombinarPlano({
     </FadeTroca>
   );
 
+  const bloqueado =
+    idx < passos.length - 1 ? !podeAvancar : !podeCombinar;
   const rodape = (
-    <div className="flex items-center gap-2">
-      {sim && !terminal && idx > 0 && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={enviando}
-          onClick={() => irPara(idx - 1)}
+    <div className="w-full space-y-2">
+      {sim && !terminal && motivoBloqueio && (
+        <p
+          id="combinar-motivo"
+          role="status"
+          className="text-sm text-muted-foreground sm:text-right"
         >
-          <ArrowLeft aria-hidden />
-          Voltar
-        </Button>
+          {motivoBloqueio}
+        </p>
       )}
-      {terminal || !sim ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="ml-auto"
-          onClick={() => setOpen(false)}
-        >
-          Fechar
-        </Button>
-      ) : idx < passos.length - 1 ? (
-        <Button
-          type="button"
-          className="ml-auto"
-          disabled={!podeAvancar}
-          onClick={() => irPara(idx + 1)}
-        >
-          Avançar
-          <ArrowRight aria-hidden />
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          className="ml-auto"
-          disabled={!podeCombinar}
-          onClick={combinar}
-        >
-          <Check aria-hidden />
-          {enviando ? "Combinando…" : "Combinar"}
-        </Button>
-      )}
+      <div className="flex items-center gap-2">
+        {sim && !terminal && idx > 0 && (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            disabled={enviando}
+            onClick={() => irPara(idx - 1)}
+          >
+            <ArrowLeft aria-hidden />
+            Voltar
+          </Button>
+        )}
+        {terminal || !sim ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="ml-auto"
+            onClick={() => setOpen(false)}
+          >
+            Fechar
+          </Button>
+        ) : idx < passos.length - 1 ? (
+          <Button
+            type="button"
+            size="lg"
+            className="ml-auto"
+            disabled={bloqueado}
+            aria-describedby={motivoBloqueio ? "combinar-motivo" : undefined}
+            onClick={() => irPara(idx + 1)}
+          >
+            Avançar
+            <ArrowRight aria-hidden />
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            className="ml-auto"
+            disabled={bloqueado}
+            aria-describedby={motivoBloqueio ? "combinar-motivo" : undefined}
+            onClick={combinar}
+          >
+            <Check aria-hidden />
+            {enviando
+              ? "Enviando…"
+              : lado === "staff"
+                ? "Propor plano"
+                : "Combinar plano"}
+          </Button>
+        )}
+      </div>
     </div>
   );
 
@@ -1310,8 +1399,8 @@ export function CombinarPlano({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>Combinar o plano</DialogTitle>
-          <DialogDescription>
-            Uma pergunta por vez. O plano só sai no último passo.
+          <DialogDescription className="sr-only">
+            Perguntas sobre o plano da dupla.
           </DialogDescription>
         </DialogHeader>
         {corpo}
@@ -1329,9 +1418,6 @@ export function CombinarPlano({
       >
         <div className="pr-8">
           <SheetTitle>Combinar o plano</SheetTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Uma pergunta por vez. O plano só sai no último passo.
-          </p>
         </div>
         {/* sem min-h-0 (526): a caixa encolhia pra área livre e o conteúdo
             transbordava atrás do footer sticky — "botões no meio do texto".
@@ -1350,7 +1436,7 @@ export function CombinarPlano({
         <Button
           type="button"
           variant={variante}
-          size="sm"
+          size="lg"
           onClick={() => setOpen(true)}
         >
           <Handshake aria-hidden />

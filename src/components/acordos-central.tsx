@@ -108,7 +108,11 @@ export function AcordosCentral({
       className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]"
     >
       <h2 id="acordos" className="text-base font-semibold">
-        Acordos e intervenções
+        {souStaff
+          ? "Acordos e intervenções"
+          : temPlano
+            ? "Plano da dupla"
+            : "Acordos"}
       </h2>
 
       {planoVivo && (
@@ -180,13 +184,13 @@ export function AcordosCentral({
             Plano pra ficar em dia
           </h3>
           <p className="text-sm text-muted-foreground">
-            Último plano: {rotuloStatus(ultimoFechado.status)}
+            O último plano foi {rotuloStatus(ultimoFechado.status)}
             {ultimoFechado.contestado_motivo
               ? `. ${ultimoFechado.contestado_motivo}`
-              : ""}
+              : "."}
             {ultimoFechado.status === "contestado"
-              ? " Uma nova versão pode ser combinada."
-              : " Um novo acordo pode ser proposto a qualquer momento."}
+              ? " Dá para combinar um novo."
+              : " Um novo plano pode ser proposto a qualquer momento."}
           </p>
           {ultimoFechado.status === "contestado" &&
             dupla.status === "ativa" && (
@@ -276,7 +280,7 @@ function rotuloStatus(status: string): string {
     {
       concluido: "concluído",
       expirado: "expirado",
-      contestado: "contestado",
+      contestado: "encerrado",
     }[status] ?? status
   );
 }

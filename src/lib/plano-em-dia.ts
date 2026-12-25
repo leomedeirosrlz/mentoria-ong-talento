@@ -523,13 +523,13 @@ export function montarPlanoEmDia(input: {
     if (buracos.length) {
       const lista = buracos.map((n) => `${n}º`).join(", ");
       avisos.push(
-        `${lista} ${buracos.length === 1 ? "está" : "estão"} em aberto entre encontros já feitos. Se ${buracos.length === 1 ? "ele aconteceu" : "eles aconteceram"}, registre na ficha — sai do plano.`
+        `${lista} ${buracos.length === 1 ? "está" : "estão"} em aberto entre encontros já feitos. Se ${buracos.length === 1 ? "ele aconteceu" : "eles aconteceram"}, registre na ficha e ele sai do plano.`
       );
     }
     if (semDataRealizado.length) {
       const lista = semDataRealizado.map((n) => `${n}º`).join(", ");
       avisos.push(
-        `${lista} ${semDataRealizado.length === 1 ? "está marcado" : "estão marcados"} como feito sem data de registro — usei a data oficial ${semDataRealizado.length === 1 ? "dele" : "de cada um"} na conta. Corrigir a data na ficha deixa o plano exato.`
+        `${lista} ${semDataRealizado.length === 1 ? "está marcado" : "estão marcados"} como feito sem data de registro. Usei a data oficial ${semDataRealizado.length === 1 ? "dele" : "de cada um"} na conta. Corrigir a data na ficha deixa o plano exato.`
       );
     }
 
@@ -632,7 +632,7 @@ export function montarPlanoEmDia(input: {
         pisoNumero != null &&
         META_PASSOS_PLANO[pisoNumero]?.exige === "pratica"
       ) {
-        motivoAviso = `O ${pisoNumero}º pede tempo de prática entre um encontro e outro, por isso a semana de espera.`;
+        motivoAviso = "Depois de um encontro com tarefa prática, deixamos uma semana de intervalo antes do próximo.";
       }
       for (;;) {
         const r2 = dentroRecesso(data);
@@ -770,8 +770,8 @@ export function montarPlanoEmDia(input: {
     if (foraGrade) {
       avisos.push(
         foraGrade === 1
-          ? "Uma data caiu fora dos dias em que vocês dois marcaram período livre — a grade é preferência, não bloqueio."
-          : `${foraGrade} datas caíram fora dos dias em que vocês dois marcaram período livre — a grade é preferência, não bloqueio.`
+          ? "Uma data caiu fora dos dias em que vocês dois marcaram período livre; a grade é preferência, não bloqueio."
+          : `${foraGrade} datas caíram fora dos dias em que vocês dois marcaram período livre; a grade é preferência, não bloqueio.`
       );
     }
 
@@ -903,7 +903,7 @@ export function montarPlanoEmDia(input: {
       : null;
   if (flexPratica89) {
     avisos.push(
-      `O calendário oficial deixa duas semanas entre o 8º e o 9º (prática das submetas). Para fechar até o encerramento, este plano usa ${gap89} dias — é a flexibilização da recuperação.`
+      `O calendário oficial deixa duas semanas entre o 8º e o 9º (prática das submetas). Para fechar até o encerramento, este plano usa ${gap89} dias.`
     );
   }
 
@@ -965,7 +965,7 @@ export function montarPlanoEmDia(input: {
   const caminhoRecesso =
     alternativaRecesso != null &&
     (!encerramento || alternativaRecesso.data <= encerramento)
-      ? ` Se a dupla decidir seguir encontros no recesso, fica em dia em ${fmtData(alternativaRecesso.data)} — antes do encerramento.`
+      ? ` Se a dupla decidir seguir encontros no recesso, fica em dia em ${fmtData(alternativaRecesso.data)}, antes do encerramento.`
       : "";
   const sugestao =
     estado === "em_dia"
@@ -1035,7 +1035,7 @@ export function gruposDeSessao(
         return { erro: `O ${n}º encontro não está no plano pra entrar na sessão.` };
       if (vistos.has(n))
         return {
-          erro: `O ${n}º encontro está em duas sessões combinadas — escolha uma.`,
+          erro: `O ${n}º encontro está em duas sessões combinadas. Escolha uma.`,
         };
       vistos.add(n);
     }

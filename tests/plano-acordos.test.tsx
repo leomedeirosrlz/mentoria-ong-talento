@@ -42,21 +42,9 @@ import { assentar, botao, clicar, digitar, montar } from "./dom";
 const HOJE = "2026-11-21"; // sábado
 const JANELA = { inicio: "2026-11-21", fim: "2026-12-19" };
 
-/** "Outra data" desceu pro ⋯ do passo (526): abre o menu e clica o item. */
+/** "Outra data" é um botão à vista na linha do passo. */
 async function outraData(li: ParentNode) {
-  const gatilho = li.querySelector<HTMLElement>(
-    'button[aria-label^="Ações do"]'
-  );
-  if (!gatilho) throw new Error("⋯ do passo não achado");
-  act(() => clicar(gatilho));
-  await assentar();
-  const popup = document.querySelector('[data-slot="dropdown-menu-content"]');
-  if (!popup) throw new Error("popup do ⋯ não abriu");
-  const item = [...popup.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (i) => i.textContent?.trim() === "Outra data"
-  );
-  if (!item) throw new Error("item Outra data não achado");
-  act(() => clicar(item));
+  act(() => clicar(botao(li, "Outra data")));
   await assentar();
 }
 
@@ -122,7 +110,7 @@ describe("sugestões dos passos pendentes (507)", () => {
     // o 4º nasce sugerindo qua 02/12 às 19:00
     expect(linhas(alvo)[1].textContent).toContain("qua 02/12 às 19:00");
 
-    // move o 3º pro dia do 4º pelo seletor ("Outra data" no ⋯): o 19:00
+    // move o 3º pro dia do 4º pelo seletor ("Outra data"): o 19:00
     // já está oferecido a ele — chip indisponível, não grava por cima
     const li3 = linhas(alvo)[0];
     await outraData(li3);
@@ -434,6 +422,36 @@ describe("suposição de recesso no aceite (0245)", () => {
     expect(texto).toContain("O recesso no caminho");
     expect(texto).toContain("Podem repensar a resposta antes de aceitar");
     expect(texto).not.toContain("Este plano foi montado");
+    desmontar();
+  });
+});
+
+describe("passo que já tem encontro na agenda", () => {
+  it("avisa que confirmar muda o dia; sem encontro marcado não avisa", () => {
+    const { alvo, desmontar } = montar(
+      <PlanoAcordosCard
+        plano={planoCom([
+          { numero: 3, data: "2026-12-01" },
+          { numero: 4, data: "2026-12-02" },
+        ])}
+        podeResponder={false}
+        podeAplicar
+        sugestoes={{
+          ...SUGESTOES,
+          ocupados: [
+            {
+              inicio: "2026-11-26T19:00:00-03:00",
+              rotulo: "3º encontro",
+              rotuloArtigo: "o 3º encontro",
+            },
+          ],
+        }}
+      />
+    );
+    expect(linhas(alvo)[0].textContent).toContain(
+      "O 3º encontro já está marcado para qui 26/11 às 19:00"
+    );
+    expect(linhas(alvo)[1].textContent).not.toContain("já está marcado");
     desmontar();
   });
 });
