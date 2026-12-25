@@ -1,4 +1,5 @@
 import {
+  agirComConfirma,
   appEnvOk,
   atualizarViaServiceRole,
   buscarViaServiceRole,
@@ -70,7 +71,11 @@ test("fluxo completo: convite → resposta pública → consolidado pro jovem", 
   });
   await expect(secao).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("button", { name: "Indicar pessoa" }).click();
+  // o clique pode cair antes da hidratação: repete até a janela abrir
+  await agirComConfirma(
+    () => page.getByRole("button", { name: "Indicar pessoa" }).click({ timeout: 2_000 }),
+    () => page.locator("#novo-nome").isVisible()
+  );
   await page.locator("#novo-nome").fill(CONVIDADO);
   // Vínculo é o Select do kit (REALIZA-208), não <select> nativo
   await page.locator("#novo-vinculo").click();
