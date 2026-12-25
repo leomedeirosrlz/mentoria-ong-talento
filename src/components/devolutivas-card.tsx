@@ -47,7 +47,9 @@ export function DevolutivaComposer({ duplaId }: { duplaId: string }) {
       />
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          O jovem lê a devolutiva na página de especialistas dele.
+          {texto.trim().length < 10
+            ? "Escreva pelo menos 10 letras. O jovem lê a devolutiva."
+            : "O jovem lê a devolutiva na página de especialistas dele."}
         </p>
         <Button
           type="submit"

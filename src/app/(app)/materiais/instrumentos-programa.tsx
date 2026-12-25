@@ -56,7 +56,7 @@ export type CardSpec = {
   chave: InstrumentoChave;
   titulo: string;
   descricao: string;
-  /** chips do momento do guia (ex.: "Enc. 1"). */
+  /** chips do momento do guia (ex.: "1º encontro"). */
   chips: string[];
   /** estação da régua quando o card é um dos 7 — ativa estado/lote. */
   estacao?: EstacaoChave;
@@ -74,7 +74,7 @@ export const CARDS: CardSpec[] = [
     titulo: ESTACOES.roda_inicial.titulo,
     descricao:
       "Satisfação 1–10 nas 16 áreas da vida: o ponto de partida que a aplicação formal compara.",
-    chips: ["Enc. 1"],
+    chips: ["1º encontro"],
     estacao: "roda_inicial",
     sistemaForm: "roda_vida",
   },
@@ -83,7 +83,7 @@ export const CARDS: CardSpec[] = [
     titulo: ESTACOES.visao.titulo,
     descricao:
       "5 perguntas pra imaginar o futuro. Vira a Declaração de Visão no topo do PDM.",
-    chips: ["Enc. 1–4"],
+    chips: ["Do 1º ao 4º encontro"],
     estacao: "visao",
     sistemaForm: "visao",
   },
@@ -92,7 +92,7 @@ export const CARDS: CardSpec[] = [
     titulo: ESTACOES.metas.titulo,
     descricao:
       "3–5 metas com o porquê de cada uma; a dupla revisa com o modelo SMART.",
-    chips: ["Enc. 2–3"],
+    chips: ["2º e 3º encontro"],
     estacao: "metas",
     sistemaForm: "metas",
   },
@@ -101,7 +101,7 @@ export const CARDS: CardSpec[] = [
     titulo: ESTACOES.pdm.titulo,
     descricao:
       "Documento vivo: Visão no topo e de 3 a 8 metas, cada uma com indicador, prazo e desdobramento sob ela.",
-    chips: ["Construir 1–4", "Revisar enc. 9"],
+    chips: ["Construir do 1º ao 4º", "Revisar no 9º"],
     estacao: "pdm",
     sistemaForm: "pdm",
   },
@@ -109,7 +109,7 @@ export const CARDS: CardSpec[] = [
     chave: "avaliacao_encontro",
     titulo: ESTACOES.avaliacao_encontro.titulo,
     descricao:
-      "Nota de 1 a 5 + comentário depois de cada encontro. O link nasce sozinho quando o encontro vira realizado.",
+      "Nota de 1 a 5 + comentário depois de cada encontro. O link é criado sozinho quando o encontro é marcado como realizado.",
     chips: ["Todo encontro"],
     estacao: "avaliacao_encontro",
   },
@@ -118,7 +118,7 @@ export const CARDS: CardSpec[] = [
     titulo: ESTACOES.roda_formal.titulo,
     descricao:
       "O jovem refaz as 16 notas e a dupla vê o antes e o depois sobre a leitura inicial.",
-    chips: ["Enc. 12–14"],
+    chips: ["Do 12º ao 14º encontro"],
     estacao: "roda_formal",
     sistemaForm: "roda_vida",
   },
@@ -126,8 +126,8 @@ export const CARDS: CardSpec[] = [
     chave: "avaliacao_final_mentorado",
     titulo: "Avaliação Geral - 360º · mentorado(a)",
     descricao:
-      "O jovem fecha o ciclo contando como foi a mentoria. A resposta marca o checklist de encerramento da dupla.",
-    chips: ["Enc. 16"],
+      "O jovem fecha o ciclo contando como foi a mentoria. A resposta conta como item feito no encerramento da dupla.",
+    chips: ["16º encontro"],
     estacao: "avaliacao_360",
     sistemaForm: "avaliacao_final_mentorado",
   },
@@ -135,8 +135,8 @@ export const CARDS: CardSpec[] = [
     chave: "avaliacao_final_mentor",
     titulo: "Avaliação Geral - 360º · mentor(a)",
     descricao:
-      "O mentor avalia o programa e a própria experiência, e registra a disponibilidade pro próximo ciclo. Também marca o checklist de encerramento.",
-    chips: ["Enc. 16"],
+      "O mentor avalia o programa e a própria experiência, e registra a disponibilidade pro próximo ciclo. Também conta como item feito no encerramento da dupla.",
+    chips: ["16º encontro"],
     estacao: "avaliacao_360",
     sistemaForm: "avaliacao_final_mentor",
   },
@@ -617,7 +617,7 @@ export function InstrumentosPrograma({
               </h3>
               <p className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground sm:text-[11px]">
-                  Enc. 1–2
+                  1º e 2º encontro
                 </span>
                 {papel === "mentor" &&
                   duplaSelecionada &&
@@ -632,9 +632,9 @@ export function InstrumentosPrograma({
             </div>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            O jovem indica pessoas que o conhecem bem; cada uma responde 2
-            perguntas por link (ou o mentor lança a resposta colhida por
-            fora) e a consolidação anônima chega ao jovem.
+            O jovem indica pessoas que o conhecem bem e cada uma responde 2
+            perguntas por um link (ou o mentor registra a resposta). Depois o
+            jovem recebe um resumo sem nomes.
           </p>
           </div>
           {(ehCoord || papel === "supervisor" || (papel === "mentor" && duplaSelecionada)) && (

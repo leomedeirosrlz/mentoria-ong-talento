@@ -39,9 +39,9 @@ export function DevolutivaEspecialista({
             fechou a trilha
             {s.trilha_encerrada_em &&
               ` em ${formatDate(s.trilha_encerrada_em)}`}
-            . É o que segue pro PDM:
+            . Isto vai para o plano do jovem:
           </p>
-          <blockquote className="rounded-lg border-l-2 border-[var(--brand-lime)] bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+          <blockquote className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
             <p className="whitespace-pre-line">{s.devolutiva_pdm}</p>
           </blockquote>
         </div>

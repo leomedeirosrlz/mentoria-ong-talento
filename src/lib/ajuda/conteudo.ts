@@ -313,7 +313,7 @@ export const PERGUNTAS: PerguntaAjuda[] = [
     tema: "apoio",
     pergunta: "Preciso de ajuda com a dupla. O que faço?",
     resposta:
-      "Use o botão Pedir apoio na ficha da dupla. O pedido chega na fila da equipe na hora e você acompanha a resposta em Meus chamados, na sua página inicial.",
+      "Use o botão Pedir apoio na ficha da dupla. O pedido chega na fila da equipe na hora e você acompanha a resposta em Meus chamados, no menu.",
     prioridade: 20,
     links: [
       { rotulo: "Duplas", href: "/duplas" },
@@ -345,7 +345,7 @@ export const PERGUNTAS: PerguntaAjuda[] = [
     tema: "apoio",
     pergunta: "O que acontece depois que eu peço apoio?",
     resposta:
-      "A equipe é avisada na hora e o pedido entra na fila: quem assumir primeiro trata, com resposta combinada em 1 dia útil. Você acompanha o andamento em Meus chamados, na sua página inicial.",
+      "A equipe é avisada na hora e o pedido entra na fila: quem assumir primeiro trata, com resposta combinada em 1 dia útil. Você acompanha o andamento em Meus chamados, no menu.",
     links: [{ rotulo: "Meus chamados", href: "/chamados" }],
     papeis: ["mentor_dpp", "mentor_especialista"],
   },
@@ -398,7 +398,7 @@ export const PERGUNTAS: PerguntaAjuda[] = [
     tema: "materiais",
     pergunta: "Onde ficam o PDM e a Roda da Vida?",
     resposta:
-      "São instrumentos da plataforma, preenchidos junto com o jovem: ficam na ficha da dupla, na aba Instrumentos, e a régua de Materiais acompanha o andamento.",
+      "São instrumentos da plataforma, preenchidos junto com o jovem: ficam na ficha da dupla, na aba Instrumentos, e a aba Instrumentos de Materiais mostra o andamento.",
     prioridade: 30,
     links: [
       { rotulo: "Duplas", href: "/duplas" },
@@ -748,7 +748,7 @@ export const MENU_DO_PAPEL: { papel: AppRole; itens: ItemComoFunciona[] }[] = [
     papel: "coordenacao",
     itens: [
       {
-        rotulo: "Visão geral",
+        rotulo: "Início",
         texto:
           "A saúde do programa de cara: duplas por situação, pendências e o que pede atenção.",
       },
@@ -799,7 +799,7 @@ export const MENU_DO_PAPEL: { papel: AppRole; itens: ItemComoFunciona[] }[] = [
     papel: "supervisor",
     itens: [
       {
-        rotulo: "Visão geral",
+        rotulo: "Início",
         texto:
           "Suas duplas de cara: situação, pendências e o que pede atenção.",
       },
@@ -838,7 +838,7 @@ export const MENU_DO_PAPEL: { papel: AppRole; itens: ItemComoFunciona[] }[] = [
     papel: "mentor_dpp",
     itens: [
       {
-        rotulo: "Visão geral",
+        rotulo: "Início",
         texto:
           "Sua semana de cara: próximos encontros, registros pendentes e novidades.",
       },
@@ -856,6 +856,10 @@ export const MENU_DO_PAPEL: { papel: AppRole; itens: ItemComoFunciona[] }[] = [
         texto: "Os roteiros de cada encontro e a biblioteca de materiais de apoio.",
       },
       {
+        rotulo: "Meus chamados",
+        texto: "Os pedidos de apoio que você fez e as respostas da equipe.",
+      },
+      {
         rotulo: "Pessoas",
         texto: "As pessoas das suas duplas.",
       },
@@ -869,7 +873,7 @@ export const MENU_DO_PAPEL: { papel: AppRole; itens: ItemComoFunciona[] }[] = [
     papel: "mentor_especialista",
     itens: [
       {
-        rotulo: "Visão geral",
+        rotulo: "Início",
         texto: "Seus atendimentos e os pedidos em aberto.",
       },
       {
@@ -883,6 +887,10 @@ export const MENU_DO_PAPEL: { papel: AppRole; itens: ItemComoFunciona[] }[] = [
       {
         rotulo: "Materiais de apoio",
         texto: "A biblioteca de materiais de apoio.",
+      },
+      {
+        rotulo: "Meus chamados",
+        texto: "Os pedidos de apoio que você fez e as respostas da equipe.",
       },
       {
         rotulo: "Pessoas",

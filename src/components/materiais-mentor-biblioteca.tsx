@@ -13,7 +13,6 @@ import { LinkComLeitura } from "@/components/material-leitura";
 import { ExpandirTexto } from "@/components/expandir-texto";
 import { guiaDoEncontro, sistemaDoDoc } from "@/lib/como-conduzir";
 import type { Material } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
 import { BibliotecaLista } from "@/components/biblioteca-lista";
 import { cn } from "@/lib/utils";
 
@@ -81,26 +80,11 @@ function LinhaMaterial({ m, lido = false }: { m: Material; lido?: boolean }) {
   const href = hrefMaterial(m);
   const conteudo = (
     <>
-      <span
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground",
-          lido && "opacity-60"
-        )}
-      >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground">
         <Icone size={17} aria-hidden />
       </span>
-      <span className={cn("min-w-0 flex-1", lido && "opacity-60")}>
-        {/* lido é estado do item inteiro (REALIZA-439): título sublinhado +
-            conteúdo com opacidade — nunca só cor nem só o check do trilho */}
-        <span
-          className={cn(
-            "block text-sm font-medium",
-            lido &&
-              "underline decoration-muted-foreground/40 underline-offset-2"
-          )}
-        >
-          {m.titulo}
-        </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{m.titulo}</span>
         {m.descricao && (
           <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">
             {m.descricao}
@@ -139,7 +123,7 @@ function LinhaMaterial({ m, lido = false }: { m: Material; lido?: boolean }) {
       externo={!ehDoc}
       className={cn(
         cls,
-        "transition-colors hover:bg-muted/50 active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:-mx-2 max-sm:rounded-lg max-sm:px-2"
+        "transition-colors hover:bg-muted/50 active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       )}
     >
       {conteudo}
@@ -163,9 +147,7 @@ function LinhaMaterial({ m, lido = false }: { m: Material; lido?: boolean }) {
   );
 }
 
-/** "Encontro desta semana" — card neutro com acento de jornada na borda
- *  (o amarelo é próximo passo, não banho de fundo: REALIZA-335), o "Como
- *  conduzir" do guia e os materiais do encontro como linhas clicáveis.
+/** "Encontro desta semana" — card neutro, o "Como conduzir" do guia e os materiais do encontro como linhas clicáveis.
  *  O "Ler tudo" é do ExpandirTexto (REALIZA-438): gate por linhas
  *  renderizadas, controle no fim do bloco — texto que cabe na prévia de
  *  3 linhas não ganha toggle (antes o gate era por caracteres e em tela
@@ -188,33 +170,24 @@ function CardSemana({
   const id = `semana-${turma.rotulo ? turma.rotulo.replace(/\s+/g, "-") : "ciclo"}`;
   return (
     <section
-      aria-labelledby={id}
-      className="animate-enter text-foreground border-l-[3px] border-l-[var(--destaque)] max-sm:pl-3.5 sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:border-l-[3px] sm:border-l-[var(--destaque)] sm:bg-card"
+      aria-labelledby={`${id}-quando ${id}`}
+      className="animate-enter text-foreground sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
       <div className="pb-3 pt-1 sm:px-5 sm:pb-3.5 sm:pt-4">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <p
-            id={id}
-            className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
-          >
-            Encontro desta semana
-          </p>
-          {turma.rotulo && (
-            <Badge variant="outline" className="font-semibold">
-              {turma.rotulo}
-            </Badge>
-          )}
-          {encontro.data && (
-            <span className="ml-auto text-xs text-muted-foreground">
-              {quandoCurto(encontro.data)}
-            </span>
-          )}
-        </div>
-        <h2 className="mt-1 text-base font-semibold">
-          Encontro {encontro.numero}
-          {encontro.titulo && ` · ${encontro.titulo}`}
+        <h2 id={id} className="text-lg font-semibold text-balance">
+          {encontro.numero}º encontro
+          {encontro.titulo && `: ${encontro.titulo}`}
         </h2>
+        <p id={`${id}-quando`} className="mt-0.5 text-xs text-muted-foreground">
+          {[
+            "Encontro desta semana",
+            turma.rotulo,
+            encontro.data && quandoCurto(encontro.data),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
         {conduzir && (
           <ExpandirTexto className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
             <strong className="font-semibold text-foreground">
@@ -299,6 +272,7 @@ export function MateriaisMentorBiblioteca({
         materiais={[...todos.values()]}
         vigente={vigentes.length === 1 ? vigentes[0]! : null}
         lidos={lidos}
+        recolhidaNoCelular
       />
     </section>
   );

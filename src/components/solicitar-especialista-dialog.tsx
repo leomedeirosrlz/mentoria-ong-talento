@@ -107,8 +107,8 @@ export function SolicitarEspecialistaDialog({
         <DialogHeader>
           <DialogTitle>Solicitar mentor especialista</DialogTitle>
           <DialogDescription>
-            O pedido aparece na lista dos especialistas. Quem aceitar vira uma
-            dupla de até 5 encontros com o jovem.
+            O pedido aparece para os especialistas. Quem aceitar faz até 5
+            encontros com o jovem, e você recebe um aviso no sino.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -121,7 +121,7 @@ export function SolicitarEspecialistaDialog({
             >
               <div className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
-                  <Label htmlFor="demanda">Contexto</Label>
+                  <Label htmlFor="demanda">No que o jovem precisa de ajuda?</Label>
                   <span
                     aria-hidden
                     className="text-xs tabular-nums text-muted-foreground"
@@ -140,15 +140,15 @@ export function SolicitarEspecialistaDialog({
                   placeholder="ex.: o jovem precisa de inglês pra entrevista de emprego"
                 />
                 <p className="text-xs text-muted-foreground">
-                  O especialista lê esse contexto pra decidir se aceita.
-                  Mínimo de 10 caracteres.
+                  O especialista lê este texto para decidir se aceita. Mínimo
+                  de 10 letras.
                 </p>
               </div>
             </Collapsible.Panel>
           </Collapsible.Root>
           <EspecialistaSeletor
             idBase="especialista-seletor"
-            label="Direcionar a um especialista específico (opcional)"
+            label="Quer pedir a alguém específico? (opcional)"
             rotuloQualquer="Qualquer especialista disponível"
             descricaoQualquer="O pedido aparece na lista de todos os especialistas."
             catalogo={especialistas}

@@ -120,8 +120,8 @@ export function SugerirEspecialistaDialog({
         <DialogHeader>
           <DialogTitle>Sugerir especialista pro jovem</DialogTitle>
           <DialogDescription>
-            A sugestão chega pra {primeiro} primeiro. A trilha só nasce se a
-            pessoa confirmar que faz sentido.
+            A sugestão vai primeiro para {primeiro}. A mentoria com o
+            especialista só começa se {primeiro} confirmar.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -137,7 +137,7 @@ export function SugerirEspecialistaDialog({
                 <div className="space-y-2">
                   <div className="flex items-baseline justify-between gap-2">
                     <Label htmlFor="sug-mentor-demanda">
-                      Tema ou necessidade
+                      No que o jovem precisa de ajuda?
                     </Label>
                     <span
                       aria-hidden
@@ -157,13 +157,13 @@ export function SugerirEspecialistaDialog({
                     placeholder="ex.: vai concorrer a uma vaga e trava na entrevista"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Escreva como quem conversou com {primeiro}: é o que
-                    ela/ele lê ao decidir.
+                    {primeiro} vai ler este texto para decidir. Mínimo de 10
+                    letras.
                   </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="sug-mentor-objetivo">
-                    O que a trilha destrava (opcional)
+                    O que isso ajuda o jovem a alcançar (opcional)
                   </Label>
                   <Textarea
                     id="sug-mentor-objetivo"

@@ -228,7 +228,7 @@ describe("secoesPara + menuDoPapel", () => {
     // coordenação chega depois e os destinos exclusivos fecham a fila
     const menu = menuDoPapel(["supervisor", "coordenacao"]);
     const rotulos = menu.map((m) => m.rotulo);
-    expect(rotulos[0]).toBe("Visão geral");
+    expect(rotulos[0]).toBe("Início");
     expect(rotulos.slice(-3)).toEqual(["Formulários", "Turmas", "Relatórios"]);
   });
 });

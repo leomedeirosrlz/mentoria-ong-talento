@@ -65,13 +65,17 @@ function item(
   };
 }
 
-function montarLista(itens: InstrumentoDupla[], souMentor = false) {
+function montarLista(
+  itens: InstrumentoDupla[],
+  souMentor = false,
+  whatsapp: string | null = "5511987654321"
+) {
   return montar(
     <InstrumentosDupla
       duplaId="d1"
       itens={itens}
       mentoradoNome="Ana Souza"
-      mentoradoWhatsapp="5511987654321"
+      mentoradoWhatsapp={whatsapp}
       mentorNome="Paulo Lima"
       mentorWhatsapp="5511912345678"
       podeEnviar
@@ -95,12 +99,12 @@ const badges = (li: ParentNode) => [
 
 /** O ⋯ da linha — trigger icon-only nomeado pelo instrumento. */
 const gatilhoMenu = (li: ParentNode) =>
-  li.querySelector<HTMLElement>('button[aria-label^="Ações de"]');
+  li.querySelector<HTMLElement>('button[aria-label^="Mais opções de"]');
 
 /** Botão de texto da linha (a primária) — o ⋯ é o único botão sem texto. */
 const primaria = (li: ParentNode) =>
   [...li.querySelectorAll("button")].find(
-    (b) => b.getAttribute("aria-label")?.startsWith("Ações de") !== true
+    (b) => b.getAttribute("aria-label")?.startsWith("Mais opções de") !== true
   );
 
 const RESPONDIDA = {
@@ -110,24 +114,26 @@ const RESPONDIDA = {
 } as const;
 
 describe("remate da linha de instrumento (022)", () => {
-  it("não enviado: 1 badge, primária 'Gerar link', ⋯ nomeado pelo título", () => {
+  it("não enviado: 1 badge, primária 'Criar link para o jovem', ⋯ nomeado pelo título", () => {
     const { alvo, desmontar } = montarLista([item("metas", [])]);
     const li = linhaDe(alvo, "metas");
     expect(badges(li).map((b) => b.textContent)).toEqual(["não enviado"]);
-    expect(primaria(li)?.textContent).toContain("Gerar link");
+    expect(primaria(li)?.textContent).toContain("Criar link para o jovem");
     expect(gatilhoMenu(li)?.getAttribute("aria-label")).toBe(
-      `Ações de ${INSTRUMENTO_INFO.metas.titulo}`
+      `Mais opções de ${INSTRUMENTO_INFO.metas.titulo}`
     );
     desmontar();
   });
 
-  it("pendente (link vivo): 1 badge 'link enviado', primária 'Copiar link'", () => {
+  it("pendente (link vivo): 1 badge 'aguardando resposta', primária 'Enviar no WhatsApp'", () => {
     const { alvo, desmontar } = montarLista([
       item("visao", [entrega({ status: "pendente" })]),
     ]);
     const li = linhaDe(alvo, "visao");
-    expect(badges(li).map((b) => b.textContent)).toEqual(["link enviado"]);
-    expect(primaria(li)?.textContent).toContain("Copiar link");
+    expect(badges(li).map((b) => b.textContent)).toEqual(["aguardando resposta"]);
+    expect(li.querySelector('a[href^="/api/nudge"]')?.textContent).toContain(
+      "Enviar no WhatsApp"
+    );
     desmontar();
   });
 
@@ -141,7 +147,9 @@ describe("remate da linha de instrumento (022)", () => {
     expect(badges(li).map((b) => b.textContent)).toEqual([
       "pedido pelo jovem",
     ]);
-    expect(primaria(li)?.textContent).toContain("Copiar link");
+    expect(li.querySelector('a[href^="/api/nudge"]')?.textContent).toContain(
+      "Enviar no WhatsApp"
+    );
     desmontar();
   });
 
@@ -164,18 +172,18 @@ describe("remate da linha de instrumento (022)", () => {
     // o link vivo ao lado do respondido não vira 2º badge — desce pro meta
     expect(badges(li)).toHaveLength(1);
     expect(badges(li)[0]?.textContent).toBe("respondido");
-    expect(li.textContent).toContain("link enviado");
+    expect(li.textContent).toContain("novo link aguardando resposta");
     expect(primaria(li)?.textContent).toContain("Ver resposta");
     desmontar();
   });
 
-  it("expirado: badge 'link expirado', primária 'Gerar novo link'", () => {
+  it("expirado: badge 'link expirado', primária 'Criar novo link'", () => {
     const { alvo, desmontar } = montarLista([
       item("pdm", [entrega({ status: "expirado" })]),
     ]);
     const li = linhaDe(alvo, "pdm");
     expect(badges(li).map((b) => b.textContent)).toEqual(["link expirado"]);
-    expect(primaria(li)?.textContent).toContain("Gerar novo link");
+    expect(primaria(li)?.textContent).toContain("Criar novo link");
     desmontar();
   });
 
@@ -191,7 +199,7 @@ describe("remate da linha de instrumento (022)", () => {
     desmontar();
   });
 
-  it("o ⋯ lista as secundárias do estado respondido (Pedir pra refazer + docs)", async () => {
+  it("o ⋯ lista as secundárias do estado respondido (Pedir nova resposta + docs)", async () => {
     const { alvo, desmontar } = montarLista([
       item("visao", [entrega(RESPONDIDA)]),
     ]);
@@ -202,7 +210,7 @@ describe("remate da linha de instrumento (022)", () => {
     const rotulos = [...popup!.querySelectorAll('[role="menuitem"]')].map(
       (i) => i.textContent
     );
-    expect(rotulos).toContain("Pedir pra refazer");
+    expect(rotulos).toContain("Pedir nova resposta");
     expect(rotulos).toContain("Como conduzir");
     expect(rotulos).toContain("Ler o guia");
     desmontar();
@@ -221,14 +229,16 @@ describe("remate da linha de instrumento (022)", () => {
     expect(rotulos).toContain("Copiar link");
     expect(rotulos).toContain("Enviar no WhatsApp");
     // refazerVivo: já há link vivo da mesma marcação — o gesto some
-    expect(rotulos).not.toContain("Pedir pra refazer");
+    expect(rotulos).not.toContain("Pedir nova resposta");
     desmontar();
   });
 
-  it("copiar pela primária escreve /f/<token> e vira 'Copiado'", async () => {
-    const { alvo, desmontar } = montarLista([
-      item("visao", [entrega({ status: "pendente" })]),
-    ]);
+  it("sem WhatsApp, copiar pela primária escreve /f/<token> e vira 'Copiado'", async () => {
+    const { alvo, desmontar } = montarLista(
+      [item("visao", [entrega({ status: "pendente" })])],
+      false,
+      null
+    );
     const li = linhaDe(alvo, "visao");
     await act(async () => clicar(primaria(li)!));
     await assentar();
@@ -257,7 +267,7 @@ describe("checklist de competências — ownership e ação (526)", () => {
     expect(badges(li).map((b) => b.textContent)).toEqual([
       "pra você responder",
     ]);
-    expect(li.textContent).toContain("responde você");
+    expect(li.textContent).toContain("Quem responde é você");
     const link = li.querySelector<HTMLAnchorElement>('a[href="/f/tok1"]');
     expect(link?.textContent).toContain("Responder agora");
     act(() => clicar(gatilhoMenu(li)!));
@@ -273,7 +283,7 @@ describe("checklist de competências — ownership e ação (526)", () => {
     desmontar();
   });
 
-  it("na mão da coord: 'aguardando o mentor' + primária Copiar link", () => {
+  it("na mão da coord: 'aguardando o mentor' + primária Enviar no WhatsApp", () => {
     const { alvo, desmontar } = montarLista([
       item("competencias_mentor", [
         entrega({ status: "pendente", destino: "mentor" }),
@@ -283,8 +293,10 @@ describe("checklist de competências — ownership e ação (526)", () => {
     expect(badges(li).map((b) => b.textContent)).toEqual([
       "aguardando o mentor",
     ]);
-    expect(li.textContent).toContain("responde o mentor");
-    expect(primaria(li)?.textContent).toContain("Copiar link");
+    expect(li.textContent).toContain("Quem responde é o mentor");
+    expect(li.querySelector('a[href^="/api/nudge"]')?.textContent).toContain(
+      "Enviar no WhatsApp"
+    );
     desmontar();
   });
 

@@ -17,6 +17,8 @@ import type { Material } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { fuzzyMatch } from "@/lib/fuzzy";
 import { Badge } from "@/components/ui/badge";
+import { useDesktop } from "@/lib/use-desktop";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MaterialActions, MaterialMenu } from "@/components/material-actions";
 import { MaterialCard, TIPO_ICONE } from "@/components/material-card";
@@ -195,24 +197,12 @@ export function Linha({
 
   const corpo = (
     <>
-      <span
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground",
-          lido && "opacity-60"
-        )}
-      >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground">
         <Icone size={17} aria-hidden />
       </span>
-      <span className={cn("min-w-0 flex-1", lido && "opacity-60")}>
-        {/* lido é estado do item inteiro (REALIZA-439): título sublinhado +
-            conteúdo com opacidade — nunca só cor nem só o selo na meta */}
-        <span
-          className={cn(
-            "block text-sm font-medium",
-            lido &&
-              "underline decoration-muted-foreground/40 underline-offset-2"
-          )}
-        >
+      <span className="min-w-0 flex-1">
+        {/* já lido é o selo na meta; cinza e sublinhado pareciam desativado */}
+        <span className="block text-sm font-medium">
           {marca ? <HighlightText texto={m.titulo} query={marca} /> : m.titulo}
         </span>
         {m.descricao && (
@@ -306,6 +296,7 @@ export function BibliotecaLista({
   vigente = null,
   titulo = "Todos os materiais de apoio",
   lidos,
+  recolhidaNoCelular = false,
 }: {
   materiais: Material[];
   ehCoord?: boolean;
@@ -315,25 +306,24 @@ export function BibliotecaLista({
   titulo?: string;
   /** refs já lidas pelo usuário (0196) — selo "lido" na linha. */
   lidos?: Set<string>;
+  /** abre as seções dobradas no celular: o mentor já tem o encontro da
+   *  semana em cima, e o acervo inteiro aberto virava 5 telas de rolagem. */
+  recolhidaNoCelular?: boolean;
 }) {
+  const desktop = useDesktop();
+  const abertaDeInicio = desktop || !recolhidaNoCelular;
   const [busca, setBusca] = useState("");
   const [view] = useViewBiblioteca("staff");
   const baseId = useId();
   // seções colapsáveis (528): o estado mora AQUI, fora da subárvore
   // re-keyed por `${qt}:${view}` — um Collapsible não-controlado dentro
-  // dela perderia o aberto/fechado a cada tecla da busca. Set de tipos
-  // FECHADOS: default aberto (status quo — a seção segue visível até o
-  // gesto dobrar) e a busca força aberto pra nenhum hit ficar invisível.
-  const [fechadas, setFechadas] = useState<ReadonlySet<Material["tipo"]>>(
-    () => new Set()
-  );
+  // dela perderia o aberto/fechado a cada tecla da busca. Guarda só o que
+  // a pessoa mexeu; a busca força aberto pra nenhum hit ficar invisível.
+  const [escolhas, setEscolhas] = useState<
+    ReadonlyMap<Material["tipo"], boolean>
+  >(() => new Map());
   const alternaSecao = (tipo: Material["tipo"], aberta: boolean) =>
-    setFechadas((s) => {
-      const n = new Set(s);
-      if (aberta) n.delete(tipo);
-      else n.add(tipo);
-      return n;
-    });
+    setEscolhas((s) => new Map(s).set(tipo, aberta));
   const buscaQ = busca.trim();
   // adoção (0197): emite o gesto depois de 800ms parado — cada tecla não é
   // uma busca; o texto nunca sai daqui (só o comprimento, zero conteúdo)
@@ -381,7 +371,7 @@ export function BibliotecaLista({
                 type="search"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar material de apoio"
+                placeholder="Buscar material"
                 className="pl-8"
               />
             </label>
@@ -389,21 +379,28 @@ export function BibliotecaLista({
         </div>
       </div>
       {visiveis.length === 0 ? (
-        <p className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
-          Nenhum material com “{busca.trim()}”.
-        </p>
+        <div className="border-t border-border/60 py-8 text-center text-sm text-muted-foreground">
+          <p>Nenhum material com “{busca.trim()}”.</p>
+          <Button variant="outline" className="mt-3" onClick={() => setBusca("")}>
+            Limpar busca
+          </Button>
+        </div>
       ) : (
         // re-key na busca e na view: as seções remontam e a entrada anima
         // (convenção de movimento — troca de filtro nunca é repaint seco).
-        // O estado do collapse NÃO mora aqui dentro — ver `fechadas` acima
-        <div key={`${qt}:${view}`} className="space-y-5">
+        // O estado do collapse NÃO mora aqui dentro — ver `escolhas` acima
+        <div key={`${qt}:${view}`} className="space-y-1">
           {CATEGORIAS.map(({ tipo, rotulo }) => {
             const itens = visiveis.filter((m) => m.tipo === tipo);
             if (itens.length === 0) return null;
+            // o servidor não sabe a largura da tela: o CSS já esconde no
+            // celular antes da hidratação, sem abrir e fechar na frente
+            const dobraPorCss =
+              recolhidaNoCelular && !qt && !escolhas.has(tipo);
             return (
               <section key={tipo} aria-labelledby={`${baseId}-${tipo}`}>
                 <Collapsible.Root
-                  open={!fechadas.has(tipo) || Boolean(qt)}
+                  open={Boolean(qt) || (escolhas.get(tipo) ?? abertaDeInicio)}
                   onOpenChange={(o) => alternaSecao(tipo, o)}
                 >
                   {/* o trigger mora DENTRO do h3 — button é phrasing
@@ -418,13 +415,20 @@ export function BibliotecaLista({
                       <CaretDown
                         size={14}
                         aria-hidden
-                        className="shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180"
+                        className={cn(
+                          "shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180",
+                          dobraPorCss && "max-md:!rotate-0"
+                        )}
                       />
                     </Collapsible.Trigger>
                   </h3>
                   <Collapsible.Panel
                     hiddenUntilFound
-                    className={`mt-2 ${PAINEL_COLAPSAVEL}`}
+                    className={cn(
+                      "mt-2",
+                      PAINEL_COLAPSAVEL,
+                      dobraPorCss && "max-md:hidden"
+                    )}
                   >
                     {view === "list" ? (
                       <ul className="divide-y divide-border/60 border-t border-border/60">

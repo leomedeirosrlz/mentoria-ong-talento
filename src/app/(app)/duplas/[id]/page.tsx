@@ -1751,7 +1751,7 @@ export default async function DuplaPage({
             <ul className="space-y-3">
               {devolutivasFeed.map((v) => (
                 <li key={v.id} className="space-y-1">
-                  <blockquote className="rounded-lg border-l-2 border-[var(--brand-lime)] bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
+                  <blockquote className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
                     <p className="whitespace-pre-line break-words">{v.texto}</p>
                   </blockquote>
                   <p className="text-xs text-muted-foreground">

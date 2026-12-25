@@ -880,10 +880,10 @@ function TrilhaBlock({
       </ol>
 
       {trilha.devolutiva_pdm && (
-        <div className="rounded-md border-l-2 border-[var(--brand-lime)] bg-card/70 px-3 py-2">
+        <div className="rounded-md bg-card/70 px-3 py-2">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ok-text)]">
             <FlagCheckered size={13} aria-hidden />
-            Devolutiva final: segue pro PDM de {primeiroNome}
+            Retorno final, que segue para o plano de {primeiroNome}
           </p>
           <p className="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">
             {trilha.devolutiva_pdm}
@@ -1185,7 +1185,7 @@ function TrilhasAnteriores({ trilhas }: { trilhas: TrilhaJovem[] }) {
                 {t.motivo_encerramento && ` · ${t.motivo_encerramento}`}
               </p>
               {t.devolutiva_pdm && (
-                <p className="mt-1.5 whitespace-pre-line break-words rounded-md border-l-2 border-[var(--brand-lime)] bg-card/70 px-3 py-2 text-sm text-muted-foreground">
+                <p className="mt-1.5 whitespace-pre-line break-words rounded-md bg-card/70 px-3 py-2 text-sm text-muted-foreground">
                   {t.devolutiva_pdm}
                 </p>
               )}

@@ -89,7 +89,7 @@ export function EncerrarTrilhaDialog({
             ))
       }
       titulo="Encerrar a trilha de especialista"
-      descricao="Fecha a mentoria especializada e devolve pro PDM o que segue: metas alcançadas, encaminhamentos em aberto e recomendações. O mentor DPP lê a devolutiva na ficha da dupla dele."
+      descricao="Termina a mentoria com o especialista. Conte o que foi alcançado e o que falta: o outro mentor do jovem lê na ficha dele."
       footer={
         <>
           <Button
@@ -145,8 +145,8 @@ export function EncerrarTrilhaDialog({
             <span>
               <span className="font-medium">Encerrar antes de concluir</span>
               <span className="block text-xs text-muted-foreground">
-                A trilha termina sem os objetivos completos. A devolutiva
-                registra o que ficou em aberto.
+                A trilha termina sem os objetivos completos. Escreva abaixo
+                o que ficou faltando.
               </span>
             </span>
           </label>
@@ -166,7 +166,7 @@ export function EncerrarTrilhaDialog({
 
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <Label htmlFor="trilha-devolutiva">Devolutiva pro PDM</Label>
+            <Label htmlFor="trilha-devolutiva">Como foi e o que falta</Label>
             <span
               aria-hidden
               className="text-xs tabular-nums text-muted-foreground"
@@ -182,12 +182,8 @@ export function EncerrarTrilhaDialog({
             maxLength={4000}
             rows={4}
             onChange={(e) => setDevolutivaLen(e.target.value.length)}
-            placeholder="Metas alcançadas, o que segue em aberto e recomendações pro plano do jovem"
+            placeholder="O que o jovem alcançou, o que falta e o que você recomenda"
           />
-          <p className="text-xs text-muted-foreground">
-            É o que o guia pede no fechamento: o que a trilha devolve pro
-            PDM do jovem. O mentor DPP recebe na ficha da dupla dele.
-          </p>
         </div>
       </form>
     </FormSurface>

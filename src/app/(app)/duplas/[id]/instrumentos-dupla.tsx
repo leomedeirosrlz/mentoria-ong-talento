@@ -58,8 +58,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import { FormSurface } from "@/components/form-surface";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -108,6 +108,35 @@ function estadoAtual(entregas: InstrumentoEntrega[]): {
   if (entregas.length) return { status: "expirado", entrega: null };
   return { status: "nao_enviado", entrega: null };
 }
+
+/** A voz do mentor sobre cada instrumento: o que é e em que encontro usar,
+ *  sem as abreviações do guia (o resumo e o chip do schema seguem servindo
+ *  as outras telas). */
+const PARA_O_MENTOR: Record<
+  InstrumentoDuplaSistema,
+  { oque: string; quando: string }
+> = {
+  visao: {
+    oque: "O jovem imagina a vida que quer e escreve a Declaração de Visão.",
+    quando: "Use no 1º encontro (pode ir até o 4º).",
+  },
+  metas: {
+    oque: "A visão vira de 3 a 5 metas, cada uma com o seu porquê.",
+    quando: "Use no 2º e no 3º encontro.",
+  },
+  pdm: {
+    oque: "O jovem escreve visão, metas e passos. As respostas viram o plano de desenvolvimento desta ficha.",
+    quando: "Construa do 1º ao 4º encontro e revise no 9º.",
+  },
+  roda_vida: {
+    oque: "O jovem dá nota de 1 a 10 para 16 áreas da vida.",
+    quando: "Converse sobre ela no 1º encontro. O jovem preenche entre o 12º e o 14º.",
+  },
+  competencias_mentor: {
+    oque: "São 10 competências de mentoria.",
+    quando: "No começo e no fim da mentoria.",
+  },
+};
 
 function LinhaInstrumento({
   item,
@@ -158,6 +187,7 @@ function LinhaInstrumento({
   // refaçagem pedida (REALIZA-435) — confirmação leve, controlada, mesmo
   // padrão dos dialogs de editar/cancelar da seção de terceiros
   const [refazendo, setRefazendo] = useState(false);
+  const [lendo, setLendo] = useState(false);
   // "Como conduzir" — era um <details> na linha; desde a 022 abre do ⋯
   const [conduzindo, setConduzindo] = useState(false);
   // o "Copiar link" da linha vira "Copiado" por 2s — mesma UX do
@@ -313,6 +343,9 @@ function LinhaInstrumento({
     copiarTimer.current = setTimeout(() => setCopiado(false), 2000);
   }
 
+  const respondente =
+    sistema === "competencias_mentor" ? "mentor" : "jovem";
+
   // 1 badge de estado dominante (022/US4), na precedência respondido >
   // link vivo > link expirado > não enviado: com respondido + link vivo o
   // badge é o respondido e a pendência sai como metadado de texto +
@@ -330,12 +363,14 @@ function LinhaInstrumento({
             ? "pra você responder"
             : sistema === "competencias_mentor"
               ? "aguardando o mentor"
-              : "link enviado"}
+              : "aguardando resposta"}
       </Badge>
     ) : status === "expirado" ? (
-      <Badge variant="secondary">link expirado</Badge>
+      <Badge variant="outline">link expirado</Badge>
     ) : (
-      <Badge variant="secondary">não enviado</Badge>
+      <Badge variant="outline" className="text-muted-foreground">
+        {checklistProprio ? "falta responder" : "não enviado"}
+      </Badge>
     );
 
   // os gestos secundários do ⋯ — os MESMOS gates da fileira de ações de
@@ -364,12 +399,15 @@ function LinhaInstrumento({
         return;
       }
       setEnviado(r.token);
+      // quem responde é quem clicou: um toque leva direto ao formulário
+      if (checklistProprio) {
+        router.push(`/f/${r.token}`);
+        return;
+      }
       toast.success(
         r.reutilizado
-          ? "Este link já estava pendente. Reaproveitado."
-          : checklistProprio
-            ? "Link gerado. Responda quando puder."
-            : "Link gerado. Copie ou envie pelo WhatsApp."
+          ? "Já existia um link sem resposta. Agora é só enviar."
+          : `Link criado. Falta enviar ao ${respondente}.`
       );
       router.refresh();
     });
@@ -406,7 +444,7 @@ function LinhaInstrumento({
       toast.success(
         r.reutilizado
           ? "Já havia um link novo em aberto. Reaproveitado."
-          : "Link novo gerado. A resposta anterior segue salva."
+          : "Link novo criado. A resposta anterior continua guardada."
       );
       router.refresh();
     });
@@ -433,78 +471,72 @@ function LinhaInstrumento({
             <p className="text-sm font-medium">{titulo}</p>
             {badgeEstado}
           </div>
-          {info && (
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              {info.resumo}
-            </p>
-          )}
           {sistema && (
-            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-              {/* a janela do guia era um segundo badge — virou metadado
-                  (a informação fica, o chrome de badge sai) */}
-              <span>{GUIA_ENCONTRO[sistema].chip}</span>
-              {/* 526 — ownership sempre à vista: o resumo já diz, mas na
-                  hora do "quem responde o quê" o metadado não depende de
-                  a pessoa ler o parágrafo */}
-              {sistema === "competencias_mentor" && (
-                <span>{souMentor ? "responde você" : "responde o mentor"}</span>
-              )}
-              {status === "respondido" && entrega?.respondido_em && (
-                <span className="tabular-nums">
-                  Respondido em {formatDate(entrega.respondido_em)}
-                </span>
-              )}
-              {/* o link vivo do respondido não é mais badge: o estado
-                  segue legível como metadado e as ações dele estão no ⋯ */}
-              {status === "respondido" && temPendente && (
+            <>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                {PARA_O_MENTOR[sistema]?.oque ?? info?.resumo}
+              </p>
+              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                {/* 526 — ownership sempre à vista */}
                 <span>
-                  {pendenteJovem
-                    ? "pedido pelo jovem"
-                    : checklistProprio
-                      ? "link aberto pra você"
-                      : sistema === "competencias_mentor"
-                        ? "aguardando o mentor"
-                        : "link enviado"}
+                  {sistema === "competencias_mentor"
+                    ? `Quem responde é ${souMentor ? "você" : "o mentor"}, no começo e no fim da mentoria.`
+                    : PARA_O_MENTOR[sistema]?.quando}
                 </span>
-              )}
-            </p>
+                {status === "respondido" && entrega?.respondido_em && (
+                  <span className="tabular-nums">
+                    Respondido em {formatDate(entrega.respondido_em)}
+                  </span>
+                )}
+                {/* o link vivo do respondido não é mais badge: o estado
+                    segue legível como metadado e as ações dele estão no menu */}
+                {status === "respondido" && temPendente && (
+                  <span>
+                    {pendenteJovem
+                      ? "pedido pelo jovem"
+                      : checklistProprio
+                        ? "link aberto pra você"
+                        : sistema === "competencias_mentor"
+                          ? "aguardando o mentor"
+                          : "novo link aguardando resposta"}
+                  </span>
+                )}
+              </p>
+            </>
           )}
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 pl-12 sm:pl-0">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:max-w-72 sm:justify-end sm:pl-0">
         {/* 1 ação primária por estado — a mesma ação de antes, os mesmos
             gates; o que não é o próximo passo mora no ⋯ */}
         {status === "respondido" && item && entrega?.respostas && (
-          <Dialog>
-            <DialogTrigger
-              render={
-                <Button variant="outline" size="sm">
-                  <Eye aria-hidden />
-                  Ver resposta
-                </Button>
-              }
+          // leitura longa: folha de rodapé no celular, dialog largo no
+          // desktop, sem prévia tabular
+          <FormSurface
+            open={lendo}
+            onOpenChange={setLendo}
+            size="xl"
+            titulo={item.titulo}
+            descricao={`Respondido por ${destNome}${
+              entrega.respondido_em
+                ? ` em ${formatDate(entrega.respondido_em)}`
+                : ""
+            }.`}
+            trigger={
+              <Button variant="outline" size="sm">
+                <Eye aria-hidden />
+                Ver resposta
+              </Button>
+            }
+          >
+            <InstrumentoResultado
+              sistema={item.sistema}
+              campos={item.campos}
+              respostas={entrega.respostas}
+              respostasAnterior={respostasAnterior}
             />
-            {/* xl, não 2xl: leitura estruturada do instrumento, não prévia
-                tabular; o scroll vem da base do DialogContent */}
-            <DialogContent size="xl">
-              <DialogHeader>
-                <DialogTitle>{item.titulo}</DialogTitle>
-                <DialogDescription>
-                  Respondido por {destNome}
-                  {entrega.respondido_em &&
-                    ` em ${formatDate(entrega.respondido_em)}`}
-                  .
-                </DialogDescription>
-              </DialogHeader>
-              <InstrumentoResultado
-                sistema={item.sistema}
-                campos={item.campos}
-                respostas={entrega.respostas}
-                respostasAnterior={respostasAnterior}
-              />
-            </DialogContent>
-          </Dialog>
+          </FormSurface>
         )}
 
         {/* 526 — o checklist na mão do mentor vira ação dele: "Responder
@@ -531,25 +563,42 @@ function LinhaInstrumento({
           tokenVivo &&
           jornadaViva &&
           !checklistProprio && (
-          <motion.span
-            {...fade}
-            transition={T.enter}
-            className="inline-flex"
-          >
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => copiarLink()}
-            >
-              {copiado ? (
-                <Check aria-hidden className="text-[var(--ok)]" />
-              ) : (
-                <CopySimple aria-hidden />
-              )}
-              {copiado ? "Copiado" : "Copiar link"}
-            </Button>
-          </motion.span>
+          <>
+            {hrefNudge && (
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={
+                  <a href={hrefNudge} target="_blank" rel="noopener noreferrer" />
+                }
+              >
+                <WhatsappLogo aria-hidden />
+                Enviar no WhatsApp
+              </Button>
+            )}
+            {/* com WhatsApp, copiar mora no ⋯ pra fileira caber no celular */}
+            {!hrefNudge && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copiarLink()}
+                >
+                  {copiado ? (
+                    <Check aria-hidden className="text-[var(--ok)]" />
+                  ) : (
+                    <CopySimple aria-hidden />
+                  )}
+                  {copiado ? "Copiado" : "Copiar link"}
+                </Button>
+                <span className="self-center text-xs text-muted-foreground">
+                  sem WhatsApp cadastrado: copie e envie como preferir
+                </span>
+              </>
+            )}
+          </>
         )}
 
         {(status === "nao_enviado" || status === "expirado") &&
@@ -567,10 +616,16 @@ function LinhaInstrumento({
             >
               {pending ? (
                 <CircleNotch className="animate-spin" aria-hidden />
+              ) : checklistProprio ? (
+                <ListChecks aria-hidden />
               ) : (
                 <PaperPlaneTilt aria-hidden />
               )}
-              {status === "expirado" ? "Gerar novo link" : "Gerar link"}
+              {checklistProprio
+                ? "Responder agora"
+                : status === "expirado"
+                  ? "Criar novo link"
+                  : `Criar link para o ${respondente}`}
             </Button>
             {/* desabilitado explica por quê inline — no toque não existe
                 hover/tooltip (o title fica como redundância desktop) */}
@@ -587,17 +642,20 @@ function LinhaInstrumento({
             render={
               <Button
                 variant="ghost"
-                size="icon-sm"
-                aria-label={`Ações de ${titulo}`}
+                size="sm"
+                className="text-muted-foreground"
+                aria-label={`Mais opções de ${titulo}`}
               >
-                <DotsThreeVertical size={18} weight="bold" aria-hidden />
+                <DotsThreeVertical weight="bold" aria-hidden />
+                Mais
               </Button>
             }
           />
           <DropdownMenuContent align="end" className="w-56">
             {/* o link vivo do respondido não disputa com a primária "Ver
                 resposta": copiar e mandar no WhatsApp ficam aqui no ⋯ */}
-            {linkNoMenu && (status === "respondido" || checklistProprio) && (
+            {linkNoMenu &&
+              (status === "respondido" || checklistProprio || hrefNudge) && (
               <DropdownMenuItem onClick={() => copiarLink(true)}>
                 <CopySimple aria-hidden data-icon="inline-start" />
                 Copiar link
@@ -606,7 +664,7 @@ function LinhaInstrumento({
             {/* o nudge pro próprio WhatsApp queimaria cooldown à toa
                 (526): no checklist na mão do mentor o item some; pra
                 coord segue valendo mandar pro mentor */}
-            {linkNoMenu && !checklistProprio && (
+            {linkNoMenu && status === "respondido" && !checklistProprio && (
               <DropdownMenuItem
                 disabled={!hrefNudge}
                 render={
@@ -640,7 +698,7 @@ function LinhaInstrumento({
                 onClick={() => setRefazendo(true)}
               >
                 <ArrowCounterClockwise aria-hidden data-icon="inline-start" />
-                Pedir pra refazer
+                Pedir nova resposta
                 {!item.ativo && (
                   <span className="ml-auto pl-3 text-xs text-muted-foreground">
                     encerrado em Formulários
@@ -673,11 +731,10 @@ function LinhaInstrumento({
       <Dialog open={refazendo} onOpenChange={setRefazendo}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>Pedir pra refazer?</DialogTitle>
+            <DialogTitle>Pedir uma nova resposta?</DialogTitle>
             <DialogDescription className="leading-relaxed">
-              Um link novo em branco é gerado pra {primeiroNome(destNome)}{" "}
-              responder de novo. A resposta anterior segue guardada nesta
-              ficha.
+              Criamos um link em branco para {primeiroNome(destNome)} responder
+              de novo. A resposta anterior continua guardada nesta ficha.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -686,13 +743,13 @@ function LinhaInstrumento({
               variant="outline"
               onClick={() => setRefazendo(false)}
             >
-              Cancelar
+              Voltar
             </Button>
             <Button type="button" onClick={refazer} disabled={pending}>
               {pending ? (
                 <CircleNotch className="animate-spin" aria-hidden />
               ) : null}
-              Gerar novo link
+              Criar novo link
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -767,10 +824,9 @@ export function InstrumentosDupla({
       )}
     >
       <h2 className="text-base font-semibold">Instrumentos da jornada</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Os exercícios oficiais do guia: o jovem responde por link único, sem
-        login, e o resultado volta estruturado aqui. O checklist de
-        competências é a exceção: quem responde é o mentor.
+      <p className="mt-1 text-sm text-muted-foreground">
+        Exercícios da mentoria. Crie o link, envie ao jovem (ele responde sem
+        senha) e a resposta aparece aqui.
       </p>
       <ul className="mt-2 divide-y divide-border/60">
         {INSTRUMENTOS_DUPLA_SISTEMA.map((s) => (
