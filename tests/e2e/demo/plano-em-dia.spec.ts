@@ -29,20 +29,22 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     // o planner unificado fecha a d-risco no estado recuperacao: promete
     // a data real sem transformar o caminho de fusão em headline. A
     // matemática exata segue no unitário porque o dataset é evergreen.
-    await expect(card.getByText(/Em dia em/)).toBeVisible();
+    await expect(card.getByText(/Em dia a partir de/)).toBeVisible();
     await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
     await expect(
       card.getByText(/Este plano foi montado prevendo pausa no recesso/)
     ).toBeVisible();
-    // os passos devidos abrem a lista: sugestão com a oficial passada ao
-    // lado ("oficial era …"); os oficiais que vencem no caminho entram em
-    // sequência (a jornada inteira aparece); o marcado lê "marcado pra"
-    const itens = card.locator("ol li");
-    await expect(itens.nth(0)).toContainText(/sugestão.*oficial era/);
-    await expect(
-      itens.filter({ hasText: /vence no caminho/ }).first()
-    ).toBeVisible();
-    await expect(card.getByText(/marcado pra/).first()).toBeVisible();
+    // um passo por vez: o próximo fica à vista com a data sugerida e o
+    // resto abre sob demanda; o que já passou aparece como falta de registro
+    const itens = card.locator("ol li").filter({ visible: true });
+    await expect(itens).toHaveCount(1);
+    await expect(itens).toContainText("Data sugerida:");
+    const outras = card.getByText(/^Ver as outras \d+ datas$/);
+    const restantes = Number((await outras.innerText()).match(/\d+/)![0]);
+    await outras.click();
+    await expect(itens).toHaveCount(restantes + 1);
+    await expect(card.getByText("Falta registro")).toBeVisible();
+    await expect(card.getByText(/estava marcado para/).first()).toBeVisible();
     // 518: o recesso no caminho aparece no card só leitura — pendente
     // é "a dupla ainda não decidiu"; a decisão mora na superfície e é
     // só da dupla (a coordenação acompanha e cobra, não responde)
@@ -169,16 +171,23 @@ test.describe("demo — plano pra ficar em dia (REALIZA-397)", () => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto(`/duplas/${D_OK}?aba=agora`);
 
-    // paridade demo do tri-estado: a dupla decidiu "vamos pausar os encontros"
-    // — os oficiais dentro da janela viram devidos e o card aparece até
-    // na dupla que estava em dia. A decisão mostra quem e quando
-    const card = page.getByRole("region", { name: "Para ficar em dia" });
-    await expect(card).toBeVisible();
-    await expect(card.getByText(/\d+ encontros? pra repor/)).toBeVisible();
-    await expect(card.getByText("Recesso no caminho")).toBeVisible();
-    await expect(card.getByText("vão pausar os encontros")).toBeVisible();
-    await expect(card.getByText(/decidido por .+ em /)).toBeVisible();
-    // decidido não é pendência: nada de "falta decisão" no card
-    await expect(card.getByText(/Falta \d+ decis/)).toHaveCount(0);
+    // paridade demo do tri-estado: a dupla decidiu pausar os encontros, os
+    // oficiais dentro da janela viram devidos e há plano até na dupla que
+    // estava em dia. Com o plano valendo, os passos moram no card do plano
+    // e o "ficar em dia" fica só com o recesso
+    await expect(
+      page.getByRole("region", { name: "Plano pra ficar em dia", exact: true })
+    ).toBeVisible();
+    const recesso = page.getByRole("region", { name: "Recesso no caminho" });
+    await expect(recesso.getByText("Pausar os encontros")).toBeVisible();
+    // a resposta abre com quem decidiu e quando
+    await agirComConfirma(
+      () => recesso.getByRole("button", { name: "Mudar resposta" }).click(),
+      () => recesso.getByText("vão pausar os encontros").isVisible()
+    );
+    await expect(recesso.getByText(/decidido por .+ em /)).toBeVisible();
+    // decidido não é pendência: nada de "falta decisão"
+    await expect(page.getByText(/Falta a dupla decidir/)).toHaveCount(0);
+    await expect(recesso.getByText("a dupla ainda não decidiu")).toHaveCount(0);
   });
 });

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { entrarNaDemo, expect, test } from "../helpers";
+import { desligarGuiaAutomatico, entrarNaDemo, expect, test } from "../helpers";
 
 // evidências relativas ao repo (test-results é gitignored) — caminho
 // absoluto de máquina quebrava o mkdir no runner de CI (EACCES). O
@@ -325,6 +325,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
       viewport: { width: 1280, height: 800 },
       reducedMotion: "reduce",
     });
+    await desligarGuiaAutomatico(context);
     const page = await context.newPage();
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/");
@@ -360,6 +361,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
       hasTouch: true,
       isMobile: true,
     });
+    await desligarGuiaAutomatico(ctxMobile);
     const page = await ctxMobile.newPage();
     await instalarObservadoresPerf(page);
     await entrarNaDemo(page, "mentorado");
@@ -473,6 +475,7 @@ test.describe("destaques da equipe e coordenação (T016–T023 / T063)", () => 
     const ctxDesktop = await browser.newContext({
       viewport: { width: 1440, height: 900 },
     });
+    await desligarGuiaAutomatico(ctxDesktop);
     const pageDesktop = await ctxDesktop.newPage();
     await instalarObservadoresPerf(pageDesktop);
     await entrarNaDemo(pageDesktop, "mentorado");

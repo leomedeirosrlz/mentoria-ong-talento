@@ -23,9 +23,10 @@ test.describe("o combinado — jovem confirma a sugestão", () => {
     await expect(c).toBeVisible();
     // a janela do plano e o ritmo no cabeçalho do card
     await expect(
-      c.getByText(/De \d{2}\/\d{2} a \d{2}\/\d{2}/)
+      c.getByText(/até 2 encontros por semana · de \d{2}\/\d{2} a \d{2}\/\d{2}/)
     ).toBeVisible();
-    await expect(c.getByText("até 2 encontros por semana")).toBeVisible();
+    // um passo por vez: o resto da jornada abre sob demanda
+    await c.getByRole("button", { name: /^Ver todas as datas \(\d+\)$/ }).click();
     // passo aplicado lê a data marcada e não volta a formulário
     await expect(c.getByText(/^5º encontro( · |$)/)).toBeVisible();
     await expect(
@@ -56,12 +57,8 @@ test.describe("o combinado — jovem confirma a sugestão", () => {
     await entrarNaDemo(page, "mentorado");
     await page.goto("/jovem/agenda");
     const c = card(page);
-    // "Outra data" mora no ⋯ do passo (526): um CTA à vista
-    await c
-      .getByRole("button", { name: /Ações do \d+º encontro/ })
-      .first()
-      .click();
-    await page.getByRole("menuitem", { name: "Outra data" }).click();
+    // "Outra data" é um botão à vista na linha do passo
+    await c.getByRole("button", { name: "Outra data" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(
@@ -70,7 +67,7 @@ test.describe("o combinado — jovem confirma a sugestão", () => {
     await expect(
       dialog.locator('input[type="datetime-local"]')
     ).toHaveCount(0);
-    // a grade só oferece 19:00; troca pela saída rara "Outro horário"
+    // troca o horário sugerido pela saída rara "Outro horário"
     await dialog
       .getByRole("radio", { name: /Outro horário/ })
       .click();
@@ -92,10 +89,10 @@ test.describe("o combinado — staff", () => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto(`/duplas/${D_OK}`);
     const regiao = page.getByRole("region", {
-      name: "Acordos e intervenções",
+      name: "Plano da dupla",
     });
     await expect(
-      regiao.getByText(/De \d{2}\/\d{2} a \d{2}\/\d{2}/)
+      regiao.getByText(/de \d{2}\/\d{2} a \d{2}\/\d{2}/)
     ).toBeVisible();
     await expect(regiao.getByText(/^6º encontro( · |$)/)).toBeVisible();
     await expect(
@@ -129,7 +126,7 @@ test.describe("o combinado — 390px", () => {
     await page.goto("/jovem/agenda");
     const c = card(page);
     await expect(c).toBeVisible();
-    await expect(c.getByText(/De \d{2}\/\d{2} a/)).toBeVisible();
+    await expect(c.getByText(/de \d{2}\/\d{2} a/)).toBeVisible();
     await expect(
       c.getByRole("button", { name: "Confirmar data" })
     ).toBeVisible();

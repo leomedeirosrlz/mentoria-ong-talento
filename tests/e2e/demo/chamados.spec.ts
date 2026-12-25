@@ -376,7 +376,7 @@ test.describe("demo — chamados (WP1)", () => {
     await expect(page.getByText("CHA-000144")).toHaveCount(0);
     // segunda linha: categoria como contexto + tempo da última
     // movimentação; a pill usa a fala do autor, não a da fila
-    await expect(linha.getByText(/Plataforma · /)).toBeVisible();
+    await expect(linha.getByText(/Com o app · /)).toBeVisible();
     await expect(linha.getByText("Aguardando a equipe")).toBeVisible();
 
     // o link antigo /jovem/perfil?c=<id> cai na âncora #apoio da home —

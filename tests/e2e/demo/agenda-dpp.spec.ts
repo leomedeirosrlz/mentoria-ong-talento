@@ -232,7 +232,7 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
 
     // d-rito (Gustavo) — a concluída do Ricardo com o rito de encerramento
     // aberto (REALIZA-172): a pendência sinaliza que a decisão é da
-    // coordenação e o CTA abre a ficha, onde o checklist vive
+    // coordenação e o CTA abre a dupla, onde o checklist vive
     const cardGustavo = page
       .locator("article")
       .filter({ hasText: "Gustavo Batista" });
@@ -248,13 +248,13 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
       'section[aria-label="Pendências da dupla"]'
     );
     await expect(
-      pendRito.getByText("Rito de encerramento pendente")
+      pendRito.getByText("Encerramento pendente")
     ).toBeVisible();
     await expect(
-      pendRito.getByText(/A coordenação conclui o rito na ficha/)
+      pendRito.getByText("Quem fecha a jornada é a coordenação.")
     ).toBeVisible();
     await expect(
-      pendRito.getByRole("link", { name: "Abrir ficha" })
+      pendRito.getByRole("link", { name: "Abrir dupla" })
     ).toHaveAttribute("href", `/duplas/${DUPLA_RITO}`);
     // jornada fechada: sem Lembrar o jovem e sem "sugerir especialista" —
     // o card não convida ação que a conclusão já tornou sem sentido

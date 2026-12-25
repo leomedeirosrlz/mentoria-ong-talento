@@ -89,16 +89,16 @@ test.describe("demo — ponte instrumento ↔ documento (REALIZA-386)", () => {
     const sec = page.locator("section", { hasText: "Instrumentos da jornada" });
     // os 5 da régua da dupla — inclusive o não-semeado. Com a hierarquia
     // da 022 (1 ação primária por estado + ⋯ pras secundárias) o guia
-    // mora no menu de cada linha: um trigger "Ações de …" por li
+    // mora no menu de cada linha: um trigger "Mais opções de …" por li
     await expect(
-      sec.getByRole("button", { name: /^Ações de / })
+      sec.getByRole("button", { name: /^Mais opções de / })
     ).toHaveCount(5);
 
     const pdm = sec.locator("li", {
       hasText: "Plano de Desenvolvimento do Mentorado",
     });
     const acoes = pdm.getByRole("button", {
-      name: "Ações de Plano de Desenvolvimento do Mentorado",
+      name: "Mais opções de Plano de Desenvolvimento do Mentorado",
     });
     const guia = page.getByRole("menuitem", { name: "Ler o guia" });
     await agirComConfirma(() => acoes.click(), () => guia.isVisible());

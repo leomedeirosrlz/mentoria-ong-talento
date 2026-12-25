@@ -72,7 +72,7 @@ test("especialista: passo de grade real, sem atalho, e conclusão depois de abri
   });
 
   await page.getByRole("button", { name: "Segunda" }).click();
-  await page.getByRole("button", { name: "Adicionar" }).click();
+  await page.getByRole("button", { name: /^Adicionar / }).click();
   await expect(page.getByText(/Segundas 18h–20h/)).toBeVisible({
     timeout: 10_000,
   });
@@ -95,7 +95,8 @@ test("especialista: passo de grade real, sem atalho, e conclusão depois de abri
     timeout: 15_000,
   });
   const ordem = await page.evaluate(() => {
-    const texto = document.body.innerText;
+    // só o conteúdo: a navegação também tem "Meus chamados"
+    const texto = document.querySelector<HTMLElement>("#conteudo")!.innerText;
     return {
       mural: texto.indexOf("Pedidos de especialista"),
       chamados: texto.indexOf("Meus chamados"),
@@ -166,8 +167,9 @@ test("híbrido: matriz de pareamento DPP e agenda de especialista são passos se
     page.getByRole("heading", { name: /Boas-vindas ao Realiza\.vc, Ricardo/ })
   ).toBeVisible();
 
-  // híbrido: passo 10 = matriz DPP; passo 11 = grade real especializada
-  await atePasso(page, 10);
+  // híbrido não vê o passo de recursos (038): passo 9 = matriz DPP,
+  // passo 10 = grade real especializada
+  await atePasso(page, 9);
   await expect(
     page.getByRole("heading", { name: "Quando você pode encontrar sua dupla" })
   ).toBeVisible();
