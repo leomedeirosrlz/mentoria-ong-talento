@@ -523,5 +523,6 @@ Achados durante a revisão que ficaram fora do escopo dela (dado, regra ou méto
 - [ ] **Dado de demonstração fora de ordem** — na dupla da Bia o 6º encontro está marcado antes do 5º (`src/lib/demo/data.ts`), o que gera "adiantado" e avisos que confundem quem apresenta.
 - [ ] **Mentor e jovem veem horários diferentes para o mesmo passo do plano** — cada tela desvia só do encontro que ela já sugere (`reservaHero` em `src/components/plano-acordos.tsx`), então o 6º encontro sai 19:00 para um lado e 09:00 para o outro.
 - [ ] **Busca digitada antes de a página ficar pronta se perde** — na fila de espera (`src/components/fila-espera.tsx`), o texto some e a lista não filtra; ver se vale para as outras buscas.
+- [ ] **Toque logo após abrir a ficha não faz nada** — os botões aparecem antes de responder: cerca de 0,3 s no computador e 1,5 s com processador 4x mais lento, medido depois do `load` em `/duplas/[id]?aba=instrumentos` (igual antes desta revisão). Avaliar carregar menos código na ficha (1,8 MB em 95 arquivos).
 - [ ] **Imagens do cadastro do mentor sem uso** — `public/onboarding/mentor_dpp-*` ficaram órfãs com o guia na tela real; `scripts/capturar-onboarding.mjs` ainda as gera.
 - [ ] **Guia da Liza para jovem e coordenação** — o motor (`src/components/guia-liza`) já aceita outros papéis; falta o conteúdo.

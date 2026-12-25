@@ -155,12 +155,15 @@ test("registro manual: mentor lança a resposta e a proveniência aparece na fic
   await page.goto(`/duplas/${DUPLA_ID}?aba=instrumentos`);
 
   // o menu do convite pendente ganhou o gesto novo
-  await page
-    .getByRole("button", { name: `Ações do contato ${CONTATO_MANUAL}` })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "Registrar resposta" })
-    .click();
+  const itemRegistrar = page.getByRole("menuitem", { name: "Registrar resposta" });
+  await agirComConfirma(
+    () =>
+      page
+        .getByRole("button", { name: `Ações do contato ${CONTATO_MANUAL}` })
+        .click({ timeout: 2_000 }),
+    () => itemRegistrar.isVisible()
+  );
+  await itemRegistrar.click();
 
   const dialog = page.getByRole("dialog");
   await expect(
@@ -232,15 +235,17 @@ test("registro manual de pessoa nova: cria o contato e grava a resposta na mesma
   await loginComSenha(page, MENTOR_EMAIL, SENHA);
   await page.goto(`/duplas/${DUPLA_ID}?aba=instrumentos`);
 
-  await page
-    .getByRole("button", { name: "Registrar resposta", exact: true })
-    .click();
   const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByRole("heading", {
-      name: "Registrar resposta de pessoa nova",
-    })
-  ).toBeVisible();
+  await agirComConfirma(
+    () =>
+      page
+        .getByRole("button", { name: "Registrar resposta", exact: true })
+        .click({ timeout: 2_000 }),
+    () =>
+      dialog
+        .getByRole("heading", { name: "Registrar resposta de pessoa nova" })
+        .isVisible()
+  );
   await dialog.locator("#manual-nome").fill("Vizinha Dona Rute");
   await dialog.locator("#manual-vinculo").click();
   await page.getByRole("option", { name: /^outro/i }).click();
