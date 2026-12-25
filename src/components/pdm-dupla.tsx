@@ -447,7 +447,7 @@ export function PdmDupla({
             </p>
             <p className="mx-auto mt-1 max-w-72 text-xs leading-relaxed text-muted-foreground">
               As metas aparecem quando os exercícios de Metas e PDM são
-              respondidos, ou podem ser escritas aqui.
+              respondidos{podeEditar && cabeMeta && ", ou podem ser escritas aqui"}.
             </p>
             {podeEditar && cabeMeta && (
               <Button
