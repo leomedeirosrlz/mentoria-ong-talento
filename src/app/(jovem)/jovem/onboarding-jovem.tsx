@@ -439,7 +439,9 @@ export function OnboardingJovem({
   })();
 
   return (
-    <div className="min-h-[100dvh] bg-background">
+    // clip: o slide da Etapa passa 8px da borda e o celular alargava a
+    // página (e o header); clip não quebra o sticky do tour
+    <div className="min-h-[100dvh] overflow-x-clip bg-background">
       {/* header fixo: voltar circular + progresso + contador (+ pill demo);
           pt safe-area tira o header de sob o notch em standalone */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-border/60 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur">
@@ -577,8 +579,12 @@ export function OnboardingJovem({
               Assinar depois
             </Button>
           )}
+          {/* as keys separam os dois primários: sem elas o React reaproveita
+              o nó, o "Continuar" vira submit no meio do próprio clique e o
+              termo é enviado vazio */}
           {ehPassoTermo ? (
             <Button
+              key="assinar"
               type="submit"
               form={TERMO_FORM_ID}
               formNoValidate
@@ -594,6 +600,7 @@ export function OnboardingJovem({
             </Button>
           ) : (
             <Button
+              key="continuar"
               type="button"
               onClick={() => {
                 if (ultimo) entrar();

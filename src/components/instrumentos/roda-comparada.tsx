@@ -113,7 +113,7 @@ export function RodaComparada({
         {rodaAtual.quadrantes.map((q) => (
           <div key={q.nome || "geral"}>
             {q.nome && (
-              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <p className="mb-1 text-xs font-semibold text-muted-foreground">
                 {q.nome}
               </p>
             )}
@@ -149,7 +149,7 @@ export function RodaComparada({
 
       {reflexao && (
         <section className="space-y-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <h3 className="text-xs font-semibold text-muted-foreground">
             Reflexão sobre a roda
           </h3>
           <p className="text-sm leading-relaxed whitespace-pre-wrap">

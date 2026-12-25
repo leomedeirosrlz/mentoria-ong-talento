@@ -568,7 +568,7 @@ export function SolicitacaoNegociacao({
       {s.slot_proposto && (
         <p className="text-sm">
           <span className="text-muted-foreground">
-            {papel === "mentorado" ? "Horário na mesa: " : "Horário proposto: "}
+            Horário proposto:{" "}
           </span>
           <span className="font-medium">{rotuloSlot(s.slot_proposto)}</span>
           {ultimoNome && (

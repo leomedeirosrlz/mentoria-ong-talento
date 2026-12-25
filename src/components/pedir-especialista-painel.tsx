@@ -13,12 +13,14 @@ import {
   buscarSlotsEspecialista,
   pedirEspecialistaJovem,
 } from "@/lib/actions-jovem";
-import { rotuloSlot } from "@/lib/ciclo";
 import { pedidoPrecisaDemanda } from "@/lib/jovem-especialista";
 import { avatarPublicUrl } from "@/lib/avatar";
 import type { JovemEspecialista } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
-import { ConfirmarSlotDialog } from "@/components/pedir-especialista-dialog";
+import {
+  ConfirmarSlotDialog,
+  SlotsPorDia,
+} from "@/components/pedir-especialista-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -235,20 +237,10 @@ export function PedirEspecialistaPainel({
                   </p>
                 ) : (
                   <>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {slots.slice(0, 12).map((s) => (
-                        <li key={s}>
-                          <button
-                            type="button"
-                            title={`Pedir sessão ${rotuloSlot(s)}`}
-                            onClick={() => setSlotAtalho(s)}
-                            className="inline-flex min-h-11 items-center rounded-md border border-border px-2.5 text-xs tabular-nums text-muted-foreground transition-colors hover:border-primary hover:bg-primary/10"
-                          >
-                            {rotuloSlot(s)}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                    <SlotsPorDia
+                      slots={slots.slice(0, 12)}
+                      onEscolher={setSlotAtalho}
+                    />
                     <p className="text-xs leading-relaxed text-muted-foreground">
                       Toque num horário pra já confirmar o pedido. Se preferir,
                       envie sem horário e {nome1} propõe um com você.
@@ -264,7 +256,7 @@ export function PedirEspecialistaPainel({
                   <>
                     <div className="flex items-baseline justify-between gap-2">
                       <Label htmlFor="pedido-texto">
-                        Por que você quer esse apoio?
+                        No que você precisa de ajuda?
                       </Label>
                       <span
                         aria-hidden
@@ -285,7 +277,7 @@ export function PedirEspecialistaPainel({
                         setTexto(e.target.value);
                         setErro(null);
                       }}
-                      placeholder="Conte por que você quer esse apoio. O especialista lê isso antes de aceitar."
+                      placeholder="Conte do seu jeito. O especialista lê antes de aceitar."
                       aria-invalid={erro ? true : undefined}
                       aria-describedby={
                         erro ? "pedido-texto-erro" : "pedido-texto-hint"
@@ -311,7 +303,7 @@ export function PedirEspecialistaPainel({
                 ) : (
                   <>
                     <Label htmlFor="pedido-texto">
-                      Pra que é a sessão?{" "}
+                      O que isso te ajuda a alcançar?{" "}
                       <span className="font-normal text-muted-foreground">
                         (opcional)
                       </span>
@@ -327,7 +319,7 @@ export function PedirEspecialistaPainel({
                         setTexto(e.target.value);
                         setErro(null);
                       }}
-                      placeholder="Ex.: próxima sessão da trilha."
+                      placeholder="Ex.: seguir com o que começamos."
                       aria-invalid={erro ? true : undefined}
                       aria-describedby={
                         erro ? "pedido-texto-erro" : undefined
@@ -357,9 +349,7 @@ export function PedirEspecialistaPainel({
                 <Button
                   type="submit"
                   size="sm"
-                  disabled={
-                    pending || (precisaDemanda && texto.trim().length < 10)
-                  }
+                  disabled={pending}
                   aria-busy={pending}
                 >
                   {pending ? (

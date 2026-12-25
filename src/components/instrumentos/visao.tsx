@@ -58,7 +58,7 @@ export function Visao({
             {b.secao &&
               !soDeclaracao &&
               (bi === 0 && b.secao.descricao ? (
-                <div className="flex gap-3 rounded-xl bg-card p-5 shadow-[var(--shadow-border)] @xl:p-6">
+                <div className="mb-3 flex gap-3 rounded-xl bg-card p-5 shadow-[var(--shadow-border)] @xl:p-6">
                   <span
                     aria-hidden
                     className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--brand-lime)]/15 text-[var(--ok-text)]"
@@ -108,7 +108,7 @@ export function Visao({
                     className={cn(
                       "animate-enter rounded-xl bg-card p-5 shadow-[var(--shadow-border)] @xl:p-6",
                       ehDeclaracao &&
-                        "border-l-2 border-[var(--brand-lime)] bg-[var(--brand-lime)]/5 p-6 @xl:p-7",
+                        "p-6 @xl:p-7",
                       api.erros[c.id] && "ring-2 ring-destructive/60"
                     )}
                     style={{ "--i": Math.min(nPrompt, 8) } as CSSProperties}

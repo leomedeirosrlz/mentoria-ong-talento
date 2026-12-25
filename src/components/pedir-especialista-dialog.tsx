@@ -14,7 +14,6 @@ import {
   pedirEspecialistaJovem,
 } from "@/lib/actions-jovem";
 import {
-  formatDiaSemana,
   rotuloSlot,
   slotCompativel,
   toDateStr,
@@ -89,30 +88,94 @@ function OpcaoAlvo({
   );
 }
 
-/** Chip clicável de horário — a mesma leitura dos slots da agenda. */
-function ChipSlot({
+/** Demanda de 10+ no primeiro pedido; o motivo é opcional, mas se vier
+ *  precisa de 3+. */
+function validaTexto(precisaDemanda: boolean, texto: string): string | null {
+  const n = texto.trim().length;
+  if (precisaDemanda) {
+    return n < 10 ? "Conte um pouco mais (pelo menos 10 caracteres)." : null;
+  }
+  return n > 0 && n < 3 ? "Escreva pelo menos 3 caracteres." : null;
+}
+
+const fmtDiaSlot = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "America/Sao_Paulo",
+});
+const fmtHoraSlot = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** "Segunda, 28 de dezembro" — o título do grupo de dia. */
+function rotuloDiaSlot(iso: string): string {
+  const t = fmtDiaSlot.format(new Date(iso)).replace("-feira", "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** "10h", "14h30". */
+function rotuloHoraSlot(iso: string): string {
+  const [h, m] = fmtHoraSlot.format(new Date(iso)).split(":");
+  return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
+}
+
+/** Horários agrupados por dia: o dia aparece uma vez, o chip diz só a hora.
+ *  Sem `selecionado` o chip é um atalho (não é estado ligado/desligado). */
+export function SlotsPorDia({
+  slots,
   selecionado,
-  onClick,
-  children,
+  onEscolher,
+  dicaDe,
+  destaque,
 }: {
-  selecionado: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
+  slots: string[];
+  selecionado?: string | null;
+  onEscolher: (slot: string) => void;
+  dicaDe?: (slot: string) => string;
+  destaque?: (slot: string) => boolean;
 }) {
+  const grupos = new Map<string, string[]>();
+  for (const s of slots) {
+    const dia = toDateStr(new Date(s));
+    grupos.set(dia, [...(grupos.get(dia) ?? []), s]);
+  }
   return (
-    <button
-      type="button"
-      aria-pressed={selecionado}
-      onClick={onClick}
-      className={cn(
-        "inline-flex min-h-11 items-center rounded-md border px-2.5 text-xs tabular-nums transition-colors",
-        selecionado
-          ? "border-primary bg-primary/10 font-medium text-foreground"
-          : "border-border text-muted-foreground hover:border-primary hover:bg-primary/5"
-      )}
-    >
-      {children}
-    </button>
+    <div className="space-y-2.5">
+      {[...grupos.entries()].map(([dia, ss]) => (
+        <div key={dia} className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">
+            {rotuloDiaSlot(ss[0]!)}
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {ss.map((s) => (
+              <li key={s}>
+                <button
+                  type="button"
+                  aria-pressed={
+                    selecionado === undefined ? undefined : selecionado === s
+                  }
+                  title={dicaDe?.(s) ?? `Pedir sessão ${rotuloSlot(s)}`}
+                  onClick={() => onEscolher(s)}
+                  className={cn(
+                    "inline-flex min-h-11 min-w-14 items-center justify-center rounded-md border px-3 text-sm tabular-nums transition-colors",
+                    selecionado === s
+                      ? "border-primary bg-primary/10 font-medium text-foreground"
+                      : destaque?.(s)
+                        ? "border-[var(--ok)]/60 bg-[var(--ok)]/10 font-medium text-[var(--ok-text)] hover:bg-[var(--ok)]/20"
+                        : "border-border hover:border-primary hover:bg-primary/10"
+                  )}
+                >
+                  {rotuloHoraSlot(s)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -166,6 +229,7 @@ export function PedirEspecialistaDialog({
   const [texto, setTexto] = useState("");
   const [cacheSlots, setCacheSlots] = useState<Record<string, string[]>>({});
   const [carregandoEsp, setCarregandoEsp] = useState<string | null>(null);
+  const [falta, setFalta] = useState<"alvo" | "esp" | "texto" | null>(null);
 
   // reset ao abrir — ajuste durante o render, o padrão que o React recomenda
   // pra estado derivado de props (mesmo jeito do Avatar)
@@ -177,6 +241,7 @@ export function PedirEspecialistaDialog({
       setEspId(preEspId ?? null);
       setSlotSel(preSlot ?? null);
       setTexto("");
+      setFalta(null);
       setCarregandoEsp(null);
       setCacheSlots(slotsPorEsp ?? {});
     }
@@ -206,14 +271,28 @@ export function PedirEspecialistaDialog({
     }
   }
 
-  const podeEnviar =
-    modo === "qualquer" ||
-    (modo === "dirigido" && espId != null);
-  const textoOk =
-    !precisaDemanda || texto.trim().length >= 10;
+  const erroTexto = validaTexto(precisaDemanda, texto);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const pendencia = !modo
+      ? "alvo"
+      : modo === "dirigido" && !espId
+        ? "esp"
+        : erroTexto
+          ? "texto"
+          : null;
+    setFalta(pendencia);
+    if (pendencia) {
+      const alvo = document.getElementById(
+        pendencia === "texto" ? "pedido-texto" : `${formId}-${pendencia}`
+      );
+      const foco =
+        pendencia === "texto" ? alvo : alvo?.querySelector("button");
+      foco?.focus();
+      foco?.scrollIntoView?.({ block: "center" });
+      return;
+    }
     const dirigido = modo === "dirigido" && espId;
     start(async () => {
       try {
@@ -271,7 +350,7 @@ export function PedirEspecialistaDialog({
           <Button
             type="submit"
             form={formId}
-            disabled={!podeEnviar || !textoOk || pending}
+            disabled={pending}
             aria-busy={pending}
           >
             {pending ? (
@@ -284,8 +363,8 @@ export function PedirEspecialistaDialog({
         </>
       }
     >
-      <form id={formId} onSubmit={submit} className="space-y-4">
-          <div className="grid gap-2 sm:grid-cols-2">
+      <form id={formId} onSubmit={submit} noValidate className="space-y-4">
+          <div id={`${formId}-alvo`} className="grid gap-2 sm:grid-cols-2">
             <OpcaoAlvo
               selecionado={modo === "dirigido"}
               icone={<UserFocus size={18} />}
@@ -306,13 +385,24 @@ export function PedirEspecialistaDialog({
             />
           </div>
 
+          {falta === "alvo" && !modo && (
+            <p role="alert" className="text-sm text-destructive">
+              Escolha para quem vai o pedido.
+            </p>
+          )}
+
           {/* revelação progressiva = cascata do kit (.animate-enter + --i
               pela ordem do documento) — não é troca de etapa, é conteúdo
               que aparece conforme a escolha avança */}
           {modo === "dirigido" && (
             <div className="animate-enter space-y-2" style={{ "--i": 0 } as React.CSSProperties}>
               <p className="text-sm font-medium">Quem você quer procurar?</p>
-              <ul className="space-y-1.5">
+              {falta === "esp" && !espId && (
+                <p role="alert" className="text-sm text-destructive">
+                  Escolha um especialista.
+                </p>
+              )}
+              <ul id={`${formId}-esp`} className="space-y-1.5">
                 {especialistas.map((e) => {
                   const nome = e.nome_social || e.nome;
                   return (
@@ -380,26 +470,29 @@ export function PedirEspecialistaDialog({
               ) : slotsDoEsp.length === 0 ? (
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {primeiro(esp.nome_social || esp.nome)} não abriu horários
-                  livres nas próximas semanas. Manda o pedido e quem aceita
+                  livres nas próximas semanas. Envie o pedido e quem aceitar
                   propõe um horário com você.
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  <ChipSlot
-                    selecionado={slotSel === null}
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    aria-pressed={slotSel === null}
                     onClick={() => setSlotSel(null)}
+                    className={cn(
+                      "inline-flex min-h-11 items-center rounded-md border px-3 text-sm transition-colors",
+                      slotSel === null
+                        ? "border-primary bg-primary/10 font-medium text-foreground"
+                        : "border-border hover:border-primary hover:bg-primary/5"
+                    )}
                   >
                     Deixar {primeiro(esp.nome_social || esp.nome)} propor
-                  </ChipSlot>
-                  {slotsDoEsp.slice(0, 12).map((s) => (
-                    <ChipSlot
-                      key={s}
-                      selecionado={slotSel === s}
-                      onClick={() => setSlotSel(s)}
-                    >
-                      {rotuloSlot(s)}
-                    </ChipSlot>
-                  ))}
+                  </button>
+                  <SlotsPorDia
+                    slots={slotsDoEsp.slice(0, 12)}
+                    selecionado={slotSel}
+                    onEscolher={setSlotSel}
+                  />
                 </div>
               )}
             </div>
@@ -418,7 +511,7 @@ export function PedirEspecialistaDialog({
                 <>
                   <div className="flex items-baseline justify-between gap-2">
                     <Label htmlFor="pedido-texto">
-                      Por que você quer esse apoio?
+                      No que você precisa de ajuda?
                     </Label>
                     <span
                       aria-hidden
@@ -435,16 +528,34 @@ export function PedirEspecialistaDialog({
                     rows={4}
                     value={texto}
                     onChange={(e) => setTexto(e.target.value)}
-                    placeholder="Conta por que você quer esse apoio. O especialista lê isso antes de aceitar."
+                    placeholder="Conte do seu jeito. O especialista lê antes de aceitar."
+                    aria-invalid={
+                      falta === "texto" && erroTexto ? true : undefined
+                    }
+                    aria-describedby={
+                      falta === "texto" && erroTexto
+                        ? "pedido-texto-erro"
+                        : undefined
+                    }
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Mínimo de 10 caracteres.
-                  </p>
+                  {falta === "texto" && erroTexto ? (
+                    <p
+                      id="pedido-texto-erro"
+                      role="alert"
+                      className="text-sm text-destructive"
+                    >
+                      {erroTexto}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Mínimo de 10 caracteres.
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
                   <Label htmlFor="pedido-texto">
-                    Pra que é a sessão?{" "}
+                    O que isso te ajuda a alcançar?{" "}
                     <span className="font-normal text-muted-foreground">
                       (opcional)
                     </span>
@@ -456,8 +567,25 @@ export function PedirEspecialistaDialog({
                     rows={2}
                     value={texto}
                     onChange={(e) => setTexto(e.target.value)}
-                    placeholder="Ex.: próxima sessão da trilha."
+                    placeholder="Ex.: seguir com o que começamos."
+                    aria-invalid={
+                      falta === "texto" && erroTexto ? true : undefined
+                    }
+                    aria-describedby={
+                      falta === "texto" && erroTexto
+                        ? "pedido-texto-erro"
+                        : undefined
+                    }
                   />
+                  {falta === "texto" && erroTexto && (
+                    <p
+                      id="pedido-texto-erro"
+                      role="alert"
+                      className="text-sm text-destructive"
+                    >
+                      {erroTexto}
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -467,26 +595,6 @@ export function PedirEspecialistaDialog({
       </FormSurface>
     );
   }
-
-// ---------- slot direto na agenda do jovem ----------
-
-const fmtDiaSlot = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  timeZone: "America/Sao_Paulo",
-});
-const fmtHoraSlot = new Intl.DateTimeFormat("pt-BR", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
-});
-
-/** "sáb 28/11" — o cabeçalho do grupo de dia (mesma gramática do
- *  rotuloSlot, sem a hora). */
-function rotuloDiaSlot(iso: string): string {
-  const sem = formatDiaSemana(iso).replace("-feira", "");
-  return `${sem} ${fmtDiaSlot.format(new Date(iso))}`;
-}
 
 /** Confirmação curta do toque num slot: o horário escolhido, o contexto
  *  opcional e pronto — o formulário inteiro (catálogo + mural) só abre se
@@ -517,14 +625,24 @@ export function ConfirmarSlotDialog({
   const [pending, start] = useTransition();
   const router = useRouter();
   const nome1 = primeiro(espNome);
+  const [cobrou, setCobrou] = useState(false);
+  const erroSlot = validaTexto(precisaDemanda, texto);
   const [estavaAberto, setEstavaAberto] = useState(open);
   if (open !== estavaAberto) {
     setEstavaAberto(open);
-    if (open) setTexto("");
+    if (open) {
+      setTexto("");
+      setCobrou(false);
+    }
   }
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (erroSlot) {
+      setCobrou(true);
+      document.getElementById("slot-texto")?.focus();
+      return;
+    }
     start(async () => {
       try {
         const res = await pedirEspecialistaJovem({
@@ -557,12 +675,12 @@ export function ConfirmarSlotDialog({
             você.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} noValidate className="space-y-3">
           <div className="space-y-2">
             {precisaDemanda ? (
               <>
                 <Label htmlFor="slot-texto">
-                  Por que você quer esse apoio?
+                  No que você precisa de ajuda?
                 </Label>
                 <Textarea
                   id="slot-texto"
@@ -572,16 +690,30 @@ export function ConfirmarSlotDialog({
                   rows={3}
                   value={texto}
                   onChange={(e) => setTexto(e.target.value)}
-                  placeholder="Conta por que você quer esse apoio. O especialista lê isso antes de aceitar."
+                  placeholder="Conte do seu jeito. O especialista lê antes de aceitar."
+                  aria-invalid={cobrou && erroSlot ? true : undefined}
+                  aria-describedby={
+                    cobrou && erroSlot ? "slot-texto-erro" : undefined
+                  }
                 />
-                <p className="text-xs text-muted-foreground">
-                  Mínimo de 10 caracteres.
-                </p>
+                {cobrou && erroSlot ? (
+                  <p
+                    id="slot-texto-erro"
+                    role="alert"
+                    className="text-sm text-destructive"
+                  >
+                    {erroSlot}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Mínimo de 10 caracteres.
+                  </p>
+                )}
               </>
             ) : (
               <>
                 <Label htmlFor="slot-texto">
-                  Pra que é a sessão?{" "}
+                  O que isso te ajuda a alcançar?{" "}
                   <span className="font-normal text-muted-foreground">
                     (opcional)
                   </span>
@@ -593,8 +725,21 @@ export function ConfirmarSlotDialog({
                   rows={2}
                   value={texto}
                   onChange={(e) => setTexto(e.target.value)}
-                  placeholder="Ex.: próxima sessão da trilha."
+                  placeholder="Ex.: seguir com o que começamos."
+                  aria-invalid={cobrou && erroSlot ? true : undefined}
+                  aria-describedby={
+                    cobrou && erroSlot ? "slot-texto-erro" : undefined
+                  }
                 />
+                {cobrou && erroSlot && (
+                  <p
+                    id="slot-texto-erro"
+                    role="alert"
+                    className="text-sm text-destructive"
+                  >
+                    {erroSlot}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -611,9 +756,7 @@ export function ConfirmarSlotDialog({
             </Button>
             <Button
               type="submit"
-              disabled={
-                pending || (precisaDemanda && texto.trim().length < 10)
-              }
+              disabled={pending}
               aria-busy={pending}
             >
               {pending ? (
@@ -663,15 +806,6 @@ export function JovemEspSlots({
     disponibilidade != null &&
     slotCompativel(disponibilidade, s) &&
     !choqueEm(s);
-  // um grupo por dia do slot (fuso SP via toDateStr) — a leitura "sáb 10h"
-  // é mais rápida que "sáb 28/11 às 10:00" repetida em cada chip
-  const grupos = new Map<string, string[]>();
-  for (const s of slots.slice(0, 12)) {
-    const dia = toDateStr(new Date(s));
-    const l = grupos.get(dia) ?? [];
-    l.push(s);
-    grupos.set(dia, l);
-  }
   const algumCompat = slots.some(compat);
   const espNome =
     dialogProps.especialistas.find((e) => e.id === espId)?.nome_social ||
@@ -684,41 +818,20 @@ export function JovemEspSlots({
   return (
     <>
       <div className="space-y-2.5">
-        {[...grupos.entries()].map(([dia, ss]) => (
-          <div
-            key={dia}
-            className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3"
-          >
-            <span className="shrink-0 text-xs font-medium text-muted-foreground sm:w-18">
-              {rotuloDiaSlot(ss[0]!)}
-            </span>
-            <ul className="flex flex-wrap gap-1.5">
-              {ss.map((s) => (
-                <li key={s}>
-                  <button
-                    type="button"
-                    title={`Pedir sessão ${rotuloSlot(s)}${
-                      compat(s)
-                        ? " · encaixa com você"
-                        : choqueEm(s)
-                          ? " · você já tem algo nesse horário"
-                          : ""
-                    }`}
-                    onClick={() => setSlotSel(s)}
-                    className={cn(
-                      "inline-flex min-h-11 items-center rounded-md border px-2.5 text-xs tabular-nums transition-colors",
-                      compat(s)
-                        ? "border-[var(--ok)]/60 bg-[var(--ok)]/10 font-medium text-[var(--ok-text)] hover:bg-[var(--ok)]/20"
-                        : "border-border hover:border-primary hover:bg-primary/10"
-                    )}
-                  >
-                    {fmtHoraSlot.format(new Date(s))}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <SlotsPorDia
+          slots={slots.slice(0, 12)}
+          onEscolher={setSlotSel}
+          destaque={compat}
+          dicaDe={(s) =>
+            `Pedir sessão ${rotuloSlot(s)}${
+              compat(s)
+                ? " · encaixa com você"
+                : choqueEm(s)
+                  ? " · você já tem algo nesse horário"
+                  : ""
+            }`
+          }
+        />
         {algumCompat && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span

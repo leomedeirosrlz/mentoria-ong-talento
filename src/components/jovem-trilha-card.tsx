@@ -184,7 +184,7 @@ export function JovemTrilhaCard({
         className={buttonVariants({ variant: "outline", size: "sm" })}
       >
         <VideoCamera size={15} aria-hidden />
-        Link da chamada
+        Abrir a chamada
         <span className="sr-only"> (abre em nova aba)</span>
       </a>
     );

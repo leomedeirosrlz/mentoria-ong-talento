@@ -121,7 +121,7 @@ export function Pdm({
           aria-label="Capítulos do PDM"
           className="sticky top-16 hidden self-start space-y-1 @[47.5rem]:block"
         >
-          <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="px-2 pb-1 text-xs font-semibold text-muted-foreground">
             Seu PDM
           </p>
           {capitulos.map((c) => (
@@ -356,8 +356,8 @@ function FichasPdm({
         <div
           data-campo={declaracao.id}
           className={cn(
-            "rounded-xl border-l-2 border-[var(--brand-lime)] bg-[var(--brand-lime)]/5 p-4 @xl:p-5",
-            api.erros[declaracao.id] && "ring-2 ring-destructive/60"
+            api.erros[declaracao.id] &&
+              "rounded-lg ring-2 ring-destructive/60"
           )}
         >
           <label
@@ -445,7 +445,7 @@ function FichasPdm({
  *  — expandir/recolher é o único gesto e fica no estado local da árvore. */
 function PreviewPlano({ nos }: { nos: PdmNo[] }) {
   return (
-    <section className="rounded-lg border border-dashed border-border/80 bg-muted/30 p-4">
+    <section className="border-t border-border/80 pt-4">
       <h3 className="text-sm font-semibold">Seu plano está ficando assim</h3>
       <p className="mt-0.5 text-xs text-muted-foreground">
         É assim que suas metas e submetas aparecem no Plano de
@@ -496,8 +496,8 @@ function FichaMetaPdm({
       transition={T.panel}
       style={{ overflow: "clip" }}
       className={cn(
-        "rounded-lg border border-border/80 p-4",
-        errosDoGrupo && "ring-2 ring-destructive/60"
+        "-mx-1 border-t border-border/80 px-1 pt-4 pb-1",
+        errosDoGrupo && "rounded-lg border-t-0 px-3 pb-3 ring-2 ring-destructive/60"
       )}
     >
       <h3 className="flex items-center gap-2.5 text-sm font-semibold">

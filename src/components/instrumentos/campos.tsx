@@ -397,10 +397,10 @@ export function CampoGenerico({
           aria-invalid={erro ? true : undefined}
           aria-describedby={erro ? campoErroId(campo) : undefined}
         >
-          <legend>
+          <legend className="float-left w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="mt-1.5">
+          <div className="clear-both pt-1.5">
             {campo.tipo === "sim_nao" ? (
               <SimNao
                 campo={campo}
@@ -429,10 +429,10 @@ export function CampoGenerico({
           aria-invalid={erro ? true : undefined}
           aria-describedby={erro ? campoErroId(campo) : undefined}
         >
-          <legend>
+          <legend className="float-left w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <ul className="mt-1.5 space-y-1">
+          <ul className="clear-both pt-1.5 space-y-1">
             {(campo.opcoes ?? []).map((o) => {
               const marcado = Array.isArray(valor) && valor.includes(o);
               return (
@@ -509,14 +509,16 @@ export function CampoGenerico({
           aria-invalid={erro ? true : undefined}
           aria-describedby={erro ? campoErroId(campo) : undefined}
         >
-          <legend>
+          <legend className="float-left w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <GridDisponibilidade
-            name={campo.id}
-            value={valor ?? null}
-            onChange={(v) => api.definir(campo.id, v ?? undefined)}
-          />
+          <div className="clear-both pt-1.5">
+            <GridDisponibilidade
+              name={campo.id}
+              value={valor ?? null}
+              onChange={(v) => api.definir(campo.id, v ?? undefined)}
+            />
+          </div>
           <ErroCampo campo={campo} msg={erro} />
         </fieldset>
       );
