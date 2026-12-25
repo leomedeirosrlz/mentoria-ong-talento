@@ -2,6 +2,7 @@ import { AppShell } from "@/components/app-shell";
 import { AssistenteBolhaLazy } from "@/components/assistente-bolha-lazy";
 import { DemoBar } from "@/components/demo-bar";
 import { OnboardingFlowLazy } from "@/components/onboarding-flow-lazy";
+import { GuiaLizaHost } from "@/components/guia-liza/host";
 import { getMinhaGradeOnboarding } from "@/lib/queries-especialista";
 import { ProdutoTelemetry } from "@/components/produto-telemetry";
 import { TelaConta } from "@/components/telas-conta";
@@ -201,6 +202,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       (r) => papeisIa.includes(r as AppRole)
     );
 
+  // guia na tela real (038): só os mentores têm conteúdo por enquanto
+  const ehMentor =
+    temPapel(me, "mentor_dpp") || temPapel(me, "mentor_especialista");
+
   return (
     <AppShell
       me={me}
@@ -223,7 +228,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     >
       {/* toArray atribui keys — dois filhos soltos disparavam o warning
           de "each child in a list" no render do AppShell */}
-      {Children.toArray([children, demoFloat, <ProdutoTelemetry key="telemetry" />])}
+      {Children.toArray([
+        children,
+        demoFloat,
+        <ProdutoTelemetry key="telemetry" />,
+        ehMentor && (
+          <GuiaLizaHost key="guia" pessoa={me.id} demo={demo != null} />
+        ),
+      ])}
     </AppShell>
   );
 }
