@@ -98,12 +98,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <MotionConfig reducedMotion="user">
           <ProvedorTransicaoRetrospectiva>{children}</ProvedorTransicaoRetrospectiva>
         </MotionConfig>
-        {/* mobileOffset acima da bottom nav (~57px) e do footer do wizard
-            (~68px); em demo no desktop o offset descola da pill float */}
+        {/* no celular o aviso desce do topo, logo abaixo do header (~56px):
+            o pé da tela é da ação; em demo no desktop o offset descola da
+            pill float */}
         <Toaster
           richColors
           position="bottom-right"
-          mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}
+          mobileOffset={{ top: "calc(4rem + env(safe-area-inset-top))" }}
           offset={demo ? { bottom: "4.75rem" } : undefined}
         />
       </body>

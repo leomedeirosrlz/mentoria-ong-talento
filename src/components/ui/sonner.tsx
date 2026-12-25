@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useDesktop } from "@/lib/use-desktop"
 import { CheckCircle, Info, Warning, XCircle, SpinnerGap } from "@phosphor-icons/react"
 
 /** Tema resolvido do <html> (REALIZA-192): o <Sonner> tem theme próprio —
@@ -25,6 +26,9 @@ function useTemaResolvido(): "light" | "dark" {
 }
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  // no celular o pé da tela é da ação (rodapé de sheet, barra do registro,
+  // nav): o aviso entra por cima pra nunca tapar o botão que a pessoa usa
+  const desktop = useDesktop()
   return (
     <Sonner
       theme={useTemaResolvido()}
@@ -56,6 +60,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          fontFamily: "var(--font-sans)",
           /* richColors (ativado no layout) tingido pelos tokens do tema */
           "--success-bg": "color-mix(in oklab, var(--ok) 12%, var(--popover))",
           "--success-border": "color-mix(in oklab, var(--ok) 35%, var(--border))",
@@ -77,6 +82,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         },
       }}
       {...props}
+      position={desktop ? (props.position ?? "bottom-right") : "top-center"}
     />
   )
 }

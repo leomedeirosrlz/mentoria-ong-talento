@@ -42,7 +42,7 @@ function CaixaSelecao({
           {descricao}
         </span>
       </span>
-      <span className="grid size-5 shrink-0 place-items-center rounded-md border border-border bg-background transition-colors group-data-checked:border-primary group-data-checked:bg-primary">
+      <span className="grid size-5 shrink-0 place-items-center rounded-[6px] border border-border bg-background transition-colors group-data-checked:border-primary group-data-checked:bg-primary">
         <CheckboxPrimitive.Indicator
           keepMounted
           className="grid place-items-center text-[var(--brand-ink)] transition-transform duration-150 ease-snappy data-unchecked:scale-50 data-unchecked:opacity-0"

@@ -75,7 +75,7 @@ export default function Loading() {
         <ul className="mt-3 divide-y divide-border">
           {[0, 1].map((i) => (
             <li key={i} className="flex items-start gap-3 py-3">
-              <Skeleton className="mt-0.5 size-4.5 shrink-0 rounded-md" />
+              <Skeleton className="mt-0.5 size-4.5 shrink-0 rounded-[5px]" />
               <div className="min-w-0 flex-1">
                 <Skeleton className="h-3.5 w-4/5" />
                 <Skeleton className="mt-1.5 h-3 w-1/2" />
