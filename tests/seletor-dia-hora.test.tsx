@@ -430,6 +430,7 @@ describe("remarcar: o próprio encontro não ocupa o lugar dele", () => {
   const noDia = (hora: string, rotulo: string) => ({
     inicio: new Date(`2026-11-25T${hora}:00-03:00`).toISOString(),
     rotulo,
+    rotuloArtigo: rotulo,
   });
   const chips = () =>
     [...document.querySelectorAll('[role="radio"]')].map(
