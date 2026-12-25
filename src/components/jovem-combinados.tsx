@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { CaretDown, ListChecks, Plus, X } from "@phosphor-icons/react";
@@ -44,6 +44,10 @@ export function JovemCombinados({
   const [mostrarTodosAbertos, setMostrarTodosAbertos] = useState(false);
   const [novo, setNovo] = useState("");
   const [prazo, setPrazo] = useState("");
+  const [cobrou, setCobrou] = useState(false);
+  const campoRef = useRef<HTMLInputElement>(null);
+  const idErro = useId();
+  const faltaTexto = cobrou && novo.trim().length < 2;
   const router = useRouter();
   // demo: criar/marcar mexem em estado local — nenhuma action roda (o
   // stub recusa escrita com DEMO_MSG; o gesto segue funcionando)
@@ -83,7 +87,12 @@ export function JovemCombinados({
 
   function adicionar() {
     const limpo = novo.trim();
-    if (limpo.length < 2 || !duplaId) return;
+    if (limpo.length < 2 || !duplaId) {
+      setCobrou(true);
+      campoRef.current?.focus();
+      return;
+    }
+    setCobrou(false);
     const prazoLimpo = prazo.trim();
     setNovo("");
     setPrazo("");
@@ -130,13 +139,17 @@ export function JovemCombinados({
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             setFormAberto(false);
+            setCobrou(false);
             setNovo("");
             setPrazo("");
           }
         }}
       >
         <Input
+          ref={campoRef}
           autoFocus
+          aria-invalid={faltaTexto ? true : undefined}
+          aria-describedby={faltaTexto ? idErro : undefined}
           value={novo}
           onChange={(e) => setNovo(e.target.value)}
           maxLength={500}
@@ -145,19 +158,21 @@ export function JovemCombinados({
           disabled={pending}
           className="h-11 min-w-0 flex-1 basis-48 border-0 bg-muted/40 px-3 shadow-none focus-visible:ring-1 md:h-9"
         />
-        <Input
-          type="date"
-          value={prazo}
-          onChange={(e) => setPrazo(e.target.value)}
-          aria-label="Prazo (opcional)"
-          disabled={pending}
-          className="h-11 w-40 shrink-0 border-0 bg-muted/40 px-3 shadow-none focus-visible:ring-1 md:h-9"
-        />
+        <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          Prazo (opcional)
+          <Input
+            type="date"
+            value={prazo}
+            onChange={(e) => setPrazo(e.target.value)}
+            disabled={pending}
+            className="h-11 w-40 border-0 bg-muted/40 px-3 text-foreground shadow-none focus-visible:ring-1 md:h-9"
+          />
+        </label>
         <Button
           type="submit"
           size="sm"
           variant="outline"
-          disabled={pending || novo.trim().length < 2}
+          disabled={pending}
         >
           Adicionar
         </Button>
@@ -168,6 +183,7 @@ export function JovemCombinados({
           aria-label="Fechar"
           onClick={() => {
             setFormAberto(false);
+            setCobrou(false);
             setNovo("");
             setPrazo("");
           }}
@@ -175,6 +191,11 @@ export function JovemCombinados({
         >
           <X aria-hidden />
         </Button>
+        {faltaTexto && (
+          <p id={idErro} role="alert" className="w-full text-sm text-destructive">
+            Escreva o combinado antes de adicionar.
+          </p>
+        )}
       </form>
     ) : (
       <Button

@@ -321,17 +321,27 @@ export function SeletorDiaHora({
     [datasOrdenadas]
   );
   const hoje = sugestoes?.hoje ?? hojeProp ?? toDateStr(new Date());
+  // o encontro que está sendo remarcado não ocupa o próprio lugar. Só uma
+  // entrada sai: outro compromisso no mesmo instante continua valendo
+  const inicioAtual = compararCom
+    ? new Date(`${compararCom.data}T${compararCom.hora}:00-03:00`).getTime()
+    : null;
   const ocupados = useMemo(() => {
     const vistos = new Set<string>();
+    let faltaTirar = inicioAtual != null;
     return [...(sugestoes?.ocupados ?? []), ...(ocupadosExtra ?? [])].filter(
       (o) => {
         const chave = `${o.inicio}|${o.rotulo}`;
         if (vistos.has(chave)) return false;
         vistos.add(chave);
+        if (faltaTirar && new Date(o.inicio).getTime() === inicioAtual) {
+          faltaTirar = false;
+          return false;
+        }
         return true;
       }
     );
-  }, [sugestoes?.ocupados, ocupadosExtra]);
+  }, [sugestoes?.ocupados, ocupadosExtra, inicioAtual]);
   const ocupadosIso = useMemo(() => ocupados.map((o) => o.inicio), [ocupados]);
 
   // janela civil do campo de data — o piso/teto explícito ganha do modo;
@@ -439,9 +449,8 @@ export function SeletorDiaHora({
     (compararCom == null ||
       diaEfetivo !== compararCom.data ||
       horaEfetiva !== compararCom.hora);
-  // o slot do par atual consta dos ocupados — ele é "ocupado" pelo próprio
-  // encontro: sem a mesma comparação o confirm trava até pra trocar só o
-  // link. Choque só conta quando o par realmente muda.
+  // choque só conta quando o par realmente muda: trocar só o link de um
+  // encontro que já nasceu em cima de outro compromisso não pode travar
   const choque = useMemo(
     () =>
       sugestoes && diaEfetivo && horaEfetiva && dataMudou

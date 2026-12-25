@@ -58,7 +58,7 @@ export function PrivacidadeCard({
       <div className="mt-4 space-y-4">
         <label
           className={cn(
-            "flex items-start gap-3 rounded-lg border border-border px-3.5 py-3 text-sm",
+            "flex items-start gap-3 text-sm",
             (pending || !temWhatsapp) && "opacity-60"
           )}
         >

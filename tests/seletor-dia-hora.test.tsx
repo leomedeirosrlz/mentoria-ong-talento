@@ -426,6 +426,53 @@ describe("chips com sugestoes — 'Outro dia' abre o picker nativo", () => {
   });
 });
 
+describe("remarcar: o próprio encontro não ocupa o lugar dele", () => {
+  const noDia = (hora: string, rotulo: string) => ({
+    inicio: new Date(`2026-11-25T${hora}:00-03:00`).toISOString(),
+    rotulo,
+  });
+  const chips = () =>
+    [...document.querySelectorAll('[role="radio"]')].map(
+      (el) => el.getAttribute("aria-label") ?? el.textContent ?? ""
+    );
+
+  async function abrir(ocupados: SeletorSugestoes["ocupados"]) {
+    const { desmontar } = montar(
+      <SeletorDiaHora
+        {...base}
+        numero={5}
+        modo="futuro"
+        pedeMotivo
+        compararCom={{ data: "2026-11-25", hora: "19:00" }}
+        inicial={{ data: "2026-11-25", hora: "19:00" }}
+        sugestoes={{ ...SUGESTOES, ocupados }}
+        onConfirmar={() => {}}
+      />
+    );
+    await assentar();
+    const tela = { chips: chips().join(" "), texto: document.body.textContent };
+    desmontar();
+    return tela;
+  }
+
+  it("tira só o encontro que está mudando", async () => {
+    const { chips, texto } = await abrir([
+      noDia("19:00", "5º encontro com Ricardo"),
+    ]);
+    expect(chips).toContain("19:00");
+    expect(chips).not.toContain("5º encontro com Ricardo");
+    expect(texto).not.toContain("sugeridos estão ocupados");
+  });
+
+  it("outro compromisso no mesmo instante segue avisado", async () => {
+    const { chips } = await abrir([
+      noDia("19:00", "5º encontro com Ricardo"),
+      noDia("19:00", "Sessão com Sofia"),
+    ]);
+    expect(chips).toContain("Sessão com Sofia");
+  });
+});
+
 describe("dialogs que embrulham o seletor", () => {
   it("JovemAgendarDialog: select 'Qual encontro?' (#numero-select) preenche a data", async () => {
     const { alvo, desmontar } = montar(
@@ -488,7 +535,7 @@ describe("dialogs que embrulham o seletor", () => {
       digitar(campoHora(), "19:00");
     });
     await assentar();
-    act(() => clicar(botao(document, "Registrar e continuar")));
+    act(() => clicar(botao(document.querySelector('[role="dialog"]')!, "Registrar encontro")));
     await assentar();
     const titulo = document.querySelector('[data-slot="dialog-title"]');
     expect(titulo?.textContent).toContain("4º encontro");
@@ -671,9 +718,9 @@ describe("dialogs que embrulham o seletor", () => {
     await assentar();
     const dlg = document.querySelector('[role="dialog"]');
     expect(dlg?.textContent).toContain(
-      "Todos os encontros do guia que já venceram estão na sua agenda."
+      "Não há encontro para você registrar agora."
     );
-    expect(dlg?.textContent).toContain("Esse quem registra é o seu mentor");
+    expect(dlg?.textContent).toContain("quem registra é o seu mentor");
     desmontar();
   });
 });

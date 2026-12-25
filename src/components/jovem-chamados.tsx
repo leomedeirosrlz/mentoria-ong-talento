@@ -10,6 +10,15 @@ import { cn } from "@/lib/utils";
 import { ChamadoDetalhe } from "@/components/chamado-detalhe";
 import { ChamadoStatusBadge, UrgenciaMarca, relTempo } from "@/components/chamados-shared";
 
+/** O que o jovem lê no lugar do nome interno da categoria (o gravado não muda). */
+const CATEGORIA_JOVEM: typeof CHAMADO_CATEGORIA_LABEL = {
+  agenda: "Encontros e horários",
+  metodologia: "Mentoria",
+  plataforma: "Com o app",
+  urgencia: "Urgente",
+  outro: "Outro assunto",
+};
+
 /** "Meus pedidos" do jovem na home (0084): os chamados dele com a conversa
  *  pública — sem comentário interno, sem nome de quem respondeu, sem existir
  *  na fila do mentor. A seção é a âncora `#apoio` da home — links antigos de
@@ -109,7 +118,7 @@ export function JovemChamados({
                 </div>
                 <div className="mt-1 flex items-center gap-2">
                   <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                    {[CHAMADO_CATEGORIA_LABEL[c.categoria], relTempo(c.updated_at)]
+                    {[CATEGORIA_JOVEM[c.categoria], relTempo(c.updated_at)]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>

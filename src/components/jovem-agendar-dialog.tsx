@@ -118,9 +118,12 @@ export function JovemAgendarDialog({
   } | null>(null);
   const timerConflito = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [numeroSel, setNumeroSel] = useState(numeroInicial);
   const mudaSel = useCallback(
-    (sel: { data: string | null; hora: string | null }) =>
-      setValorData(sel.data && sel.hora ? `${sel.data}T${sel.hora}` : ""),
+    (sel: { data: string | null; hora: string | null; numero: number }) => {
+      setValorData(sel.data && sel.hora ? `${sel.data}T${sel.hora}` : "");
+      setNumeroSel(sel.numero);
+    },
     []
   );
 
@@ -170,7 +173,7 @@ export function JovemAgendarDialog({
     // de hoje já passado ainda passa; a RPC recusa, o aviso antecipa
     if (local <= paraInputLocal(new Date())) {
       setAviso(
-        "Agendar é sempre pra frente. Escolha uma data e horário futuros."
+        "Esse horário já passou. Escolha uma data e um horário que ainda vão chegar."
       );
       return;
     }
@@ -215,7 +218,7 @@ export function JovemAgendarDialog({
             trigger ?? (
               <Button variant={atual ? "outline" : "default"} size="sm">
                 <CalendarPlus size={16} />
-                {atual ? "Remarcar" : "Agendar encontro"}
+                {atual ? "Remarcar encontro" : "Agendar encontro"}
               </Button>
             )
           ),
@@ -249,7 +252,11 @@ export function JovemAgendarDialog({
         compararCom={compararCom}
         rotuloDia="Dia"
         titulo={
-          atual || numero ? `${numeroInicial}º encontro` : "Agendar encontro"
+          atual
+            ? `Remarcar o ${numeroInicial}º encontro`
+            : numeroSel
+              ? `Agendar o ${numeroSel}º encontro`
+              : "Agendar encontro"
         }
         descricao={
           atual
@@ -269,8 +276,7 @@ export function JovemAgendarDialog({
             original e pede a nova */}
         {atual?.data_hora && valorAtual && valorAtual <= agora && (
           <p className="text-xs text-muted-foreground">
-            Estava marcado pra {formatDiaHora(atual.data_hora)}.{" "}
-            Escolha a nova data.
+            Estava marcado pra {formatDiaHora(atual.data_hora)}.
           </p>
         )}
         <p className="text-xs text-muted-foreground">

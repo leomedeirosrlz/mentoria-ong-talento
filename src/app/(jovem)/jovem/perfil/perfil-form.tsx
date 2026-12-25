@@ -8,6 +8,14 @@ import {
   CampoUf,
 } from "@/components/campos-pessoais";
 import { SignOutButton } from "@/components/signout-button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { FormSurface } from "@/components/form-surface";
 import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -221,23 +229,23 @@ export function DadosSecao({ me }: { me: Profile }) {
         <DialogoDados me={me} />
       </div>
       <dl className="mt-4 space-y-4">
-        <Linha rotulo="Nome social" valor={me.nome_social?.trim() || "—"} />
-        <Linha rotulo="WhatsApp" valor={formatWhatsApp(me.whatsapp) || "—"} />
+        <Linha rotulo="Como quer ser chamado(a)" valor={me.nome_social?.trim() || "Não informado"} />
+        <Linha rotulo="WhatsApp" valor={formatWhatsApp(me.whatsapp) || "Não informado"} />
         <div className="grid gap-4 sm:grid-cols-3">
           <Linha
             rotulo="Cidade"
-            valor={me.cidade?.trim() || "—"}
+            valor={me.cidade?.trim() || "Não informado"}
             className="sm:col-span-2"
           />
-          <Linha rotulo="UF" valor={me.uf?.trim() || "—"} />
+          <Linha rotulo="UF" valor={me.uf?.trim() || "Não informado"} />
         </div>
         <Linha
           rotulo="Interesses"
           valor={
-            me.interesses?.length ? <ChipsTags itens={me.interesses} /> : "—"
+            me.interesses?.length ? <ChipsTags itens={me.interesses} /> : "Não informado"
           }
         />
-        <Linha rotulo="Sobre você" valor={me.bio?.trim() || "—"} />
+        <Linha rotulo="Sobre você" valor={me.bio?.trim() || "Não informado"} />
       </dl>
     </section>
   );
@@ -262,6 +270,7 @@ export function FotoPerfil({
   fallbackSrc: string | null;
 }) {
   const supabase = useMemo(() => createClient(), []);
+  const [confirmando, setConfirmando] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [src, setSrc] = useState<string | null>(inicial);
   const [uploading, setUploading] = useState(false);
@@ -298,6 +307,7 @@ export function FotoPerfil({
   }
 
   async function removerFoto() {
+    setConfirmando(false);
     setUploading(true);
     try {
       const res = await setAvatarJovem(null);
@@ -351,12 +361,30 @@ export function FotoPerfil({
           variant="ghost"
           size="sm"
           disabled={uploading}
-          onClick={removerFoto}
+          onClick={() => setConfirmando(true)}
           className="text-muted-foreground"
         >
           Remover foto
         </Button>
       )}
+      <Dialog open={confirmando} onOpenChange={setConfirmando}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Remover sua foto?</DialogTitle>
+          </DialogHeader>
+          <DialogDescription>
+            Seu perfil fica sem a foto. Você pode enviar outra quando quiser.
+          </DialogDescription>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmando(false)}>
+              Voltar
+            </Button>
+            <Button variant="destructive" onClick={removerFoto}>
+              Remover foto
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -519,28 +547,28 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
             <dl className="space-y-4">
               <Linha
                 rotulo="Seus objetivos com a mentoria"
-                valor={perfil.objetivos?.trim() || "—"}
+                valor={perfil.objetivos?.trim() || "Não informado"}
                 pendente={!perfil.objetivos?.trim()}
               />
               <Linha
                 rotulo="O que te motiva"
-                valor={perfil.motivacao?.trim() || "—"}
+                valor={perfil.motivacao?.trim() || "Não informado"}
                 pendente={!perfil.motivacao?.trim()}
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Linha
                   rotulo="Escolaridade"
-                  valor={escolaridadeRotulo || "—"}
+                  valor={escolaridadeRotulo || "Não informado"}
                   pendente={!perfil.escolaridade}
                 />
                 <Linha
                   rotulo="Como você chegou"
-                  valor={perfil.origem?.trim() || "—"}
+                  valor={perfil.origem?.trim() || "Não informado"}
                 />
               </div>
               <Linha
                 rotulo="ONG de origem"
-                valor={perfil.ong_origem?.trim() || "—"}
+                valor={perfil.ong_origem?.trim() || "Não informado"}
               />
             </dl>
             <p className="mt-4 text-xs text-muted-foreground">
@@ -638,7 +666,7 @@ export function DisponibilidadeCard({
       <dl className="mt-4 space-y-4">
         <Linha
           rotulo="Dias e períodos livres"
-          valor={disponibilidadeTexto(grade) ?? "—"}
+          valor={disponibilidadeTexto(grade) ?? "Não informado"}
           pendente={vazia}
         />
       </dl>

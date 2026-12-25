@@ -536,7 +536,7 @@ export default async function JovemAgenda() {
               trigger={
                 <Button variant="outline" size="sm">
                   <ClockCounterClockwise size={15} aria-hidden />
-                  Registrar encontro
+                  Registrar encontro já realizado
                 </Button>
               }
             />
@@ -565,7 +565,7 @@ export default async function JovemAgenda() {
                   trigger={
                     <Button variant="ghost" size="sm">
                       <ClockCounterClockwise size={15} aria-hidden />
-                      Registrar encontro
+                      Registrar encontro já realizado
                     </Button>
                   }
                 />
@@ -954,7 +954,7 @@ export default async function JovemAgenda() {
                             className="-ml-2.5"
                           >
                             <ClockCounterClockwise size={15} aria-hidden />
-                            Encontro que não aparece aqui?
+                            Registrar encontro já realizado
                           </Button>
                         }
                       />

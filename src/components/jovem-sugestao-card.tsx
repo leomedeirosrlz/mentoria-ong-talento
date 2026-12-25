@@ -14,6 +14,14 @@ import type { JovemEspecialista, SolicitacaoEspecialista } from "@/lib/types";
 import { Avatar } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { FormSurface } from "@/components/form-surface";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -96,7 +104,10 @@ export function SugestaoEspecialistaCard({
   const [demanda, setDemanda] = useState(s.demanda ?? "");
   const [objetivo, setObjetivo] = useState(s.motivo ?? "");
   const [esp, setEsp] = useState(s.especialista_desejado_id ?? QUALQUER);
+  const [dispensando, setDispensando] = useState(false);
+  const [cobrou, setCobrou] = useState(false);
   const router = useRouter();
+  const faltaDemanda = demanda.trim().length < 10;
 
   const autor = s.solicitante?.nome ?? "Seu mentor";
   const sugerido = s.especialista_desejado_id
@@ -104,6 +115,11 @@ export function SugestaoEspecialistaCard({
     : undefined;
 
   function confirmar() {
+    if (faltaDemanda) {
+      setCobrou(true);
+      document.getElementById("sug-demanda")?.focus();
+      return;
+    }
     start(async () => {
       try {
         const res = await confirmarSugestaoEspecialista({
@@ -134,6 +150,7 @@ export function SugestaoEspecialistaCard({
           return;
         }
         toast.success("Sugestão dispensada.");
+        setDispensando(false);
         router.refresh();
       } catch {
         toast.error("Sem conexão. Tente de novo.");
@@ -157,7 +174,7 @@ export function SugestaoEspecialistaCard({
         </p>
         {s.motivo && (
           <p className="mt-1.5 text-sm leading-relaxed break-words">
-            <span className="font-medium">Objetivo:</span> {s.motivo}
+            <span className="font-medium">O que você quer alcançar:</span> {s.motivo}
           </p>
         )}
         {sugerido ? (
@@ -194,7 +211,7 @@ export function SugestaoEspecialistaCard({
         <Button
           size="sm"
           variant="outline"
-          onClick={dispensar}
+          onClick={() => setDispensando(true)}
           disabled={pending}
           className="w-full sm:w-auto"
         >
@@ -203,11 +220,30 @@ export function SugestaoEspecialistaCard({
         </Button>
       </div>
 
+      <Dialog open={dispensando} onOpenChange={setDispensando}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Dispensar a sugestão?</DialogTitle>
+          </DialogHeader>
+          <DialogDescription className="leading-relaxed">
+            Nenhum pedido é enviado e a sugestão sai da sua página.
+          </DialogDescription>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDispensando(false)}>
+              Voltar
+            </Button>
+            <Button variant="destructive" onClick={dispensar} disabled={pending}>
+              {pending ? "Salvando…" : "Dispensar sugestão"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <FormSurface
         open={open}
         onOpenChange={setOpen}
         titulo="Confirmar pedido de especialista"
-        descricao="A sugestão é do seu mentor, mas a demanda é sua. Ajuste o que quiser antes de enviar."
+        descricao="Seu mentor sugeriu, mas quem decide é você. Ajuste o que quiser antes de enviar."
         size="lg"
         confirmarFechar={dirty}
         footer={
@@ -219,11 +255,7 @@ export function SugestaoEspecialistaCard({
             >
               Cancelar
             </Button>
-            <Button
-              type="submit"
-              form={formId}
-              disabled={pending || demanda.trim().length < 10}
-            >
+            <Button type="submit" form={formId} disabled={pending}>
               {pending ? "Enviando…" : "Enviar pedido"}
             </Button>
           </>
@@ -231,6 +263,7 @@ export function SugestaoEspecialistaCard({
       >
         <form
           id={formId}
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             confirmar();
@@ -238,7 +271,7 @@ export function SugestaoEspecialistaCard({
           className="space-y-4"
         >
           <div className="space-y-2">
-            <Label htmlFor="sug-demanda">Tema</Label>
+            <Label htmlFor="sug-demanda">No que você precisa de ajuda?</Label>
             <Textarea
               id="sug-demanda"
               value={demanda}
@@ -246,17 +279,27 @@ export function SugestaoEspecialistaCard({
               minLength={10}
               maxLength={1000}
               rows={3}
+              aria-invalid={cobrou && faltaDemanda ? true : undefined}
+              aria-describedby={
+                cobrou && faltaDemanda ? "sug-demanda-erro" : undefined
+              }
             />
+            {cobrou && faltaDemanda && (
+              <p id="sug-demanda-erro" role="alert" className="text-sm text-destructive">
+                Escreva um pouco mais: pelo menos 10 letras.
+              </p>
+            )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="sug-objetivo">Objetivo (opcional)</Label>
+            <Label htmlFor="sug-objetivo">
+              O que isso te ajuda a alcançar? (opcional)
+            </Label>
             <Textarea
               id="sug-objetivo"
               value={objetivo}
               onChange={(e) => setObjetivo(e.target.value)}
               maxLength={500}
               rows={2}
-              placeholder="O que você quer destravar com essa trilha?"
             />
           </div>
           <EspecialistaSeletor

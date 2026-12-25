@@ -77,6 +77,8 @@ export function JovemAgendarSugestao({
   } | null>(null);
 
   const principal = sugestoes.principal;
+  // o título acompanha o "Outro encontro" escolhido dentro do seletor
+  const [numeroSel, setNumeroSel] = useState(numero);
 
   /** O toque único do cartão e o "Confirmar" do seletor dividem o mesmo
    *  submit: choque local primeiro (cobre todas as duplas — a RPC só olha
@@ -249,6 +251,9 @@ export function JovemAgendarSugestao({
             numero={numero}
             numeros={numeros}
             comQuem={comQuem}
+            descricao={`Com ${comQuem} · ${rotuloOrigem(principal.origem)}`}
+            titulo={`Agendar o ${numeroSel}º encontro`}
+            onMudanca={(m) => setNumeroSel(m.numero)}
             inicial={principal}
             sugestoes={sugestoes}
             pending={pending}

@@ -414,10 +414,10 @@ function NoPdm({
                   variant="ghost"
                   size="xs"
                   onClick={() => verOrigem(no)}
-                  aria-label={`Ver resposta do jovem: "${no.titulo}"`}
+                  aria-label={`Ver resposta original: "${no.titulo}"`}
                   className={ACAO_DISCRETA}
                 >
-                  Ver resposta do jovem
+                  Ver resposta original
                 </Button>
               )}
             </div>
