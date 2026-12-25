@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ArrowSquareOut } from "@phosphor-icons/react";
+import { CaretRight } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 
 import { toggleEncaminhamento } from "@/lib/actions";
@@ -11,9 +11,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
 /** Item "combinado aberto" da home do mentor: marca feito na hora (o mesmo
- *  toggleEncaminhamento da ficha) e ainda oferece o link direto pro item —
- *  o checkbox cobre o gesto comum, a ficha cobre o contexto. Gramática do
- *  EncaminhamentosList: checkbox do kit dentro do label. */
+ *  toggleEncaminhamento da ficha) e o texto abre o item na ficha. Só a caixa
+ *  marca: tocar no texto pra ler não pode concluir o combinado sem querer. */
 export function CombinadoCheck({
   id,
   duplaId,
@@ -33,16 +32,12 @@ export function CombinadoCheck({
   const [pending, start] = useTransition();
 
   return (
-    <li className="flex items-start gap-2">
-      <label
-        className={cn(
-          "group flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 py-2 sm:py-1 transition-colors",
-          pending && "opacity-60"
-        )}
-      >
+    <li className={cn("flex items-start gap-1", pending && "opacity-60")}>
+      <label className="group -ml-3 grid size-11 shrink-0 cursor-pointer place-items-center md:-ml-2 md:pointer-fine:size-8">
         <Checkbox
           checked={feito}
           disabled={pending}
+          aria-label={`Marcar como feito: ${descricao}`}
           onCheckedChange={() => {
             if (feito) return; // já fechado — o refresh remove da lista
             setFeito(true);
@@ -59,9 +54,15 @@ export function CombinadoCheck({
               }
             });
           }}
-          className="mt-0.5 group-hover:border-foreground"
+          className="group-hover:border-foreground"
         />
-        <span className="min-w-0 text-sm">
+      </label>
+      <Link
+        href={`/duplas/${duplaId}#combinado-${id}`}
+        prefetch={false}
+        className="group flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-md py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 md:pointer-fine:py-1.5"
+      >
+        <span className="min-w-0 flex-1 break-words group-hover:underline group-hover:underline-offset-2">
           {descricao}
           {prazoLabel && (
             <span
@@ -77,14 +78,11 @@ export function CombinadoCheck({
             </span>
           )}
         </span>
-      </label>
-      <Link
-        href={`/duplas/${duplaId}#combinado-${id}`}
-        prefetch={false}
-        aria-label="Ver combinado na ficha da dupla"
-        className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
-      >
-        <ArrowSquareOut size={15} aria-hidden />
+        <CaretRight
+          size={14}
+          aria-hidden
+          className="mt-0.5 shrink-0 text-muted-foreground"
+        />
       </Link>
     </li>
   );

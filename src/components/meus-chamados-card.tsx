@@ -29,7 +29,7 @@ export function MeusChamadosCard({
   return (
     <section aria-labelledby="meus-chamados-titulo">
       <Card mobileFlat="section">
-        <CardContent className="sm:py-5">
+        <CardContent>
           <div className="flex flex-wrap items-center gap-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--brand-lime)]/25 text-foreground">
               <Lifebuoy size={20} aria-hidden />

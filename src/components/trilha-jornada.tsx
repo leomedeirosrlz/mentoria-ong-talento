@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Flag, FlagCheckered, Medal, Trophy } from "@phosphor-icons/react";
 import {
@@ -85,7 +85,7 @@ function rotuloNo(no: NoJornada, atual: boolean, sessao: boolean): string {
       base = `${n}, regularizado por resumo`;
       break;
     case "limbo":
-      base = `${n}, agendad${oa} para ${formatDate(no.encontro?.data_hora)}, já passou, aguardando confirmação`;
+      base = `${n}, agendad${oa} para ${formatDate(no.encontro?.data_hora)}, já passou, falta registrar`;
       break;
     case "agendado":
       base = `${n}, agendad${oa} para ${formatDate(no.encontro?.data_hora)}`;
@@ -99,9 +99,33 @@ function rotuloNo(no: NoJornada, atual: boolean, sessao: boolean): string {
         : `${n}, a realizar, data a combinar`;
       break;
   }
-  if (atual) base += " · próximo passo";
+  if (atual && no.estado !== "limbo") base += " · próximo passo";
   if (no.marco) base += ` · marco: ${(sessao ? MARCO_SR_SESSAO : MARCO_SR)[no.marco]}`;
   return base;
+}
+
+/** O limbo começa no horário marcado; enquanto a chamada dura ainda não há
+ *  o que cobrar (mesma régua da limboFechado, usada no card da home). */
+function comChamadaNoAr(no: NoJornada, agoraMs: number): NoJornada {
+  const e = no.encontro;
+  if (no.estado !== "limbo" || !e?.data_hora) return no;
+  const fim = new Date(e.data_hora).getTime() + Math.max(e.duracao_min, 0) * 60_000;
+  return fim < agoraMs ? no : { ...no, estado: "agendado" };
+}
+
+/** "o 2º e o 3º encontro" / "a sessão 1" — o que já passou sem registro. */
+function faltaRegistrar(nos: NoJornada[], sessao: boolean): string | null {
+  const numeros = nos
+    .filter((n) => n.estado === "pendente_registro" || n.estado === "limbo")
+    .map((n) => n.numero);
+  if (numeros.length === 0) return null;
+  if (numeros.length > 3)
+    return `Falta registrar ${numeros.length} ${sessao ? "sessões" : "encontros"}.`;
+  const lista = new Intl.ListFormat("pt-BR").format(
+    numeros.map((n) => (sessao ? String(n) : `o ${n}º`))
+  );
+  if (!sessao) return `Falta registrar ${lista} encontro.`;
+  return `Falta registrar ${numeros.length > 1 ? "as sessões" : "a sessão"} ${lista}.`;
 }
 
 /** Caption do passo atual: o que falta fazer, em texto — cor nunca é o único
@@ -109,19 +133,17 @@ function rotuloNo(no: NoJornada, atual: boolean, sessao: boolean): string {
 function textoProximo(no: NoJornada | undefined, sessao: boolean): string | null {
   if (!no) return null;
   const proxim = sessao ? "Próxima" : "Próximo";
-  const passo = sessao ? `sessão ${no.numero}` : `${no.numero}º`;
+  const passo = sessao ? `sessão ${no.numero}` : `${no.numero}º encontro`;
   const oa = sessao ? "a" : "o";
-  if (no.estado === "limbo")
-    return `${proxim}: ${passo} · agendad${oa} ${formatDate(no.encontro?.data_hora)}, aguardando confirmação`;
   if (no.estado === "agendado")
-    return `${proxim}: ${passo} · agendad${oa} ${formatDateTime(no.encontro?.data_hora)}`;
+    return `${proxim}: ${passo}, ${formatDateTime(no.encontro?.data_hora)}.`;
   if (no.estado === "nao_aconteceu")
     // o "não aconteceu" é sempre marcação de alguém (mentor, jovem ou
     // coord) — se foi engano, o caminho de volta é o Desfazer na linha
-    return `${proxim}: ${passo} · não aconteceu · remarcar ou desfazer`;
+    return `${sessao ? "A" : "O"} ${passo} não aconteceu. Dá para remarcar ou desfazer.`;
   return no.evento.data
-    ? `${proxim}: ${passo} · sugerido ${formatDate(no.evento.data)}`
-    : `${proxim}: ${passo} · data a combinar`;
+    ? `${proxim}: ${passo}, sugerid${oa} ${formatDate(no.evento.data)}.`
+    : `${proxim}: ${passo}, data a combinar.`;
 }
 
 /** Mapa do ciclo da dupla: os encontros oficiais da janela como trilha de
@@ -141,6 +163,7 @@ export function TrilhaJornada({
   sessao?: boolean;
 }) {
   const refAtual = useRef<HTMLLIElement | null>(null);
+  const [agoraMs] = useState(() => Date.now());
   const { ref: refStrip, maskStyle } = useFadeX<HTMLOListElement>();
 
   // strip rola horizontal só no mobile (16 alvos de 44px ≈ 800px > 375px) —
@@ -165,16 +188,22 @@ export function TrilhaJornada({
 
   if (jornada.nos.length < 2) return null;
 
-  const noAtual = jornada.nos.find((n) => n.numero === jornada.proximoNumero);
-  const estadosPresentes = new Set(jornada.nos.map((n) => n.estado));
+  const nos = jornada.nos.map((n) => comChamadaNoAr(n, agoraMs));
+
+  const noAtual = nos.find((n) => n.numero === jornada.proximoNumero);
+  const estadosPresentes = new Set(nos.map((n) => n.estado));
+  // passo atual que já passou não é "próximo": é pendência
+  const atualPassou = noAtual?.estado === "limbo";
   const legenda: { chave: "realizado_completo" | "pendente_registro" | "proximo"; texto: string }[] = [
     ...(estadosPresentes.has("realizado_completo")
       ? [{ chave: "realizado_completo" as const, texto: "feito" }]
       : []),
-    ...(estadosPresentes.has("pendente_registro")
-      ? [{ chave: "pendente_registro" as const, texto: "pendente" }]
+    ...(estadosPresentes.has("pendente_registro") || estadosPresentes.has("limbo")
+      ? [{ chave: "pendente_registro" as const, texto: "falta registrar" }]
       : []),
-    ...(noAtual ? [{ chave: "proximo" as const, texto: "próximo" }] : []),
+    ...(noAtual
+      ? [{ chave: "proximo" as const, texto: atualPassou ? "você está aqui" : "próximo" }]
+      : []),
   ];
   const percorrido = (n: NoJornada) =>
     n.estado === "realizado_completo" ||
@@ -191,6 +220,11 @@ export function TrilhaJornada({
           : jornada.completa
             ? `Jornada concluída: ${progressoTrilha({ esp: sessao, feitos: jornada.total, total: jornada.total })}.`
             : null;
+  const pendencia = caption ? null : faltaRegistrar(nos, sessao);
+  const proximo =
+    caption || atualPassou || noAtual?.estado === "pendente_registro"
+      ? null
+      : textoProximo(noAtual, sessao);
 
   return (
     <section aria-label="Jornada da dupla">
@@ -211,11 +245,11 @@ export function TrilhaJornada({
       <ol
         ref={refStrip}
         style={maskStyle}
-        className="mt-1 flex items-center overflow-x-auto overscroll-x-contain scroll-px-4 pt-2.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="mt-1 flex items-center overflow-x-auto overscroll-x-contain scroll-px-4 px-1.5 pt-2.5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {jornada.nos.map((no, i) => {
+        {nos.map((no, i) => {
           const atual = no.numero === jornada.proximoNumero;
-          const viradaFase = i > 0 && no.evento.fase !== jornada.nos[i - 1].evento.fase;
+          const viradaFase = i > 0 && no.evento.fase !== nos[i - 1].evento.fase;
           const rotulo = rotuloNo(no, atual, sessao);
           const IconeMarco = no.marco ? ICONE_MARCO[no.marco] : null;
           return (
@@ -234,7 +268,7 @@ export function TrilhaJornada({
                     // encolhe: 16 nós de 24px + mínimos precisam caber no card
                     // de ~448px (xl com 2 colunas) sem rolar
                     viradaFase ? "min-w-3 sm:min-w-2" : "min-w-1.5 sm:min-w-0.5",
-                    percorrido(jornada.nos[i - 1]) && percorrido(no)
+                    percorrido(nos[i - 1]) && percorrido(no)
                       ? "bg-[var(--brand-lime)]"
                       : "bg-border"
                   )}
@@ -259,16 +293,10 @@ export function TrilhaJornada({
                 >
                   <span className="relative">
                     {atual && (
-                      <>
-                        <span
-                          aria-hidden
-                          className="absolute -inset-1 rounded-full ring-2 ring-[var(--brand-lime)]"
-                        />
-                        <span
-                          aria-hidden
-                          className="absolute -inset-1 rounded-full bg-[var(--brand-lime)] animate-ping-once"
-                        />
-                      </>
+                      <span
+                        aria-hidden
+                        className="absolute -inset-1 rounded-full ring-2 ring-[var(--brand-lime)]"
+                      />
                     )}
                     <span
                       className={cn(
@@ -295,19 +323,25 @@ export function TrilhaJornada({
         })}
       </ol>
 
-      <p className="mt-1 text-xs text-muted-foreground">
-        {caption ?? (
+      <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+        {caption ? (
+          <p>{caption}</p>
+        ) : (
           <>
-            {jornada.faseAtual && (
-              <>
-                Fase {jornada.faseAtual.indice} de {jornada.faseAtual.total}:{" "}
-                {jornada.faseAtual.nome} ·{" "}
-              </>
+            {(pendencia || proximo) && (
+              <p className="text-sm text-foreground">
+                {[pendencia, proximo].filter(Boolean).join(" ")}
+              </p>
             )}
-            {textoProximo(noAtual, sessao)}
+            {jornada.faseAtual && (
+              <p>
+                Fase {jornada.faseAtual.indice} de {jornada.faseAtual.total}:{" "}
+                {jornada.faseAtual.nome}
+              </p>
+            )}
           </>
         )}
-      </p>
+      </div>
 
       {/* mini-chave junto dos dots — só os estados presentes na jornada:
           trilha no início não fala de pendência, trilha limpa não fala de
