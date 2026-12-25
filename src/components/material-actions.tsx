@@ -290,7 +290,7 @@ export function MaterialActions({ material, maxEncontro }: { material: Material;
             onClick={() => setExcluindo(true)}
           >
             <Trash size={16} data-icon="inline-start" aria-hidden />
-            Excluir
+            Excluir material
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -304,6 +304,7 @@ export function MaterialActions({ material, maxEncontro }: { material: Material;
             ? "O material e o arquivo anexado saem da biblioteca de todos os perfis. A exclusão é definitiva."
             : "O material sai da biblioteca de todos os perfis. A exclusão é definitiva."
         }
+        acao="Excluir material"
         sucesso={`Material "${material.titulo}" excluído.`}
         onConfirm={() => remover(material)}
       />
@@ -328,7 +329,7 @@ export function MaterialActions({ material, maxEncontro }: { material: Material;
             </DialogDescription>
           </DialogHeader>
           <form
-            className="min-w-0 space-y-4 overflow-hidden"
+            className="min-w-0 space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
               const fd = new FormData(e.currentTarget);
@@ -358,7 +359,7 @@ export function MaterialActions({ material, maxEncontro }: { material: Material;
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label id="mat-tipo-label">Tipo</Label>
-                <Select name="tipo" defaultValue={material.tipo}>
+                <Select name="tipo" defaultValue={material.tipo} items={TIPO_LABEL}>
                   <SelectTrigger aria-labelledby="mat-tipo-label"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(TIPO_LABEL).map(([v, l]) => (
@@ -393,7 +394,7 @@ export function MaterialActions({ material, maxEncontro }: { material: Material;
                 />
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter sticky>
               <Button
                 type="button"
                 variant="outline"

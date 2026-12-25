@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Camera, CaretDown, CheckCircle, PencilSimple } from "@phosphor-icons/react";
 import { Avatar, type PapelVisual } from "@/components/avatar";
 import {
@@ -216,6 +216,13 @@ export function CadastroDinamicoModal({
   const [uploadingFoto, setUploadingFoto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [gruposEditando, setGruposEditando] = useState<LacunaCadastroId[]>([]);
+  // o erro nasce no topo do form e o botão fica no pé: rola até ele
+  const erroRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!erro) return;
+    erroRef.current?.scrollIntoView?.({ block: "center" });
+    erroRef.current?.focus({ preventScroll: true });
+  }, [erro]);
 
   // Estados controlados dos grupos editáveis
   const [whatsapp, setWhatsapp] = useState(formatWhatsApp(dadosIniciais.whatsapp));
@@ -779,13 +786,13 @@ export function CadastroDinamicoModal({
             ? `Gênero: ${GENERO_LABELS[dadosIniciais.genero]}`
             : null,
           dadosIniciais.origem?.trim()
-            ? `Origem: ${dadosIniciais.origem.trim()}`
+            ? `Como chegou: ${dadosIniciais.origem.trim()}`
             : null,
           dadosIniciais.ehMentor && dadosIniciais.prefGeneroPar
-            ? `Preferência de par: ${PREF_GENERO_LABELS[dadosIniciais.prefGeneroPar]}`
+            ? `Preferência para a dupla: ${PREF_GENERO_LABELS[dadosIniciais.prefGeneroPar]}`
             : null,
           dadosIniciais.consentLgpdEm
-            ? `LGPD: ${formatDate(dadosIniciais.consentLgpdEm)}`
+            ? `Uso dos dados autorizado em ${formatDate(dadosIniciais.consentLgpdEm)}`
             : null,
         ].filter(Boolean);
         return partes.length ? partes.join(" · ") : "Preenchido";
@@ -859,7 +866,7 @@ export function CadastroDinamicoModal({
         <>
           <Link
             href={perfilHref}
-            className="mx-auto inline-flex min-h-10 items-center text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground sm:mx-0 sm:mr-auto sm:min-h-8"
+            className="mx-auto inline-flex min-h-11 items-center text-xs font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground sm:mx-0 sm:mr-auto sm:min-h-8"
           >
             Abrir perfil completo
           </Link>
@@ -888,6 +895,8 @@ export function CadastroDinamicoModal({
       <form id={formId} onSubmit={onSubmit} className="space-y-5">
         {erro && (
           <div
+            ref={erroRef}
+            tabIndex={-1}
             role="alert"
             className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-sm text-[var(--danger-text)]"
           >
@@ -916,7 +925,7 @@ export function CadastroDinamicoModal({
 
             {resumo.precisaConfirmar && resumo.gruposParaConferir.length > 0 && (
               <details className="group border-t border-border/60 pt-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-foreground">
                   <span>
                     Dados já preenchidos pela coordenação (conferir)
                   </span>

@@ -41,18 +41,21 @@ import {
 } from "@/components/pull-to-refresh";
 import { cn } from "@/lib/utils";
 
-/** Seção de trabalho da sidebar. Visão geral fica sem grupo (null); Ajuda
+/** Seção de trabalho da sidebar. Início fica sem grupo (null); Ajuda
  *  fecha a lista num grupo próprio — apoio, não trabalho. */
 type Grupo = "Acompanhar" | "Programa" | "Dados" | "Ajuda";
 
 // a ordem do array é a ordem de exibição dentro de cada grupo
 const NAV = [
-  { href: "/", label: "Visão geral", curto: "Início", icon: ChartLineUp, roles: null, grupo: null },
+  { href: "/", label: "Início", curto: "Início", icon: ChartLineUp, roles: null, grupo: null },
   { href: "/duplas", label: "Duplas", curto: "Duplas", icon: UserCircle, roles: ["coordenacao", "supervisor", "mentor_dpp", "mentor_especialista"], grupo: "Acompanhar" },
   { href: "/agenda", label: "Agenda", curto: "Agenda", icon: CalendarDots, roles: null, grupo: "Acompanhar" },
   // 0084: a fila de chamados é casa nova da coordenação/auxiliar — badge =
   // chamados sem dono (quem assumir primeiro trata)
   { href: "/chamados", label: "Chamados", curto: "Chamados", icon: Lifebuoy, roles: ["coordenacao", "supervisor"], grupo: "Acompanhar" },
+  // o mentor só enxerga os próprios pedidos; fora da barra do celular pra
+  // Materiais continuar lá
+  { href: "/chamados", label: "Meus chamados", curto: "Chamados", icon: Lifebuoy, roles: ["mentor_dpp", "mentor_especialista"], grupo: "Acompanhar" },
   // Fatia E3: a fila de revisão das retrospectivas agregadas é exclusiva da
   // coordenação — quem monta/revisa/publica. Rota dedicada em (app).
   { href: "/retrospectivas", label: "Retrospectivas", curto: "Retro", icon: ClockCounterClockwise, roles: ["coordenacao"], grupo: "Acompanhar" },
@@ -69,7 +72,8 @@ const NAV = [
 ] as const;
 
 type Item = (typeof NAV)[number];
-type Secao<T> = { titulo: Grupo | null; itens: T[] };
+/** `separado`: grupo sem título visível, só a divisória e o nome acessível. */
+type Secao<T> = { titulo: Grupo | null; separado?: string; itens: T[] };
 
 const GRUPOS: readonly (Grupo | null)[] = [null, "Acompanhar", "Programa", "Dados", "Ajuda"];
 
@@ -81,7 +85,7 @@ function porGrupo<T extends { grupo: Grupo | null }>(itens: readonly T[]): Secao
   })).filter((s) => s.itens.length > 0);
 }
 
-// até 7 itens a lista é simples (mentor = 6); acima disso ela agrupa por
+// até 7 itens a lista é simples (mentor = 7); acima disso ela agrupa por
 // trabalho — coordenação e, desde a Ajuda, o auxiliar (8)
 const LIMITE_LISTA_SIMPLES = 7;
 
@@ -104,7 +108,15 @@ function NavLista({
       {secoes.map((secao) => (
         // mais espaço acima do título de grupo do que abaixo: o título
         // fica preso ao grupo que ele nomeia
-        <div key={secao.titulo ?? "geral"} className="mt-5 space-y-1 first:mt-0">
+        <div
+          key={secao.titulo ?? secao.separado ?? "geral"}
+          role={secao.separado ? "group" : undefined}
+          aria-label={secao.separado}
+          className={cn(
+            "mt-5 space-y-1 first:mt-0",
+            secao.separado && "border-t border-sidebar-border pt-3"
+          )}
+        >
           {secao.titulo && (
             <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {secao.titulo}
@@ -116,6 +128,7 @@ function NavLista({
               <Link
                 key={item.href}
                 href={item.href}
+                data-guia={item.href === "/ajuda" ? "nav-ajuda" : undefined}
                 aria-current={ativo ? "page" : undefined}
                 className={cn(
                   "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0",
@@ -195,7 +208,9 @@ export function AppShell({
 
   // barra do celular: 4 destinos fixos do papel + Menu (a navegação inteira
   // num painel lateral — o drop-up "Mais" saiu, REALIZA-221)
-  const visiveis = MOBILE_PRIMEIRO.map((href) => items.find((i) => i.href === href))
+  const visiveis = MOBILE_PRIMEIRO.map((href) =>
+    items.find((i) => i.href === href && i.label !== "Meus chamados")
+  )
     .filter((i): i is Item => i != null)
     .slice(0, 4);
   const rotaNaBarra = visiveis.some((i) =>
@@ -210,6 +225,16 @@ export function AppShell({
   const secoesSidebar: Secao<Item>[] = agrupado
     ? porGrupo(items)
     : [{ titulo: null, itens: items }];
+
+  // no menu do celular o que só existe ali vem primeiro; o que já está na
+  // barra desce pro fim
+  const foraDaBarra = items.filter((i) => !visiveis.includes(i));
+  const secoesMenu: Secao<Item>[] = [
+    ...(agrupado
+      ? porGrupo(foraDaBarra)
+      : [{ titulo: null, itens: foraDaBarra }]),
+    { titulo: null, separado: "Na barra de baixo", itens: visiveis },
+  ];
 
   // navegar pelo menu (ou por fora) fecha o painel — ajuste durante o
   // render (padrão "props mudaram", igual ao provider de notificações)
@@ -385,6 +410,7 @@ export function AppShell({
               na lista implícita sem key e o React reclama no AppShell */}
           <Sheet key="nav-menu" open={menuAberto} onOpenChange={setMenuAberto}>
             <SheetTrigger
+              data-guia="nav-menu"
               aria-label={[
                 menuAtivo ? "Menu, seção atual fora da barra" : "Menu",
                 chamadosForaDaBarra ? `${chamadosSemDono} chamados na fila` : null,
@@ -430,7 +456,7 @@ export function AppShell({
               </div>
               <nav aria-label="Menu" className="flex-1 px-3 pb-3">
                 <NavLista
-                  secoes={secoesSidebar}
+                  secoes={secoesMenu}
                   pathname={pathname}
                   chamadosSemDono={chamadosSemDono}
                   pill="nav-sheet"

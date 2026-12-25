@@ -14,7 +14,10 @@ export default function Loading() {
       {/* cabeçalho: faixa de papel da dupla no topo, nomes, meta, estado e ação */}
       <header className="relative overflow-hidden rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5">
         <Skeleton className="absolute inset-x-0 top-0 h-1 rounded-none" />
-        <Skeleton className="h-8 w-72 max-w-full" />
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <Skeleton className="h-11 w-24 rounded-full" />
+          <Skeleton className="h-8 w-72 max-w-full" />
+        </div>
         <Skeleton className="mt-2 h-4 w-56 max-w-full" />
         <div className="mt-2.5 flex flex-wrap items-center gap-3">
           <Skeleton className="size-2.5 shrink-0 rounded-full" />
@@ -22,8 +25,9 @@ export default function Loading() {
           <Skeleton className="h-4 w-44" />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Skeleton className="h-11 w-44 rounded-lg md:h-7" />
-          <Skeleton className="h-11 w-24 rounded-lg md:h-7" />
+          <Skeleton className="h-11 w-full rounded-lg sm:mr-auto sm:w-44 md:h-9" />
+          <Skeleton className="h-11 grow rounded-lg sm:w-28 sm:grow-0 md:h-7" />
+          <Skeleton className="h-11 grow rounded-lg sm:w-28 sm:grow-0 md:h-7" />
         </div>
       </header>
 
@@ -65,7 +69,7 @@ export default function Loading() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Skeleton className="h-11 w-36 rounded-lg md:h-7" />
+          <Skeleton className="h-11 w-full rounded-lg sm:w-36 md:h-9" />
         </div>
       </section>
 
@@ -75,7 +79,7 @@ export default function Loading() {
         <ul className="mt-3 divide-y divide-border">
           {[0, 1].map((i) => (
             <li key={i} className="flex items-start gap-3 py-3">
-              <Skeleton className="mt-0.5 size-4.5 shrink-0 rounded-md" />
+              <Skeleton className="mt-0.5 size-4.5 shrink-0 rounded-[5px]" />
               <div className="min-w-0 flex-1">
                 <Skeleton className="h-3.5 w-4/5" />
                 <Skeleton className="mt-1.5 h-3 w-1/2" />

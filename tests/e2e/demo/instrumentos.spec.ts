@@ -1,4 +1,4 @@
-import { entrarNaDemo, expect, test } from "../helpers";
+import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
 // REALIZA-117 no modo demo — os quatro instrumentos oficiais da jornada DPP
 // (0080) viram formulários nativos. A dupla d-ok (Ricardo × Ana) tem visão,
@@ -106,11 +106,11 @@ test.describe("demo — instrumentos oficiais da jornada", () => {
     await expect(sec.getByText("Definindo Minhas Metas")).toBeVisible();
     // clique-resiliente: a ilha do emitir pode ainda estar hidratando
     // quando o botão SSR já aparece — repete até o toast demo subir.
-    // O escopo é a linha do instrumento (Matheus tem vários "Gerar link")
+    // O escopo é a linha do instrumento (Matheus tem vários "Criar link para o jovem")
     await expect(async () => {
       await sec
         .locator("li", { hasText: "Definindo Minhas Metas" })
-        .getByRole("button", { name: "Gerar link" })
+        .getByRole("button", { name: "Criar link para o jovem" })
         .click();
       await expect(page.getByText(/Modo demonstração/)).toBeVisible({
         timeout: 1500,
@@ -174,7 +174,9 @@ test.describe("demo — instrumentos oficiais da jornada", () => {
     await expect(sec.getByText("Construindo a sua Visão")).toBeVisible();
     await expect(sec.getByText("Roda da Vida")).toBeVisible();
     await expect(
-      sec.getByRole("button", { name: "Gerar link" })
+      sec.getByRole("button", {
+        name: /^(Criar link para o |Criar novo link|Responder agora)/,
+      })
     ).toHaveCount(0);
     await expect(
       sec.getByRole("button", { name: /Copiar link/ })
@@ -182,14 +184,36 @@ test.describe("demo — instrumentos oficiais da jornada", () => {
     await expect(
       sec.getByRole("link", { name: /WhatsApp/ })
     ).toHaveCount(0);
-    // o menu "Mais" também não oferece "Enviar formulário" em dupla fechada
-    const mais = page.getByRole("button", { name: "Mais" });
+    // copiar, mandar e pedir de novo também moram no "Mais" de cada linha
+    const menus = sec.getByRole("button", { name: /^Mais opções de / });
+    await expect(menus.first()).toBeVisible();
+    for (const menu of await menus.all()) {
+      await agirComConfirma(
+        () => menu.click(),
+        () => page.getByRole("menu").isVisible()
+      );
+      await expect(
+        page.getByRole("menuitem", { name: "Como conduzir" })
+      ).toBeVisible();
+      await expect(
+        page.getByRole("menuitem", {
+          name: /Copiar link|Enviar no WhatsApp|Pedir nova resposta/,
+        })
+      ).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+    // o menu "Mais" da dupla também não oferece "Enviar formulário"
+    const mais = page.getByRole("button", { name: "Mais ações da dupla" });
     if (await mais.count()) {
       await mais.click();
       await expect(
         page.getByRole("menuitem", { name: /Enviar formulário/ })
       ).toHaveCount(0);
     }
+    await expect(
+      page.getByRole("button", { name: "Enviar formulário" })
+    ).toHaveCount(0);
   });
 
   test("/f/<token>: roda da vida com quadrantes e escala 1–10", async ({

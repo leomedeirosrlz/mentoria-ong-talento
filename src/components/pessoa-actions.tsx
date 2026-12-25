@@ -120,6 +120,17 @@ export function PessoaActions({
       });
   }, [editOpen, ehMentor, pessoa.id]);
 
+  // quem abre é o item do menu, por fora: o reset precisa morar aqui, senão
+  // uma edição abandonada deixa grade, cidade e UF pra próxima
+  function abrirEdicao() {
+    setSujo(false);
+    setMp(undefined);
+    setDisponibilidade(null);
+    setCidade(pessoa.cidade ?? "");
+    setUf(pessoa.uf ?? "");
+    setEditOpen(true);
+  }
+
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     start(async () => {
@@ -152,7 +163,7 @@ export function PessoaActions({
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="e_nome">Nome civil</Label>
+              <Label htmlFor="e_nome">Nome completo</Label>
               <Input id="e_nome" name="nome" required autoCapitalize="words" defaultValue={pessoa.nome} />
             </div>
             <div className="space-y-2">
@@ -200,7 +211,7 @@ export function PessoaActions({
           titulo: "Ficha de mentor",
           icone: Handshake,
           conteudo: (
-            <div className="space-y-4 rounded-lg bg-muted p-3.5">
+            <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 {hibrido ? (
                   // duas pools independentes (WP6b): uma por trilha servida
@@ -252,7 +263,7 @@ export function PessoaActions({
                   aqui junto da capacidade/disponibilidade */}
               <CampoPrefGenero defaultValue={pessoa.pref_genero_par ?? ""} />
               <CampoDisponibilidade value={disponibilidade} onChange={setDisponibilidade} />
-              <div className="flex gap-6">
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
                   <Checkbox name="termo_ok" defaultChecked={mp?.termo_ok} />
                   Termo assinado
@@ -321,7 +332,7 @@ export function PessoaActions({
                 name="voluntario"
                 defaultChecked={pessoa.voluntario !== false}
               />
-              Sou voluntário(a)
+              É voluntário(a)
             </label>
           )}
           <CampoConsentimento carimbadoEm={pessoa.consent_lgpd_em} />
@@ -378,7 +389,7 @@ export function PessoaActions({
           <DotsThreeVertical size={18} weight="bold" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>
+          <DropdownMenuItem onClick={abrirEdicao}>
             <PencilSimple size={16} data-icon="inline-start" aria-hidden />{" "}
             Editar
           </DropdownMenuItem>
@@ -452,14 +463,14 @@ export function PessoaActions({
             }
           >
             <Prohibit size={16} data-icon="inline-start" aria-hidden />{" "}
-            {pessoa.ativo ? "Desativar" : "Reativar"}
+            {pessoa.ativo ? "Desativar acesso" : "Reativar acesso"}
           </DropdownMenuItem>
           {/* efeito declarado antes do clique — ação reversível mas de alto impacto */}
-          <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground sm:text-[11px]">
-            {pessoa.ativo
-              ? "Corta o acesso à plataforma na hora; a pessoa pode ser reativada depois."
-              : "Devolve o acesso na hora."}
-          </p>
+          {pessoa.ativo && (
+            <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground sm:text-[11px]">
+              Vale na hora. Dá para reativar.
+            </p>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
@@ -467,6 +478,7 @@ export function PessoaActions({
             onClick={() => setDelOpen(true)}
           >
             <Trash size={16} data-icon="inline-start" aria-hidden /> Excluir
+            cadastro
           </DropdownMenuItem>
           {!podeExcluir && (
             <p className="px-2 pb-1 text-xs leading-snug text-muted-foreground sm:text-[11px]">
@@ -483,16 +495,9 @@ export function PessoaActions({
         onOpenChange={(o) => {
           setEditOpen(o);
           setSujo(false);
-          // a grade volta zerada na abertura — o fetch do mentor_profiles
-          // repovoa (falha nele esconde a seção, nunca zera o banco)
-          if (o) {
-            setDisponibilidade(null);
-            setCidade(pessoa.cidade ?? "");
-            setUf(pessoa.uf ?? "");
-          }
         }}
         titulo={`Editar ${primeiroNome}`}
-        descricao="Os dados do cadastro em etapas. Salve de qualquer uma."
+        descricao="Dá para salvar em qualquer etapa."
         size="2xl"
         confirmarFechar={sujo && !pending}
       >
@@ -511,7 +516,7 @@ export function PessoaActions({
           <DialogHeader>
             <DialogTitle>Alterar papel de {primeiroNome}</DialogTitle>
             <DialogDescription>
-              O papel define o acesso da pessoa e aplica na hora.
+              O papel define o que a pessoa vê. Nada muda antes de confirmar.
             </DialogDescription>
           </DialogHeader>
           <RoleSelect
@@ -534,8 +539,9 @@ export function PessoaActions({
         open={delOpen}
         onOpenChange={setDelOpen}
         titulo={`Excluir ${pessoa.nome_social || pessoa.nome}?`}
-        descricao="Remove o cadastro da plataforma. Só é possível excluir quem nunca entrou e não tem dupla; nos demais casos, desative."
+        descricao="O cadastro e os documentos anexados são apagados. Não dá para desfazer."
         sucesso={`Cadastro de ${pessoa.nome_social || pessoa.nome} excluído.`}
+        acao="Excluir cadastro"
         onConfirm={() => deletePessoa(pessoa.id)}
       />
 
@@ -545,9 +551,9 @@ export function PessoaActions({
         open={duplasEmCurso > 0}
         onOpenChange={(o) => !o && setDuplasEmCurso(0)}
         titulo={`Desativar ${pessoa.nome_social || pessoa.nome}?`}
-        descricao={`${primeiroNome} está em ${duplasEmCurso} ${duplasEmCurso === 1 ? "dupla" : "duplas"} em andamento. Desativar corta o acesso e a dupla fica sem o responsável até o remanejo. O histórico e os encontros ficam salvos.`}
+        descricao={`${primeiroNome} está em ${duplasEmCurso} ${duplasEmCurso === 1 ? "dupla" : "duplas"} em andamento. O acesso é cortado e a dupla fica sem responsável até o remanejo. O histórico fica e dá para reativar.`}
         sucesso={`Cadastro de ${primeiroNome} desativado.`}
-        acao="Desativar"
+        acao="Desativar acesso"
         onConfirm={async () => {
           const res = await setPessoaAtivo(pessoa.id, false, true);
           if (!res.error) router.refresh();

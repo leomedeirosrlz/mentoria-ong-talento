@@ -70,6 +70,7 @@ export function RegistrosFiltros({
   encontrosComRegistro = [],
   ordem = "recentes",
   grupo = "dupla",
+  perspectiva = "mentor",
 }: {
   filtros: FiltrosRegistro;
   duplas: DuplaOpcao[];
@@ -85,6 +86,8 @@ export function RegistrosFiltros({
   /** `?grupo=` idem — o agrupamento da lista sobrevive a aplicar filtro,
    *  tirar chip e limpar tudo. */
   grupo?: GrupoRegistros;
+  /** `?persp=` (de quem é o relato na tela) também sobrevive aos filtros. */
+  perspectiva?: "mentor" | "jovem" | "ambos";
 }) {
   const router = useRouter();
   const [q, setQ] = useState(filtros.q ?? "");
@@ -94,7 +97,10 @@ export function RegistrosFiltros({
   const filtrosRef = useRef(filtros);
   const ordemRef = useRef(ordem);
   const grupoRef = useRef(grupo);
+  const persp = perspectiva !== "mentor" ? perspectiva : undefined;
+  const perspRef = useRef(persp);
   useEffect(() => {
+    perspRef.current = persp;
     filtrosRef.current = filtros;
     ordemRef.current = ordem;
     grupoRef.current = grupo;
@@ -139,6 +145,7 @@ export function RegistrosFiltros({
       q: f.q,
       ordem: ordemRef.current !== "recentes" ? ordemRef.current : undefined,
       grupo: grupoRef.current !== "dupla" ? grupoRef.current : undefined,
+      persp: perspRef.current,
       ...patch,
     };
     for (const [k, v] of Object.entries(atual)) if (v) p.set(k, v);
@@ -191,6 +198,7 @@ export function RegistrosFiltros({
     if (filtrosRef.current.q) p.set("q", filtrosRef.current.q);
     if (draft.ordem !== "recentes") p.set("ordem", draft.ordem);
     if (grupoRef.current !== "dupla") p.set("grupo", grupoRef.current);
+    if (perspRef.current) p.set("persp", perspRef.current);
     const qs = p.toString();
     router.replace(`/registros${qs ? `?${qs}` : ""}`, { scroll: false });
     setAberto(false);
@@ -211,6 +219,7 @@ export function RegistrosFiltros({
       q: filtros.q,
       ordem: ordem !== "recentes" ? ordem : undefined,
       grupo: grupo !== "dupla" ? grupo : undefined,
+      persp,
     };
     delete atual[k];
     for (const [chave, v] of Object.entries(atual)) if (v) p.set(chave, v);
@@ -264,6 +273,7 @@ export function RegistrosFiltros({
     const p = new URLSearchParams();
     if (ordem !== "recentes") p.set("ordem", ordem);
     if (grupo !== "dupla") p.set("grupo", grupo);
+    if (persp) p.set("persp", persp);
     const qs = p.toString();
     return `/registros${qs ? `?${qs}` : ""}`;
   })();
@@ -343,11 +353,12 @@ export function RegistrosFiltros({
         titulo="Filtros"
         footer={
           <>
+            {/* sem filtro marcado não há o que limpar */}
+            {draftAtivos > 0 && (
             <Button
               type="button"
               variant="ghost"
               className="sm:me-auto"
-              disabled={draftAtivos === 0}
               onClick={() =>
                 setDraft((d) => ({
                   encontro: TODAS,
@@ -363,6 +374,7 @@ export function RegistrosFiltros({
             >
               Limpar
             </Button>
+            )}
             <Button type="button" onClick={aplicarDraft}>
               Aplicar{draftAtivos > 0 ? ` (${draftAtivos})` : ""}
             </Button>

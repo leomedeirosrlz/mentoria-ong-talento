@@ -96,7 +96,7 @@ export function JovemRetroativoDialog({
           elementoReal(
             trigger ?? (
               <Button variant="outline" size="sm">
-                Registrar encontro
+                Registrar encontro já realizado
               </Button>
             )
           ),
@@ -110,24 +110,13 @@ export function JovemRetroativoDialog({
         <Dialog open={open} onOpenChange={mudaOpen}>
           <DialogContent size="md">
             <DialogHeader>
-              <DialogTitle>Registrar encontro que já aconteceu</DialogTitle>
+              <DialogTitle>Registrar encontro já realizado</DialogTitle>
               <DialogDescription className="leading-relaxed">
-                Se vocês se encontraram sem agendar por aqui (combinaram por
-                WhatsApp, por exemplo), conte quando foi. O encontro já entra
-                como realizado e você pode avaliar na hora. Seu mentor é
-                avisado pra contar como foi no registro dele.
+                Não há encontro para você registrar agora. Os que já passaram
+                estão na sua agenda e os próximos ainda não chegaram. O de
+                encerramento, quem registra é o seu mentor.
               </DialogDescription>
             </DialogHeader>
-            {/* sem passo elegível a copy não manda "pedir pro mentor" — ela
-                explica a fronteira: o que falta na lista é passo ainda não
-                vencido no guia ou o encontro de encerramento, e esses são
-                dele por desenho, não por falta de permissão do jovem */}
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Todos os encontros do guia que já venceram estão na sua agenda.
-              O que falta entrar é um passo que ainda não chegou no calendário
-              oficial ou o encontro de encerramento. Esse quem registra é o
-              seu mentor, que fecha a jornada com vocês.
-            </p>
             <DialogFooter>
               <Button
                 type="button"
@@ -194,21 +183,21 @@ export function JovemRetroativoDialog({
         numeros={atual ? [] : (numeros ?? [])}
         encontroPrimario={!atual && (numeros?.length ?? 0) > 0}
         idEncontro="retro-numero-select"
-        rotuloEncontro="Qual encontro foi"
+        rotuloEncontro="Qual encontro foi?"
         modo="retroativo"
         rotuloDia="Quando foi"
         titulo={
           atual
             ? `Corrigir a data do ${numeroFixo}º encontro`
-            : "Registrar encontro que já aconteceu"
+            : "Registrar encontro já realizado"
         }
         descricao={
           atual
             ? "O encontro continua realizado, só com a data certa."
-            : "Se vocês se encontraram sem agendar por aqui (combinaram por WhatsApp, por exemplo), conte quando foi. O encontro já entra como realizado e você pode avaliar na hora. Seu mentor é avisado pra contar como foi no registro dele."
+            : "Vocês se encontraram sem marcar por aqui? Conte quando foi. Depois você já pode avaliar, e seu mentor é avisado."
         }
         inicial={dataAtual ? splitLocal(dataAtual) : null}
-        rotuloConfirmar={atual ? "Salvar correção" : "Registrar e continuar"}
+        rotuloConfirmar={atual ? "Salvar correção" : "Registrar encontro"}
         pending={pending}
         aviso={aviso}
         onAviso={setAviso}

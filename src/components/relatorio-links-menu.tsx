@@ -190,9 +190,6 @@ export function RelatorioLinksMenu({
             <PopoverTitle className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
               Links · {links.length}
             </PopoverTitle>
-            <span className="text-xs text-muted-foreground sm:text-[11px]">
-              revogar tira o ar na hora
-            </span>
           </div>
 
           {links.length === 0 ? (
@@ -302,21 +299,10 @@ export function RelatorioLinksMenu({
                           type="button"
                           variant="destructive"
                           size="xs"
+                          className="ml-auto"
                           onClick={() => setRevogando(l.id)}
                         >
-                          <LinkBreak aria-hidden /> Revogar
-                        </Button>
-                      </div>
-                    )}
-                    {est !== "ativo" && (
-                      <div className="mt-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          onClick={() => copiar(l.slug)}
-                        >
-                          <Copy aria-hidden /> Copiar link
+                          <LinkBreak aria-hidden /> Revogar link
                         </Button>
                       </div>
                     )}
@@ -324,8 +310,8 @@ export function RelatorioLinksMenu({
                       open={revogando === l.id}
                       onOpenChange={(v) => setRevogando(v ? l.id : null)}
                       titulo="Revogar link público"
-                      descricao={`Quem tiver “${l.titulo}” perde o acesso na hora. O endereço deixa de abrir o relatório. O histórico de acessos é mantido.`}
-                      acao="Revogar"
+                      descricao={`Quem tiver o endereço de “${l.titulo}” perde o acesso na hora${l.acessos ? ` (já foi aberto ${l.acessos} ${l.acessos === 1 ? "vez" : "vezes"})` : ""}. Não dá pra desfazer: pra voltar, crie outro link. O histórico de acessos fica guardado.`}
+                      acao="Revogar link"
                       sucesso="Link revogado."
                       onConfirm={async () => {
                         const r = await revogarLinkRelatorio(l.id);
@@ -350,7 +336,7 @@ export function RelatorioLinksMenu({
                           ? `A senha atual de “${l.titulo}” para de valer na hora. Quem a tiver perde o acesso. Geramos uma senha nova forte, que aparece uma única vez pra copiar.`
                           : `“${l.titulo}” passa a pedir senha. Quem tiver o endereço não abre mais direto. Geramos uma senha forte, que aparece uma única vez pra copiar.`
                       }
-                      acao={l.protegido ? "Redefinir" : "Definir"}
+                      acao={l.protegido ? "Redefinir senha" : "Definir senha"}
                       sucesso={
                         l.protegido ? "Senha redefinida." : "Senha definida."
                       }

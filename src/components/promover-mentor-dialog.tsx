@@ -113,7 +113,8 @@ export function PromoverMentorDialog({
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (papel === "mentor_dpp" && !turma) {
-      setErro("Escolha a turma de escopo do mentor de jornada.");
+      setErro("Escolha a turma do mentor de jornada.");
+      document.getElementById("promo-turma")?.focus();
       return;
     }
     const fd = new FormData(e.currentTarget);
@@ -167,7 +168,7 @@ export function PromoverMentorDialog({
       }}
       size="lg"
       titulo={`Promover ${primeiroNome} a mentor`}
-      descricao="Quem concluiu o programa pode voltar como mentor. O cadastro de jovem e o histórico ficam intactos: duplas, encontros e formulários continuam na ficha dela."
+      descricao="O histórico de quando era jovem continua na ficha. Por aqui não dá para voltar ao papel de jovem."
       footer={
         <>
           <Button
@@ -223,7 +224,7 @@ export function PromoverMentorDialog({
         {papel === "mentor_dpp" && (
           <div className="space-y-2">
             <Label id="promo-turma-label" htmlFor="promo-turma">
-              Turma de escopo
+              Turma
             </Label>
             <Select
               value={turma}
@@ -265,8 +266,7 @@ export function PromoverMentorDialog({
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                É o recorte do papel: enquanto mentor, {primeiroNome} vê e
-                escreve só nessa turma.
+                Como mentor, {primeiroNome} vê e edita só essa turma.
               </p>
             )}
           </div>
@@ -279,7 +279,7 @@ export function PromoverMentorDialog({
             name="obs"
             rows={2}
             maxLength={2000}
-            placeholder="Ex.: formada no ciclo 2025/2026, volta como mentora"
+            placeholder="Ex.: concluiu o ciclo 2025/2026"
           />
         </div>
 
@@ -288,19 +288,18 @@ export function PromoverMentorDialog({
             uma (pré-cadastro) e o magic link precisa do e-mail do jovem */}
         {mentorado.profile_id ? (
           <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-            {primeiroNome} já tem conta na plataforma. Ela continua a
-            mesma, com o login de hoje. O que muda é o que ela vê dentro.
+            {primeiroNome} já tem conta. O login continua o mesmo; muda o que
+            aparece lá dentro.
           </p>
         ) : mentorado.email ? (
           <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-            Uma conta nova é criada pra {primeiroNome}. O primeiro magic
-            link vai pro e-mail do cadastro do jovem.
+            Uma conta nova é criada pra {primeiroNome}. O primeiro link de
+            acesso vai pro e-mail do cadastro.
           </p>
         ) : (
           <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/5 px-3 py-2 text-xs">
-            {primeiroNome} ainda não tem conta. A promoção cria uma, mas o
-            magic link precisa de um e-mail. Cadastre um na ficha dela
-            antes de promover.
+            {primeiroNome} ainda não tem conta, e o link de acesso precisa de
+            um e-mail. Cadastre um na ficha antes de promover.
           </p>
         )}
 

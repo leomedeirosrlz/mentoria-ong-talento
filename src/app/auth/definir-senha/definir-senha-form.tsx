@@ -82,8 +82,14 @@ export function DefinirSenhaForm() {
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
+    if (senha.length < 8) {
+      setErro("A senha precisa de pelo menos 8 caracteres.");
+      document.getElementById("senha")?.focus();
+      return;
+    }
     if (senha !== confirmacao) {
-      setErro("As senhas não coincidem.");
+      setErro("As duas senhas estão diferentes. Digite de novo.");
+      document.getElementById("confirmacao")?.focus();
       return;
     }
     setLoading(true);
@@ -165,7 +171,7 @@ export function DefinirSenhaForm() {
               </p>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
                 {recovery
-                  ? "O link de redefinição expira e só vale uma vez. Peça um novo em Perfil → Senha → Esqueci minha senha."
+                  ? "O link de redefinição expira e só vale uma vez. Pra pedir outro, vá pra tela de entrar, escolha “Senha” e toque em “Esqueci a senha”."
                   : "Por segurança, peça um novo link de acesso e defina a senha logo em seguida."}
               </p>
               <Button
@@ -179,6 +185,7 @@ export function DefinirSenhaForm() {
           ) : fase === "ok" ? (
             <form
               onSubmit={salvar}
+              noValidate
               className="rounded-xl bg-card shadow-[var(--shadow-border)] p-6 space-y-4"
             >
               <div className="space-y-2">
@@ -196,7 +203,8 @@ export function DefinirSenhaForm() {
                   onChange={(e) => setSenha(e.target.value)}
                 />
                 <p id="senha-hint" className="text-xs text-muted-foreground">
-                  Mínimo 8 caracteres · o link por e-mail continua valendo.
+                  Pelo menos 8 caracteres, com letras e números. Entrar pelo
+                  link de e-mail continua funcionando.
                 </p>
               </div>
               <div className="space-y-2">

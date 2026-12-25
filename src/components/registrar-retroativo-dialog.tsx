@@ -155,7 +155,7 @@ export function RegistrarRetroativoDialog({
             trigger ?? (
               <Button variant="outline" size="sm">
                 <ClockCounterClockwise size={16} />
-                Registrar {nome}
+                Registrar {nome} já realizad{esp ? "a" : "o"}
               </Button>
             )
           ),
@@ -180,16 +180,15 @@ export function RegistrarRetroativoDialog({
         modo="retroativo"
         hoje={hoje}
         rotuloDia="Quando foi"
-        titulo={`Registrar ${nome} que já aconteceu`}
-        descricao={`Se encontraram sem agendar por aqui (combinaram por WhatsApp, por exemplo), conte quando foi. ${esp ? "A sessão" : "O encontro"} já nasce como realizad${esp ? "a" : "o"} e você completa o registro em seguida.`}
+        titulo={`Registrar ${nome} já realizad${esp ? "a" : "o"}`}
+        descricao={`Combinaram por fora, pelo WhatsApp por exemplo? Conte quando foi. Depois você escreve o registro.`}
         inicial={inicial}
         rotuloConfirmar={`Registrar ${nome}`}
         pending={pending}
         aviso={aviso}
         onAviso={setAviso}
         onConfirmar={confirmar}
-      >
-      </SeletorDiaHora>
+      />
     </>
   );
 }

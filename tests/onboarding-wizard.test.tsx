@@ -243,9 +243,9 @@ describe("grade real da especialista no onboarding", () => {
     );
     await ateGrade(alvo, 3);
 
-    // passo opcional com form: o pulo segue disponível, mas a saída que
+    // passo opcional com form: Continuar avança vazio, mas a saída que
     // concluiria o onboarding sem grade não pode aparecer
-    expect(alvo.textContent).toContain("Pular etapa");
+    expect(alvo.textContent).toContain("Opcional");
     expect(alvo.textContent).not.toContain("Concluir agora");
     desmontar();
   });
@@ -259,12 +259,14 @@ describe("grade real da especialista no onboarding", () => {
     const { alvo, desmontar } = montar(
       <OnboardingFlow me={hibrido} pessoal={pessoalImportado} />
     );
-    await ateGrade(alvo, 9);
+    // o mentor DPP não passa pelo passo de recursos: um avanço a menos
+    await ateGrade(alvo, 8);
     expect(alvo.textContent).toContain("Quando você pode encontrar sua dupla");
+    expect(alvo.textContent).not.toContain("O que você pode fazer aqui");
 
     await continuar(alvo);
     expect(alvo.textContent).toContain("Quando você pode atender");
-    expect(alvo.textContent).toContain("não substituem a disponibilidade de pareamento");
+    expect(alvo.textContent).toContain("Aqui é só para as sessões de especialista");
     expect(alvo.querySelector("[data-testid=grade-especialista]")).toBeTruthy();
     desmontar();
   });

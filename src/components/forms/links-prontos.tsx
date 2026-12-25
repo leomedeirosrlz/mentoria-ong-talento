@@ -93,7 +93,7 @@ export function LinksProntos({
           className="sm:me-auto"
           onClick={onOutros}
         >
-          Gerar outros links
+          Criar outros links
         </Button>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Fechar

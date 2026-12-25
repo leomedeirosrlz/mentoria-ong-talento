@@ -20,6 +20,16 @@ const nova: MemoriaFalas = {
 const DUPLA = "/duplas/de000000-0000-0000-0000-000000000001";
 
 describe("proximaFala", () => {
+  it("fica quieta enquanto a pessoa registra um encontro", () => {
+    expect(
+      proximaFala({
+        memoria: nova,
+        pagina: "/duplas/d-1/registrar/e-1",
+        papeis: ["mentor_dpp"],
+      })
+    ).toBeNull();
+  });
+
   it("apresenta a Liza pelo primeiro nome, com a pergunta da página no chip", () => {
     const f = proximaFala({
       memoria: nova,

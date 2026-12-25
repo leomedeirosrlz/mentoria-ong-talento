@@ -213,7 +213,10 @@ export function DuplaMaisMenu({
     .filter((a): a is NonNullable<typeof a> => a != null)
     .slice(0, 2);
   const idsVisiveis = new Set(visiveis.map((a) => a.id));
-  const noMenu = acoes.filter((a) => !idsVisiveis.has(a.id));
+  const sobra = acoes.filter((a) => !idsVisiveis.has(a.id));
+  // um item só não justifica menu: vira o próprio botão
+  if (sobra.length === 1) visiveis.push(sobra[0]);
+  const noMenu = sobra.length === 1 ? [] : sobra;
   const rotina = noMenu.filter((a) => a.grupo === "rotina");
   const gestao = noMenu.filter((a) => a.grupo === "gestao");
   const temMenu = rotina.length + gestao.length > 0;
@@ -236,9 +239,17 @@ export function DuplaMaisMenu({
         <Button
           key={id}
           type="button"
-          variant={!primarioPresente && i === 0 ? "default" : "outline"}
+          // pedir apoio nunca é o botão verde: não é o passo esperado
+          variant={!primarioPresente && i === 0 && id !== "apoio" ? "default" : "outline"}
           size="sm"
           aria-haspopup="dialog"
+          data-guia={
+            id === "apoio"
+              ? "dupla-apoio"
+              : id === "agendar" && !agendar?.atual
+                ? "agendar"
+                : undefined
+          }
           onClick={() => setAberto(id)}
         >
           <Icone aria-hidden />

@@ -122,6 +122,11 @@ export function AvaliacaoEncontroForm({
     });
   }
 
+  // no diálogo, cada pergunta é separada por um fio (sem caixa dentro de caixa)
+  const cartao = embutido
+    ? "min-w-0 border-t border-border/60 pt-4 first:border-t-0 first:pt-0"
+    : "rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5";
+
   const a11yEstrelas = {
     "aria-invalid": erroEstrelas ? true : undefined,
     "aria-describedby": erroEstrelas ? "aval-estrelas-erro" : undefined,
@@ -186,12 +191,13 @@ export function AvaliacaoEncontroForm({
             <fieldset
               data-campo="estrelas"
               className={cn(
-                "rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5",
-                erroEstrelas && "ring-2 ring-destructive/60"
+                cartao,
+                erroEstrelas && "ring-2 ring-destructive/60",
+                erroEstrelas && embutido && "rounded-lg p-3 first:pt-3"
               )}
               {...a11yEstrelas}
             >
-              <legend className="block text-[15px] font-medium leading-snug sm:text-base">
+              <legend className="float-left block w-full text-[15px] font-medium leading-snug sm:text-base">
                 <span className="mr-1 font-bold text-[var(--ok-text)] tabular-nums">
                   1.
                 </span>
@@ -200,7 +206,7 @@ export function AvaliacaoEncontroForm({
               <div
                 role="radiogroup"
                 aria-label={`Nota ${trilha === "especialista" ? "da sessão" : "do encontro"} de 1 a 5 estrelas`}
-                className="mt-2 flex gap-1"
+                className="clear-both flex gap-1 pt-2"
               >
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label
@@ -248,8 +254,8 @@ export function AvaliacaoEncontroForm({
             {/* sentimento — escala de conforto, separada da nota de
                 propósito: 3★ "desconfortável" é sinal diferente de 3★
                 "bem" */}
-            <fieldset className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-              <legend className="block text-[15px] font-medium leading-snug sm:text-base">
+            <fieldset className={cartao}>
+              <legend className="float-left block w-full text-[15px] font-medium leading-snug sm:text-base">
                 <span className="mr-1 font-bold text-[var(--ok-text)] tabular-nums">
                   2.
                 </span>
@@ -258,7 +264,7 @@ export function AvaliacaoEncontroForm({
                   (opcional)
                 </span>
               </legend>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div className="clear-both flex flex-wrap gap-1.5 pt-1.5">
                 {SENTIMENTO_AVALIACAO.map((o) => (
                   <label
                     key={o.value}
@@ -278,8 +284,8 @@ export function AvaliacaoEncontroForm({
 
             {/* avancei — a pergunta de resultado; os 3 valores são o CHECK
                 do banco */}
-            <fieldset className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-              <legend className="block text-[15px] font-medium leading-snug sm:text-base">
+            <fieldset className={cartao}>
+              <legend className="float-left block w-full text-[15px] font-medium leading-snug sm:text-base">
                 <span className="mr-1 font-bold text-[var(--ok-text)] tabular-nums">
                   3.
                 </span>
@@ -288,7 +294,8 @@ export function AvaliacaoEncontroForm({
                   (opcional)
                 </span>
               </legend>
-              <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+              <div className="clear-both pt-1.5">
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
                 {AVANCEI_AVALIACAO.map((o) => (
                   <label
                     key={o.value}
@@ -303,13 +310,14 @@ export function AvaliacaoEncontroForm({
                     {o.label}
                   </label>
                 ))}
+                </div>
               </div>
             </fieldset>
 
             {/* temas — chips de marcar-quantas-quiser; o "outro" cobre o
                 que a lista não prevê */}
-            <fieldset className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-              <legend className="block text-[15px] font-medium leading-snug sm:text-base">
+            <fieldset className={cartao}>
+              <legend className="float-left block w-full text-[15px] font-medium leading-snug sm:text-base">
                 <span className="mr-1 font-bold text-[var(--ok-text)] tabular-nums">
                   4.
                 </span>
@@ -318,7 +326,7 @@ export function AvaliacaoEncontroForm({
                   (opcional · marque quantas quiser)
                 </span>
               </legend>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div className="clear-both flex flex-wrap gap-1.5 pt-1.5">
                 {TEMAS_AVALIACAO.map((o) => (
                   <label
                     key={o.value}
@@ -338,7 +346,7 @@ export function AvaliacaoEncontroForm({
             </fieldset>
 
             {/* comentário — o campo aberto; máximo igual ao da action */}
-            <div className="space-y-1.5 rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
+            <div className={cn("space-y-1.5", cartao)}>
               <label
                 htmlFor="aval-comentario"
                 className="block text-[15px] font-medium leading-snug sm:text-base"

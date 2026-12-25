@@ -138,11 +138,11 @@ test.describe("demo — 360º com contexto da trajetória", () => {
     // 018: a sentada de 2h cobriu os dois passos — o 6º nasceu realizado
     // sem registro nem link próprios; a linha dele lê os da âncora (5º)
     const linha6 = page.locator('div[id^="registrar-"]', {
-      hasText: "sessão combinada com o 5º encontro",
+      hasText: "registrado junto com o 5º encontro",
     });
     await expect(linha6).toBeVisible();
     // feito de verdade — a sessão aconteceu, o nº conta na jornada
-    await expect(linha6.getByText(/realizado /)).toBeVisible();
+    await expect(linha6.getByText(/Realizado em /)).toBeVisible();
     // o registro da sessão abre da linha do coberto — é o da âncora, não
     // um clone: nada de CTA "Registrar" nem pendência fantasma nela
     await expect(

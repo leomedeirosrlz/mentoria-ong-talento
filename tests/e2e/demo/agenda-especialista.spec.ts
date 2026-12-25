@@ -87,15 +87,21 @@ test.describe("agenda demo do especialista (REALIZA-207)", () => {
     await expect(inicioHora).toHaveAttribute("aria-valuetext", "18 horas");
     await inicioHora.press("ArrowDown");
     await expect(inicioHora).toHaveAttribute("aria-valuetext", "19 horas");
+    // a exceção datada nasce recolhida atrás do próprio gesto
+    await sec.getByRole("button", { name: "Mudar um dia específico" }).click();
     await expect(sec.getByRole("radiogroup", { name: "Data" }).getByRole("radio").first()).toBeVisible();
+    await expect(sec.locator('input[type="time"], input[type="date"]')).toHaveCount(0);
 
     // validação no cliente: sem dia escolhido não chega a chamar a action
-    await sec.getByRole("button", { name: "Adicionar" }).first().click();
+    await sec.getByRole("button", { name: "Adicionar horário", exact: true }).click();
     await expect(sec.getByText("Escolha ao menos um dia.")).toBeVisible();
-    // vários dias de uma vez: um clique por dia, um Adicionar
+    // vários dias de uma vez: um clique por dia, um Adicionar que diz o que leva
     await sec.getByRole("button", { name: "Segunda" }).click();
     await sec.getByRole("button", { name: "Quarta" }).click();
     await expect(sec.getByRole("button", { name: "Quarta" })).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      sec.getByRole("button", { name: /^Adicionar 2 dias, / })
+    ).toBeVisible();
   });
 });
 

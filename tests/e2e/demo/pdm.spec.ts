@@ -44,13 +44,13 @@ test.describe("demo — PDM vivo (REALIZA-181)", () => {
     // a árvore: as 3 metas com os metadados do plano
     const arvore = secao.locator('ul[role="tree"]').first();
     await expect(
-      arvore.getByText("Subir a média de matemática pra 7,0")
+      arvore.getByText("Subir a média de matemática pra 7,0", { exact: true })
     ).toBeVisible();
     await expect(
-      arvore.getByText("Conseguir um jovem aprendiz até dezembro")
+      arvore.getByText("Conseguir um jovem aprendiz até dezembro", { exact: true })
     ).toBeVisible();
     await expect(
-      arvore.getByText("Fazer o simulado completo do ENEM sem zerar nenhuma área")
+      arvore.getByText("Fazer o simulado completo do ENEM sem zerar nenhuma área", { exact: true })
     ).toBeVisible();
     await expect(secao.getByText("Carreira e trabalho").first()).toBeVisible();
     await expect(
@@ -155,10 +155,10 @@ test.describe("demo — PDM vivo (REALIZA-181)", () => {
       secao.getByText(/Em até 3 anos, serei uma profissional formada/)
     ).toBeVisible();
     await expect(
-      secao.getByText("Subir a média de matemática pra 7,0")
+      secao.getByText("Subir a média de matemática pra 7,0", { exact: true })
     ).toBeVisible();
     await expect(
-      secao.getByText("Conseguir um jovem aprendiz até dezembro")
+      secao.getByText("Conseguir um jovem aprendiz até dezembro", { exact: true })
     ).toBeVisible();
 
     // podeEditar=true pra ela — CTA e ações de nó presentes
@@ -189,7 +189,7 @@ test.describe("demo — PDM vivo (REALIZA-181)", () => {
 
     const secao = page.locator(SECAO);
     await expect(
-      secao.getByText("Subir a média de matemática pra 7,0")
+      secao.getByText("Subir a média de matemática pra 7,0", { exact: true })
     ).toBeVisible();
     await expect(
       secao.getByText("30 min de exercícios toda terça e quinta")
@@ -241,7 +241,7 @@ test.describe("demo — PDM vivo (REALIZA-181)", () => {
       secao.getByText("Nenhuma meta no plano ainda")
     ).toBeVisible();
     await expect(
-      secao.getByText(/As metas chegam pelos instrumentos Metas e PDM/)
+      secao.getByText(/As metas aparecem quando os exercícios de Metas e PDM são respondidos/)
     ).toBeVisible();
     await expect(
       secao.getByRole("button", { name: "Adicionar a primeira meta" })

@@ -85,7 +85,7 @@ test.describe("demo — promover ex-mentorado a mentor", () => {
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText("magic link precisa de um e-mail");
+    await expect(dialog).toContainText("link de acesso precisa de um e-mail");
     await expect(
       dialog.getByRole("button", { name: /Promover pra/ })
     ).toBeDisabled();

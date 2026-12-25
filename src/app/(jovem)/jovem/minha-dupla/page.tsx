@@ -10,6 +10,8 @@ import {
   formatDate,
   formatDiaHora,
   formatDiaMes,
+  passoEsp,
+  rotuloPasso,
   toDateStr,
 } from "@/lib/ciclo";
 import { agrupaContatosPorPessoa } from "@/lib/jovem-contatos";
@@ -88,11 +90,31 @@ export default async function MinhaDuplaPage() {
   );
   const ids = new Set(duplas.map((d) => d.id).filter((id): id is string => id != null));
   const encontrosDaDupla = encontros.filter((e) => ids.has(e.dupla_id));
-  // o encontro da trilha de especialista se chama sessão
-  const nomeDoPasso = (e: { dupla_id: string; numero: number }) =>
-    porDupla.get(e.dupla_id)?.trilha === "especialista"
-      ? `${e.numero}ª sessão`
-      : `${e.numero}º encontro`;
+  // mesmo rótulo do início e da agenda: "Sessão N com Sofia" conta o passo
+  // do guia, não a tentativa (e.numero)
+  const nomeDoPasso = (e: (typeof encontrosDaDupla)[number]) => {
+    const esp = porDupla.get(e.dupla_id)?.trilha === "especialista";
+    const contato = esp
+      ? contatos.find(
+          (c) =>
+            c.dupla_id === e.dupla_id &&
+            (c.papel === "especialista" || c.papel === "mentor")
+        )
+      : null;
+    return rotuloPasso({
+      esp,
+      numero: esp
+        ? (passoEsp(
+            e,
+            encontrosDaDupla.filter((x) => x.dupla_id === e.dupla_id)
+          ) ?? e.numero)
+        : e.numero,
+      com: esp
+        ? ((contato?.nome_social || contato?.nome)?.split(" ")[0] ??
+          "seu especialista")
+        : null,
+    });
+  };
 
   const futurosIds = new Set(
     encontrosDaDupla
@@ -182,12 +204,22 @@ export default async function MinhaDuplaPage() {
     });
   }
   if (avalPendentes.length > 0) {
+    // mesma palavra do início e da agenda: encontro, sessão ou os dois
+    const nSessoes = avalPendentes.filter(
+      (p) => porDupla.get(p.encontro.dupla_id)?.trilha === "especialista"
+    ).length;
+    const [um, varios] =
+      nSessoes === 0
+        ? ["encontro", "encontros"]
+        : nSessoes === avalPendentes.length
+          ? ["sessão", "sessões"]
+          : ["encontro ou sessão", "encontros e sessões"];
     fazer.push({
       id: "avaliacoes",
       titulo:
         avalPendentes.length === 1
-          ? "1 encontro esperando sua avaliação"
-          : `${avalPendentes.length} encontros esperando sua avaliação`,
+          ? `1 ${um} esperando sua avaliação`
+          : `${avalPendentes.length} ${varios} esperando sua avaliação`,
       detalhe: "1 min cada",
       href: "/jovem/agenda",
       rotulo: "Avaliar",
@@ -315,7 +347,7 @@ export default async function MinhaDuplaPage() {
           <CardContent className="space-y-4 px-4 py-4">
             {plano ? (
               <div className="rounded-lg bg-muted/50 px-3 py-3">
-                <p className="text-sm font-medium">Pra ficar em dia · proposta {plano.versao}</p>
+                <p className="text-sm font-medium">Pra ficar em dia</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {leituraPlano === "proposto_staff_falta_meu"
                     ? "Uma proposta espera o seu aceite."

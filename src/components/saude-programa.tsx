@@ -100,79 +100,62 @@ export function SaudePrograma({
     encerradas,
     total,
   } = saude;
+  const nPausadas = pausadas === 1 ? "pausada" : "pausadas";
+  const nConcluidas = concluidas === 1 ? "concluída" : "concluídas";
+  const nEncerradas = encerradas === 1 ? "encerrada" : "encerradas";
   const segmentos = [
     { valor: risco, rotulo: "em risco", cls: "bg-[var(--danger)]" },
     { valor: atencao, rotulo: "em atenção", cls: "bg-[var(--warn)]" },
     { valor: emDia, rotulo: "em dia", cls: "bg-[var(--ok)]" },
-    { valor: pausadas, rotulo: "pausadas", cls: "bg-[var(--info)]" },
+    { valor: pausadas, rotulo: nPausadas, cls: "bg-[var(--info)]" },
     // fechadas saem da régua de status, sem cor de alerta: concluída é
     // cinza sólido, encerrada (desistência + fechamento formal) o cinza
     // mais claro — duas texturas neutras
-    { valor: concluidas, rotulo: "concluídas", cls: "bg-muted-foreground" },
-    { valor: encerradas, rotulo: "encerradas", cls: "bg-muted-foreground/40" },
+    { valor: concluidas, rotulo: nConcluidas, cls: "bg-muted-foreground" },
+    { valor: encerradas, rotulo: nEncerradas, cls: "bg-muted-foreground/40" },
   ];
 
   return (
     <section aria-label={titulo} className={cn("min-w-0", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <Titulo className="text-base font-semibold">{titulo}</Titulo>
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground md:pointer-fine:block">
-            {/* cada fatia com chip na /duplas vira atalho ("em dia" e
-                "pausadas ou concluídas" não têm chip próprio — ficam texto) */}
-            <Atalho id="andamento" linkBase={linkBase} onRecorte={onRecorte}>
-              <b className="font-semibold text-foreground tabular-nums">
-                {emAndamento} em andamento
-              </b>
-            </Atalho>
-            {" · "}
-            <Atalho id="concluida" linkBase={linkBase} onRecorte={onRecorte}>
-              <span className="tabular-nums">
-                {concluidas} {concluidas === 1 ? "concluída" : "concluídas"}
-              </span>
-            </Atalho>
-            {" · "}
-            <Atalho id="pausada" linkBase={linkBase} onRecorte={onRecorte}>
-              <span className="tabular-nums">
-                {pausadas} {pausadas === 1 ? "pausada" : "pausadas"}
-              </span>
-            </Atalho>
-            {" · "}
-            <Atalho id="encerrada" linkBase={linkBase} onRecorte={onRecorte}>
-              <span className="tabular-nums">
-                {encerradas} {encerradas === 1 ? "encerrada" : "encerradas"}
-              </span>
-            </Atalho>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {apoio > 0 && (
-            <Atalho
-              id="apoio"
-              linkBase={linkBase}
-              onRecorte={onRecorte}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 text-xs font-semibold text-[var(--info-text)] hover:no-underline md:pointer-fine:min-h-8"
-            >
-              <Lifebuoy size={13} aria-hidden />
-              <span className="tabular-nums">{apoio}</span>
-              com apoio aberto
-            </Atalho>
-          )}
-          {comoCalculamos && <ComoCalculamos />}
-        </div>
+      {/* título e "Como calculamos" numa linha; o total em andamento divide a
+          de baixo com o apoio. As outras contagens já estão na legenda */}
+      <div className="flex items-center justify-between gap-x-4">
+        <Titulo className="min-w-0 text-base font-semibold">{titulo}</Titulo>
+        {comoCalculamos && <ComoCalculamos />}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-4">
+        <p className="text-sm text-muted-foreground">
+          <Atalho id="andamento" linkBase={linkBase} onRecorte={onRecorte}>
+            <b className="font-semibold text-foreground tabular-nums">
+              {emAndamento} em andamento
+            </b>
+          </Atalho>
+        </p>
+        {apoio > 0 && (
+          <Atalho
+            id="apoio"
+            linkBase={linkBase}
+            onRecorte={onRecorte}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 text-xs font-semibold text-[var(--info-text)] hover:no-underline md:pointer-fine:inline-flex md:pointer-fine:min-h-8"
+          >
+            <Lifebuoy size={13} aria-hidden />
+            <span className="tabular-nums">{apoio}</span>
+            com apoio aberto
+          </Atalho>
+        )}
       </div>
 
       {total > 0 ? (
         <>
           <BarraSegmentada
-            className="mt-3"
+            className="mt-2"
             altura="md"
             denominador={total}
             animate
             segmentos={segmentos}
-            ariaLabel={`${emAndamento} em andamento: ${risco} em risco, ${atencao} em atenção, ${emDia} em dia. ${pausadas} pausadas, ${concluidas} concluídas, ${encerradas} encerradas. ${apoio} com apoio aberto.`}
+            ariaLabel={`${emAndamento} em andamento: ${risco} em risco, ${atencao} em atenção, ${emDia} em dia. ${pausadas} ${nPausadas}, ${concluidas} ${nConcluidas}, ${encerradas} ${nEncerradas}. ${apoio} com apoio aberto.`}
           />
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <ul className="mt-1 flex flex-wrap gap-x-4 text-sm sm:mt-3 sm:gap-x-5 sm:gap-y-2">
             <Item
               id="risco"
               n={risco}
@@ -193,22 +176,31 @@ export function SaudePrograma({
             />
             <Item n={emDia} rotulo="em dia" dot="bg-[var(--ok)]" texto="text-[var(--ok-text)]" />
             <Item
+              id="pausada"
               n={pausadas}
-              rotulo="pausadas"
+              rotulo={nPausadas}
               dot="bg-[var(--info)]"
               texto="text-[var(--info-text)]"
+              linkBase={linkBase}
+              onRecorte={onRecorte}
             />
             <Item
+              id="concluida"
               n={concluidas}
-              rotulo="concluídas"
+              rotulo={nConcluidas}
               dot="bg-muted-foreground"
               texto="text-foreground"
+              linkBase={linkBase}
+              onRecorte={onRecorte}
             />
             <Item
+              id="encerrada"
               n={encerradas}
-              rotulo="encerradas"
+              rotulo={nEncerradas}
               dot="bg-muted-foreground/40"
               texto="text-muted-foreground"
+              linkBase={linkBase}
+              onRecorte={onRecorte}
             />
           </ul>
         </>
@@ -284,11 +276,11 @@ function Item({
   linkBase?: string;
   onRecorte?: (id: RecorteFatia) => void;
 }) {
+  // um só filho: dentro do link flex o espaço entre número e rótulo sumiria
   const conteudo = (
-    <>
-      <b className={cn("font-semibold tabular-nums", texto)}>{n}</b>{" "}
-      <span className={texto}>{rotulo}</span>
-    </>
+    <span className={cn("whitespace-nowrap", texto)}>
+      <b className="font-semibold tabular-nums">{n}</b> {rotulo}
+    </span>
   );
   return (
     <li className="inline-flex min-h-11 items-center gap-1.5 md:pointer-fine:min-h-0">
@@ -307,9 +299,10 @@ function Item({
 function ComoCalculamos() {
   return (
     <Popover>
-      <PopoverTrigger className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-8">
+      <PopoverTrigger className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs max-sm:min-w-11 max-sm:justify-center font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-8">
         <Info size={14} aria-hidden />
-        Como calculamos
+        {/* no celular só o ícone: o texto empurrava o título pra duas linhas */}
+        <span className="max-sm:sr-only">Como calculamos</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-4">
         <p className="text-sm font-semibold">Como calculamos</p>

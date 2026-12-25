@@ -121,7 +121,7 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
       titulo: "Ler capítulo 3 · até 10/12",
       acao: {
         tipo: "marcar_combinado",
-        rotulo: "Marcar feito",
+        rotulo: "Marcar como feito",
         href: "/jovem#combinados-titulo",
         alvoId: "c-1",
       },
@@ -138,7 +138,7 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
     expect(m.alvo.innerHTML).toBe("");
   });
 
-  it("quando um combinado entra em Para fazer agora, oferece ação direta 'Marcar feito'", async () => {
+  it("quando um combinado entra em Para fazer agora, oferece ação direta 'Marcar como feito'", async () => {
     marcarCombinadoFeitoMock.mockClear();
     const combinado: PendenciaJovem = {
       id: "combinado:c-2",
@@ -147,7 +147,7 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
       titulo: "Exercícios de fração · até 10/12",
       acao: {
         tipo: "marcar_combinado",
-        rotulo: "Marcar feito",
+        rotulo: "Marcar como feito",
         href: "/jovem#combinados-titulo",
         alvoId: "c-2",
       },
@@ -160,7 +160,7 @@ describe("JovemParaFazer — empty-state na Home vs promoção (T062)", () => {
     );
     desmontarAtual = m.desmontar;
     const btn = [...m.alvo.querySelectorAll("button")].find(
-      (b) => b.textContent?.trim() === "Marcar feito"
+      (b) => b.textContent?.trim() === "Marcar como feito"
     );
     expect(btn).toBeDefined();
     act(() => {
@@ -374,7 +374,7 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
       prioridade: 80,
       titulo: "Ler capítulo 3 · até 10/12",
       destaque: true,
-      acao: { tipo: "marcar_combinado", rotulo: "Marcar feito", alvoId: "c-1" },
+      acao: { tipo: "marcar_combinado", rotulo: "Marcar como feito", alvoId: "c-1" },
     };
     const avaliacao: PendenciaJovem = {
       id: "avaliacoes",

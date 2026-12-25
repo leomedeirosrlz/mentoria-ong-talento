@@ -99,6 +99,8 @@ export function proximaFala({
   perguntaPadrao?: string;
 }): FalaLiza | null {
   if (memoria.falouNaSessao) return null;
+  // quem está escrevendo o registro não pode ter o balão sobre o Avançar
+  if (pagina.includes("/registrar/")) return null;
   if (!memoria.abriu && memoria.apresentacoes < APRESENTACOES_MAX) {
     const n = primeiroNome(nome);
     return {

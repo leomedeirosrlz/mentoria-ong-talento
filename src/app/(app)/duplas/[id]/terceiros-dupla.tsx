@@ -6,7 +6,6 @@ import { toast } from "@/lib/toast";
 import {
   CheckCircle,
   CircleNotch,
-  Clock,
   DotsThreeVertical,
   NotePencil,
   PaperPlaneTilt,
@@ -31,8 +30,8 @@ import type {
   TerceiroVinculo,
 } from "@/lib/terceiros/queries";
 import {
-  descricaoIndicacao,
-  RESUMO_TERCEIROS,
+  TERCEIROS_MAX,
+  TERCEIROS_PISO_SUGERIDO,
   vagasTerceiros,
 } from "@/lib/terceiros/regua";
 import { formatDate, waLink } from "@/lib/ciclo";
@@ -72,17 +71,17 @@ import { cn } from "@/lib/utils";
 // depois de publicada.
 
 const VINCULO_LABEL: Record<TerceiroVinculo, string> = {
-  amigo: "amigo(a)",
-  familiar: "familiar",
-  colega: "colega",
-  outro: "outro",
+  amigo: "Amigo ou amiga",
+  familiar: "Familiar",
+  colega: "Colega",
+  outro: "Outro",
 };
 
 const VIA_LABEL: Record<TerceiroViaColeta, string> = {
-  telefone: "telefone",
-  presencial: "presencial",
-  papel: "papel",
-  outro: "outro",
+  telefone: "Telefone",
+  presencial: "Presencial",
+  papel: "Papel",
+  outro: "Outro",
 };
 
 const STATUS_BADGE: Record<
@@ -181,7 +180,7 @@ function LinhaContato({
         toast.success(
           r.reutilizado
             ? "O link pendente é o mesmo. Copiado de novo."
-            : "Link novo copiado. O anterior morreu."
+            : "Novo link copiado. O antigo parou de funcionar."
         );
       } catch {
         toast.success(
@@ -197,14 +196,14 @@ function LinhaContato({
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-48 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-medium">{contato.nome}</p>
             <Badge variant="outline" className="font-normal">
               {VINCULO_LABEL[contato.vinculo]}
             </Badge>
             <Badge
-              variant={status === "expirado" ? "secondary" : "default"}
+              variant={status === "expirado" ? "outline" : "default"}
               className={badge.className}
             >
               {badge.label}
@@ -222,7 +221,7 @@ function LinhaContato({
               <NotePencil size={12} aria-hidden />
               registro manual
               {contato.resposta.coletado_via
-                ? ` · ${VIA_LABEL[contato.resposta.coletado_via]}`
+                ? ` · ${VIA_LABEL[contato.resposta.coletado_via].toLowerCase()}`
                 : ""}
             </Badge>
           )}
@@ -248,7 +247,7 @@ function LinhaContato({
                 ) : (
                   <PaperPlaneTilt aria-hidden />
                 )}
-                Reemitir link
+                Criar novo link
               </Button>
               {/* expirado também edita: o caminho de consertar indicação
                   errada é editar a row + reemitir (a delete policy segue
@@ -403,7 +402,7 @@ function LinhaContato({
                 Registrada por{" "}
                 {contato.resposta.registrado?.nome ?? "a equipe"}
                 {contato.resposta.coletado_via
-                  ? ` · coleta por ${VIA_LABEL[contato.resposta.coletado_via]}`
+                  ? ` · coleta por ${VIA_LABEL[contato.resposta.coletado_via].toLowerCase()}`
                   : ""}
                 {" · consentimento declarado"}
               </p>
@@ -560,14 +559,30 @@ function RegistrarRespostaDialog({
   const [via, setVia] = useState<TerceiroViaColeta>("telefone");
   const [consentimento, setConsentimento] = useState(false);
   const jovem = nomeExib(jovemNome) || "o jovem";
+  const [falta, setFalta] = useState<{ id: string; msg: string } | null>(null);
 
-  const pronto =
-    fortes.trim().length > 0 &&
-    melhorar.trim().length > 0 &&
-    consentimento &&
-    (!pessoaNova || nome.trim().length >= 2);
+  function oQueFalta() {
+    if (pessoaNova && nome.trim().length < 2)
+      return { id: "manual-nome", msg: "Escreva o nome da pessoa." };
+    if (!fortes.trim())
+      return { id: "manual-fortes", msg: "Escreva os pontos fortes." };
+    if (!melhorar.trim())
+      return { id: "manual-melhorar", msg: "Escreva o que pode melhorar." };
+    if (!consentimento)
+      return {
+        id: "manual-consentimento",
+        msg: "Marque que a pessoa autorizou o registro.",
+      };
+    return null;
+  }
 
   function registrar() {
+    const f = oQueFalta();
+    setFalta(f);
+    if (f) {
+      document.getElementById(f.id)?.focus();
+      return;
+    }
     start(async () => {
       const r = await registrarRespostaTerceiroManual(duplaId, {
         contatoId: contato?.id ?? null,
@@ -605,14 +620,14 @@ function RegistrarRespostaDialog({
           ? "Registrar resposta de pessoa nova"
           : `Registrar resposta de ${primeiroNome(contato.nome)}`
       }
-      descricao="Ela respondeu por fora da plataforma. Transcreva o que ela disse e confirme que ela autorizou. A resposta não pode ser editada depois."
+      descricao="Use quando a pessoa respondeu por telefone, conversa ou papel. Depois de salvar, não dá para editar."
       size="xl"
       footer={
         <>
           <Button type="button" variant="outline" onClick={onFechar}>
             Cancelar
           </Button>
-          <Button onClick={registrar} disabled={pending || !pronto}>
+          <Button onClick={registrar} disabled={pending}>
             {pending ? (
               <CircleNotch className="animate-spin" aria-hidden />
             ) : (
@@ -623,7 +638,7 @@ function RegistrarRespostaDialog({
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-3" onChange={() => setFalta(null)}>
         {pessoaNova && (
           <>
             <div className="space-y-1.5">
@@ -635,7 +650,9 @@ function RegistrarRespostaDialog({
                 placeholder="Nome da pessoa que respondeu"
                 maxLength={120}
                 autoFocus
+                aria-invalid={falta?.id === "manual-nome" || undefined}
               />
+              <Falta de={falta} id="manual-nome" />
             </div>
             <div className="space-y-1.5">
               <Label id="manual-vinculo-label">Vínculo</Label>
@@ -674,7 +691,9 @@ function RegistrarRespostaDialog({
             rows={3}
             maxLength={4000}
             autoFocus={!pessoaNova}
+            aria-invalid={falta?.id === "manual-fortes" || undefined}
           />
+          <Falta de={falta} id="manual-fortes" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="manual-melhorar">
@@ -686,7 +705,9 @@ function RegistrarRespostaDialog({
             onChange={(e) => setMelhorar(e.target.value)}
             rows={3}
             maxLength={4000}
+            aria-invalid={falta?.id === "manual-melhorar" || undefined}
           />
+          <Falta de={falta} id="manual-melhorar" />
         </div>
         <div className="space-y-1.5">
           <Label id="manual-via-label">Como a resposta foi coletada?</Label>
@@ -712,17 +733,37 @@ function RegistrarRespostaDialog({
         </div>
         <label className="flex cursor-pointer items-start gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-sm transition-colors hover:bg-muted/70">
           <Checkbox
+            id="manual-consentimento"
             checked={consentimento}
-            onCheckedChange={(v) => setConsentimento(v)}
+            onCheckedChange={(v) => {
+              setConsentimento(v);
+              setFalta(null);
+            }}
             className="mt-0.5"
           />
           <span>
             A pessoa autorizou o registro desta resposta na plataforma.
           </span>
         </label>
+        <Falta de={falta} id="manual-consentimento" />
       </div>
     </FormSurface>
   );
+}
+
+/** Erro do campo que falta, logo abaixo dele. */
+function Falta({
+  de,
+  id,
+}: {
+  de: { id: string; msg: string } | null;
+  id: string;
+}) {
+  return de?.id === id ? (
+    <p role="alert" className="text-sm text-destructive">
+      {de.msg}
+    </p>
+  ) : null;
 }
 
 function NovoContatoDialog({
@@ -740,8 +781,14 @@ function NovoContatoDialog({
   const [vinculo, setVinculo] = useState<TerceiroVinculo>("amigo");
   const [whatsapp, setWhatsapp] = useState("");
   const origem = useOrigem();
+  const [falta, setFalta] = useState<{ id: string; msg: string } | null>(null);
 
   function criar() {
+    if (nome.trim().length < 2) {
+      setFalta({ id: "novo-nome", msg: "Escreva o nome da pessoa." });
+      document.getElementById("novo-nome")?.focus();
+      return;
+    }
     start(async () => {
       const r = await criarContatoTerceiro(duplaId, {
         nome,
@@ -772,16 +819,15 @@ function NovoContatoDialog({
       open
       onOpenChange={(v) => !v && onClose()}
       titulo="Indicar pessoa"
-      descricao={descricaoIndicacao(vagas)}
+      descricao={`Cada pessoa recebe um link próprio e responde 2 perguntas, sem senha. Vale misturar amigos, familiares e colegas. ${
+        vagas === 1 ? "Resta 1 vaga" : `Restam ${vagas} vagas`
+      }.`}
       footer={
         <>
           <Button type="button" variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button
-            onClick={criar}
-            disabled={pending || nome.trim().length < 2}
-          >
+          <Button onClick={criar} disabled={pending}>
             {pending ? (
               <CircleNotch className="animate-spin" aria-hidden />
             ) : (
@@ -798,11 +844,16 @@ function NovoContatoDialog({
           <Input
             id="novo-nome"
             value={nome}
-            onChange={(e) => setNome(e.target.value)}
+            onChange={(e) => {
+              setNome(e.target.value);
+              setFalta(null);
+            }}
             placeholder="Nome da pessoa indicada"
             maxLength={120}
             autoFocus
+            aria-invalid={falta ? true : undefined}
           />
+          <Falta de={falta} id="novo-nome" />
         </div>
         <div className="space-y-1.5">
           <Label id="novo-vinculo-label">Vínculo</Label>
@@ -832,10 +883,14 @@ function NovoContatoDialog({
             id="novo-wa"
             value={whatsapp}
             onChange={(e) => setWhatsapp(e.target.value)}
-            placeholder="11999998888 · pra enviar o link direto"
+            placeholder="11999998888"
             inputMode="tel"
             maxLength={25}
+            aria-describedby="novo-wa-dica"
           />
+          <p id="novo-wa-dica" className="text-xs text-muted-foreground">
+            Com o número, você envia o link direto no WhatsApp.
+          </p>
         </div>
       </div>
     </FormSurface>
@@ -869,7 +924,7 @@ function Consolidacao({
       }
       toast.success(
         publicar
-          ? "Consolidação publicada. O jovem já vê na área dele."
+          ? "Resumo publicado. O jovem já vê na área dele."
           : publicado
             ? "Despublicado. O jovem não vê mais."
             : "Rascunho salvo."
@@ -884,11 +939,11 @@ function Consolidacao({
       <div className="rounded-lg bg-muted/50 p-3">
         <div className="flex items-center gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Consolidação pro jovem
+            Resumo para o jovem
           </p>
           {publicado ? (
             <Badge className="bg-[var(--ok)]/15 text-[var(--ok-text)]">
-              publicada
+              publicado
             </Badge>
           ) : (
             <Badge variant="secondary">rascunho · o jovem não vê</Badge>
@@ -905,19 +960,19 @@ function Consolidacao({
     <div className="space-y-2 border-t border-border/60 pt-3">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-          Consolidação pro jovem
+          Resumo para o jovem
         </p>
         {publicado ? (
           <Badge className="bg-[var(--ok)]/15 text-[var(--ok-text)]">
-            <CheckCircle aria-hidden /> publicada
+            <CheckCircle aria-hidden /> publicado
           </Badge>
         ) : (
           <Badge variant="secondary">rascunho · o jovem não vê</Badge>
         )}
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Reescreva o que se repete nas respostas SEM dizer quem falou. O
-        jovem lê só este texto, nunca as respostas individuais.
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Escreva o que se repetiu nas respostas, sem dizer quem falou. O jovem
+        lê só este texto.
       </p>
       <Textarea
         value={texto}
@@ -946,6 +1001,11 @@ function Consolidacao({
         >
           {publicado ? "Atualizar publicação" : "Publicar pro jovem"}
         </Button>
+        {!texto.trim() && (
+          <span className="text-xs text-muted-foreground">
+            Escreva o resumo para publicar.
+          </span>
+        )}
       </div>
     </div>
   );
@@ -1001,7 +1061,11 @@ export function TerceirosDupla({
           </Badge>
         )}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{RESUMO_TERCEIROS}</p>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+        Pessoas que conhecem bem o jovem contam como o veem. Indique pelo menos{" "}
+        {TERCEIROS_PISO_SUGERIDO} (até {TERCEIROS_MAX}), no 1º ou 2º encontro.
+        Depois você escreve um resumo sem nomes, e o jovem só vê o resumo.
+      </p>
 
       {aberto && (
         <ul className="mt-2 divide-y divide-border/60">
@@ -1020,9 +1084,8 @@ export function TerceirosDupla({
       )}
 
       {!aberto && (
-        <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          <Clock aria-hidden />
-          Nenhuma pessoa indicada ainda. Comece pela lista do jovem.
+        <p className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          Ninguém indicado ainda. Peça ao jovem nomes de quem o conhece bem.
         </p>
       )}
 

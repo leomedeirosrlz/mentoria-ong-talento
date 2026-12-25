@@ -8,13 +8,11 @@
 import {
   useMemo,
   useState,
-  useSyncExternalStore,
   useTransition,
   type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -48,8 +46,6 @@ import {
 } from "@/components/chamados-shared";
 
 type Papel = string;
-
-const nadaMuda = () => () => {};
 
 // "sem dono" exclui restrito: pro auxiliar o atribuido_a chega mascarado
 // (null) e a linha contaria errado como sem dono
@@ -199,7 +195,7 @@ export function ChamadosApp({
         // Resolver): a de abertura recua pra contorno — um lima por tela
         <Button
           variant={sel ? "outline" : "default"}
-          className="max-md:hidden"
+          className="max-md:order-first max-md:h-11 max-md:w-full"
           data-telemetry-alvo="novo-chamado"
         >
           <Plus aria-hidden />
@@ -209,45 +205,19 @@ export function ChamadosApp({
     />
   );
 
-  // no celular o "Novo chamado" desce pra zona do polegar, acima da
-  // bottom-nav e à esquerda da bolha da Liza. Vai por portal: o template da
-  // rota anima com transform, que prenderia o `fixed` ao conteúdo
-  const noCliente = useSyncExternalStore(
-    nadaMuda,
-    () => true,
-    () => false
-  );
-  const novoMobile = noCliente && createPortal(
-    <NovoChamadoDialog
-      papel={papel}
-      duplas={duplas}
-      trigger={
-        <Button
-          className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-30 h-12 rounded-full px-4 shadow-[var(--shadow-overlay)] md:hidden"
-          data-telemetry-alvo="novo-chamado"
-        >
-          <Plus aria-hidden />
-          {rotuloAberturaChamado(papel)}
-        </Button>
-      }
-    />,
-    document.body
-  );
-
   // autor: o detalhe SUBSTITUI a lista em qualquer largura (com voltar)
   const autorNoDetalhe = !staff && !!emFoco;
-  const listaVisivelMobile = staff ? !emFoco : !autorNoDetalhe;
 
   const lista = (
     <section
       aria-label={staff ? "Fila de chamados" : "Seus chamados"}
       className={cn(
-        "min-w-0 pb-32 md:pb-0",
+        "min-w-0",
         staff && emFoco && "hidden lg:block",
         autorNoDetalhe && "hidden"
       )}
     >
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <MagnifyingGlass
             size={16}
@@ -258,7 +228,7 @@ export function ChamadosApp({
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar"
+            placeholder="Buscar nos chamados"
             aria-label="Buscar por assunto, pessoa ou número"
             className="h-11 pl-9 text-base md:pointer-fine:h-9 md:pointer-fine:text-sm"
           />
@@ -442,8 +412,8 @@ export function ChamadosApp({
                   </p>
                   {c.categoria === "urgencia" && <UrgenciaMarca className="mt-px" />}
                 </div>
-                <div className="mt-1 flex items-center gap-2">
-                  <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 basis-40 break-words text-xs text-muted-foreground">
                     {meta.filter(Boolean).join(" · ")}
                   </p>
                   <ChamadoStatusBadge
@@ -460,7 +430,6 @@ export function ChamadosApp({
           );
         })}
       </ul>
-      {listaVisivelMobile && novoMobile}
     </section>
   );
 

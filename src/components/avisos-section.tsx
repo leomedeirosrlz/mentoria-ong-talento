@@ -1,11 +1,28 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { DotsThreeVertical, Flag, Megaphone, Siren, Trash, CaretDown } from "@phosphor-icons/react";
+import {
+  CaretDown,
+  CircleNotch,
+  DotsThreeVertical,
+  EnvelopeSimple,
+  Flag,
+  Megaphone,
+  Siren,
+  Trash,
+} from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { ExitItem, ExitList } from "@/components/motion";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -201,11 +218,21 @@ export function AvisosSection({
   );
 }
 
+/** A audiência no meio de uma frase. */
+const PARA_QUEM: Record<Comunicado["audiencia"], string> = {
+  todos: "todo mundo",
+  dpp: "os mentores DPP",
+  especialista: "os mentores especialistas",
+  equipe: "a coordenação e os auxiliares executivos",
+  coordenacao: "a coordenação",
+};
+
 /** ⋯ do aviso: reenviar por e-mail (quem entrou depois, caixa perdida) e
  *  excluir. O diálogo de exclusão é controlado pelo menu, como no documento
  *  de pessoa. */
 function AvisoAcoes({ aviso }: { aviso: Comunicado }) {
   const [excluindo, setExcluindo] = useState(false);
+  const [confirmandoEnvio, setConfirmandoEnvio] = useState(false);
   const [enviando, startEnvio] = useTransition();
 
   function reenviar() {
@@ -218,6 +245,7 @@ function AvisoAcoes({ aviso }: { aviso: Comunicado }) {
           toast.error(r.error);
           return;
         }
+        setConfirmandoEnvio(false);
         const ok = r as { enviados?: number; destinatarios?: number; falhas?: string[] };
         const enviados = ok.enviados ?? 0;
         const falhas = ok.falhas?.length ?? 0;
@@ -251,7 +279,8 @@ function AvisoAcoes({ aviso }: { aviso: Comunicado }) {
           <DotsThreeVertical size={18} weight="bold" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          <DropdownMenuItem disabled={enviando} onClick={reenviar}>
+          <DropdownMenuItem onClick={() => setConfirmandoEnvio(true)}>
+            <EnvelopeSimple size={16} data-icon="inline-start" aria-hidden />
             Reenviar por e-mail
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -261,11 +290,33 @@ function AvisoAcoes({ aviso }: { aviso: Comunicado }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <Dialog open={confirmandoEnvio} onOpenChange={setConfirmandoEnvio}>
+        <DialogContent size="sm">
+          <DialogHeader>
+            <DialogTitle>Reenviar este aviso por e-mail?</DialogTitle>
+          </DialogHeader>
+          <DialogDescription className="leading-relaxed">
+            “{aviso.titulo}” vai de novo para{" "}
+            {PARA_QUEM[aviso.audiencia]}, inclusive quem já recebeu. Depois de
+            enviado, não dá pra desfazer.
+          </DialogDescription>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmandoEnvio(false)}>
+              Voltar
+            </Button>
+            <Button disabled={enviando} onClick={reenviar}>
+              {enviando && <CircleNotch className="animate-spin" aria-hidden />}
+              {enviando ? "Enviando…" : "Reenviar e-mail"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <ConfirmDeleteButton
         open={excluindo}
         onOpenChange={setExcluindo}
         titulo={`Excluir "${aviso.titulo}"?`}
-        descricao="O aviso some do início de todo mundo e das notificações. Pra corrigir, publique um novo."
+        descricao="O aviso some do início de todo mundo e das notificações. O e-mail já enviado continua na caixa de quem recebeu."
+        acao="Excluir aviso"
         sucesso="Aviso excluído."
         onConfirm={() => excluirComunicado(aviso.id)}
       />

@@ -40,10 +40,11 @@ export function FichaAbas({
     <>
       <div
         role="tablist"
+        data-guia="dupla-abas"
         aria-label="Seções da dupla"
         ref={ref}
         style={maskStyle}
-        className="flex w-full max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex w-full max-w-full items-center gap-0.5 overflow-x-auto sm:gap-1 overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {ABAS.map((v, i) => {
           const selecionada = v === ativa;
@@ -62,7 +63,7 @@ export function FichaAbas({
               scroll={false}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
-                "inline-flex min-h-11 shrink-0 items-center rounded-md px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
+                "inline-flex min-h-11 shrink-0 grow items-center justify-center rounded-md px-1 text-[13px] sm:grow-0 sm:px-3.5 sm:text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8",
                 selecionada
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"

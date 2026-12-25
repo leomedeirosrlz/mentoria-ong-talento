@@ -385,7 +385,9 @@ export function NotificacoesBell({
         side={side}
         align={align}
         sideOffset={8}
-        className="w-80 max-w-[calc(100vw-2rem)] p-0"
+        // no celular o painel ocupa a tela toda menos a margem de colisão:
+        // em 320px o corpo virava "…" e o painel parecia solto do sino
+        className="w-[calc(100vw-1rem)] p-0 sm:w-96"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <PopoverTitle className="text-sm">Notificações</PopoverTitle>
@@ -414,11 +416,11 @@ export function NotificacoesBell({
               const Icone = ICONE[n.tipo] ?? Bell;
               const lida = !!n.lida_em;
               return (
-                <li key={n.id} className={cn("flex items-stretch", !lida && "bg-muted/40", lida && "opacity-65")}>
+                <li key={n.id} className={cn(!lida && "bg-muted/40", lida && "opacity-65")}>
                   {/* coluna: link/botão (ícone+título+tempo) em cima e o corpo
                       fora dele embaixo — expandir é gesto próprio, nunca
                       navega nem marca lida (027 FR-008/009) */}
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0">
                     {(() => {
                       // com href é navegação real → <a>: Cmd+click, nova aba e
                       // preview de URL funcionam; sem href continua botão
@@ -465,34 +467,35 @@ export function NotificacoesBell({
                     })()}
                     {/* ps-14 alinha o corpo com a coluna do texto (px-4 +
                         ícone 28px + gap-3); o title é o piso sem hover (010) */}
-                    {n.corpo && (
-                      <div className="pe-4 ps-14 pb-3">
-                        <ExpandirTexto
-                          linhas={1}
-                          title={n.corpo}
-                          rotuloMais="Ler mais"
-                          rotuloMenos="Ler menos"
-                          className="text-xs leading-normal text-muted-foreground"
-                          classNameBotao="min-h-11 md:min-h-6"
-                        >
-                          {n.corpo}
-                        </ExpandirTexto>
+                    {(n.corpo || !lida) && (
+                      <div className="flex flex-wrap items-center gap-x-4 pe-4 ps-14 pb-2">
+                        {n.corpo && (
+                          <ExpandirTexto
+                            linhas={2}
+                            title={n.corpo}
+                            rotuloMais="Ler mais"
+                            rotuloMenos="Ler menos"
+                            className="w-full text-xs leading-normal text-muted-foreground"
+                            classNameBotao="min-h-11 md:min-h-8"
+                          >
+                            {n.corpo}
+                          </ExpandirTexto>
+                        )}
+                        {!lida && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => marcar(n.id)}
+                            className="-mr-2 ml-auto h-auto min-h-11 text-muted-foreground md:pointer-fine:min-h-8"
+                          >
+                            <Check aria-hidden />
+                            Marcar como lida
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
-                  {!lida && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => marcar(n.id)}
-                      aria-label="Marcar como lida"
-                      title="Marcar como lida"
-                      className="size-auto w-11 shrink-0 rounded-none text-muted-foreground focus-visible:ring-inset md:size-auto"
-                    >
-                      <Check aria-hidden />
-                    </Button>
-                  )}
                 </li>
               );
             })}

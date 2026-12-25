@@ -115,9 +115,9 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
 
     // a primária do mentor é o link pra rota de registro — o único
     // apelo visual do cabeçalho; o resto está no ⋯
-    const registrar = page.getByRole("link", {
-      name: "Registrar 2º encontro",
-    });
+    const registrar = page
+      .locator('[data-guia~="dupla-acao"]')
+      .getByRole("link", { name: "Registrar 2º encontro" });
     await expect(registrar).toBeVisible();
 
     // o estado do pedido em aberto mora no card da Agora — nem chip no
@@ -125,29 +125,30 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await expect(
       page.locator('section[aria-labelledby="pedidos-abertos"]')
     ).toBeVisible();
-    const mais = page.getByRole("button", { name: "Mais ações da dupla" });
-    await mais.click();
-    const popup = page.locator('[data-slot="dropdown-menu-content"]');
-    await expect(popup).toBeVisible();
-    // com pedido em aberto a vaga está ocupada: "Solicitar" não é item —
-    // e nenhum item desabilitado narra o estado (a ficha já conta no card)
-    await expect(
-      popup.getByRole("menuitem", { name: /Solicitar mentor especialista/ })
-    ).toHaveCount(0);
-    await expect(
-      popup.locator('[role="menuitem"][aria-disabled="true"]')
-    ).toHaveCount(0);
-    // "Pedir apoio" é rotina em linha; no ⋯ fica só a gestão do mentor
-    await expect(
-      page.getByRole("button", { name: "Pedir apoio", exact: true })
-    ).toBeVisible();
-    await expect(popup.getByRole("menuitem")).toHaveText([
+    // apoio e remarcação são as rotinas em linha; o que sobra é um item só
+    // (a sugestão), que vira botão em vez de um ⋯ com uma linha
+    for (const nome of [
+      "Pedir apoio",
+      /^Remarcar \d+º encontro$/,
       "Sugerir especialista pro jovem",
-    ]);
-    await page.keyboard.press("Escape");
+    ])
+      await expect(
+        page.getByRole("button", { name: nome, exact: true })
+      ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Mais ações da dupla" })
+    ).toHaveCount(0);
+    // com pedido em aberto a vaga está ocupada: "Solicitar" não existe, e
+    // nenhum botão desabilitado narra o estado (a ficha já conta no card)
+    await expect(
+      page.getByRole("button", { name: /Solicitar mentor especialista/ })
+    ).toHaveCount(0);
+    await expect(
+      registrar.locator("xpath=../..").locator("button:disabled")
+    ).toHaveCount(0);
   });
 
-  test("mentor DPP: próximo já marcado → ⋯ vende 'Remarcar Nº · data' e abre o dialog (REALIZA-509)", async ({
+  test("mentor DPP: próximo já marcado → ⋯ vende 'Remarcar Nº encontro' e abre o dialog (REALIZA-509)", async ({
     page,
   }) => {
     // d-ok (Ricardo × Ana): o 5º agendado é na terça da semana (limbo a
@@ -158,15 +159,15 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await page.goto(`/duplas/${DUPLA_OK}`);
 
     // a remarcação é rotina em linha (barra: primária + até duas), com o
-    // rótulo curto "Remarcar Nº" — o slot cheio fica no title do dialog
-    const item = page.getByRole("button", { name: /^Remarcar \d+º$/, exact: true });
+    // rótulo "Remarcar Nº encontro" — o slot cheio fica no title do dialog
+    const item = page.getByRole("button", { name: /^Remarcar \d+º encontro$/ });
     await expect(item).toBeVisible();
 
     await item.click();
     // o dialog mora fora do popup e já abre em modo remarcação
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: /º encontro/ })
+      dialog.getByRole("heading", { name: /^Remarcar o \d+º encontro$/ })
     ).toBeVisible();
     await expect(
       dialog.getByRole("button", { name: /Confirmar remarcação/ })

@@ -103,7 +103,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
 
     // Sem botão full-width solto nas ações do card
     const botaoSolto = [...alvo.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Trocar link da chamada")
+      b.textContent?.includes("Editar link da chamada")
     );
     expect(botaoSolto).toBeUndefined();
 
@@ -123,7 +123,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     expect(popup).not.toBeNull();
     const itens = [...popup!.querySelectorAll('[role="menuitem"]')];
     expect(itens.map((i) => i.textContent?.trim())).toEqual([
-      "Trocar link da chamada",
+      "Editar link da chamada",
       "Ver na agenda",
     ]);
 
@@ -178,7 +178,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     act(() => clicarItem(itensSemLink[0]));
     await assentar();
     const dialogAdd = document.querySelector('[role="dialog"]');
-    expect(dialogAdd?.textContent).toContain("Editar link da chamada");
+    expect(dialogAdd?.textContent).toContain("Adicionar link da chamada");
     expect(
       dialogAdd?.querySelector<HTMLInputElement>('input[name="link"]')?.value
     ).toBe("");
@@ -436,7 +436,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     act(() => clicar(btnAdicionar!));
     await assentar();
     const dialog = document.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain("Editar link da chamada");
+    expect(dialog?.textContent).toContain("Adicionar link da chamada");
     editavel.desmontar();
 
     // linkEditavel=false: exibe o aviso e mantém "Ver na agenda" sem prometer edição

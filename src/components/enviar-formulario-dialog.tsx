@@ -225,8 +225,8 @@ export function EnviarFormularioDialog({
         <DialogHeader>
           <DialogTitle>Enviar formulário</DialogTitle>
           <DialogDescription>
-            Cada destinatário recebe um link único e de uso único. A resposta
-            fica vinculada a essa dupla.
+            Cada pessoa recebe um link só dela, que vale para uma resposta. A
+            resposta fica guardada nesta dupla.
           </DialogDescription>
         </DialogHeader>
 
@@ -304,8 +304,8 @@ export function EnviarFormularioDialog({
               </div>
 
               <fieldset>
-                <legend className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Destinatários
+                <legend className="mb-1.5 text-sm font-medium">
+                  Quem vai receber
                 </legend>
                 <ul className="space-y-0.5">
                   {(

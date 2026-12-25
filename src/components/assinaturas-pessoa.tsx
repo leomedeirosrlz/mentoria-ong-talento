@@ -110,6 +110,7 @@ async function copiar(texto: string, sucesso: string) {
 function ContraAssinaturaDialog() {
   const [open, setOpen] = useState(false);
   const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -119,9 +120,10 @@ function ContraAssinaturaDialog() {
     if (file.type !== "image/png" || file.size > 1024 * 1024) {
       e.target.value = "";
       setNomeArquivo(null);
-      toast.error("Use um PNG de até 1 MB (fundo transparente).");
+      setErro("Use um PNG de até 1 MB (fundo transparente).");
       return;
     }
+    setErro(null);
     setNomeArquivo(file.name);
   }
 
@@ -130,7 +132,8 @@ function ContraAssinaturaDialog() {
     const fd = new FormData(e.currentTarget);
     const file = fd.get("arquivo");
     if (!(file instanceof File) || file.size === 0) {
-      toast.error("Escolha uma imagem PNG.");
+      setErro("Escolha uma imagem PNG.");
+      document.getElementById("escolher-contra-assinatura")?.focus();
       return;
     }
     start(async () => {
@@ -153,7 +156,10 @@ function ContraAssinaturaDialog() {
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) setNomeArquivo(null);
+        if (!o) {
+          setNomeArquivo(null);
+          setErro(null);
+        }
       }}
     >
       <DialogTrigger
@@ -191,6 +197,7 @@ function ContraAssinaturaDialog() {
           />
           <div className="flex items-center gap-2">
             <Button
+              id="escolher-contra-assinatura"
               type="button"
               variant="outline"
               size="sm"
@@ -203,6 +210,11 @@ function ContraAssinaturaDialog() {
               {nomeArquivo ?? "PNG com fundo transparente, até 1 MB"}
             </span>
           </div>
+          {erro && (
+            <p role="alert" className="text-sm text-[var(--danger)]">
+              {erro}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -211,7 +223,7 @@ function ContraAssinaturaDialog() {
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={pending || !nomeArquivo}>
+            <Button type="submit" disabled={pending}>
               {pending && <CircleNotch size={14} className="animate-spin" />}
               {pending ? "Enviando…" : "Subir imagem"}
             </Button>
@@ -297,7 +309,7 @@ function AssinaturaAcoes({
         titulo={confirmacao.titulo}
         descricao={confirmacao.descricao}
         sucesso="Assinatura revogada."
-        acao="Revogar"
+        acao="Revogar assinatura"
         onConfirm={onRevogar}
       />
     </>
@@ -478,7 +490,7 @@ export function AssinaturasPessoa({
               type="button"
               variant="outline"
               size="sm"
-              className="h-auto min-h-8 max-w-full whitespace-normal py-1 text-left"
+              className="h-auto min-h-11 md:pointer-fine:h-auto md:pointer-fine:min-h-8 max-w-full whitespace-normal py-1 text-left"
               disabled={solicitandoSlug !== null}
               aria-busy={solicitandoSlug === t.slug}
               onClick={() => solicitar(t.slug)}
@@ -488,7 +500,7 @@ export function AssinaturasPessoa({
               ) : (
                 <PaperPlaneTilt size={14} />
               )}
-              {solicitandoSlug === t.slug ? "Gerando link…" : `Enviar: ${t.rotulo}`}
+              {solicitandoSlug === t.slug ? "Gerando link…" : `Gerar link: ${t.rotulo}`}
             </Button>
           ))}
         </div>
@@ -605,9 +617,7 @@ export function AssinaturasPessoa({
                         onReenviar={() => reenviar(a)}
                         confirmacao={{
                           titulo: `Revogar a assinatura de ${primeiroNome}?`,
-                          descricao: `"${a.template?.titulo ?? "Documento"}" fica marcada como revogada. ${
-                            tipo === "mentorado" ? "O responsável" : "A pessoa"
-                          } precisa assinar de novo pra regularizar.`,
+                          descricao: `O link de "${a.template?.titulo ?? "Documento"}" deixa de funcionar. Para regularizar, é preciso gerar outro. Não dá para desfazer.`,
                         }}
                         onRevogar={() => revogar(a)}
                       />
@@ -631,11 +641,9 @@ export function AssinaturasPessoa({
                   {a.status === "assinado" && (
                     <ConfirmDeleteButton
                       titulo={`Revogar a assinatura de ${primeiroNome}?`}
-                      descricao={`"${a.template?.titulo ?? "Documento"}" fica marcada como revogada. ${
-                        tipo === "mentorado" ? "O responsável" : "A pessoa"
-                      } precisa assinar de novo pra regularizar.`}
+                      descricao={`"${a.template?.titulo ?? "Documento"}" deixa de valer e o PDF sai desta ficha. Para regularizar, é preciso assinar de novo. Não dá para desfazer.`}
                       sucesso="Assinatura revogada."
-                      acao="Revogar"
+                      acao="Revogar assinatura"
                       onConfirm={() => revogar(a)}
                       trigger={
                         <Button

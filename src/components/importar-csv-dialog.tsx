@@ -28,7 +28,6 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 
 type Tipo = "equipe" | "mentorados" | "duplas";
 type Resultado = { criados: number; puladas: string[] };
@@ -37,7 +36,7 @@ type Resultado = { criados: number; puladas: string[] };
 const TIPO_LABEL: Record<Tipo, string> = {
   equipe: "Equipe (mentores, auxiliares executivos, coordenação)",
   mentorados: "Mentorados",
-  duplas: "Pareamento (duplas)",
+  duplas: "Duplas",
 };
 
 const DICAS: Record<Tipo, string> = {
@@ -127,6 +126,10 @@ export function ImportarCsvDialog({
   const [previa, setPrevia] = useState<PreviewPar[] | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [pending, start] = useTransition();
+  // o que impede de avançar, ao lado do campo; e o que a leitura descartou,
+  // dentro da prévia (toast sumia e no celular cobria o título)
+  const [erro, setErro] = useState<string | null>(null);
+  const [ignoradas, setIgnoradas] = useState(0);
   const router = useRouter();
   // fluxo por fase (entrada → prévia → resultado), sem índice de etapa:
   // assinalar marca direção + agenda o foco no MESMO tick do setState que
@@ -143,6 +146,8 @@ export function ImportarCsvDialog({
     setLinhasPar(null);
     setPrevia(null);
     setResultado(null);
+    setErro(null);
+    setIgnoradas(0);
     setTipo(tipoInicial);
   }
 
@@ -183,66 +188,81 @@ export function ImportarCsvDialog({
     URL.revokeObjectURL(url);
   }
 
+  function apontar(mensagem: string) {
+    setErro(mensagem);
+    document.getElementById("csv_text")?.focus();
+  }
+
   function preVisualizar(conteudo = texto) {
+    setErro(null);
+    if (!conteudo.trim()) {
+      apontar("Escolha um arquivo ou cole o conteúdo da planilha.");
+      return;
+    }
     // pareamento: o parse é local, mas a resolução (quem é quem, par já
     // existe, mentor sem vaga) só o server sabe — a prévia chama a action
     if (tipo === "duplas") {
-      const { linhas: pares, ignoradas } = parseCsvPares(conteudo);
+      const { linhas: pares, ignoradas: fora } = parseCsvPares(conteudo);
       if (!pares.length) {
-        toast.error("Nenhuma linha válida. Confira o cabeçalho (mentor;mentorado;…).");
+        apontar("Nenhuma linha válida. A primeira linha precisa do cabeçalho (mentor;mentorado;…).");
         return;
       }
-      if (ignoradas)
-        toast.warning(
-          `${ignoradas} ${ignoradas === 1 ? "linha ignorada" : "linhas ignoradas"}: sem mentor nem mentorado.`
-        );
       start(async () => {
-        const res = await previewDuplas(pares);
-        if ("error" in res && res.error) {
-          toast.error(res.error);
-          return;
+        try {
+          const res = await previewDuplas(pares);
+          if ("error" in res && res.error) {
+            apontar(res.error);
+            return;
+          }
+          assinalar(1);
+          setIgnoradas(fora);
+          setLinhasPar(pares);
+          setPrevia(res.resolucoes ?? []);
+        } catch {
+          apontar("Sem conexão. Tente de novo.");
         }
-        assinalar(1);
-        setLinhasPar(pares);
-        setPrevia(res.resolucoes ?? []);
       });
       return;
     }
-    const { linhas: cruas, ignoradas } = parseCsv(conteudo);
+    const { linhas: cruas, ignoradas: fora } = parseCsv(conteudo);
+    if (!cruas.length) {
+      apontar("Nenhuma linha válida. A primeira linha precisa do cabeçalho (nome;…). Use o modelo.");
+      return;
+    }
     // a linha que entra na prévia (e que o importar manda pro server) já é
     // a normalizada — a action re-normaliza idempotente, mesma régua
     const norm = cruas.map(normalizaLinha);
     assinalar(1);
+    setIgnoradas(fora);
     setLinhas(norm.map((n) => n.linha));
     const mapa = new Map<number, DiffNormalizacao[]>();
     norm.forEach((n, i) => {
       if (n.diffs.length) mapa.set(i, n.diffs);
     });
     setDiffs(mapa.size ? mapa : null);
-    if (!cruas.length) toast.error("Nenhuma linha válida. Confira o cabeçalho.");
-    else if (ignoradas)
-      toast.warning(
-        `${ignoradas} ${ignoradas === 1 ? "linha ignorada" : "linhas ignoradas"}: sem nome reconhecível.`
-      );
   }
 
   function importar() {
     if (tipo === "duplas") {
       if (!linhasPar) return;
       start(async () => {
-        const res = await importDuplas(linhasPar);
-        if ("error" in res && res.error) toast.error(res.error);
-        else {
-          const r = res as { ok: boolean; criadas: number; puladas: string[] };
-          assinalar(1);
-          setResultado({ criados: r.criadas, puladas: r.puladas ?? [] });
-          toast.success(
-            `${r.criadas} ${r.criadas === 1 ? "dupla criada" : "duplas criadas"}.` +
-              (r.puladas?.length
-                ? ` ${r.puladas.length} ${r.puladas.length === 1 ? "linha pulada" : "linhas puladas"}.`
-                : "")
-          );
-          router.refresh();
+        try {
+          const res = await importDuplas(linhasPar);
+          if ("error" in res && res.error) toast.error(res.error);
+          else {
+            const r = res as { ok: boolean; criadas: number; puladas: string[] };
+            assinalar(1);
+            setResultado({ criados: r.criadas, puladas: r.puladas ?? [] });
+            toast.success(
+              `${r.criadas} ${r.criadas === 1 ? "dupla criada" : "duplas criadas"}.` +
+                (r.puladas?.length
+                  ? ` ${r.puladas.length} ${r.puladas.length === 1 ? "linha pulada" : "linhas puladas"}.`
+                  : "")
+            );
+            router.refresh();
+          }
+        } catch {
+          toast.error("Sem conexão. Confira a lista antes de tentar de novo.");
         }
       });
       return;
@@ -254,20 +274,24 @@ export function ImportarCsvDialog({
     });
     const validas = linhas.filter((r) => !linhaValida(tipo, r));
     start(async () => {
-      const res = tipo === "equipe" ? await importPessoas(validas) : await importMentorados(validas);
-      if ("error" in res && res.error) toast.error(res.error);
-      else {
-        const r = res as Resultado & { ok: boolean };
-        const puladas = [...invalidas, ...(r.puladas ?? [])];
-        assinalar(1);
-        setResultado({ criados: r.criados, puladas });
-        toast.success(
-          `${r.criados} ${r.criados === 1 ? "cadastro importado" : "cadastros importados"}.` +
-            (puladas.length
-              ? ` ${puladas.length} ${puladas.length === 1 ? "linha pulada" : "linhas puladas"}.`
-              : "")
-        );
-        router.refresh();
+      try {
+        const res = tipo === "equipe" ? await importPessoas(validas) : await importMentorados(validas);
+        if ("error" in res && res.error) toast.error(res.error);
+        else {
+          const r = res as Resultado & { ok: boolean };
+          const puladas = [...invalidas, ...(r.puladas ?? [])];
+          assinalar(1);
+          setResultado({ criados: r.criados, puladas });
+          toast.success(
+            `${r.criados} ${r.criados === 1 ? "cadastro importado" : "cadastros importados"}.` +
+              (puladas.length
+                ? ` ${puladas.length} ${puladas.length === 1 ? "linha pulada" : "linhas puladas"}.`
+                : "")
+          );
+          router.refresh();
+        }
+      } catch {
+        toast.error("Sem conexão. Confira a lista antes de tentar de novo.");
       }
     });
   }
@@ -299,7 +323,11 @@ export function ImportarCsvDialog({
         <DialogHeader>
           <DialogTitle>Importar de planilha</DialogTitle>
           <DialogDescription>
-            Cole ou suba o CSV: cada linha só é gravada depois da prévia.
+            {resultado
+              ? "Passo 3 de 3: resultado da importação."
+              : linhas || previa
+                ? "Passo 2 de 3: confira a leitura. Nada foi salvo ainda."
+                : "Passo 1 de 3: escolha o arquivo CSV ou cole o conteúdo."}
           </DialogDescription>
         </DialogHeader>
 
@@ -314,7 +342,7 @@ export function ImportarCsvDialog({
             {resultado.puladas.length > 0 && (
               <ul className="max-h-48 overflow-y-auto rounded-lg border divide-y text-sm">
                 {resultado.puladas.map((p, i) => (
-                  <li key={i} className="px-3 py-1.5 text-muted-foreground">{p}</li>
+                  <li key={i} className="px-3 py-1.5 align-top text-muted-foreground">{p}</li>
                 ))}
               </ul>
             )}
@@ -333,23 +361,25 @@ export function ImportarCsvDialog({
               {prontas.length === 1 ? "dupla pronta" : "duplas prontas"}
               {previa.length - prontas.length > 0 &&
                 ` · ${previa.length - prontas.length} ${previa.length - prontas.length === 1 ? "será pulada" : "serão puladas"}`}
+              {ignoradas > 0 &&
+                ` · ${ignoradas} ${ignoradas === 1 ? "linha ignorada" : "linhas ignoradas"} por não ter mentor nem mentorado`}
             </p>
             <div className="scroll-fina max-h-72 overflow-auto rounded-lg border">
               <table className="w-full min-w-[640px] text-sm">
                 <thead className="sticky top-0 bg-card">
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="px-3 py-2 font-medium">Mentor</th>
+                    <th className="px-3 py-2 font-medium">Situação</th>
                     <th className="px-3 py-2 font-medium">Mentorado(a)</th>
                     <th className="px-3 py-2 font-medium">Turma</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {previa.map((r) => {
                     const entrada = linhasPar.find((l) => l.n === r.n);
                     return (
-                      <tr key={r.n} className={cn(r.status !== "ok" && "text-muted-foreground/60")}>
-                        <td className="px-3 py-1.5">
+                      <tr key={r.n}>
+                        <td className="px-3 py-1.5 align-top">
                           {r.mentorNome ?? entrada?.mentor ?? "—"}
                           {r.mentorNome && r.mentorNome !== entrada?.mentor && (
                             <span className="block text-xs text-muted-foreground">
@@ -357,23 +387,7 @@ export function ImportarCsvDialog({
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-1.5">
-                          {r.mentoradoNome ?? entrada?.mentorado ?? "—"}
-                          {r.mentoradoNome && r.mentoradoNome !== entrada?.mentorado && (
-                            <span className="block text-xs text-muted-foreground">
-                              no CSV: {entrada?.mentorado}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5 text-xs">
-                          {r.turmaLabel ?? "—"}
-                          {r.iniciadaEm ? (
-                            <span className="block text-muted-foreground">
-                              início {formatDate(r.iniciadaEm)}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-1.5 text-xs">
+                        <td className="px-3 py-1.5 align-top text-xs">
                           {r.status === "ok" ? (
                             <span className="text-[var(--ok-text)]">
                               Pronta
@@ -386,6 +400,22 @@ export function ImportarCsvDialog({
                             <span className="text-[var(--danger)]">{r.motivo}</span>
                           )}
                         </td>
+                        <td className="px-3 py-1.5 align-top">
+                          {r.mentoradoNome ?? entrada?.mentorado ?? "—"}
+                          {r.mentoradoNome && r.mentoradoNome !== entrada?.mentorado && (
+                            <span className="block text-xs text-muted-foreground">
+                              no CSV: {entrada?.mentorado}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-1.5 align-top text-xs">
+                          {r.turmaLabel ?? "—"}
+                          {r.iniciadaEm ? (
+                            <span className="block text-muted-foreground">
+                              início {formatDate(r.iniciadaEm)}
+                            </span>
+                          ) : null}
+                        </td>
                       </tr>
                     );
                   })}
@@ -393,9 +423,9 @@ export function ImportarCsvDialog({
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              Mentor e mentorado resolvem por e-mail ou nome (sem acento, com nome
-              de exibição). Linha com problema não é criada. As prontas entram
-              mesmo se houver puladas. Mentores e auxiliares executivos são avisados.
+              Para corrigir uma linha, ajuste a planilha (o e-mail é o mais
+              seguro para achar a pessoa) e toque em Voltar. As prontas entram
+              mesmo com puladas, e mentores e auxiliares são avisados.
             </p>
             <DialogFooter sticky>
               <Button variant="outline" onClick={() => { assinalar(-1); setPrevia(null); setLinhasPar(null); }}>Voltar</Button>
@@ -415,7 +445,9 @@ export function ImportarCsvDialog({
               {comErro.length > 0 &&
                 ` · ${comErro.length} ${comErro.length === 1 ? "com problema (será pulada)" : "com problemas (serão puladas)"}`}
               {totalDiffs.length > 0 &&
-                ` · ${totalDiffs.length} ${totalDiffs.length === 1 ? "campo normalizado" : "campos normalizados"}`}
+                ` · ${totalDiffs.length} ${totalDiffs.length === 1 ? "campo ajustado" : "campos ajustados"}`}
+              {ignoradas > 0 &&
+                ` · ${ignoradas} ${ignoradas === 1 ? "linha ignorada" : "linhas ignoradas"} sem nome`}
               {praRevisar > 0 && (
                 <span className="text-[var(--warn-text)]">
                   {` (${praRevisar} pra revisar)`}
@@ -429,11 +461,11 @@ export function ImportarCsvDialog({
                 <thead className="sticky top-0 bg-card">
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="px-3 py-2 font-medium">Nome</th>
+                    <th className="px-3 py-2 font-medium">Situação</th>
                     <th className="px-3 py-2 font-medium">{tipo === "equipe" ? "E-mail" : "WhatsApp"}</th>
                     <th className="px-3 py-2 font-medium">{tipo === "equipe" ? "Papel" : "ONG"}</th>
                     <th className="px-3 py-2 font-medium">Ficha</th>
-                    <th className="px-3 py-2 font-medium">Normalizado</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Ajustes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -442,8 +474,8 @@ export function ImportarCsvDialog({
                     const extras = extrasDaLinha(r);
                     const rowDiffs = diffs?.get(i) ?? [];
                     return (
-                      <tr key={i} className={cn(erro && "text-muted-foreground/60")}>
-                        <td className="px-3 py-1.5">
+                      <tr key={i}>
+                        <td className="px-3 py-1.5 align-top">
                           {normNome(r.nome)}
                           {r.nome_social.trim() && (
                             <span className="block text-xs text-muted-foreground">
@@ -451,19 +483,24 @@ export function ImportarCsvDialog({
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-1.5 font-mono text-xs">
+                        <td className="px-3 py-1.5 align-top text-xs">
+                          {erro
+                            ? <span className="text-[var(--danger)]">{erro}</span>
+                            : <span className="text-[var(--ok-text)]">Ok</span>}
+                        </td>
+                        <td className="px-3 py-1.5 align-top font-mono text-xs">
                           {tipo === "equipe" ? r.email.toLowerCase().trim() : normWhatsapp(r.whatsapp) ?? "-"}
                         </td>
-                        <td className="px-3 py-1.5 text-xs">
+                        <td className="px-3 py-1.5 align-top text-xs">
                           {tipo === "equipe" ? (r.papel || "mentor DPP") : (r.ong || "-")}
                         </td>
-                        <td className="px-3 py-1.5 text-xs text-muted-foreground">
+                        <td className="px-3 py-1.5 align-top text-xs text-muted-foreground">
                           {extras ? `${extras} ${extras === 1 ? "campo" : "campos"}` : "—"}
                         </td>
                         {/* de → para da normalização; o warn "revisar" marca
                             resgate ambíguo ou valor descartado (não é erro —
                             a linha entra assim mesmo, a flag pede conferida) */}
-                        <td className="max-w-52 px-3 py-1.5 text-xs">
+                        <td className="max-w-52 px-3 py-1.5 align-top text-xs">
                           {rowDiffs.length ? (
                             <ul className="space-y-1">
                               {rowDiffs.map((d, j) => (
@@ -497,11 +534,6 @@ export function ImportarCsvDialog({
                             <span className="text-muted-foreground/60">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-1.5 text-xs">
-                          {erro
-                            ? <span className="text-[var(--danger)]">{erro}</span>
-                            : <span className="text-[var(--ok-text)]">Ok</span>}
-                        </td>
                       </tr>
                     );
                   })}
@@ -509,11 +541,11 @@ export function ImportarCsvDialog({
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              Ficha conta os campos de matching reconhecidos (nascimento, gênero,
-              cidade/UF, interesses, motivação, preferência de par). Os sensíveis
-              ficam visíveis só pra coordenação. Normalizado mostra o que a planilha
-              trouxe torto e já entra corrigido (e-mail, telefone, data, link); o que
-              pede revisão sai sinalizado.
+              Ficha é quantos campos além do contato foram lidos. Ajustes mostra o
+              que mudou na leitura: confira o que está em “revisar”. Dados
+              sensíveis só a coordenação vê.
+              {comErro.length > 0 &&
+                " Para corrigir um problema, ajuste a planilha e toque em Voltar."}
             </p>
             <DialogFooter sticky>
               <Button variant="outline" onClick={() => { assinalar(-1); setLinhas(null); setDiffs(null); }}>Voltar</Button>
@@ -527,7 +559,7 @@ export function ImportarCsvDialog({
           <Etapa key="entrada" ref={tituloEtapaRef} direcao={direcao} tabIndex={-1} className="space-y-4 outline-none">
             <div className="space-y-2">
               <Label id="importar-tipo-label">Importar como</Label>
-              <Select value={tipo} items={TIPO_LABEL} onValueChange={(v) => setTipo((v as Tipo) ?? "equipe")}>
+              <Select value={tipo} items={TIPO_LABEL} onValueChange={(v) => { setTipo((v as Tipo) ?? "equipe"); setErro(null); }}>
                 <SelectTrigger id="importar-tipo-select" aria-labelledby="importar-tipo-label importar-tipo-select"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.entries(TIPO_LABEL) as [Tipo, string][]).map(([v, l]) => (
@@ -583,9 +615,18 @@ export function ImportarCsvDialog({
                   ? "mentor;mentorado;auxiliar executivo;turma;demanda;iniciada_em\nStéphanie Santos;Yaleh Nóbrega;;T2 · 2026/2027;Transição para tecnologia;06/10/2026"
                   : "nome;email;whatsapp;papel;cidade;uf;interesses\nMaria Silva;maria@email.com;11999998888;mentor dpp;São Paulo;SP;tecnologia, carreira"}
                 value={texto}
-                onChange={(e) => setTexto(e.target.value)}
+                onChange={(e) => {
+                  setTexto(e.target.value);
+                  setErro(null);
+                }}
+                aria-invalid={erro ? true : undefined}
                 className="font-mono text-xs"
               />
+              {erro && (
+                <p role="alert" className="text-sm text-[var(--danger)]">
+                  {erro}
+                </p>
+              )}
             </div>
             <DialogFooter sticky>
               <Button
@@ -594,8 +635,8 @@ export function ImportarCsvDialog({
               >
                 Cancelar
               </Button>
-              <Button disabled={!texto.trim() || pending} onClick={() => preVisualizar()}>
-                {pending && tipo === "duplas" ? "Resolvendo pareamento…" : "Pré-visualizar"}
+              <Button disabled={pending} onClick={() => preVisualizar()}>
+                {pending && tipo === "duplas" ? "Conferindo duplas…" : "Pré-visualizar"}
               </Button>
             </DialogFooter>
           </Etapa>

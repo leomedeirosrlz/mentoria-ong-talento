@@ -61,9 +61,9 @@ export function SolicitacoesCoordCard({
               return (
                 <li
                   key={s.id}
-                  className="flex items-start gap-3 py-3 first:pt-2 last:pb-0"
+                  className="py-3 first:pt-2 last:pb-0"
                 >
-                  <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="space-y-0.5">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium">
                       {s.mentorado?.nome}
                       <SolicitacaoStatusChip solicitacao={s} />
@@ -88,19 +88,19 @@ export function SolicitacoesCoordCard({
                     </p>
                   </div>
                   <ConfirmDeleteButton
-                    titulo="Cancelar solicitação?"
-                    descricao={`O pedido${s.mentorado?.nome ? ` de ${s.mentorado.nome}` : ""} sai da lista dos especialistas. Quem pediu é avisado.`}
-                    acao="Cancelar"
-                    sucesso="Solicitação cancelada."
+                    titulo="Cancelar pedido?"
+                    descricao={`O pedido${s.mentorado?.nome ? ` de ${s.mentorado.nome}` : ""} sai da lista dos especialistas e quem pediu é avisado. Não dá para reabrir.`}
+                    acao="Cancelar pedido"
+                    sucesso="Pedido cancelado."
                     onConfirm={() => cancelarSolicitacao(s.id)}
                     trigger={
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="shrink-0 text-muted-foreground"
+                        className="-ml-2.5 mt-1 min-h-11 text-muted-foreground md:pointer-fine:min-h-8"
                       >
                         <XCircle size={15} />
-                        Cancelar
+                        Cancelar pedido
                       </Button>
                     }
                   />

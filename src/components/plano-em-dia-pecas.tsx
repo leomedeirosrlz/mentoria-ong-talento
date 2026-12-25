@@ -79,9 +79,8 @@ export function QuadradosPlano({
   /** quando o rótulo já vive no cabeçalho da faixa, evita repetição mantendo aria-label */
   ocultarRotulo?: boolean;
 }) {
-  const presentes = (Object.keys(LEGENDA) as EstadoQuadrado[]).filter((e) =>
-    itens.some((i) => i.estado === e)
-  );
+  // a legenda segue a ordem em que os estados aparecem na barra
+  const presentes = [...new Set(itens.map((i) => i.estado))];
   const contagem = presentes
     .map((e) => `${itens.filter((i) => i.estado === e).length} ${LEGENDA[e]}`)
     .join(", ");
@@ -211,7 +210,7 @@ export function fraseDoCombinado(
       // é o de quem lê (019); a equipe lê a mesma espera como "da dupla"
       // na fila (textoDoMotivo), não aqui
       pill: "Falta o seu aceite",
-      texto: `A equipe propôs um plano pra vocês ficarem em dia até ${diaMes(r.ate ?? "")}. Um aceite da dupla põe o plano pra valer; o outro lado é avisado.`,
+      texto: `A equipe propôs um plano pra vocês ficarem em dia até ${diaMes(r.ate ?? "")}. Basta um de vocês aceitar.`,
       cta: "Ver e responder",
     };
   }
@@ -219,7 +218,7 @@ export function fraseDoCombinado(
     return {
       tom: "neutro",
       pill: `Falta ${outro} responder`,
-      texto: `Você já respondeu. Um aceite da dupla põe o plano pra valer; ${outro} foi avisado.`,
+      texto: `Você já respondeu. ${outro} foi avisado.`,
       cta: "Ver o plano",
     };
   }

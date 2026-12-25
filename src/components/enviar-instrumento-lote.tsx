@@ -94,11 +94,13 @@ function destinoDe(d: DuplaLote): "jovem" | "mentor" | "nenhum" {
   return "nenhum";
 }
 
-const DESTINO_DETALHE: Record<ReturnType<typeof destinoDe>, string> = {
-  jovem: "e-mail do jovem",
-  mentor: "repassa pelo mentor",
-  nenhum: "sem e-mail: WhatsApp",
-};
+/** Curto de propósito: detalhe longo come o nome do jovem no celular. */
+function detalheDestino(d: DuplaLote): string {
+  const destino = destinoDe(d);
+  if (destino === "jovem") return "e-mail do jovem";
+  if (destino === "mentor") return `via ${d.mentorNome.split(" ")[0]}`;
+  return "sem e-mail";
+}
 
 /** O dialog do lote — genérico: recebe o nome do instrumento, a copy do
  *  cabeçalho, a prévia do e-mail e a action que dispara. As duas
@@ -150,6 +152,9 @@ export function EnviarLinkLote({
   const nJovem = selecionadas.filter((d) => destinoDe(d) === "jovem").length;
   const nMentor = selecionadas.filter((d) => destinoDe(d) === "mentor").length;
   const nNenhum = selecionadas.length - nJovem - nMentor;
+  // quem não tem e-mail nenhum recebe link, não e-mail
+  const nEmails = envioLiberado ? nJovem + nMentor : 0;
+  const [cobrou, setCobrou] = useState(false);
   const nFalhas =
     report?.filter((l) => l.status === "falha").length ?? 0;
 
@@ -164,7 +169,14 @@ export function EnviarLinkLote({
 
   function disparar(alvo?: string[]) {
     const duplaIds = alvo ?? selecionadas.map((l) => l.duplaId);
-    if (!duplaIds.length) return;
+    if (!duplaIds.length) {
+      setCobrou(true);
+      document
+        .getElementById(listaId)
+        ?.parentElement?.querySelector<HTMLElement>('[role="checkbox"]')
+        ?.focus();
+      return;
+    }
     start(async () => {
       let r;
       try {
@@ -185,7 +197,7 @@ export function EnviarLinkLote({
       );
       if (!r.envioLiberado) {
         toast.info(
-          "Links emitidos. O envio de e-mail está desligado neste ambiente."
+          "Links criados. O envio de e-mail está desligado neste ambiente."
         );
       } else if (r.enviados > 0) {
         toast.success(
@@ -200,6 +212,7 @@ export function EnviarLinkLote({
     setOpen(o);
     if (o) {
       setReport(null);
+      setCobrou(false);
       setSel(new Set(linhas.map((l) => l.duplaId)));
     }
   }
@@ -336,7 +349,7 @@ export function EnviarLinkLote({
                 <p className="flex items-start gap-2 rounded-lg bg-[var(--warn)]/10 px-3 py-2 text-xs leading-relaxed text-[var(--warn-text)]">
                   <Warning size={14} weight="fill" aria-hidden className="mt-0.5 shrink-0" />
                   O envio de e-mail está desligado neste ambiente. Os links
-                  são emitidos do mesmo jeito e o relatório deixa o WhatsApp
+                  são criados do mesmo jeito e o relatório deixa o WhatsApp
                   de cada um pronto pra mandar à mão.
                 </p>
               )}
@@ -344,12 +357,12 @@ export function EnviarLinkLote({
               <fieldset>
                 <legend
                   id={listaId}
-                  className="mb-1.5 flex w-full items-baseline justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
+                  className="mb-1.5 flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground"
                 >
                   Duplas ({selecionadas.length} de {linhas.length})
                   <button
                     type="button"
-                    className="font-normal normal-case tracking-normal underline underline-offset-2 hover:text-foreground"
+                    className="min-h-11 font-normal normal-case tracking-normal underline underline-offset-2 hover:text-foreground sm:min-h-0"
                     onClick={() =>
                       setSel(
                         sel.size === linhas.length
@@ -371,7 +384,7 @@ export function EnviarLinkLote({
                     <li key={d.duplaId}>
                       <DestinoCheckRow
                         nome={d.jovemNome}
-                        detalhe={`${d.detalhe ? `${d.detalhe} · ` : ""}mentor ${d.mentorNome.split(" ")[0]} · ${DESTINO_DETALHE[destinoDe(d)]}`}
+                        detalhe={`${d.detalhe ? `${d.detalhe} · ` : ""}${detalheDestino(d)}`}
                         checked={sel.has(d.duplaId)}
                         onToggle={() => toggle(d.duplaId)}
                       />
@@ -380,36 +393,38 @@ export function EnviarLinkLote({
                 </ul>
               </fieldset>
 
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {nJovem > 0 && (
-                  <>
-                    <strong className="font-semibold text-foreground">
-                      {nJovem}
-                    </strong>{" "}
-                    {nJovem === 1 ? "vai" : "vão"} direto pro jovem
-                  </>
-                )}
-                {nMentor > 0 && (
-                  <>
-                    {nJovem > 0 ? " · " : ""}
-                    <strong className="font-semibold text-foreground">
-                      {nMentor}
-                    </strong>{" "}
-                    {nMentor === 1 ? "cai" : "caem"} pro mentor repassar
-                  </>
-                )}
-                {nNenhum > 0 && (
-                  <>
-                    {nJovem + nMentor > 0 ? " · " : ""}
-                    <strong className="font-semibold text-foreground">
-                      {nNenhum}
-                    </strong>{" "}
-                    sem e-mail nenhum: {nNenhum === 1 ? "sai" : "saem"} pra
-                    WhatsApp manual
-                  </>
-                )}
-                .
-              </p>
+              {selecionadas.length > 0 && (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {nJovem > 0 && (
+                    <>
+                      <strong className="font-semibold text-foreground">
+                        {nJovem}
+                      </strong>{" "}
+                      {nJovem === 1 ? "vai" : "vão"} direto pro jovem
+                    </>
+                  )}
+                  {nMentor > 0 && (
+                    <>
+                      {nJovem > 0 ? " · " : ""}
+                      <strong className="font-semibold text-foreground">
+                        {nMentor}
+                      </strong>{" "}
+                      {nMentor === 1 ? "cai" : "caem"} pro mentor repassar
+                    </>
+                  )}
+                  {nNenhum > 0 && (
+                    <>
+                      {nJovem + nMentor > 0 ? " · " : ""}
+                      <strong className="font-semibold text-foreground">
+                        {nNenhum}
+                      </strong>{" "}
+                      sem e-mail nenhum: {nNenhum === 1 ? "sai" : "saem"} pra
+                      WhatsApp manual
+                    </>
+                  )}
+                  .{nEmails > 0 && " E-mail enviado não dá pra desfazer."}
+                </p>
+              )}
 
               <details className="group">
                 <summary className="cursor-pointer select-none text-xs font-medium text-muted-foreground underline-offset-2 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
@@ -423,6 +438,12 @@ export function EnviarLinkLote({
                 </div>
               </details>
 
+              {cobrou && selecionadas.length === 0 && (
+                <p role="alert" className="text-sm text-destructive">
+                  Marque pelo menos uma dupla.
+                </p>
+              )}
+
               <DialogFooter sticky>
                 <Button
                   type="button"
@@ -434,24 +455,20 @@ export function EnviarLinkLote({
                 <Button
                   type="button"
                   onClick={() => disparar()}
-                  disabled={pending || selecionadas.length === 0}
+                  disabled={pending}
                 >
                   {pending ? (
                     <CircleNotch className="animate-spin" aria-hidden />
                   ) : (
                     <EnvelopeSimple aria-hidden />
                   )}
-                  {envioLiberado
-                    ? selecionadas.length
-                      ? `Enviar ${selecionadas.length} ${
-                          selecionadas.length === 1 ? "e-mail" : "e-mails"
-                        }`
-                      : "Selecione as duplas"
+                  {nEmails > 0
+                    ? `Enviar ${nEmails} ${nEmails === 1 ? "e-mail" : "e-mails"}`
                     : selecionadas.length
-                      ? `Emitir ${selecionadas.length} ${
+                      ? `Criar ${selecionadas.length} ${
                           selecionadas.length === 1 ? "link" : "links"
                         }`
-                      : "Selecione as duplas"}
+                      : "Enviar e-mails"}
                 </Button>
               </DialogFooter>
             </div>
@@ -490,7 +507,7 @@ function ResumoRelatorio({ linhas }: { linhas: LoteInstrumentoLinha[] }) {
     enviados > 0 &&
       `${enviados} ${enviados === 1 ? "e-mail enviado" : "e-mails enviados"}`,
     desligado > 0 &&
-      `${desligado} ${desligado === 1 ? "link emitido" : "links emitidos"} (envio desligado)`,
+      `${desligado} ${desligado === 1 ? "link criado" : "links criados"} (envio desligado)`,
     falhas > 0 && `${falhas} ${falhas === 1 ? "falhou" : "falharam"}`,
     pulados > 0 &&
       `${pulados} ${pulados === 1 ? "pulada" : "puladas"}`,
@@ -501,7 +518,7 @@ function ResumoRelatorio({ linhas }: { linhas: LoteInstrumentoLinha[] }) {
       <strong className="font-semibold">{partes.join(" · ")}.</strong>
       {linhas.some((l) => l.token) && (
         <span className="mt-1 block text-xs text-muted-foreground">
-          Nas linhas sem e-mail o link já está emitido: mande pelo WhatsApp
+          Nas linhas sem e-mail o link já está criado: mande pelo WhatsApp
           ou copie o endereço.
         </span>
       )}

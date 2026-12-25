@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { CircleNotch, Signature } from "@phosphor-icons/react";
 import {
   AssinaturaForm,
   type CivisDigitados,
@@ -10,6 +11,8 @@ import {
   TermoMentorandoDoc,
   TermoVoluntarioDoc,
 } from "@/components/termo-doc";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { civisPreview } from "@/lib/documentos/texto";
 import type { DadosCivis } from "@/lib/types";
 
@@ -66,6 +69,27 @@ function DocVivo({
   return <Doc civis={civisVivos(vivo)} id={id} continuar={continuar} />;
 }
 
+/** O botão de assinar fica no pé da tela e o erro da action nasce no fim do
+ *  form: quando o envio termina com erro, a tela rola até ele. */
+function useMostrarErro(formId: string, repassar?: (p: boolean) => void) {
+  const antes = useRef(false);
+  return useCallback(
+    (pendente: boolean) => {
+      repassar?.(pendente);
+      if (antes.current && !pendente) {
+        requestAnimationFrame(() =>
+          document
+            .getElementById(formId)
+            ?.querySelector("[role=alert]")
+            ?.scrollIntoView?.({ block: "center" })
+        );
+      }
+      antes.current = pendente;
+    },
+    [formId, repassar]
+  );
+}
+
 /** Documento + seção de dados/assinatura em par vivo — páginas públicas
  *  (/assinar/[token]) e a logada (app/assinar). O AssinaturaForm reemite
  *  o retrato dos civis a cada tecla/autocomplete e o documento interpola
@@ -83,6 +107,7 @@ export function TermoVivo({
   secaoClasse,
   cabecalho,
   formClasse = "mt-6",
+  rodapeClasse = "bottom-0",
 }: {
   doc: DocTermo;
   /** ficha civil já conhecida — prefill do form e início do preview */
@@ -99,7 +124,12 @@ export function TermoVivo({
   /** título + instrução que abrem a seção de dados (vêm do server) */
   cabecalho: ReactNode;
   formClasse?: string;
+  /** onde o botão preso gruda — o app logado desconta a navegação do pé */
+  rodapeClasse?: string;
 }) {
+  const formId = useId();
+  const [pendente, setPendente] = useState(false);
+  const aoMudarPendente = useMostrarErro(formId, setPendente);
   const [vivo, setVivo] = useState<CivisDigitados>(() => ({
     nome_civil: civis?.nome_civil ?? null,
     rg: civis?.rg ?? null,
@@ -141,9 +171,33 @@ export function TermoVivo({
             parentesco={civis?.parentesco ?? undefined}
             etapas={etapas}
             onMudanca={setVivo}
+            id={formId}
+            semBotao
+            onPendingChange={aoMudarPendente}
           />
         </div>
       </section>
+      {/* a leitura é longa: o assinar fica sempre à mão, sem esconder texto */}
+      <div
+        className={cn(
+          "sticky z-30 border-t border-border bg-background py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+          rodapeClasse
+        )}
+      >
+        <Button
+          type="submit"
+          form={formId}
+          disabled={pendente}
+          className="h-12 w-full font-semibold sm:w-auto sm:px-8 md:pointer-fine:h-10"
+        >
+          {pendente ? (
+            <CircleNotch className="animate-spin" aria-hidden />
+          ) : (
+            <Signature aria-hidden />
+          )}
+          {pendente ? "Assinando…" : "Assinar eletronicamente"}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -173,6 +227,7 @@ export function PassoTermo({
   onSucesso?: () => void;
   onPendingChange?: (p: boolean) => void;
 }) {
+  const aoMudarPendente = useMostrarErro(formId, onPendingChange);
   const [vivo, setVivo] = useState<CivisDigitados>(() => ({
     nome_civil: dados?.nome_civil ?? null,
     rg: dados?.rg ?? null,
@@ -223,7 +278,7 @@ export function PassoTermo({
         dados={dados}
         semBotao
         onMudanca={setVivo}
-        onPendingChange={onPendingChange}
+        onPendingChange={aoMudarPendente}
         onSucesso={onSucesso}
       />
     </div>

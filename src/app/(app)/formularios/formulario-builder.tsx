@@ -420,7 +420,10 @@ export function FormularioBuilder({
     const mapa: Record<string, string> = {};
     for (const c of campos) {
       if (!c.label.trim()) {
-        mapa[c.id] = "Escreva o texto da pergunta.";
+        mapa[c.id] =
+          c.tipo === "secao"
+            ? "Escreva o título da seção."
+            : "Escreva o texto da pergunta.";
         continue;
       }
       if (!TIPOS_COM_OPCOES.includes(c.tipo)) continue;
@@ -485,7 +488,14 @@ export function FormularioBuilder({
     if (Object.keys(mapa).length) {
       setErros(mapa);
       const primeiro = campos.find((c) => mapa[c.id]);
-      const el = primeiro && inputRefs.current.get(`en:${primeiro.id}`);
+      // enunciado vazio foca o enunciado; erro de opção foca a opção culpada
+      let chave = primeiro && `en:${primeiro.id}`;
+      if (primeiro?.label.trim()) {
+        const ops = primeiro.opcoes.map((o) => o.trim().toLocaleLowerCase("pt-BR"));
+        const j = ops.findIndex((o, k) => !o || ops.indexOf(o) !== k);
+        chave = `op:${primeiro.id}:${Math.max(j, 0)}`;
+      }
+      const el = chave ? inputRefs.current.get(chave) : undefined;
       el?.scrollIntoView({ block: "center" });
       el?.focus({ preventScroll: true });
       return;
@@ -563,7 +573,7 @@ export function FormularioBuilder({
             <Input
               id="form-titulo"
               autoFocus={!edicao}
-              className="text-lg font-semibold"
+              className="text-lg font-semibold placeholder:font-normal"
               value={titulo}
               onChange={(e) => {
                 setTitulo(e.target.value);
@@ -730,7 +740,8 @@ export function FormularioBuilder({
                         }
                         aria-invalid={msg ? true : undefined}
                         aria-describedby={msg ? erroId : undefined}
-                        className="flex-1"
+                        // flex-1 na coluna do celular esmagava a altura
+                        className="sm:flex-1"
                         value={c.label}
                         onChange={(e) => update(i, { label: e.target.value })}
                         maxLength={200}
@@ -828,7 +839,7 @@ export function FormularioBuilder({
                           </div>
                           {c.formato && (
                             <span className="text-xs leading-snug text-muted-foreground">
-                              A resposta é normalizada na entrada
+                              O painel ajusta o que a pessoa digitar
                             </span>
                           )}
                         </div>
@@ -951,7 +962,7 @@ export function FormularioBuilder({
           })}
         </Reorder.Group>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button
             type="button"
             variant="outline"
@@ -962,6 +973,11 @@ export function FormularioBuilder({
             <Plus aria-hidden />
             Adicionar pergunta
           </Button>
+          {maxCampos && (
+            <p className="text-xs text-muted-foreground">
+              Chegou ao limite de {MAX_CAMPOS} campos.
+            </p>
+          )}
         </div>
       </fieldset>
 
@@ -981,6 +997,15 @@ export function FormularioBuilder({
         {resumoErro}
       </p>
 
+      {/* fora da barra fixa: no celular o texto dentro dela cobria as perguntas */}
+      {edicao && (
+        <p className="text-xs text-muted-foreground">
+          Respostas já recebidas não são apagadas. Se as perguntas mudarem, o
+          formulário vira a versão {formulario!.versao + 1}; pergunta removida
+          sai do resumo e fica na resposta de cada pessoa, sem o texto original.
+        </p>
+      )}
+
       {/* barra persistente — o contador segue o scroll: "N perguntas · ~M
           min" com a mesma régua de 15s/pergunta que a página pública
           anuncia, então o número que a coord vê aqui é o que a pessoa lê
@@ -988,10 +1013,11 @@ export function FormularioBuilder({
       {/* pr-16 no mobile: a barra divide a faixa do FAB da Liza (acima da
           bottom-nav, 530) — reserva o canto dele e os botões nunca nascem
           cobertos; no md+ o FAB vai pro canto do viewport, longe da barra */}
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card/95 pl-4 pr-16 py-3 shadow-[var(--shadow-border)] backdrop-blur-sm md:pr-4 md:bottom-3">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card/95 pl-3 pr-16 py-3 sm:pl-4 shadow-[var(--shadow-border)] backdrop-blur-sm md:pr-4 md:bottom-3">
         <p
           aria-live="polite"
-          className="text-xs tabular-nums text-muted-foreground"
+          // no celular a barra só tem largura pros dois botões
+          className="hidden text-xs tabular-nums text-muted-foreground sm:block"
         >
           {/* seções não contam — a régua de tempo é de perguntas */}
           {camposPerguntas(campos).length}{" "}
@@ -1007,26 +1033,31 @@ export function FormularioBuilder({
           <Button
             type="button"
             variant="outline"
+            className="max-sm:px-2.5"
             onClick={() => setPreview(true)}
           >
-            <Eye aria-hidden />
+            <Eye className="max-sm:hidden" aria-hidden />
             Pré-visualizar
           </Button>
-          <Button type="button" onClick={salvar} disabled={pending}>
+          <Button
+            type="button"
+            className="max-sm:px-2.5"
+            onClick={salvar}
+            disabled={pending}
+          >
             {pending && <CircleNotch className="animate-spin" aria-hidden />}
-            {pending
-              ? "Salvando…"
-              : edicao
-                ? "Salvar alterações"
-                : "Criar formulário"}
+            {pending ? (
+              "Salvando…"
+            ) : edicao ? (
+              // no celular "Salvar" basta: o nome inteiro quebrava a barra
+              <span>
+                Salvar<span className="max-sm:sr-only"> alterações</span>
+              </span>
+            ) : (
+              "Criar formulário"
+            )}
           </Button>
         </div>
-        {edicao && (
-          <p className="basis-full text-xs text-muted-foreground">
-            Mudar as perguntas não apaga respostas já recebidas. O formulário
-            sobe pra versão {formulario!.versao + 1}.
-          </p>
-        )}
       </div>
     </div>
   );
@@ -1222,6 +1253,11 @@ function OpcoesEditor({
           <Plus aria-hidden />
           Adicionar opção
         </Button>
+        {lotado && (
+          <span className="text-xs text-muted-foreground">
+            Limite de {MAX_OPCOES} opções.
+          </span>
+        )}
       </div>
     </div>
   );

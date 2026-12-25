@@ -52,7 +52,7 @@ test.describe("Sua semana — mentor", () => {
     await expect(semana.getByText("Pra ficar em dia")).toBeVisible();
     // o mentor propôs — "você combinou", nunca o próprio nome
     await expect(
-      semana.getByText(/encontro é passo do plano com você\./)
+      semana.getByText(/encontro faz parte do plano que você combinou\./)
     ).toBeVisible();
     await expect(
       semana.getByRole("link", { name: "Ver o plano" })

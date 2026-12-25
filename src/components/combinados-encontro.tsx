@@ -413,7 +413,7 @@ export function CombinadosEncontro({
             )}
             {anteriores.length > 0 && (
               <div className={cn(lista.length > 0 && "border-t border-border/60")}>
-                <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <p className="pt-2 text-xs font-semibold text-muted-foreground">
                   De antes
                 </p>
                 <ul className="divide-y divide-border/60">

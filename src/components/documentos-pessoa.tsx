@@ -115,9 +115,9 @@ function DocPessoaAcoes({
         open={removendo}
         onOpenChange={setRemovendo}
         titulo="Remover o documento?"
-        descricao={`${label} é apagado do arquivo e some da ficha da pessoa.`}
+        descricao={`O arquivo de ${label} é apagado e sai da ficha. Não dá para desfazer.`}
         sucesso="Documento removido."
-        acao="Remover"
+        acao="Remover documento"
         onConfirm={onRemover}
       />
     </>
@@ -202,7 +202,7 @@ export function DocumentosPessoa({
 
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <p className="text-sm font-medium">
         Documentos do cadastro
       </p>
       {documentos.length > 0 ? (
@@ -238,7 +238,7 @@ export function DocumentosPessoa({
         </ul>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Nenhum documento do cadastro. Os anexos do form de inscrição ficam aqui.
+          Nenhum documento do cadastro. Os anexos da inscrição ficam aqui.
         </p>
       )}
       <input
@@ -260,7 +260,7 @@ export function DocumentosPessoa({
           }
         />
         <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
-          <div className="flex items-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center gap-2 pt-2">
             <Select
               value={docTipo}
               items={DOCUMENTO_PESSOA_TIPO_LABELS}
@@ -284,7 +284,7 @@ export function DocumentosPessoa({
               onClick={() => fileRef.current?.click()}
             >
               {pending ? <CircleNotch size={14} className="animate-spin" /> : <Paperclip size={14} />}
-              {pending ? "Enviando…" : "Anexar"}
+              {pending ? "Enviando…" : "Anexar arquivo"}
             </Button>
           </div>
         </Collapsible.Panel>

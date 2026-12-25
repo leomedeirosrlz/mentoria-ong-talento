@@ -51,7 +51,7 @@ test.describe("documentos do plano na demo (521)", () => {
     await expect(link7).toBeVisible();
     await expect(
       lista.locator("li").filter({ hasText: "Roteiro do 7º encontro" })
-    ).toContainText("Rascunho");
+    ).toContainText("Falta revisar e publicar");
 
     // a rota da semana abre a leitura — conteúdo montado do corpus +
     // o contexto do plano ("Do plano de vocês")
@@ -94,7 +94,7 @@ test.describe("documentos do plano na demo (521)", () => {
     await expect(link7).toBeVisible();
     await expect(
       lista.locator("li").filter({ hasText: "Roteiro do 7º encontro" })
-    ).toContainText("Rascunho");
+    ).toContainText("Falta revisar e publicar");
 
     await page.goto(`/duplas/${D_OK}/combinado`);
     await expect(

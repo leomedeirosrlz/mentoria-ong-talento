@@ -93,8 +93,9 @@ function DocumentoAcoes({
         open={removendo}
         onOpenChange={setRemovendo}
         titulo="Remover o documento?"
-        descricao={`${fem ? "A" : "O"} ${nomeDoc} é apagad${fem ? "a" : "o"} e a pessoa fica sem documento oficial.`}
+        descricao={`${fem ? "A" : "O"} ${nomeDoc} é apagad${fem ? "a" : "o"} e a pessoa fica sem documento oficial. Não dá para desfazer.`}
         sucesso={`${nomeDoc.charAt(0).toUpperCase()}${nomeDoc.slice(1)} removid${fem ? "a" : "o"}.`}
+        acao="Remover documento"
         onConfirm={onRemover}
       />
     </>

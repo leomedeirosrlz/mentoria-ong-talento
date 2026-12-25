@@ -677,7 +677,7 @@ function FormularioGenerico({
                 >
                   privacidade
                 </Link>
-                .
+                .{!preview && " O que você escreve fica salvo neste aparelho até o envio."}
               </p>
             </div>
           </div>
@@ -1109,10 +1109,10 @@ function CampoRenderer({
     case "sim_nao":
       return (
         <fieldset className={cartao} data-campo={campo.id} {...a11y}>
-          <legend>
+          <legend className="float-left mb-1.5 w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div className="clear-both grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
             {(
               [
                 { v: "sim", l: "Sim" },
@@ -1141,10 +1141,10 @@ function CampoRenderer({
     case "escala_1_5":
       return (
         <fieldset className={cartao} data-campo={campo.id} {...a11y}>
-          <legend>
+          <legend className="float-left mb-1.5 w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="mt-1.5 grid grid-cols-5 gap-1 rounded-xl bg-muted p-1">
+          <div className="clear-both grid grid-cols-5 gap-1 rounded-xl bg-muted p-1">
             {[1, 2, 3, 4, 5].map((num) => (
               <label
                 key={num}
@@ -1173,10 +1173,10 @@ function CampoRenderer({
       // uma linha só no desktop; mesma mecânica do 1–5
       return (
         <fieldset className={cartao} data-campo={campo.id} {...a11y}>
-          <legend>
+          <legend className="float-left mb-1.5 w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="mt-1.5 grid grid-cols-5 gap-1 rounded-xl bg-muted p-1 @xl:grid-cols-10">
+          <div className="clear-both grid grid-cols-5 gap-1 rounded-xl bg-muted p-1 @xl:grid-cols-10">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
               <label
                 key={num}
@@ -1205,7 +1205,7 @@ function CampoRenderer({
     case "multi_select":
       return (
         <fieldset className={cartao} data-campo={campo.id} {...a11y}>
-          <legend>
+          <legend className="float-left w-full">
             <RotuloPergunta campo={campo} n={n} />
             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
               {campo.obrigatorio
@@ -1213,7 +1213,7 @@ function CampoRenderer({
                 : "Marque quantas fizerem sentido"}
             </span>
           </legend>
-          <ul className="mt-1.5 space-y-1">
+          <ul className="clear-both pt-1.5 space-y-1">
             {(campo.opcoes ?? []).map((o) => (
               <li key={o}>
                 <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm transition-colors select-none hover:bg-muted active:bg-muted">

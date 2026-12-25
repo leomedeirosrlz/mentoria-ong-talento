@@ -2,7 +2,6 @@
 
 import { useState, useTransition, type ReactElement } from "react";
 import {
-  CaretDown,
   ChatsCircle,
   CircleNotch,
   Lightning,
@@ -10,9 +9,10 @@ import {
   Tag,
 } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { abrirChamado } from "@/lib/actions-chamados";
 import { CHAMADO_CATEGORIA_LABEL } from "@/lib/ciclo";
-import type { ChamadoCategoria } from "@/lib/types";
+import { vozChamado, type ChamadoCategoria } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FormSurface } from "@/components/form-surface";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,16 @@ const CATS_STAFF: ChamadoCategoria[] = [
   "urgencia",
 ];
 
+/** O mentor lê o assunto em palavras de gente; a equipe tria pelos nomes
+ *  da fila. */
+const ROTULO_MENTOR: Record<ChamadoCategoria, string> = {
+  agenda: "Encontros e horários",
+  metodologia: "Como conduzir a mentoria",
+  plataforma: "Problema no app",
+  outro: "Outro assunto",
+  urgencia: "É urgente",
+};
+
 type OpcaoJovem = "mentor" | "plataforma" | "outra" | "urgente";
 const OPCOES_JOVEM: {
   v: OpcaoJovem;
@@ -56,8 +66,8 @@ const OPCOES_JOVEM: {
   { v: "urgente", rotulo: "É urgente", Icone: Lightning },
 ];
 
-/** Chip de categoria: urgência ganha tinta própria (ícone + borda) pra ser
- *  vista de longe; o resto é neutro, ativo em tinta escura. */
+/** Chip de categoria: a urgência só fica vermelha depois de marcada, senão
+ *  lê como alarme já ligado. */
 function chipCls(ativo: boolean, urgente: boolean) {
   return cn(
     "h-auto min-h-11 gap-1.5 rounded-full px-3 font-medium sm:min-h-8",
@@ -65,9 +75,7 @@ function chipCls(ativo: boolean, urgente: boolean) {
       ? urgente
         ? "border-destructive bg-destructive text-white hover:bg-destructive hover:text-white"
         : "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-      : urgente
-        ? "border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
-        : "text-muted-foreground"
+      : "text-muted-foreground"
   );
 }
 
@@ -109,7 +117,8 @@ export function NovoChamadoDialog({
   const [assunto, setAssunto] = useState(inicial?.assunto ?? "");
   const [mensagem, setMensagem] = useState(inicial?.mensagem ?? "");
   const [dupla, setDupla] = useState(duplaId ?? "");
-  const [maisOpcoes, setMaisOpcoes] = useState(false);
+  const [tentou, setTentou] = useState(false);
+  const mentor = vozChamado(papel) === "mentor";
   const temDuplas = !jovem && !duplaId && !!duplas && duplas.length > 0;
 
   const categoriaFinal: ChamadoCategoria | null = jovem
@@ -132,22 +141,28 @@ export function NovoChamadoDialog({
         ? "Sobre o meu mentor / a mentoria"
         : assunto.trim();
 
-  const pronto = !!categoriaFinal && assunto.trim().length >= 2;
+  const faltaAssunto = assunto.trim().length < 2;
 
   function limpar() {
     setCat(inicial?.categoria ?? "");
     setOpcaoJovem("");
     setAssunto(inicial?.assunto ?? "");
     setMensagem(inicial?.mensagem ?? "");
-    setMaisOpcoes(false);
+    setTentou(false);
     if (!duplaId) setDupla("");
   }
 
   function enviar() {
-    if (!pronto) return;
+    if (faltaAssunto || !categoriaFinal) {
+      setTentou(true);
+      document
+        .getElementById(faltaAssunto ? "chamado-assunto" : "chamado-categorias")
+        ?.focus();
+      return;
+    }
     start(async () => {
       const r = await abrirChamado({
-        categoria: categoriaFinal!,
+        categoria: categoriaFinal,
         assunto: assunto.trim(),
         mensagem: mensagem.trim() || undefined,
         descricaoOutro: descricaoFinal || undefined,
@@ -162,8 +177,9 @@ export function NovoChamadoDialog({
         toast.error(r.error);
         return;
       }
+      marcarAcaoFeita("apoio");
       toast.success(
-        jovem
+        jovem || mentor
           ? "Pedido enviado. A equipe foi avisada e responde em até 1 dia útil."
           : `Chamado ${r.numero ?? ""} aberto. A equipe foi avisada.`
       );
@@ -175,14 +191,17 @@ export function NovoChamadoDialog({
     });
   }
 
-  const duplaLabel = duplas?.find((d) => d.id === dupla)?.label;
-
   return (
     <FormSurface
       open={open}
       onOpenChange={setOpen}
       trigger={trigger === null ? undefined : (trigger as ReactElement)}
       titulo={rotuloAberturaChamado(papel)}
+      descricao={
+        mentor
+          ? "A equipe do programa responde em até 1 dia útil."
+          : undefined
+      }
       size="lg"
       footer={
         <>
@@ -196,7 +215,7 @@ export function NovoChamadoDialog({
           <Button
             type="submit"
             form="novo-chamado-form"
-            disabled={pending || !pronto}
+            disabled={pending}
           >
             {pending && <CircleNotch className="animate-spin" aria-hidden />}
             {rotuloEnvioChamado(papel)}
@@ -206,15 +225,17 @@ export function NovoChamadoDialog({
     >
       <form
         id="novo-chamado-form"
+        noValidate
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           enviar();
         }}
       >
+          {mentor && <DicaLiza guia="apoio" />}
           <div className="space-y-1.5">
             <Label htmlFor="chamado-assunto">
-              {jovem ? "O que aconteceu?" : "Assunto"}
+              {jovem || mentor ? "O que aconteceu?" : "Assunto"}
             </Label>
             <Input
               id="chamado-assunto"
@@ -227,7 +248,22 @@ export function NovoChamadoDialog({
                   ? "Ex.: não consigo falar com meu mentor"
                   : "Ex.: registro do encontro 5 não abre"
               }
+              aria-invalid={(tentou && faltaAssunto) || undefined}
+              aria-describedby={
+                tentou && faltaAssunto ? "chamado-assunto-erro" : undefined
+              }
             />
+            {tentou && faltaAssunto && (
+              <p
+                id="chamado-assunto-erro"
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {assunto.trim()
+                  ? "Escreva um pouco mais."
+                  : "Escreva aqui o que aconteceu."}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -244,14 +280,18 @@ export function NovoChamadoDialog({
               placeholder={
                 jovem
                   ? "Conte do seu jeito. A equipe lê tudo."
-                  : "Contexto, o que já tentou, o que espera"
+                  : "Conte o que já tentou e o que precisa"
               }
             />
           </div>
 
-          <fieldset>
+          <fieldset
+            id="chamado-categorias"
+            tabIndex={-1}
+            className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <legend className="text-sm font-medium">
-              {jovem ? "Sobre o quê?" : "Categoria"}
+              {jovem || mentor ? "Sobre o quê?" : "Categoria"}
             </legend>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {jovem
@@ -284,7 +324,7 @@ export function NovoChamadoDialog({
                         className={chipCls(cat === c, urg)}
                       >
                         <Icone weight={urg ? "fill" : "regular"} aria-hidden />
-                        {CHAMADO_CATEGORIA_LABEL[c]}
+                        {mentor ? ROTULO_MENTOR[c] : CHAMADO_CATEGORIA_LABEL[c]}
                       </Button>
                     );
                   })}
@@ -295,64 +335,41 @@ export function NovoChamadoDialog({
                 Seu mentor não vê este pedido. Só a equipe da Realiza.vc.
               </p>
             )}
+            {tentou && !categoriaFinal && (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {jovem || mentor
+                  ? "Toque em um dos assuntos acima."
+                  : "Escolha uma categoria."}
+              </p>
+            )}
           </fieldset>
 
           {temDuplas && (
-            <div>
-              {!maisOpcoes ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={false}
-                  onClick={() => setMaisOpcoes(true)}
-                  className="-ml-2.5 text-muted-foreground"
-                >
-                  {duplaLabel ? `Dupla: ${duplaLabel}` : "Mais opções"}
-                  <CaretDown aria-hidden />
-                </Button>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor="chamado-dupla">
-                    Dupla relacionada{" "}
-                    <span className="font-normal text-muted-foreground">(opcional)</span>
-                  </Label>
-                  <Select
-                    value={dupla}
-                    // sem items o trigger fechado mostra o value cru (uuid)
-                    items={Object.fromEntries(duplas!.map((d) => [d.id, d.label]))}
-                    onValueChange={(v) => setDupla(v ?? "")}
-                  >
-                    <SelectTrigger id="chamado-dupla" className="w-full">
-                      <SelectValue placeholder="Sem dupla específica" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {duplas!.map((d) => (
-                        <SelectItem key={d.id} value={d.id}>
-                          {d.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+            <div className="space-y-1.5">
+              <Label htmlFor="chamado-dupla">
+                Sobre qual dupla?{" "}
+                <span className="font-normal text-muted-foreground">
+                  (opcional)
+                </span>
+              </Label>
+              <Select
+                value={dupla}
+                // sem items o trigger fechado mostra o value cru (uuid)
+                items={Object.fromEntries(duplas!.map((d) => [d.id, d.label]))}
+                onValueChange={(v) => setDupla(v ?? "")}
+              >
+                <SelectTrigger id="chamado-dupla" className="w-full">
+                  <SelectValue placeholder="Nenhuma em especial" />
+                </SelectTrigger>
+                <SelectContent>
+                  {duplas!.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          )}
-
-          {!pronto && (
-            <p className="text-xs text-muted-foreground">
-              {assunto.trim().length < 2 && !categoriaFinal
-                ? jovem
-                  ? "Escreva o que aconteceu e escolha sobre o quê para enviar."
-                  : "Preencha o assunto e escolha uma categoria para enviar."
-                : assunto.trim().length < 2
-                  ? jovem
-                    ? "Escreva pelo menos 2 caracteres em O que aconteceu para enviar."
-                    : "Escreva pelo menos 2 caracteres no assunto para enviar."
-                  : jovem
-                    ? "Escolha sobre o quê acima para enviar."
-                    : "Escolha uma categoria acima para enviar."}
-            </p>
           )}
       </form>
     </FormSurface>

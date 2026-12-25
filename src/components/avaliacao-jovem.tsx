@@ -40,11 +40,10 @@ export function AvaliacaoJovemResumo({
   avaliacao: AvaliacaoEncontro;
 }) {
   return (
-    <>
-      <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-        <span aria-hidden className="size-1.5 rounded-full bg-[var(--role-mentorado)]" />
-        Avaliação do jovem
-      </span>
+    // bloco único que quebra linha: ao lado da seta do disclosure, a linha do
+    // canal espremia em uma palavra por linha no celular
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="text-xs font-semibold">Avaliação do jovem</span>
       <Estrelas n={avaliacao.estrelas} size={13} />
       {avaliacao.pedir_apoio ? (
         <Badge
@@ -55,7 +54,7 @@ export function AvaliacaoJovemResumo({
           pediu ajuda
         </Badge>
       ) : null}
-      <span className="ml-auto text-xs text-muted-foreground">
+      <span className="basis-full text-xs text-muted-foreground sm:ml-auto sm:basis-auto">
         {/* respondido_por null = respondeu pelo link, sem login — o canal
             é a prova; a policy esconde a identidade do token de propósito */}
         {avaliacao.respondido_por_profile_id == null
@@ -64,7 +63,7 @@ export function AvaliacaoJovemResumo({
         {" · "}
         {formatDate(avaliacao.created_at)}
       </span>
-    </>
+    </span>
   );
 }
 

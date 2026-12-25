@@ -25,7 +25,12 @@ import {
   VideoCamera,
   XCircle,
 } from "@phosphor-icons/react";
-import { linkSeguro, maxEncontros, podeEntrarAgora } from "@/lib/ciclo";
+import {
+  formatDiaMes,
+  linkSeguro,
+  maxEncontros,
+  podeEntrarAgora,
+} from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
 import { EditarLinkDialog } from "@/components/editar-link-dialog";
@@ -154,42 +159,42 @@ export function EncontroLinhaAcoes({
   if (tem.editarLink && aVista !== "editarLink")
     itens.push({
       id: "editar-link",
-      rotulo: "Editar link da chamada",
+      rotulo: link ? "Editar link da chamada" : "Adicionar link da chamada",
       icone: <PencilSimple aria-hidden className={ICONE} />,
       onEscolher: () => setDialog("link"),
     });
   if (tem.chamada && aVista !== "chamada")
     itens.push({
       id: "chamada",
-      rotulo: "Link da chamada",
+      rotulo: "Abrir a chamada",
       icone: <VideoCamera aria-hidden className={ICONE} />,
       href: link!,
     });
   if (tem.remarcar && aVista !== "remarcar")
     itens.push({
       id: "remarcar",
-      rotulo: "Remarcar",
+      rotulo: "Remarcar encontro",
       icone: <CalendarDots aria-hidden className={ICONE} />,
       onEscolher: () => setDialog("remarcar"),
     });
   if (tem.corrigir && aVista !== "corrigir")
     itens.push({
       id: "corrigir",
-      rotulo: "Corrigir",
+      rotulo: "Corrigir data",
       icone: <ClockCounterClockwise aria-hidden className={ICONE} />,
       onEscolher: () => setDialog("corrigir"),
     });
   if (tem.desfazer && aVista !== "desfazer")
     itens.push({
       id: "desfazer",
-      rotulo: "Desfazer",
+      rotulo: "Desfazer registro",
       icone: <ArrowCounterClockwise aria-hidden className={ICONE} />,
       onEscolher: () => setDialog("desfazer"),
     });
   if (tem.desmarcar && aVista !== "desmarcar")
     itens.push({
       id: "desmarcar",
-      rotulo: "Desmarcar",
+      rotulo: esp ? "Desmarcar sessão" : "Desmarcar encontro",
       icone: <CalendarX aria-hidden className={ICONE} />,
       onEscolher: () => setDialog("desmarcar"),
     });
@@ -228,12 +233,12 @@ export function EncontroLinhaAcoes({
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           <VideoCamera size={15} aria-hidden />
-          Link da chamada
+          Abrir a chamada
           <span className="sr-only"> (abre em nova aba)</span>
         </a>
       )}
       {aVista === "aconteceu" && (
-        <AconteceuJovem encontroId={e.id} variant="outline" />
+        <AconteceuJovem encontroId={e.id} sessao={esp} variant="outline" />
       )}
       {tem.editarLink && (
         <EditarLinkDialog
@@ -254,7 +259,7 @@ export function EncontroLinhaAcoes({
             aVista === "remarcar" ? (
               <Button variant={vencido ? "ghost" : "outline"} size="sm">
                 <CalendarDots size={15} aria-hidden />
-                Remarcar
+                Remarcar encontro
               </Button>
             ) : null
           }
@@ -271,7 +276,7 @@ export function EncontroLinhaAcoes({
           trigger={
             aVista === "corrigir" ? (
               <Button variant="ghost" size="sm">
-                Corrigir
+                Corrigir data
               </Button>
             ) : null
           }
@@ -294,6 +299,7 @@ export function EncontroLinhaAcoes({
       {tem.desmarcar && (
         <DesmarcarEncontroJovem
           encontroId={e.id}
+          sessao={esp}
           trigger={aVista === "desmarcar" ? undefined : null}
           open={aVista === "desmarcar" ? undefined : aberto("desmarcar")}
           onOpenChange={
@@ -304,12 +310,20 @@ export function EncontroLinhaAcoes({
       {tem.nao && (
         <NaoAconteceuJovem
           encontroId={e.id}
+          sessao={esp}
           trigger={aVista === "nao" ? undefined : null}
           open={aVista === "nao" ? undefined : aberto("nao")}
           onOpenChange={aVista === "nao" ? undefined : aoMudar("nao")}
         />
       )}
-      <AcoesMenu itens={itens} label="Ações do encontro" />
+      <AcoesMenu
+        itens={itens}
+        label={
+          esp
+            ? `Ações da sessão de ${formatDiaMes(e.data_hora ?? e.realizado_em)}`
+            : `Ações: ${e.numero}º encontro`
+        }
+      />
     </>
   );
 }

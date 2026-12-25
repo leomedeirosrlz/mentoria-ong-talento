@@ -9,6 +9,8 @@ import {
   WhatsappLogo,
   XCircle,
 } from "@phosphor-icons/react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { toast } from "@/lib/toast";
 
 /** corrida de aceite → copy humana (o erro cru da RPC virava toast técnico;
@@ -443,6 +445,7 @@ export function SolicitacaoNegociacao({
    *  trilha pede um segundo adulto; a RPC 0097 também barra). */
   mentoradosProprios?: string[];
 }) {
+  const pathname = usePathname();
   const [agoraMs] = useState(() => Date.now());
   const [abrindo, setAbrindo] = useState<"proposta" | "recusa" | null>(null);
   const [pendente, start] = useTransition();
@@ -508,7 +511,7 @@ export function SolicitacaoNegociacao({
             {souAutorAqui && (
               <ConfirmDeleteButton
                 titulo="Cancelar pedido?"
-                descricao="O pedido expirado sai da lista."
+                descricao="O horário já passou. O pedido sai da sua lista."
                 acao="Cancelar pedido"
                 sucesso="Pedido cancelado."
                 onConfirm={() => cancelarSolicitacao(s.id)}
@@ -564,7 +567,9 @@ export function SolicitacaoNegociacao({
     <div className="space-y-3">
       {s.slot_proposto && (
         <p className="text-sm">
-          <span className="text-muted-foreground">Horário na mesa: </span>
+          <span className="text-muted-foreground">
+            Horário proposto:{" "}
+          </span>
           <span className="font-medium">{rotuloSlot(s.slot_proposto)}</span>
           {ultimoNome && (
             <span className="text-muted-foreground"> · por {ultimoNome}</span>
@@ -576,7 +581,7 @@ export function SolicitacaoNegociacao({
 
       {espereOutro ? (
         <p className="text-xs text-muted-foreground">
-          Aguardando resposta. Sua proposta é a última da mesa.
+          Você propôs um horário. Agora é esperar a resposta.
         </p>
       ) : souEsp ? (
         <div className="space-y-2">
@@ -611,10 +616,21 @@ export function SolicitacaoNegociacao({
                   <span>Aceitar {rotuloSlot(s.slot_proposto)}</span>
                 </Button>
               ) : slots.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Sem horário livre na sua agenda nas próximas semanas.
-                  Abra horários na sua agenda pra aceitar.
-                </p>
+                <div className="text-xs text-muted-foreground">
+                  <p>
+                    Você não tem horário livre nas próximas semanas, então
+                    ainda não dá para aceitar.
+                  </p>
+                  {/* na home o aviso único da lista já leva aos horários */}
+                  {pathname !== "/" && (
+                    <Link
+                      href="/perfil#horarios"
+                      className="flex min-h-11 w-fit items-center font-semibold text-foreground underline underline-offset-4 md:pointer-fine:min-h-8"
+                    >
+                      Abrir meus horários
+                    </Link>
+                  )}
+                </div>
               ) : (
                 <>
                   <div className="min-w-44">
@@ -656,6 +672,11 @@ export function SolicitacaoNegociacao({
                     <CheckCircle size={15} />
                     Aceitar
                   </Button>
+                  {!slotAceite && (
+                    <p className="order-last w-full text-xs text-muted-foreground">
+                      Escolha um horário para poder aceitar.
+                    </p>
+                  )}
                 </>
               )}
               {/* REALIZA-186: propor/recusar saíram dos botões soltos pro
@@ -732,13 +753,54 @@ export function SolicitacaoNegociacao({
               costuma propor mais; sem ele a mesa parecia bugada */}
           {propostas.length >= 4 && (
             <p className="text-xs text-muted-foreground">
-              Limite de propostas na mesa. Combinem o horário por outro
-              canal.
+              Já foram muitas propostas. Combinem o horário por WhatsApp ou
+              ligação.
             </p>
           )}
         </div>
       ) : souAutor ? (
         <div className="space-y-2">
+          {/* primeiro o estado do pedido, depois o que dá pra fazer */}
+          {propostas.length >= 4 ? (
+            <div className="space-y-1.5">
+              <p className="text-xs text-muted-foreground">
+                {papel === "mentorado"
+                  ? "Já foram muitas idas e vindas. Se o horário não fechar, fala com a coordenação."
+                  : "Já foram muitas propostas. Combinem o horário por WhatsApp ou ligação."}
+              </p>
+              {papel === "mentorado" && equipe?.length ? (
+                <EquipeWaDialog
+                  equipe={equipe}
+                  nomeJovem={nomeJovem ?? ""}
+                  trigger={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-muted-foreground"
+                    >
+                      <WhatsappLogo size={15} aria-hidden />
+                      Falar com a coordenação
+                    </Button>
+                  }
+                />
+              ) : null}
+            </div>
+          ) : !autorPodeAceitar && efetivo === "contra_proposta" ? (
+            <p className="text-xs text-muted-foreground">
+              Aguardando {nomeDe(s.especialista) ?? "o especialista"} responder.
+            </p>
+          ) : efetivo === "aberta" ? (
+            <p className="text-xs text-muted-foreground">
+              {papel === "mentorado"
+                ? nomeDe(s.desejado)
+                  ? `Aguardando ${nomeDe(s.desejado)} responder.`
+                  : "Aguardando um especialista responder."
+                : // o texto do pedido já está no card da ficha; falta a quem foi
+                  `Enviado para ${nomeDe(s.desejado) ?? "todos os especialistas"}. Ninguém respondeu ainda. Quando alguém aceitar ou propor outro horário, ${
+                    s.created_by === meuId ? "você recebe" : "quem pediu recebe"
+                  } um aviso no sino.`}
+            </p>
+          ) : null}
           {/* a vez do autor só existe quando a proposta na mesa é do
               especialista — fora isso é cancelar ou esperar */}
           {abrindo !== "proposta" && (
@@ -847,9 +909,12 @@ export function SolicitacaoNegociacao({
                 onOpenChange={setCancelando}
                 titulo="Cancelar pedido?"
                 descricao={
-                  papel === "mentorado"
-                    ? "O pedido sai da negociação."
-                    : "O pedido sai da negociação e o especialista é avisado."
+                  // a RPC só avisa quem está engajado ou foi escolhido
+                  nomeDe(s.especialista) ?? nomeDe(s.desejado)
+                    ? `O pedido é encerrado e ${
+                        nomeDe(s.especialista) ?? nomeDe(s.desejado)
+                      } é avisado.`
+                    : "O pedido é encerrado e deixa de aparecer para os especialistas."
                 }
                 acao="Cancelar pedido"
                 sucesso="Pedido cancelado."
@@ -873,45 +938,6 @@ export function SolicitacaoNegociacao({
               onErro={onErro}
             />
           )}
-          {propostas.length >= 4 ? (
-            <div className="space-y-1.5">
-              <p className="text-xs text-muted-foreground">
-                {papel === "mentorado"
-                  ? "Já foram muitas idas e vindas. Se o horário não fechar, fala com a coordenação."
-                  : "Limite de propostas na mesa. Combinem o horário por outro canal."}
-              </p>
-              {papel === "mentorado" && equipe?.length ? (
-                <EquipeWaDialog
-                  equipe={equipe}
-                  nomeJovem={nomeJovem ?? ""}
-                  trigger={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-muted-foreground"
-                    >
-                      <WhatsappLogo size={15} aria-hidden />
-                      Falar com a coordenação
-                    </Button>
-                  }
-                />
-              ) : null}
-            </div>
-          ) : !autorPodeAceitar && efetivo === "contra_proposta" ? (
-            <p className="text-xs text-muted-foreground">
-              Aguardando {nomeDe(s.especialista) ?? "o especialista"} responder.
-            </p>
-          ) : efetivo === "aberta" ? (
-            <p className="text-xs text-muted-foreground">
-              {papel === "mentorado"
-                ? nomeDe(s.desejado)
-                  ? `Aguardando ${nomeDe(s.desejado)} responder.`
-                  : "Aguardando um especialista responder."
-                : `Aguardando um especialista${
-                    nomeDe(s.desejado) ? ` (${nomeDe(s.desejado)})` : ""
-                  } responder.`}
-            </p>
-          ) : null}
         </div>
       ) : papel === "mentorado" ? (
         // pedido aberto pela equipe no nome do jovem — ele enxerga, mas
@@ -922,8 +948,8 @@ export function SolicitacaoNegociacao({
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
-          Negociação em andamento entre o autor e{" "}
-          {nomeDe(s.especialista) ?? "os especialistas"}.
+          Quem fez o pedido está combinando o horário com{" "}
+          {nomeDe(s.especialista) ?? "um especialista"}.
         </p>
       )}
     </div>

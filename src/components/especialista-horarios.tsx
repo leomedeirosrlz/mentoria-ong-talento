@@ -14,6 +14,7 @@ import { resumoExcecao } from "@/lib/horarios-especialista";
 import { useFadeX } from "@/lib/use-fade-x";
 import type { ExcecaoEspecialista, GradeJanela } from "@/lib/types";
 import { EspecialistaGradeSemanal } from "@/components/especialista-grade-semanal";
+import { DicaLiza } from "@/components/guia-liza";
 import { Button } from "@/components/ui/button";
 import { FaixaHorario } from "@/components/roda-horario";
 
@@ -133,6 +134,8 @@ export function EspecialistaHorarios({
   const [deExc, setDeExc] = useState(DE_PADRAO);
   const [ateExc, setAteExc] = useState(ATE_PADRAO);
   const [erroExc, setErroExc] = useState<string | null>(null);
+  // recolhido: duas rodas de horário abertas confundem qual adiciona o quê
+  const [abrirExc, setAbrirExc] = useState(false);
 
   // "hoje" no fuso do programa — piso do date e da validação de exceção
   const hoje = toDateStr(new Date());
@@ -172,6 +175,7 @@ export function EspecialistaHorarios({
         // tipo e horário ficam — quem cadastra exceções costuma mandar
         // várias parecidas
         setData("");
+        setAbrirExc(false);
         router.refresh();
       } catch {
         toast.error("Sem conexão. Tente de novo.");
@@ -204,10 +208,11 @@ export function EspecialistaHorarios({
     >
       <h2 className="text-base font-semibold">Quando você pode atender</h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        Os jovens escolhem o horário das sessões dentro dessas faixas.
+        Os jovens só conseguem marcar sessão nos horários que você colocar aqui.
       </p>
 
       <div className="mt-5 space-y-6">
+        <DicaLiza guia="horarios" fatos={{ horariosAbertos: grade.length }} />
         <EspecialistaGradeSemanal
           key={grade.map((j) => `${j.id}:${j.hora_inicio}:${j.hora_fim}`).join("|")}
           grade={grade}
@@ -215,8 +220,8 @@ export function EspecialistaHorarios({
 
         {/* ---------- exceções datadas ---------- */}
         <section>
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Exceções
+          <h3 className="text-sm font-semibold">
+            Só em um dia específico
           </h3>
           {excecoes.length > 0 && (
             <ul className="mt-1 divide-y divide-border/60">
@@ -231,19 +236,31 @@ export function EspecialistaHorarios({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon-sm"
+                      size="sm"
                       disabled={pending}
                       onClick={() => removerData(x)}
                       aria-label={`Remover exceção: ${texto}`}
                       className="-my-1.5 -mr-1.5 text-muted-foreground hover:text-foreground"
                     >
                       <X aria-hidden />
+                      Remover
                     </Button>
                   </li>
                 );
               })}
             </ul>
           )}
+          {!abrirExc ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2"
+              onClick={() => setAbrirExc(true)}
+            >
+              <Plus aria-hidden />
+              Mudar um dia específico
+            </Button>
+          ) : (
           <form onSubmit={submitExcecao} className="mt-4 space-y-3">
             {/* segmentado — radios nativos com a barra conectada do app:
                 um tab stop, setas movem (mesmo padrão dos instrumentos) */}
@@ -295,7 +312,10 @@ export function EspecialistaHorarios({
                 ) : (
                   <Plus aria-hidden />
                 )}
-                Adicionar
+                {tipo === "bloqueio" ? "Adicionar bloqueio" : "Adicionar horário extra"}
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setAbrirExc(false)}>
+                Cancelar
               </Button>
             </div>
             {erroExc && (
@@ -304,6 +324,7 @@ export function EspecialistaHorarios({
               </p>
             )}
           </form>
+          )}
         </section>
       </div>
     </section>

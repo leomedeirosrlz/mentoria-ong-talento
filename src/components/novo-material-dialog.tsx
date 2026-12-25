@@ -180,7 +180,7 @@ export function NovoMaterialDialog({
             acompanha a trilha.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="min-w-0 space-y-4 overflow-hidden">
+        <form onSubmit={submit} className="min-w-0 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="titulo">Título</Label>
             <Input id="titulo" name="titulo" required />
@@ -208,7 +208,7 @@ export function NovoMaterialDialog({
             </div>
             <AudienciasPicker value={audiencias} onChange={setAudiencias} />
           </div>
-          <fieldset className="space-y-2">
+          <fieldset className="min-w-0 space-y-2">
             <legend className="text-sm font-medium leading-none">Como publicar</legend>
             <div className="grid grid-cols-2 gap-2">
               <label className={PILULA_CLS}>
@@ -251,7 +251,7 @@ export function NovoMaterialDialog({
                     setFileNome(e.target.files?.[0]?.name ?? null)
                   }
                 />
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <Button
                     type="button"
                     variant="outline"
@@ -307,7 +307,7 @@ export function NovoMaterialDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Salvando…" : "Adicionar"}
+              {pending ? "Salvando…" : "Adicionar material"}
             </Button>
           </DialogFooter>
         </form>

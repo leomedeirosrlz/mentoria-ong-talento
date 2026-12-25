@@ -20,9 +20,11 @@ import {
  *  dialog: confirmar um fato bom não pede fricção. */
 export function AconteceuJovem({
   encontroId,
+  sessao = false,
   variant = "default",
 }: {
   encontroId: string;
+  sessao?: boolean;
   /** Preenchido só no gesto-âncora da tela; nas demais linhas vai outline. */
   variant?: "default" | "outline";
 }) {
@@ -39,7 +41,11 @@ export function AconteceuJovem({
             const res = await marcarAconteceuJovem(encontroId);
             if (res?.error) toast.error(res.error);
             else {
-              toast.success("Encontro registrado. Conta pra gente como foi.");
+              toast.success(
+                sessao
+                  ? "Sessão registrada. Conta pra gente como foi."
+                  : "Encontro registrado. Conta pra gente como foi."
+              );
               router.refresh();
             }
           } catch {
@@ -58,11 +64,14 @@ export function AconteceuJovem({
  *  marcação é o mentor (o jovem não tem update em encontros). */
 export function NaoAconteceuJovem({
   encontroId,
+  sessao = false,
   trigger,
   open: openProp,
   onOpenChange,
 }: {
   encontroId: string;
+  /** Trilha de especialista: o passo se chama sessão. */
+  sessao?: boolean;
   /** Elemento do trigger — `null` suprime (o ⋯ da linha abre controlado). */
   trigger?: React.ReactElement | null;
   /** Modo controlado (opcional) — o menu de ações abre o dialog direto. */
@@ -92,15 +101,18 @@ export function NaoAconteceuJovem({
       )}
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle>O encontro não aconteceu?</DialogTitle>
+          <DialogTitle>
+            {sessao ? "A sessão não aconteceu?" : "O encontro não aconteceu?"}
+          </DialogTitle>
         </DialogHeader>
         <DialogDescription className="leading-relaxed">
-          O encontro ficará marcado como não realizado. Se rolou de verdade
-          ou foi engano, seu mentor registra como foi na ficha dele.
+          {sessao
+            ? "A sessão fica marcada como não realizada. Se foi engano, avise seu especialista: você não consegue desfazer por aqui."
+            : "O encontro fica marcado como não realizado. Se foi engano, avise seu mentor: você não consegue desfazer por aqui."}
         </DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => mudaOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             variant="destructive"
@@ -111,7 +123,11 @@ export function NaoAconteceuJovem({
                   const res = await marcarNaoAconteceuJovem(encontroId);
                   if (res?.error) toast.error(res.error);
                   else {
-                    toast.success("Encontro marcado como não realizado.");
+                    toast.success(
+                      sessao
+                        ? "Sessão marcada como não realizada."
+                        : "Encontro marcado como não realizado."
+                    );
                     mudaOpen(false);
                     router.refresh();
                   }
@@ -121,7 +137,11 @@ export function NaoAconteceuJovem({
               })
             }
           >
-            {pending ? "Salvando…" : "Sim, não aconteceu"}
+            {pending
+              ? "Salvando…"
+              : sessao
+                ? "Marcar como não realizada"
+                : "Marcar como não realizado"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -134,11 +154,14 @@ export function NaoAconteceuJovem({
  *  sino). Passado não se desmarca — vira "não aconteceu". */
 export function DesmarcarEncontroJovem({
   encontroId,
+  sessao = false,
   trigger,
   open: openProp,
   onOpenChange,
 }: {
   encontroId: string;
+  /** Trilha de especialista: o passo se chama sessão. */
+  sessao?: boolean;
   /** Elemento do trigger — `null` suprime (o ⋯ da linha abre controlado). */
   trigger?: React.ReactElement | null;
   /** Modo controlado (opcional) — o menu de ações abre o dialog direto. */
@@ -161,22 +184,25 @@ export function DesmarcarEncontroJovem({
         <DialogTrigger render={
           trigger ?? (
             <Button variant="ghost" size="sm">
-              Desmarcar
+              {sessao ? "Desmarcar sessão" : "Desmarcar encontro"}
             </Button>
           )
         } />
       )}
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle>Desmarcar o encontro?</DialogTitle>
+          <DialogTitle>
+            {sessao ? "Desmarcar a sessão?" : "Desmarcar o encontro?"}
+          </DialogTitle>
         </DialogHeader>
         <DialogDescription className="leading-relaxed">
-          O encontro sai da agenda de vocês dois e pode ser marcado de novo
-          quando combinarem uma nova data.
+          {sessao
+            ? "A sessão sai da agenda de vocês dois e pode ser marcada de novo quando combinarem outra data."
+            : "O encontro sai da agenda de vocês dois e pode ser marcado de novo quando combinarem outra data."}
         </DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => mudaOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             variant="destructive"
@@ -187,7 +213,7 @@ export function DesmarcarEncontroJovem({
                   const res = await desmarcarEncontro(encontroId);
                   if (res?.error) toast.error(res.error);
                   else {
-                    toast.success("Encontro desmarcado.");
+                    toast.success(sessao ? "Sessão desmarcada." : "Encontro desmarcado.");
                     mudaOpen(false);
                     router.refresh();
                   }
@@ -197,7 +223,7 @@ export function DesmarcarEncontroJovem({
               })
             }
           >
-            {pending ? "Salvando…" : "Desmarcar"}
+            {pending ? "Salvando…" : sessao ? "Desmarcar sessão" : "Desmarcar encontro"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -237,7 +263,7 @@ export function DesfazerRetroativoJovem({
         <DialogTrigger render={
           trigger ?? (
             <Button variant="ghost" size="sm">
-              Desfazer
+              Desfazer registro
             </Button>
           )
         } />
@@ -252,7 +278,7 @@ export function DesfazerRetroativoJovem({
         </DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => mudaOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             variant="destructive"
@@ -273,7 +299,7 @@ export function DesfazerRetroativoJovem({
               })
             }
           >
-            {pending ? "Salvando…" : "Sim, desfazer"}
+            {pending ? "Salvando…" : "Desfazer registro"}
           </Button>
         </DialogFooter>
       </DialogContent>

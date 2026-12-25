@@ -47,12 +47,17 @@ export function VincularResposta({
   const isOpen = open ?? interno;
   const setOpen = onOpenChange ?? setInterno;
   const [sel, setSel] = useState<string | null>(null);
+  const [cobrou, setCobrou] = useState(false);
   const [pending, start] = useTransition();
   const router = useRouter();
   const escolhido = mentorados.find((m) => m.id === sel) ?? null;
 
   function confirmar() {
-    if (!escolhido) return;
+    if (!escolhido) {
+      setCobrou(true);
+      document.getElementById("vinculo-mentorado")?.focus();
+      return;
+    }
     start(async () => {
       const r = await vincularRespostaOrfa(linkId, escolhido.id);
       if (r.error) {
@@ -74,7 +79,10 @@ export function VincularResposta({
       open={isOpen}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) setSel(null);
+        if (!o) {
+          setSel(null);
+          setCobrou(false);
+        }
       }}
     >
       {open === undefined && (
@@ -110,9 +118,13 @@ export function VincularResposta({
           />
           {escolhido && (
             <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-              Vincular esta resposta a {escolhido.nome}? Todo o histórico dela
-              passa a contar na jornada dessa pessoa. Quem vinculou fica
-              registrado.
+              A resposta passa a contar na jornada de {escolhido.nome}. Quem
+              vinculou fica registrado.
+            </p>
+          )}
+          {cobrou && !escolhido && (
+            <p role="alert" className="text-sm text-destructive">
+              Escolha o jovem.
             </p>
           )}
         </div>
@@ -121,7 +133,7 @@ export function VincularResposta({
           <Button variant="outline" onClick={() => setOpen(false)}>
             Voltar
           </Button>
-          <Button onClick={confirmar} disabled={pending || !escolhido}>
+          <Button onClick={confirmar} disabled={pending}>
             {pending && (
               <CircleNotch className="animate-spin" aria-hidden />
             )}

@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 
 /** "Não serve pra mim" das homes (REALIZA-520): o mesmo gesto do card da
- *  ficha — a contestação encerra o plano e um acordo novo pode nascer
+ *  ficha — o gesto encerra o plano e um acordo novo pode nascer
  *  por plano_propor. Outline pra não competir com o CTA primário.
  *  QA 25/11: como o gesto encerra o combinado, pede confirmação antes
  *  do POST — mesmo diálogo do card. */
@@ -47,7 +47,7 @@ export function PlanoContestarButton({
         return;
       }
       setRespondido(true);
-      toast.success("Plano contestado. A equipe foi avisada.");
+      toast.success("Plano encerrado. A equipe foi avisada.");
       router.refresh();
     });
 
@@ -68,11 +68,11 @@ export function PlanoContestarButton({
       <Dialog open={confirmando} onOpenChange={setConfirmando}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>O plano não serve pra você?</DialogTitle>
+            <DialogTitle>Encerrar este plano?</DialogTitle>
           </DialogHeader>
           <DialogDescription className="leading-relaxed">
-            A contestação encerra esse plano. A equipe é avisada e um
-            plano novo pode nascer da conversa de vocês.
+            O plano deixa de valer e a equipe é avisada. Depois, um plano
+            novo pode nascer da conversa de vocês.
           </DialogDescription>
           <DialogFooter>
             <Button
@@ -89,7 +89,7 @@ export function PlanoContestarButton({
                 responder();
               }}
             >
-              Sim, não serve pra mim
+              Encerrar plano
             </Button>
           </DialogFooter>
         </DialogContent>

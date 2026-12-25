@@ -48,7 +48,7 @@ import {
   situacaoDaDupla,
   SITUACAO_DUPLA_LABEL,
 } from "@/lib/dupla-desfecho";
-import { turmaCurta, turmaLonga } from "@/lib/turma";
+import { turmaLonga } from "@/lib/turma";
 import type {
   CicloEvento,
   Cronograma,
@@ -416,10 +416,6 @@ function CardMentorado({
         <div className="flex items-baseline justify-between gap-2 text-sm">
           <p className="font-medium">
             {progressoTrilha({ esp: false, feitos, total })}
-            <span className="text-muted-foreground">
-              {" "}
-              · {turmaCurta(dupla.turma)}
-            </span>
           </p>
           <span className="tabular-nums text-muted-foreground">{pct}%</span>
         </div>
@@ -450,6 +446,7 @@ function CardMentorado({
       </div>
 
       <ProximoEncontro
+        limboNasPendencias={registrosPendentes.some((e) => e.id === limbo?.id)}
         dupla={dupla}
         proximo={proximo}
         limbo={limbo}
@@ -505,7 +502,7 @@ function CardMentorado({
         aria-label="Pendências da dupla"
         className="min-w-0 space-y-2 border-t border-border/60 pt-4"
       >
-        <h4 className="text-xs sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <h4 className="text-sm font-semibold text-muted-foreground">
           Pendências da dupla
         </h4>
         {semPendencia ? (
@@ -526,7 +523,7 @@ function CardMentorado({
                     aria-hidden
                     className="shrink-0 text-[var(--warn-text)]"
                   />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-48">
                     <p className="text-sm font-medium">
                       Registro do encontro {e.numero}
                     </p>
@@ -541,14 +538,14 @@ function CardMentorado({
                       href={`/duplas/${dupla.id}#registrar-${e.id}`}
                       className={buttonVariants({ variant: "outline", size: "sm" })}
                     >
-                      Registrar
+                      Registrar encontro
                     </Link>
                     {noLimbo && (
                       <Link
                         href={`/duplas/${dupla.id}?aba=encontros#encontro-${e.id}`}
                         className={buttonVariants({ variant: "ghost", size: "sm" })}
                       >
-                        Remarcar
+                        Remarcar encontro
                       </Link>
                     )}
                   </div>
@@ -575,7 +572,7 @@ function CardMentorado({
                   href={`/duplas/${dupla.id}#combinado-${t.id}`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  Ver na ficha
+                  Ver combinado
                 </Link>
               </li>
             ))}
@@ -591,17 +588,17 @@ function CardMentorado({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">
-                    Rito de encerramento pendente
+                    Encerramento pendente
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    A coordenação conclui o rito na ficha da dupla.
+                    Quem fecha a jornada é a coordenação.
                   </p>
                 </div>
                 <Link
                   href={`/duplas/${dupla.id}`}
                   className={buttonVariants({ variant: "outline", size: "sm" })}
                 >
-                  Abrir ficha
+                  Abrir dupla
                 </Link>
               </li>
             )}
@@ -618,7 +615,7 @@ function CardMentorado({
           href={`/duplas/${dupla.id}`}
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
-          Abrir ficha da dupla
+          Abrir dupla
           <ArrowRight size={14} />
         </Link>
         {dupla.status === "ativa" && (
@@ -664,7 +661,10 @@ function ProximoEncontro({
   feitos,
   total,
   hoje,
+  limboNasPendencias,
 }: {
+  /** O mesmo encontro já tem as ações na lista de pendências do card. */
+  limboNasPendencias: boolean;
   dupla: Dupla;
   proximo: Encontro | null;
   limbo: Encontro | null;
@@ -691,23 +691,25 @@ function ProximoEncontro({
     // abre o form); não aconteceu → a linha do encontro na ficha tem o
     // Remarcar (e o "não aconteceu") à mão
     titulo = `O ${limbo.numero}º encontro estava agendado ${formatDiaHora(limbo.data_hora)}. Aconteceu?`;
-    detalhe = (
+    detalhe = limboNasPendencias ? (
+      "Responda nas pendências logo abaixo."
+    ) : (
       <>
         <span className="block">
-          se rolou, registre como foi; se não, remarque na ficha
+          Se aconteceu, registre. Se não, remarque.
         </span>
         <div className="mt-2 flex flex-wrap gap-2">
           <Link
             href={`/duplas/${dupla.id}?aba=encontros#registrar-${limbo.id}`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            Registrar como foi
+            Registrar encontro
           </Link>
           <Link
             href={`/duplas/${dupla.id}?aba=encontros#encontro-${limbo.id}`}
             className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
-            Remarcar na ficha
+            Remarcar encontro
           </Link>
         </div>
       </>
@@ -725,7 +727,7 @@ function ProximoEncontro({
         : dias === 1
           ? `Amanhã, ${hora}`
           : formatDiaHora(proximo.data_hora);
-    titulo = `Encontro ${proximo.numero} · ${quando}`;
+    titulo = `${proximo.numero}º encontro · ${quando}`;
     // "online" quando há link da dupla; duração só quando foge do 1h
     // padrão — o número 60 vira ruído em todo card
     detalhe =
@@ -766,7 +768,7 @@ function ProximoEncontro({
         )}
       />
       <div className="min-w-0">
-        <p className="text-xs sm:text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-xs font-medium text-muted-foreground">
           Próximo encontro
         </p>
         <p className="mt-0.5 text-sm font-medium">{titulo}</p>
@@ -878,10 +880,10 @@ function TrilhaBlock({
       </ol>
 
       {trilha.devolutiva_pdm && (
-        <div className="rounded-md border-l-2 border-[var(--brand-lime)] bg-card/70 px-3 py-2">
+        <div className="rounded-md bg-card/70 px-3 py-2">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ok-text)]">
             <FlagCheckered size={13} aria-hidden />
-            Devolutiva final: segue pro PDM de {primeiroNome}
+            Retorno final, que segue para o plano de {primeiroNome}
           </p>
           <p className="mt-1 whitespace-pre-line break-words text-sm text-muted-foreground">
             {trilha.devolutiva_pdm}
@@ -1183,7 +1185,7 @@ function TrilhasAnteriores({ trilhas }: { trilhas: TrilhaJovem[] }) {
                 {t.motivo_encerramento && ` · ${t.motivo_encerramento}`}
               </p>
               {t.devolutiva_pdm && (
-                <p className="mt-1.5 whitespace-pre-line break-words rounded-md border-l-2 border-[var(--brand-lime)] bg-card/70 px-3 py-2 text-sm text-muted-foreground">
+                <p className="mt-1.5 whitespace-pre-line break-words rounded-md bg-card/70 px-3 py-2 text-sm text-muted-foreground">
                   {t.devolutiva_pdm}
                 </p>
               )}

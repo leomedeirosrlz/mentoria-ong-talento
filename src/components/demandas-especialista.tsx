@@ -120,6 +120,13 @@ export function DemandasEspecialista({
       s.especialista_id === meuId
   );
 
+  const doMeuJovem = (s: SolicitacaoEspecialista) =>
+    Boolean(mentoradosProprios?.includes(s.mentorado_id));
+  const semHorario = slots.length === 0;
+  const precisaDeHorario =
+    semHorario &&
+    emAberto.some((s) => s.created_by !== meuId && !doMeuJovem(s));
+
   const marcarTomada = (id: string) => (mensagem: string) => {
     if (!ERRO_JA_ACEITA.test(mensagem)) return;
     setTomadas((atual) => new Set(atual).add(id));
@@ -210,6 +217,21 @@ export function DemandasEspecialista({
           </div>
         )}
 
+        {/* o mesmo aviso uma vez só, com o caminho: repetido em cada pedido
+            ele não levava a lugar nenhum */}
+        {precisaDeHorario && (
+          <p className="text-sm">
+            Você não tem horário livre nas próximas semanas, então ainda não dá
+            para aceitar pedidos.
+            <Link
+              href="/perfil#horarios"
+              className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4 md:pointer-fine:min-h-8"
+            >
+              Abrir meus horários
+            </Link>
+          </p>
+        )}
+
         {emAberto.length === 0 && aceitas.length === 0 ? (
           <Card mobileFlat="section">
             <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
@@ -232,10 +254,22 @@ export function DemandasEspecialista({
               const negociando =
                 (s.status_efetivo ?? s.status) === "contra_proposta";
               const tomada = tomadas.has(s.id);
+              const meuPedido = s.created_by === meuId;
+              const pedidoDoMeuJovem =
+                !meuPedido && doMeuJovem(s) && !propostas[s.id]?.length && !s.slot_proposto;
+              // pedido aberto a todos, sem horário meu pra oferecer: a mesa só
+              // teria um menu que não leva a nada
+              const semAcao =
+                semHorario &&
+                !meuPedido &&
+                !doMeuJovem(s) &&
+                !s.slot_proposto &&
+                s.especialista_id == null &&
+                s.especialista_desejado_id == null;
               return (
                 <li key={s.id}>
                   <Card mobileFlat="section">
-                    <CardContent className="space-y-3 sm:py-4">
+                    <CardContent className="space-y-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">
@@ -276,7 +310,12 @@ export function DemandasEspecialista({
                         <p className="text-sm text-muted-foreground">
                           Outro especialista já aceitou este pedido.
                         </p>
-                      ) : (
+                      ) : pedidoDoMeuJovem ? (
+                        <p className="text-xs text-muted-foreground">
+                          É um pedido do seu jovem, então quem atende é outro
+                          especialista.
+                        </p>
+                      ) : semAcao ? null : (
                         <SolicitacaoNegociacao
                           s={s}
                           propostas={propostas[s.id] ?? []}
@@ -300,7 +339,7 @@ export function DemandasEspecialista({
 
         {aceitas.length > 0 && (
           <Card mobileFlat="section">
-            <CardContent className="space-y-1 sm:py-4">
+            <CardContent className="space-y-1">
               <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 Sessões confirmadas
               </p>
@@ -310,7 +349,7 @@ export function DemandasEspecialista({
                     <Link
                       href={s.dupla_id ? `/duplas/${s.dupla_id}` : "/agenda"}
                       prefetch={false}
-                      className="group flex items-center gap-2 text-sm"
+                      className="group flex min-h-11 items-center gap-2 text-sm md:pointer-fine:min-h-0"
                     >
                       <CheckCircle
                         aria-hidden

@@ -10,6 +10,11 @@ import {
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+/** "Cancelar pedido" → "Cancelando pedido…": só o verbo vira gerúndio. */
+function emAndamento(acao: string) {
+  return `${acao.replace(/^(\S+?)r(?=\s|$)/, "$1ndo")}…`;
+}
+
 export function ConfirmDeleteButton({
   titulo,
   descricao,
@@ -65,7 +70,7 @@ export function ConfirmDeleteButton({
         <DialogDescription className="leading-relaxed">{descricao}</DialogDescription>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             variant="destructive"
@@ -87,7 +92,7 @@ export function ConfirmDeleteButton({
             }
           >
             {pending && <CircleNotch className="animate-spin" />}
-            {pending ? `${acao.replace(/r$/, "")}ndo…` : acao}
+            {pending ? emAndamento(acao) : acao}
           </Button>
         </DialogFooter>
       </DialogContent>

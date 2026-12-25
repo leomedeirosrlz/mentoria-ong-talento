@@ -263,10 +263,9 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
     await expect(
       dialog.getByRole("combobox", { name: "Turma" })
     ).toContainText(TURMA);
-    await expect(dialog.getByText("Recorte do link")).toBeVisible();
     await expect(
-      dialog.getByText(TURMA, { exact: true }).first()
-    ).toBeVisible();
+      dialog.locator("p", { hasText: "Recorte do link" })
+    ).toContainText(TURMA);
 
     await dialog.getByLabel("Título do link").fill("E2E Resumo publicado");
     // senha em branco → a RPC gera a forte de sempre e devolve 1×
@@ -374,10 +373,10 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
       .getByRole("button", { name: "Redefinir senha" })
       .click();
     // a rotação é irreversível (a senha atual morre na hora) — pede
-    // confirmação, como o Revogar
+    // confirmação, como o Revogar link
     await page
       .getByRole("dialog", { name: "Redefinir senha do link" })
-      .getByRole("button", { name: "Redefinir" })
+      .getByRole("button", { name: "Redefinir senha" })
       .click();
     await expect(card.getByText("Nova senha")).toBeVisible({
       timeout: 15_000,
@@ -458,10 +457,10 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
       .locator("li")
       .filter({ has: page.locator("code", { hasText: slug }) })
       .last();
-    await card.getByRole("button", { name: "Revogar" }).click();
+    await card.getByRole("button", { name: "Revogar link" }).click();
     await page
       .getByRole("dialog", { name: "Revogar link público" })
-      .getByRole("button", { name: "Revogar" })
+      .getByRole("button", { name: "Revogar link" })
       .click();
     await expect(page.getByText("Link revogado.")).toBeVisible({
       timeout: 15_000,

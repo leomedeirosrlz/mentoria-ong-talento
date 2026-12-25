@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { PencilSimple } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { salvarLinkEncontro } from "@/lib/actions";
+import { linkSeguro } from "@/lib/ciclo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,7 +21,7 @@ import { Label } from "@/components/ui/label";
 
 /** Troca SÓ o link da chamada de um encontro agendado — o gesto morava
  *  enterrado no fluxo de remarcar, que pede motivo quando a data muda. Aqui
- *  a data não se mexe, então motivo nunca é cobrado. "Remover link" (ghost)
+ *  a data não se mexe, então motivo nunca é cobrado. "Remover link"
  *  só aparece quando há link gravado — esvaziar o campo também remove.
  *  Trigger default: lápis ghost size-11 sm:size-8, a mesma gramática de
  *  slot de linha do CopiarChamada icone. */
@@ -48,6 +49,9 @@ export function EditarLinkDialog({
   const open = openProp ?? openInterno;
   const [pending, start] = useTransition();
   const router = useRouter();
+  const titulo = linkSeguro(linkAtual)
+    ? "Editar link da chamada"
+    : "Adicionar link da chamada";
 
   function mudaOpen(o: boolean) {
     setOpenInterno(o);
@@ -82,8 +86,8 @@ export function EditarLinkDialog({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Editar link da chamada"
-                title="Editar link da chamada"
+                aria-label={titulo}
+                title={titulo}
                 className="shrink-0 text-muted-foreground"
               >
                 <PencilSimple aria-hidden />
@@ -94,7 +98,7 @@ export function EditarLinkDialog({
       )}
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Editar link da chamada</DialogTitle>
+          <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>
             O link da videochamada que a dupla usa pra entrar no encontro.
           </DialogDescription>
@@ -121,22 +125,21 @@ export function EditarLinkDialog({
             <p className="text-xs text-muted-foreground">
               O horário continua o mesmo. Só o link muda.
             </p>
-          </div>
-          <DialogFooter>
-            {/* remover é legítimo: a dupla pode ter migrado a chamada pra
-                fora — some quando não há o que remover. Fica à esquerda do
-                footer: ação terciária, longe do submit */}
+            {/* remover é legítimo (a dupla migrou a chamada pra fora), mas
+                mora junto do campo, longe de Salvar */}
             {linkAtual && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-muted-foreground sm:me-auto"
+                variant="link"
+                className="h-11 px-0 text-muted-foreground md:pointer-fine:h-8"
                 disabled={pending}
                 onClick={() => salvar(null)}
               >
                 Remover link
               </Button>
             )}
+          </div>
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
@@ -145,7 +148,7 @@ export function EditarLinkDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={pending}>
-              {pending ? "Salvando…" : "Salvar"}
+              {pending ? "Salvando…" : "Salvar link"}
             </Button>
           </DialogFooter>
         </form>

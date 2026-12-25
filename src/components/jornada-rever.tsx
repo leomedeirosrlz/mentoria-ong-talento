@@ -123,7 +123,7 @@ export function ReverRespostaDialog({
             {confirmando ? (
               <div className="space-y-3">
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  Um link novo em branco é gerado pra você responder de
+                  Um link novo, em branco, é criado pra você responder de
                   novo.{" "}
                   {refazerNota ??
                     "A resposta nova passa a valer no lugar desta."}{" "}
@@ -135,13 +135,13 @@ export function ReverRespostaDialog({
                     onClick={() => setConfirmando(false)}
                     disabled={pending}
                   >
-                    Cancelar
+                    Voltar
                   </Button>
                   <Button onClick={refazer} disabled={pending}>
                     {pending ? (
                       <CircleNotch className="animate-spin" aria-hidden />
                     ) : null}
-                    Sim, refazer
+                    Criar novo link
                   </Button>
                 </div>
               </div>

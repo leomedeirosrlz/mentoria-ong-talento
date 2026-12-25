@@ -31,12 +31,22 @@ export function EncerrarDuplaDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [tipo, setTipo] = useState<"concluida" | "encerrada">("concluida");
+  const [erro, setErro] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    const faltando = CHECKLIST_ENCERRAMENTO.filter((c) => !fd.has(c.key));
+    if (tipo === "concluida" && faltando.length) {
+      setErro("Para concluir a jornada, marque todos os itens do fechamento.");
+      e.currentTarget
+        .querySelector<HTMLElement>('[role="checkbox"][aria-checked="false"]')
+        ?.focus();
+      return;
+    }
+    setErro(null);
     start(async () => {
       try {
         const res = await registrarEncerramento(duplaId, fd);
@@ -73,8 +83,8 @@ export function EncerrarDuplaDialog({
       titulo="Registrar encerramento"
       descricao={
         somenteConclusao
-          ? "O último encontro já aconteceu e a dupla concluiu a jornada. Complete o checklist do rito pra registrar o encerramento."
-          : "O fechamento do ciclo do guia: o que foi feito, a decisão da coordenação e o resumo da jornada, gerado na hora pra base do relatório final."
+          ? "O último encontro já aconteceu. Falta marcar o que foi feito no fechamento."
+          : "Marque o que foi feito no fechamento e como a jornada terminou."
       }
       footer={
         <>
@@ -94,32 +104,41 @@ export function EncerrarDuplaDialog({
               ? "Registrando…"
               : tipo === "concluida"
                 ? "Concluir a jornada"
-                : "Encerrar a dupla"}
+                : "Encerrar dupla"}
           </Button>
         </>
       }
     >
       <form id="encerrar-dupla-form" onSubmit={submit} className="space-y-4">
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">
+        <fieldset>
+          <legend className="mb-1 text-sm font-medium">
             Checklist do fechamento
           </legend>
           {CHECKLIST_ENCERRAMENTO.map((item) => (
             <label
               key={item.key}
-              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-sm transition-colors hover:bg-muted/70"
+              className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted/70 md:pointer-fine:min-h-8"
             >
               <Checkbox
                 name={item.key}
                 // o que já chegou volta marcado — uma resposta 360º que
                 // entrou pela RPC não pode sumir num resave silencioso
                 defaultChecked={!!encerramento?.checklist?.[item.key]}
-                className="mt-0.5"
+                onCheckedChange={() => setErro(null)}
               />
               {item.label}
             </label>
           ))}
         </fieldset>
+
+        {erro && (
+          <p
+            role="alert"
+            className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/5 px-3.5 py-3 text-sm"
+          >
+            {erro}
+          </p>
+        )}
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Decisão</legend>
@@ -131,7 +150,10 @@ export function EncerrarDuplaDialog({
               name="tipo"
               value="concluida"
               checked={tipo === "concluida"}
-              onChange={() => setTipo("concluida")}
+              onChange={() => {
+                setTipo("concluida");
+                setErro(null);
+              }}
               className="mt-0.5 accent-primary"
             />
             <span>
@@ -151,19 +173,28 @@ export function EncerrarDuplaDialog({
                 name="tipo"
                 value="encerrada"
                 checked={tipo === "encerrada"}
-                onChange={() => setTipo("encerrada")}
+                onChange={() => {
+                  setTipo("encerrada");
+                  setErro(null);
+                }}
                 className="mt-0.5 accent-primary"
               />
               <span>
                 <span className="font-medium">Encerrar antes do fim</span>
                 <span className="block text-xs text-muted-foreground">
-                  A jornada termina antecipada. O que ficou marcado no
-                  checklist entra no registro.
+                  A jornada termina antes. O que estiver marcado no checklist
+                  entra no registro.
                 </span>
               </span>
             </label>
           )}
         </fieldset>
+
+        <p className="text-xs text-muted-foreground">
+          Mentor, auxiliar executivo e jovem são avisados. Encontros e registros
+          continuam na ficha. Dá para reabrir a dupla em “Editar”, mas este
+          registro não pode ser refeito.
+        </p>
       </form>
     </FormSurface>
   );

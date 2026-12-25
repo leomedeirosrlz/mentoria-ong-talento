@@ -179,7 +179,7 @@ describe("SuaSemanaPlano — CTA e pill por estado", () => {
       <SuaSemanaPlano {...base} semana={semana} quem="Ricardo" />
     );
     expect(alvo.textContent).toContain(
-      "O 5º encontro é passo do plano com Ricardo."
+      "O 5º encontro faz parte do plano que Ricardo combinou."
     );
     // nada pede aceite num combinado já valendo
     expect(alvo.textContent).not.toMatch(/aceit/i);

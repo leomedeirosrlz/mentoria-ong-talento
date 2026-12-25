@@ -123,11 +123,11 @@ test.describe("demo — ViaCEP no cadastro de endereço", () => {
     await page.goto("/demo");
     await page.getByRole("button", { name: /Mentor DPP/ }).click();
 
-    // "Sobre você — confira seus dados" é o passo 8 do mentor (497 fundiu
-    // as 4 telas da ficha em 2): 7 avanços de "Continuar". Clique
+    // "Sobre você — confira seus dados" é o passo 7 do mentor DPP (497 fundiu
+    // as 4 telas da ficha em 2; o 038 tirou o passo de recursos): 6 avanços. Clique
     // pré-hidratação é no-op — cada avanço só conta quando o progressbar
     // confirma (mesmo padrão do pularOnboarding)
-    for (let passo = 1; passo <= 7; passo++) {
+    for (let passo = 1; passo <= 6; passo++) {
       const destino = page.getByRole("progressbar", {
         name: new RegExp(`Passo ${passo + 1} de`),
       });

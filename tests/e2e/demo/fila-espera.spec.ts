@@ -1,4 +1,4 @@
-import { entrarNaDemo, expect, test } from "../helpers";
+import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
 // Card "Aguardando par" (REALIZA-101 + rework REALIZA-446) no modo demo —
 // coord-only em /pessoas. Com gente esperando o card já abre EXPANDIDO
@@ -63,7 +63,15 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
     // mesmo com fila curta
     const busca = card.getByLabel("Buscar na fila por nome");
     await expect(busca).toBeVisible();
-    await busca.fill("Wendel");
+    // texto digitado antes da hidratação é descartado pelo React: repete até
+    // o recorte valer (o Rafael sair)
+    await agirComConfirma(
+      () => busca.fill("Wendel"),
+      async () =>
+        (await card
+          .getByRole("link", { name: "Abrir perfil de Rafael Nunes" })
+          .count()) === 0
+    );
     await expect(
       card.getByRole("link", { name: "Abrir perfil de Wendel Ferreira" })
     ).toBeVisible();

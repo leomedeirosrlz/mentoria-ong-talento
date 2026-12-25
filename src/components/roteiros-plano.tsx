@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { BookOpenText } from "@phosphor-icons/react/dist/ssr";
-import {
-  rotuloStatusRoteiro,
-  roteiroForaDeVersao,
-} from "@/lib/plano-roteiros";
+import { roteiroForaDeVersao } from "@/lib/plano-roteiros";
 import type { DuplaPlanoRoteiro } from "@/lib/types";
+
+// quem lê a ficha pode abrir o rascunho, revisar e publicar: o rótulo
+// diz o que falta fazer, não o nome do estado no banco
+const SITUACAO: Record<DuplaPlanoRoteiro["status"], string> = {
+  publicado: "Pronto para usar",
+  rascunho: "Falta revisar e publicar",
+  substituido: "Versão anterior",
+};
 
 /** Lista dos roteiros do plano (020): uma linha por semana do combinado,
  *  vigente primeiro; versões `substituido` agrupadas como "anterior".
@@ -61,8 +66,8 @@ export function RoteirosPlano({
                 Roteiro do {r.numero}º encontro
               </Link>
               <span className="text-xs text-muted-foreground">
-                {rotuloStatusRoteiro(r)}
-                {r.versao > 1 ? ` · v${r.versao}` : ""}
+                {SITUACAO[r.status]}
+                {r.versao > 1 ? ` · versão ${r.versao}` : ""}
                 {fora ? " · de versão anterior do plano" : ""}
               </span>
             </li>

@@ -24,12 +24,16 @@ export function AbasAgenda({
   painelId = PAINEL_AGENDA,
   idPrefix = "aba-agenda",
   ariaLabel = "Modos da agenda",
+  neutra = false,
 }: {
   abas: { id: string; rotulo: string; href: string }[];
   ativa: string;
   painelId?: string;
   idPrefix?: string;
   ariaLabel?: string;
+  /** Aba ativa em fundo de cartão, como na ficha da dupla — pra telas em que
+   *  o lima é da ação (visões do mentor). */
+  neutra?: boolean;
 }) {
   const refs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const { ref, maskStyle } = useFadeX<HTMLDivElement>();
@@ -84,12 +88,14 @@ export function AbasAgenda({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background md:pointer-fine:min-h-8 sm:px-3",
-              selecionada
-                ? // lima da marca = item ativo (mesma régua da nav): tinta
+              selecionada && neutra
+                ? "bg-card font-semibold text-foreground shadow-sm"
+                : selecionada
+                  ? // lima da marca = item ativo (mesma régua da nav): tinta
                   // sobre o preenchimento passa de 5:1, não é só um degrau
                   // de branco sobre o muted (que ficava em ~1.2:1)
-                  "bg-[var(--brand-lime)] font-semibold text-[var(--brand-ink)] shadow-sm"
-                : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
+                    "bg-[var(--brand-lime)] font-semibold text-[var(--brand-ink)] shadow-sm"
+                  : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
             )}
           >
             {aba.rotulo}

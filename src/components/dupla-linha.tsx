@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
  *  larga que "Lembrar") e a tabela desalinhava. Só dupla e motivo são fluidas.
  *  O cabeçalho da lista usa a mesma grade e a mesma gap (@4xl:gap-x-3). */
 export const GRID_DUPLA_LG =
-  "@4xl:grid-cols-[108px_minmax(212px,1.45fr)_minmax(140px,1.15fr)_104px_76px_156px]";
+  "@4xl:grid-cols-[108px_minmax(212px,1.45fr)_minmax(112px,1.15fr)_132px_76px_156px]";
 
 export type PessoaLinha = {
   id: string;
@@ -250,7 +250,7 @@ export function DuplaLinha({
                   />
                 )}
               </div>
-              {/* legenda sob a barra: na coluna de 104px ela não cabe ao lado
+              {/* legenda sob a barra: na coluna de 132px ela não cabe ao lado
                   do "n de N" e truncava ("espera…") */}
               {progresso.legenda && (
                 <p className="mt-1 text-xs text-muted-foreground">{progresso.legenda}</p>

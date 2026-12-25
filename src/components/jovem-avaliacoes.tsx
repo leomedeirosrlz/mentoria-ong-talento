@@ -114,11 +114,6 @@ export function AvaliacaoPendenteDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex justify-end">
-          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Agora não
-          </Button>
-        </div>
         <AvaliacaoEncontroForm
           embutido
           encontroId={pendente.encontroId}
@@ -136,6 +131,11 @@ export function AvaliacaoPendenteDialog({
             router.refresh();
           }}
         />
+        <div className="flex justify-center">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+            Agora não
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

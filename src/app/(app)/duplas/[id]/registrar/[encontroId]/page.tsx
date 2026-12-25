@@ -330,7 +330,7 @@ export default async function RegistrarEncontroPage({
       >
         {fluxo === "retroativo" ? (
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--ok)]/40 bg-[var(--ok)]/8 px-2.5 py-1 text-xs font-medium text-[var(--ok-text)]">
-            Passo 2 de 2 · {dupla.trilha === "especialista" ? "sessão registrada" : "encontro registrado"}. Agora conte como foi.
+            {dupla.trilha === "especialista" ? "Sessão registrada" : "Encontro registrado"}. Agora conte como foi.
           </p>
         ) : (
           limbo && (
@@ -367,6 +367,10 @@ export default async function RegistrarEncontroPage({
         // telemetria (REALIZA-217): encontro "externo" nasceu no fluxo
         // retroativo — a sessão do form é catch-up, não novo
         origem={encontro.origem === "externo" ? "retroativo" : "novo"}
+        guia={{
+          jovem: mentoradoNome.split(" ")[0],
+          registros: dupla.encontros.filter((e) => e.registro).length,
+        }}
       />
 
       {/* <details> nativo, fechado por padrão: o contexto do encontro vira
@@ -392,6 +396,15 @@ export default async function RegistrarEncontroPage({
           {semana && (
             <p className="text-xs text-muted-foreground">
               Semana sugerida {diaMesCurto(semana.seg)} a {diaMesCurto(semana.dom)}
+            </p>
+          )}
+          {passo?.foco && <p className="text-muted-foreground">{passo.foco}</p>}
+          {passo && passo.instrumentos.length > 0 && (
+            <p>
+              <span className="font-medium">Instrumentos:</span>{" "}
+              <span className="text-muted-foreground">
+                {passo.instrumentos.join(", ")}
+              </span>
             </p>
           )}
           {guia?.conduzir && (

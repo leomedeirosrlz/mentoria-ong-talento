@@ -61,7 +61,7 @@ export function ProximoEncontroMenu({
                 aria-hidden
               />
               {linkAtual
-                ? "Trocar link da chamada"
+                ? "Editar link da chamada"
                 : "Adicionar link da chamada"}
             </DropdownMenuItem>
           )}

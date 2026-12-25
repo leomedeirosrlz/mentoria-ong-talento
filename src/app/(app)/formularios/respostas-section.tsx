@@ -179,9 +179,9 @@ export function RespostasSection({
       <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
         Nenhuma resposta ainda.{" "}
         <a href="#sec-links" className="underline underline-offset-2">
-          gere links na seção acima
+          Crie links na seção acima
         </a>{" "}
-        e elas aparecem aqui conforme forem respondidas.
+        e as respostas aparecem aqui conforme chegarem.
       </p>
     );
   }

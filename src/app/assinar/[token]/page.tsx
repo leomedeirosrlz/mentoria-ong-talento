@@ -283,7 +283,7 @@ export default async function AssinarTokenPage({
         {/* índice da tarefa — mesmo passo a passo da página logada: cada
             âncora aponta pra seção que resolve aquele passo */}
         <nav aria-label="Etapas da assinatura" className="mt-4">
-          <ol className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+          <ol className="flex flex-col text-sm sm:flex-row sm:flex-wrap sm:gap-x-5">
             <li>
               <a
                 href="#termo"

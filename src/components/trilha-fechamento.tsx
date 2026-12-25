@@ -49,8 +49,8 @@ export function TrilhaFechamento({
         </p>
       )}
       {dupla.devolutiva_pdm && (
-        <blockquote className="rounded-lg border-l-2 border-[var(--brand-lime)] bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          <p className="mb-1 font-medium text-foreground">Devolutiva pro PDM</p>
+        <blockquote className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <p className="mb-1 font-medium text-foreground">Como foi e o que falta</p>
           <p className="whitespace-pre-line">{dupla.devolutiva_pdm}</p>
         </blockquote>
       )}

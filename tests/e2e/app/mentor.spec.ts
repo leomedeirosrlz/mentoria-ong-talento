@@ -139,7 +139,10 @@ test.describe("mentor DPP — fluxos reais", () => {
 
   test("agendar encontro pela home persiste de verdade", async ({ page }) => {
     // CTA da home do mentor — o dialog abre com a data oficial sugerida.
-    await page.getByRole("button", { name: "Agendar encontro" }).first().click();
+    await page
+      .getByRole("button", { name: /^Agendar \d+º encontro$/ })
+      .first()
+      .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -197,11 +200,11 @@ test.describe("mentor DPP — fluxos reais", () => {
       await abrirProximosSePreciso(linha, page);
       await expect(linha).toBeVisible();
       await linha
-        .getByRole("button", { name: "Editar link da chamada" })
+        .getByRole("button", { name: "Adicionar link da chamada" })
         .click();
       const dialog = page.getByRole("dialog");
       await expect(
-        dialog.getByRole("heading", { name: "Editar link da chamada" })
+        dialog.getByRole("heading", { name: "Adicionar link da chamada" })
       ).toBeVisible();
       // a data não se mexe — o dialog só fala do link
       await expect(
@@ -209,7 +212,7 @@ test.describe("mentor DPP — fluxos reais", () => {
       ).toBeVisible();
 
       await dialog.locator("#link").fill("https://meet.google.com/e2e-ficha");
-      await dialog.getByRole("button", { name: "Salvar" }).click();
+      await dialog.getByRole("button", { name: "Salvar link" }).click();
 
       await expect(page.getByText("Link atualizado.")).toBeVisible({ timeout: 15_000 });
       await expect(dialog).not.toBeVisible({ timeout: 15_000 });
@@ -271,7 +274,7 @@ test.describe("mentor DPP — fluxos reais", () => {
         linha.getByRole("link", { name: /^(Entrar na|Link da) chamada$/ })
       ).toHaveCount(0, { timeout: 15_000 });
       await expect(
-        linha.getByRole("button", { name: "Editar link da chamada" })
+        linha.getByRole("button", { name: "Adicionar link da chamada" })
       ).toBeVisible({ timeout: 15_000 });
 
       const [row] = await buscarViaServiceRole<{ link: string | null }[]>(
@@ -285,18 +288,18 @@ test.describe("mentor DPP — fluxos reais", () => {
       page,
     }) => {
       // limbo: agendado de anteontem — o encontro ficou pra trás sem registro
-      // e o "Remarcar" da linha é a saída honesta (ao lado do "não aconteceu")
+      // e o "Remarcar encontro" da linha é a saída honesta (ao lado do "não aconteceu")
       const enc = await criarAgendado(4, -1);
       await page.goto(`/duplas/${DUPLA_ID}?aba=encontros`);
 
       const linha = linhaFicha(page, String(enc.id));
       // agendado vencido é pendência — a linha nasce fora do <details>
       await expect(linha).toBeVisible();
-      await linha.getByRole("button", { name: "Remarcar" }).click();
+      await linha.getByRole("button", { name: "Remarcar encontro" }).click();
       const dialog = page.getByRole("dialog");
       // modo remarcação: o título é o encontro e o submit é "Confirmar remarcação"
       await expect(
-        dialog.getByRole("heading", { name: "4º encontro" })
+        dialog.getByRole("heading", { name: "Remarcar o 4º encontro" })
       ).toBeVisible();
       await expect(
         dialog.getByRole("button", { name: "Confirmar remarcação" })
@@ -304,10 +307,8 @@ test.describe("mentor DPP — fluxos reais", () => {
 
       const alvo = emDias(6);
       await preencherDiaHora(dialog, alvo);
-      // a data mudou → o hint some e o motivo passa a ser exigido
-      await expect(
-        dialog.getByText("Só precisa se mudar a data.")
-      ).toHaveCount(0);
+      // a data mudou → o motivo aparece e passa a ser exigido
+      await expect(dialog.locator("#motivo-select")).toBeVisible();
       await dialog.locator("#motivo-select").click();
       await page.getByRole("option", { name: "Conflito de agenda" }).click();
       await confirmarNoDialogAgendar(dialog, "Confirmar remarcação");
@@ -320,7 +321,7 @@ test.describe("mentor DPP — fluxos reais", () => {
       // a linha mostra a data nova e o motivo — leitura honesta do limbo
       // resolvido
       await expect(
-        linha.getByText(`agendado ${rotuloDataHora(alvo)}`)
+        linha.getByText(`Agendado para ${rotuloDataHora(alvo)}`)
       ).toBeVisible({ timeout: 15_000 });
       await expect(
         linha.getByText("remarcado: Conflito de agenda")
@@ -356,14 +357,14 @@ test.describe("mentor DPP — fluxos reais", () => {
       });
       await expect(linhaDia.getByText(/agendado/)).toBeVisible();
       await linhaDia
-        .getByRole("button", { name: "Editar link da chamada" })
+        .getByRole("button", { name: "Adicionar link da chamada" })
         .click();
       const dialog = page.getByRole("dialog");
       await expect(
-        dialog.getByRole("heading", { name: "Editar link da chamada" })
+        dialog.getByRole("heading", { name: "Adicionar link da chamada" })
       ).toBeVisible();
       await dialog.locator("#link").fill("https://meet.google.com/e2e-agenda");
-      await dialog.getByRole("button", { name: "Salvar" }).click();
+      await dialog.getByRole("button", { name: "Salvar link" }).click();
 
       await expect(page.getByText("Link atualizado.")).toBeVisible({ timeout: 15_000 });
       await expect(dialog).not.toBeVisible({ timeout: 15_000 });

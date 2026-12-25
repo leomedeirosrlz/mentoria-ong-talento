@@ -1,12 +1,21 @@
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 // --- test fixture: bypass do Vercel escopado à origem sob teste ---
 // extraHTTPHeaders mandaria o token em TODA request — inclusive chamadas
 // browser→supabase do login, vazando o bypass pra edge logs. A route só
 // injeta o header quando a origem bate a do baseURL.
-export const test = base.extend({
+export const test = base.extend<{ guiaAutomatico: boolean }>({
+  // `test.use({ guiaAutomatico: true })` só pro spec que testa a abertura sozinha
+  guiaAutomatico: [false, { option: true }],
   // (provide = `use` do playwright renomeado — eslint lê `use(` como hook React)
-  page: async ({ page }, provide) => {
+  page: async ({ page, guiaAutomatico }, provide) => {
+    if (!guiaAutomatico) await desligarGuiaAutomatico(page);
     const bypass = process.env.VERCEL_AUTOMATION_BYPASS;
     if (bypass) {
       const origin = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000")
@@ -51,6 +60,17 @@ export const test = base.extend({
 export { expect };
 
 // --- helpers compartilhados ---
+
+/** O guia da Liza (038) abre sozinho em conta sem histórico e o véu dele
+ *  intercepta os toques dos specs. A fixture `page` já chama; contexto criado
+ *  à mão (`browser.newContext`) precisa chamar também. `?guia=` segue valendo. */
+export async function desligarGuiaAutomatico(alvo: Page | BrowserContext) {
+  await alvo.addInitScript(() => {
+    try {
+      localStorage.setItem("guia-liza:sem-auto", "1");
+    } catch {}
+  });
+}
 
 /** GET na origem do app fora do browser (api/documento e afins). O bypass do
  *  Vercel entra via page.route — o APIRequestContext NÃO passa por ele e no
@@ -656,14 +676,14 @@ export async function preencherDiaHora(dialog: Locator, localDT: string) {
   await hora.fill(localDT.slice(11, 16));
 }
 
-/** Ações secundárias da linha do encontro moram no ⋯ "Ações do encontro"
+/** Ações secundárias da linha do encontro moram no ⋯ "Ações: Nº encontro" / "Ações da sessão de dd/mm"
  *  (530): a linha guarda UM gesto primário e o resto vira menuitem — um
  *  toque no trigger abre o popup. No-op quando já aberto: dentro do
  *  agirComConfirma a repetição do gesto não fecha o que já abriu. */
 export async function abrirMenuEncontro(page: Page, linha: Locator) {
   if (!(await page.getByRole("menu").isVisible().catch(() => false))) {
     await linha
-      .getByRole("button", { name: "Ações do encontro" })
+      .getByRole("button", { name: /^Ações(:| da sessão)/ })
       .click();
   }
 }

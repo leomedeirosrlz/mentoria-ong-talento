@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
@@ -27,7 +26,6 @@ import {
   LinkedinLogo,
   ListChecks,
   MapPin,
-  MapTrifold,
   Medal,
   Megaphone,
   NotePencil,
@@ -37,17 +35,16 @@ import {
   Signature,
   Signpost,
   Tag,
-  Target,
   ThumbsUp,
   TrafficSignal,
   User,
-  UserPlus,
   Users,
   UsersThree,
   type Icon,
 } from "@phosphor-icons/react";
 import { concluirOnboarding, salvarOnboarding } from "@/lib/actions";
 import { adicionarJanelaOnboarding, removerJanelaOnboarding } from "@/lib/actions-especialista";
+import { deixarInicioPendente } from "@/components/guia-liza";
 import { recomecarDemo } from "@/lib/demo/actions";
 import { assinarTermoDemo } from "@/lib/demo/shared";
 import { assinarTermo } from "@/lib/actions-assinaturas";
@@ -110,8 +107,9 @@ const PRIMEIRO_CAMPO_SOBRE: Record<number, string> = {
 };
 
 /** "O que você pode fazer aqui" — os pontos que mudam a rotina de cada papel,
- *  cada um com a tela real onde ele acontece. */
-const RECURSOS: Record<AppRole, RecursoTour[]> = {
+ *  cada um com a tela real onde ele acontece. O mentor DPP não tem este
+ *  passo: aprende pelo guia sobre a tela real (spec 038). */
+const RECURSOS: Record<Exclude<AppRole, "mentor_dpp">, RecursoTour[]> = {
   coordenacao: [
     { icon: TrafficSignal, texto: "Andamento das duplas", img: "coordenacao-home", alt: "Visão geral da coordenação: turmas, situação das duplas e o que precisa de você hoje" },
     { icon: HandHeart, texto: "Pedidos de apoio", img: "coordenacao-dupla", alt: "Ficha de uma dupla em risco com apoio aberto e especialista solicitado" },
@@ -125,15 +123,6 @@ const RECURSOS: Record<AppRole, RecursoTour[]> = {
     { icon: NotePencil, texto: "Notas de acompanhamento", img: "supervisor-dupla", alt: "Ficha de uma dupla com a jornada e o próximo encontro" },
     { icon: TrafficSignal, texto: "Situação das duplas", img: "supervisor-home", alt: "Visão geral do supervisor com a situação das duplas" },
     { icon: FolderOpen, texto: "Materiais de apoio", img: "supervisor-materiais", alt: "Instrumentos do programa com respostas por dupla" },
-  ],
-  mentor_dpp: [
-    { icon: CalendarCheck, texto: "Agendar e registrar encontros", img: "mentor_dpp-dupla", alt: "Ficha da dupla com o próximo encontro e o botão de remarcar" },
-    { icon: Users, texto: "Minhas duplas", img: "mentor_dpp-duplas", alt: "Lista das suas duplas com o próximo passo de cada uma" },
-    { icon: MapTrifold, texto: "Jornada dos encontros", img: "mentor_dpp-home", alt: "Visão geral do mentor com a jornada dos encontros" },
-    { icon: Target, texto: "PDM do mentorado: metas e plano vivem na plataforma", img: "mentor_dpp-pdm", alt: "Aba Instrumentos da dupla com o PDM aberto: metas, indicadores e submetas" },
-    { icon: HandHeart, texto: "Pedir apoio", img: "mentor_dpp-apoio", alt: "Meus chamados: pedidos de apoio à coordenação e o andamento de cada um" },
-    { icon: UserPlus, texto: "Mentor especialista", img: "mentor_dpp-especialista", alt: "Agenda por mentorado com o pedido de especialista em andamento" },
-    { icon: FolderOpen, texto: "Materiais de apoio", img: "mentor_dpp-materiais", alt: "Materiais de apoio do encontro desta semana" },
   ],
   mentor_especialista: [
     { icon: ClipboardText, texto: "Pedidos de mentoria", img: "mentor_especialista-home", alt: "Mural de pedidos de mentoria especializada com filtros por tema" },
@@ -239,18 +228,35 @@ export function OnboardingFlow({
   // coord/supervisor: boas-vindas + declarações + recursos + ficha pessoal
   // em 3 sub-passos + fechamento (7); mentores: + foto, apresentação, os 2
   // passos "Sobre você" fundidos (497) e a disponibilidade (11); termo
-  // pendente adiciona 1 passo
-  const total =
+  // pendente adiciona 1 passo. O mentor DPP não vê o passo de recursos
+  const totalLogico =
     (ehMentor ? 11 + (ehMentorDpp && ehEspecialista ? 1 : 0) : 7) +
     (temTermo ? 1 : 0);
+  // o mentor DPP não vê o passo de recursos (índice 2): o wizard real tem um
+  // passo a menos e tudo abaixo segue raciocinando no índice lógico
+  const semRecursos = ehMentorDpp ? 1 : 0;
+  const total = totalLogico - semRecursos;
   // wizard pelo kit (ui/etapa): o índice já vem clampado — o total encolhe
   // quando a pessoa desmarca "voluntário" (e o status da prop pode chegar
   // assinado depois), sem o valuenow > valuemax do bug. A direção alimenta
   // o slide da Etapa; o foco segue no efeito próprio (scroll + título)
   const { etapa: step, direcao, irPara } = useTrocaDeEtapa(total);
+  const etapa = step >= 2 ? step + semRecursos : step;
   const [termoOk, setTermoOk] = useState(false);
   const [pendingTermo, setPendingTermo] = useState(false);
   const [pending, start] = useTransition();
+  // erro do passo atual, escrito onde a pessoa está olhando (toast some)
+  const [erroPasso, setErroPasso] = useState<string | null>(null);
+  const [erroNasc, setErroNasc] = useState<string | null>(null);
+  const erroRef = useRef<HTMLParagraphElement>(null);
+  // dia marcado na grade de atendimento e ainda não adicionado
+  const [diasSoltos, setDiasSoltos] = useState(0);
+  useEffect(() => {
+    if (erroPasso) {
+      erroRef.current?.scrollIntoView({ block: "center" });
+      erroRef.current?.focus({ preventScroll: true });
+    }
+  }, [erroPasso]);
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
   // campos controlados — voltar um passo não pode perder o que foi digitado
@@ -332,8 +338,8 @@ export function OnboardingFlow({
 
   const primeiroNome = me.nome.trim().split(/\s+/)[0] || me.nome;
   const ultimo = step >= total - 1;
-  // passos de ficha/perfil são opcionais — ganham o ghost "Pular etapa" e a
-  // saída "Pular tudo"; faixa contínua do primeiro passo de ficha
+  // passos de ficha/perfil são opcionais — ganham o rótulo "Opcional" e a
+  // saída "Concluir agora"; faixa contínua do primeiro passo de ficha
   // até a disponibilidade (mentor) ou o fim dos sub-passos (coord/superv.)
   const passoSobre = PASSO_SOBRE(ehMentor);
   const subpassosSobre = SUBPASSOS_SOBRE(ehMentor);
@@ -347,41 +353,24 @@ export function OnboardingFlow({
     ? passoDisponibilidadeIdx + (ehMentorDpp && ehEspecialista ? 1 : 0)
     : passoSobre + subpassosSobre - 1;
   const passoComCampos =
-    step >= 3 && step <= ultimoComCampos && step !== passoGradeEspecialistaIdx;
+    etapa >= 3 && etapa <= ultimoComCampos && etapa !== passoGradeEspecialistaIdx;
   // o termo é penúltimo (antes do "Tudo certo") e fica FORA do <form>
   // compartilhado: o AssinaturaForm tem form e submit próprios. -1 quando a
   // assinatura já existe (assinado) — o passo some do wizard inteiro
-  const passoTermo = temTermo ? total - 2 : -1;
-  const ehPassoTermo = step === passoTermo;
+  const passoTermo = temTermo ? totalLogico - 2 : -1;
+  const ehPassoTermo = etapa === passoTermo;
 
-  function avancar() {
+  function irParaPasso(alvo: number) {
+    setErroPasso(null);
+    setErroNasc(null);
+    setDiasSoltos(0);
     // foco fica no efeito [step] da superfície (scroll + título) — irPara
     // com alvo null marca só a direção do slide
-    irPara(step + 1, null);
+    irPara(alvo, null);
   }
 
-  /** "Pular etapa" com campo preenchido: o que a pessoa digitou é dela —
-   *  se o passo tem dado, submete (salva e avança); vazio, só avança. */
-  function pularEtapa() {
-    const form = document.getElementById(FORM_ID) as HTMLFormElement | null;
-    if (!form) return avancar();
-    const fd = new FormData(form);
-    // a foto mora fora do FormData (state) e só conta no passo dela —
-    // contar sempre reenviaria o arquivo a cada pulo seguinte
-    const temDado =
-      (!!foto && step === 3) ||
-      [...fd.entries()].some(([, v]) => {
-        if (typeof v !== "string") return false;
-        const val = v.trim();
-        return (
-          val !== "" &&
-          val !== SENTINEL_VAZIO &&
-          val !== "[]" &&
-          val !== '{"celulas":[]}'
-        );
-      });
-    if (temDado) form.requestSubmit();
-    else avancar();
+  function avancar() {
+    irParaPasso(step + 1);
   }
 
   /** Passo "Declarações": o LGPD é o único gate do wizard (sem consent não
@@ -389,7 +378,7 @@ export function OnboardingFlow({
    *  voluntário decide se o termo aparece no fim. Tudo salva num post só. */
   function avancarDasDeclaracoes() {
     if (!consent && !me.consent_lgpd_em) {
-      toast.error("Marque a caixa \"Autorizo o uso dos meus dados\" pra continuar.");
+      setErroPasso("Pra continuar, marque “Autorizo o uso dos meus dados”.");
       return;
     }
     const fd = new FormData();
@@ -397,47 +386,83 @@ export function OnboardingFlow({
     if (souVoluntario) fd.set("voluntario", "on");
     if (consent) fd.set("consent_lgpd", "on");
     start(async () => {
-      const res = await salvarOnboarding(fd);
-      if ("error" in res) {
-        toast.error(res.error);
-        return;
+      try {
+        const res = await salvarOnboarding(fd);
+        if ("error" in res) {
+          setErroPasso(res.error ?? null);
+          return;
+        }
+        avancar();
+      } catch {
+        setErroPasso("Sem conexão. Tente de novo.");
       }
-      avancar();
     });
+  }
+
+  /** FormData do passo na tela — null quando há um erro que a pessoa precisa
+   *  corrigir antes de sair dele. */
+  function dadosDoPasso(form: HTMLFormElement): FormData | null {
+    const fd = new FormData(form);
+    const nasc = String(fd.get("data_nascimento") ?? "");
+    if (nasc && (nasc < "1900-01-01" || nasc > new Date().toLocaleDateString("sv-SE"))) {
+      setErroNasc("Confira a data de nascimento.");
+      document.getElementById("ob-nasc")?.focus();
+      return null;
+    }
+    // o input file perde a seleção quando o passo remonta — o state é a fonte
+    if (foto && etapa === 3) fd.set("foto", foto);
+    return fd;
+  }
+
+  async function gravar(fd: FormData) {
+    const res = await salvarOnboarding(fd);
+    if ("error" in res) {
+      setErroPasso(res.error ?? null);
+      return false;
+    }
+    if (res.aviso) toast.warning(res.aviso);
+    return true;
   }
 
   function salvarPasso(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    // o input file perde a seleção quando o passo remonta — o state é a fonte
-    if (foto) fd.set("foto", foto);
+    const fd = dadosDoPasso(e.currentTarget);
+    if (!fd) return;
+    setErroPasso(null);
     start(async () => {
       try {
-        const res = await salvarOnboarding(fd);
-        if ("error" in res) {
-          toast.error(res.error);
-          return;
-        }
-        if (res.aviso) toast.warning(res.aviso);
-        avancar();
+        if (await gravar(fd)) avancar();
       } catch {
-        toast.error("Sem conexão. Tente de novo.");
+        setErroPasso("Sem conexão. Tente de novo.");
       }
     });
   }
 
+  /** Último passo e "Concluir agora": salva o que estiver na tela antes de
+   *  fechar o wizard, senão o que foi digitado no passo atual se perderia. */
   function concluir() {
+    const form = document.getElementById(FORM_ID) as HTMLFormElement | null;
+    const fd = form ? dadosDoPasso(form) : null;
+    if (form && !fd) return;
+    setErroPasso(null);
     start(async () => {
       try {
+        if (fd && !(await gravar(fd))) return;
         const res = await concluirOnboarding();
         if ("error" in res) {
-          toast.error(res.error);
+          setErroPasso(res.error ?? null);
           return;
+        }
+        // o wizard cobre qualquer rota; o mentor começa pelo início, onde o
+        // guia da Liza mostra o caminho
+        if (ehMentorDpp) {
+          deixarInicioPendente(me.id, demo != null);
+          router.replace("/");
         }
         // o layout relê getMe — onboarded_em setado devolve o shell do app
         router.refresh();
       } catch {
-        toast.error("Sem conexão. Tente de novo.");
+        setErroPasso("Sem conexão. Tente de novo.");
       }
     });
   }
@@ -481,7 +506,16 @@ export function OnboardingFlow({
             placeholder="Como você prefere ser chamado(a)"
           />
         </div>
-        <CampoNascimento id="ob-nasc" value={nascimento} onChange={setNascimento} icon={Cake} />
+        <CampoNascimento
+          id="ob-nasc"
+          value={nascimento}
+          onChange={(v) => {
+            setNascimento(v);
+            setErroNasc(null);
+          }}
+          erro={erroNasc}
+          icon={Cake}
+        />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoGenero
@@ -587,7 +621,7 @@ export function OnboardingFlow({
 
   const passoSobreMotivacao = (
     <div className="space-y-4">
-      <CampoInteresses value={interesses} onChange={setInteresses} icon={ThumbsUp} />
+      <CampoInteresses value={interesses} onChange={setInteresses} icon={ThumbsUp} visiveis={8} />
       <div className="space-y-2">
         <Rotulo htmlFor="ob-motivacao" icon={Heart}>O que te traz ao programa</Rotulo>
         <Textarea
@@ -659,7 +693,7 @@ export function OnboardingFlow({
           .filter(([, v]) => v)
           .map(([rotulo, valor]) => (
             <div key={rotulo} className="min-w-0">
-              <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+              <dt className="text-xs text-muted-foreground">
                 {rotulo}
               </dt>
               <dd className="truncate text-sm" title={valor}>{valor}</dd>
@@ -689,7 +723,7 @@ export function OnboardingFlow({
             resumoSobre(grupo.sub, grupo.rotulo)
           ) : (
             <>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <p className="text-sm font-semibold">
                 {grupo.rotulo}
               </p>
               {grupo.campos}
@@ -749,13 +783,13 @@ export function OnboardingFlow({
   const passoSobreDupla = (
     <div className="space-y-6">
       <section aria-label="O que te move" className="space-y-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-sm font-semibold">
           O que te move
         </p>
         {passoSobreMotivacao}
       </section>
       <section aria-label="Pra formar sua dupla" className="space-y-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-sm font-semibold">
           Pra formar sua dupla
         </p>
         {passoPareamento}
@@ -764,23 +798,23 @@ export function OnboardingFlow({
   );
 
   const titulo = (() => {
-    if (step === passoSobre)
+    if (etapa === passoSobre)
       return ehMentor
         ? "Sobre você: confira seus dados"
         : "Sobre você: quem você é";
-    if (step === passoSobre + 1)
+    if (etapa === passoSobre + 1)
       return ehMentor
         ? "Sobre você: o que ajuda a formar sua dupla"
         : "Sobre você: seu trabalho";
-    if (!ehMentor && step === passoSobre + 2) return "Sobre você: o que te move";
-    if (ehEspecialista && step === passoGradeEspecialistaIdx) return "Quando você pode atender";
-    if (ehMentorDpp && step === passoDisponibilidadeIdx) return "Quando você pode encontrar sua dupla";
+    if (!ehMentor && etapa === passoSobre + 2) return "Sobre você: o que te move";
+    if (ehEspecialista && etapa === passoGradeEspecialistaIdx) return "Quando você pode atender";
+    if (ehMentorDpp && etapa === passoDisponibilidadeIdx) return "Quando você pode encontrar sua dupla";
     if (ehPassoTermo) return "Termo de adesão ao trabalho voluntário";
-    switch (step) {
+    switch (etapa) {
       case 0:
         return `Boas-vindas ao Realiza.vc, ${primeiroNome}!`;
       case 1:
-        return "Antes de tudo: duas confirmações";
+        return "Antes de começar";
       case 2:
         return "O que você pode fazer aqui";
       case 3:
@@ -799,33 +833,35 @@ export function OnboardingFlow({
   })();
 
   const hint = (() => {
-    if (step === passoSobre)
+    if (etapa === passoSobre)
       return ehMentor
         ? "O cadastro já trouxe estes dados: confira os dois blocos e corrija o que precisar. Nascimento e gênero ficam visíveis só pra coordenação."
         : "Como você se apresenta e onde vive. Nascimento e gênero ficam visíveis só pra coordenação.";
-    if (step === passoSobre + 1)
+    if (etapa === passoSobre + 1)
       return ehMentor
         ? "Interesses, motivação e a sua bagagem ajudam a coordenação a formar a sua dupla. Tudo opcional, dá pra completar depois no Perfil; a motivação fica só com a coordenação."
         : "Cargo, empresa e como você chegou: contexto rápido pra equipe te conhecer.";
-    if (!ehMentor && step === passoSobre + 2)
+    if (!ehMentor && etapa === passoSobre + 2)
       return "Interesses e motivação ajudam a equipe a te conhecer; a motivação fica só com a coordenação.";
-    if (ehEspecialista && step === passoGradeEspecialistaIdx)
+    if (ehEspecialista && etapa === passoGradeEspecialistaIdx)
       return ehMentorDpp
-        ? "Estes horários são do atendimento especializado. Eles não substituem a disponibilidade de pareamento que você acabou de informar."
+        ? "Aqui é só para as sessões de especialista. Os horários da sua dupla são os que você marcou no passo anterior."
         : "Os jovens só conseguem marcar sessões dentro destes horários. Abra pelo menos uma faixa pra aparecer disponível.";
-    if (ehMentorDpp && step === passoDisponibilidadeIdx)
+    if (ehMentorDpp && etapa === passoDisponibilidadeIdx)
       return "Toque nos dias e períodos em que você costuma ter agenda livre. A coordenação cruza com a do mentorado.";
     if (ehPassoTermo)
       return demo
         ? "O documento que formaliza o voluntariado de toda a equipe no programa. Leia e, se quiser, já assine: na demonstração a assinatura é simulada, nada sai do seu navegador."
         : "O documento que formaliza o voluntariado de toda a equipe no programa, com a mesma validade de uma assinatura em papel. Leia e, se quiser, já assine; dá pra deixar pra depois também.";
-    switch (step) {
+    switch (etapa) {
       case 0:
         return ehMentor
           ? "A plataforma do Programa de Mentoria Social: a jornada da sua dupla, os registros e os materiais de apoio num lugar só."
           : "A plataforma do Programa de Mentoria Social: o andamento das duplas, os registros e os materiais de apoio num lugar só.";
       case 1:
-        return "Rapidinho: diz se você é voluntário(a). A segunda confirmação, obrigatória, autoriza o uso dos dados do cadastro.";
+        return me.consent_lgpd_em
+          ? "Conte se você é voluntário(a). A autorização de uso dos dados já está registrada."
+          : "Conte se você é voluntário(a) e autorize o uso dos seus dados. Só a autorização é obrigatória.";
       case 2:
         return "O essencial da sua rotina no programa. Escolha um item pra ver a tela onde ele acontece.";
       case 3:
@@ -841,7 +877,9 @@ export function OnboardingFlow({
           ? "Os dois são opcionais e ajudam a equipe a te conhecer melhor."
           : "Seu perfil já está visível pra equipe. Dá pra completar ou mudar tudo depois em Perfil.";
       default:
-        return "Seu perfil já está visível pra equipe. Dá pra completar ou mudar tudo depois em Perfil.";
+        return ehMentorDpp
+          ? "Na próxima tela eu vou te mostrar o caminho."
+          : "Seu perfil já está visível pra equipe. Dá pra completar ou mudar tudo depois em Perfil.";
     }
   })();
 
@@ -852,40 +890,53 @@ export function OnboardingFlow({
   // nele também — sem o gate a nag aparecia antes da jornada começar
   const avisoGradeFechamento =
     ultimo && ehEspecialista && gradeEsp.length === 0 ? (
-      <p role="alert" className="rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] px-4 py-3 text-sm leading-relaxed text-[var(--warn-text)]">
-        Antes de concluir, volte e abra pelo menos um horário de atendimento.
-      </p>
+      <div className="space-y-3 rounded-2xl border border-[var(--warn)] bg-[var(--warn-bg)] px-4 py-3">
+        <p role="alert" className="text-sm leading-relaxed text-[var(--warn-text)]">
+          Antes de concluir, volte e abra pelo menos um horário de atendimento.
+        </p>
+        <Button
+          type="button"
+          onClick={() => irParaPasso(passoGradeEspecialistaIdx - semRecursos)}
+        >
+          Abrir horário
+        </Button>
+      </div>
     ) : null;
 
+  // o link pra /assinar cairia neste mesmo wizard (o gate do layout vale até
+  // concluir), então "assinar agora" volta ao passo do termo
   const corpoFechamento =
     ultimo && (temTermo && !termoOk || avisoGradeFechamento) ? (
       <div className="space-y-3">
         {avisoGradeFechamento}
         {temTermo && !termoOk ? (
-      <p className="rounded-2xl border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
-        Falta só o termo de adesão ao voluntariado: assine quando puder pelo
-        banner da sua home ou pela página{" "}
-        <Link
-          href="/assinar"
-          className="font-medium text-foreground underline underline-offset-4"
-        >
-          Assinar
-        </Link>
-        .
-          </p>
+          <div className="space-y-3 rounded-2xl border border-border bg-card px-4 py-3">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              O termo de adesão ao voluntariado ainda não foi assinado. Dá pra
+              assinar agora ou depois, pelo aviso na tela inicial.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => irParaPasso(passoTermo - semRecursos)}
+            >
+              <Signature aria-hidden />
+              Assinar agora
+            </Button>
+          </div>
         ) : null}
       </div>
     ) : null;
 
   const corpo = (() => {
-    if (step >= passoSobre && step < passoSobre + subpassosSobre) {
-      const sub = step - passoSobre;
+    if (etapa >= passoSobre && etapa < passoSobre + subpassosSobre) {
+      const sub = etapa - passoSobre;
       if (ehMentor) return sub === 0 ? passoSobreDados : passoSobreDupla;
       return sobrePreenchido[sub] && !editarSobre[sub]
         ? resumoSobre(sub)
         : PASSOS_SOBRE[sub];
     }
-    if (ehEspecialista && step === passoGradeEspecialistaIdx) {
+    if (ehEspecialista && etapa === passoGradeEspecialistaIdx) {
       return (
         <div className="space-y-3">
           <EspecialistaGradeSemanal
@@ -894,6 +945,10 @@ export function OnboardingFlow({
             adicionar={adicionarJanelaOnboarding}
             remover={removerJanelaOnboarding}
             onChange={setGradeEsp}
+            onSelecaoChange={(n) => {
+              setDiasSoltos(n);
+              setErroPasso(null);
+            }}
           />
           <p className="text-sm text-muted-foreground">
             Bloqueios pontuais e horários extras ficam no seu perfil depois do cadastro.
@@ -901,7 +956,7 @@ export function OnboardingFlow({
         </div>
       );
     }
-    if (ehMentorDpp && step === passoDisponibilidadeIdx) return passoDisponibilidade;
+    if (ehMentorDpp && etapa === passoDisponibilidadeIdx) return passoDisponibilidade;
     // o termo tem form próprio (AssinaturaForm dentro do PassoTermo) —
     // intercepta antes do switch porque o índice colide com o case 6
     // (linkedin) pra coord/supervisor. Na demo o fluxo é o real inteiro —
@@ -949,11 +1004,11 @@ export function OnboardingFlow({
         />
       );
     }
-    switch (step) {
+    switch (etapa) {
       case PASSO_DECLARACOES: {
         const lgpdCarimbado = me.consent_lgpd_em;
         return (
-          <div className="space-y-3">
+          <div className="grid gap-3">
             <CaixaSelecao
               icon={HandHeart}
               titulo="Sou voluntário(a)"
@@ -975,13 +1030,25 @@ export function OnboardingFlow({
                 titulo="Autorizo o uso dos meus dados"
                 descricao={
                   ehMentor
-                    ? "Seus dados servem pra formar duplas e acompanhar o programa: a coordenação lê tudo, a sua dupla vê o essencial. É a única confirmação obrigatória do cadastro."
-                    : "Seus dados servem pra organizar e acompanhar o programa: a coordenação lê tudo, a equipe vê o essencial. É a única confirmação obrigatória do cadastro."
+                    ? "O Instituto Realiza.vc usa os dados deste cadastro pra formar duplas e acompanhar o programa. A coordenação vê tudo; a sua dupla vê o essencial. Obrigatório."
+                    : "O Instituto Realiza.vc usa os dados deste cadastro pra organizar e acompanhar o programa. A coordenação vê tudo; a equipe vê o essencial. Obrigatório."
                 }
                 checked={consent}
-                onCheckedChange={(v) => setConsent(v)}
+                onCheckedChange={(v) => {
+                  setConsent(v);
+                  setErroPasso(null);
+                }}
               />
             )}
+            <a
+              href="/privacidade"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 w-fit items-center px-1 text-sm font-medium underline underline-offset-4"
+            >
+              Ler a Política de Privacidade
+              <span className="sr-only"> (abre em nova aba)</span>
+            </a>
             {/* voluntário com termo já assinado: o passo do termo não existe
                 no fim — a nota confirma o estado em vez de anunciar pendência */}
             {souVoluntario && assinaturaTermo?.status === "assinado" && (
@@ -997,7 +1064,15 @@ export function OnboardingFlow({
         );
       }
       case 2:
-        return <PassoRecursos recursos={RECURSOS[me.role ?? "mentor_dpp"]} />;
+        // inalcançável pro mentor DPP (semRecursos pula o índice 2)
+        return (
+          <PassoRecursos
+            recursos={
+              RECURSOS[(me.role ?? "mentor_especialista") as keyof typeof RECURSOS] ??
+              RECURSOS.mentor_especialista
+            }
+          />
+        );
       case 3:
         return (
           <div className="flex flex-col items-center gap-3 py-1">
@@ -1130,7 +1205,7 @@ export function OnboardingFlow({
                 });
                 return;
               }
-              irPara(step - 1, null);
+              irParaPasso(step - 1);
             }}
             // pendingTermo trava o Voltar no meio do submit do termo —
             // sair do passo desmontava o form com a action voando
@@ -1181,7 +1256,7 @@ export function OnboardingFlow({
           // sem transition-[max-width]: a spec 028 bane max-width em
           // transição (layout por frame) — a largura muda seca junto do
           // slide da etapa, que já sinaliza a mudança
-          step === 2 && "sm:max-w-6xl"
+          etapa === 2 && "sm:max-w-6xl"
         )}
       >
         <Logo size="sm" className="mb-6 self-start" />
@@ -1194,7 +1269,17 @@ export function OnboardingFlow({
             {(step === 0 || ultimo) && (
               <LizaOnboarding ultimo={ultimo} />
             )}
-            <div className="min-w-0 flex-1 rounded-3xl rounded-bl-md border border-border bg-card px-5 py-4 sm:max-w-xl">
+            <div
+              className={cn(
+                "min-w-0 flex-1 rounded-3xl border border-border bg-card px-5 py-4 sm:max-w-xl",
+                (step === 0 || ultimo) && "rounded-bl-md"
+              )}
+            >
+              {passoComCampos && (
+                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  Opcional
+                </p>
+              )}
               <h1
                 ref={tituloRef}
                 tabIndex={-1}
@@ -1208,7 +1293,7 @@ export function OnboardingFlow({
           {passoComCampos ? (
             // noValidate: a validação é a da action (mensagens pt-BR);
             // campos opcionais com formato (o type=url do LinkedIn) não
-            // podem travar Continuar nem Pular etapa na bolha nativa
+            // podem travar Continuar na bolha nativa
             <form
               id={FORM_ID}
               onSubmit={salvarPasso}
@@ -1220,51 +1305,54 @@ export function OnboardingFlow({
           ) : (
             corpo && <div className="mt-5">{corpo}</div>
           )}
+          {erroPasso && (
+            <p
+              ref={erroRef}
+              role="alert"
+              tabIndex={-1}
+              className="mt-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive outline-none"
+            >
+              {erroPasso}
+            </p>
+          )}
         </Etapa>
       </main>
 
-      {/* footer fixo: "Pular etapa" nos passos opcionais + primário.
+      {/* footer fixo: ghost de saída nos passos opcionais + primário.
           Mobile empilha (ghosts centrados em cima, primário full-width
           colado na borda = polegar) — em linha única os dois ghosts +
           Continuar estouravam 390px e o primário saía cortado da tela */}
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/85 backdrop-blur">
         <div className="mx-auto flex w-full max-w-xl flex-col items-stretch gap-1.5 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:flex-row sm:items-center sm:gap-3 sm:px-6">
-          {(passoComCampos || ehPassoTermo) && (
-            <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3">
-              {/* no termo o ghost é "Assinar depois": avança sem gravar —
-                  a pendência segue como ausência de assinatura, agora ao
-                  lado do primário real que submete o form (497). Nos demais
-                  passos da demo sem form o primário cobre o pulo; no termo
-                  demo ele aparece também (paridade com o fluxo real) */}
-              {(passoComCampos || ehPassoTermo || !demo) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={pularEtapa}
-                  disabled={pending || pendingTermo}
-                >
-                  {ehPassoTermo ? "Assinar depois" : "Pular etapa"}
-                </Button>
-              )}
-              {/* saída honesta pros passos opcionais acumulados: conclui o
-                  onboarding direto (mesmo concluirOnboarding do último
-                  passo) — a ficha pode ser completada depois no Perfil. No
-                  termo some: "Assinar depois" já é a saída desse passo.
-                  Especialista com grade vazia também fica sem o atalho em
-                  qualquer passo opcional; o bloqueio final continua no server */}
-              {!ehPassoTermo && !(ehEspecialista && gradeEsp.length === 0) && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={concluir}
-                  disabled={pending}
-                  className="text-muted-foreground"
-                >
-                  Concluir agora
-                </Button>
-              )}
-            </div>
+          {/* no termo o ghost é "Assinar depois": avança sem gravar (a
+              pendência segue como ausência de assinatura) ao lado do primário
+              que submete o form (497) */}
+          {ehPassoTermo ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={avancar}
+              disabled={pending || pendingTermo}
+              className="shrink-0"
+            >
+              Assinar depois
+            </Button>
+          ) : (
+            passoComCampos &&
+            // saída dos passos opcionais acumulados: salva o passo e conclui.
+            // Especialista com grade vazia fica sem o atalho; o bloqueio final
+            // continua no server
+            !(ehEspecialista && gradeEsp.length === 0) && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={concluir}
+                disabled={pending}
+                className="shrink-0 text-muted-foreground"
+              >
+                Concluir agora
+              </Button>
+            )
           )}
           {/* sempre type=button + requestSubmit explícito: um botão que vira
               submit no MESMO clique dispara o form do passo seguinte — o
@@ -1274,8 +1362,11 @@ export function OnboardingFlow({
               (form=id, sem botão interno): o "Assinar" fica sempre à vista
               no rodapé e "Assinar depois" segue como a saída secundária
               (497) — na demo vale o mesmo, o form simulado é que conduz */}
+          {/* keys distintas: sem elas o React reaproveita o nó do "Continuar"
+              como submit do termo e o mesmo clique já envia a assinatura */}
           {ehPassoTermo ? (
             <Button
+              key="assinar"
               type="submit"
               form={TERMO_FORM_ID}
               formNoValidate
@@ -1291,15 +1382,20 @@ export function OnboardingFlow({
             </Button>
           ) : (
             <Button
+              key="continuar"
               type="button"
               onClick={() => {
-                if (passoComCampos) {
+                if (diasSoltos > 0 && etapa === passoGradeEspecialistaIdx) {
+                  setErroPasso(
+                    "Você marcou um dia mas não adicionou o horário. Toque em “Adicionar” ou desmarque o dia."
+                  );
+                } else if (passoComCampos) {
                   (
                     document.getElementById(FORM_ID) as HTMLFormElement | null
                   )?.requestSubmit();
                 } else if (ultimo) {
                   concluir();
-                } else if (step === PASSO_DECLARACOES) {
+                } else if (etapa === PASSO_DECLARACOES) {
                   avancarDasDeclaracoes();
                 } else {
                   avancar();

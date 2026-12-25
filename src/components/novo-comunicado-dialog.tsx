@@ -43,8 +43,11 @@ export function NovoComunicadoDialog({
   variant?: "default" | "outline";
 }) {
   const [open, setOpen] = useState(false);
+  // tudo controlado: fechar sem querer não pode apagar o que foi escrito
   const [titulo, setTitulo] = useState("");
-  const [corpoLen, setCorpoLen] = useState(0);
+  const [corpo, setCorpo] = useState("");
+  const [audiencia, setAudiencia] = useState<string>("todos");
+  const [prioridade, setPrioridade] = useState<string>("normal");
   const [pending, start] = useTransition();
   const router = useRouter();
 
@@ -57,9 +60,18 @@ export function NovoComunicadoDialog({
         toast.error(r.error);
         return;
       }
-      toast.success("Aviso publicado.");
+      const falhas = r.emailFalhas?.length ?? 0;
+      if (falhas) {
+        toast.warning(
+          `Aviso publicado, mas ${falhas} ${falhas === 1 ? "e-mail falhou" : "e-mails falharam"}. Reenvie pelo menu do aviso.`
+        );
+      } else {
+        toast.success("Aviso publicado.");
+      }
       setTitulo("");
-      setCorpoLen(0);
+      setCorpo("");
+      setAudiencia("todos");
+      setPrioridade("normal");
       setOpen(false);
       router.refresh();
     });
@@ -75,7 +87,8 @@ export function NovoComunicadoDialog({
         <DialogHeader>
           <DialogTitle>Novo aviso</DialogTitle>
           <DialogDescription>
-            O aviso aparece na home e notifica quem você escolher abaixo.
+            Aparece no início, notifica e vai por e-mail pra quem você escolher.
+            E-mail enviado não dá pra desfazer.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -99,7 +112,7 @@ export function NovoComunicadoDialog({
             <div className="flex items-baseline justify-between gap-2">
               <Label htmlFor="aviso-corpo">Texto</Label>
               <span aria-hidden className="text-xs tabular-nums text-muted-foreground">
-                {corpoLen}/5000
+                {corpo.length}/5000
               </span>
             </div>
             <Textarea
@@ -108,12 +121,18 @@ export function NovoComunicadoDialog({
               required
               rows={4}
               maxLength={5000}
-              onChange={(e) => setCorpoLen(e.target.value.length)}
+              value={corpo}
+              onChange={(e) => setCorpo(e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
             <Label id="audiencia-label">Quem recebe</Label>
-            <Select name="audiencia" defaultValue="todos">
+            <Select
+              name="audiencia"
+              value={audiencia}
+              onValueChange={(v) => setAudiencia(v ?? "todos")}
+              items={AUDIENCIA_LABEL}
+            >
               <SelectTrigger
                 id="audiencia-select"
                 aria-labelledby="audiencia-label audiencia-select"
@@ -148,7 +167,8 @@ export function NovoComunicadoDialog({
                     type="radio"
                     name="prioridade"
                     value={p.valor}
-                    defaultChecked={p.valor === "normal"}
+                    checked={prioridade === p.valor}
+                    onChange={() => setPrioridade(p.valor)}
                     className="sr-only"
                   />
                   {p.rotulo}

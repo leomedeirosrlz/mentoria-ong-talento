@@ -49,10 +49,7 @@ import {
   ddmm,
   type SeletorSugestoes,
 } from "@/components/seletor-dia-hora";
-import {
-  AceitesPlano,
-  QuadradosCombinado,
-} from "@/components/plano-em-dia-pecas";
+import { AceitesPlano } from "@/components/plano-em-dia-pecas";
 import {
   RecessoDecisao,
   type RecessoDaFicha,
@@ -164,6 +161,8 @@ export function PlanoAcordosCard({
     status?: string;
   } | null>(null);
   const [confirmandoContestacao, setConfirmandoContestacao] = useState(false);
+  // na proposta a pessoa está decidindo se aceita: todas as datas à vista
+  const [verTodas, setVerTodas] = useState(planoProp.status === "proposto");
   const plano = useMemo<PlanoCombinado>(() => {
     if (!respostaLocal) return planoProp;
     if (respostaLocal.acao === "contestar")
@@ -272,7 +271,7 @@ export function PlanoAcordosCard({
     ativo: "Em andamento",
     concluido: "Concluído",
     expirado: "Expirado",
-    contestado: "Contestado",
+    contestado: "Encerrado",
   };
 
   const responder = (acao: "aceitar" | "contestar") => {
@@ -311,7 +310,7 @@ export function PlanoAcordosCard({
         toast.success(
           acao === "aceitar"
             ? "Plano aceito."
-            : "Contestação enviada. A equipe foi avisada."
+            : "Plano encerrado. A equipe foi avisada."
         );
       router.refresh();
     });
@@ -494,6 +493,28 @@ export function PlanoAcordosCard({
     ? (sugs.get(passoSeletor.numero) ?? null)
     : null;
 
+  // os encontros já na agenda chegam rotulados ("6º encontro", "6º
+  // encontro com Ana") no mesmo pacote que alimenta o seletor
+  const marcadoNaAgenda = (numeros: readonly number[]) => {
+    for (const o of sugestoes?.ocupados ?? []) {
+      const numero = Number(/^(\d+)º encontro/.exec(o.rotulo)?.[1]);
+      if (numeros.includes(numero)) return { numero, inicio: o.inicio };
+    }
+    return null;
+  };
+
+  const passosEscopo = plano.escopo?.passos ?? [];
+  const realizadosSet = new Set(realizados);
+  const indiceProximo = Math.max(
+    0,
+    passosEscopo.findIndex(
+      (p) =>
+        !realizadosSet.has(p.numero) &&
+        !aplicados.has(p.numero) &&
+        !marcados[p.numero]
+    )
+  );
+
   const itensSecundarios: AcaoMenuItem[] = [];
   if (agruparSecundarias) {
     if (combinadoHref) {
@@ -542,32 +563,21 @@ export function PlanoAcordosCard({
           <span className="rounded-full bg-[var(--destaque)]/15 px-2.5 py-0.5 text-xs font-semibold">
             {statusTexto[plano.status] ?? plano.status}
           </span>
-          {plano.versao > 1 && (
-            <>
-              <span aria-hidden className="h-3 w-px bg-foreground/15" />
-              <span className="text-xs text-muted-foreground">
-                versão {plano.versao}
-              </span>
-            </>
-          )}
-          {plano.escopo?.ritmo != null && (
-            <>
-              <span aria-hidden className="h-3 w-px bg-foreground/15" />
-              <span className="text-xs text-muted-foreground">
-                {plano.escopo.ritmo === 1
+          <span className="text-xs text-muted-foreground">
+            {[
+              plano.versao > 1 && `versão ${plano.versao}`,
+              plano.escopo?.ritmo != null &&
+                (plano.escopo.ritmo === 1
                   ? "1 encontro por semana"
-                  : `até ${plano.escopo.ritmo} encontros por semana`}
-              </span>
-            </>
-          )}
-          {janela && (
-            <>
-              <span aria-hidden className="h-3 w-px bg-foreground/15" />
-              <span className="text-xs text-muted-foreground">
-                De {ddmm(janela.inicio)} a {ddmm(janela.fim)}
-              </span>
-            </>
-          )}
+                  : `até ${plano.escopo.ritmo} encontros por semana`),
+              janela && `de ${ddmm(janela.inicio)} a ${ddmm(janela.fim)}`,
+              aberto &&
+                resumo.total > 0 &&
+                `${resumo.feitos} de ${resumo.total} feitos`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
         </div>
         {agruparSecundarias && itensSecundarios.length > 0 && (
           <AcoesMenu
@@ -632,12 +642,8 @@ export function PlanoAcordosCard({
         />
       )}
 
-      {aberto && resumo.total > 0 && (
-        <QuadradosCombinado resumo={resumo} />
-      )}
-
-      <ol className="space-y-2">
-        {(plano.escopo?.passos ?? []).map((p) => {
+      <ol className="space-y-3">
+        {passosEscopo.map((p, indice) => {
           const aplicado = aplicados.get(p.numero);
           const confirmado = marcados[p.numero];
           const sug = sugs.get(p.numero) ?? null;
@@ -649,9 +655,22 @@ export function PlanoAcordosCard({
           const ehAncora = sessaoLivre && grupo[0] === p.numero;
           const tagSessao = grupo ? rotuloSessao(p.numero, grupo) : null;
           const durSessao = p.duracao_min ?? DURACAO_SESSAO_MIN;
+          // confirmar um passo que já tem encontro marcado muda o dia dele
+          // (plano_aplicar_passo): dizer antes
+          const jaMarcado = marcadoNaAgenda(
+            ehAncora ? grupo : [p.numero]
+          );
+          const mudaData =
+            jaMarcado != null &&
+            sug != null &&
+            Date.parse(jaMarcado.inicio) !==
+              Date.parse(`${sug.data}T${sug.hora}:00-03:00`);
+          // o próximo passo fica à vista; o resto só a um toque. O que
+          // acabou de ser marcado não some, é a confirmação do gesto
+          const visivel = verTodas || indice === indiceProximo || !!confirmado;
           return (
-            <li key={p.numero} className="text-sm">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <li key={p.numero} hidden={!visivel} className="text-sm">
+              <div className="flex flex-col items-start gap-1">
                 <span className="font-medium">
                   {ehAncora
                     ? `${listaEncontros(grupo)} encontros`
@@ -666,7 +685,7 @@ export function PlanoAcordosCard({
                 )}
                 {aplicado ? (
                   <span className="text-muted-foreground">
-                    · {tagSessao ? `${tagSessao} · ` : ""}marcado pra{" "}
+                    {tagSessao ? `${tagSessao} · ` : ""}marcado pra{" "}
                     {rotuloAplicado(aplicado.data_nova)}
                   </span>
                 ) : confirmado ? (
@@ -679,13 +698,10 @@ export function PlanoAcordosCard({
                     {rotuloPasso(confirmado.data, confirmado.hora)}
                   </span>
                 ) : sessaoLivre && !ehAncora ? (
-                  <span className="text-muted-foreground">
-                    · {tagSessao}
-                  </span>
+                  <span className="text-muted-foreground">{tagSessao}</span>
                 ) : (
                   <>
                     <span className="text-muted-foreground">
-                      ·{" "}
                       {ehAncora
                         ? `sessão de ${rotuloDuracao(durSessao)} · `
                         : tagSessao
@@ -698,10 +714,18 @@ export function PlanoAcordosCard({
                       podeAplicar &&
                       plano.status !== "proposto" &&
                       sug && (
-                        <span className="flex items-center gap-1.5 max-sm:basis-full">
+                        <>
+                        {mudaData && (
+                          <p className="text-sm text-[var(--warn-text)]">
+                            O {jaMarcado.numero}º encontro já está marcado para{" "}
+                            {rotuloAplicado(jaMarcado.inicio)}. Se confirmar essa
+                            data, ele muda de dia.
+                          </p>
+                        )}
+                        <span className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <Button
                             variant="outline"
-                            size="sm"
+                            size="lg"
                             disabled={pendente}
                             onClick={() =>
                               aplicarOuSessao(p.numero, sug.data, sug.hora)
@@ -710,46 +734,38 @@ export function PlanoAcordosCard({
                             <CalendarPlus aria-hidden />
                             {ehAncora ? "Marcar sessão" : "Confirmar data"}
                           </Button>
-                          {/* 526: um CTA à vista; trocar a data é exceção e
-                              mora no ⋯ (mesmo AcoesMenu dos cards) */}
-                          <AcoesMenu
-                            label={
-                              ehAncora
-                                ? "Ações da sessão"
-                                : `Ações do ${p.numero}º encontro`
-                            }
-                            itens={[
-                              {
-                                id: "outra-data",
-                                rotulo: "Outra data",
-                                icone: <CalendarDots aria-hidden className="size-4 shrink-0 text-muted-foreground" />,
-                                onEscolher: () => {
-                                  if (pendente) return;
-                                  setErroPasso(null);
-                                  if (sugestoes) {
-                                    setEditando(null);
-                                    setSeletor((s) => ({
-                                      numero: p.numero,
-                                      sessao: (s?.sessao ?? 0) + 1,
-                                      grupo: ehAncora ? grupo : undefined,
-                                    }));
-                                  } else {
-                                    setDatas((d) => ({
-                                      ...d,
-                                      [p.numero]: d[p.numero] ?? {
-                                        dia: sug.data,
-                                        hora: sug.hora,
-                                      },
-                                    }));
-                                    setEditando((e) =>
-                                      e === p.numero ? null : p.numero
-                                    );
-                                  }
-                                },
-                              },
-                            ]}
-                          />
+                          <Button
+                            variant="ghost"
+                            size="lg"
+                            disabled={pendente}
+                            onClick={() => {
+                              setErroPasso(null);
+                              if (sugestoes) {
+                                setEditando(null);
+                                setSeletor((s) => ({
+                                  numero: p.numero,
+                                  sessao: (s?.sessao ?? 0) + 1,
+                                  grupo: ehAncora ? grupo : undefined,
+                                }));
+                              } else {
+                                setDatas((d) => ({
+                                  ...d,
+                                  [p.numero]: d[p.numero] ?? {
+                                    dia: sug.data,
+                                    hora: sug.hora,
+                                  },
+                                }));
+                                setEditando((e) =>
+                                  e === p.numero ? null : p.numero
+                                );
+                              }
+                            }}
+                          >
+                            <CalendarDots aria-hidden />
+                            Outra data
+                          </Button>
                         </span>
+                        </>
                       )}
                   </>
                 )}
@@ -816,6 +832,21 @@ export function PlanoAcordosCard({
           );
         })}
       </ol>
+
+      {passosEscopo.length > 1 && (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="px-0"
+          aria-expanded={verTodas}
+          onClick={() => setVerTodas((v) => !v)}
+        >
+          {verTodas
+            ? "Mostrar só o próximo"
+            : `Ver todas as datas (${passosEscopo.length})`}
+        </Button>
+      )}
 
       {/* repensar o recesso antes do aceite (518, US3.5): a decisão é
           da dupla, e se a resposta nova mudar as datas o combinado
@@ -914,10 +945,6 @@ export function PlanoAcordosCard({
             <X aria-hidden />
             Não serve pra mim
           </Button>
-          <p className="text-xs text-muted-foreground">
-            O plano vale. Se algo mudou, ainda dá pra
-            contestar antes do próximo encontro.
-          </p>
         </div>
       )}
 
@@ -929,11 +956,11 @@ export function PlanoAcordosCard({
       >
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>Contestar este plano?</DialogTitle>
+            <DialogTitle>Encerrar este plano?</DialogTitle>
           </DialogHeader>
           <DialogDescription className="leading-relaxed">
-            Contestar encerra este plano. A equipe é avisada e um
-            plano novo pode nascer da conversa de vocês.
+            O plano deixa de valer e a equipe é avisada. Depois, um plano
+            novo pode nascer da conversa de vocês.
           </DialogDescription>
           <DialogFooter>
             <Button
@@ -950,7 +977,7 @@ export function PlanoAcordosCard({
                 responder("contestar");
               }}
             >
-              Contestar plano
+              Encerrar plano
             </Button>
           </DialogFooter>
         </DialogContent>

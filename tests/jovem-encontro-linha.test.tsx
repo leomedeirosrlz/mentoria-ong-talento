@@ -5,7 +5,7 @@
 // Com a dupla ativa a linha recebe o mesmo trio (Aconteceu / Remarcar /
 // Não aconteceu, mesmas RPCs e gates); sem ela sobra só o status. No 530
 // a fileira de botões virou "1 primária + ⋯" (AcoesMenu): a decisiva fica
-// à vista e o resto desce pro menu "Ações do encontro".
+// à vista e o resto desce pro menu "Ações: Nº encontro".
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -51,9 +51,9 @@ const VENCIDO: JovemEncontro = {
 const botoes = (alvo: ParentNode) =>
   [...alvo.querySelectorAll("button")].map((b) => b.textContent?.trim());
 
-/** O ⋯ da linha — "Ações do encontro" nomeia o trigger mesmo icon-only. */
+/** O ⋯ da linha — "Ações: Nº encontro" nomeia o trigger mesmo icon-only. */
 const gatilhoMenu = (alvo: ParentNode) =>
-  alvo.querySelector<HTMLElement>('button[aria-label="Ações do encontro"]');
+  alvo.querySelector<HTMLElement>('button[aria-label^="Ações"]');
 
 /** Itens do ⋯ aberto — o popup mora em portal no document. */
 async function itensDoMenu(alvo: ParentNode) {
@@ -83,7 +83,7 @@ describe("agendado vencido (507)", () => {
     expect(rotulos.some((t) => t?.includes("Remarcar"))).toBe(false);
     expect(gatilhoMenu(alvo)).not.toBeNull();
     const itens = await itensDoMenu(alvo);
-    expect(itens).toContain("Remarcar");
+    expect(itens).toContain("Remarcar encontro");
     expect(itens).toContain("Não aconteceu");
     // a pergunta passiva some — virou gesto de verdade
     expect(alvo.textContent).not.toContain("Aconteceu?");
@@ -136,9 +136,9 @@ describe("retroativo criado pelo jovem (0207/530)", () => {
         rotulo="3º encontro"
       />
     );
-    expect(botoes(alvo)).toContain("Corrigir");
+    expect(botoes(alvo)).toContain("Corrigir data");
     const itens = await itensDoMenu(alvo);
-    expect(itens).toContain("Desfazer");
+    expect(itens).toContain("Desfazer registro");
     desmontar();
   });
 });
@@ -146,7 +146,7 @@ describe("retroativo criado pelo jovem (0207/530)", () => {
 describe("edição de link em remarcado e trilha especialista", () => {
   const FUTURO = new Date(Date.now() + 7 * 86_400_000).toISOString();
 
-  it("encontro DPP remarcado futuro mantém 'Editar link da chamada' no ⋯", async () => {
+  it("encontro DPP remarcado futuro mantém 'Adicionar link da chamada' no ⋯", async () => {
     const { alvo, desmontar } = montar(
       <EncontroLinha
         e={{ ...VENCIDO, data_hora: FUTURO, status: "remarcado" }}
@@ -156,14 +156,14 @@ describe("edição de link em remarcado e trilha especialista", () => {
         rotulo="3º encontro"
       />
     );
-    expect(botoes(alvo)).toContain("Remarcar");
+    expect(botoes(alvo)).toContain("Remarcar encontro");
     const itens = await itensDoMenu(alvo);
-    expect(itens).toContain("Editar link da chamada");
-    expect(itens).toContain("Desmarcar");
+    expect(itens).toContain("Adicionar link da chamada");
+    expect(itens).toContain("Desmarcar encontro");
     desmontar();
   });
 
-  it("trilha especialista futura libera 'Editar link da chamada' no ⋯ sem prometer Remarcar", async () => {
+  it("trilha especialista futura libera 'Adicionar link da chamada' no ⋯ sem prometer Remarcar", async () => {
     const { alvo, desmontar } = montar(
       <EncontroLinha
         e={{ ...VENCIDO, data_hora: FUTURO, status: "agendado" }}
@@ -175,7 +175,7 @@ describe("edição de link em remarcado e trilha especialista", () => {
       />
     );
     const itens = await itensDoMenu(alvo);
-    expect(itens).toContain("Editar link da chamada");
+    expect(itens).toContain("Adicionar link da chamada");
     expect(itens).not.toContain("Remarcar");
     desmontar();
   });

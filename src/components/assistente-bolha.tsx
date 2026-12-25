@@ -44,6 +44,7 @@ import {
 // LizaProps (liza/tipos.ts), então trocar de conceito é trocar o import
 import { LizaBlob } from "@/components/liza/liza-blob";
 import { LizaFala, LizaRotulo } from "@/components/liza/liza-fala";
+import { useGuiaAberto } from "@/components/guia-liza/loja";
 import type { LizaEstado } from "@/components/liza/tipos";
 import { useMomento } from "@/components/liza/use-olhar";
 import {
@@ -430,6 +431,8 @@ export function AssistenteBolha({
   // FalaLiza guardada — precisa do tipo pra limpar no mesmo compasso do
   // balão (apresentação ~12s, dica ~9s)
   const pagina = usePathname();
+  // o guia na tela (038) é a Liza falando: aqui ela fica quieta
+  const guiaAberto = useGuiaAberto();
   const [fala, setFala] = useState<FalaLiza | null>(null);
   const [falandoBoca, setFalandoBoca] = useState(false);
   const [pausada, setPausada] = useState(false);
@@ -556,7 +559,7 @@ export function AssistenteBolha({
   // = sem balão: dica que convida a "perguntar" enquanto ela dorme é
   // propaganda enganosa (a demo responde — lá a fala fica)
   useEffect(() => {
-    if (!pronto || aberto || (!configurado && !demo)) return;
+    if (!pronto || aberto || guiaAberto || (!configurado && !demo)) return;
     const t = setTimeout(() => {
       const memoria = lerMemoria();
       const nova = proximaFala({
@@ -584,7 +587,7 @@ export function AssistenteBolha({
       setFalandoBoca(true);
     }, FALA_ATRASO_MS);
     return () => clearTimeout(t);
-  }, [pronto, aberto, pagina, papeis, nome, desktop, configurado, demo]);
+  }, [pronto, aberto, guiaAberto, pagina, papeis, nome, desktop, configurado, demo]);
 
   // a boca mexe só na saída do balão (liga junto com a fala, em
   // mostrarFala; aqui só o relógio que desliga)
@@ -844,7 +847,7 @@ export function AssistenteBolha({
   // depois o sólido espera a abertura (amarelo da marca = próximo passo).
   // No celular o mesmo dot carrega a `cutucada` — a apresentação/dica que
   // o balão cobriria a página vira o ponto dentro da bottom-nav (505)
-  const pontoAviso = (aviso || cutucada) && (
+  const pontoAviso = !guiaAberto && (aviso || cutucada) && (
     <span
       aria-hidden
       className="pointer-events-none absolute -right-0.5 -top-0.5"
@@ -857,7 +860,7 @@ export function AssistenteBolha({
   // no desktop: no celular não existe canto que o torne seguro, ele
   // sempre paira sobre conteúdo. A apresentação/dica viram `cutucada`
   // acima e o "Respondi" vira `aviso` + o status sr-only abaixo (505)
-  const balao = !aberto && fala && desktop ? (
+  const balao = !aberto && !guiaAberto && fala && desktop ? (
     <LizaFala
       key={fala.tipo}
       fala={fala}
@@ -876,7 +879,8 @@ export function AssistenteBolha({
       {!desktop && !aberto && fala?.tipo === "pronto" ? fala.texto : ""}
     </span>
   );
-  const rotuloHover = desktop && atento && !aberto && !fala ? <LizaRotulo /> : null;
+  const rotuloHover =
+    desktop && atento && !aberto && !fala && !guiaAberto ? <LizaRotulo /> : null;
   const rotuloFab = aberto
     ? "Fechar assistente"
     : aviso

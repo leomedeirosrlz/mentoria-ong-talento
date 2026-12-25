@@ -41,7 +41,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     ).toBeVisible();
     await expect(
       resumo.getByRole("img", {
-        name: /\d+ em andamento: \d+ em risco, \d+ em atenção, \d+ em dia\. \d+ pausadas, \d+ concluídas, \d+ encerradas\. \d+ com apoio aberto\./,
+        name: /\d+ em andamento: \d+ em risco, \d+ em atenção, \d+ em dia\. \d+ pausadas?, \d+ concluídas?, \d+ encerradas?\. \d+ com apoio aberto\./,
       })
     ).toBeVisible();
     const legenda = resumo.getByRole("listitem");
@@ -49,11 +49,11 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     await expect(legenda.nth(0)).toContainText("em risco");
     await expect(legenda.nth(1)).toContainText("em atenção");
     await expect(legenda.nth(2)).toContainText("em dia");
-    await expect(legenda.nth(3)).toContainText("pausadas");
-    await expect(legenda.nth(4)).toContainText("concluídas");
+    await expect(legenda.nth(3)).toContainText(/pausadas?/);
+    await expect(legenda.nth(4)).toContainText(/concluídas?/);
     // "encerradas" é um balde só — desistência e fechamento formal somam
     // na mesma fatia (REALIZA-377); a linha distingue pelo desfecho
-    await expect(legenda.nth(5)).toContainText("encerradas");
+    await expect(legenda.nth(5)).toContainText(/encerradas?/);
     await expect(resumo.getByText(/com apoio aberto/)).toBeVisible();
     // a definição da régua não fica na tela — mora no popover "Como
     // calculamos" (convenção: a interface não explica a si mesma)
@@ -663,7 +663,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     expect(await linhas.count()).toBeGreaterThan(1);
   });
 
-  test("mentor: ação única no header, registrar no 'Próximo passo', sem footer", async ({
+  test("mentor: card inteiro abre a dupla, registrar direto no card, sem footer", async ({
     page,
   }) => {
     // Ricardo é híbrido — a seção "Minhas duplas" é a régua DPP dele
@@ -676,31 +676,34 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
 
     const cards = page
       .locator("article")
-      .filter({ has: page.getByRole("link", { name: /Ver ficha/ }) });
+      .filter({ has: page.getByRole("link", { name: /^Abrir dupla com / }) });
+    await expect(cards.first()).toBeVisible();
     const n = await cards.count();
     expect(n).toBeGreaterThan(0);
+    let comRegistro = 0;
     for (let i = 0; i < n; i++) {
       const card = cards.nth(i);
-      // card inteiro abre a ficha: um stretched link "Ver ficha" por card —
-      // a faixa-footer morreu de vez na v6a (nem quando há par de ações)
-      await expect(card.getByRole("link", { name: /Ver ficha/ })).toHaveCount(
-        1
-      );
+      // card inteiro abre a ficha: um stretched link por card — a
+      // faixa-footer morreu de vez na v6a (nem quando há par de ações)
+      await expect(
+        card.getByRole("link", { name: /^Abrir dupla com / })
+      ).toHaveCount(1);
       await expect(card.locator("div.border-dashed")).toHaveCount(0);
 
-      // havendo pendência de registro, o botão "Registrar encontro N"
-      // mora DENTRO do bloco "Próximo passo" (a ação do passo descrito)
-      const proximoPasso = card.locator("div.bg-muted", {
-        hasText: "Próximo passo",
+      // havendo pendência de registro, a ação mora no card, uma só, e
+      // leva ao encontro certo
+      const registrar = card.getByRole("link", {
+        name: /^Registrar \d+º encontro$/,
       });
-      if (
-        (await proximoPasso.getByText(/Registrar o \d+º encontro/).count()) > 0
-      ) {
-        await expect(
-          proximoPasso.getByRole("link", { name: /Registrar encontro \d+/ })
-        ).toHaveCount(1);
+      const q = await registrar.count();
+      expect(q).toBeLessThanOrEqual(1);
+      if (q) {
+        comRegistro++;
+        await expect(registrar).toHaveAttribute("href", /#registrar-/);
       }
     }
+    // Ricardo × Matheus tem registro pendente na massa demo
+    expect(comRegistro).toBeGreaterThan(0);
   });
 
   test("especialista: 'Abrir trilha' no header, sem footer no card", async ({

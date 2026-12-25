@@ -1,4 +1,4 @@
-import { Check, FlagCheckered, LockSimple, Minus, PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
+import { Check, FlagCheckered, Minus, PaperPlaneTilt } from "@phosphor-icons/react/dist/ssr";
 import { CHECKLIST_ENCERRAMENTO, encerramentoDecidido } from "@/lib/encerramento";
 import type { AvaliacaoJovemResumo } from "@/lib/avaliacao-agregado";
 import { formatDateTime, formatDiaMes } from "@/lib/ciclo";
@@ -58,12 +58,14 @@ export function EncerramentoDupla({
   // dupla já fechada sem row de encerramento (fechamento antigo, pré-0037):
   // a seção não inventa checklist — o resumo da jornada segue visível embaixo
   if (!aberta && !encerramento) return null;
+  // antes da reta final não há o que fazer: a seção só existe pra quem pode
+  // encerrar antes (coordenação)
+  if (aberta && !madura && !souCoord) return null;
 
   return (
     <section className="rounded-xl bg-card p-4 text-sm space-y-3 shadow-[var(--shadow-border)]">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          <span aria-hidden className="size-1.5 rounded-full bg-[var(--info)]" />
           Encerramento
         </h2>
         {ritoPendente && (
@@ -72,7 +74,7 @@ export function EncerramentoDupla({
             className="border-[var(--ok)]/60 text-[var(--ok-text)]"
           >
             <FlagCheckered size={12} aria-hidden />
-            Jornada concluída · rito pendente
+            Falta o fechamento
           </Badge>
         )}
         {decidido && (
@@ -94,23 +96,13 @@ export function EncerramentoDupla({
 
       {aberta && !madura ? (
         <>
-          <div className="flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-            <LockSimple
-              size={13}
-              aria-hidden
-              className="mt-0.5 shrink-0 text-muted-foreground/60"
-            />
-            <p>
-              Encerramento do ciclo: abre na reta final da jornada (a
-              partir do encontro 12). O checklist do rito aparece aqui quando
-              chegar a hora.
-            </p>
-          </div>
+          <p className="text-muted-foreground">
+            Abre a partir do 12º encontro. Antes disso, só se a dupla precisar
+            parar.
+          </p>
           {/* encerramento antecipado é fluxo real — dupla que não vingou
               fecha antes do enc. 12; a coord mantém a saída sempre à mão */}
-          {souCoord && (
-            <EncerrarDuplaDialog duplaId={dupla.id} encerramento={encerramento} />
-          )}
+          <EncerrarDuplaDialog duplaId={dupla.id} encerramento={encerramento} />
         </>
       ) : (
       <>

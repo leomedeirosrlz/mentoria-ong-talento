@@ -192,7 +192,7 @@ export function InstrumentoFlow({
                 >
                   privacidade
                 </Link>
-                .
+                .{!preview && " O que você escreve fica salvo neste aparelho até o envio."}
               </p>
             </div>
           </div>
@@ -311,7 +311,7 @@ function PainelSucesso({
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Obrigado{primeiroNome ? `, ${primeiroNome}` : ""}. É com esse
             retrato que você e seu(sua) mentor(a) vão escolher as áreas
-            prioritárias da jornada.${destinoPosResposta ? "" : " Pode fechar esta página."}
+            prioritárias da jornada.{destinoPosResposta ? "" : " Pode fechar esta página."}
           </p>
         </>
       ) : (
@@ -323,7 +323,7 @@ function PainelSucesso({
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Obrigado{primeiroNome ? `, ${primeiroNome}` : ""}. Sua resposta
             pra “{titulo}” foi registrada e já está com a equipe do
-            Realiza.vc.${destinoPosResposta ? "" : " Pode fechar esta página."}
+            Realiza.vc.{destinoPosResposta ? "" : " Pode fechar esta página."}
           </p>
         </>
       )}

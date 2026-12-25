@@ -68,8 +68,8 @@ export function IntakeLinkSection({
             <CopiarLink token={intake.token} />
             <ConfirmDeleteButton
               titulo="Desativar o link de inscrição?"
-              descricao="O endereço deixa de aceitar inscrições na hora. Quem abrir vê “link expirado”. As respostas já recebidas ficam salvas. Gerar de novo cria um endereço diferente (o antigo não volta)."
-              acao="Desativar"
+              descricao="O endereço deixa de aceitar inscrições na hora. Quem abrir vê “link expirado”. As respostas já recebidas ficam salvas. Dá pra criar outro depois, com endereço diferente."
+              acao="Desativar link"
               sucesso="Link de inscrição desativado."
               onConfirm={() => desativarLinkIntake(intake.id, formularioId)}
               trigger={
@@ -85,7 +85,7 @@ export function IntakeLinkSection({
           <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
             {intake
               ? "O link de inscrição está desativado. Ninguém se inscreve por ele agora."
-              : "Nenhum link de inscrição ainda. Ele é um endereço público único que aceita várias inscrições anônimas."}
+              : "Nenhum link de inscrição ainda. É um endereço só, público, que recebe várias inscrições."}
           </p>
           <Button
             className="mt-3"
@@ -100,9 +100,9 @@ export function IntakeLinkSection({
                 }
                 try {
                   await navigator.clipboard.writeText(urlPublica(r.token!));
-                  toast.success("Link de inscrição gerado e copiado.");
+                  toast.success("Link de inscrição criado e copiado.");
                 } catch {
-                  toast.success("Link de inscrição gerado. Copie abaixo.");
+                  toast.success("Link de inscrição criado. Copie abaixo.");
                 }
                 router.refresh();
               })
@@ -113,17 +113,10 @@ export function IntakeLinkSection({
             ) : (
               <LinkIcon aria-hidden />
             )}
-            {intake ? "Gerar novo link de inscrição" : "Gerar link de inscrição"}
+            {intake ? "Criar novo link de inscrição" : "Criar link de inscrição"}
           </Button>
         </div>
       )}
-      {/* contexto pra quem opera: diferente dos links individuais, este é
-          pra divulgação — cada inscrição vira uma linha na fila abaixo */}
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Um só endereço, várias respostas: cada envio vira uma inscrição na
-        seção Respostas. Links individuais pra pessoas cadastradas seguem
-        existindo em outros formulários.
-      </p>
     </div>
   );
 }

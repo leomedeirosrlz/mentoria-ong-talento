@@ -151,7 +151,7 @@ function CorpoVisao({
         <div
           data-campo={declaracao.id}
           className={cn(
-            "rounded-xl border-l-2 border-[var(--brand-lime)] bg-card p-4 shadow-[var(--shadow-border)] @xl:p-5",
+            "rounded-xl bg-card p-4 shadow-[var(--shadow-border)] @xl:p-5",
             api.erros[declaracao.id] && "ring-2 ring-destructive/60"
           )}
         >

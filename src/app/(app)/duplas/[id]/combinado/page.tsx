@@ -1,5 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { contextoPlano } from "@/lib/plano-servico";
 import { getCicloEventos } from "@/lib/queries";
 import { demoRole } from "@/lib/demo/mode";
@@ -41,16 +44,35 @@ export default async function CombinadoPage({
 
   const eventos = await getCicloEventos().catch(() => [] as CicloEvento[]);
   const doc = await docCombinadoProps(dupla, versao, eventos);
-  if (!doc) notFound();
+  if (!doc) {
+    // versão pedida que não existe é 404; sem plano nenhum é só o começo
+    if (versao != null) notFound();
+    return (
+      <div className="mx-auto w-full max-w-md space-y-3 py-10 text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-balance">
+          Essa dupla ainda não tem um plano
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          O documento aparece aqui depois que um plano for combinado.
+        </p>
+        <Link
+          href={`/duplas/${id}`}
+          className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
+        >
+          Voltar para a dupla
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <RoteiroDoc
       kicker="Pra ficar em dia"
       titulo={doc.titulo}
-      destaque="Aqui ficam o ritmo dos encontros, as datas combinadas e o que faz cada passo valer. Toda mudança vira uma versão nova."
+      destaque="O ritmo e as datas que a dupla combinou."
       meta={doc.meta}
       blocos={doc.blocos}
-      voltar={{ href: `/duplas/${id}#acordos`, rotulo: "Voltar pra ficha" }}
+      voltar={{ href: `/duplas/${id}#acordos`, rotulo: "Voltar para a dupla" }}
     />
   );
 }

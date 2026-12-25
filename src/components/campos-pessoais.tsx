@@ -20,9 +20,7 @@ import {
 } from "@/lib/ciclo";
 import type { DiaSemana, Disponibilidade, Periodo } from "@/lib/types";
 import { TagInput } from "@/components/tag-input";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -33,11 +31,11 @@ import {
 // actions também a leem; o reexport mantém os imports dos forms de client
 export { SENTINEL_VAZIO };
 
-/** Título de bloco dentro de dialog/form — mesma gramática dos uppercase
- *  de /pessoas/[id]: ficha longa vira seções em vez de parede de campos. */
+/** Título de bloco dentro de dialog/form: ficha longa vira seções em vez de
+ *  parede de campos. */
 export function SecaoFicha({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="border-t border-border pt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground first:border-t-0 first:pt-0">
+    <h3 className="border-t border-border pt-4 text-sm font-semibold first:border-t-0 first:pt-0">
       {children}
     </h3>
   );
@@ -110,12 +108,14 @@ export function CampoNascimento({
   value,
   onChange,
   defaultValue,
+  erro,
   icon: Icone,
 }: {
   id?: string;
   value?: string;
   onChange?: (v: string) => void;
   defaultValue?: string | null;
+  erro?: string | null;
   icon?: Icon;
 }) {
   return (
@@ -129,10 +129,17 @@ export function CampoNascimento({
         name="data_nascimento"
         type="date"
         max="9999-12-31"
+        aria-invalid={erro ? true : undefined}
+        aria-describedby={erro ? `${id}-erro` : undefined}
         {...(value !== undefined
           ? { value, onChange: (e) => onChange?.(e.target.value) }
           : { defaultValue: defaultValue ?? "" })}
       />
+      {erro && (
+        <p id={`${id}-erro`} role="alert" className="text-sm text-destructive">
+          {erro}
+        </p>
+      )}
     </div>
   );
 }
@@ -182,10 +189,13 @@ export function CampoInteresses({
   value,
   onChange,
   icon: Icone,
+  visiveis,
 }: {
   value: string[];
   onChange: (v: string[]) => void;
   icon?: Icon;
+  /** quantas sugestões aparecem antes do "Ver mais opções" */
+  visiveis?: number;
 }) {
   return (
     <div className="space-y-2">
@@ -202,6 +212,7 @@ export function CampoInteresses({
         onChange={onChange}
         max={20}
         maxChars={60}
+        visiveis={visiveis}
         placeholder="Outro interesse…"
         inputLabel="Digite um interesse e pressione Enter"
       />
@@ -251,6 +262,17 @@ export function CampoDisponibilidade({
   // roving tabindex: só uma célula entra no Tab; as setas movem o foco
   const [foco, setFoco] = useState(0);
   const celulasRef = useRef<(HTMLButtonElement | null)[]>([]);
+  const rolagemRef = useRef<HTMLDivElement>(null);
+  const [rola, setRola] = useState(false);
+  useEffect(() => {
+    const el = rolagemRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const medir = () => setRola(el.scrollWidth > el.clientWidth + 1);
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    medir();
+    return () => obs.disconnect();
+  }, []);
 
   // gesto de pintura: null fora de arraste; dentro carrega o modo (ligar
   // ou apagar, fixado pela célula âncora) e o conjunto de trabalho —
@@ -432,14 +454,18 @@ export function CampoDisponibilidade({
           espremer as células. No desktop o arraste segue sem scroll da
           grade (touch-none), no mobile o gesto horizontal pertence ao
           scroll e o toque alterna a célula */}
-      <div className="-mx-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+      <div
+        ref={rolagemRef}
+        className="-mx-1 overflow-x-auto px-1 pb-1 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0"
+      >
         <div
           role="grid"
           aria-label="Dias e períodos livres na semana"
           className="min-w-[20.5rem] touch-auto select-none space-y-1 sm:min-w-0 sm:touch-none"
         >
-        {/* cabeçalho de dias — cada um alterna a coluna inteira */}
-        <div role="row" className={GRADE_COLS}>
+        {/* cabeçalho de dias — cada um alterna a coluna inteira. No celular
+            cada célula já diz o dia, então o cabeçalho sai */}
+        <div role="row" className={cn(GRADE_COLS, "max-sm:hidden")}>
           <span role="columnheader" aria-hidden className="hidden sm:block" />
           {DIAS_SEMANA.map((d) => (
             <span role="columnheader" key={d} className="min-w-0">
@@ -461,7 +487,7 @@ export function CampoDisponibilidade({
                 type="button"
                 onClick={() => alternarLinha(p)}
                 aria-label={`Alternar ${PERIODOS_LABELS[p]} inteira`}
-                className="flex h-11 w-full items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-full sm:min-h-0 sm:px-1.5 sm:text-[11px]"
+                className="flex h-11 w-full items-end rounded-md px-1 pb-1 text-sm font-semibold text-foreground transition-colors sm:items-center sm:pb-0 sm:text-[11px] sm:font-medium sm:text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-full sm:min-h-0 sm:px-1.5"
               >
                 {PERIODOS_LABELS[p]}
               </button>
@@ -489,13 +515,22 @@ export function CampoDisponibilidade({
                     onKeyDown={setas(di, pi)}
                     onFocus={() => setFoco(idx)}
                     className={cn(
-                      "grid h-11 w-full place-items-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-10",
+                      "flex h-12 w-full flex-col items-center justify-center rounded-md border text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-10",
                       ativo
                         ? "border-primary bg-primary/25 text-foreground"
                         : "border-border bg-card text-muted-foreground hover:bg-muted"
                     )}
                   >
-                    {ativo ? <Check size={13} weight="bold" aria-hidden /> : null}
+                    <span aria-hidden className="leading-tight sm:sr-only">
+                      {DIAS_SEMANA_CURTOS[d]}
+                    </span>
+                    {/* o espaço do check é reservado: marcar não mexe no texto */}
+                    <Check
+                      size={13}
+                      weight="bold"
+                      aria-hidden
+                      className={ativo ? undefined : "invisible"}
+                    />
                   </button>
                 </span>
               );
@@ -506,12 +541,11 @@ export function CampoDisponibilidade({
       </div>
       <p className="text-xs text-muted-foreground">
         <span className="sm:hidden">
-          Toque pra marcar ou desmarcar. Deslize a grade pros lados pra ver
-          todos os dias.
+          Toque nos quadrados em que você costuma estar livre.
+          {rola && " Deslize pro lado pra ver todos os dias."}
         </span>
         <span className="hidden sm:inline">
-          Arraste pra marcar ou desmarcar vários de uma vez; os cabeçalhos
-          alternam o dia ou o período inteiro.
+          Clique ou arraste pra marcar. O nome do dia ou do período marca tudo.
         </span>
       </p>
     </fieldset>

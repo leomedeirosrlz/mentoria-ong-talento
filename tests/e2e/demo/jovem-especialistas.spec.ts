@@ -327,11 +327,12 @@ test.describe("mentorado — home, página e ciclo de vida", () => {
     // os chips são os horários livres reais da grade dela; sem escolha o
     // pedido sai igual e quem aceita propõe — o "deixar propor" virou
     // legenda, não opção
+    // o chip mostra só a hora, sob o dia; data e hora completas no title
     await expect(
       painel
-        .getByRole("button", {
-          name: /(terça|quinta|sábado|domingo) \d{2}\/\d{2} às \d{2}:\d{2}/,
-        })
+        .getByTitle(
+          /^Pedir sessão (terça|quinta|sábado|domingo) \d{2}\/\d{2} às \d{2}:\d{2}$/
+        )
         .first()
     ).toBeVisible();
     await expect(

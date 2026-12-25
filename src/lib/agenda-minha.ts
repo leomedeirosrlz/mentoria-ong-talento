@@ -361,10 +361,10 @@ function avisosDaDupla(d: Dupla, hoje: string, agoraMs: number): AvisoAgenda[] {
       encontro: e,
       titulo: `Registro do encontro ${e.numero} · ${nome1} · ${turmaLonga(d.turma)}`,
       detalhe: limbo
-        ? `Marcado para ${formatDiaHora(e.data_hora)} e sem registro. Aconteceu? Confirme como foi ou remarque.`
-        : "Pendente. Preencha atividades, avaliação e próximo passo.",
+        ? `Marcado para ${formatDiaHora(e.data_hora)} e sem registro. Se aconteceu, registre. Se não, remarque.`
+        : "Falta contar como foi.",
       href: `/duplas/${d.id}#registrar-${e.id}`,
-      cta: "Preencher registro",
+      cta: "Registrar encontro",
       remarcar: limbo,
     });
   }
@@ -448,8 +448,6 @@ function itensDaDupla(
     d.mentorado?.nome_social ?? d.mentorado?.nome ?? nome1;
   const escopo: EscopoId = `dupla:${d.id}`;
   const evCronograma = eventosDoCronograma(eventos, d.cronograma_id);
-  const total = evCronograma.filter((e) => e.tipo === "encontro" && e.numero != null)
-    .length || TRILHA_LEN.dpp;
   // sessão combinada (018): o mapa da dupla decide "tem conteúdo?" uma vez —
   // coberto não vira "registrar" nem "ainda não preenchido"
   const encontros = encontrosComRegularizacao(d);
@@ -478,7 +476,7 @@ function itensDaDupla(
         hora: null,
         fim: null,
         rotulo: `Encontro ${e.numero} · ${turmaLonga(d.turma)}`,
-        titulo: `Encontro ${e.numero} de ${total} com ${nomeCompleto}`,
+        titulo: `${e.numero}º encontro com ${nomeCompleto}`,
         estado: "a agendar",
         meta: ["marcado sem horário: escolha uma nova data"],
         tom: "muted",
@@ -535,7 +533,7 @@ function itensDaDupla(
     if (e.motivo_reagendamento) meta.push(`Remarcado: ${e.motivo_reagendamento}`);
     if (e.status === "realizado" && registrado) meta.push("registro entregue");
     if (e.status === "realizado" && !registrado)
-      meta.push("registro ainda não preenchido");
+      meta.push("falta registrar");
 
     itens.push({
       id: `enc-${e.id}`,
@@ -546,7 +544,7 @@ function itensDaDupla(
       hora: inicio != null ? fmtHora.format(new Date(inicio)) : null,
       fim: fim ? fmtHora.format(fim) : null,
       rotulo: `Encontro ${e.numero} · ${turmaLonga(d.turma)}`,
-      titulo: `Encontro ${e.numero} de ${total} com ${nomeCompleto}`,
+      titulo: `${e.numero}º encontro com ${nomeCompleto}`,
       estado: STATUS_ENCONTRO_LABEL[e.status],
       meta,
       tom:
@@ -648,7 +646,7 @@ function itensDaDupla(
         hora: null,
         fim: null,
         rotulo: `Encontro ${numero} · ${turmaLonga(d.turma)}`,
-        titulo: `Encontro ${numero} de ${total} com ${nomeCompleto}`,
+        titulo: `${numero}º encontro com ${nomeCompleto}`,
         estado: "a agendar",
         meta,
         tom: "muted",
@@ -866,9 +864,6 @@ function itensPassadosDaDupla(
   const nomeCompleto =
     d.mentorado?.nome_social ?? d.mentorado?.nome ?? nome1;
   const escopo: EscopoId = `dupla:${d.id}`;
-  const total = eventosDoCronograma(eventos, d.cronograma_id).filter(
-    (e) => e.tipo === "encontro" && e.numero != null
-  ).length || TRILHA_LEN.dpp;
 
   for (const e of d.encontros) {
     if (e.status === "cancelado") continue;
@@ -889,7 +884,7 @@ function itensPassadosDaDupla(
       hora: inicio != null ? fmtHora.format(new Date(inicio)) : null,
       fim: fim ? fmtHora.format(fim) : null,
       rotulo: `Encontro ${e.numero} · ${turmaLonga(d.turma)}`,
-      titulo: `Encontro ${e.numero} de ${total} com ${nomeCompleto}`,
+      titulo: `${e.numero}º encontro com ${nomeCompleto}`,
       estado: STATUS_ENCONTRO_LABEL[e.status],
       meta: [],
       tom:

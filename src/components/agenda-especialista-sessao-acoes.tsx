@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PencilSimple } from "@phosphor-icons/react";
 import { AcoesMenu } from "@/components/acoes-menu";
 import { EditarLinkDialog } from "@/components/editar-link-dialog";
+import { linkSeguro } from "@/lib/ciclo";
 
 /** ⋯ da linha de sessão de especialista (QA 25/11): paridade com as
  *  sessões de mentor — o gesto de trocar só o link morava fora da
@@ -24,7 +25,9 @@ export function SessaoEspAcoes({
         itens={[
           {
             id: "editar-link",
-            rotulo: "Editar link da chamada",
+            rotulo: linkSeguro(linkAtual)
+              ? "Editar link da chamada"
+              : "Adicionar link da chamada",
             icone: (
               <PencilSimple
                 aria-hidden

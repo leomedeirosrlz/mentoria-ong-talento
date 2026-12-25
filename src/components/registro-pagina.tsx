@@ -24,6 +24,7 @@ export function RegistroPagina({
   sessaoGrupo,
   origem,
   encontroDataHora = null,
+  guia,
 }: {
   encontroId: string;
   duplaId: string;
@@ -47,6 +48,7 @@ export function RegistroPagina({
    *  página deriva com `sessaoGrupoDaSessao`; travados no form. */
   sessaoGrupo?: { numero: number; titulo: string }[] | null;
   origem: "novo" | "retroativo";
+  guia: { jovem: string; registros: number };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -82,6 +84,7 @@ export function RegistroPagina({
       // o h1 da página nomeia a tarefa — o form não repete o título
       titulo={false}
       origem={origem}
+      guia={guia}
       // "Concluir" volta pra ficha com o bloco aberto, sem refresh extra
       irParaAposSalvar={`/duplas/${duplaId}?aba=encontros#registrar-${encontroId}`}
       onEncadear={(proximoId) =>

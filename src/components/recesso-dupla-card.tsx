@@ -88,7 +88,7 @@ export function RecessoDuplaCard({
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {souMentor
-                ? "Vocês combinam juntos se pausam os encontros ou seguem se encontrando. Qualquer um dos dois pode responder pela dupla."
+                ? "Vocês pausam os encontros ou seguem se encontrando? Qualquer um dos dois pode responder."
                 : "A decisão é da dupla. A equipe acompanha e cobra, não responde por eles."}
             </p>
           </div>
@@ -122,7 +122,7 @@ export function RecessoDecisao({
 }) {
   const router = useRouter();
   const [pendente, start] = useTransition();
-  // respondido vira uma linha; o "Editar" reabre os dois botões
+  // respondido vira uma linha; o "Mudar resposta" reabre os dois botões
   const [editando, setEditando] = useState<ReadonlySet<string>>(new Set());
   // respostas dadas nesta sessão (QA 25/11): sem refresh o POST sumia —
   // a linha trava no valor respondido até o revalidate chegar
@@ -160,7 +160,7 @@ export function RecessoDecisao({
         const decidido =
           r.cicloEventoId in respondido ||
           (r.declaradoEm != null && r.usa != null);
-        // o colapso só vale onde o "Editar" reabre a decisão — na versão
+        // o colapso só vale onde o "Mudar resposta" reabre a decisão — na versão
         // só-leitura (card do plano, staff) ele esconderia a autoria pra
         // sempre, então ali a linha segue expandida
         const compacto =
@@ -186,12 +186,12 @@ export function RecessoDecisao({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="min-h-9 px-2 text-muted-foreground"
+                  className="px-2 text-muted-foreground"
                   onClick={() =>
                     setEditando((s) => new Set(s).add(r.cicloEventoId))
                   }
                 >
-                  Editar
+                  Mudar resposta
                 </Button>
               )}
             </div>

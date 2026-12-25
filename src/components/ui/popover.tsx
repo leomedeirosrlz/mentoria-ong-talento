@@ -34,11 +34,14 @@ function PopoverContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        // o mesmo respiro da tela nos dois eixos: sem ele o popover alto
+        // encosta na borda e passa por baixo da nav do celular
+        collisionPadding={8}
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "overlay-motion z-50 rounded-lg bg-popover text-popover-foreground shadow-[var(--shadow-overlay)] outline-none",
+            "overlay-motion scroll-fina z-50 max-h-(--available-height) max-w-(--available-width) overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-[var(--shadow-overlay)] outline-none",
             className
           )}
           {...props}

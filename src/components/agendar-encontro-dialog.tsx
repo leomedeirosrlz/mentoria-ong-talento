@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { SeletorDiaHora } from "@/components/seletor-dia-hora";
 
 /** "YYYY-MM-DDTHH:mm" local → par civil pro seletor. */
@@ -179,9 +180,16 @@ export function AgendarEncontroDialog({
 
   // modo retroativo só existe pra encontro novo (sem row editável)
   const ehRetroativo = !atual && valorData !== "" && valorData <= agora;
-  // sujeito neutro pro copy — "4º encontro" no DPP, "sessão de especialista"
-  // na remarcação de pedido aceito; os verbos ficam sem gênero de propósito
-  const nome = rotulo ?? `${numero}º encontro`;
+  // `rotulo` chega de três jeitos: "sessão de especialista", "Nº encontro"
+  // ou o nome do mentorado (grade de horários com mais de uma dupla)
+  const especialista = rotulo === "sessão de especialista";
+  const nome = especialista ? rotulo : `${numero}º encontro`;
+  const artigoNome = `${especialista ? "a" : "o"} ${nome}`;
+  const comQuem =
+    rotulo && !especialista && !rotulo.endsWith("encontro")
+      ? ` com ${rotulo}`
+      : "";
+  const verbo = ehRetroativo ? "Registrar" : atual ? "Remarcar" : "Agendar";
 
   // warning de overlap (0072): debounce na data — a RPC olha as outras
   // duplas do mesmo jovem (a de especialista o mentor não lê pela RLS);
@@ -296,6 +304,7 @@ export function AgendarEncontroDialog({
         if (res?.error) {
           setAviso(res.error);
         } else {
+          if (!atual) marcarAcaoFeita("agendar");
           toast.success(
             atual
               ? `Remarcação confirmada: ${nome}.`
@@ -372,7 +381,7 @@ export function AgendarEncontroDialog({
         compararCom={compararCom}
         titulo={
           <>
-            {nome}
+            {`${verbo} ${artigoNome}${comQuem}`}
             {/* data passada = fluxo retroativo (REALIZA-97): o título
                 sinaliza o modo antes do submit "Registrar encontro" — mesma
                 gramática da tag "registro pendente" das linhas de encontro */}
@@ -386,7 +395,14 @@ export function AgendarEncontroDialog({
             )}
           </>
         }
-        descricao="Marque a data e o horário. Se a data mudou, conte o motivo da remarcação."
+        // o vencido e a proposta têm a própria linha de contexto abaixo
+        descricao={
+          !atual
+            ? "Se o encontro já aconteceu, escolha o dia em que foi."
+            : atual.data_hora && valorAtual && valorAtual > agora && !propostaLocal
+              ? `Hoje está marcado para ${formatDiaHora(atual.data_hora)}.`
+              : ""
+        }
         rotuloConfirmar={
           avisoDispVisivel
             ? atual
@@ -399,46 +415,44 @@ export function AgendarEncontroDialog({
                 : "Confirmar agendamento"
         }
         rodapeExtra={
-          <>
-            {/* "outro horário" só esconde o aviso — a data fica nos campos
-                pra o usuário trocar; o submit dele pede nova confirmação */}
-            {avisoDispVisivel && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setAvisoDisp(null)}
-              >
-                Escolher outro horário
-              </Button>
-            )}
-            {/* desmarcar é a saída honesta pra um agendado futuro que não
-                vai rolar (0072 — RPC bilateral; passado vai pro "não
-                aconteceu"). O mentor não tem delete por RLS (0047
-                coord-only) — a RPC é o caminho dos dois lados. */}
-            {atual?.status === "agendado" &&
-              atual.data_hora != null &&
-              new Date(atual.data_hora) > new Date() && (
-                <ConfirmDeleteButton
-                  titulo={`Desmarcar ${rotulo ? "a " : "o "}${nome}?`}
-                  descricao="O encontro sai da agenda. Vocês podem marcar de novo quando combinarem."
-                  acao="Desmarcar"
-                  sucesso="Encontro desmarcado."
-                  onConfirm={async () => {
-                    const res = await desmarcarEncontro(atual.id);
-                    if (!res?.error) mudaOpen(false);
-                    return res;
-                  }}
-                  trigger={
-                    <Button
-                      variant="ghost"
-                      className="text-muted-foreground"
-                    >
-                      Desmarcar encontro
-                    </Button>
-                  }
-                />
-              )}
-          </>
+          // só esconde o aviso — a data fica nos campos pra o usuário
+          // trocar; o submit dele pede nova confirmação
+          avisoDispVisivel && (
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => setAvisoDisp(null)}
+            >
+              Escolher outro horário
+            </Button>
+          )
+        }
+        // desmarcar é a saída honesta pra um agendado futuro que não vai
+        // rolar (0072 — RPC bilateral; passado vai pro "não aconteceu"). O
+        // mentor não tem delete por RLS (0047 coord-only) — a RPC é o
+        // caminho dos dois lados.
+        acaoDistante={
+          atual?.status === "agendado" &&
+          atual.data_hora != null &&
+          new Date(atual.data_hora) > new Date() && (
+            <ConfirmDeleteButton
+              titulo={`Desmarcar ${artigoNome}?`}
+              descricao="O encontro sai da agenda. Vocês podem marcar de novo quando combinarem."
+              acao="Desmarcar"
+              sucesso="Encontro desmarcado."
+              onConfirm={async () => {
+                const res = await desmarcarEncontro(atual.id);
+                if (!res?.error) mudaOpen(false);
+                return res;
+              }}
+              trigger={
+                <Button variant="ghost" className="text-muted-foreground">
+                  Desmarcar encontro
+                </Button>
+              }
+            />
+          )
         }
         pending={pending}
         aviso={aviso}
@@ -446,13 +460,8 @@ export function AgendarEncontroDialog({
         ocupadosExtra={ocupados?.filter((o) => o.inicio !== atual?.data_hora)}
         onMudanca={mudaSel}
         onConfirmar={confirmar}
+        topo={!atual && <DicaLiza guia="agendar" fatos={{ jovem: jovemNome }} />}
       >
-        {!atual && (
-          <p className="text-xs text-muted-foreground">
-            Se o encontro já aconteceu, escolha a data real. Ele entra como
-            realizado.
-          </p>
-        )}
         {/* o campo abre vazio (o valor velho seria inválido) — a linha
             devolve o contexto: data original + pedido da nova */}
         {atual?.data_hora && valorAtual && valorAtual <= agora && (

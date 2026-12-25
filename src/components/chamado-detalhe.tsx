@@ -220,7 +220,7 @@ export function ChamadoDetalhe({
           <Button
             type="button"
             variant="ghost"
-            size="icon-sm"
+            size={staff ? "icon-sm" : "sm"}
             onClick={onVoltar}
             aria-label="Voltar para a lista"
             className={cn(
@@ -229,6 +229,7 @@ export function ChamadoDetalhe({
             )}
           >
             <ArrowLeft aria-hidden />
+            {!staff && "Voltar"}
           </Button>
           <ChamadoStatusBadge
             status={chamado.status}
@@ -1354,6 +1355,8 @@ function AutorComposer({
   const [enviado, setEnviado] = useState(false);
   const anexos = useAnexosPendentes(chamadoId, meuId);
   const timerOk = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const campoRef = useRef<HTMLTextAreaElement>(null);
+  const [vazio, setVazio] = useState(false);
   useEffect(
     () => () => {
       if (timerOk.current) clearTimeout(timerOk.current);
@@ -1363,7 +1366,11 @@ function AutorComposer({
 
   function enviar() {
     const t = texto.trim();
-    if (!t && anexos.pendentes.length === 0) return;
+    if (!t && anexos.pendentes.length === 0) {
+      setVazio(true);
+      campoRef.current?.focus();
+      return;
+    }
     start(async () => {
       let falhou = false;
       let saiu = false;
@@ -1409,11 +1416,16 @@ function AutorComposer({
     <div className="border-t border-border py-4 sm:px-5">
       <div className={cn(CAIXA, "border-input")}>
         <Textarea
+          ref={campoRef}
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            setVazio(false);
+          }}
           rows={2}
           maxLength={4000}
           aria-label="Mensagem para a equipe"
+          aria-invalid={vazio || undefined}
           placeholder="Escreva para a equipe…"
           className={CAMPO}
         />
@@ -1439,13 +1451,17 @@ function AutorComposer({
             disabled={
               busy ||
               pending ||
-              (!texto.trim() && anexos.pendentes.length === 0) ||
               anexos.pendentes.some((a) => a.status === "enviando")
             }
             onClick={enviar}
           />
         </div>
       </div>
+      {vazio && (
+        <p role="alert" className="mt-1.5 text-sm text-destructive">
+          Escreva a mensagem antes de enviar.
+        </p>
+      )}
     </div>
   );
 }

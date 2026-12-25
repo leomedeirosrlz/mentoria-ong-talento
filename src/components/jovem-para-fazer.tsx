@@ -429,14 +429,14 @@ function PendenciaEncontroAcoes({
 
   // ação única (encerramento na trilha esp): "não aconteceu" solto, sem ⋯
   if (!temAconteceu && !temRemarcar)
-    return <NaoAconteceuJovem encontroId={e.id} />;
+    return <NaoAconteceuJovem encontroId={e.id} sessao={esp} />;
 
   const remarcarNoMenu = temRemarcar && temAconteceu;
   const itens: AcaoMenuItem[] = [];
   if (remarcarNoMenu)
     itens.push({
       id: "remarcar",
-      rotulo: "Remarcar",
+      rotulo: "Remarcar encontro",
       icone: <CalendarDots aria-hidden className={ICONE_MENU} />,
       onEscolher: () => setDialog("remarcar"),
     });
@@ -450,7 +450,7 @@ function PendenciaEncontroAcoes({
   return (
     <>
       {temAconteceu ? (
-        <AconteceuJovem encontroId={e.id} variant={cheio} />
+        <AconteceuJovem encontroId={e.id} sessao={esp} variant={cheio} />
       ) : (
         <JovemAgendarDialog
           duplaId={e.dupla_id}
@@ -459,12 +459,15 @@ function PendenciaEncontroAcoes({
           trigger={
             <Button variant="ghost" size="sm">
               <CalendarDots size={15} aria-hidden />
-              Remarcar
+              Remarcar encontro
             </Button>
           }
         />
       )}
-      <AcoesMenu itens={itens} label="Ações" />
+      <AcoesMenu
+        itens={itens}
+        label={esp ? "Ações da sessão" : `Ações: ${e.numero}º encontro`}
+      />
       {/* dialogs fora do popup, controlados — fechar o menu não os desmonta
           e o foco volta pro ⋯ ao sair */}
       {remarcarNoMenu && (
@@ -479,6 +482,7 @@ function PendenciaEncontroAcoes({
       )}
       <NaoAconteceuJovem
         encontroId={e.id}
+        sessao={esp}
         trigger={null}
         open={dialog === "nao"}
         onOpenChange={(o) => setDialog(o ? "nao" : null)}
@@ -539,7 +543,7 @@ function MarcarCombinadoButton({
         });
       }}
     >
-      {marcadoDemo ? "Feito" : pending ? "Salvando…" : "Marcar feito"}
+      {marcadoDemo ? "Feito" : pending ? "Salvando…" : "Marcar como feito"}
     </Button>
   );
 }

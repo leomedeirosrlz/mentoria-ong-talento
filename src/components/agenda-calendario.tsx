@@ -2118,7 +2118,7 @@ export function AgendaCalendario({
               trigger={
                 <Button variant="outline" size="sm">
                   <CalendarBlank size={16} />
-                  {`Remarcar o ${linha.encontro.numero}º`}
+                  Remarcar encontro
                 </Button>
               }
             />
@@ -2226,7 +2226,7 @@ export function AgendaCalendario({
                                 trigger={
                                   <Button variant="outline" size="sm">
                                     <CalendarBlank size={16} />
-                                    {`Remarcar o ${e.numero}º`}
+                                    Remarcar encontro
                                   </Button>
                                 }
                               />
@@ -4270,9 +4270,7 @@ function EncontroDuplaRow({
       size="sm"
       onClick={() => onAlternarRegistro(true)}
     >
-      {encontro.status === "realizado"
-        ? "Registrar como foi"
-        : "Aconteceu? Registre como foi"}
+      Registrar encontro
     </Button>
   );
 
@@ -4333,7 +4331,7 @@ function EncontroDuplaRow({
           trigger={
             <Button variant="outline" size="sm">
               <CalendarBlank size={16} />
-              Remarcar
+              Remarcar encontro
             </Button>
           }
         />

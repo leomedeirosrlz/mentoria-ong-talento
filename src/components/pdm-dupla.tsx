@@ -10,7 +10,6 @@ import {
 import type { FormEvent } from "react";
 import { toast } from "@/lib/toast";
 import {
-  Compass,
   FlagCheckered,
   Lightbulb,
   PencilSimple,
@@ -333,14 +332,9 @@ export function PdmDupla({
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <span aria-hidden className="size-1.5 rounded-full bg-[var(--brand-lime)]" />
-            Plano de desenvolvimento
-          </h2>
+          <h2 className="text-base font-semibold">Plano de desenvolvimento</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            o documento vivo da dupla: visão, metas e o caminho até elas.
-            As respostas dos instrumentos Visão, Metas e PDM viram itens
-            aqui; o resto se escreve à mão.
+            O sonho, as metas e os passos até lá, escritos em dupla.
           </p>
         </div>
         {tudoAtingido && (
@@ -353,13 +347,10 @@ export function PdmDupla({
 
       {/* ---------- Declaração de Visão ---------- */}
       <div className="mt-4 rounded-xl border border-[var(--brand-lime)]/40 bg-[var(--brand-lime)]/8 p-3.5 sm:p-4">
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--ok-text)]">
-          <Compass size={13} aria-hidden />
-          Declaração de Visão
-        </p>
+        <p className="text-sm font-semibold">Declaração de Visão</p>
         {doc.visao ? (
           <>
-            <blockquote className="mt-1.5 text-sm italic leading-relaxed">
+            <blockquote className="mt-1.5 text-sm leading-relaxed">
               “{doc.visao}”
             </blockquote>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:text-[11px]">
@@ -389,7 +380,7 @@ export function PdmDupla({
             <p className="text-xs leading-relaxed text-muted-foreground">
               A frase que aponta o norte da jornada: o que{" "}
               {mentoradoNome.split(" ")[0]} quer ser, alcançar ou conquistar.
-              Ela pode sair do instrumento Visão ou ser escrita aqui com a
+              Ela pode sair do exercício de Visão ou ser escrita aqui pela
               dupla.
             </p>
             <Button
@@ -403,8 +394,8 @@ export function PdmDupla({
             </Button>
           </div>
         ) : (
-          <p className="mt-1.5 text-xs italic text-muted-foreground">
-            Ainda não escrita. Sai do instrumento Visão ou da conversa da
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Ainda não escrita. Sai do exercício de Visão ou da conversa da
             dupla.
           </p>
         )}
@@ -413,7 +404,7 @@ export function PdmDupla({
       {/* ---------- progresso ---------- */}
       {progresso.total > 0 && (
         <div className="mt-4">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
             <p className="text-xs font-medium text-muted-foreground">
               <span className="font-semibold text-foreground tabular-nums">
                 {progresso.atingidas}
@@ -425,8 +416,8 @@ export function PdmDupla({
               metas atingidas
             </p>
             <p className="text-xs text-muted-foreground sm:text-[11px]">
-              A ordem é a prioridade. A primeira meta é a mais importante
-              agora.
+              {podeEditar && "Toque no círculo ao atingir a meta. "}A
+              primeira é a mais importante.
             </p>
           </div>
           <div
@@ -455,8 +446,8 @@ export function PdmDupla({
               Nenhuma meta no plano ainda
             </p>
             <p className="mx-auto mt-1 max-w-72 text-xs leading-relaxed text-muted-foreground">
-              As metas chegam pelos instrumentos Metas e PDM da jornada, ou
-              nascem aqui, na conversa da dupla.
+              As metas aparecem quando os exercícios de Metas e PDM são
+              respondidos{podeEditar && cabeMeta && ", ou podem ser escritas aqui"}.
             </p>
             {podeEditar && cabeMeta && (
               <Button
@@ -485,7 +476,7 @@ export function PdmDupla({
                   {metasDescartadas.length === 1
                     ? "meta descartada"
                     : "metas descartadas"}{" "}
-                  · fora do plano, guardadas no histórico
+                  · fora do plano, no histórico
                 </summary>
                 <div className="border-t border-dashed border-border px-1 pb-2">
                   <PdmArvore
@@ -516,7 +507,7 @@ export function PdmDupla({
                 )}
                 {!cabeSub && (
                   <p className="text-xs text-muted-foreground">
-                    Limite de ~{PDM_MAX_SUBITENS} subitens no plano atingido.
+                    O plano chegou ao limite de {PDM_MAX_SUBITENS} submetas.
                   </p>
                 )}
               </div>
@@ -602,12 +593,12 @@ export function PdmDupla({
             <>
               <DialogHeader>
                 <DialogTitle>
-                  Resposta do instrumento {origemAberta.instrumento.titulo}
+                  Resposta em {origemAberta.instrumento.titulo}
                 </DialogTitle>
                 <DialogDescription>
                   {origemAberta.certeza === "exata"
-                    ? "Este item confere com a resposta abaixo. A resposta original é imutável; o plano vivo pode continuar sendo editado."
-                    : "Este item foi editado depois da projeção. Esta é a resposta mais recente do instrumento que o projetou; a resposta original é imutável."}
+                    ? "Este item do plano veio da resposta abaixo. Mudar o plano não muda a resposta."
+                    : "Este item foi mudado no plano depois. Abaixo está a resposta mais recente desse exercício."}
                 </DialogDescription>
               </DialogHeader>
               <InstrumentoResultado
@@ -655,6 +646,11 @@ function VisaoDialog({
           placeholder="Ex.: Em até 3 anos, serei uma profissional formada e independente, sustentando meus estudos e ajudando minha família."
           aria-label="Declaração de Visão"
         />
+        {!texto.trim() && (
+          <p className="text-xs text-muted-foreground">
+            Escreva a frase para poder salvar.
+          </p>
+        )}
         <DialogFooter>
           <Button variant="outline" onClick={onFechar}>
             Cancelar
@@ -744,7 +740,7 @@ function ItemDialog({
         estado.modo === "nova-submeta"
           ? `Dentro de "${estado.pai.titulo}": o que precisa acontecer pra essa meta sair do papel?`
           : ehMeta
-            ? "Meta SMART: específica, com indicador de sucesso e prazo. A ordem da lista é a prioridade."
+            ? "Uma boa meta diz o que fazer, até quando e como saber que deu certo. A primeira da lista é a mais importante."
             : "O passo concreto dentro da meta: realizável de imediato, com prazo quando fizer sentido."
       }
       footer={
@@ -763,11 +759,11 @@ function ItemDialog({
           honesta é a nossa (foco + mensagem inline), não a bolha nativa */}
       <form
         id="pdm-item-form"
-        className="space-y-3"
+        className="space-y-4"
         noValidate
         onSubmit={salvar}
       >
-        <div>
+        <div className="space-y-1.5">
           <Label htmlFor="pdm-titulo">{ehMeta ? "Meta" : "Submeta"}</Label>
           <Input
             ref={tituloRef}
@@ -783,8 +779,8 @@ function ItemDialog({
             maxLength={500}
             placeholder={
               ehMeta
-                ? "Ex.: Conseguir um jovem aprendiz até dezembro"
-                : "Ex.: Montar o currículo com a Luana da ONG"
+                ? "Ex.: Conseguir o primeiro emprego"
+                : "Ex.: Montar o currículo"
             }
             autoFocus
           />
@@ -798,7 +794,7 @@ function ItemDialog({
           )}
         </div>
         {ehMeta && (
-          <div>
+          <div className="space-y-1.5">
             <Label htmlFor="pdm-porque">
               Por que é importante (o porquê do jovem)
             </Label>
@@ -811,7 +807,7 @@ function ItemDialog({
             />
           </div>
         )}
-        <div>
+        <div className="space-y-1.5">
           <Label htmlFor="pdm-indicador">
             Indicador de sucesso (como saber que cumpriu)
           </Label>
@@ -820,12 +816,12 @@ function ItemDialog({
             value={indicador}
             onChange={(e) => setIndicador(e.target.value)}
             maxLength={500}
-            placeholder="Ex.: Média 7,0 no boletim do 3º bimestre"
+            placeholder="Ex.: Média 7,0 no boletim"
           />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {ehMeta && (
-            <div>
+            <div className="space-y-1.5">
               <Label htmlFor="pdm-area">Área da vida</Label>
               <Select
                 value={areaVida}
@@ -848,7 +844,7 @@ function ItemDialog({
               </Select>
             </div>
           )}
-          <div>
+          <div className="space-y-1.5">
             <Label htmlFor="pdm-prazo">Prazo-alvo</Label>
             <Input
               id="pdm-prazo"
@@ -887,12 +883,12 @@ function ExcluirDialog({
             continua no documento.
           </DialogDescription>
         </DialogHeader>
-        {/* 3 ações: Cancelar outline primeiro, a destrutiva por último.
+        {/* 3 ações: Voltar outline primeiro, a destrutiva por último.
             O "(recomendado)" não vai no botão — a descrição acima já carrega
             o "prefira descartar" como microcopy */}
         <DialogFooter>
           <Button variant="outline" onClick={onFechar}>
-            Cancelar
+            Voltar
           </Button>
           <Button
             variant="outline"

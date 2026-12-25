@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
+import { marcarAcaoFeita } from "@/components/guia-liza";
 import { CircleNotch, Plus, X } from "@phosphor-icons/react";
 import { adicionarJanela, removerJanela } from "@/lib/actions-especialista";
 import { DIAS_SEMANA, DIAS_SEMANA_LABELS } from "@/lib/ciclo";
@@ -20,6 +21,9 @@ const DIAS_OPCOES = DIAS_SEMANA.map((d, i) => ({
   longo: DIAS_SEMANA_LABELS[d],
 }));
 
+/** "18:00" → "18h", "18:30" → "18h30". */
+const horaCurta = (h: string) => h.replace(":00", "h").replace(":", "h");
+
 const DE_PADRAO = "18:00";
 const ATE_PADRAO = "20:00";
 
@@ -35,11 +39,14 @@ export function EspecialistaGradeSemanal({
   adicionar = adicionarJanela,
   remover = removerJanela,
   onChange,
+  onSelecaoChange,
 }: {
   grade: GradeJanela[];
   adicionar?: AdicionarAction;
   remover?: RemoverAction;
   onChange?: (grade: GradeJanela[]) => void;
+  /** quantos dias estão marcados sem terem sido adicionados */
+  onSelecaoChange?: (n: number) => void;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -83,6 +90,9 @@ export function EspecialistaGradeSemanal({
                 onChange?.(proxima);
                 return proxima;
               });
+              // o refresh remonta a grade sem dias marcados: o host precisa saber
+              setDias([]);
+              onSelecaoChange?.(0);
             }
             toast.error(res.error);
             router.refresh();
@@ -97,8 +107,10 @@ export function EspecialistaGradeSemanal({
             return proxima;
           });
         }
+        marcarAcaoFeita("horarios");
         toast.success(dias.length > 1 ? "Horários adicionados." : "Horário adicionado.");
         setDias([]);
+        onSelecaoChange?.(0);
         router.refresh();
       } catch {
         toast.error("Sem conexão. Tente de novo.");
@@ -127,9 +139,26 @@ export function EspecialistaGradeSemanal({
     });
   }
 
+  function alternarDia(dow: number) {
+    const proxima = dias.includes(dow)
+      ? dias.filter((x) => x !== dow)
+      : [...dias, dow];
+    setDias(proxima);
+    onSelecaoChange?.(proxima.length);
+    setErroFaixa(null);
+  }
+
+  const horas = `${horaCurta(deFaixa)} às ${horaCurta(ateFaixa)}`;
+  const rotuloAdicionar =
+    dias.length === 0
+      ? "Adicionar horário"
+      : dias.length === 1
+        ? `Adicionar ${DIAS_OPCOES.find((d) => d.dow === dias[0])!.longo.toLowerCase()}, ${horas}`
+        : `Adicionar ${dias.length} dias, ${horas}`;
+
   return (
     <section aria-label="Toda semana">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <h3 className="text-sm font-semibold">
         Toda semana
       </h3>
       {ordenadas.length === 0 ? (
@@ -146,13 +175,14 @@ export function EspecialistaGradeSemanal({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
+                  size="sm"
                   disabled={pending}
                   onClick={() => removerFaixa(j)}
                   aria-label={`Remover ${texto.charAt(0).toLowerCase()}${texto.slice(1)}`}
                   className="-my-1.5 -mr-1.5 text-muted-foreground hover:text-foreground"
                 >
                   <X aria-hidden />
+                  Remover
                 </Button>
               </li>
             );
@@ -160,7 +190,8 @@ export function EspecialistaGradeSemanal({
         </ul>
       )}
       <form onSubmit={submitFaixa} className="mt-4 space-y-3">
-        <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-1.5">
+        <p className="text-sm font-medium">1. Toque nos dias</p>
+        <div role="group" aria-label="Dias da semana" className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap">
           {DIAS_OPCOES.map((d) => {
             const on = dias.includes(d.dow);
             return (
@@ -170,11 +201,9 @@ export function EspecialistaGradeSemanal({
                 aria-pressed={on}
                 aria-label={d.longo}
                 disabled={pending}
-                onClick={() =>
-                  setDias((v) => (on ? v.filter((x) => x !== d.dow) : [...v, d.dow]))
-                }
+                onClick={() => alternarDia(d.dow)}
                 className={cn(
-                  "h-11 min-w-12 rounded-xl border px-2 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9",
+                  "h-11 min-w-12 rounded-xl border px-2 text-sm font-medium capitalize transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-9",
                   on
                     ? "border-transparent bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -185,6 +214,7 @@ export function EspecialistaGradeSemanal({
             );
           })}
         </div>
+        <p className="pt-1 text-sm font-medium">2. Escolha o horário</p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <FaixaHorario
             de={deFaixa}
@@ -193,9 +223,13 @@ export function EspecialistaGradeSemanal({
             onAte={setAteFaixa}
             disabled={pending}
           />
-          <Button type="submit" variant="outline" disabled={pending}>
+          <Button
+            type="submit"
+            variant={dias.length > 0 ? "default" : "outline"}
+            disabled={pending}
+          >
             {pending ? <CircleNotch className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
-            Adicionar
+            {rotuloAdicionar}
           </Button>
         </div>
         {erroFaixa && (

@@ -13,28 +13,32 @@ const ICONE_MARCO: Record<MarcoJornada, typeof Flag> = {
   completo: Trophy,
 };
 
-function textoMarco(marco: MarcoJornada, feitos: number, total: number) {
+function textoMarco(marco: MarcoJornada, feitos: number, total: number, esp: boolean) {
+  const [um, varios] = esp ? ["sessão", "sessões"] : ["encontro", "encontros"];
   switch (marco) {
     case "primeiro":
-      return { titulo: "Primeiro encontro realizado", descricao: "A jornada de vocês começou." };
+      return {
+        titulo: esp ? "Primeira sessão realizada" : "Primeiro encontro realizado",
+        descricao: "A jornada de vocês começou.",
+      };
     case "metade":
       return {
         titulo: "Metade do caminho",
-        descricao: `${progressoTrilha({ esp: false, feitos, total })}.`,
+        descricao: `${progressoTrilha({ esp, feitos, total })}.`,
       };
     case "reta_final": {
       const faltam = total - feitos;
       return {
         titulo: "Reta final",
         descricao: faltam === 1
-          ? "Falta só 1 encontro pra fechar a jornada."
-          : `Faltam só ${faltam} encontros pra fechar a jornada.`,
+          ? `Falta só 1 ${um} pra fechar a jornada.`
+          : `Faltam só ${faltam} ${varios} pra fechar a jornada.`,
       };
     }
     case "completo":
       return {
         titulo: "Jornada completa",
-        descricao: `${progressoTrilha({ esp: false, feitos: total, total })} · jornada concluída.`,
+        descricao: `${progressoTrilha({ esp, feitos: total, total })} · jornada concluída.`,
       };
   }
 }
@@ -47,10 +51,12 @@ export function MarcoNotifier({
   duplaId,
   feitos,
   total,
+  sessao = false,
 }: {
   duplaId: string;
   feitos: number;
   total: number;
+  sessao?: boolean;
 }) {
   useEffect(() => {
     // demo: baseline em localStorage persistiria entre visitantes — e com o
@@ -72,11 +78,11 @@ export function MarcoNotifier({
     const marco = novos[novos.length - 1];
     if (!marco) return;
     const Icone = ICONE_MARCO[marco];
-    const { titulo, descricao } = textoMarco(marco, feitos, total);
+    const { titulo, descricao } = textoMarco(marco, feitos, total, sessao);
     toast.success(titulo, {
       icon: <Icone size={18} weight="fill" aria-hidden />,
       description: descricao,
     });
-  }, [duplaId, feitos, total]);
+  }, [duplaId, feitos, total, sessao]);
   return null;
 }

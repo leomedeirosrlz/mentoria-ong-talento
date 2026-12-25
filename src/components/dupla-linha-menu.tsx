@@ -40,6 +40,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -151,6 +152,10 @@ export function DuplaLinhaMenu({
               <PaperPlaneTilt aria-hidden className={ICONE} />
               Enviar formulário
             </DropdownMenuItem>
+          )}
+          {/* o que troca gente ou fecha a dupla fica separado do dia a dia */}
+          {(temRemanejar || encerrar) && (editar || temForm) && (
+            <DropdownMenuSeparator />
           )}
           {temRemanejar && (
             <DropdownMenuItem

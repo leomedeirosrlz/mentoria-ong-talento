@@ -1,4 +1,5 @@
 import {
+  agirComConfirma,
   appEnvOk,
   atualizarViaServiceRole,
   buscarViaServiceRole,
@@ -70,7 +71,11 @@ test("fluxo completo: convite → resposta pública → consolidado pro jovem", 
   });
   await expect(secao).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("button", { name: "Indicar pessoa" }).click();
+  // o clique pode cair antes da hidratação: repete até a janela abrir
+  await agirComConfirma(
+    () => page.getByRole("button", { name: "Indicar pessoa" }).click({ timeout: 2_000 }),
+    () => page.locator("#novo-nome").isVisible()
+  );
   await page.locator("#novo-nome").fill(CONVIDADO);
   // Vínculo é o Select do kit (REALIZA-208), não <select> nativo
   await page.locator("#novo-vinculo").click();
@@ -115,7 +120,7 @@ test("fluxo completo: convite → resposta pública → consolidado pro jovem", 
   await page
     .getByRole("button", { name: "Publicar pro jovem" })
     .click();
-  await expect(page.getByText("publicada")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("publicado", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // ── o jovem lê SÓ a síntese — nome da pessoa indicada nunca aparece ─
   // (o consolidado saiu da home e mora em /jovem/materiais, junto da
@@ -150,12 +155,15 @@ test("registro manual: mentor lança a resposta e a proveniência aparece na fic
   await page.goto(`/duplas/${DUPLA_ID}?aba=instrumentos`);
 
   // o menu do convite pendente ganhou o gesto novo
-  await page
-    .getByRole("button", { name: `Ações do contato ${CONTATO_MANUAL}` })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "Registrar resposta" })
-    .click();
+  const itemRegistrar = page.getByRole("menuitem", { name: "Registrar resposta" });
+  await agirComConfirma(
+    () =>
+      page
+        .getByRole("button", { name: `Ações do contato ${CONTATO_MANUAL}` })
+        .click({ timeout: 2_000 }),
+    () => itemRegistrar.isVisible()
+  );
+  await itemRegistrar.click();
 
   const dialog = page.getByRole("dialog");
   await expect(
@@ -165,17 +173,24 @@ test("registro manual: mentor lança a resposta e a proveniência aparece na fic
   await dialog
     .locator("#manual-melhorar")
     .fill("Some quando a rotina aperta.");
-  // via default "telefone" — o cenário real do contato. O submit só
-  // destrava com o consentimento declarado
+  // via default "telefone" — o cenário real do contato. O envio só
+  // passa com o consentimento declarado
   const submit = dialog.getByRole("button", {
     name: "Registrar resposta",
     exact: true,
   });
-  await expect(submit).toBeDisabled();
+  await submit.click();
+  await expect(
+    dialog.getByText("Marque que a pessoa autorizou o registro.")
+  ).toBeVisible();
+  const respostasSemConsentimento = await buscarViaServiceRole(
+    "terceiros_respostas",
+    `select=id&contato_id=eq.${contato.id}`
+  );
+  expect(respostasSemConsentimento).toHaveLength(0);
   await dialog
     .getByText("A pessoa autorizou o registro desta resposta")
     .click();
-  await expect(submit).toBeEnabled();
   await submit.click();
 
   // a linha vira respondida com o selo de origem — registrante, via e
@@ -220,15 +235,17 @@ test("registro manual de pessoa nova: cria o contato e grava a resposta na mesma
   await loginComSenha(page, MENTOR_EMAIL, SENHA);
   await page.goto(`/duplas/${DUPLA_ID}?aba=instrumentos`);
 
-  await page
-    .getByRole("button", { name: "Registrar resposta", exact: true })
-    .click();
   const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByRole("heading", {
-      name: "Registrar resposta de pessoa nova",
-    })
-  ).toBeVisible();
+  await agirComConfirma(
+    () =>
+      page
+        .getByRole("button", { name: "Registrar resposta", exact: true })
+        .click({ timeout: 2_000 }),
+    () =>
+      dialog
+        .getByRole("heading", { name: "Registrar resposta de pessoa nova" })
+        .isVisible()
+  );
   await dialog.locator("#manual-nome").fill("Vizinha Dona Rute");
   await dialog.locator("#manual-vinculo").click();
   await page.getByRole("option", { name: /^outro/i }).click();

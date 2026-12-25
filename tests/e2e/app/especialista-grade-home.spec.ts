@@ -109,7 +109,8 @@ test("home vazia sem grade: pendência honesta, CTA de configuração e mural an
   await expect(cta).toHaveAttribute("href", "/perfil#horarios");
 
   const ordem = await page.evaluate(() => {
-    const texto = document.body.innerText;
+    // só o conteúdo: o menu lateral também diz "Meus chamados"
+    const texto = document.querySelector("main")!.innerText;
     return {
       mural: texto.indexOf("Pedidos de especialista"),
       chamados: texto.indexOf("Meus chamados"),

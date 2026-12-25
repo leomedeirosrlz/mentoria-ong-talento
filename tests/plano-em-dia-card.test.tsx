@@ -140,11 +140,8 @@ describe("faixa com plano vivo (FR-006)", () => {
       />
     );
 
-    // suprimido: headline feliz, quadrados, passos, avisos
-    expect(alvo.textContent).not.toContain("Em dia em");
-    expect(
-      alvo.querySelector('[role="img"][aria-label*="encontros feitos"]')
-    ).toBeNull();
+    // suprimido: headline feliz, passos, avisos
+    expect(alvo.textContent).not.toContain("Em dia a partir de");
     expect(alvo.querySelector("ol")).toBeNull();
     expect(alvo.textContent).not.toContain("vence no caminho");
     // o gatilho "Combinar o plano" some — a saída é "Ver o plano"
@@ -155,13 +152,17 @@ describe("faixa com plano vivo (FR-006)", () => {
       )
     ).toBe(false);
 
-    // mantido: header, "Falta N decisões", exclusivos e o CTA pra ficha
+    // mantido: header, exclusivos, a resposta do recesso e o CTA pra ficha
     expect(alvo.textContent).toContain("Para ficar em dia");
-    expect(alvo.textContent).toContain("encontro pra repor");
-    expect(alvo.textContent).toContain(
-      "Falta a decisão do recesso pra fechar a proposta."
+    expect(alvo.textContent).toContain("Antes, registre o que já passou");
+    // mesmo destino do botão de mesmo nome no topo da ficha
+    expect(link(alvo, "Registrar 4º encontro")?.getAttribute("href")).toMatch(
+      /^\/duplas\/d-1\/registrar\//
     );
-    expect(alvo.textContent).toContain("Antes de seguir o plano");
+    // com plano valendo não há "Combinar": o recesso se responde aqui
+    expect(
+      botao(alvo, "Vamos pausar os encontros").disabled
+    ).toBe(false);
     expect(alvo.textContent).toContain("Recesso no caminho");
     expect(link(alvo, "Ver o plano")?.getAttribute("href")).toBe(
       "/duplas/d-1#acordos"
@@ -194,7 +195,7 @@ describe("faixa com plano vivo (FR-006)", () => {
     );
     expect(alvo.textContent).toContain("Nem com 1 encontro por dia fecha");
     expect(alvo.textContent).toContain("Cabem 3 dos 5 encontros");
-    expect(alvo.textContent).toContain("Falar com a coordenação");
+    expect(alvo.textContent).toContain("Pedir apoio");
     expect(link(alvo, "Ver o plano")).toBeDefined();
     desmontar();
   });
@@ -221,7 +222,7 @@ describe("faixa com plano vivo (FR-006)", () => {
         }}
       />
     );
-    expect(alvo.textContent).toContain("Em dia em");
+    expect(alvo.textContent).toContain("Em dia a partir de");
     expect(alvo.textContent).toContain(
       "Seguindo no recesso e juntando 3 pares de encontros"
     );
@@ -248,23 +249,21 @@ describe("faixa com plano vivo (FR-006)", () => {
     desmontar();
   });
 
-  it("pluraliza as decisões pendentes", () => {
+  it("na proposta o recesso se responde no card do plano, não aqui", () => {
     const { alvo, desmontar } = montar(
       <PlanoEmDiaCard
-        plano={plano({
-          recessosPendentes: [
-            { cicloEventoId: "ce-1", titulo: "A", inicio: "2026-12-22", fim: "2026-12-26" },
-            { cicloEventoId: "ce-2", titulo: "B", inicio: "2027-01-01", fim: "2027-01-05" },
-          ],
+        plano={plano()}
+        dupla={dupla({
+          planos: [{ status: "proposto" }] as Dupla["planos"],
         })}
-        dupla={dupla()}
         souMentor
         planoVivo
+        recessos={[RECESSO]}
       />
     );
-    expect(alvo.textContent).toContain(
-      "Faltam 2 decisões de recesso pra fechar a proposta."
-    );
+    // nada a alertar: o card do plano pergunta, aqui sobra só a âncora
+    expect(alvo.textContent).toBe("");
+    expect(alvo.querySelector("#plano-em-dia")).not.toBeNull();
     desmontar();
   });
 
@@ -299,7 +298,7 @@ describe("faixa com plano vivo (FR-006)", () => {
 });
 
 describe("card completo (sem combinado vivo)", () => {
-  it("projeção inteira monta: headline feliz, quadrados, passos e avisos", () => {
+  it("projeção inteira monta: headline feliz, próximo passo e avisos", () => {
     const { alvo, desmontar } = montar(
       <PlanoEmDiaCard
         plano={plano()}
@@ -308,15 +307,10 @@ describe("card completo (sem combinado vivo)", () => {
         recessos={[RECESSO]}
       />
     );
-    expect(alvo.textContent).toContain("Em dia em");
-    expect(
-      alvo.querySelector('[role="img"][aria-label*="encontros feitos"]')
-    ).not.toBeNull();
-    expect(
-      alvo
-        .querySelector('[role="img"][aria-label*="encontros feitos"]')
-        ?.getAttribute("aria-label")
-    ).toContain("de 16");
+    expect(alvo.textContent).toContain("Em dia a partir de");
+    expect(alvo.textContent).toContain("1 encontro pra repor");
+    // a jornada já está no topo da ficha: o card não repete a régua
+    expect(alvo.querySelector('[role="img"]')).toBeNull();
     expect(alvo.querySelectorAll("ol li").length).toBe(1);
     expect(alvo.textContent).toContain("vence no caminho");
     expect(alvo.textContent).toContain("Combinar o plano");
@@ -328,7 +322,7 @@ describe("card completo (sem combinado vivo)", () => {
     desmontar();
   });
 
-  it("lista e quadrados usam os passos do caminho de menor fricção", () => {
+  it("a lista usa os passos do caminho de menor fricção", () => {
     const passoCaminho = (numero: number): PassoPlano => ({
       ...PASSO,
       numero,
@@ -353,14 +347,26 @@ describe("card completo (sem combinado vivo)", () => {
     expect(alvo.textContent).toContain("Passo do caminho 6");
     expect(alvo.textContent).toContain("Passo do caminho 7");
     expect(alvo.textContent).not.toContain("Escuta ativa");
-    expect(
-      alvo.querySelector('[role="img"]')?.getAttribute("aria-label")
-    ).toContain("2 no plano");
-    // legenda textual também existe no mobile: não depende de esconder abaixo de sm
-    const legenda = [...alvo.querySelectorAll("ul")].find((u) =>
-      u.textContent?.includes("no plano")
+    // o próximo fica à vista, o resto a um toque
+    expect(alvo.querySelector("details summary")?.textContent).toContain(
+      "Ver a outra data"
     );
-    expect(legenda?.className).not.toContain("hidden");
+    expect(alvo.querySelectorAll("details ol li").length).toBe(1);
+    desmontar();
+  });
+
+  it("aviso repetido aparece uma vez, acima das datas", () => {
+    const aviso = "Depois de um encontro com tarefa prática, há uma semana.";
+    const { alvo, desmontar } = montar(
+      <PlanoEmDiaCard
+        plano={plano({
+          passos: [5, 6, 7].map((numero) => ({ ...PASSO, numero, aviso })),
+        })}
+        dupla={dupla()}
+        souMentor
+      />
+    );
+    expect(alvo.textContent?.split(aviso).length).toBe(2);
     desmontar();
   });
 });
@@ -436,7 +442,7 @@ describe("wizard staff com recesso pendente (0245)", () => {
     expect(texto).toContain("Este plano foi montado prevendo pausa no recesso. Antes de aceitar, confirmem a pausa ou escolham seguir se encontrando.");
     // staff pula a etapa interativa do recesso: depois do ritmo cai direto na revisão
     expect(texto).toContain("Pergunta 2 de 2");
-    const combinar = botao(folha(), "Combinar");
+    const combinar = botao(folha(), "Propor plano");
     expect(combinar.disabled).toBe(false);
     act(() => clicar(combinar));
     await assentar();
@@ -471,7 +477,7 @@ describe("wizard staff com recesso pendente (0245)", () => {
     const texto = folha().textContent ?? "";
     expect(texto).toContain("Este plano foi montado prevendo pausa no recesso");
     expect(texto).toContain("Pergunta 2 de 2");
-    expect(botao(folha(), "Combinar").disabled).toBe(false);
+    expect(botao(folha(), "Propor plano").disabled).toBe(false);
     desmontar();
   });
 
@@ -536,6 +542,94 @@ describe("wizard: ritmo digitado não atropela a resposta seguinte", () => {
       ritmo: 7,
       decisoes: [{ cicloEventoId: "ce-1", usa: false }],
     });
+    desmontar();
+  });
+});
+
+// o recesso respondido não é mais pendente e ainda não foi gravado: a
+// simulação seguinte volta sem ele, e a pergunta não pode sumir
+describe("wizard: recesso respondido continua na tela", () => {
+  it("segue no passo e no resumo depois da resposta", async () => {
+    const pendente = { ...SIM_STAFF, lado: "mentor" as const };
+    vi.mocked(simularPlano).mockReset();
+    vi.mocked(simularPlano).mockImplementation(async (_id, input) =>
+      input?.decisoes?.length ? { ...pendente, recessos: [] } : pendente
+    );
+    const { desmontar } = montar(
+      <CombinarPlano duplaId="d-1" lado="mentor" defaultOpen />
+    );
+    await respondeERitmo();
+    act(() =>
+      clicar(
+        folha().querySelector<HTMLInputElement>(
+          'input[name="recesso-ce-1"][value="usa"]'
+        )!
+      )
+    );
+    await assentar();
+    expect(
+      folha().querySelector('input[name="recesso-ce-1"][value="usa"]')
+    ).not.toBeNull();
+    act(() => clicar(botao(folha(), "Avançar")));
+    await assentar();
+    expect(folha().textContent).toContain("vão pausar os encontros");
+    desmontar();
+  });
+});
+
+describe("plano valendo e nada a alertar", () => {
+  it("não repete o card do plano: sobra só o recesso, com a âncora", () => {
+    const { alvo, desmontar } = montar(
+      <PlanoEmDiaCard
+        plano={plano()}
+        dupla={dupla()}
+        souMentor
+        planoVivo
+        recessos={[RECESSO]}
+      />
+    );
+    expect(alvo.textContent).not.toContain("Para ficar em dia");
+    expect(alvo.querySelector("#plano-em-dia")).not.toBeNull();
+    expect(alvo.querySelector("#recesso-dupla")).not.toBeNull();
+    expect(botao(alvo, "Vamos pausar os encontros")).toBeDefined();
+    desmontar();
+  });
+});
+
+// juntar pode zerar o atraso na conta e a simulação responder "em dia":
+// vale também quando a junção já tinha sido aceita e outra resposta muda
+describe("wizard: junção que vira 'em dia' não fecha o passo a passo", () => {
+  it("desmarca, avisa e segue nas perguntas", async () => {
+    const sim = {
+      ...SIM_STAFF,
+      lado: "mentor" as const,
+      recessos: [],
+      plano: plano({
+        passos: [5, 6].map((numero) => ({ ...PASSO, numero })),
+      }),
+    };
+    vi.mocked(simularPlano).mockReset();
+    vi.mocked(simularPlano).mockImplementation(async (_id, input) =>
+      input?.fusao?.length && input.ritmo === 3
+        ? { ...sim, plano: plano({ emDia: true, passos: [] }) }
+        : sim
+    );
+    const { desmontar } = montar(
+      <CombinarPlano duplaId="d-1" lado="mentor" defaultOpen />
+    );
+    await respondeERitmo();
+    act(() => clicar(folha().querySelector('[role="checkbox"]')!));
+    await assentar();
+    act(() =>
+      clicar(folha().querySelector('input[name="ritmo"][value="3"]')!)
+    );
+    await assentar();
+    await assentar();
+    expect(folha().textContent).not.toContain("A dupla está em dia");
+    expect(folha().textContent).toContain("Cada um ficou no seu dia");
+    expect(
+      folha().querySelector('[role="checkbox"][aria-checked="true"]')
+    ).toBeNull();
     desmontar();
   });
 });

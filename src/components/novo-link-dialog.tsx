@@ -22,7 +22,6 @@ import type {
   RelatorioLinkTipo,
 } from "@/lib/relatorio";
 import { turmaLonga } from "@/lib/turma";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FadeTroca } from "@/components/ui/etapa";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -99,31 +98,6 @@ function Copiavel({ texto, label }: { texto: string; label: string }) {
         {copiado ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
       </Button>
     </div>
-  );
-}
-
-/** Chip de resumo do recorte (rodapé do form) — pill neutro; `lime` pros
- *  números (linhas/colunas) e `warn` pro "com contato" (LGPD: dado de
- *  menor em link público pede destaque, não passa batido). */
-function ChipRecorte({
-  tom,
-  children,
-}: {
-  tom?: "neutro" | "lime" | "warn";
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        tom === "lime" && "bg-[var(--brand-lime)] text-[var(--brand-ink)]",
-        tom === "warn" &&
-          "border border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-text)]",
-        (!tom || tom === "neutro") && "bg-foreground text-background"
-      )}
-    >
-      {children}
-    </span>
   );
 }
 
@@ -354,7 +328,7 @@ function NovoLinkForm({
   return (
     <FadeTroca chave={resultado ? "pronto" : "form"} foco>
       {resultado ? (
-        <>
+        <div className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Link criado</DialogTitle>
             <DialogDescription>
@@ -377,8 +351,8 @@ function NovoLinkForm({
                 <p className="flex items-start gap-2 rounded-lg bg-[var(--brand-lime)]/15 p-3 text-xs leading-relaxed text-foreground">
                   <Warning size={15} className="mt-0.5 shrink-0" aria-hidden />
                   <span>
-                    A senha não fica salva em texto, só o hash. Se perder, gere
-                    uma nova em “Compartilhar → Redefinir senha”.
+                    Guarde agora: não dá pra ver essa senha depois. Se perder,
+                    crie outra em “Compartilhar”, em “Redefinir senha”.
                   </span>
                 </p>
               </>
@@ -392,9 +366,9 @@ function NovoLinkForm({
               <Button onClick={fechar}>Concluir</Button>
             </DialogFooter>
           </div>
-        </>
+        </div>
       ) : (
-        <>
+        <div className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Novo link público</DialogTitle>
             <DialogDescription>
@@ -730,46 +704,28 @@ function NovoLinkForm({
               </AvisoExposicao>
             )}
 
-            {/* resumo do recorte no RODAPÉ do form (decisão 201): o que vai no
-                link, num relance — substitui a prévia/miniatura */}
-            <div className="space-y-1.5 border-t border-border pt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Recorte do link
-              </p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <ChipRecorte>{TIPO_RELATORIO_LABEL[tipo]}</ChipRecorte>
-                {tipo !== "assinaturas" && (
-                  <ChipRecorte>
-                    {turma ? turmaLonga(turma) : "Todas as turmas"}
-                  </ChipRecorte>
-                )}
-                {tipo === "grade" && (
-                  <>
-                    <ChipRecorte tom="lime">
-                      {colunasPublicadas.length}{" "}
-                      {colunasPublicadas.length === 1 ? "coluna" : "colunas"}
-                    </ChipRecorte>
-                    {/* "N linhas" conta a grade NA TELA — só vale enquanto o
-                        recorte aqui ainda é o importado (turma + granularidade);
-                        divergiu, o número seria mentira */}
-                    {configInicial?.linhas != null &&
-                      turma === (configInicial.turma ?? "") &&
-                      gran === configInicial.granularidade && (
-                        <ChipRecorte tom="lime">
-                          {configInicial.linhas}{" "}
-                          {configInicial.linhas === 1 ? "linha" : "linhas"}
-                        </ChipRecorte>
-                      )}
-                    {exporContato ? (
-                      <ChipRecorte tom="warn">com contato</ChipRecorte>
-                    ) : (
-                      <ChipRecorte>sem contato</ChipRecorte>
-                    )}
-                  </>
-                )}
-                {semSenha && <ChipRecorte tom="warn">sem senha</ChipRecorte>}
-              </div>
-            </div>
+            {/* resumo do recorte no rodapé do form (decisão 201): o que vai no
+                link, num relance. "N linhas" conta a grade na tela, então só
+                vale enquanto turma e granularidade são as importadas */}
+            <p className="border-t border-border pt-3 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Recorte do link:</span>{" "}
+              {[
+                TIPO_RELATORIO_LABEL[tipo],
+                tipo !== "assinaturas" &&
+                  (turma ? turmaLonga(turma) : "Todas as turmas"),
+                tipo === "grade" &&
+                  `${colunasPublicadas.length} ${colunasPublicadas.length === 1 ? "coluna" : "colunas"}`,
+                tipo === "grade" &&
+                  configInicial?.linhas != null &&
+                  turma === (configInicial.turma ?? "") &&
+                  gran === configInicial.granularidade &&
+                  `${configInicial.linhas} ${configInicial.linhas === 1 ? "linha" : "linhas"}`,
+                tipo === "grade" && (exporContato ? "com contato" : "sem contato"),
+                semSenha && "sem senha",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
 
             {erro && (
               <p role="alert" className="text-sm text-destructive">
@@ -786,7 +742,7 @@ function NovoLinkForm({
               </Button>
             </DialogFooter>
           </div>
-        </>
+        </div>
       )}
     </FadeTroca>
   );

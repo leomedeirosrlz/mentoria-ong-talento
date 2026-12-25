@@ -243,7 +243,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });
 
     // a linha nova cai em Próximos — o link entra depois pelo ⋯ (530: a
-    // sugestão é o fluxo enxuto, "Editar link da chamada" é gesto dela)
+    // sugestão é o fluxo enxuto, "Adicionar link da chamada" é gesto dela)
     const proximos = page.locator(
       'section[aria-labelledby="agenda-proximos"]'
     );
@@ -255,17 +255,17 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     });
     await abrirMenuEncontro(page, linha6);
     await page
-      .getByRole("menuitem", { name: "Editar link da chamada" })
+      .getByRole("menuitem", { name: "Adicionar link da chamada" })
       .click();
     await dialog.locator("#link").fill("https://meet.google.com/e2e-agenda");
-    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await dialog.getByRole("button", { name: "Salvar link" }).click();
     await expect(page.getByText("Link atualizado.")).toBeVisible({
       timeout: 15_000,
     });
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });
     await abrirMenuEncontro(page, linha6);
     await expect(
-      page.getByRole("menuitem", { name: "Link da chamada", exact: true })
+      page.getByRole("menuitem", { name: "Abrir a chamada", exact: true })
     ).toHaveAttribute("href", "https://meet.google.com/e2e-agenda", {
       timeout: 15_000,
     });
@@ -359,15 +359,16 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     );
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
-      () => linha(proximos, 7).getByRole("button", { name: "Remarcar" }).click(),
+      () =>
+        linha(proximos, 7)
+          .getByRole("button", { name: "Remarcar encontro" })
+          .click(),
       () => dialog.isVisible()
     );
 
     await preencherDiaHora(dialog, emDias(14));
-    // a data mudou → o hint some e o motivo passa a ser exigido
-    await expect(
-      dialog.getByText("Só precisa se mudar a data.")
-    ).toHaveCount(0);
+    // a data mudou → o motivo aparece e passa a ser exigido
+    await expect(dialog.locator("#motivo-select")).toBeVisible();
     await dialog.locator("#motivo-select").click();
     await page.getByRole("option", { name: "Conflito de agenda" }).click();
     await dialog
@@ -411,14 +412,16 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     );
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
-      () => linha(proximos, 9).getByRole("button", { name: "Remarcar" }).click(),
+      () =>
+        linha(proximos, 9)
+          .getByRole("button", { name: "Remarcar encontro" })
+          .click(),
       () => dialog.isVisible()
     );
 
-    // data intacta → o hint fica e o motivo não é exigido
-    await expect(
-      dialog.getByText("Só precisa se mudar a data.")
-    ).toBeVisible();
+    // data intacta → o motivo nem aparece
+    await expect(dialog.locator("#link")).toBeVisible();
+    await expect(dialog.locator("#motivo-select")).toHaveCount(0);
     await dialog.locator("#link").fill("https://meet.google.com/e2e-test");
     await dialog
       .getByRole("button", { name: "Confirmar remarcação" })
@@ -457,19 +460,23 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
       'section[aria-labelledby="agenda-proximos"]'
     );
     const dialog = page.getByRole("dialog");
-    // "Desmarcar" mora no ⋯ da linha — a primária do agendado sem link é
-    // o "Remarcar" (530)
+    // "Desmarcar encontro" mora no ⋯ da linha — a primária do agendado sem link é
+    // o "Remarcar encontro" (530)
     await agirComConfirma(
       () =>
         abrirMenuEncontro(page, linha(proximos, 10)).then(() =>
-          page.getByRole("menuitem", { name: "Desmarcar" }).click()
+          page
+            .getByRole("menuitem", { name: "Desmarcar encontro" })
+            .click()
         ),
       () =>
         dialog
           .getByRole("heading", { name: "Desmarcar o encontro?" })
           .isVisible()
     );
-    await dialog.getByRole("button", { name: "Desmarcar" }).click();
+    await dialog
+      .getByRole("button", { name: "Desmarcar encontro" })
+      .click();
 
     await expect(page.getByText("Encontro desmarcado.")).toBeVisible({
       timeout: 15_000,
@@ -515,7 +522,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
           .isVisible()
     );
     await dialog
-      .getByRole("button", { name: "Sim, não aconteceu" })
+      .getByRole("button", { name: "Marcar como não realizado" })
       .click();
 
     await expect(
@@ -558,11 +565,11 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     );
     // confirma no estado final, não no toast (passageiro): o agendado do
     // jovem vira realizado DELE (created_by=jovem → retroDele) e a linha
-    // ganha o "Corrigir" à vista — a pendência "Avaliar" não serve de
+    // ganha o "Corrigir data" à vista — a pendência "Avaliar" não serve de
     // régua porque pode cair no "e mais N" colapsado. O click tem teto
     // próprio — um click sem timeout esperaria no botão preso
     const corrigir = linha(historico, 7).getByRole("button", {
-      name: "Corrigir",
+      name: "Corrigir data",
     });
     // o gesto mora no card "Precisa de você" ("Já aconteceu"), não na linha
     await agirComConfirma(
@@ -708,7 +715,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await agirComConfirma(
       () =>
         page
-          .getByRole("button", { name: /Agendar (encontro|próximo)/ })
+          .getByRole("button", { name: /^Agendar \d+º encontro$/ })
           // .first: a home pode mostrar o CTA no "O que fazer agora" e na
           // agenda da semana — os dois abrem o mesmo dialog
           .first()
@@ -770,15 +777,17 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await agirComConfirma(
       () =>
         abrirMenuEncontro(page, linha5).then(() =>
-          page.getByRole("menuitem", { name: "Editar link da chamada" }).click()
+          page
+            .getByRole("menuitem", { name: "Adicionar link da chamada" })
+            .click()
         ),
       () =>
         dialog
-          .getByRole("heading", { name: "Editar link da chamada" })
+          .getByRole("heading", { name: "Adicionar link da chamada" })
           .isVisible()
     );
     await dialog.locator("#link").fill("https://meet.google.com/e2e-jovem");
-    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await dialog.getByRole("button", { name: "Salvar link" }).click();
 
     // toast + refresh: o roundtrip action→router.refresh em preview frio
     // passa dos 5s default — a régua da suite é 15s pós-write
@@ -786,11 +795,11 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
       timeout: 15_000,
     });
     await expect(dialog).not.toBeVisible({ timeout: 15_000 });
-    // "Link da chamada" fora da janela vira item do ⋯ (530) — abre o
+    // "Abrir a chamada" fora da janela vira item do ⋯ (530) — abre o
     // menu e o href do menuitem aponta o link novo (+12d nunca é janela)
     await abrirMenuEncontro(page, linha5);
     await expect(
-      page.getByRole("menuitem", { name: "Link da chamada", exact: true })
+      page.getByRole("menuitem", { name: "Abrir a chamada", exact: true })
     ).toHaveAttribute("href", "https://meet.google.com/e2e-jovem", {
       timeout: 15_000,
     });
@@ -827,7 +836,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await entrarComoJovem(page);
     await page.goto("/jovem/agenda");
 
-    // agendado vencido cai no histórico — o "Remarcar" mora no ⋯ da linha
+    // agendado vencido cai no histórico — o "Remarcar encontro" mora no ⋯ da linha
     // junto do "Não aconteceu" (a RPC aceita fonte passada → alvo futuro).
     // A lista densa mostra só os 5 mais recentes: quando há mais, o nº4
     // antigo pede o "Ver histórico completo" antes de localizar a linha
@@ -842,17 +851,19 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     await agirComConfirma(
       () =>
         abrirMenuEncontro(page, linha(historico, 4)).then(() =>
-          page.getByRole("menuitem", { name: /^(Remarcar|Outra data)/ }).click()
+          page
+            .getByRole("menuitem", { name: "Remarcar encontro" })
+            .click()
         ),
       () =>
-        dialog.getByRole("heading", { name: "4º encontro" }).isVisible()
+        dialog
+          .getByRole("heading", { name: "Remarcar o 4º encontro" })
+          .isVisible()
     );
 
     await preencherDiaHora(dialog, emDias(9));
-    // data mudou → o hint some e o motivo passa a ser exigido
-    await expect(
-      dialog.getByText("Só precisa se mudar a data.")
-    ).toHaveCount(0);
+    // data mudou → o motivo aparece e passa a ser exigido
+    await expect(dialog.locator("#motivo-select")).toBeVisible();
     await dialog.locator("#motivo-select").click();
     await page.getByRole("option", { name: "Conflito de agenda" }).click();
     await dialog
@@ -929,20 +940,20 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await page.goto("/jovem/agenda");
 
     const dialog = page.getByRole("dialog");
-    // o gatilho do header encurtou pra "Registrar encontro" (530) e fica
+    // o gatilho "Registrar encontro já realizado" (530) fica
     // sempre visível — sem elegível o dialog abre o empty-state. O card
     // "Próximo passo" pode render um gatilho irmão com o mesmo rótulo →
     // .first() pega o do header (os dois abrem o mesmo dialog)
     await agirComConfirma(
       () =>
         page
-          .getByRole("button", { name: "Registrar encontro" })
+          .getByRole("button", { name: "Registrar encontro já realizado" })
           .first()
           .click(),
       () =>
         dialog
           .getByRole("heading", {
-            name: "Registrar encontro que já aconteceu",
+            name: "Registrar encontro já realizado",
           })
           .isVisible()
     );
@@ -952,7 +963,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await preencherDiaHora(dialog, emDias(-3));
     // 0248: atraso não pede motivo; o registro nasce marcado como tardio
     await dialog
-      .getByRole("button", { name: "Registrar e continuar" })
+      .getByRole("button", { name: "Registrar encontro", exact: true })
       .click();
 
     await expect(
@@ -967,8 +978,8 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await page.getByRole("button", { name: "Agora não" }).click();
 
     // born-realizado no histórico: o realizado não carimba badge (o
-    // CheckCircle já diz) e a linha ganha os gestos do criador (Corrigir à
-    // vista / Desfazer no ⋯ — enquanto o mentor não registra). O
+    // CheckCircle já diz) e a linha ganha os gestos do criador (Corrigir data
+    // à vista / Desfazer registro no ⋯ — enquanto o mentor não registra). O
     // "avaliável" se prova no avaliacao_links mintado pela 0071 (abaixo) —
     // a pendência "Avaliar" pode cair no "e mais N" colapsado e não é
     // régua confiável
@@ -977,13 +988,13 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     );
     const linha6 = linha(historico, 6);
     await expect(
-      linha6.getByRole("button", { name: "Corrigir" })
+      linha6.getByRole("button", { name: "Corrigir data" })
     ).toBeVisible({ timeout: 15_000 });
-    // "Desfazer" mora no ⋯ da linha — a primária do retroativo dele é o
-    // "Corrigir" (530)
+    // "Desfazer registro" mora no ⋯ da linha — a primária do retroativo
+    // dele é o "Corrigir data" (530)
     await abrirMenuEncontro(page, linha6);
     await expect(
-      page.getByRole("menuitem", { name: "Desfazer" })
+      page.getByRole("menuitem", { name: "Desfazer registro" })
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
@@ -1055,7 +1066,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     // Corrigir: dialog prefilled com a data declarada, nº fixo
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
-      () => linha7.getByRole("button", { name: "Corrigir" }).click(),
+      () => linha7.getByRole("button", { name: "Corrigir data" }).click(),
       () =>
         dialog
           .getByRole("heading", { name: "Corrigir a data do 7º encontro" })
@@ -1090,7 +1101,9 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     await agirComConfirma(
       () =>
         abrirMenuEncontro(page, linha7).then(() =>
-          page.getByRole("menuitem", { name: "Desfazer" }).click()
+          page
+            .getByRole("menuitem", { name: "Desfazer registro" })
+            .click()
         ),
       () =>
         dialog
@@ -1098,7 +1111,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
           .isVisible()
     );
     await dialog
-      .getByRole("button", { name: "Sim, desfazer" })
+      .getByRole("button", { name: "Desfazer registro" })
       .click();
     await expect(page.getByText("Registro desfeito.")).toBeVisible({
       timeout: 15_000,
@@ -1359,9 +1372,15 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     await page.goto(`/duplas/${DUPLA_ID}`);
 
     // a primária ficou com a pendência de menor nº — o 8º em limbo
-    await expect(
-      page.getByRole("link", { name: "Registrar 8º encontro" })
-    ).toBeVisible();
+    // o cartão "Para ficar em dia" repete o botão: nome igual, destino igual
+    const registrar = page.getByRole("link", { name: "Registrar 8º encontro" });
+    await expect(registrar.first()).toBeVisible();
+    const destinos = await registrar.evaluateAll((links) =>
+      links.map((a) => a.getAttribute("href"))
+    );
+    expect([...new Set(destinos)]).toEqual([
+      `/duplas/${DUPLA_ID}/registrar/${IDS.encontroFixture}`,
+    ]);
 
     // a barra expõe até duas rotinas em linha: "Agendar Nº" pode estar ali
     // (segunda vaga) ou no ⋯ quando as duas já estão ocupadas
@@ -1386,7 +1405,7 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     await item.click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: `${numero}º encontro` })
+      dialog.getByRole("heading", { name: `Registrar o ${numero}º encontro` })
     ).toBeVisible();
     await expect(
       dialog.getByRole("button", { name: "Registrar encontro" })

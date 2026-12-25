@@ -63,7 +63,8 @@ import {
   type OrdemCol,
   type OrdemDupla,
 } from "@/lib/duplas-ordem";
-import { DuplaAvatares } from "@/components/dupla-avatares";
+import { Avatar } from "@/components/avatar";
+import { avatarPublicUrl } from "@/lib/avatar";
 import { DuplaNomes } from "@/components/dupla-nomes";
 import { DuplaLinha, GRID_DUPLA_LG, type TomSituacao } from "@/components/dupla-linha";
 import { DuplaLinhaMenu } from "@/components/dupla-linha-menu";
@@ -496,7 +497,7 @@ function ColunaOrdenavel({
       // leitor ignora. O estado vai no nome acessível (a seta é aria-hidden)
       aria-label={`Ordenar por ${dica}: ${ativa ? ORDEM_ROTULO[col][String(ordem!.dir) as "1" | "-1"] : "por prioridade"}`}
       title={`Ordenar por ${dica}`}
-      className="inline-flex w-fit cursor-pointer items-center gap-1 rounded-sm text-left uppercase tracking-[0.08em] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex w-fit cursor-pointer items-center gap-1 rounded-sm text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {rotulo}
       <span aria-hidden className="w-3 text-[10px]">
@@ -516,7 +517,7 @@ function CabecalhoColunas({
   return (
     <div
       className={cn(
-        "hidden border-b border-border px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground @4xl:grid @4xl:gap-x-3",
+        "hidden border-b border-border px-5 py-2.5 text-xs font-semibold text-muted-foreground @4xl:grid @4xl:gap-x-3",
         GRID_DUPLA_LG
       )}
     >
@@ -1434,7 +1435,7 @@ function VisaoCoordenacao({
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
           {turmas.length > 1 && (
             <span className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
-              <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
+              <span className="shrink-0 text-xs font-semibold text-muted-foreground">
                 Turma
               </span>
               <FilterChipRow
@@ -2167,167 +2168,121 @@ function VisaoMentor({
                 ].includes(x.tipo)
               )
               .map((x) => `${x.texto}${x.detalhe ? ` · ${x.detalhe}` : ""}`);
+            const mentorado = d.mentorado.nome_social ?? d.mentorado.nome;
+            const primeiroNome = mentorado.split(" ")[0];
+            // quem lê é o próprio mentor: o card é sobre o mentorado dele
+            const proximo =
+              d.status !== "ativa" || pendente
+                ? null
+                : s.proximo?.data_hora
+                  ? `Próximo encontro: ${formatDateTime(s.proximo.data_hora)}`
+                  : "Falta agendar o próximo encontro";
             return (
               <article
                 key={d.id}
                 style={{ "--i": Math.min(idx, 10) } as CSSProperties}
-                className="group animate-enter relative grid grid-cols-1 gap-2 rounded-xl border border-border bg-card p-3 shadow-[var(--shadow-border)] transition-colors hover:bg-muted/50"
+                className="group animate-enter relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-border)] transition-colors hover:bg-muted/50"
               >
                 {/* card inteiro abre a ficha (stretched link, mesmo padrão
                     da DuplaLinha — REALIZA-241): cobre o card em z-10 e
-                    só o "Registrar encontro" sobe pra z-20. Pill e chevron
-                    são decorativos — 1 tab-stop por card */}
+                    só o "Registrar" sobe pra z-20 */}
                 <Link
                   href={`/duplas/${d.id}`}
                   prefetch={false}
-                  aria-label={`Ver ficha da dupla de ${(d.mentorado.nome_social ?? d.mentorado.nome).split(" ")[0]}`}
+                  aria-label={`Abrir dupla com ${primeiroNome}`}
                   className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <header className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold">
-                    <DuplaAvatares mentor={d.mentor} mentorado={d.mentorado} size={28} />
-                    <DuplaNomes
-                      mentor={d.mentor.nome_social ?? d.mentor.nome}
-                      mentorado={d.mentorado.nome_social ?? d.mentorado.nome}
-                    />
-                    {d.turma && (
-                      <span
-                        title={d.turma}
-                        className="rounded border border-border px-1.5 py-px text-[11px] font-semibold text-muted-foreground"
-                      >
-                        {turmaLonga(d.turma)}
-                      </span>
-                    )}
-                  </p>
-                  {/* sem botão "Abrir ficha" — o card inteiro é o link; o
-                      chevron é a dica visual de que ele abre */}
-                  <span className="flex items-center gap-2">
-                    {apoioProprio ? (
-                      <Pill tom="atencao">
-                        <span aria-hidden className="size-1.5 rounded-full bg-current" />
-                        Apoio solicitado
-                      </Pill>
-                    ) : (
-                      <Pill tom={estado.tom}>
-                        <span aria-hidden className="size-1.5 rounded-full bg-current" />
-                        {estado.label}
-                      </Pill>
-                    )}
-                    <CaretRight
-                      aria-hidden
-                      size={16}
-                      weight="bold"
-                      className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                    />
-                  </span>
+                <header className="flex items-start gap-3">
+                  <Avatar
+                    nome={mentorado}
+                    src={
+                      d.mentorado.avatar_path
+                        ? avatarPublicUrl(d.mentorado.avatar_path)
+                        : null
+                    }
+                    papel="mentorado"
+                    size={40}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-base font-semibold break-words">{mentorado}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {[
+                        d.turma ? turmaLonga(d.turma) : null,
+                        progressoTrilha({ esp: ehEsp, feitos, total }),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  {apoioProprio ? (
+                    <Pill tom="apoio">Apoio solicitado</Pill>
+                  ) : (
+                    <Pill tom={estado.tom}>{estado.label}</Pill>
+                  )}
                 </header>
 
-                {/* feito × esperado com o tick do calendário */}
                 <div
-                  role="img"
-                  aria-label={
-                    s.esperado > 0 && !ehEsp
-                      ? `${feitos} encontros feitos de ${s.esperado} esperados até hoje, de ${total}`
-                      : progressoTrilha({ esp: ehEsp, feitos, total })
-                  }
+                  aria-hidden
+                  className="h-2 overflow-hidden rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)]"
                 >
-                  <div className="relative h-2 rounded-full border border-border bg-muted">
-                    <div
-                      className={cn(
-                        "absolute inset-y-0 left-0 rounded-l-full",
-                        s.semaforo === "risco"
-                          ? "bg-[var(--danger)]"
-                          : s.semaforo === "atencao"
-                            ? "bg-[var(--warn)]"
-                            : "bg-muted-foreground"
-                      )}
-                      style={{
-                        width: `${total > 0 ? Math.min((feitos / total) * 100, 100) : 0}%`,
-                      }}
-                    />
-                    {/* sem cronograma não há "esperado" (dupla histórica de
-                        outro ciclo) — tick no 0 e "× 0 esperados" mentiriam
-                        contra os feitos */}
-                    {s.esperado > 0 && (
-                      <span
-                        aria-hidden
-                        className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 rounded bg-foreground"
-                        style={{
-                          left: `${total > 0 ? Math.min((s.esperado / total) * 100, 100) : 0}%`,
-                        }}
-                      />
+                  <div
+                    className={cn(
+                      "h-full",
+                      s.semaforo === "risco"
+                        ? "bg-[var(--danger)]"
+                        : s.semaforo === "atencao"
+                          ? "bg-[var(--warn)]"
+                          : "bg-muted-foreground"
                     )}
-                  </div>
-                  <span className="mt-1.5 block text-xs text-muted-foreground">
-                    <b className="text-foreground">{feitos}</b> feitos
-                    {s.esperado > 0 && (
-                      <>
-                        {" "}
-                        × <b className="text-foreground">{s.esperado}</b>{" "}
-                        esperados
-                      </>
-                    )}
-                  </span>
+                    style={{
+                      width: `${total > 0 ? Math.min((feitos / total) * 100, 100) : 0}%`,
+                    }}
+                  />
                 </div>
 
-                {/* próximo passo — a pendência ganha o botão aqui dentro:
-                    o passo descrito e a ação dele moram no mesmo bloco,
-                    sem faixa-footer no fim do card (v6a) */}
-                <div className="flex items-start gap-2.5 rounded-[10px] bg-muted px-3 py-2.5 text-sm">
-                  <Clock size={15} aria-hidden className="mt-0.5 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
-                      Próximo passo
-                    </span>
-                    <b className="block">
-                      {pendente
-                        ? `Registrar o ${pendente.numero}º encontro`
-                        : s.proximo?.data_hora
-                          ? `Encontro ${s.proximo.numero}, ${formatDateTime(s.proximo.data_hora)}`
-                          : d.status === "ativa"
-                            ? "Agendar o próximo encontro"
-                            : estado.label}
-                    </b>
-                    {pendente && (
-                      <Link
-                        href={`/duplas/${d.id}#registrar-${pendente.id}`}
-                        prefetch={false}
-                        className={cn(buttonVariants({ size: "sm" }), "relative z-20 mt-2")}
-                      >
-                        Registrar encontro {pendente.numero}
-                      </Link>
-                    )}
-                  </div>
-                </div>
-
-                {/* pendências dele */}
-                <div>
-                  <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
-                    Pendências
-                  </span>
-                  <ul className="mt-1 grid gap-1 text-sm">
-                    {pends.length === 0 && !apoioProprio ? (
-                      <li className="flex items-start gap-2 text-[var(--ok-text)]">
-                        <span aria-hidden className="mt-1">✓</span>
-                        Nada seu pendente
+                {(pends.length > 0 || proximo || apoioProprio) && (
+                  <ul className="grid gap-1 text-sm">
+                    {pends.map((p, j) => (
+                      <li key={j} className="flex items-start gap-2 text-[var(--warn-text)]">
+                        <Clock size={14} aria-hidden className="mt-0.5 shrink-0" />
+                        {p}
                       </li>
-                    ) : (
-                      <>
-                        {pends.map((p, j) => (
-                          <li key={j} className="flex items-start gap-2 text-[var(--warn-text)]">
-                            <Clock size={14} aria-hidden className="mt-0.5 shrink-0" />
-                            {p}
-                          </li>
-                        ))}
-                        {apoioProprio && (
-                          <li className="flex items-start gap-2 text-muted-foreground">
-                            <Lifebuoy size={14} aria-hidden className="mt-0.5 shrink-0" />
-                            Apoio solicitado. A coordenação entra em contato com você
-                          </li>
-                        )}
-                      </>
+                    ))}
+                    {proximo && <li>{proximo}</li>}
+                    {apoioProprio && (
+                      <li className="flex items-start gap-2 text-muted-foreground">
+                        <Lifebuoy size={14} aria-hidden className="mt-0.5 shrink-0" />
+                        A coordenação vai entrar em contato com você
+                      </li>
                     )}
                   </ul>
+                )}
+
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+                  {pendente && (
+                    <Link
+                      href={`/duplas/${d.id}#registrar-${pendente.id}`}
+                      prefetch={false}
+                      className={cn(
+                        buttonVariants({ size: "lg" }),
+                        "relative z-20 max-sm:w-full"
+                      )}
+                    >
+                      Registrar {pendente.numero}º encontro
+                    </Link>
+                  )}
+                  {/* decorativo: o link que cobre o card é quem abre */}
+                  <span
+                    aria-hidden
+                    className="ml-auto inline-flex items-center gap-1 text-sm font-medium"
+                  >
+                    Abrir dupla
+                    <CaretRight
+                      size={14}
+                      weight="bold"
+                      className="transition-transform group-hover:translate-x-0.5"
+                    />
+                  </span>
                 </div>
               </article>
             );
@@ -2496,7 +2451,7 @@ function VisaoEspecialista({
                 <div className="flex items-start gap-2.5 rounded-[10px] bg-muted px-3 py-2.5 text-sm">
                   <Clock size={15} aria-hidden className="mt-0.5 shrink-0" />
                   <div>
-                    <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-[11px]">
+                    <span className="block text-xs font-semibold text-muted-foreground">
                       Próxima sessão
                     </span>
                     <b className="block">

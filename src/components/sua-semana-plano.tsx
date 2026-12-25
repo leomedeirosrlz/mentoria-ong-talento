@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CaretDown, CaretRight } from "@phosphor-icons/react/dist/ssr";
+import { BookOpen, CaretDown, CaretRight } from "@phosphor-icons/react/dist/ssr";
 import {
   PillPlano,
   QuadradosCombinado,
   fraseDoCombinado,
 } from "@/components/plano-em-dia-pecas";
+import { diaCurto } from "@/lib/plano-combinado";
 import { buttonVariants } from "@/components/ui/button";
 import type { SemanaPlano } from "@/lib/sua-semana";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,22 @@ export function SuaSemanaPlano({
   const numeroDoDisclosure = semana.vinculo ?? proximoPasso?.numero ?? null;
   const faixa = superficie === "faixa";
   const contagemResumo = `${semana.resumo.feitos} de ${semana.resumo.total} feitos`;
+  const mentor = perspectiva === "mentor";
+  // o card do mentor já mostra o encontro marcado: pedir "o próximo" do
+  // mesmo número sem dizer isso lê como contradição
+  // confirmar um passo que já tem encontro marcado MUDA o dia dele
+  // (plano_aplicar_passo): dizer antes, e não empurrar como ação principal
+  const jaMarcado = mentor && semana.vinculo != null && semana.vinculo === proximoPasso?.numero;
+  const texto =
+    mentor && f.cta === "Confirmar data" && proximoPasso
+      ? jaMarcado
+        ? `Ele já está marcado, mas o plano sugere ${diaCurto(proximoPasso.data)}. Se confirmar essa data, o encontro muda de dia.`
+        : `Falta a data do ${proximoPasso.numero}º encontro no plano. Sugestão: ${diaCurto(proximoPasso.data)}.`
+      : f.texto;
+  const mostraConfirmar =
+    f.cta !== "Ver e responder" &&
+    semana.estado === "ativo" &&
+    Boolean(confirmarHref && proximoPasso);
 
   return (
     <div
@@ -74,40 +91,32 @@ export function SuaSemanaPlano({
           : "mt-4 border-t border-foreground/10 pt-4"
       )}
     >
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-x-2 gap-y-1.5",
-          faixa && "justify-between"
-        )}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
         <PillPlano tom={f.tom}>{f.pill}</PillPlano>
-        {faixa ? (
-          <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-            {contagemResumo}
-          </span>
-        ) : (
-          semana.ritmo && (
-            <span className="text-xs text-muted-foreground">{semana.ritmo}</span>
-          )
-        )}
+        <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+          {contagemResumo}
+        </span>
       </div>
 
       {/* o vínculo é o que distingue "um encontro" de "um passo do
           combinado" — só quando o próximo é passo do plano */}
       {semana.vinculo != null && (
-        <p className={cn("text-sm font-medium", faixa && "hidden sm:block")}>
-          O {semana.vinculo}º encontro é passo do plano com {quem}.
+        <p className={cn("text-sm font-medium", faixa && !mentor && "hidden sm:block")}>
+          O {semana.vinculo}º encontro faz parte do plano que {quem} combinou.
         </p>
       )}
 
       <p className="text-sm leading-snug text-pretty">
-        {f.texto}
-        {faixa && semana.ritmo && (
-          <span className="text-muted-foreground"> ({semana.ritmo})</span>
+        {texto}
+        {semana.ritmo && (
+          <span className="text-muted-foreground">
+            {mentor ? ` O ritmo é de ${semana.ritmo}.` : ` (${semana.ritmo})`}
+          </span>
         )}
       </p>
 
-      <QuadradosCombinado resumo={semana.resumo} ocultarRotulo={faixa} />
+      {/* no card do mentor a contagem acima já diz tudo; a barra pedia legenda */}
+      {!mentor && <QuadradosCombinado resumo={semana.resumo} ocultarRotulo />}
 
       <div className="flex flex-wrap items-center gap-2">
         {f.cta === "Ver e responder" ? (
@@ -118,8 +127,11 @@ export function SuaSemanaPlano({
           <Link
             href={responderHref ?? confirmarHref ?? combinadoHref}
             className={cn(
-              buttonVariants({ size: "sm" }),
-              "group min-h-11 md:pointer-fine:min-h-8",
+              buttonVariants({
+                variant: mentor && acaoSecundaria ? "outline" : "default",
+                size: "lg",
+              }),
+              "group",
               faixa && "flex-1 sm:flex-none"
             )}
           >
@@ -131,16 +143,13 @@ export function SuaSemanaPlano({
           </Link>
         ) : (
           <>
-            {semana.estado === "ativo" && confirmarHref && proximoPasso && (
+            {mostraConfirmar && (
               <Link
-                href={confirmarHref}
-                className={cn(
-                  buttonVariants({
-                    variant: acaoSecundaria ? "outline" : "default",
-                    size: "sm",
-                  }),
-                  "min-h-11 md:pointer-fine:min-h-8"
-                )}
+                href={confirmarHref!}
+                className={buttonVariants({
+                  variant: acaoSecundaria || jaMarcado ? "outline" : "default",
+                  size: "lg",
+                })}
               >
                 Confirmar data
               </Link>
@@ -149,14 +158,16 @@ export function SuaSemanaPlano({
               href={combinadoHref}
               className={cn(
                 buttonVariants({
-                  variant:
-                    acaoSecundaria ||
-                    (semana.estado === "ativo" && confirmarHref && proximoPasso)
+                  variant: mostraConfirmar
+                    ? mentor
+                      ? "ghost"
+                      : "outline"
+                    : acaoSecundaria
                       ? "outline"
                       : "default",
-                  size: "sm",
+                  size: "lg",
                 }),
-                "group min-h-11 md:pointer-fine:min-h-8",
+                "group",
                 faixa && "flex-1 bg-card sm:flex-none"
               )}
             >
@@ -173,16 +184,14 @@ export function SuaSemanaPlano({
 
       {numeroDoDisclosure != null && materiais != null && materiais.length > 0 && (
         <details className="group/mat">
-          <summary
-            className={cn(
-              "inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden",
-              faixa && "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            Roteiro e materiais do {numeroDoDisclosure}º encontro
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <BookOpen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">
+              Roteiro e materiais do {numeroDoDisclosure}º encontro
+            </span>
             <CaretDown
               aria-hidden
-              className="size-3.5 transition-transform group-open/mat:rotate-180"
+              className="size-4 shrink-0 text-muted-foreground transition-transform group-open/mat:rotate-180"
             />
           </summary>
           <ul className="mt-1.5 space-y-1 text-sm">
