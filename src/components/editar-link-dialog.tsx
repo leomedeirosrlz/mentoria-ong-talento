@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { PencilSimple } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { salvarLinkEncontro } from "@/lib/actions";
+import { linkSeguro } from "@/lib/ciclo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,7 +32,6 @@ export function EditarLinkDialog({
   onSaved,
   open: openProp,
   onOpenChange,
-  titulo = "Editar link da chamada",
 }: {
   encontroId: string;
   /** Link gravado — o campo abre preenchido; null = ainda não tem link. */
@@ -44,13 +44,14 @@ export function EditarLinkDialog({
   /** Modo controlado (opcional) — o menu de ações abre o dialog direto. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Deve repetir o nome do gatilho ("Adicionar…" quando não há link). */
-  titulo?: string;
 }) {
   const [openInterno, setOpenInterno] = useState(false);
   const open = openProp ?? openInterno;
   const [pending, start] = useTransition();
   const router = useRouter();
+  const titulo = linkSeguro(linkAtual)
+    ? "Editar link da chamada"
+    : "Adicionar link da chamada";
 
   function mudaOpen(o: boolean) {
     setOpenInterno(o);
@@ -85,8 +86,8 @@ export function EditarLinkDialog({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Editar link da chamada"
-                title="Editar link da chamada"
+                aria-label={titulo}
+                title={titulo}
                 className="shrink-0 text-muted-foreground"
               >
                 <PencilSimple aria-hidden />

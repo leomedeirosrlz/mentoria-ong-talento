@@ -585,11 +585,6 @@ export function EncontroRow({
                 <EditarLinkDialog
                   encontroId={encontro.id}
                   linkAtual={encontro.link}
-                  titulo={
-                    linkSeguro(encontro.link)
-                      ? undefined
-                      : "Adicionar link da chamada"
-                  }
                   trigger={
                     <Button variant="ghost" size="sm" className="text-muted-foreground">
                       {linkSeguro(encontro.link) ? <PencilSimple /> : <LinkSimple />}
