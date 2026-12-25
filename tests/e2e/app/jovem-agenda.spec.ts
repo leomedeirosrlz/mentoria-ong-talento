@@ -1372,9 +1372,15 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     await page.goto(`/duplas/${DUPLA_ID}`);
 
     // a primária ficou com a pendência de menor nº — o 8º em limbo
-    await expect(
-      page.getByRole("link", { name: "Registrar 8º encontro" })
-    ).toBeVisible();
+    // o cartão "Para ficar em dia" repete o botão: nome igual, destino igual
+    const registrar = page.getByRole("link", { name: "Registrar 8º encontro" });
+    await expect(registrar.first()).toBeVisible();
+    const destinos = await registrar.evaluateAll((links) =>
+      links.map((a) => a.getAttribute("href"))
+    );
+    expect([...new Set(destinos)]).toEqual([
+      `/duplas/${DUPLA_ID}/registrar/${IDS.encontroFixture}`,
+    ]);
 
     // a barra expõe até duas rotinas em linha: "Agendar Nº" pode estar ali
     // (segunda vaga) ou no ⋯ quando as duas já estão ocupadas

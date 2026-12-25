@@ -155,7 +155,10 @@ describe("faixa com plano vivo (FR-006)", () => {
     // mantido: header, exclusivos, a resposta do recesso e o CTA pra ficha
     expect(alvo.textContent).toContain("Para ficar em dia");
     expect(alvo.textContent).toContain("Antes, registre o que já passou");
-    expect(link(alvo, "Registrar 4º encontro")).toBeDefined();
+    // mesmo destino do botão de mesmo nome no topo da ficha
+    expect(link(alvo, "Registrar 4º encontro")?.getAttribute("href")).toMatch(
+      /^\/duplas\/d-1\/registrar\//
+    );
     // com plano valendo não há "Combinar": o recesso se responde aqui
     expect(
       botao(alvo, "Vamos pausar os encontros").disabled

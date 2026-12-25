@@ -438,7 +438,9 @@ export function PlanoEmDiaCard({
                 </span>
                 {souMentor && (
                   <Link
-                    href={`?aba=encontros#registrar-${p.encontroId}`}
+                    // mesmo destino do botão do topo da ficha, que tem o
+                    // mesmo nome
+                    href={`/duplas/${dupla.id}/registrar/${p.encontroId}`}
                     className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
                   >
                     Registrar {p.numero}º encontro
