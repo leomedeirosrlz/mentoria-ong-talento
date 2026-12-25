@@ -521,5 +521,7 @@ Achados durante a revisão que ficaram fora do escopo dela (dado, regra ou méto
 - [ ] **Rótulo do próximo passo diverge** — o registro oferece "Dar um novo retorno" e a leitura mostra "Realizar novo feedback" (`PROXIMO_PASSO_LABEL` em `src/lib/ciclo.ts`). A edição da retrospectiva valida pelos rótulos (`src/lib/retrospectiva-edicao.ts:206`), então trocar pede compatibilidade com o que já foi salvo.
 - [ ] **Início do jovem repete assunto** — avaliações pendentes aparecem em "Para fazer agora" e em "Suas avaliações"; pedidos de ajuda, na linha e no card. Decisão de produto: qual dos dois fica.
 - [ ] **Dado de demonstração fora de ordem** — na dupla da Bia o 6º encontro está marcado antes do 5º (`src/lib/demo/data.ts`), o que gera "adiantado" e avisos que confundem quem apresenta.
+- [ ] **Mentor e jovem veem horários diferentes para o mesmo passo do plano** — cada tela desvia só do encontro que ela já sugere (`reservaHero` em `src/components/plano-acordos.tsx`), então o 6º encontro sai 19:00 para um lado e 09:00 para o outro.
+- [ ] **Busca digitada antes de a página ficar pronta se perde** — na fila de espera (`src/components/fila-espera.tsx`), o texto some e a lista não filtra; ver se vale para as outras buscas.
 - [ ] **Imagens do cadastro do mentor sem uso** — `public/onboarding/mentor_dpp-*` ficaram órfãs com o guia na tela real; `scripts/capturar-onboarding.mjs` ainda as gera.
 - [ ] **Guia da Liza para jovem e coordenação** — o motor (`src/components/guia-liza`) já aceita outros papéis; falta o conteúdo.
