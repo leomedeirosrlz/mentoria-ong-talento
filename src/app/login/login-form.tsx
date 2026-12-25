@@ -628,7 +628,8 @@ export function LoginForm() {
               </div>
               <p className="mt-4 font-medium">Link inválido ou expirado</p>
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-                Peça um novo link pra entrar.
+                Cada link vale uma vez só e por pouco tempo. Peça um novo pra
+                entrar.
               </p>
               <Button
                 type="button"
@@ -654,7 +655,8 @@ export function LoginForm() {
               <p className="mt-4 font-medium">Link enviado</p>
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
                 Enviamos um link para{" "}
-                <span className="font-medium text-foreground">{email}</span>. Se
+                <span className="font-medium text-foreground">{email}</span>.
+                Abra o e-mail e toque no link pra entrar. Se
                 não chegar em alguns minutos, confira a pasta de spam ou lixo
                 eletrônico.
               </p>
@@ -797,6 +799,11 @@ export function LoginForm() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
+                  {modo === "link" && (
+                    <p className="text-xs text-muted-foreground">
+                      A gente manda um link pra esse e-mail. Não precisa de senha.
+                    </p>
+                  )}
                 </div>
 
                 {/* continuidade: o campo cresce e empurra o submit — a altura
@@ -869,24 +876,24 @@ export function LoginForm() {
                         variant="link"
                         size="sm"
                         className="h-auto min-h-11 w-full whitespace-normal px-1 py-1 text-balance leading-snug md:pointer-fine:min-h-7"
-                        onClick={() => {
-                          setModo("link");
-                          setErro(null);
-                        }}
+                        onClick={() => void esqueciSenha()}
+                        disabled={resetEnviando}
                       >
-                        Esqueceu a senha? Entre pelo link de e-mail
+                        {resetEnviando
+                          ? "Enviando…"
+                          : "Esqueci a senha"}
                       </Button>
                       <Button
                         type="button"
                         variant="link"
                         size="sm"
                         className="h-auto min-h-11 w-full whitespace-normal px-1 py-1 text-balance leading-snug text-muted-foreground md:pointer-fine:min-h-7"
-                        onClick={() => void esqueciSenha()}
-                        disabled={resetEnviando}
+                        onClick={() => {
+                          setModo("link");
+                          setErro(null);
+                        }}
                       >
-                        {resetEnviando
-                          ? "Enviando…"
-                          : "ou receba um link pra redefinir a senha"}
+                        Entrar sem senha, pelo link de e-mail
                       </Button>
                     </div>
                   ))}

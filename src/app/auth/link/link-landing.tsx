@@ -168,6 +168,13 @@ export function LinkLanding() {
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             Peça um novo link na página onde você pediu.
           </p>
+          {/* saída pra quem fechou aquela página */}
+          <a
+            href="/login"
+            className="mt-2 inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+          >
+            Voltar para o login
+          </a>
         </div>
       </div>
     );

@@ -187,7 +187,7 @@ test("híbrido: matriz de pareamento DPP e agenda de especialista são passos se
     page.getByRole("heading", { name: "Quando você pode atender" })
   ).toBeVisible();
   await expect(
-    page.getByText(/não substituem a disponibilidade de pareamento/)
+    page.getByText(/Aqui é só para as sessões de especialista/)
   ).toBeVisible();
   await expect(
     page.getByRole("grid", { name: "Dias e períodos livres na semana" })

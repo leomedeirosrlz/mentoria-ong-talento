@@ -36,6 +36,7 @@ import {
   CampoNascimento,
   CampoPrefGenero,
   CampoUf,
+  SecaoFicha,
 } from "@/components/campos-pessoais";
 import { FormSurface } from "@/components/form-surface";
 import { Badge } from "@/components/ui/badge";
@@ -151,6 +152,11 @@ type ValorSpec = {
   chips?: string[];
 };
 
+/** Vazio em tom secundário: não se confunde com um dado preenchido. */
+function NaoInformado({ children = "Não informado" }: { children?: string }) {
+  return <span className="text-muted-foreground">{children}</span>;
+}
+
 export function Valor({ campo, pendente }: { campo: ValorSpec; pendente?: boolean }) {
   return (
     <Linha
@@ -162,7 +168,7 @@ export function Valor({ campo, pendente }: { campo: ValorSpec; pendente?: boolea
         campo.chips?.length ? (
           <ChipsTags itens={campo.chips} />
         ) : (
-          campo.texto?.trim() || "—"
+          campo.texto?.trim() || <NaoInformado />
         )
       }
     />
@@ -180,9 +186,9 @@ type CampoCadastroSpec = {
   node: React.ReactNode;
 };
 
-/** Lápis de seção — a convenção de rede social: editar é por card, nunca um
- *  modo global. Sempre visível e discreto (muted → foreground no hover);
- *  o aria-label nomeia a seção que o Dialog vai abrir. O `...props` é
+/** "Editar" de seção — editar é por card, nunca um modo global. O texto fica
+ *  visível (ícone sozinho não diz nada pra quem usa pouco o celular) e o
+ *  aria-label nomeia a seção que o Dialog vai abrir. O `...props` é
  *  obrigatório: usado como `render` do DialogTrigger, ele recebe as props
  *  injetadas pelo base-ui (onClick, aria-haspopup, ref…) — sem repassar, o
  *  trigger vira um botão morto. */
@@ -198,7 +204,7 @@ export function BotaoLapis({
     <Button
       type="button"
       variant="ghost"
-      size="icon-sm"
+      size="sm"
       {...props}
       aria-label={label}
       className={cn(
@@ -207,6 +213,7 @@ export function BotaoLapis({
       )}
     >
       <PencilSimple size={16} aria-hidden />
+      Editar
     </Button>
   );
 }
@@ -308,6 +315,7 @@ function FormPerfilPublico({
 
   return (
     <FormSecao formId={formId} onSalvandoChange={onSalvandoChange} aoSalvar={aoSalvar}>
+      <SecaoFicha>Sobre você</SecaoFicha>
       <div className="space-y-2">
         <Label htmlFor="nome_social">Nome social</Label>
         <Input
@@ -319,6 +327,39 @@ function FormPerfilPublico({
           placeholder="Nome de uso, se diferente"
         />
       </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3 sm:grid-cols-3">
+        <div className="space-y-2 sm:col-span-2">
+          <Label htmlFor="cidade">Cidade</Label>
+          <Input
+            id="cidade"
+            name="cidade"
+            maxLength={100}
+            defaultValue={me.cidade ?? ""}
+          />
+        </div>
+        <CampoUf defaultValue={me.uf} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="cargo">Cargo</Label>
+          <Input
+            id="cargo"
+            name="cargo"
+            maxLength={120}
+            defaultValue={me.cargo ?? ""}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="empresa">Empresa</Label>
+          <Input
+            id="empresa"
+            name="empresa"
+            maxLength={150}
+            defaultValue={me.empresa ?? ""}
+          />
+        </div>
+      </div>
+      <SecaoFicha>Apresentação</SecaoFicha>
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <Label htmlFor="bio">Biografia</Label>
@@ -350,55 +391,6 @@ function FormPerfilPublico({
         />
       </div>
       <div className="space-y-2">
-        {/* o hidden do TagInput manda JSON — camposApresentacao aceita JSON
-            ou vírgula, então forms antigos continuam valendo */}
-        <p className="text-sm font-medium">Áreas de atuação</p>
-        <TagInput
-          name="areas"
-          sugestoes={AREAS_SUGESTOES}
-          value={areas}
-          onChange={setAreas}
-          placeholder="ex.: psicologia, idiomas…"
-          inputLabel="Digite uma área e pressione Enter"
-        />
-        <p className="text-xs text-muted-foreground">
-          Toque pra selecionar ou digite uma nova área.
-        </p>
-      </div>
-      <CampoInteresses value={interesses} onChange={setInteresses} />
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="space-y-2 sm:col-span-2">
-          <Label htmlFor="cidade">Cidade</Label>
-          <Input
-            id="cidade"
-            name="cidade"
-            maxLength={100}
-            defaultValue={me.cidade ?? ""}
-          />
-        </div>
-        <CampoUf defaultValue={me.uf} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="cargo">Cargo</Label>
-          <Input
-            id="cargo"
-            name="cargo"
-            maxLength={120}
-            defaultValue={me.cargo ?? ""}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="empresa">Empresa</Label>
-          <Input
-            id="empresa"
-            name="empresa"
-            maxLength={150}
-            defaultValue={me.empresa ?? ""}
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <Label htmlFor="voluntariado">Experiência com voluntariado</Label>
           <span aria-hidden className="text-xs tabular-nums text-muted-foreground">
@@ -414,6 +406,25 @@ function FormPerfilPublico({
           placeholder="ex.: 2 anos como voluntário no Projeto X"
         />
       </div>
+      <SecaoFicha>Áreas e interesses</SecaoFicha>
+      <div className="space-y-2">
+        {/* o hidden do TagInput manda JSON — camposApresentacao aceita JSON
+            ou vírgula, então forms antigos continuam valendo */}
+        <p className="text-sm font-medium">Áreas de atuação</p>
+        <TagInput
+          name="areas"
+          sugestoes={AREAS_SUGESTOES}
+          value={areas}
+          visiveis={6}
+          onChange={setAreas}
+          placeholder="ex.: psicologia, idiomas…"
+          inputLabel="Digite uma área e pressione Enter"
+        />
+        <p className="text-xs text-muted-foreground">
+          Toque pra selecionar ou digite uma nova área.
+        </p>
+      </div>
+      <CampoInteresses value={interesses} onChange={setInteresses} visiveis={6} />
     </FormSecao>
   );
 }
@@ -666,6 +677,21 @@ export function ContaLinha({
   );
 }
 
+type ErroCampo = { campo: string; texto: string };
+
+const ariaErro = (erro: ErroCampo | null, campo: string) =>
+  erro?.campo === campo
+    ? { "aria-invalid": true, "aria-describedby": `${campo}-erro` }
+    : {};
+
+function MensagemErro({ erro, campo }: { erro: ErroCampo | null; campo: string }) {
+  return erro?.campo === campo ? (
+    <p id={`${campo}-erro`} role="alert" className="text-sm text-destructive">
+      {erro.texto}
+    </p>
+  ) : null;
+}
+
 /** Troca de senha em Dialog — form de verdade no lugar do <form> escondido.
  *  Quem tem senha prova a posse com ela (o sign-in já renova a sessão pro
  *  updateUser); quem dispensou no onboarding usa sessão fresca. "Esqueci"
@@ -684,6 +710,7 @@ export function DialogoSenha({ email }: { email: string }) {
   const [confirmacao, setConfirmacao] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [resetEnviado, setResetEnviado] = useState(false);
+  const [erro, setErro] = useState<ErroCampo | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -699,19 +726,29 @@ export function DialogoSenha({ email }: { email: string }) {
       setSenha("");
       setConfirmacao("");
       setResetEnviado(false);
+      setErro(null);
     }
   }
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
+    const falha = (campo: string, texto: string) => {
+      setErro({ campo, texto });
+      document.getElementById(campo)?.focus();
+    };
+    if (temSenha && !senhaAtual) {
+      falha("senha-atual", "Digite a sua senha atual.");
+      return;
+    }
     if (senha.length < 8) {
-      toast.error("Use pelo menos 8 caracteres.");
+      falha("nova-senha", "A senha nova precisa de pelo menos 8 caracteres.");
       return;
     }
     if (senha !== confirmacao) {
-      toast.error("As senhas não coincidem.");
+      falha("confirma-senha", "As duas senhas estão diferentes. Digite de novo.");
       return;
     }
+    setErro(null);
     setSalvando(true);
     try {
       if (temSenha) {
@@ -722,14 +759,15 @@ export function DialogoSenha({ email }: { email: string }) {
           password: senhaAtual,
         });
         if (erroLogin) {
-          toast.error(
-            erroLogin.message === DEMO_MSG
-              ? DEMO_MSG
-              : erroLogin.code === "invalid_credentials" ||
-                  /invalid (login )?credentials/i.test(erroLogin.message)
+          if (erroLogin.message === DEMO_MSG) toast.error(DEMO_MSG);
+          else
+            falha(
+              "senha-atual",
+              erroLogin.code === "invalid_credentials" ||
+                /invalid (login )?credentials/i.test(erroLogin.message)
                 ? "Senha atual incorreta."
                 : "Não foi possível confirmar a senha atual. Tente de novo."
-          );
+            );
           return;
         }
       } else {
@@ -748,13 +786,14 @@ export function DialogoSenha({ email }: { email: string }) {
         data: { senha_em: new Date().toISOString() },
       });
       if (error) {
-        toast.error(
-          error.message === DEMO_MSG
-            ? DEMO_MSG
-            : error.code === "weak_password"
+        if (error.message === DEMO_MSG) toast.error(DEMO_MSG);
+        else
+          falha(
+            "nova-senha",
+            error.code === "weak_password"
               ? "Senha fraca: combine letras e números."
               : "Não foi possível trocar a senha. Tente de novo."
-        );
+          );
       } else {
         setTemSenha(true);
         aoAbrir(false);
@@ -809,7 +848,7 @@ export function DialogoSenha({ email }: { email: string }) {
         </Button>
       }
       titulo={temSenha ? "Trocar senha" : "Criar senha"}
-      descricao="Mínimo 8 caracteres. O link por e-mail continua valendo mesmo com senha definida."
+      descricao="Entrar pelo link de e-mail continua funcionando mesmo com senha."
       size="lg"
       footer={
         resetEnviado ? (
@@ -845,17 +884,24 @@ export function DialogoSenha({ email }: { email: string }) {
           </p>
         </div>
       ) : (
-        <form id="form-trocar-senha" onSubmit={salvar} className="min-w-0 space-y-4">
+        <form
+          id="form-trocar-senha"
+          onSubmit={salvar}
+          noValidate
+          className="min-w-0 space-y-4"
+        >
           {temSenha ? (
             <div className="space-y-2">
               <Label htmlFor="senha-atual">Senha atual</Label>
               <PasswordInput
                 id="senha-atual"
                 required
+                {...ariaErro(erro, "senha-atual")}
                 autoComplete="current-password"
                 value={senhaAtual}
                 onChange={(e) => setSenhaAtual(e.target.value)}
               />
+              <MensagemErro erro={erro} campo="senha-atual" />
               {/* quem não lembra a atual não preenche o campo — o caminho
                   do recovery fica aqui, não no rodapé onde ninguém olha */}
               <Button
@@ -880,22 +926,29 @@ export function DialogoSenha({ email }: { email: string }) {
             <PasswordInput
               id="nova-senha"
               required
+              {...ariaErro(erro, "nova-senha")}
               minLength={8}
               autoComplete="new-password"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
             />
+            <p className="text-xs text-muted-foreground">
+              Pelo menos 8 caracteres, com letras e números.
+            </p>
+            <MensagemErro erro={erro} campo="nova-senha" />
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirma-senha">Confirmar nova senha</Label>
             <PasswordInput
               id="confirma-senha"
               required
+              {...ariaErro(erro, "confirma-senha")}
               minLength={8}
               autoComplete="new-password"
               value={confirmacao}
               onChange={(e) => setConfirmacao(e.target.value)}
             />
+            <MensagemErro erro={erro} campo="confirma-senha" />
           </div>
         </form>
       )}
@@ -918,6 +971,7 @@ export function DialogoEmail({ email }: { email: string }) {
   const [novo, setNovo] = useState("");
   const [senha, setSenha] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<ErroCampo | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -931,20 +985,30 @@ export function DialogoEmail({ email }: { email: string }) {
     if (!v) {
       setNovo("");
       setSenha("");
+      setErro(null);
     }
   }
 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const falha = (campo: string, texto: string) => {
+      setErro({ campo, texto });
+      document.getElementById(campo)?.focus();
+    };
     const emailNovo = normEmail(novo);
     if (!emailValido(emailNovo)) {
-      toast.error("Confira o e-mail.");
+      falha("email-novo", "Confira o e-mail. Exemplo: nome@exemplo.com");
       return;
     }
     if (emailNovo === email.toLowerCase()) {
-      toast.error("Esse já é o seu e-mail.");
+      falha("email-novo", "Esse já é o seu e-mail.");
       return;
     }
+    if (temSenha && !senha) {
+      falha("senha-email", "Digite a sua senha atual.");
+      return;
+    }
+    setErro(null);
     setEnviando(true);
     try {
       const res = await trocarEmail({
@@ -952,7 +1016,11 @@ export function DialogoEmail({ email }: { email: string }) {
         senha: temSenha ? senha : undefined,
       });
       if ("error" in res) {
-        toast.error(res.error);
+        if (res.error === DEMO_MSG) {
+          toast.error(DEMO_MSG);
+          return;
+        }
+        falha(temSenha && /senha/i.test(res.error ?? "") ? "senha-email" : "email-novo", res.error ?? "");
         return;
       }
       aoAbrir(false);
@@ -996,7 +1064,12 @@ export function DialogoEmail({ email }: { email: string }) {
         </>
       }
     >
-      <form id="form-trocar-email" onSubmit={enviar} className="space-y-4">
+      <form
+        id="form-trocar-email"
+        onSubmit={enviar}
+        noValidate
+        className="space-y-4"
+      >
         <div className="space-y-2">
           <Label htmlFor="email-atual">E-mail atual</Label>
           <Input id="email-atual" value={email} disabled />
@@ -1005,6 +1078,7 @@ export function DialogoEmail({ email }: { email: string }) {
           <Label htmlFor="email-novo">Novo e-mail</Label>
           <Input
             id="email-novo"
+            {...ariaErro(erro, "email-novo")}
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -1013,6 +1087,7 @@ export function DialogoEmail({ email }: { email: string }) {
             onChange={(e) => setNovo(e.target.value)}
             placeholder="novo@exemplo.com"
           />
+          <MensagemErro erro={erro} campo="email-novo" />
         </div>
         {temSenha && (
           <div className="space-y-2">
@@ -1020,10 +1095,12 @@ export function DialogoEmail({ email }: { email: string }) {
             <PasswordInput
               id="senha-email"
               required
+              {...ariaErro(erro, "senha-email")}
               autoComplete="current-password"
               value={senha}
               onChange={(e) => setSenha(e.target.value)}
             />
+            <MensagemErro erro={erro} campo="senha-email" />
           </div>
         )}
       </form>
@@ -1104,10 +1181,10 @@ export function PerfilForm({
     {
       key: "nome",
       ok: tem(me.nome),
-      valor: { rotulo: "Nome civil", texto: me.nome },
+      valor: { rotulo: "Nome completo", texto: me.nome },
       node: (
         <div className="space-y-2">
-          <Label htmlFor="nome">Nome civil</Label>
+          <Label htmlFor="nome">Nome completo</Label>
           <Input id="nome" name="nome" required defaultValue={me.nome} autoComplete="name" autoCapitalize="words" />
         </div>
       ),
@@ -1158,7 +1235,7 @@ export function PerfilForm({
     {
       key: "origem",
       ok: tem(me.origem),
-      valor: { rotulo: "Origem", texto: me.origem },
+      valor: { rotulo: "Como chegou ao programa", texto: me.origem },
       node: (
         <div className="space-y-2">
           <Label htmlFor="origem">Como você chegou ao programa</Label>
@@ -1174,7 +1251,7 @@ export function PerfilForm({
       key: "pref_genero_par",
       ok: Boolean(me.pref_genero_par),
       valor: {
-        rotulo: "Pref. de par",
+        rotulo: "Preferência para a dupla",
         texto: me.pref_genero_par ? PREF_GENERO_LABELS[me.pref_genero_par] : null,
       },
       node: <CampoPrefGenero defaultValue={me.pref_genero_par} />,
@@ -1200,9 +1277,9 @@ export function PerfilForm({
       ok: Boolean(me.consent_lgpd_em),
       wide: true,
       valor: {
-        rotulo: "LGPD",
+        rotulo: "Uso dos seus dados",
         texto: me.consent_lgpd_em
-          ? `Consentimento em ${formatDate(me.consent_lgpd_em)}`
+          ? `Autorizado em ${formatDate(me.consent_lgpd_em)}`
           : null,
       },
       node: <CampoConsentimento carimbadoEm={me.consent_lgpd_em} />,
@@ -1214,8 +1291,11 @@ export function PerfilForm({
   // voluntário (flag do cadastro) não tem o que assinar: conta como ok.
   const termoOk =
     me.voluntario === false || assinaturaTermo?.status === "assinado";
-  const pendentesTotal =
-    cadPendentes.length + (termoOk ? 0 : 1) + (enderecoOk ? 0 : 1);
+  const atalhoPendencia = !enderecoOk
+    ? { href: "#endereco", rotulo: "Falta o seu endereço" }
+    : cadPendentes.length > 0
+      ? { href: "#cadastro", rotulo: "Completar o cadastro" }
+      : null;
 
   // ficha de mentor: disponibilidade sem nenhuma célula conta como pendente
   // (é o dado que o matching cruza), igual os textos vazios
@@ -1242,7 +1322,7 @@ export function PerfilForm({
       me.linkedin
     )
   ) : (
-    "—"
+    <NaoInformado>Ainda sem LinkedIn. Toque em Editar pra colocar.</NaoInformado>
   );
 
   // ---------- capa ----------
@@ -1397,22 +1477,42 @@ export function PerfilForm({
             </Badge>
             {metaItens.length > 0 && <span>{metaItens.join(" · ")}</span>}
           </div>
-          {/* chip-âncora pro cadastro — só existe quando há o que apontar */}
-          {pendentesTotal > 0 && (
-            <Badge
-              variant="outline"
-              render={<a href="#cadastro" />}
-              className="mt-3 border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
+          {/* o termo tem cartão próprio logo abaixo; o resto ganha atalho */}
+          {atalhoPendencia && (
+            <a
+              href={atalhoPendencia.href}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "mt-3 border-[var(--warn)]/60 text-[var(--warn-text)]"
+              )}
             >
-              {pendentesTotal}{" "}
-              {pendentesTotal === 1 ? "pendência" : "pendências"} no cadastro
-            </Badge>
+              {atalhoPendencia.rotulo}
+              <CaretDown aria-hidden />
+            </a>
           )}
-          <p className="mt-3 text-xs text-muted-foreground">
-            Sem foto, usamos a do seu e-mail.
-          </p>
+          {!src && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Sem foto, usamos a do seu e-mail.
+            </p>
+          )}
         </div>
       </header>
+
+      {!termoOk && (
+        <section className="flex flex-col gap-3 rounded-xl border border-[var(--warn)]/60 bg-[var(--warn-bg)] p-4 sm:flex-row sm:items-center sm:p-5">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-semibold">Falta assinar o seu termo</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Termo de Adesão ao Trabalho Voluntário. Leia, confira seus dados e
+              assine por aqui mesmo.
+            </p>
+          </div>
+          <Link href="/assinar" className={buttonVariants({ size: "lg" })}>
+            <Signature aria-hidden />
+            Ler e assinar
+          </Link>
+        </section>
+      )}
 
       {/* xl e não lg: a 1024px o rail deixaria a ficha com ~390px e
           esmagaria os dt — a quebra só vale quando a coluna respira */}
@@ -1438,34 +1538,42 @@ export function PerfilForm({
               <DialogoPerfilPublico me={me} />
             </div>
             <dl className="mt-4 space-y-4">
-              <Linha rotulo="Nome social" valor={me.nome_social?.trim() || "—"} />
-              <Linha rotulo="Biografia" valor={me.bio?.trim() || "—"} />
+              {me.nome_social?.trim() && (
+                <Linha rotulo="Nome social" valor={me.nome_social} />
+              )}
+              <Linha rotulo="Biografia" valor={me.bio?.trim() || <NaoInformado />} />
               <Linha rotulo="LinkedIn" valor={linkedinPreview} />
               <Linha
                 rotulo="Áreas de atuação"
-                valor={me.areas?.length ? <ChipsTags itens={me.areas} /> : "—"}
+                valor={
+                  me.areas?.length ? (
+                    <ChipsTags itens={me.areas} />
+                  ) : (
+                    <NaoInformado>Diga em que você pode ajudar, em Editar.</NaoInformado>
+                  )
+                }
               />
               <Linha
                 rotulo="Interesses"
                 valor={
-                  me.interesses?.length ? <ChipsTags itens={me.interesses} /> : "—"
+                  me.interesses?.length ? <ChipsTags itens={me.interesses} /> : <NaoInformado />
                 }
               />
               <div className="grid gap-4 sm:grid-cols-3">
                 <Linha
                   rotulo="Cidade"
-                  valor={me.cidade?.trim() || "—"}
+                  valor={me.cidade?.trim() || <NaoInformado />}
                   className="sm:col-span-2"
                 />
-                <Linha rotulo="UF" valor={me.uf?.trim() || "—"} />
+                <Linha rotulo="UF" valor={me.uf?.trim() || <NaoInformado />} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Linha rotulo="Cargo" valor={me.cargo?.trim() || "—"} />
-                <Linha rotulo="Empresa" valor={me.empresa?.trim() || "—"} />
+                <Linha rotulo="Cargo" valor={me.cargo?.trim() || <NaoInformado />} />
+                <Linha rotulo="Empresa" valor={me.empresa?.trim() || <NaoInformado />} />
               </div>
               <Linha
                 rotulo="Voluntariado"
-                valor={me.voluntariado?.trim() || "—"}
+                valor={me.voluntariado?.trim() || <NaoInformado />}
               />
             </dl>
           </section>
@@ -1502,18 +1610,18 @@ export function PerfilForm({
               <div className="border-t border-border px-0 pb-2 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
                 <dl className="space-y-4">
                   <Linha
-                    rotulo="Disponível"
-                    valor={disponibilidadeTexto(mentorProfile.disponibilidade) ?? "—"}
+                    rotulo="Horários livres"
+                    valor={disponibilidadeTexto(mentorProfile.disponibilidade) ?? <NaoInformado />}
                     pendente={!dispOk}
                   />
                   <Linha
                     rotulo="Experiência"
-                    valor={mentorProfile.experiencia_previa?.trim() || "—"}
+                    valor={mentorProfile.experiencia_previa?.trim() || <NaoInformado />}
                     pendente={!experienciaOk}
                   />
                   <Linha
                     rotulo="Formação"
-                    valor={mentorProfile.formacao_externa?.trim() || "—"}
+                    valor={mentorProfile.formacao_externa?.trim() || <NaoInformado />}
                     pendente={!formacaoOk}
                   />
                 </dl>
@@ -1540,19 +1648,19 @@ export function PerfilForm({
           <details
             id="cadastro"
             className="group/cadastro scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
-            open={pendentesTotal > 0}
+            open={cadPendentes.length > 0}
           >
             <summary
               onClick={cliqueSoDoDialog}
               className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-0 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/cadastro:rounded-b-none sm:px-6 sm:py-4 [&::-webkit-details-marker]:hidden"
             >
               <span className="text-sm font-semibold">Dados de cadastro</span>
-              {pendentesTotal > 0 ? (
+              {cadPendentes.length > 0 ? (
                 <Badge
                   variant="outline"
                   className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
                 >
-                  {pendentesTotal} {pendentesTotal === 1 ? "pendente" : "pendentes"}
+                  {cadPendentes.length} {cadPendentes.length === 1 ? "pendente" : "pendentes"}
                 </Badge>
               ) : (
                 <span className="text-xs text-[var(--ok-text)]">completo</span>
@@ -1579,33 +1687,23 @@ export function PerfilForm({
                   ))}
                 </div>
               </dl>
-              {/* o termo não é campo do form — a assinatura mora em /assinar;
-                  a gaveta só anuncia o estado e manda pra lá. Não-voluntário
-                  nem vê a linha: não há documento dele pra assinar */}
-              {me.voluntario !== false && (
-              <div className="mt-5 flex items-center gap-3 rounded-lg border border-border px-3.5 py-3">
-                <Signature
-                  size={18}
-                  aria-hidden
-                  className={
-                    termoOk
-                      ? "shrink-0 text-[var(--ok-text)]"
-                      : "shrink-0 text-[var(--warn-text)]"
-                  }
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">
-                    Termo de Adesão ao Trabalho Voluntário
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {termoOk
-                      ? `Assinado em ${new Date(assinaturaTermo!.assinado_em!).toLocaleDateString("pt-BR")}.`
-                      : assinaturaTermo
-                        ? "Emitido, aguardando sua assinatura."
-                        : "Ainda não assinado. Vale pra toda a equipe."}
-                  </p>
-                </div>
-                {termoOk ? (
+              {/* assinado: a via fica aqui; pendente, o cartão do topo cuida */}
+              {me.voluntario !== false && termoOk && (
+                <div className="mt-5 flex items-center gap-3 rounded-lg border border-border px-3.5 py-3">
+                  <Signature
+                    size={18}
+                    aria-hidden
+                    className="shrink-0 text-[var(--ok-text)]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">
+                      Termo de Adesão ao Trabalho Voluntário
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Assinado em{" "}
+                      {new Date(assinaturaTermo!.assinado_em!).toLocaleDateString("pt-BR")}.
+                    </p>
+                  </div>
                   <a
                     href={`/api/assinatura/${assinaturaTermo!.id}`}
                     target="_blank"
@@ -1619,18 +1717,7 @@ export function PerfilForm({
                     Ver PDF
                     <span className="sr-only"> (abre em nova aba)</span>
                   </a>
-                ) : (
-                  <Link
-                    href="/assinar"
-                    className={cn(
-                      buttonVariants({ variant: "link", size: "sm" }),
-                      "shrink-0"
-                    )}
-                  >
-                    Ler e assinar
-                  </Link>
-                )}
-              </div>
+                </div>
               )}
             </div>
           </details>

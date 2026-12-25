@@ -60,7 +60,7 @@ function Bloco({
 function Declaracao({ texto }: { texto: string }) {
   if (!texto) return null;
   return (
-    <blockquote id="pdm-resposta-declaracao" className="rounded-xl border-l-2 border-[var(--brand-lime)] bg-[var(--brand-lime)]/5 px-4 py-3">
+    <blockquote id="pdm-resposta-declaracao" className="rounded-xl bg-[var(--brand-lime)]/10 px-4 py-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         Declaração de Visão
       </p>

@@ -101,7 +101,7 @@ export default async function AssinarPage() {
         {/* índice da tarefa — âncoras nativas, cada passo aponta pra seção
             que o resolve; três links substituem um form imenso sem mapa */}
         <nav aria-label="Etapas da assinatura" className="mt-3">
-          <ol className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+          <ol className="flex flex-col text-sm sm:flex-row sm:flex-wrap sm:gap-x-5">
             <li>
               <a
                 href="#termo"
@@ -158,6 +158,8 @@ export default async function AssinarPage() {
         className="space-y-6"
         secaoClasse="animate-enter scroll-mt-4 rounded-xl bg-card p-4 text-sm text-card-foreground shadow-[var(--shadow-border)]"
         formClasse="mt-5"
+        // acima da navegação do celular; o recuo à direita livra a bolha
+        rodapeClasse="bottom-[calc(3.8125rem+env(safe-area-inset-bottom))] pr-16 md:bottom-0 md:pr-0"
         cabecalho={
           <div>
             <h2 className="text-base font-semibold">2 · Confira seus dados</h2>

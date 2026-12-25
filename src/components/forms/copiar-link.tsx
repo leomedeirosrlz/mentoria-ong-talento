@@ -37,7 +37,7 @@ export function CopiarLink({
       ) : (
         <CopySimple aria-hidden />
       )}
-      {copiado ? "Copiado" : "Copiar"}
+      {copiado ? "Copiado" : "Copiar link"}
     </Button>
   );
 }

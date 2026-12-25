@@ -27,6 +27,7 @@ export function TagInput({
   maxChars = TAG_MAX_CHARS,
   placeholder = "Outra área…",
   inputLabel,
+  visiveis,
 }: {
   /** campo oculto que vai pro FormData — JSON array, o caller parseia */
   name: string;
@@ -42,6 +43,8 @@ export function TagInput({
   placeholder?: string;
   /** o label externo cobre o grupo, não este campo — nome acessível do input livre */
   inputLabel?: string;
+  /** recolhe as sugestões além desta quantidade (as marcadas sempre ficam) */
+  visiveis?: number;
 }) {
   const [draft, setDraft] = useState("");
   const cheio = value.length >= max;
@@ -57,6 +60,11 @@ export function TagInput({
     chips.push(t);
   }
   const selecionadas = new Set(value.map(chave));
+  const [todas, setTodas] = useState(false);
+  const mostradas =
+    visiveis == null || todas
+      ? chips
+      : chips.filter((t, i) => i < visiveis || selecionadas.has(chave(t)));
 
   function alternar(tag: string) {
     const k = chave(tag);
@@ -82,7 +90,7 @@ export function TagInput({
     <div className="space-y-3">
       <input type="hidden" name={name} value={JSON.stringify(value)} />
       <div className="flex flex-wrap gap-2">
-        {chips.map((tag) => {
+        {mostradas.map((tag) => {
           const ativa = selecionadas.has(chave(tag));
           return (
             <button
@@ -104,6 +112,17 @@ export function TagInput({
             </button>
           );
         })}
+        {visiveis != null && chips.length > visiveis && (
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            aria-expanded={todas}
+            onClick={() => setTodas((v) => !v)}
+          >
+            {todas ? "Ver menos" : "Ver mais opções"}
+          </Button>
+        )}
       </div>
       <div className="flex items-center gap-2">
         <Input
