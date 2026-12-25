@@ -86,6 +86,16 @@ const campoDia = () =>
   document.querySelector<HTMLInputElement>('input[type="date"]')!;
 const campoHora = () =>
   document.querySelector<HTMLInputElement>('input[type="time"]')!;
+/** nome visível do campo — o `<label for>` que o modo manual liga ao input */
+const rotuloDe = (el: HTMLInputElement) =>
+  document.querySelector(`label[for="${el.id}"]`)?.textContent;
+/** o confirmar segue clicável: com campo faltando ele cobra em vez de enviar */
+async function cobra(mensagem: string, enviar: ReturnType<typeof vi.fn>) {
+  act(() => clicar(botao(document.body, "Confirmar")));
+  await assentar();
+  expect(enviar).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(mensagem);
+}
 const dialogoAtual = () =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)!;
 const campoDiaDo = (dlg: HTMLElement) =>
@@ -123,34 +133,38 @@ describe("modo manual (sem sugestoes)", () => {
     // os dois campos nativos nascem montados — nada de chip/radiogroup
     expect(campoDia()).not.toBeNull();
     expect(campoHora()).not.toBeNull();
-    expect(campoDia().getAttribute("aria-label")).toBe("Escolher outro dia");
-    expect(campoHora().getAttribute("aria-label")).toBe(
-      "Escolher outro horário"
-    );
+    expect(rotuloDe(campoDia())).toBe("Dia");
+    expect(rotuloDe(campoHora())).toBe("Horário");
     expect(document.querySelector('[role="radiogroup"]')).toBeNull();
     desmontar();
   });
 
-  it("confirma só com os dois campos preenchidos", async () => {
+  it("confirma só com os dois campos preenchidos e aponta o que falta", async () => {
+    const enviar = vi.fn();
     const { desmontar } = montar(
-      <SeletorDiaHora {...base} onConfirmar={vi.fn()} />
+      <SeletorDiaHora {...base} onConfirmar={enviar} />
     );
     await assentar();
-    const confirmar = botao(document.body, "Confirmar agendamento");
-    expect(confirmar.disabled).toBe(true);
+    await cobra("Escolha o dia.", enviar);
+    expect(document.activeElement).toBe(campoDia());
     // horário sozinho não libera — a data segue vazia
     act(() => digitar(campoHora(), "19:00"));
     await assentar();
-    expect(confirmar.disabled).toBe(true);
+    await cobra("Escolha o dia.", enviar);
     // a data preenche o par — e a hora vazia cai em 19:00, o horário típico
     act(() => digitar(campoDia(), "2026-12-01"));
     await assentar();
     expect(campoHora().value).toBe("19:00");
-    expect(confirmar.disabled).toBe(false);
-    // limpar a hora volta a bloquear — os dois são obrigatórios
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    // limpar a hora volta a cobrar — os dois são obrigatórios
     act(() => digitar(campoHora(), ""));
     await assentar();
-    expect(confirmar.disabled).toBe(true);
+    await cobra("Escolha o horário.", enviar);
+    act(() => digitar(campoHora(), "19:00"));
+    await assentar();
+    act(() => clicar(botao(document.body, "Confirmar")));
+    await assentar();
+    expect(enviar).toHaveBeenCalledWith("2026-12-01", "19:00", 6, null);
     desmontar();
   });
 
@@ -188,10 +202,10 @@ describe("modo manual (sem sugestoes)", () => {
     await assentar();
     const resumo = () =>
       document.querySelector('[aria-live="polite"]')!.textContent;
-    expect(resumo()).toBe("6º encontro · escolha dia e horário");
+    expect(resumo()).toBe("Escolha o dia e o horário");
     act(() => digitar(campoDia(), "2026-12-01"));
     await assentar();
-    expect(resumo()).toBe("6º encontro · ter 01/12 · 19:00");
+    expect(resumo()).toBe("Terça, 1º de dezembro, às 19:00");
     expect(mudanca).toHaveBeenLastCalledWith({
       data: "2026-12-01",
       hora: "19:00",
@@ -214,10 +228,8 @@ describe("modo retroativo", () => {
     );
     await assentar();
     expect(document.body.textContent).toContain("Quando foi");
-    expect(campoDia().getAttribute("aria-label")).toBe("Dia em que aconteceu");
-    expect(campoHora().getAttribute("aria-label")).toBe(
-      "Horário em que aconteceu"
-    );
+    expect(rotuloDe(campoDia())).toBe("Quando foi");
+    expect(rotuloDe(campoHora())).toBe("Horário");
     expect(campoDia().max).toBe(HOJE);
     expect(campoDia().min).toBe(""); // retroativo não tem piso por padrão
     expect(campoDia().value).toBe("2026-11-19");
@@ -250,16 +262,13 @@ describe("motivo da remarcação (pedeMotivo + compararCom)", () => {
     inicial: { data: "2026-11-30", hora: "19:00" },
   };
 
-  it("mesmo par: motivo opcional ('Só precisa se mudar a data'), confirmar livre", async () => {
+  it("mesmo par: sem campo de motivo, confirmar livre", async () => {
     const confirmar = vi.fn();
     const { desmontar } = montar(
       <SeletorDiaHora {...props} onConfirmar={confirmar} />
     );
     await assentar();
-    expect(document.querySelector("#motivo-select")).not.toBeNull();
-    expect(document.body.textContent).toContain(
-      "Só precisa se mudar a data."
-    );
+    expect(document.querySelector("#motivo-select")).toBeNull();
     const btn = botao(document.body, "Confirmar");
     expect(btn.disabled).toBe(false);
     // mesma data: confirmar sai sem motivo — a RPC não cobra
@@ -269,7 +278,7 @@ describe("motivo da remarcação (pedeMotivo + compararCom)", () => {
     desmontar();
   });
 
-  it("data nova bloqueia o confirmar até escolher o motivo", async () => {
+  it("data nova mostra o motivo e cobra antes de confirmar", async () => {
     const confirmar = vi.fn();
     const { desmontar } = montar(
       <SeletorDiaHora {...props} onConfirmar={confirmar} />
@@ -277,17 +286,14 @@ describe("motivo da remarcação (pedeMotivo + compararCom)", () => {
     await assentar();
     act(() => digitar(campoDia(), "2026-12-02"));
     await assentar();
-    // o par mudou → o aviso de "opcional" some e o motivo vira obrigatório
-    expect(document.body.textContent).not.toContain(
-      "Só precisa se mudar a data."
-    );
+    // o par mudou → o motivo aparece e vira obrigatório
     const btn = botao(document.body, "Confirmar");
-    expect(btn.disabled).toBe(true);
+    await cobra("Escolha o motivo da remarcação.", confirmar);
+    expect(document.activeElement?.id).toBe("motivo-select");
     await escolherNoSelect(
       document.querySelector<HTMLElement>("#motivo-select")!,
       "Conflito de agenda"
     );
-    expect(btn.disabled).toBe(false);
     act(() => clicar(btn));
     await assentar();
     // o caller recebe o preset cru — cada superfície resolve label/texto
@@ -313,14 +319,13 @@ describe("motivo da remarcação (pedeMotivo + compararCom)", () => {
     const livre = document.querySelector<HTMLInputElement>("#motivo_outro")!;
     expect(livre).not.toBeNull();
     const btn = botao(document.body, "Confirmar");
-    // preset "outro" com texto vazio/curto não libera
-    expect(btn.disabled).toBe(true);
+    // preset "outro" com texto vazio/curto não envia
+    await cobra("Escreva o motivo.", confirmar);
     act(() => digitar(livre, "x"));
     await assentar();
-    expect(btn.disabled).toBe(true);
+    await cobra("Escreva o motivo.", confirmar);
     act(() => digitar(livre, "prova na escola"));
     await assentar();
-    expect(btn.disabled).toBe(false);
     act(() => clicar(btn));
     await assentar();
     expect(confirmar).toHaveBeenCalledWith("2026-12-02", "19:00", 6, {

@@ -380,7 +380,7 @@ export default async function AgendaPage({
         </header>
         {/* uma barra só pra página inteira: o híbrido staff+mentor entra com
             ?visao=dpp&aba= e o "Calendário" volta pro calendário de equipe */}
-        <AbasAgenda abas={abas} ativa={aba} />
+        <AbasAgenda abas={abas} ativa={aba} neutra />
         <div
           key={aba}
           id={PAINEL_AGENDA}
@@ -582,7 +582,7 @@ export default async function AgendaPage({
     <div className="space-y-6">
       {cabecalhoCalendario}
       {foco?.turma && faixaTurma}
-      <AbasAgenda abas={abas} ativa="calendario" />
+      <AbasAgenda abas={abas} ativa="calendario" neutra={!papelStaff || visao === "dpp"} />
       <div
         id={PAINEL_AGENDA}
         role="tabpanel"

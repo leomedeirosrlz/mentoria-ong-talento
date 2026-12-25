@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { CalendarDots } from "@phosphor-icons/react";
 
 import {
@@ -54,6 +61,20 @@ export const ddmm = (data: string) =>
   `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 /** "YYYY-MM-DD" civil → "terça-feira" (âncora de meio-dia UTC não vira de fuso). */
 export const dowLongo = (data: string) => formatDiaSemana(`${data}T12:00:00Z`);
+/** "Segunda, 28 de dezembro, às 19:00" — o resumo que se confere antes de
+ *  confirmar; o ano só entra quando não é o corrente. */
+const porExtenso = (data: string, hora: string, hoje: string) => {
+  const dow = dowLongo(data).replace("-feira", "");
+  const diaMes = new Date(`${data}T12:00:00Z`)
+    .toLocaleDateString("pt-BR", {
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    })
+    .replace(/^1 /, "1º ");
+  const ano = data.slice(0, 4) === hoje.slice(0, 4) ? "" : ` de ${data.slice(0, 4)}`;
+  return `${dow.charAt(0).toUpperCase()}${dow.slice(1)}, ${diaMes}${ano}, às ${hora}`;
+};
 /** "19:00" + 60 → "20:00" — a faixa "das 19:00 às 20:00" do cartão. */
 export const fimDe = (hora: string, durMin: number) => {
   const [h, m] = hora.split(":").map(Number);
@@ -206,6 +227,7 @@ export function SeletorDiaHora({
   idEncontro,
   children,
   rodapeExtra,
+  acaoDistante,
   pending,
   aviso,
   onAviso,
@@ -224,7 +246,7 @@ export function SeletorDiaHora({
   descricao?: string;
   rotuloConfirmar?: string;
   titulo?: React.ReactNode;
-  /** Cabeçalho da seção de data — o retroativo fala "Quando foi". */
+  /** Rótulo do campo de data — o retroativo fala "Quando foi". */
   rotuloDia?: string;
   /** Rótulo do select de encontro no modo primário. */
   rotuloEncontro?: string;
@@ -244,7 +266,7 @@ export function SeletorDiaHora({
   /** Min/max civil do campo de data — ganham dos padrões do modo. */
   piso?: string;
   teto?: string;
-  /** Motivo da remarcação — aparece sempre; vira obrigatório quando a data
+  /** Motivo da remarcação — só aparece (e é obrigatório) quando a data
    *  escolhida difere de `compararCom` (o encontro de origem). */
   pedeMotivo?: boolean;
   /** Par data/hora do encontro atual — a comparação que liga o motivo. */
@@ -262,9 +284,11 @@ export function SeletorDiaHora({
   idEncontro?: string;
   /** Extras entre o encontro e os avisos — hint de data antiga, link etc. */
   children?: React.ReactNode;
-  /** Slot à esquerda do rodapé — "Desmarcar encontro", "Escolher outro
-   *  horário" (a resposta ao aviso de disponibilidade). */
+  /** Alternativa ao lado da ação principal — "Escolher outro horário"
+   *  (a resposta ao aviso de disponibilidade). */
   rodapeExtra?: React.ReactNode;
+  /** Saída que desfaz ("Desmarcar encontro") — fica longe da principal. */
+  acaoDistante?: React.ReactNode;
   pending: boolean;
   aviso: string | null;
   onAviso: (a: string | null) => void;
@@ -340,8 +364,18 @@ export function SeletorDiaHora({
   const [verOutroEncontro, setVerOutroEncontro] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [motivoOutro, setMotivoOutro] = useState("");
+  // só depois do toque no confirmar o que falta é cobrado
+  const [cobrou, setCobrou] = useState(false);
   const inputDiaRef = useRef<HTMLInputElement | null>(null);
   const inputHoraRef = useRef<HTMLInputElement | null>(null);
+  const grupoDiaRef = useRef<HTMLDivElement | null>(null);
+  const grupoHoraRef = useRef<HTMLDivElement | null>(null);
+  const motivoRef = useRef<HTMLButtonElement | null>(null);
+  const motivoOutroRef = useRef<HTMLInputElement | null>(null);
+  const avisoRef = useRef<HTMLParagraphElement | null>(null);
+  const idBase = useId();
+  const idDia = `${idBase}-dia`;
+  const idHora = `${idBase}-hora`;
 
   // estado fresco por abertura — a borda de subida do `aberto` é o evento
   // confiável (abertura controlada chega pela prop, sem onAberto; mesmo
@@ -359,6 +393,7 @@ export function SeletorDiaHora({
       setVerOutroEncontro(false);
       setMotivo("");
       setMotivoOutro("");
+      setCobrou(false);
     }
   }
 
@@ -421,10 +456,44 @@ export function SeletorDiaHora({
     pedeMotivo && dataMudou && motivo
       ? { preset: motivo, outro: motivoOutro.trim() }
       : null;
-  const motivoOk =
-    !pedeMotivo ||
-    !dataMudou ||
-    (motivo !== "" && (motivo !== "outro" || motivoOutro.trim().length >= 2));
+  const falta = !diaEfetivo
+    ? "dia"
+    : !horaEfetiva
+      ? "hora"
+      : pedeMotivo && dataMudou && !motivo
+        ? "motivo"
+        : pedeMotivo &&
+            dataMudou &&
+            motivo === "outro" &&
+            motivoOutro.trim().length < 2
+          ? "motivoOutro"
+          : null;
+  const erro = cobrou ? falta : null;
+
+  const confirmarOuApontar = () => {
+    if (!falta) {
+      onConfirmar(diaEfetivo!, horaEfetiva!, numeroSel, motivoInfo);
+      return;
+    }
+    setCobrou(true);
+    const alvo =
+      falta === "dia"
+        ? (inputDiaRef.current ??
+          grupoDiaRef.current?.querySelector<HTMLElement>('[role="radio"]'))
+        : falta === "hora"
+          ? (inputHoraRef.current ??
+            grupoHoraRef.current?.querySelector<HTMLElement>('[role="radio"]'))
+          : falta === "motivo"
+            ? motivoRef.current
+            : motivoOutroRef.current;
+    alvo?.focus({ preventScroll: true });
+    alvo?.scrollIntoView?.({ block: "center" });
+  };
+
+  // o erro do servidor mora no fim do corpo, que pode estar fora da vista
+  useEffect(() => {
+    if (aviso) avisoRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [aviso]);
 
   const onMudancaRef = useRef(onMudanca);
   useEffect(() => {
@@ -500,10 +569,19 @@ export function SeletorDiaHora({
   const rotuloOcupado = (o: OcupadoRotulado | null) =>
     o?.rotulo || "outro compromisso";
 
+  // o número só entra no resumo quando pode divergir do título
+  const prefixo =
+    !encontroPrimario && numeros.length > 1 ? `${numeroSel}º encontro: ` : "";
   const resumo =
     diaEfetivo && horaEfetiva
-      ? `${numeroSel}º encontro · ${diaSemanaDe(diaEfetivo)} ${ddmm(diaEfetivo)} · ${horaEfetiva}`
-      : `${numeroSel}º encontro · escolha dia e horário`;
+      ? `${prefixo}${porExtenso(diaEfetivo, horaEfetiva, hoje)}`
+      : `${prefixo}Escolha o dia e o horário`;
+
+  const mensagemErro = (texto: string) => (
+    <p role="alert" className="mt-1.5 text-sm font-medium text-destructive">
+      {texto}
+    </p>
+  );
 
   const selectEncontro = numeros.length > 0 && (
     <Select
@@ -540,13 +618,26 @@ export function SeletorDiaHora({
         </div>
       )}
 
-      {/* Dia */}
+      {/* no modo manual os dois campos dividem a largura; com fonte grande
+          o auto-fit devolve um por linha */}
+      <div
+        className={cn(
+          temChipsDia || temChipsHora
+            ? "space-y-4"
+            : "grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] items-start gap-3"
+        )}
+      >
       <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {rotuloDia}
-        </p>
+        {temChipsDia ? (
+          <p className="mb-2 text-sm font-medium">{rotuloDia}</p>
+        ) : (
+          <Label htmlFor={idDia} className="mb-2">
+            {rotuloDia}
+          </Label>
+        )}
         {temChipsDia ? (
           <div
+            ref={grupoDiaRef}
             role="radiogroup"
             aria-label="Dia do encontro"
             onKeyDown={navChips}
@@ -577,13 +668,13 @@ export function SeletorDiaHora({
           </div>
         ) : null}
         {(selDia === "outro" || !temChipsDia) && (
-          <div className={cn("max-w-44", temChipsDia && "mt-3")}>
+          <div className={cn(temChipsDia && "mt-3 max-w-56")}>
             <Input
               ref={inputDiaRef}
+              id={idDia}
               type="date"
-              aria-label={
-                modo === "retroativo" ? "Dia em que aconteceu" : "Escolher outro dia"
-              }
+              aria-label={temChipsDia ? "Escolher outro dia" : undefined}
+              aria-invalid={erro === "dia" || undefined}
               min={minDia || undefined}
               max={maxDia || undefined}
               value={outroDia}
@@ -594,15 +685,20 @@ export function SeletorDiaHora({
             />
           </div>
         )}
+        {erro === "dia" && mensagemErro("Escolha o dia.")}
       </div>
 
-      {/* Horário */}
       <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Horário
-        </p>
+        {temChipsHora ? (
+          <p className="mb-2 text-sm font-medium">Horário</p>
+        ) : (
+          <Label htmlFor={idHora} className="mb-2">
+            Horário
+          </Label>
+        )}
         {temChipsHora && (
           <div
+            ref={grupoHoraRef}
             role="radiogroup"
             aria-label="Horário do encontro"
             onKeyDown={navChips}
@@ -656,14 +752,14 @@ export function SeletorDiaHora({
           </div>
         )}
         {(selHora === "outro" || semHorarioLivre || !temChipsHora) && (
-          <div className={cn("max-w-36", temChipsHora && "mt-3")}>
+          <div className={cn(temChipsHora && "mt-3 max-w-56")}>
             <Input
               ref={inputHoraRef}
+              id={idHora}
               type="time"
               step={900}
-              aria-label={
-                modo === "retroativo" ? "Horário em que aconteceu" : "Escolher outro horário"
-              }
+              aria-label={temChipsHora ? "Escolher outro horário" : undefined}
+              aria-invalid={erro === "hora" || undefined}
               value={outraHora}
               onChange={(e) => {
                 onAviso(null);
@@ -673,38 +769,18 @@ export function SeletorDiaHora({
             />
             {semHorarioLivre && selHora !== "outro" && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Os horários sugeridos estão ocupados — escolha outro.
+                Os horários sugeridos estão ocupados. Escolha outro.
               </p>
             )}
           </div>
         )}
+        {erro === "hora" && mensagemErro("Escolha o horário.")}
+      </div>
       </div>
 
-      {!encontroPrimario &&
-        (verOutroEncontro ? (
-          <div className="max-w-56">{selectEncontro}</div>
-        ) : numeros.length > 1 ? (
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            onClick={() => setVerOutroEncontro(true)}
-            className="px-0 font-normal text-muted-foreground underline hover:text-foreground"
-          >
-            Outro encontro
-          </Button>
-        ) : null)}
-
-      {children}
-
-      {pedeMotivo && (
-        <div className="space-y-2">
+      {pedeMotivo && dataMudou && (
+        <div className="animate-enter space-y-2">
           <Label id="motivo-label">Motivo da remarcação</Label>
-          {!dataMudou && (
-            <p className="text-xs text-muted-foreground">
-              Só precisa se mudar a data.
-            </p>
-          )}
           <Select
             value={motivo}
             onValueChange={(v) => setMotivo(v ?? "")}
@@ -713,8 +789,10 @@ export function SeletorDiaHora({
             )}
           >
             <SelectTrigger
+              ref={motivoRef}
               id="motivo-select"
               aria-labelledby="motivo-label motivo-select"
+              aria-invalid={erro === "motivo" || undefined}
             >
               <SelectValue placeholder="Escolha o motivo" />
             </SelectTrigger>
@@ -726,6 +804,7 @@ export function SeletorDiaHora({
               ))}
             </SelectContent>
           </Select>
+          {erro === "motivo" && mensagemErro("Escolha o motivo da remarcação.")}
           {motivo === "outro" && (
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-2">
@@ -738,17 +817,37 @@ export function SeletorDiaHora({
                 </span>
               </div>
               <Input
+                ref={motivoOutroRef}
                 id="motivo_outro"
                 minLength={2}
                 maxLength={140}
                 value={motivoOutro}
                 onChange={(e) => setMotivoOutro(e.target.value)}
                 placeholder="ex.: prova na escola nesse dia"
+                aria-invalid={erro === "motivoOutro" || undefined}
               />
+              {erro === "motivoOutro" && mensagemErro("Escreva o motivo.")}
             </div>
           )}
         </div>
       )}
+
+      {!encontroPrimario &&
+        (verOutroEncontro ? (
+          <div className="max-w-56">{selectEncontro}</div>
+        ) : numeros.length > 1 ? (
+          <Button
+            type="button"
+            variant="link"
+            size="xs"
+            onClick={() => setVerOutroEncontro(true)}
+            className="min-h-11 px-0 font-normal text-muted-foreground underline hover:text-foreground md:min-h-0"
+          >
+            Outro encontro
+          </Button>
+        ) : null)}
+
+      {children}
 
       {choque && (
         <p role="status" className="text-sm text-destructive">
@@ -757,33 +856,36 @@ export function SeletorDiaHora({
         </p>
       )}
       {aviso && (
-        <p role="status" className="text-sm text-destructive">
+        <p ref={avisoRef} role="status" className="text-sm text-destructive">
           {aviso}
         </p>
       )}
     </div>
   );
 
+  // row-reverse no largo: a principal (1ª no DOM, topo no celular) fica à
+  // direita e a que desfaz vai sozinha pra esquerda
   const rodape = (
-    <div className="flex flex-wrap items-center gap-2">
-      <p
-        aria-live="polite"
-        className="min-w-0 flex-1 basis-full text-sm font-medium sm:basis-auto"
-      >
+    <div className="flex w-full flex-col gap-2">
+      <p aria-live="polite" className="text-sm font-medium">
         {resumo}
       </p>
-      {rodapeExtra}
-      <Button
-        className="w-full sm:w-auto"
-        disabled={
-          !diaEfetivo || !horaEfetiva || !!choque || !motivoOk || pending
-        }
-        onClick={() =>
-          onConfirmar(diaEfetivo!, horaEfetiva!, numeroSel, motivoInfo)
-        }
-      >
-        {pending ? "Confirmando…" : rotuloConfirmar}
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row-reverse sm:flex-wrap sm:items-center">
+        <Button
+          size="lg"
+          className="w-full sm:w-auto"
+          disabled={!!choque || pending}
+          onClick={confirmarOuApontar}
+        >
+          {pending ? "Salvando…" : rotuloConfirmar}
+        </Button>
+        {rodapeExtra}
+        {acaoDistante && (
+          <div className="mt-1 flex justify-center sm:me-auto sm:mt-0">
+            {acaoDistante}
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -799,10 +901,10 @@ export function SeletorDiaHora({
         <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>{titulo}</DialogTitle>
-            <DialogDescription>{subtitulo}</DialogDescription>
+            {subtitulo && <DialogDescription>{subtitulo}</DialogDescription>}
           </DialogHeader>
           {conteudo}
-          <DialogFooter sticky className="sm:justify-start">
+          <DialogFooter sticky>
             {rodape}
           </DialogFooter>
         </DialogContent>
@@ -819,7 +921,9 @@ export function SeletorDiaHora({
       >
         <div className="pr-8">
           <SheetTitle>{titulo}</SheetTitle>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitulo}</p>
+          {subtitulo && (
+            <p className="mt-1 text-sm text-muted-foreground">{subtitulo}</p>
+          )}
         </div>
         <div className="mt-4">{conteudo}</div>
         <div className="sticky bottom-0 -mx-4 -mb-4 mt-4 border-t bg-sidebar p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

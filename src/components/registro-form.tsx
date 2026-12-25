@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CaretLeft, CaretRight, Paperclip, Plus, Trash, X } from "@phosphor-icons/react";
+import {
+  CaretLeft,
+  CaretRight,
+  CheckCircle,
+  LockSimple,
+  Paperclip,
+  Plus,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { salvarRegistro } from "@/lib/actions";
 import { abrirAncoraRegistro } from "@/lib/ancora-registro";
@@ -52,14 +61,19 @@ import {
 type Enc = { id: string; descricao: string; responsavel: "mentor" | "mentorado"; prazo: string };
 
 // sem items o trigger fechado mostra o value cru do enum ("aprendizagem")
-const DIFICULDADE_OPCOES: Record<string, string> = {
-  nenhuma: "Não",
-  aprendizagem: "Sim, de aprendizagem",
-  participacao: "Sim, de participação",
-  comportamental: "Sim, comportamental",
-  organizacao: "Sim, de organização/rotina",
-  outro: "Outro",
-};
+const DIFICULDADE_OPCOES = [
+  ["nenhuma", "Não"],
+  ["aprendizagem", "De aprendizagem"],
+  ["participacao", "De participação"],
+  ["comportamental", "De comportamento"],
+  ["organizacao", "De organização ou rotina"],
+  ["outro", "Outra"],
+] as const;
+
+/** Chip de escolha única sobre um radio `sr-only` — o `relative` no label
+ *  prende o input ali, senão o foco rolaria pra outro ponto da página. */
+const CHIP =
+  "inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 py-2.5 text-sm font-medium transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring md:min-h-9 md:py-1.5";
 
 const RESPONSAVEL_OPCOES: Record<string, string> = {
   mentorado: "Mentorado",
@@ -88,7 +102,7 @@ function paraDatetimeLocal(iso: string | null | undefined): string {
   return new Date(d.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
 
-const ETAPAS = ["Como foi", "Atividades e desempenho", "Combinados"] as const;
+const ETAPAS = ["Como foi", "O que fizeram", "Combinados"] as const;
 
 /** Rascunho local do form — autosave no localStorage pra refresh não perder tudo. */
 type RegistroDraft = {
@@ -107,6 +121,9 @@ type RegistroDraft = {
   proximoPasso: string;
   proximoPassoDetalhe: string;
   precisaApoio: boolean;
+  /** Encontros marcados como cobertos pela mesma sessão — rascunhos antigos
+   *  não têm o campo. */
+  cobertos?: number[];
   encaminhamentos: Enc[];
   concluirIds: string[];
 };
@@ -454,6 +471,10 @@ export function RegistroForm({
         proximoPasso: String(fd.get("proximo_passo") ?? ""),
         proximoPassoDetalhe: String(fd.get("proximo_passo_detalhe") ?? ""),
         precisaApoio: fd.get("precisa_apoio") === "on",
+        // o grupo planejado nasce marcado — só o que o mentor somou conta
+        cobertos: [...cobertosSel].filter(
+          (n) => !(sessaoGrupo ?? []).some((g) => g.numero === n)
+        ),
         encaminhamentos,
         concluirIds: [...concluirIds],
       };
@@ -461,6 +482,7 @@ export function RegistroForm({
         !draft.tema && !draft.ferramenta && !draft.reflexoes && !draft.observacoes &&
         !draft.atividades.length && !draft.atividadeOutro && !draft.avaliacao &&
         !draft.dificuldadeDetalhe && !draft.proximoPassoDetalhe && !draft.precisaApoio &&
+        !draft.cobertos?.length &&
         (!draft.dificuldade || draft.dificuldade === "nenhuma") &&
         (!draft.proximoPasso || draft.proximoPasso === "continuar") &&
         (!draft.duracaoMin || draft.duracaoMin === "60") &&
@@ -479,7 +501,7 @@ export function RegistroForm({
     } catch {
       // modo privado pode negar localStorage — falha silenciosa é ok aqui
     }
-  }, [demo, draftKey, encaminhamentos, concluirIds, registro, dataRealizadaPadrao]);
+  }, [demo, draftKey, encaminhamentos, concluirIds, cobertosSel, sessaoGrupo, registro, dataRealizadaPadrao]);
 
   const scheduleSave = useCallback(() => {
     // toda mudança no form passa por aqui — a mesma marca alimenta o
@@ -544,6 +566,15 @@ export function RegistroForm({
         });
         const apoio = form.elements.namedItem("precisa_apoio");
         if (apoio instanceof HTMLInputElement) apoio.checked = d.precisaApoio === true;
+        setCobertosSel(
+          new Set([
+            ...(sessaoGrupo ?? []).map((g) => g.numero),
+            // nº que deixou de ser oferecido (já registrado por fora) cai
+            ...(Array.isArray(d.cobertos) ? d.cobertos : []).filter((n) =>
+              (cobertura ?? []).some((c) => c.numero === n)
+            ),
+          ])
+        );
         setDificuldade((d.dificuldade || "nenhuma") as Dificuldade);
         setProximoPasso((d.proximoPasso || "continuar") as ProximoPasso);
         // fora das faixas conhecidas (rascunho editado à mão) cai no default —
@@ -586,7 +617,7 @@ export function RegistroForm({
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [demo, draftKey, registro, combinadosPendentes, dataRealizadaPadrao]);
+  }, [demo, draftKey, registro, combinadosPendentes, dataRealizadaPadrao, cobertura, sessaoGrupo]);
 
   function discardDraft() {
     try {
@@ -601,6 +632,7 @@ export function RegistroForm({
     setDataRealizada(dataRealizadaPadrao);
     setEncaminhamentos([]);
     setConcluirIds(new Set());
+    setCobertosSel(new Set((sessaoGrupo ?? []).map((g) => g.numero)));
     setErroAvaliacao(false);
     setRestored(null);
   }
@@ -608,9 +640,12 @@ export function RegistroForm({
   // o portão da avaliação foca o campo que faltou — a agenda de foco do hook
   // entrega depois do commit, com a etapa 1 já fora do `hidden`
   function focarAvaliacao() {
-    formRef.current
-      ?.querySelector<HTMLElement>('input[name="avaliacao"]')
-      ?.focus();
+    const campo = formRef.current?.querySelector<HTMLElement>(
+      'input[name="avaliacao"]'
+    );
+    campo?.focus({ preventScroll: true });
+    // pergunta e erro juntos no meio da tela, longe do topo e do rodapé fixos
+    campo?.closest("fieldset")?.scrollIntoView?.({ block: "center" });
   }
 
   function cobrarAvaliacao() {
@@ -860,18 +895,12 @@ export function RegistroForm({
                 : "Registro do encontro"}
           </p>
         )}
-        {evento && (
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Roteiro: {evento.titulo}
-            {evento.instrumentos.length > 0 && ` · instrumentos: ${evento.instrumentos.join(", ")}`}
-            {evento.foco ? ` · ${evento.foco}` : ""}
-          </p>
-        )}
         {/* quem lê, honesto por trilha (K6): o jovem nunca lê registros; na
             trilha de especialista o mentor DPP do jovem lê o registro
             integral (decisão 0092). Com trilha desconhecida a linha fica
             no recorte mínimo garantido — equipe sim, jovem não */}
-        <p className="mt-0.5 text-xs text-muted-foreground">
+        <p className="mt-0.5 flex items-start gap-1.5 text-sm">
+          <LockSimple size={16} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
           {trilhaForm === "especialista"
             ? "A equipe do programa e o mentor DPP do jovem leem este registro."
             : trilhaForm === "dpp"
@@ -932,7 +961,7 @@ export function RegistroForm({
             <legend className="text-sm font-medium">Aconteceu como planejado?</legend>
             <div className="flex flex-wrap gap-2">
               {(["excelente", "boa", "regular", "baixa"] as const).map((v) => (
-                <label key={v} className="cursor-pointer">
+                <label key={v} className="relative cursor-pointer">
                   <input
                     type="radio"
                     name="avaliacao"
@@ -940,7 +969,7 @@ export function RegistroForm({
                     defaultChecked={registro?.avaliacao === v}
                     className="peer sr-only"
                   />
-                  <span className="inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 py-2.5 text-sm font-medium transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring md:min-h-9 md:py-1.5">
+                  <span className={CHIP}>
                     {v === "excelente"
                       ? "Melhor que o planejado"
                       : v === "boa"
@@ -1058,9 +1087,10 @@ export function RegistroForm({
                 ? "O que foi realizado nesta sessão"
                 : "O que foi realizado neste encontro"}
             </legend>
-            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+            <p className="text-xs text-muted-foreground">Pode marcar mais de uma.</p>
+            <div className="grid gap-x-4 sm:grid-cols-2 md:gap-y-2">
               {ATIVIDADES_ENCONTRO.map((a) => (
-                <label key={a} className="flex min-h-11 items-center gap-2 py-2 text-sm cursor-pointer md:min-h-0 md:py-0">
+                <label key={a} className="flex min-h-11 items-center gap-2 text-sm cursor-pointer md:min-h-0">
                   <Checkbox
                     name="atividade"
                     value={a}
@@ -1072,7 +1102,7 @@ export function RegistroForm({
             </div>
             <Input
               name="atividade_outro"
-              placeholder="Outro (descreva)"
+              placeholder="Outra atividade? Escreva aqui"
               aria-label="Qual atividade"
               className="mt-1"
               defaultValue={registro?.atividades.filter((a) => !(ATIVIDADES_ENCONTRO as readonly string[]).includes(a)).join(", ") ?? ""}
@@ -1089,18 +1119,18 @@ export function RegistroForm({
             ((cobertura?.length ?? 0) > 0 || (sessaoGrupo?.length ?? 0) > 0) && (
             <fieldset className="min-w-0 space-y-2">
               <legend className="text-sm font-medium">
-                A sessão cobriu mais encontros do guia?
+                Vocês adiantaram outro encontro nesta conversa?
               </legend>
               <p className="text-xs text-muted-foreground">
                 {sessaoGrupo && sessaoGrupo.length > 0
-                  ? `Os encontros ${listaEncontros(sessaoGrupo.map((g) => g.numero))} fazem parte da mesma sessão. Todos contam como realizados e mostram este mesmo registro, sem repetir o texto.${
+                  ? `Os encontros ${listaEncontros(sessaoGrupo.map((g) => g.numero))} fazem parte desta conversa. Todos contam como realizados e mostram este mesmo registro, sem repetir o texto.${
                       (cobertura ?? []).filter(
                         (c) => !sessaoGrupo.some((g) => g.numero === c.numero)
                       ).length > 0
-                        ? " Marque se a mesma sessão cobriu mais passos do guia."
+                        ? " Se adiantaram mais algum, marque também."
                         : ""
                     }`
-                  : "Marque os encontros que esta mesma sessão cobriu. Todos contam como realizados e passam a mostrar este mesmo registro, sem repetir o texto."}
+                  : "Só marque se sim. Todos contam como realizados e mostram este mesmo registro, sem repetir o texto."}
               </p>
               <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
                 {(sessaoGrupo ?? []).map((g) => (
@@ -1113,7 +1143,7 @@ export function RegistroForm({
                         pro salvarRegistro (que uniria o grupo de qualquer
                         jeito; aqui ele também aparece no payload) */}
                     <input type="hidden" name="cobriu_numero" value={g.numero} />
-                    <span className="min-w-0 truncate">
+                    <span className="min-w-0">
                       {g.numero}º encontro
                       {g.titulo && (
                         <span className="text-muted-foreground"> · {g.titulo}</span>
@@ -1130,7 +1160,7 @@ export function RegistroForm({
                   <label
                     key={c.numero}
                     // min-w-0 no item do grid: sem ele o título longo força a
-                    // largura da coluna e o truncate do span nunca engata
+                    // largura da coluna em vez de quebrar linha
                     className="flex min-h-11 min-w-0 items-center gap-3 py-1.5 text-sm cursor-pointer md:min-h-0"
                   >
                     <Checkbox
@@ -1151,7 +1181,7 @@ export function RegistroForm({
                         }
                       }}
                     />
-                    <span className="min-w-0 truncate">
+                    <span className="min-w-0">
                       {sessao ? `sessão ${c.numero}` : `${c.numero}º encontro`}
                       <span className="text-muted-foreground"> · {c.titulo}</span>
                     </span>
@@ -1164,10 +1194,10 @@ export function RegistroForm({
                   decide sabendo o custo */}
               {sessaoCortaPratica && (
                 <p className="text-xs text-[var(--warn-text)]">
-                  Os passos {sessaoCortaPratica} pedem uma semana de prática
-                  entre eles — numa sessão só essa semana não acontece. Se a
-                  dupla combinou assim, vale cobrir mesmo assim; a prática
-                  pode entrar nas reflexões ou num combinado.
+                  Os encontros {sessaoCortaPratica} pedem uma semana de prática
+                  entre eles, e numa conversa só essa semana não acontece. Se
+                  vocês combinaram assim, pode marcar. Anote a prática nas
+                  reflexões ou num combinado.
                 </p>
               )}
             </fieldset>
@@ -1212,19 +1242,25 @@ export function RegistroForm({
           </div>
           )}
 
-          <div className="space-y-2 sm:max-w-sm">
-            <Label id="dificuldade-label">Dificuldade que precisa de atenção</Label>
-            <Select name="dificuldade" value={dificuldade} items={DIFICULDADE_OPCOES} onValueChange={(v) => setDificuldade(v ?? "nenhuma")}>
-              <SelectTrigger id="dificuldade-select" aria-labelledby="dificuldade-label dificuldade-select"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="nenhuma">Não</SelectItem>
-                <SelectItem value="aprendizagem">Sim, de aprendizagem</SelectItem>
-                <SelectItem value="participacao">Sim, de participação</SelectItem>
-                <SelectItem value="comportamental">Sim, comportamental</SelectItem>
-                <SelectItem value="organizacao">Sim, de organização/rotina</SelectItem>
-                <SelectItem value="outro">Outro</SelectItem>
-              </SelectContent>
-            </Select>
+          <fieldset className="min-w-0 space-y-2">
+            <legend className="text-sm font-medium">
+              Alguma dificuldade que precisa de atenção?
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {DIFICULDADE_OPCOES.map(([v, rotulo]) => (
+                <label key={v} className="relative cursor-pointer">
+                  <input
+                    type="radio"
+                    name="dificuldade"
+                    value={v}
+                    checked={dificuldade === v}
+                    onChange={() => setDificuldade(v)}
+                    className="peer sr-only"
+                  />
+                  <span className={CHIP}>{rotulo}</span>
+                </label>
+              ))}
+            </div>
             {/* montado sempre: desmontar perdia o texto digitado e o disabled
                 tira o campo do FormData quando não é "outro" */}
             <Input
@@ -1235,7 +1271,7 @@ export function RegistroForm({
               disabled={dificuldade !== "outro"}
               defaultValue={restored?.dificuldadeDetalhe ?? registro?.dificuldade_detalhe ?? ""}
             />
-          </div>
+          </fieldset>
 
           <label className="flex items-start gap-3 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm cursor-pointer">
             <Checkbox
@@ -1245,8 +1281,11 @@ export function RegistroForm({
               className="mt-0.5"
             />
             <span>
-              <span className="font-medium">Preciso de apoio</span> · sinalizar a coordenação ou o
-              auxiliar executivo (situação que extrapola o papel do mentor).
+              <span className="block font-medium">Preciso de apoio da coordenação</span>
+              <span className="block text-muted-foreground">
+                Marque se algo passou do seu papel de mentor. Avisamos a
+                coordenação ou o auxiliar executivo.
+              </span>
             </span>
           </label>
         </div>
@@ -1256,7 +1295,7 @@ export function RegistroForm({
         <div className="space-y-5">
           {combinadosPendentes && combinadosPendentes.length > 0 && (
             <fieldset className="min-w-0 space-y-2">
-              <legend className="text-sm font-medium">Da última vez: marcar como feito?</legend>
+              <legend className="text-sm font-medium">O que já foi feito dos combinados anteriores?</legend>
               {combinadosPendentes.map((c) => {
                 const vencido = c.prazo != null && c.prazo < hojeStr;
                 return (
@@ -1288,17 +1327,17 @@ export function RegistroForm({
           )}
 
           <fieldset className="min-w-0 space-y-2 sm:max-w-2xl">
-            <legend className="text-sm font-medium">Próximo passo do acompanhamento</legend>
+            <legend className="text-sm font-medium">O que fazer daqui pra frente?</legend>
             <div className="flex flex-wrap gap-2">
               {([
                 ["continuar", "Continuar normalmente"],
                 ["reforcar", "Reforçar conteúdo"],
-                ["novo_feedback", "Novo feedback"],
+                ["novo_feedback", "Dar um novo retorno"],
                 ["acompanhar_de_perto", "Acompanhar de perto"],
                 ["conversa_individual", "Conversa individual"],
                 ["outro", "Outro"],
               ] as const).map(([v, rotulo]) => (
-                <label key={v} className="cursor-pointer">
+                <label key={v} className="relative cursor-pointer">
                   <input
                     type="radio"
                     name="proximo_passo"
@@ -1307,7 +1346,7 @@ export function RegistroForm({
                     onChange={() => setProximoPasso(v)}
                     className="peer sr-only"
                   />
-                  <span className="inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 py-2.5 text-sm font-medium transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring md:min-h-9 md:py-1.5">
+                  <span className={CHIP}>
                     {rotulo}
                   </span>
                 </label>
@@ -1324,7 +1363,7 @@ export function RegistroForm({
           </fieldset>
 
           <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p className="text-sm font-medium">Novos combinados</p>
                 <p className="text-xs text-muted-foreground">
@@ -1340,11 +1379,11 @@ export function RegistroForm({
                 ref={addEncRef}
                 onClick={() => setEncaminhamentos([...encaminhamentos, { id: novoUuid(), descricao: "", responsavel: "mentorado", prazo: "" }])}
               >
-                <Plus size={14} /> Adicionar
+                <Plus size={14} /> Adicionar combinado
               </Button>
             </div>
             {encaminhamentos.map((t) => (
-              <div key={t.id} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_130px_150px_36px]">
+              <div key={t.id} className="grid grid-cols-1 gap-2 max-sm:border-t max-sm:border-border/60 max-sm:pt-3 sm:grid-cols-[minmax(0,1fr)_130px_150px_36px]">
                 <Input
                   placeholder="O que fica combinado"
                   aria-label="Descrição do combinado"
@@ -1352,6 +1391,8 @@ export function RegistroForm({
                   onChange={(e) => setEncaminhamentos(encaminhamentos.map((x) => (x.id === t.id ? { ...x, descricao: e.target.value } : x)))}
                 />
                 <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_9rem_2.75rem] sm:contents">
+                  <div className="space-y-1">
+                  <p aria-hidden className="text-xs font-medium sm:sr-only">Responsável</p>
                   <Select
                     value={t.responsavel}
                     items={RESPONSAVEL_OPCOES}
@@ -1363,25 +1404,28 @@ export function RegistroForm({
                       <SelectItem value="mentor">Mentor</SelectItem>
                     </SelectContent>
                   </Select>
+                  </div>
+                  <div className="space-y-1">
+                  <p aria-hidden className="text-xs font-medium sm:sr-only">Prazo</p>
                   <Input
                     type="date"
                     aria-label="Prazo"
                     value={t.prazo}
                     onChange={(e) => setEncaminhamentos(encaminhamentos.map((x) => (x.id === t.id ? { ...x, prazo: e.target.value } : x)))}
                   />
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
-                    aria-label="Remover combinado"
-                    className="justify-self-center"
+                    className="justify-self-start text-muted-foreground sm:size-9 sm:justify-self-center sm:self-end sm:px-0"
                     onClick={() => {
                       setEncaminhamentos(encaminhamentos.filter((x) => x.id !== t.id));
                       // o botão desmonta consigo — devolve o foco pro Adicionar
                       addEncRef.current?.focus();
                     }}
                   >
-                    <Trash size={15} />
+                    <Trash size={15} aria-hidden />
+                    <span className="sm:sr-only">Remover combinado</span>
                   </Button>
                 </div>
               </div>
@@ -1404,9 +1448,9 @@ export function RegistroForm({
               edição as evidências moram no bloco do registro, no card */}
           {!registro && (
             <div className="space-y-2">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium">Evidências</p>
+                  <p className="text-sm font-medium">Fotos e arquivos</p>
                   <p className="text-xs text-muted-foreground">
                     {sessao ? "Foto da sessão" : "Foto do encontro"}, print ou
                     atividade feita. Opcional.
@@ -1420,7 +1464,7 @@ export function RegistroForm({
                   disabled={pending}
                   onClick={() => arquivoRef.current?.click()}
                 >
-                  <Paperclip size={14} aria-hidden /> Anexar
+                  <Paperclip size={14} aria-hidden /> Anexar arquivo
                 </Button>
                 <input
                   ref={arquivoRef}
@@ -1428,7 +1472,7 @@ export function RegistroForm({
                   accept={ACCEPT_ANEXO}
                   multiple
                   hidden
-                  aria-label="Escolher arquivos de evidência"
+                  aria-label="Escolher arquivos"
                   onChange={(e) => {
                     const escolhidos = Array.from(e.target.files ?? []);
                     // limpa pra escolher o mesmo arquivo de novo disparar onChange
@@ -1495,7 +1539,8 @@ export function RegistroForm({
               <Button
                 type="button"
                 variant="ghost"
-                className={cn(embutido && "sm:me-auto")}
+                size="lg"
+                className="sm:me-auto"
                 onClick={() => irPara(etapa - 1)}
               >
                 <CaretLeft size={14} /> Voltar
@@ -1508,12 +1553,12 @@ export function RegistroForm({
                     submissão implícita viva, e o portão da avaliação devolve
                     pra etapa 1 */}
                 <button type="submit" hidden />
-                <Button type="button" className="flex-1" onClick={avancar}>
+                <Button type="button" size="lg" className="flex-1 sm:flex-none" onClick={avancar}>
                   Avançar <CaretRight size={14} />
                 </Button>
               </>
             ) : (
-              <Button type="submit" className="flex-1" disabled={pending}>
+              <Button type="submit" size="lg" className="flex-1 sm:flex-none" disabled={pending}>
                 {pending ? "Salvando…" : registro ? "Salvar alterações" : "Salvar registro"}
               </Button>
             )}
@@ -1531,7 +1576,7 @@ export function RegistroForm({
           // de sm o form é plano (sem a casca p-5): o sangramento -mx-5 só
           // existe onde a casca existe, senão passava 4px da calha px-4 da
           // página e abria scroll horizontal em 390px
-          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex items-center gap-2 border-t bg-background py-3 pr-16 sm:-mx-5 sm:-mb-5 sm:rounded-b-xl sm:bg-card sm:pl-5 md:bottom-0 md:pr-5">
+          <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] flex items-center gap-2 border-t bg-background py-3 pr-16 sm:-mx-5 sm:-mb-5 sm:rounded-b-xl sm:bg-card sm:pl-5 sm:justify-end md:bottom-0 md:pr-5">
             {botoes}
           </div>
         );
@@ -1552,7 +1597,7 @@ export function RegistroForm({
       {posSave ? (
         fechado ? (
           <p className="py-2 text-sm text-muted-foreground">
-            Registro salvo. As evidências ficam na ficha da dupla.
+            Registro salvo. Os arquivos ficam na ficha da dupla.
           </p>
         ) : (
           <PosSaveRegistro
@@ -1618,10 +1663,11 @@ function PosSaveRegistro({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <p className="text-sm font-medium">
+        <p className="flex items-center gap-2 text-base font-semibold">
+          <CheckCircle size={20} weight="fill" aria-hidden className="shrink-0 text-[var(--ok-text)]" />
           {anexos.length > 0
-            ? `Registro salvo com ${anexos.length} ${anexos.length === 1 ? "evidência" : "evidências"}`
-            : "Registro salvo: anexe as evidências"}
+            ? `Registro salvo com ${anexos.length} ${anexos.length === 1 ? "arquivo" : "arquivos"}`
+            : "Registro salvo"}
         </p>
         {falhas > 0 ? (
           <p className="text-xs text-[var(--warn-text)]">
@@ -1630,9 +1676,10 @@ function PosSaveRegistro({
               : `${falhas} arquivos não subiram. Anexe de novo abaixo.`}
           </p>
         ) : (
-          <p className="text-xs text-muted-foreground">
-            {sessao ? "Foto da sessão" : "Foto do encontro"}, print ou atividade
-            feita. Dá pra anexar depois na ficha da dupla também.
+          <p className="text-sm text-muted-foreground">
+            A equipe do programa já consegue ler. Se quiser, anexe agora{" "}
+            {sessao ? "uma foto da sessão" : "uma foto do encontro"} ou uma
+            atividade feita. Dá pra fazer depois, na ficha da dupla.
           </p>
         )}
         {aviso && <p className="text-xs text-muted-foreground">{aviso}</p>}
@@ -1648,22 +1695,22 @@ function PosSaveRegistro({
       {embutido ? (
         <DialogFooter>
           {onEncadear && proximoNumero != null && (
-            <Button type="button" variant="outline" onClick={onEncadear}>
-              Registrar o {proximoNumero}º também
+            <Button type="button" variant="outline" size="lg" onClick={onEncadear}>
+              Registrar {proximoNumero}{sessao ? "ª sessão" : "º encontro"}
             </Button>
           )}
-          <Button type="button" onClick={onFechar}>
+          <Button type="button" size="lg" onClick={onFechar}>
             Concluir
           </Button>
         </DialogFooter>
       ) : (
         <div className="flex justify-end gap-2 border-t pt-3">
           {onEncadear && proximoNumero != null && (
-            <Button type="button" variant="outline" onClick={onEncadear}>
-              Registrar o {proximoNumero}º também
+            <Button type="button" variant="outline" size="lg" onClick={onEncadear}>
+              Registrar {proximoNumero}{sessao ? "ª sessão" : "º encontro"}
             </Button>
           )}
-          <Button type="button" onClick={onFechar}>
+          <Button type="button" size="lg" onClick={onFechar}>
             Concluir
           </Button>
         </div>

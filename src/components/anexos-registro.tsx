@@ -148,7 +148,7 @@ export function AnexosRegistro({
         toast.error(res.error);
         return;
       }
-      toast.success("Evidência anexada.");
+      toast.success("Arquivo anexado.");
       setExtras((prev) => [...prev, res.row]);
       router.refresh();
     });
@@ -195,15 +195,15 @@ export function AnexosRegistro({
                 {podeRemover && (
                   <ConfirmDeleteButton
                     titulo={`Remover "${a.nome}"?`}
-                    descricao="A evidência sai do registro e o arquivo é apagado."
+                    descricao="O arquivo sai do registro e é apagado."
                     sucesso={`Anexo "${a.nome}" removido.`}
                     onConfirm={() => removerAnexo(a)}
                     trigger={
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        aria-label="Remover anexo"
-                        className="text-muted-foreground"
+                        aria-label={`Remover ${a.nome}`}
+                        className="size-11 shrink-0 text-muted-foreground md:size-6"
                       >
                         <Trash size={13} />
                       </Button>
@@ -246,12 +246,10 @@ export function AnexosRegistro({
             onClick={() => fileRef.current?.click()}
           >
             {pending ? <CircleNotch size={14} className="animate-spin" /> : <Paperclip size={14} />}
-            {pending ? "Enviando…" : "Anexar evidência"}
+            {pending ? "Enviando…" : "Anexar arquivo"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            Foto ou arquivo que ajude a contar o encontro (PDF, PNG, JPG ou
-            WebP) até 50 MB: fotos são comprimidas automaticamente. Fica
-            salvo no registro e aparece em “Arquivos da dupla”.
+            Foto ou PDF de até 50 MB.
           </p>
         </div>
       )}

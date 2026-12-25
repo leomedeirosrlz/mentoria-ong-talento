@@ -348,7 +348,7 @@ describe("pendências — warnrows do topo do Hoje", () => {
     expect(a.avisos[0].href).toBe("/duplas/d1#registrar-e7");
   });
 
-  it("realizado de hoje sem registro ainda é item, com 'Registrar como foi'", () => {
+  it("realizado de hoje sem registro ainda é item, com 'Registrar encontro'", () => {
     const e = mkEncontro({
       id: "e-hj",
       numero: 8,
@@ -382,7 +382,7 @@ describe("pendências — warnrows do topo do Hoje", () => {
     const a = deriveAgendaMinha({ ...BASE, duplas: [mkDupla({ encontros: [e] })] });
     expect(a.avisos).toHaveLength(1);
     expect(a.avisos[0].href).toBe("/duplas/d1#registrar-e4v");
-    expect(a.avisos[0].cta).toBe("Preencher registro");
+    expect(a.avisos[0].cta).toBe("Registrar encontro");
   });
 
   it("registro vazio legado de hoje: item pede o registro em vez de 'entregue'", () => {
@@ -404,7 +404,7 @@ describe("pendências — warnrows do topo do Hoje", () => {
     const item = todosOsItens(a).find((i) => i.id === "enc-e-hj-vazio");
     expect(item).toBeDefined();
     expect(item!.acoes).toContain("registrar");
-    expect(item!.meta).toContain("registro ainda não preenchido");
+    expect(item!.meta).toContain("falta registrar");
     expect(item!.meta).not.toContain("registro entregue");
     expect(item!.tom).toBe("warn");
   });
@@ -422,7 +422,7 @@ describe("pendências — warnrows do topo do Hoje", () => {
     expect(a.avisos[0].href).toBe("/duplas/d1#registrar-e-limbo");
     // a pendência mora no aviso — o encontro não duplica como item
     expect(todosOsItens(a).every((i) => i.encontro?.id !== "e-limbo")).toBe(true);
-    expect(a.avisos[0].cta).toBe("Preencher registro");
+    expect(a.avisos[0].cta).toBe("Registrar encontro");
   });
 
   it("remarcado legado vencido tem o mesmo tratamento de limbo que agendado", () => {
@@ -901,7 +901,7 @@ describe("secoesDaAgenda — estrutura pura", () => {
       hora: null,
       fim: null,
       rotulo: "Encontro 1 · 2026/2027",
-      titulo: "Encontro 1 de 16 com Ana",
+      titulo: "1º encontro com Ana",
       estado: "a agendar",
       meta: [],
       tom: "muted",

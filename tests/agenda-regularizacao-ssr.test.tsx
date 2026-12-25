@@ -133,6 +133,6 @@ describe("regularização total — copy dos consumidores", () => {
     expect(html).toContain("1º encontro previsto para esta semana, regularizado por resumo");
     expect(html).not.toContain("2º encontro · agendado, 14/10 às 12:00");
     expect(html).toContain("2º encontro · regularizado por resumo");
-    expect(html).not.toContain("Remarcar o 2º");
+    expect(html).not.toContain("Remarcar encontro");
   });
 });

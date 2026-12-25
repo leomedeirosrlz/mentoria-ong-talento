@@ -12,18 +12,14 @@ import {
   Eye,
   Flag,
   GraduationCap,
-  PauseCircle,
   PencilSimple,
   UserCheck,
   Users,
   VideoCamera,
-  Warning,
-  WarningOctagon,
 } from "@phosphor-icons/react";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
 import { EditarLinkDialog } from "@/components/editar-link-dialog";
 import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
-import { Avatar } from "@/components/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -33,19 +29,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { avatarPublicUrl } from "@/lib/avatar";
 import {
   deriveAgendaMinha,
   filtraAgenda,
   primeiroNomeDaDupla,
   type AgendaAcaoTipo,
   type AgendaItem,
-  type AgendaMinhaDerivada,
   type AvisoAgenda,
   type EscopoAgenda,
   type AgendaSecao,
 } from "@/lib/agenda-minha";
-import { turmaCurta } from "@/lib/turma";
 import { ocupadosAgendados } from "@/lib/sugestoes-encontro";
 import type {
   CicloEvento,
@@ -154,7 +147,7 @@ function AcoesItem({
   if (acoesDisponiveis.includes("registrar") && primaria !== "registrar") {
     itensMenu.push({
       id: "registrar",
-      rotulo: "Registrar como foi",
+      rotulo: "Registrar encontro",
       icone: <CheckCircle aria-hidden className={ICONE_MENU} />,
       onEscolher: () =>
         router.push(`/duplas/${item.duplaId}#registrar-${item.encontro!.id}`),
@@ -163,7 +156,7 @@ function AcoesItem({
   if (acoesDisponiveis.includes("remarcar")) {
     itensMenu.push({
       id: "remarcar",
-      rotulo: "Remarcar",
+      rotulo: "Remarcar encontro",
       icone: <CalendarPlus aria-hidden className={ICONE_MENU} />,
       onEscolher: () => setDialogo("remarcar"),
     });
@@ -179,7 +172,7 @@ function AcoesItem({
   if (mostraFicha) {
     itensMenu.push({
       id: "ficha",
-      rotulo: "Ver ficha da dupla",
+      rotulo: "Abrir dupla",
       icone: <ArrowUpRight aria-hidden className={ICONE_MENU} />,
       onEscolher: () => router.push(`/duplas/${item.duplaId}`),
     });
@@ -219,7 +212,7 @@ function AcoesItem({
               size: "sm",
             })}
           >
-            Registrar como foi
+            Registrar encontro
           </Link>
         )}
         {primaria === "agendar" && (
@@ -229,10 +222,10 @@ function AcoesItem({
             onClick={() => setDialogo("agendar")}
           >
             <CalendarPlus aria-hidden />
-            Agendar
+            Agendar encontro
           </Button>
         )}
-        <AcoesMenu itens={itensMenu} label="Ações" />
+        <AcoesMenu itens={itensMenu} label={`Ações: ${item.titulo}`} />
       </div>
 
       {/* fora do popup, controlados — fechar o menu não desmonta o dialog
@@ -327,7 +320,7 @@ function LinhaItem({
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-muted-foreground">
-              {item.rotulo}
+              {item.rotulo.replace(/^Encontro \d+ · /, "")}
             </p>
             <h3 className="mt-0.5 text-sm font-semibold leading-snug">
               {item.titulo}
@@ -341,9 +334,12 @@ function LinhaItem({
                 ))}
               </div>
             )}
-            {(item.estado || item.notaConvidado) && (
+            {((item.estado && item.estado !== "agendado") ||
+              item.notaConvidado) && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {item.estado && <Tag tom={item.tom}>{item.estado}</Tag>}
+                {item.estado && item.estado !== "agendado" && (
+                  <Tag tom={item.tom}>{item.estado}</Tag>
+                )}
                 {item.notaConvidado && (
                   <Tag tom="info">
                     <Eye size={11} aria-hidden />
@@ -384,15 +380,15 @@ function LinhaAviso({
           href={aviso.href}
           className={buttonVariants({ variant: "outline", size: "sm" })}
         >
-          {limbo ? "Registrar como foi" : aviso.cta}
+          {limbo ? "Registrar encontro" : aviso.cta}
         </Link>
         {limbo && aviso.encontro && (
           <AcoesMenu
-            label="Ações"
+            label={`Ações do ${aviso.encontro.numero}º encontro`}
             itens={[
               {
                 id: "remarcar",
-                rotulo: "Remarcar",
+                rotulo: "Remarcar encontro",
                 icone: <CalendarPlus aria-hidden className={ICONE_MENU} />,
                 onEscolher: () => setRemarcarAberto(true),
               },
@@ -509,7 +505,7 @@ function Secao({
         {secao.grupos.map((g) => (
           <div key={g.dia ?? "sem-data"}>
             {g.rotulo && (
-              <h3 className="mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="mb-1.5 mt-4 text-sm font-medium text-muted-foreground">
                 {g.rotulo}
               </h3>
             )}
@@ -528,142 +524,6 @@ function Secao({
         ))}
       </div>
     </section>
-  );
-}
-
-// ---------- rail ----------
-
-const SEMAFORO = {
-  ok: { Icon: CheckCircle, cls: "text-[var(--ok-text)]", tag: "ok" },
-  atencao: { Icon: Warning, cls: "text-[var(--warn-text)]", tag: "warn" },
-  risco: { Icon: WarningOctagon, cls: "text-destructive", tag: "danger" },
-} as const;
-
-function Rail({ agenda }: { agenda: AgendaMinhaDerivada }) {
-  const { semana, duplasRail } = agenda;
-  const nadaNaSemana =
-    semana.encontros === 0 &&
-    semana.sessoesEsp === 0 &&
-    semana.programas === 0 &&
-    semana.pendencias === 0;
-  return (
-    <aside className="space-y-4 lg:pt-1" aria-label="Resumo da agenda">
-      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:border sm:bg-card sm:p-4">
-        <h2 className="font-semibold">Esta semana</h2>
-        <div className="mt-2.5 space-y-2.5 text-xs">
-          {nadaNaSemana && (
-            <p className="text-muted-foreground">Semana livre por aqui.</p>
-          )}
-          {semana.encontros > 0 && (
-            <p className="flex items-start gap-2">
-              <Users size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-              <span>
-                <b className="font-medium">
-                  {semana.encontros}{" "}
-                  {semana.encontros === 1 ? "encontro" : "encontros"}
-                </b>
-                {semana.encontrosDetalhe ? ` · ${semana.encontrosDetalhe}` : ""}
-                {semana.realizados > 0 && (
-                  <span className="text-[var(--ok-text)]">
-                    {" "}
-                    · {semana.realizados}{" "}
-                    {semana.realizados === 1 ? "realizado" : "realizados"}
-                  </span>
-                )}
-              </span>
-            </p>
-          )}
-          {semana.sessoesEsp > 0 && (
-            <p className="flex items-start gap-2">
-              <UserCheck size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-              <span>
-                <b className="font-medium">
-                  {semana.sessoesEsp}{" "}
-                  {semana.sessoesEsp === 1 ? "sessão de especialista" : "sessões de especialista"}
-                </b>
-                {semana.sessoesEspDetalhe ? ` · ${semana.sessoesEspDetalhe}` : ""}{" "}
-                <span className="text-muted-foreground">(você acompanha)</span>
-              </span>
-            </p>
-          )}
-          {semana.programas > 0 && (
-            <p className="flex items-start gap-2">
-              <Flag size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-              <span>
-                <b className="font-medium">
-                  {semana.programas}{" "}
-                  {semana.programas === 1 ? "evento do programa" : "eventos do programa"}
-                </b>
-              </span>
-            </p>
-          )}
-          {semana.pendencias > 0 && (
-            <p className="flex items-start gap-2 text-[var(--warn-text)]">
-              <Warning size={15} aria-hidden className="mt-0.5 shrink-0" />
-              <span>
-                <b className="font-medium">
-                  {semana.pendencias}{" "}
-                  {semana.pendencias === 1 ? "pendência" : "pendências"}
-                </b>{" "}
-                {semana.pendencias === 1 ? "está" : "estão"} acima de hoje
-              </span>
-            </p>
-          )}
-        </div>
-      </section>
-
-      <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:border sm:bg-card sm:p-4">
-        <h2 className="font-semibold">Suas duplas</h2>
-        <ul className="mt-2.5 space-y-1">
-          {duplasRail.map((d) => {
-            const foraDaRegua = d.status !== "ativa";
-            const sem = SEMAFORO[d.saude.semaforo];
-            const Icon = foraDaRegua ? PauseCircle : sem.Icon;
-            return (
-              <li key={d.id}>
-                <Link
-                  href={`/duplas/${d.id}`}
-                  prefetch={false}
-                  className="group flex min-h-11 items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Avatar
-                    nome={d.nome}
-                    src={
-                      d.avatarPath ? avatarPublicUrl(d.avatarPath) : undefined
-                    }
-                    papel="mentorado"
-                    size={30}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {d.nome}{" "}
-                      <span className="text-xs font-normal text-muted-foreground">
-                        · {turmaCurta(d.turma)}
-                      </span>
-                    </span>
-                    <span
-                      className={cn(
-                        "mt-0.5 flex items-center gap-1 text-xs",
-                        foraDaRegua ? "text-muted-foreground" : sem.cls
-                      )}
-                    >
-                      <Icon size={12} aria-hidden className="shrink-0" />
-                      {d.saude.motivo}
-                      {d.proximoTexto ? ` · ${d.proximoTexto}` : ""}
-                    </span>
-                  </span>
-                  <ArrowUpRight
-                    size={13}
-                    aria-hidden
-                    className="shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
-                  />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    </aside>
   );
 }
 
@@ -741,48 +601,48 @@ export function AgendaMinha({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <span
-          id="agenda-escopo-rotulo"
-          className="text-xs font-medium text-muted-foreground"
-        >
-          Mostrando:
-        </span>
-        <Select
-          value={escopo}
-          onValueChange={(v) => setEscopo((v as EscopoAgenda) ?? "tudo")}
-          items={Object.fromEntries(agenda.chips.map((c) => [c.id, c.rotulo]))}
-        >
-          <SelectTrigger
-            size="sm"
-            aria-label="Escopo da agenda"
-            className="w-auto min-w-40 max-w-full bg-card"
+      {/* com uma dupla só não há o que filtrar */}
+      {duplas.filter((d) => d.status === "ativa").length > 1 && (
+        <div className="flex items-center gap-2">
+          <span
+            id="agenda-escopo-rotulo"
+            className="text-xs font-medium text-muted-foreground"
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="start">
-            {agenda.chips.map((chip) => (
-              <SelectItem key={chip.id} value={chip.id}>
-                {chip.rotulo}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
-        <div className="min-w-0 space-y-6">
-          <PendenciasBanner avisos={avisos} duplasPorId={duplasPorId} />
-          {secoes.map((s) => (
-            <Secao
-              key={s.id}
-              secao={s}
-              duplasPorId={duplasPorId}
-              primarioId={primarioAcaoId}
-            />
-          ))}
+            Mostrando:
+          </span>
+          <Select
+            value={escopo}
+            onValueChange={(v) => setEscopo((v as EscopoAgenda) ?? "tudo")}
+            items={Object.fromEntries(agenda.chips.map((c) => [c.id, c.rotulo]))}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="Escopo da agenda"
+              className="w-auto min-w-40 max-w-full bg-card"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="start">
+              {agenda.chips.map((chip) => (
+                <SelectItem key={chip.id} value={chip.id}>
+                  {chip.rotulo}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Rail agenda={agenda} />
+      )}
+
+      <div className="max-w-3xl space-y-6">
+        <PendenciasBanner avisos={avisos} duplasPorId={duplasPorId} />
+        {secoes.map((s) => (
+          <Secao
+            key={s.id}
+            secao={s}
+            duplasPorId={duplasPorId}
+            primarioId={primarioAcaoId}
+          />
+        ))}
       </div>
     </div>
   );

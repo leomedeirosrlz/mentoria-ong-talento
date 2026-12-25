@@ -29,9 +29,10 @@ const DOW_LONGO = [
 function rotuloStrip(i: AgendaItem): string {
   switch (i.tipo) {
     case "encontro":
-      return `enc. ${i.numero}`;
+      // o nº já vai na bolinha logo abaixo
+      return "encontro";
     case "sessao_esp":
-      return "sessão esp";
+      return "sessão";
     case "programa":
       return i.rotulo.startsWith("Formação")
         ? "formação"
@@ -142,7 +143,7 @@ export function AgendaSuaSemana({
                 prefetch={false}
                 aria-label={`${d.dowLongo} ${d.diaNum}: ${resumo}. Abrir o dia no calendário`}
                 className={cn(
-                  "grid h-full min-h-[76px] content-start justify-items-center gap-0.5 rounded-xl border bg-card px-1.5 py-2 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[104px] md:px-2 md:py-2.5",
+                  "grid h-full min-h-[76px] content-start justify-items-center gap-0.5 rounded-xl border bg-card px-1 py-2 text-center transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[104px] md:px-2 md:py-2.5",
                   d.ehHoje && "border-foreground ring-1 ring-foreground/60"
                 )}
               >
