@@ -894,7 +894,7 @@ export function EditarDuplaDialog({
         onOpenChange={setDelOpen}
         titulo="Excluir dupla?"
         acao="Excluir dupla"
-        descricao={`Apaga a dupla ${dupla.mentor.nome_social ?? dupla.mentor.nome} e ${dupla.mentorado.nome_social ?? dupla.mentorado.nome} com ${dupla.encontros.length} ${dupla.encontros.length === 1 ? "encontro" : "encontros"} e ${registrosCount} ${registrosCount === 1 ? "registro" : "registros"}. Não dá para desfazer. Se já houver encerramento ou formulário, a exclusão é recusada.`}
+        descricao={`Apaga a dupla ${dupla.mentor.nome_social ?? dupla.mentor.nome} e ${dupla.mentorado.nome_social ?? dupla.mentorado.nome} com ${dupla.encontros.length} ${dupla.encontros.length === 1 ? "encontro" : "encontros"} e ${registrosCount} ${registrosCount === 1 ? "registro" : "registros"}. Não dá para desfazer. Se já houver encerramento, pedido de especialista ou link de formulário, a exclusão é recusada.`}
         sucesso={`Dupla ${dupla.mentor.nome_social ?? dupla.mentor.nome} e ${dupla.mentorado.nome_social ?? dupla.mentorado.nome} excluída.`}
         onConfirm={async () => {
           const res = await deleteDupla(dupla.id);
