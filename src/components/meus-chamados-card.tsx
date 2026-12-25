@@ -53,6 +53,7 @@ export function MeusChamadosCard({
                     size="sm"
                     variant="outline"
                     data-telemetry-alvo="novo-chamado"
+                    data-guia="inicio-apoio"
                   >
                     <Plus size={15} aria-hidden />
                     {rotuloAberturaChamado(papel)}

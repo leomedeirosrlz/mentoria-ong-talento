@@ -40,6 +40,7 @@ export function FichaAbas({
     <>
       <div
         role="tablist"
+        data-guia="dupla-abas"
         aria-label="Seções da dupla"
         ref={ref}
         style={maskStyle}

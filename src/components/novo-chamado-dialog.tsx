@@ -9,6 +9,7 @@ import {
   Tag,
 } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { abrirChamado } from "@/lib/actions-chamados";
 import { CHAMADO_CATEGORIA_LABEL } from "@/lib/ciclo";
 import { vozChamado, type ChamadoCategoria } from "@/lib/types";
@@ -176,6 +177,7 @@ export function NovoChamadoDialog({
         toast.error(r.error);
         return;
       }
+      marcarAcaoFeita("apoio");
       toast.success(
         jovem || mentor
           ? "Pedido enviado. A equipe foi avisada e responde em até 1 dia útil."
@@ -230,6 +232,7 @@ export function NovoChamadoDialog({
           enviar();
         }}
       >
+          {mentor && <DicaLiza guia="apoio" />}
           <div className="space-y-1.5">
             <Label htmlFor="chamado-assunto">
               {jovem || mentor ? "O que aconteceu?" : "Assunto"}

@@ -47,6 +47,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { Etapa, FadeTroca, useTrocaDeEtapa } from "@/components/ui/etapa";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -159,6 +160,7 @@ export function RegistroForm({
   irParaAposSalvar,
   onEncadear,
   encontroDataHora = null,
+  guia = null,
 }: {
   encontroId: string;
   duplaId: string;
@@ -211,6 +213,8 @@ export function RegistroForm({
    *  a navegação é do host (rota) — sem ele, o form segue escrevendo o hash
    *  da ficha (fallback do PR1). */
   onEncadear?: (encontroId: string) => void;
+  /** Fatos da fala da Liza (038): só a rota de registro passa. */
+  guia?: { jovem: string; registros: number } | null;
 }) {
   // edição nasce com os combinados já gravados pelo registro — o id de
   // banco viaja na linha e volta no submit (o Adicionar usa uuid local,
@@ -733,6 +737,7 @@ export function RegistroForm({
             });
           }
           salvoOk.current = true;
+          marcarAcaoFeita("registrar");
           if (saveTimer.current) clearTimeout(saveTimer.current);
           try {
             localStorage.removeItem(draftKey);
@@ -945,6 +950,15 @@ export function RegistroForm({
           ))}
         </ol>
       </div>
+
+      {/* uma só, fora das etapas: as três ficam montadas */}
+      {guia && !registro && (
+        <DicaLiza
+          guia="registrar"
+          parada={String(etapa + 1)}
+          fatos={{ ...guia, trilha: trilhaForm }}
+        />
+      )}
 
       <Etapa ativa={etapa === 0} direcao={direcao}>
         <div className="space-y-5">

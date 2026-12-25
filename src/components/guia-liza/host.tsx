@@ -60,8 +60,9 @@ function Porteiro({ pessoa, demo }: Contexto) {
     const { guia, fatos } = chegada;
     if (GUIAS[guia].formato !== "pagina") return;
     // link profundo tem destino próprio: o guia não passa na frente
-    if (semAuto() || paginaJaMostrada() || window.location.hash) return;
+    if (semAuto() || window.location.hash) return;
     const memoria = lerMemoriaDe(contexto);
+    if (paginaJaMostrada() && !memoria.pendente) return;
     if (!guiaParaAbrir({ guia, fatos, memoria, demo: contexto.demo })) return;
     propor({ guia, forcado: false, pathname: window.location.pathname });
   }, [chegada, contexto]);

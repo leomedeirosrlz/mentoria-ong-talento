@@ -142,8 +142,9 @@ export const GUIAS: Record<GuiaId, Guia> = {
       parada: {
         chave: "porta",
         alvos: ["agendar"],
-        texto: (f) =>
-          `Toque neste botão para marcar um encontro com ${jovem(f)}. Nada é salvo antes de você confirmar.`,
+        // sem nome: com mais de uma dupla, o botão achado pode ser da outra
+        texto: () =>
+          "Toque neste botão para marcar o próximo encontro. Nada é salvo antes de você confirmar.",
         avanca: "toque",
       },
       semAlvo: "Agora não há encontro para agendar. Quando houver, eu explico.",
@@ -157,10 +158,9 @@ export const GUIAS: Record<GuiaId, Guia> = {
       {
         chave: "1",
         alvos: [],
-        texto: (f) =>
-          f.trilha === "especialista"
-            ? `Conte como foi. A equipe do programa e quem mentora ${jovem(f)} leem. ${f.jovem ?? "O jovem"} não vê.`
-            : `Conte como foi, sem pressa. ${f.trilha === "dpp" ? "Você e a equipe do programa leem" : "A equipe do programa lê"}. ${f.jovem ?? "O jovem"} não vê.`,
+        // quem lê o registro já está escrito logo acima, no próprio formulário
+        texto: () =>
+          "Conte como foi, sem pressa. São três passos curtos, e o rascunho fica neste aparelho se você precisar parar.",
         avanca: "botao",
       },
       {
@@ -182,8 +182,8 @@ export const GUIAS: Record<GuiaId, Guia> = {
       parada: {
         chave: "porta",
         alvos: ["registrar"],
-        texto: (f) =>
-          `Toque neste botão para contar como foi o encontro com ${jovem(f)}.`,
+        texto: () =>
+          "Toque neste botão para contar como foi o encontro. Nada é salvo antes de você confirmar.",
         avanca: "toque",
       },
       semAlvo: "Agora não há encontro para registrar. Quando houver, eu explico.",
@@ -196,8 +196,8 @@ export const GUIAS: Record<GuiaId, Guia> = {
       {
         chave: "1",
         alvos: [],
-        texto: (f) =>
-          `Escreva o assunto e escolha o tipo. A coordenação é avisada e responde pelo app. ${f.jovem ?? "O jovem"} não vê.`,
+        texto: () =>
+          "Conte o que aconteceu e escolha o assunto. A coordenação é avisada e responde pelo app. O jovem não vê.",
         avanca: "botao",
       },
     ],
@@ -297,7 +297,8 @@ function aindaNaoFez(guia: GuiaId, f: FatosGuia, m: MemoriaGuia): boolean {
 }
 
 /** O guia que deve abrir sozinho, ou null. Numa fala, `parada` é o passo do
- *  formulário. Na demo nada abre sozinho: a persona já é madura. */
+ *  formulário. Na demo a persona já é madura: nada abre sozinho, a não ser
+ *  o `inicio` de quem acabou de fazer o primeiro acesso. */
 export function guiaParaAbrir({
   guia,
   parada,
@@ -311,7 +312,7 @@ export function guiaParaAbrir({
   memoria: MemoriaGuia;
   demo: boolean;
 }): Guia | null {
-  if (demo) return null;
+  if (demo && !(guia === "inicio" && memoria.pendente)) return null;
   if (memoria.feitos.includes(guia)) return null;
   if (memoria.vistos.includes(chaveVisto(guia, parada))) return null;
   return aindaNaoFez(guia, fatos, memoria) ? GUIAS[guia] : null;

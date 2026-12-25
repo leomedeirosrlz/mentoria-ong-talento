@@ -11,6 +11,7 @@ import { getMe } from "@/lib/queries";
 import { parseAbaAjuda } from "./ajuda-abas";
 import { AjudaAbas } from "./ajuda-abas-tabs";
 import { AjudaComoFunciona } from "./ajuda-como-funciona";
+import { AjudaMeMostra } from "./ajuda-me-mostra";
 import { AjudaPerguntas } from "./ajuda-perguntas";
 
 export const metadata: Metadata = { title: "Ajuda" };
@@ -37,7 +38,10 @@ export default async function AjudaPage({
       />
       <AjudaAbas ativa={ativa} base="/ajuda">
         {ativa === "perguntas" ? (
-          <AjudaPerguntas perguntas={perguntasPara(papeis, PERGUNTAS)} />
+          <div className="space-y-6">
+            <AjudaMeMostra papeis={papeis} />
+            <AjudaPerguntas perguntas={perguntasPara(papeis, PERGUNTAS)} />
+          </div>
         ) : (
           <AjudaComoFunciona
             secoes={secoesPara(papeis, COMO_FUNCIONA)}

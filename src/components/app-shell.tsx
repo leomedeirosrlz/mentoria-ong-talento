@@ -128,6 +128,7 @@ function NavLista({
               <Link
                 key={item.href}
                 href={item.href}
+                data-guia={item.href === "/ajuda" ? "nav-ajuda" : undefined}
                 aria-current={ativo ? "page" : undefined}
                 className={cn(
                   "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-0",
@@ -409,6 +410,7 @@ export function AppShell({
               na lista implícita sem key e o React reclama no AppShell */}
           <Sheet key="nav-menu" open={menuAberto} onOpenChange={setMenuAberto}>
             <SheetTrigger
+              data-guia="nav-menu"
               aria-label={[
                 menuAtivo ? "Menu, seção atual fora da barra" : "Menu",
                 chamadosForaDaBarra ? `${chamadosSemDono} chamados na fila` : null,

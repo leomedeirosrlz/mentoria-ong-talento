@@ -459,6 +459,7 @@ export default async function HomePage({
           />
         }
         gradeEspecialista={minhaGrade}
+        pedidos={meusChamados.itens.length}
       />
       {temPapel(me, "mentor_especialista") && (
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>

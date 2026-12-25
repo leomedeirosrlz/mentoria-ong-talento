@@ -14,6 +14,7 @@ import { resumoExcecao } from "@/lib/horarios-especialista";
 import { useFadeX } from "@/lib/use-fade-x";
 import type { ExcecaoEspecialista, GradeJanela } from "@/lib/types";
 import { EspecialistaGradeSemanal } from "@/components/especialista-grade-semanal";
+import { DicaLiza } from "@/components/guia-liza";
 import { Button } from "@/components/ui/button";
 import { FaixaHorario } from "@/components/roda-horario";
 
@@ -211,6 +212,7 @@ export function EspecialistaHorarios({
       </p>
 
       <div className="mt-5 space-y-6">
+        <DicaLiza guia="horarios" fatos={{ horariosAbertos: grade.length }} />
         <EspecialistaGradeSemanal
           key={grade.map((j) => `${j.id}:${j.hora_inicio}:${j.hora_fim}`).join("|")}
           grade={grade}

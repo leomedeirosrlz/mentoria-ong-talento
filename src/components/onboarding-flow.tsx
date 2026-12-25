@@ -44,6 +44,7 @@ import {
 } from "@phosphor-icons/react";
 import { concluirOnboarding, salvarOnboarding } from "@/lib/actions";
 import { adicionarJanelaOnboarding, removerJanelaOnboarding } from "@/lib/actions-especialista";
+import { deixarInicioPendente } from "@/components/guia-liza";
 import { recomecarDemo } from "@/lib/demo/actions";
 import { assinarTermoDemo } from "@/lib/demo/shared";
 import { assinarTermo } from "@/lib/actions-assinaturas";
@@ -454,7 +455,10 @@ export function OnboardingFlow({
         }
         // o wizard cobre qualquer rota; o mentor começa pelo início, onde o
         // guia da Liza mostra o caminho
-        if (ehMentorDpp) router.replace("/");
+        if (ehMentorDpp) {
+          deixarInicioPendente(me.id, demo != null);
+          router.replace("/");
+        }
         // o layout relê getMe — onboarded_em setado devolve o shell do app
         router.refresh();
       } catch {

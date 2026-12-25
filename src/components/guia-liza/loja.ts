@@ -171,7 +171,11 @@ export function marcarAcaoFeita(guia: GuiaId) {
 /** Fim do wizard: o `inicio` abre na próxima home. Recebe a pessoa porque o
  *  wizard substitui o shell e o host do guia ainda não montou. */
 export function deixarInicioPendente(pessoa: string, demo = false) {
-  escrever({ pessoa, demo }, (m) => ({ ...m, pendente: true }));
+  escrever({ pessoa, demo }, (m) => ({
+    ...m,
+    pendente: true,
+    vistos: m.vistos.filter((v) => v !== "inicio"),
+  }));
 }
 
 const CHAVE_PAGINA = "guia-liza:pagina";

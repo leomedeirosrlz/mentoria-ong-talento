@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
+import { marcarAcaoFeita } from "@/components/guia-liza";
 import { CircleNotch, Plus, X } from "@phosphor-icons/react";
 import { adicionarJanela, removerJanela } from "@/lib/actions-especialista";
 import { DIAS_SEMANA, DIAS_SEMANA_LABELS } from "@/lib/ciclo";
@@ -106,6 +107,7 @@ export function EspecialistaGradeSemanal({
             return proxima;
           });
         }
+        marcarAcaoFeita("horarios");
         toast.success(dias.length > 1 ? "Horários adicionados." : "Horário adicionado.");
         setDias([]);
         onSelecaoChange?.(0);

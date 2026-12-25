@@ -367,6 +367,10 @@ export default async function RegistrarEncontroPage({
         // telemetria (REALIZA-217): encontro "externo" nasceu no fluxo
         // retroativo — a sessão do form é catch-up, não novo
         origem={encontro.origem === "externo" ? "retroativo" : "novo"}
+        guia={{
+          jovem: mentoradoNome.split(" ")[0],
+          registros: dupla.encontros.filter((e) => e.registro).length,
+        }}
       />
 
       {/* <details> nativo, fechado por padrão: o contexto do encontro vira

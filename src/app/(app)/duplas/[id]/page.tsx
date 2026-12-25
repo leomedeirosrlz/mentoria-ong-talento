@@ -108,6 +108,7 @@ import {
   VozDoJovemEspecialista,
 } from "@/components/avaliacao-jovem";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
+import { GuiaAoChegar } from "@/components/guia-liza";
 import { PlanoEmDiaCard } from "@/components/plano-em-dia-card";
 import { AcordosCentral } from "@/components/acordos-central";
 import { RecessoDuplaCard } from "@/components/recesso-dupla-card";
@@ -885,6 +886,14 @@ export default async function DuplaPage({
   const hrefRegistro = pendenteRegistro
     ? `/duplas/${dupla.id}/registrar/${pendenteRegistro.id}`
     : null;
+
+  const guiaDaPrimaria = !souMentor
+    ? undefined
+    : pendenteRegistro
+      ? "dupla-acao registrar"
+      : precisaAgendar && !ehEsp && !encontroAlvo
+        ? "dupla-acao agendar"
+        : "dupla-acao";
 
   // a primária do mentor (o único botão preenchido do cabeçalho)
   const primarioMentor = !souMentor || dupla.status !== "ativa"
@@ -2209,7 +2218,9 @@ export default async function DuplaPage({
           {temPrimaria && (
             // o Lembrar/Chamar da lista é só ícone no celular; aqui tem largura
             // de sobra pro rótulo
-            <div className="flex max-sm:!basis-full sm:mr-auto max-sm:[&>*]:grow max-sm:[&_span]:inline">
+            <div
+              data-guia={guiaDaPrimaria}
+              className="flex max-sm:!basis-full sm:mr-auto max-sm:[&>*]:grow max-sm:[&_span]:inline">
               {souMentor ? primarioMentor : acaoWA && <DuplaWaAcao {...acaoWA} />}
             </div>
           )}
@@ -2239,6 +2250,18 @@ export default async function DuplaPage({
       </header>
 
       <AbaPorHash />
+      {souMentor && dupla.status === "ativa" && (
+        <GuiaAoChegar
+          guia="dupla"
+          fatos={{
+            jovem: primeiroNomeMentorado,
+            trilha: dupla.trilha,
+            encontrosRealizados: realizadosCount,
+            encontrosMarcados: dupla.encontros.length,
+            registros: dupla.encontros.filter((e) => e.registro).length,
+          }}
+        />
+      )}
 
       <FichaAbas ativa={aba}>
         <Suspense fallback={<Skeleton className="h-40 w-full" />}>{conteudo}</Suspense>

@@ -226,6 +226,7 @@ export function SeletorDiaHora({
   encontroPrimario = false,
   idEncontro,
   children,
+  topo,
   rodapeExtra,
   acaoDistante,
   pending,
@@ -284,6 +285,8 @@ export function SeletorDiaHora({
   idEncontro?: string;
   /** Extras entre o encontro e os avisos — hint de data antiga, link etc. */
   children?: React.ReactNode;
+  /** Antes do primeiro campo (a fala da Liza). */
+  topo?: React.ReactNode;
   /** Alternativa ao lado da ação principal — "Escolher outro horário"
    *  (a resposta ao aviso de disponibilidade). */
   rodapeExtra?: React.ReactNode;
@@ -611,6 +614,7 @@ export function SeletorDiaHora({
 
   const conteudo = (
     <div className="space-y-4">
+      {topo}
       {encontroPrimario && numeros.length > 0 && (
         <div className="max-w-72 space-y-2">
           <Label id="rotulo-encontro">{rotuloEncontro}</Label>

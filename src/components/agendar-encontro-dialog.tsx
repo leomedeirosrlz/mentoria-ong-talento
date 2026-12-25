@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { SeletorDiaHora } from "@/components/seletor-dia-hora";
 
 /** "YYYY-MM-DDTHH:mm" local → par civil pro seletor. */
@@ -303,6 +304,7 @@ export function AgendarEncontroDialog({
         if (res?.error) {
           setAviso(res.error);
         } else {
+          if (!atual) marcarAcaoFeita("agendar");
           toast.success(
             atual
               ? `Remarcação confirmada: ${nome}.`
@@ -458,6 +460,7 @@ export function AgendarEncontroDialog({
         ocupadosExtra={ocupados?.filter((o) => o.inicio !== atual?.data_hora)}
         onMudanca={mudaSel}
         onConfirmar={confirmar}
+        topo={!atual && <DicaLiza guia="agendar" fatos={{ jovem: jovemNome }} />}
       >
         {/* o campo abre vazio (o valor velho seria inválido) — a linha
             devolve o contexto: data original + pedido da nova */}

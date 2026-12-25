@@ -74,6 +74,11 @@ describe("régua de quando abrir", () => {
     expect(abre("inicio", experiente, { pendente: true })?.id).toBe("inicio");
   });
 
+  it("na demo, só o primeiro acesso recém-feito abre o inicio", () => {
+    expect(abre("inicio", experiente, { pendente: true }, true)?.id).toBe("inicio");
+    expect(abre("dupla", novato, { pendente: true }, true)).toBeNull();
+  });
+
   it("dupla abre com até 1 encontro realizado", () => {
     expect(abre("dupla", { encontrosRealizados: 1 })).not.toBeNull();
     expect(abre("dupla", { encontrosRealizados: 2 })).toBeNull();

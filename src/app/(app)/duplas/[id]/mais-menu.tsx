@@ -243,6 +243,13 @@ export function DuplaMaisMenu({
           variant={!primarioPresente && i === 0 && id !== "apoio" ? "default" : "outline"}
           size="sm"
           aria-haspopup="dialog"
+          data-guia={
+            id === "apoio"
+              ? "dupla-apoio"
+              : id === "agendar" && !agendar?.atual
+                ? "agendar"
+                : undefined
+          }
           onClick={() => setAberto(id)}
         >
           <Icone aria-hidden />
