@@ -21,7 +21,9 @@ async function idNaFase(fase: string, gravado?: string) {
   return (config(fase) as { deploymentId?: string }).deploymentId;
 }
 
-describe("deploymentId sem variável explícita", () => {
+// a primeira carga do next.config traz o Sentry inteiro: com a máquina cheia
+// passa dos 5 s padrão
+describe("deploymentId sem variável explícita", { timeout: 30_000 }, () => {
   beforeEach(() => {
     for (const nome of ["DEPLOYMENT_VERSION", "GIT_SHA", "NEXT_DEPLOYMENT_ID"]) {
       vi.stubEnv(nome, "");
