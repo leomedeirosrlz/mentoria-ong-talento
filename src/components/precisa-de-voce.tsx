@@ -4,8 +4,8 @@ import { buttonVariants } from "@/components/ui/button";
 import type { ItemPrecisaDeVoce } from "@/lib/sua-semana";
 import { cn } from "@/lib/utils";
 
-/** "O que precisa de você" (REALIZA-520) — a fila do staff que cruza
- *  plano e recesso: uma linha por dupla, o motivo antes de qualquer
+/** "Planos e recessos" (REALIZA-520): as duplas que não estão na fila de
+ *  cima e têm plano ou recesso pedindo atenção: uma linha por dupla, o motivo antes de qualquer
  *  rótulo, e a saída é a ficha já no lugar do gesto. Não é uma lista de
  *  "planos em risco": o auxiliar cobra e aponta o caminho, não responde
  *  pela dupla. Sem itens, a seção não existe (a home fica quieta). */
@@ -23,7 +23,7 @@ export function PrecisaDeVoce({
   return (
     <section aria-labelledby="precisa-voce-titulo" className="space-y-3">
       <h2 id="precisa-voce-titulo" className="text-base font-semibold">
-        O que precisa de você
+        Planos e recessos
       </h2>
       <ul className="space-y-2">
         {itens.map((i) => (

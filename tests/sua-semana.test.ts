@@ -9,7 +9,7 @@ import {
 } from "@/lib/sua-semana";
 import type { PlanoCombinado } from "@/lib/plano-combinado";
 
-// REALIZA-520 — "Sua semana" nas três homes + "O que precisa de você" do
+// REALIZA-520 — "Sua semana" nas três homes + "Planos e recessos" do
 // staff leem a MESMA derivação: vínculo do próximo encontro, ritmo, a
 // janela de contestação que a RPC confirma e a régua de atenção do staff.
 

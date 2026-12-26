@@ -2,7 +2,7 @@ import { entrarNaDemo, expect, test } from "../helpers";
 
 // REALIZA-520 — "Sua semana" nas três homes do demo: o combinado dentro
 // do hero do jovem (d-ok tem plano ativo proposto pelo Ricardo), a seção
-// fundida no card do mentor e "O que precisa de você" na home do staff
+// fundida no card do mentor e a fila "Precisa de você hoje" do staff
 // (d-pend tem proposta da equipe expirando; d-risco tem plano contestado
 // ontem). O recesso da T1 não entra: começa em mais de 45 dias.
 
@@ -76,30 +76,33 @@ test.describe("Sua semana — mentor", () => {
   });
 });
 
-test.describe("O que precisa de você — staff", () => {
-  test("coordenação vê expirando antes do contestado, motivo na frente", async ({
+test.describe("Precisa de você hoje — staff", () => {
+  test("coordenação vê o plano na linha da dupla, uma vez só", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/");
-    const secao = page.locator("section", {
-      has: page.getByRole("heading", { name: "O que precisa de você" }),
+    const fila = page.locator("section", {
+      has: page.getByRole("heading", { name: "Precisa de você hoje" }),
     });
-    const linhas = secao.locator("li");
-    await expect(linhas).toHaveCount(2);
-    // expirando ordena antes de contestado — os dias são relativos à
-    // data de build do dataset (cache 6h), então a virada do dia não
-    // pode derrubar o assert: vale o prefixo, não a contagem
-    await expect(linhas.first()).toContainText("Carlos × Caio");
-    await expect(linhas.first()).toContainText(/proposta expira/);
+    // os dias são relativos à data de build do dataset (cache 6h): vale o
+    // prefixo, não a contagem
+    const caio = fila.locator("li").filter({ hasText: "Caio" });
+    await expect(caio).toHaveCount(1);
+    await expect(caio).toContainText(/Proposta expira/);
     await expect(
-      linhas.first().getByRole("link", { name: "Ver a proposta" })
+      caio.getByRole("link", { name: "Ver a proposta" })
     ).toHaveAttribute("href", `/duplas/${D_PEND}#acordos`);
-    await expect(linhas.last()).toContainText("Fernanda × Dandara");
-    await expect(linhas.last()).toContainText(/plano contestado/);
+    const dandara = fila.locator("li").filter({ hasText: "Dandara" });
+    await expect(dandara).toHaveCount(1);
+    await expect(dandara).toContainText(/Plano contestado/);
     await expect(
-      linhas.last().getByRole("link", { name: "Retomar o plano" })
+      dandara.getByRole("link", { name: "Retomar o plano" })
     ).toHaveAttribute("href", `/duplas/${D_RISCO}#acordos`);
+    // quem já está na fila não volta numa segunda lista
+    await expect(
+      page.getByRole("heading", { name: "Planos e recessos" })
+    ).toHaveCount(0);
   });
 
   test("âncora do recesso existe na ficha e staff não ganha gesto da dupla", async ({
@@ -119,21 +122,22 @@ test.describe("O que precisa de você — staff", () => {
     ).toHaveCount(0);
   });
 
-  test("auxiliar vê a mesma lista no escopo dele — só a d-pend", async ({
+  test("auxiliar vê a mesma fila no escopo dele", async ({
     page,
   }) => {
     await entrarNaDemo(page, "supervisor");
     await page.goto("/");
-    const secao = page.locator("section", {
-      has: page.getByRole("heading", { name: "O que precisa de você" }),
+    const fila = page.locator("section", {
+      has: page.getByRole("heading", { name: "Precisa de você hoje" }),
     });
-    const linhas = secao.locator("li");
     // Paulo supervisiona a d-pend e a T2 inteira; a d-risco é da
     // Beatriz em T1 — fora do escopo dele
-    await expect(linhas).toHaveCount(1);
-    await expect(linhas.first()).toContainText("Carlos × Caio");
+    await expect(fila.locator("li").filter({ hasText: "Dandara" })).toHaveCount(0);
     await expect(
-      linhas.first().getByRole("link", { name: "Ver a proposta" })
+      fila
+        .locator("li")
+        .filter({ hasText: "Caio" })
+        .getByRole("link", { name: "Ver a proposta" })
     ).toHaveAttribute("href", `/duplas/${D_PEND}#acordos`);
   });
 });

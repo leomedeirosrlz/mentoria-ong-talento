@@ -13,13 +13,17 @@ import {
   saudadeDaDupla,
   semanaBounds,
   textoResumoSemana,
-  toDateStr,
   totalDaTrilha,
   TRILHA_LABEL,
   type DuplaSaude,
 } from "@/lib/ciclo";
-import { paraAcompanhar, saudeDoRecorte } from "@/lib/agenda-coordenacao";
-import { precisaDeVoce } from "@/lib/sua-semana";
+import { saudeDoRecorte } from "@/lib/agenda-coordenacao";
+import {
+  montarFila,
+  planosForaDaFila,
+  type ItemDaFila,
+  type LinhaFila,
+} from "@/lib/fila-coordenacao";
 import { PrecisaDeVoce } from "@/components/precisa-de-voce";
 import { situacaoDaDupla, SITUACAO_DUPLA_LABEL } from "@/lib/dupla-desfecho";
 import { painelTrilhasCoord, type AlertaPedido } from "@/lib/trilhas-coord";
@@ -29,13 +33,12 @@ import { lembreteDaDupla } from "@/components/agenda-partes";
 import { turmaCurta, turmaLonga } from "@/lib/turma";
 import { cn } from "@/lib/utils";
 import type { CicloEvento, Comunicado, Cronograma, Dupla, SolicitacaoEspecialista } from "@/lib/types";
-import type { Interacao } from "@/lib/interacoes";
+import type { ChamadoDeApoio, Interacao } from "@/lib/interacoes";
 import { AvisosSection } from "@/components/avisos-section";
 import { CopiarResumoButton } from "@/components/copiar-resumo-button";
 import {
   DuplaLinha,
   type PessoaLinha,
-  type ProgressoDupla,
   type TomSituacao,
 } from "@/components/dupla-linha";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
@@ -60,42 +63,14 @@ const ORIGEM_APOIO: Record<string, string> = {
   ambos: "pedido do mentor e do jovem",
 };
 
-/** Uma linha da fila de exceções já resolvida: o que a DuplaLinha desenha. */
-type LinhaDupla = {
-  mentor: PessoaLinha;
-  mentorado: PessoaLinha;
-  situacao: { rotulo: string; tom: TomSituacao };
-  apoio: { detalhe: string } | null;
-  meta: string | null;
-  motivo: string | null;
-  progresso: ProgressoDupla;
-  acao: ReactNode;
-  /** o ⋯ real — o caller decide o conteúdo por papel (as ações de
-   *  coordenação não entram no menu do supervisor) */
-  menu: ReactNode;
-};
-
-/** A fila "Precisa de você hoje": dupla (linha canônica) ou pedido de
- *  especialista parado (linha própria, sem dupla ainda). `rank` é a urgência
- *  — menor sobe. */
-type Excecao =
-  | {
-      tipo: "dupla";
-      chave: string;
-      rank: number;
-      ordem: number;
-      duplaId: string;
-      fichaNome: string;
-      linha: LinhaDupla;
-    }
-  | { tipo: "pedido"; chave: string; rank: number; alerta: AlertaPedido };
-
 export function DashboardCoordenacao({
   duplas,
   eventos,
   cronogramas = [],
   agora,
   interacoes,
+  contatos,
+  chamados,
   pessoas = 0,
   supervisor = false,
   avisos = [],
@@ -116,6 +91,10 @@ export function DashboardCoordenacao({
   agora: string;
   /** Último contato registrado por dupla (nudge) — alimenta o cap do lembrete. */
   interacoes: Record<string, Interacao>;
+  /** Último contato de qualquer tipo por dupla: o que a linha conta que já foi feito. */
+  contatos?: Record<string, Interacao>;
+  /** Chamados de apoio abertos: dizem quem está com o pedido. */
+  chamados?: ChamadoDeApoio[];
   /** profiles + mentorados — primeiro passo do checklist de setup (só coordenação passa). */
   pessoas?: number;
   supervisor?: boolean;
@@ -172,22 +151,20 @@ export function DashboardCoordenacao({
         })
       : null;
 
-  // "O que precisa de você" (520): a fila plano+recesso — uma linha por
-  // dupla com o motivo na frente; o recorte já é o que a query entregou
-  // (coordenação tudo, auxiliar o escopo dele)
-  const precisaVoce = precisaDeVoce({
-    duplas,
-    eventos,
-    hoje: toDateStr(hoje),
-  });
-
-  const precisa = montarPrecisa({
+  const fila = montarFila({
     duplas,
     eventos,
     hoje,
-    interacoes,
+    nudges: interacoes,
+    contatos,
+    chamados,
     encerramentos,
     alertas: alertas?.alertas ?? [],
+  });
+  const planos = planosForaDaFila(fila, duplas, eventos, hoje);
+  const desenho: DesenhoLinha = {
+    eventos,
+    hoje,
     meuNome,
     // o ⋯ leva as ações de coordenação só pra coordenação — supervisor não
     // tem ação sobrando, o ⋯ decorativo mantém o visual (tela compartilhada)
@@ -205,7 +182,7 @@ export function DashboardCoordenacao({
           }
         />
       ),
-  });
+  };
 
   const emRisco = duplas
     .map((d) => ({ dupla: d, saude: saudadeDaDupla(d, eventos, hoje) }))
@@ -312,38 +289,38 @@ export function DashboardCoordenacao({
                 <h2 id="precisa-titulo" className="text-base font-semibold">
                   Precisa de você hoje
                 </h2>
-                {precisa.length > 5 && (
+                {fila.length > 5 && (
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {precisa.length} no total
+                    {fila.length} no total
                   </span>
                 )}
               </div>
 
-              {precisa.length === 0 ? (
+              {fila.length === 0 ? (
                 <p className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-4 py-3 text-sm text-foreground">
                   Nenhuma dupla precisa de você hoje.
                 </p>
               ) : (
                 <>
                   <ul className={FILA_CLS}>
-                    {precisa.slice(0, 5).map((e, i) => (
-                      <ItemFila key={e.chave} e={e} i={i} />
+                    {fila.slice(0, 5).map((e, i) => (
+                      <ItemFila key={e.chave} e={e} i={i} desenho={desenho} />
                     ))}
                   </ul>
                   {/* o resto da MESMA fila, aqui mesmo — /duplas é outra
                       lista (sem os pedidos parados, outro recorte) */}
-                  {precisa.length > 5 && (
+                  {fila.length > 5 && (
                     <details className="group/fila">
                       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md px-1 text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
-                        Ver mais {precisa.length - 5}
+                        Ver mais {fila.length - 5}
                         <CaretDown
                           aria-hidden
                           className="size-3.5 transition-transform group-open/fila:rotate-180"
                         />
                       </summary>
                       <ul className={cn(FILA_CLS, "mt-2")}>
-                        {precisa.slice(5).map((e, i) => (
-                          <ItemFila key={e.chave} e={e} i={i} />
+                        {fila.slice(5).map((e, i) => (
+                          <ItemFila key={e.chave} e={e} i={i} desenho={desenho} />
                         ))}
                       </ul>
                     </details>
@@ -353,9 +330,8 @@ export function DashboardCoordenacao({
             </section>
           )}
 
-          {/* "O que precisa de você" (520): plano e recesso pedindo
-              atenção — motivo antes do rótulo, saída na ficha */}
-          <PrecisaDeVoce itens={precisaVoce.itens} total={precisaVoce.total} />
+          {/* plano e recesso de quem não está na fila acima (520) */}
+          <PrecisaDeVoce itens={planos.itens} total={planos.total} />
 
           {/* esta semana: uma linha por turma — o fechamento do encontro com
               a barra fina. "registraram" conta quem entregou o registro */}
@@ -517,21 +493,159 @@ function Recolhido({
 const FILA_CLS =
   "space-y-2 @4xl:space-y-0 @4xl:divide-y @4xl:divide-border/60 @4xl:overflow-hidden @4xl:rounded-xl @4xl:bg-card @4xl:shadow-[var(--shadow-border)]";
 
+/** O que a linha precisa além da regra (`lib/fila-coordenacao`). */
+type DesenhoLinha = {
+  eventos: CicloEvento[];
+  hoje: Date;
+  meuNome?: string;
+  /** o ⋯ da linha — montado pelo caller, que conhece o papel */
+  menuDa: (d: Dupla) => ReactNode;
+};
+
 /** Um item da fila "Precisa de você hoje": dupla ou pedido parado. */
-function ItemFila({ e, i }: { e: Excecao; i: number }) {
+function ItemFila({ e, i, desenho }: { e: ItemDaFila; i: number; desenho: DesenhoLinha }) {
   return (
     <li data-guia={e.tipo === "dupla" ? "equipe-dupla" : undefined}>
       {e.tipo === "dupla" ? (
-        <DuplaLinha
-          {...e.linha}
-          fichaHref={`/duplas/${e.duplaId}`}
-          fichaNome={e.fichaNome}
-          i={i}
-        />
+        <LinhaDaDupla linha={e} i={i} {...desenho} />
       ) : (
         <PedidoParadoLinha alerta={e.alerta} i={i} />
       )}
     </li>
+  );
+}
+
+function LinhaDaDupla({
+  linha,
+  i,
+  eventos,
+  hoje,
+  meuNome,
+  menuDa,
+}: { linha: LinhaFila; i: number } & DesenhoLinha) {
+  const { dupla: d, saude, acao, avisos, link } = linha;
+  const encerra = acao.tipo === "rito";
+  return (
+    <DuplaLinha
+      mentor={pessoaLinha(d.mentor)}
+      mentorado={pessoaLinha(d.mentorado)}
+      situacao={situacaoLinha(d, saude)}
+      apoio={
+        acao.tipo === "apoio"
+          ? { detalhe: ORIGEM_APOIO[saude.apoio.origem ?? "mentor"] }
+          : null
+      }
+      meta={[
+        turmaLonga(d.turma),
+        d.trilha === "especialista" ? TRILHA_LABEL[d.trilha] : null,
+        ...linha.memoria,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      motivo={linha.motivo}
+      progresso={{
+        total: totalDaTrilha(d.trilha, eventosDoCronograma(eventos, d.cronograma_id)),
+        realizados: passosRealizadosDe(d),
+        sessao: d.trilha === "especialista",
+        esperado: d.status === "ativa" && !encerra ? saude.esperado : null,
+        legenda: encerra
+          ? "jornada fechada"
+          : d.status === "pausada"
+            ? "em pausa"
+            : `esperado ${saude.esperado}`,
+      }}
+      nota={
+        avisos.length || link ? (
+          <>
+            {avisos.map((t) => (
+              <span key={t} className="basis-full text-xs">
+                {t}
+              </span>
+            ))}
+            {link && (
+              // z-20: o link esticado do card cobre a linha inteira
+              <Link
+                href={link.href}
+                prefetch={false}
+                className={cn(
+                  buttonVariants({ variant: "link", size: "sm" }),
+                  "relative z-20 h-auto min-h-11 whitespace-normal px-0 text-left md:pointer-fine:min-h-8"
+                )}
+              >
+                {link.rotulo}
+              </Link>
+            )}
+          </>
+        ) : undefined
+      }
+      acao={<AcaoDaLinha linha={linha} eventos={eventos} hoje={hoje} meuNome={meuNome} />}
+      menu={menuDa(d)}
+      fichaHref={`/duplas/${d.id}`}
+      fichaNome={primeiroNome(d.mentorado.nome_social || d.mentorado.nome)}
+      i={i}
+    />
+  );
+}
+
+function AcaoDaLinha({
+  linha: { dupla: d, acao },
+  eventos,
+  hoje,
+  meuNome,
+}: { linha: LinhaFila } & Omit<DesenhoLinha, "menuDa">) {
+  if (acao.tipo === "apoio")
+    return (
+      <Link href={acao.href} data-guia="equipe-apoio" className={BOTAO_ACAO}>
+        Ver apoio
+      </Link>
+    );
+  if (acao.tipo === "rito" || acao.tipo === "ficha")
+    return (
+      <Link href={`/duplas/${d.id}`} className={BOTAO_ACAO}>
+        {acao.tipo === "rito" ? "Concluir rito" : "Ver ficha"}
+      </Link>
+    );
+
+  const lembrete = lembreteDaDupla(d, acao.caso, eventos, meuNome, hoje);
+  const nomeMentor = d.mentor?.nome_social || d.mentor?.nome || "mentor";
+  const nomeJovem = d.mentorado.nome_social || d.mentorado.nome;
+  return (
+    // o botão compartilhado esconde o rótulo no celular e tem menos de 44px:
+    // aqui ele aparece escrito, sem mexer nas outras telas
+    <div className="[&_button]:min-h-11 [&_button]:w-auto [&_button]:px-3 [&_button>span]:inline md:pointer-fine:[&_button]:min-h-8">
+      <DuplaWaAcao
+        duplaId={d.id}
+        destNome={nomeMentor}
+        telefone={d.mentor?.whatsapp ?? null}
+        mensagem={lembrete.corpo}
+        destinatarios={{
+          // a pendência é do mentor; o jovem recebe o check-in neutro —
+          // nunca a cobrança operacional
+          padrao: "mentor",
+          mentor: {
+            nome: nomeMentor,
+            telefone: d.mentor?.whatsapp ?? null,
+            mensagem: lembrete.corpo,
+          },
+          mentorado: {
+            nome: nomeJovem,
+            telefone: d.mentorado?.whatsapp ?? null,
+            mensagem:
+              msgsContato({
+                eu: meuNome,
+                mentorNome: primeiroNome(nomeMentor),
+                mentoradoNome: nomeJovem,
+              }).mentorado ?? "",
+          },
+        }}
+        nudge={{
+          destino: "mentor",
+          titulo: lembrete.titulo,
+          href: lembrete.href ?? `/duplas/${d.id}`,
+          bloqueadoAte: acao.bloqueadoAte,
+        }}
+      />
+    </div>
   );
 }
 
@@ -569,179 +683,6 @@ function PedidoParadoLinha({ alerta, i }: { alerta: AlertaPedido; i: number }) {
     </div>
   );
 }
-
-/** A fila "Precisa de você hoje": junta as exceções de todas as fontes numa
- *  lista só, na ordem de urgência. Regra de dupla é a da fila de acompanhamento
- *  (`paraAcompanhar`); o pedido parado é o `painelTrilhasCoord`. Nada disso é
- *  recalculado aqui — a tela só escolhe a ação de cada linha.
- *
- *  Urgência (menor sobe):
- *    0 apoio aberto (do jovem ou do mentor)
- *    1 em risco com ação pendente
- *    2 pedido de especialista parado há mais do limite
- *    3 em atenção com ação pendente
- *    4 rito de encerramento para concluir na ficha */
-function montarPrecisa({
-  duplas,
-  eventos,
-  hoje,
-  interacoes,
-  encerramentos,
-  alertas,
-  meuNome,
-  menuDa,
-}: {
-  duplas: Dupla[];
-  eventos: CicloEvento[];
-  hoje: Date;
-  interacoes: Record<string, Interacao>;
-  encerramentos: ReadonlySet<string>;
-  alertas: AlertaPedido[];
-  meuNome?: string;
-  /** o ⋯ da linha — montado pelo caller, que conhece o papel */
-  menuDa: (d: Dupla) => ReactNode;
-}): Excecao[] {
-  const acompanhar = paraAcompanhar(duplas, eventos, interacoes, hoje, encerramentos);
-  const itemPorDupla = new Map(acompanhar.map((it) => [it.duplaId, it]));
-  const ordemFila = new Map(acompanhar.map((it, n) => [it.duplaId, n]));
-  const out: Excecao[] = [];
-
-  for (const d of duplas) {
-    const saude: DuplaSaude = saudadeDaDupla(d, eventos, hoje);
-    const item = itemPorDupla.get(d.id);
-    const pedeApoio = saude.apoio.aberto;
-    const encerra = item?.motivos.includes("encerramento") ?? false;
-    const pedeAcao = item != null && saude.semaforo !== "ok";
-    if (!pedeApoio && !encerra && !pedeAcao) continue;
-
-    const rank = pedeApoio ? 0 : encerra ? 4 : saude.semaforo === "risco" ? 1 : 3;
-    const total = totalDaTrilha(d.trilha, eventosDoCronograma(eventos, d.cronograma_id));
-    const realizados = passosRealizadosDe(d);
-    const progresso: ProgressoDupla = {
-      total,
-      realizados,
-      sessao: d.trilha === "especialista",
-      esperado: d.status === "ativa" && !encerra ? saude.esperado : null,
-      legenda: encerra
-        ? "jornada fechada"
-        : d.status === "pausada"
-          ? "em pausa"
-          : `esperado ${saude.esperado}`,
-    };
-
-    const lembrete = item ? lembreteDoItem(d, item, eventos, meuNome, hoje) : null;
-    const nomeJovem = d.mentorado.nome_social || d.mentorado.nome;
-
-    const acao: ReactNode = pedeApoio ? (
-      <Link href="/chamados" data-guia="equipe-apoio" className={BOTAO_ACAO}>
-        Abrir apoio
-      </Link>
-    ) : encerra ? (
-      <Link href={`/duplas/${d.id}`} className={BOTAO_ACAO}>
-        Concluir rito
-      </Link>
-    ) : item && lembrete ? (
-      // a mesma régua de lembrete da fila: o caso decisório é registro >
-      // limbo > atraso > sem agendamento, e o cap de 48h vem do server. O wrapper
-      // leva o alvo a 44px no celular sem mexer no botão compartilhado
-      <div className="[&_button]:min-h-11 md:pointer-fine:[&_button]:min-h-8">
-        <DuplaWaAcao
-          duplaId={d.id}
-          destNome={d.mentor?.nome_social || d.mentor?.nome || "mentor"}
-          telefone={d.mentor?.whatsapp ?? null}
-          mensagem={lembrete.corpo}
-          destinatarios={{
-            // a pendência é do mentor; o jovem recebe o check-in neutro —
-            // nunca a cobrança operacional
-            padrao: "mentor",
-            mentor: {
-              nome: d.mentor?.nome_social || d.mentor?.nome || "mentor",
-              telefone: d.mentor?.whatsapp ?? null,
-              mensagem: lembrete.corpo,
-            },
-            mentorado: {
-              nome: nomeJovem,
-              telefone: d.mentorado?.whatsapp ?? null,
-              mensagem:
-                msgsContato({
-                  eu: meuNome,
-                  mentorNome: primeiroNome(
-                    d.mentor?.nome_social || d.mentor?.nome || "mentor"
-                  ),
-                  mentoradoNome: nomeJovem,
-                }).mentorado ?? "",
-            },
-          }}
-          nudge={{
-            destino: "mentor",
-            titulo: lembrete.titulo,
-            href: lembrete.href ?? `/duplas/${d.id}`,
-            bloqueadoAte: item.bloqueadoAte,
-          }}
-        />
-      </div>
-    ) : null;
-
-    const meta = [
-      turmaLonga(d.turma),
-      d.trilha === "especialista" ? TRILHA_LABEL[d.trilha] : null,
-      item?.bloqueadoAte ? "lembrete enviado, aguardando a dupla" : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-
-    out.push({
-      tipo: "dupla",
-      chave: `d-${d.id}`,
-      rank,
-      ordem: ordemFila.get(d.id) ?? Number.MAX_SAFE_INTEGER,
-      duplaId: d.id,
-      fichaNome: primeiroNome(d.mentorado.nome_social || d.mentorado.nome),
-      linha: {
-        mentor: pessoaLinha(d.mentor),
-        mentorado: pessoaLinha(d.mentorado),
-        situacao: situacaoLinha(d, saude),
-        apoio: pedeApoio ? { detalhe: ORIGEM_APOIO[saude.apoio.origem ?? "mentor"] } : null,
-        meta: meta || null,
-        motivo: item ? item.contextoPartes.join(" · ") : saude.motivo,
-        progresso,
-        acao,
-        menu: menuDa(d),
-      },
-    });
-  }
-
-  for (const a of alertas) {
-    out.push({ tipo: "pedido", chave: `p-${a.solicitacaoId}`, rank: 2, alerta: a });
-  }
-
-  return out.sort((a, b) => {
-    if (a.rank !== b.rank) return a.rank - b.rank;
-    if (a.tipo === "pedido" && b.tipo === "pedido") return b.alerta.diasParado - a.alerta.diasParado;
-    if (a.tipo === "dupla" && b.tipo === "dupla") return a.ordem - b.ordem;
-    return 0;
-  });
-}
-
-/** Texto do lembrete da linha — o mesmo caso decisório da agenda. */
-function lembreteDoItem(
-  d: Dupla,
-  item: ItemFila,
-  eventos: CicloEvento[],
-  meuNome: string | undefined,
-  hoje: Date
-): { titulo: string; corpo: string; href?: string } {
-  const caso = item.motivos.includes("registro_pendente")
-    ? "registro_pendente"
-    : item.motivos.includes("limbo")
-      ? "limbo"
-      : item.motivos.includes("atraso")
-        ? "atraso"
-        : "sem_data";
-  return lembreteDaDupla(d, caso, eventos, meuNome, hoje);
-}
-
-type ItemFila = ReturnType<typeof paraAcompanhar>[number];
 
 /** Linha da ficha-resumo: fechadas leem a situação canônica
  *  (dupla-desfecho); as ativas leem o semáforo. */

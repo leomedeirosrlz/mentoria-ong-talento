@@ -18,7 +18,7 @@ import { getMeuEnderecoCivil } from "@/lib/queries-cadastro";
 import { lerPublicadaDoLeitor } from "@/lib/retrospectiva-geracoes";
 import { calcularResumoCadastroAdulto } from "@/lib/cadastro-lacunas";
 import { avatarPublicUrl } from "@/lib/avatar";
-import { getUltimasInteracoes } from "@/lib/interacoes";
+import { getChamadosDeApoio, getInteracoesDaFila } from "@/lib/interacoes";
 import {
   getMinhaGrade,
   getPropostasMap,
@@ -149,13 +149,15 @@ export default async function HomePage({
     mentorProfile != null && disponibilidadeVazia(mentorProfile.disponibilidade);
 
   if (me?.role === "coordenacao") {
-    const [duplas, pessoas, solicitacoes, encerramentos, interacoes] = await Promise.all([
-      getDuplas(),
-      getContagemPessoas(),
-      getSolicitacoesVisiveis(),
-      getEncerramentosPendentes(),
-      getDuplas().then((d) => getUltimasInteracoes(d.map((x) => x.id), "nudge")),
-    ]);
+    const [duplas, pessoas, solicitacoes, encerramentos, interacoes, chamadosApoio] =
+      await Promise.all([
+        getDuplas(),
+        getContagemPessoas(),
+        getSolicitacoesVisiveis(),
+        getEncerramentosPendentes(),
+        getDuplas().then((d) => getInteracoesDaFila(d.map((x) => x.id))),
+        getDuplas().then((d) => getChamadosDeApoio(d.map((x) => x.id))),
+      ]);
     // contexto de turma (REALIZA-73): ?turma= vence o cookie, que vence o
     // "todas". O painel recebe já recortado — SaudePrograma, "Precisa de
     // você hoje" e os resumos da semana falam só da turma em foco.
@@ -191,7 +193,9 @@ export default async function HomePage({
           eventos={eventos}
           cronogramas={foco.cronogramas}
           agora={agora}
-          interacoes={interacoes}
+          interacoes={interacoes.nudges}
+          contatos={interacoes.ultimas}
+          chamados={chamadosApoio}
           pessoas={pessoas}
           avisos={avisos}
           solicitacoes={solicitacoes}
@@ -262,13 +266,13 @@ export default async function HomePage({
     const solicitacoesEspPromise = ehEspSup
       ? getSolicitacoesVisiveis()
       : Promise.resolve([]);
-    const [duplas, solicitacoesEsp, slotsSup, interacoes, propostasSup] =
+    const [duplas, solicitacoesEsp, slotsSup, interacoes, propostasSup, chamadosApoio] =
       await Promise.all([
         getMinhasDuplas(),
         solicitacoesEspPromise,
         ehEspSup ? getSlotsLivres(me.id) : Promise.resolve([]),
         getMinhasDuplas().then((d) =>
-          getUltimasInteracoes(d.map((x) => x.id), "nudge")
+          getInteracoesDaFila(d.map((x) => x.id))
         ),
         solicitacoesEspPromise.then((sols) => {
           const emNeg = sols.filter((s) =>
@@ -278,6 +282,7 @@ export default async function HomePage({
             ? getPropostasMap(emNeg.map((s) => s.id))
             : {};
         }),
+        getMinhasDuplas().then((d) => getChamadosDeApoio(d.map((x) => x.id))),
       ]);
     // contexto de turma do auxiliar: o seletor lista só as turmas que o
     // escopo dele já enxerga (as turmas das duplas que a RLS entregou) —
@@ -308,7 +313,9 @@ export default async function HomePage({
           eventos={eventos}
           cronogramas={focoSup.cronogramas}
           agora={agora}
-          interacoes={interacoes}
+          interacoes={interacoes.nudges}
+          contatos={interacoes.ultimas}
+          chamados={chamadosApoio}
           supervisor
           avisos={avisos}
           meuNome={(me?.nome_social ?? me?.nome)?.split(" ")[0]}

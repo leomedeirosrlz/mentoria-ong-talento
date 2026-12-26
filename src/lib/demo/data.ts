@@ -2677,7 +2677,7 @@ function build(): DemoData {
         contestado_motivo: null,
         contestado_em: null,
         // 520: expira em 3 dias — a proposta da equipe sem aceite é o
-        // motivo "proposta expirando" da fila "O que precisa de você"
+        // motivo "proposta expirando" da fila "Planos e recessos"
         expira_em: addDias(HOJE, 3).toISOString(),
         concluido_em: null,
         created_at: haDias(1, "10:20"),

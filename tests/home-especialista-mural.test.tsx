@@ -28,7 +28,8 @@ vi.mock("@/lib/queries-cadastro", () => ({
   getMeuEnderecoCivil: vi.fn(async () => null),
 }));
 vi.mock("@/lib/interacoes", () => ({
-  getUltimasInteracoes: vi.fn(async () => []),
+  getInteracoesDaFila: vi.fn(async () => ({ nudges: {}, ultimas: {} })),
+  getChamadosDeApoio: vi.fn(async () => []),
 }));
 vi.mock("@/lib/queries-especialista", () => ({
   getMinhaGrade: vi.fn(async () => []),
