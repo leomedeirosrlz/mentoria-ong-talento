@@ -1,31 +1,29 @@
-// Demo (REALIZA-295) — a seção de PAT não aparece: a demo roda sobre o
-// dataset stubado, sem sessão real, e a RLS owner-only derrubaria o
-// insert. O gate é server-side (demoRole), então nem o card renderiza.
+// Demo (REALIZA-295): o passo a passo de conexão aparece pra quem visita,
+// mas nenhum token pode ser gerado: não há sessão real por trás. O jovem não
+// tem a seção em lugar nenhum (REALIZA-429).
 
 import { entrarNaDemo, expect, test } from "../helpers";
 
-test("perfil de staff em demo não mostra a seção de token", async ({
+const TITULO = "Realiza no ChatGPT e no Claude";
+
+test("perfil de staff em demo ensina a conectar e não gera token", async ({
   page,
 }) => {
   await entrarNaDemo(page, "mentor_dpp");
   await page.goto("/perfil");
+  await expect(page.getByRole("heading", { name: TITULO })).toBeVisible();
+  await page.getByRole("button", { name: /Conecte com um token/ }).click();
   await expect(
-    page.getByRole("heading", { name: "Conta" })
+    page.getByText("Na demonstração não dá pra gerar token.")
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Conectar IA externa" })
-  ).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "Gerar token" })).toHaveCount(0);
 });
 
-test("perfil do jovem em demo não mostra a seção de token", async ({
+test("perfil do jovem em demo não mostra a seção de conexão", async ({
   page,
 }) => {
   await entrarNaDemo(page, "mentorado");
   await page.goto("/jovem/perfil");
-  await expect(
-    page.getByRole("heading", { name: "Conta" })
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Conectar IA externa" })
-  ).not.toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: TITULO })).toHaveCount(0);
 });
