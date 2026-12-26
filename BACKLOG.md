@@ -515,14 +515,30 @@ Recon completo em `docs/planos/qa/qa-1125.md`. Corrigidos na branch de copy: "pr
 
 Achados durante a revisão que ficaram fora do escopo dela (dado, regra ou método), com o ponto do código:
 
-- [ ] **Esqueleto da home é o da coordenação para todos os papéis** — `src/app/(app)/(home)/loading.tsx` imita o painel; o mentor vê duas anatomias em sequência.
 - [ ] **"Em dia" conta a fusão de encontros** — `src/lib/plano-em-dia.ts` (`emDia`) aceita a convergência de 1 encontro por dia como prova de que não há dívida; conferir com a coordenação se é essa a régua.
 - [ ] **Simulação do plano não devolve o recesso já respondido** — `src/lib/actions-plano.ts` (~340); a tela contorna guardando a resposta no cliente.
-- [ ] **Rótulo do próximo passo diverge** — o registro oferece "Dar um novo retorno" e a leitura mostra "Realizar novo feedback" (`PROXIMO_PASSO_LABEL` em `src/lib/ciclo.ts`). A edição da retrospectiva valida pelos rótulos (`src/lib/retrospectiva-edicao.ts:206`), então trocar pede compatibilidade com o que já foi salvo.
 - [ ] **Início do jovem repete assunto** — avaliações pendentes aparecem em "Para fazer agora" e em "Suas avaliações"; pedidos de ajuda, na linha e no card. Decisão de produto: qual dos dois fica.
-- [ ] **Dado de demonstração fora de ordem** — na dupla da Bia o 6º encontro está marcado antes do 5º (`src/lib/demo/data.ts`), o que gera "adiantado" e avisos que confundem quem apresenta.
-- [ ] **Mentor e jovem veem horários diferentes para o mesmo passo do plano** — cada tela desvia só do encontro que ela já sugere (`reservaHero` em `src/components/plano-acordos.tsx`), então o 6º encontro sai 19:00 para um lado e 09:00 para o outro.
-- [ ] **Busca digitada antes de a página ficar pronta se perde** — na fila de espera (`src/components/fila-espera.tsx`), o texto some e a lista não filtra; ver se vale para as outras buscas.
 - [ ] **Toque logo após abrir a ficha não faz nada** — os botões aparecem antes de responder: cerca de 0,3 s no computador e 1,5 s com processador 4x mais lento, medido depois do `load` em `/duplas/[id]?aba=instrumentos` (igual antes desta revisão). Avaliar carregar menos código na ficha (1,8 MB em 95 arquivos).
 - [ ] **Imagens do cadastro do mentor sem uso** — `public/onboarding/mentor_dpp-*` ficaram órfãs com o guia na tela real; `scripts/capturar-onboarding.mjs` ainda as gera.
-- [ ] **Guia da Liza para jovem e coordenação** — o motor (`src/components/guia-liza`) já aceita outros papéis; falta o conteúdo.
+
+## Backlog — sobras de 26/dez/2026 (specs 039, 040 e 041)
+
+Decisões de produto:
+
+- [ ] **Lembrete de avaliação ao jovem** e "Aconteceu?" por aviso. Precisa de SQL e alcança pessoas reais, inclusive menores.
+- [ ] **Avaliação mais alta na fila do jovem** e mentor podendo enviar o link.
+- [ ] **Início do mentor**: cartão da dupla acima dos destaques.
+- [ ] **Resposta do chamado abre em "Nota interna"** (`src/components/chamado-detalhe.tsx`): quem quer responder à pessoa precisa trocar antes.
+- [ ] **Liza ler o texto dos registros** pede o parecer jurídico de `docs/lgpd/base-legal.md` §6.
+- [ ] **Digest e nome do jovem** em endereço fora do domínio da equipe: confirmar se fica.
+- [ ] **Motivo fixo no reagendamento pelo plano** ("Data nova combinada no plano pra ficar em dia"): vale como motivo?
+
+Técnico:
+
+- [ ] **Lembrete de registro cobra encontro já coberto por sessão combinada**: a consulta do job não olha `registros.cobertura`. Correção é SQL.
+- [ ] **Síntese da Liza lê colunas que não usa** (`IA_FICHA_SELECT`): o texto não sai na resposta, mas é lido do banco. Tirar pede coluna computada ou RPC.
+- [ ] **Medição**: gravar o primeiro uso, separar conta de teste e tirar `guia_liza` das RPCs de adoção. SQL.
+- [ ] **"Sem uso" com filtro de papel** ainda lista tela que o papel não abre (`src/app/(app)/relatorios/operacionais/secao-adocao.tsx`).
+- [ ] **Jovem escolhe horário em outro dia sem ver a disponibilidade do mentor**: o seletor só cruza os horários sugeridos.
+- [ ] **Botão dentro do cabeçalho que abre e fecha** em `/perfil` ("Dados de cadastro"): leitor de tela lê os dois como um só.
+- [ ] **Buscas que ainda perdem o texto digitado antes de a página ficar pronta**: `fila-acompanhar`, `chamados-app`, `registros-filtros` e `jovem-diretorio` (o gancho é `src/lib/use-busca-antes-de-hidratar.ts`).

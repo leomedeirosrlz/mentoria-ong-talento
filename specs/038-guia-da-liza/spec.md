@@ -46,7 +46,7 @@ O "Me mostra" do `jovem-agendar` nunca aponta o botão que marca direto a data s
 |---|---|---|---|
 | `equipe-inicio` | página, até 4 paradas (lista do dia, ficha, onde rever) | `/` | só logo após o wizard |
 | `equipe-dupla` | página, 1 parada (toque na dupla) | `/` | nunca, só a pedido |
-| `equipe-apoio` | página, 1 parada (toque em Abrir apoio; avisa que o campo abre em Nota interna) | `/` | nunca, só a pedido |
+| `equipe-apoio` | página, 1 parada (toque em Ver apoio; avisa que o campo abre em Nota interna) | `/` | nunca, só a pedido |
 
 O painel não traz dado que diga se a pessoa da equipe já fez algo, então quem já usava o app não vê nada sozinho. O auxiliar lê "suas duplas": ele não vê pedidos de especialista nem duplas fora do escopo.
 
