@@ -1,5 +1,6 @@
 "use server";
 
+import { faltaConteudoRegistro } from "./registro-minimo";
 import { revalidatePath, updateTag } from "next/cache";
 import { me } from "./sessao-action";
 import { redirect, RedirectType } from "next/navigation";
@@ -20,7 +21,6 @@ import {
   normLinkExterno,
   parseDisponibilidade,
   podeSupervisionar,
-  registroTemConteudo,
 } from "@/lib/ciclo";
 import { capitalizar, cpfValido, erroAmigavel, nomeProprio } from "@/lib/utils";
 import { desfechoValido } from "@/lib/dupla-desfecho";
@@ -3134,22 +3134,9 @@ export async function salvarRegistro(formData: FormData) {
   const observacoes = String(formData.get("observacoes") ?? "").trim() || null;
   // registro só de defaults não é entrega: sem conteúdo o encontro segue
   // pendente (mesma régua do ciclo), então recusa antes de qualquer escrita.
-  // O tema herdado do roteiro é contexto gravado, não relato do mentor — na
-  // criação ele não fecha essa régua sozinho. Na edição um tema igual ao
-  // roteiro já podia ser o conteúdo legado que manteve o registro válido.
-  const edicaoMarcada = formData.get("combinados_completos") === "1";
-  const temaConteudo =
-    temaInformado &&
-    (edicaoMarcada || !temaRoteiro || temaInformado !== temaRoteiro)
-      ? temaInformado
-      : null;
-  if (!registroTemConteudo({ tema: temaConteudo, reflexoes, observacoes, atividades })) {
-    return {
-      error: temaRoteiro
-        ? "Marque ao menos uma atividade ou escreva uma reflexão ou observação."
-        : "Preencha ao menos um campo do registro: tema, reflexões, observações ou atividade.",
-    };
-  }
+  // A tela mostra a mesma falta antes do Salvar, pela mesma função.
+  const falta = faltaConteudoRegistro(formData);
+  if (falta) return { error: falta };
 
   // ---- sessão combinada (018): preparação ANTES de qualquer flip pra
   // realizado — o trigger de avaliação só minta na âncora quando as rows

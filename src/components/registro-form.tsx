@@ -16,6 +16,7 @@ import { toast } from "@/lib/toast";
 import { salvarRegistro } from "@/lib/actions";
 import { abrirAncoraRegistro } from "@/lib/ancora-registro";
 import { demoAtivoClient } from "@/lib/demo/shared";
+import { faltaConteudoRegistro } from "@/lib/registro-minimo";
 import {
   atualizarTentativa,
   concluirTentativa,
@@ -261,6 +262,8 @@ export function RegistroForm({
   // avaliacao é o único obrigatório não-textual — erro inline pt-BR em vez do
   // balão nativo do browser (que nem indica qual campo faltou)
   const [erroAvaliacao, setErroAvaliacao] = useState(false);
+  // régua mínima de conteúdo: o erro mora ao lado das atividades
+  const [erroConteudo, setErroConteudo] = useState<string | null>(null);
   // wizard de 3 etapas pelo kit (ui/etapa): slide direcional + foco no
   // heading novo pós-commit — as etapas seguem montadas sob `hidden`
   const { etapa, direcao, irPara, tituloEtapaRef } =
@@ -637,6 +640,7 @@ export function RegistroForm({
     setConcluirIds(new Set());
     setCobertosSel(new Set((sessaoGrupo ?? []).map((g) => g.numero)));
     setErroAvaliacao(false);
+    setErroConteudo(null);
     setRestored(null);
   }
 
@@ -656,6 +660,16 @@ export function RegistroForm({
     // Enter/submit fora da etapa 1 devolve o mentor pra lá — na própria
     // etapa 1 o mesmo irPara resolve o pendente na hora, sem navegar
     irPara(0, focarAvaliacao);
+  }
+
+  function focarConteudo() {
+    const grupo = formRef.current?.querySelector<HTMLElement>(
+      "[data-campo='atividades']"
+    );
+    grupo
+      ?.querySelector<HTMLElement>("[role='checkbox']")
+      ?.focus({ preventScroll: true });
+    grupo?.scrollIntoView?.({ block: "center" });
   }
 
   function avancar() {
@@ -701,6 +715,12 @@ export function RegistroForm({
     [...concluirIds]
       .filter((id) => pendentes.has(id))
       .forEach((id) => fd.append("concluir_encaminhamento", id));
+    const falta = faltaConteudoRegistro(fd);
+    setErroConteudo(falta);
+    if (falta) {
+      irPara(1, focarConteudo);
+      return;
+    }
     // a sessão já cobriu esses nºs no salvarRegistro — a fila do "registrar
     // também" pula os cobertos e oferece o primeiro pendente de verdade
     const cobertosForm = new Set(
@@ -897,7 +917,14 @@ export function RegistroForm({
     <form
       ref={formRef}
       onSubmit={submit}
-      onChange={scheduleSave}
+      onChange={(e) => {
+        scheduleSave();
+        // preencheu o que faltava: o aviso sai sem esperar o próximo Salvar
+        if (!erroConteudo) return;
+        const fd = new FormData(e.currentTarget);
+        if (registro) fd.append("combinados_completos", "1");
+        setErroConteudo(faltaConteudoRegistro(fd));
+      }}
       // a página tem outro <form> no shell (a Liza) — o e2e escopa por aqui
       data-testid="registro-form"
       className={cn(
@@ -1110,13 +1137,33 @@ export function RegistroForm({
               )}
             </>
           )}
-          <fieldset className="min-w-0 space-y-2">
+          <fieldset
+            data-campo="atividades"
+            className="min-w-0 space-y-2"
+            aria-describedby={`atividades-regra-${encontroId}`}
+          >
             <legend className="text-sm font-medium">
               {sessao
                 ? "O que foi realizado nesta sessão"
                 : "O que foi realizado neste encontro"}
             </legend>
-            <p className="text-xs text-muted-foreground">Pode marcar mais de uma.</p>
+            {erroConteudo ? (
+              <p
+                id={`atividades-regra-${encontroId}`}
+                role="alert"
+                className="text-sm font-medium text-[var(--danger)]"
+              >
+                {erroConteudo}
+              </p>
+            ) : (
+              <p
+                id={`atividades-regra-${encontroId}`}
+                className="text-xs text-muted-foreground"
+              >
+                Marque uma ou mais. Sem atividade, escreva uma reflexão ou
+                observação.
+              </p>
+            )}
             <div className="grid gap-x-4 sm:grid-cols-2 md:gap-y-2">
               {ATIVIDADES_ENCONTRO.map((a) => (
                 <label key={a} className="flex min-h-11 items-center gap-2 text-sm cursor-pointer md:min-h-0">
