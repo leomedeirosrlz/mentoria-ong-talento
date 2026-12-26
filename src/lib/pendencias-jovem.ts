@@ -39,6 +39,10 @@ export type PendenciaJovem = {
   /** Frase curta, pt-BR, sem travessão. */
   titulo: string;
   contexto?: string;
+  /** Encontro sem desfecho: o título sem o "Aconteceu?" e quem conduz, pra
+   *  quando a tela não tem como oferecer o "sim". */
+  tituloSemPergunta?: string;
+  comQuem?: string;
   /** ISO ou YYYY-MM-DD pra ordenar/exibir; null ordena por último. */
   quando?: string | null;
   acao: {
@@ -289,6 +293,8 @@ function encontrosSemDesfecho(
       tipo: "encontro_sem_desfecho",
       prioridade: 100,
       titulo: `${sujeito} era em ${ddmm(e.dataHora)}. Aconteceu?`,
+      tituloSemPergunta: `${sujeito} era em ${ddmm(e.dataHora)}.`,
+      comQuem: quem || undefined,
       contexto: quem ? `com ${quem}` : undefined,
       quando: e.dataHora,
       acao: { tipo: "responder_encontro", rotulo: "Aconteceu", alvoId: e.id },

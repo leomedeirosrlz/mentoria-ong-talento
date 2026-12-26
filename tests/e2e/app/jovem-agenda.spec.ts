@@ -572,12 +572,20 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
       name: "Corrigir data",
     });
     // o gesto mora no card "Precisa de você" ("Já aconteceu"), não na linha
+    // confirmar abre a avaliação na hora: o diálogo cobre a linha até fechar
+    const avaliar = page.getByRole("dialog");
     await agirComConfirma(
-      () =>
-        page
-          .getByRole("button", { name: "Já aconteceu" })
-          .first()
-          .click({ timeout: 5_000 }),
+      async () => {
+        if (!(await avaliar.isVisible())) {
+          await page
+            .getByRole("button", { name: "Já aconteceu" })
+            .first()
+            .click({ timeout: 5_000 });
+        }
+        await avaliar
+          .getByRole("button", { name: "Agora não" })
+          .click({ timeout: 5_000 });
+      },
       () => corrigir.isVisible()
     );
 

@@ -59,6 +59,8 @@ export function EncontroLinhaAcoes({
   meId = null,
   futuro = false,
   sugestoes = null,
+  rotulo,
+  temMedia,
 }: {
   e: JovemEncontro;
   /** ms do render da página — o "futuro" do gesto é o da listagem; a RPC
@@ -79,6 +81,9 @@ export function EncontroLinhaAcoes({
   /** Pacote do motor de sugestões — o remarcar do DPP ganha chips de
    *  dia/hora quando vem. */
   sugestoes?: SeletorSugestoes | null;
+  /** Vão pro diálogo de avaliação que o "Já aconteceu" abre. */
+  rotulo?: string;
+  temMedia?: boolean;
 }) {
   const [dialog, setDialog] = useState<DialogId | null>(null);
 
@@ -238,7 +243,13 @@ export function EncontroLinhaAcoes({
         </a>
       )}
       {aVista === "aconteceu" && (
-        <AconteceuJovem encontroId={e.id} sessao={esp} variant="outline" />
+        <AconteceuJovem
+          encontro={e}
+          sessao={esp}
+          variant="outline"
+          rotulo={rotulo}
+          temMedia={temMedia}
+        />
       )}
       {tem.editarLink && (
         <EditarLinkDialog

@@ -11,7 +11,7 @@ import {
 import { EncontroLinhaAcoes } from "@/components/jovem-encontro-acoes-menu";
 import type { SeletorSugestoes } from "@/components/seletor-dia-hora";
 import { Estrelas } from "@/components/estrelas";
-import { formatDiaHora } from "@/lib/ciclo";
+import { formatDiaHora, maxEncontros } from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +48,7 @@ export function EncontroLinha({
   rotulo,
   nota,
   meId,
-  temMedia = true,
+  temMedia,
   adiantado = false,
   sugestoes = null,
 }: {
@@ -99,6 +99,11 @@ export function EncontroLinha({
     (e.status === "agendado" || e.status === "remarcado") &&
     e.data_hora != null &&
     new Date(e.data_hora).getTime() <= agora;
+  // no passo final o jovem não confirma: sem esta linha sobraria só o ⋯
+  const esperaRegistro =
+    passadoSemDesfecho &&
+    duplaAtiva &&
+    e.numero >= maxEncontros(trilha === "especialista" ? "especialista" : "dpp");
   const status =
     e.status === "realizado" ? null : passadoSemDesfecho && !duplaAtiva ? (
       <Badge
@@ -157,6 +162,13 @@ export function EncontroLinha({
         {nota && (
           <p className="mt-0.5 text-xs text-muted-foreground">{nota}</p>
         )}
+        {esperaRegistro && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {trilha === "especialista"
+              ? "Quem confirma esta sessão é seu especialista, no registro."
+              : "Quem confirma o último encontro é seu mentor, no registro."}
+          </p>
+        )}
         {status && <div className="mt-1 flex">{status}</div>}
       </div>
       {/* no celular o ⋯ fica ancorado no canto superior direito do card,
@@ -168,7 +180,7 @@ export function EncontroLinha({
           <VerAvaliacaoButton
             quiet
             avaliacao={aval}
-            temMedia={temMedia}
+            temMedia={temMedia ?? true}
             label={<Estrelas n={aval.estrelas} size={13} />}
           />
         )}
@@ -184,6 +196,8 @@ export function EncontroLinha({
           meId={meId}
           futuro={futuro}
           sugestoes={sugestoes}
+          rotulo={rotulo}
+          temMedia={temMedia}
         />
       </div>
     </div>

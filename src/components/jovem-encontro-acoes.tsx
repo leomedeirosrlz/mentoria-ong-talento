@@ -9,6 +9,8 @@ import {
   marcarNaoAconteceuJovem,
 } from "@/lib/actions";
 import { desfazerRetroativoJovem } from "@/lib/actions-jovem";
+import { abrirAvaliacaoEncadeada } from "@/components/jovem-avaliacao-encadeada";
+import type { JovemEncontro } from "@/lib/queries-jovem";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
@@ -19,12 +21,20 @@ import {
  *  libera sem esperar o registro do mentor (que é avisado). Um toque, sem
  *  dialog: confirmar um fato bom não pede fricção. */
 export function AconteceuJovem({
-  encontroId,
+  encontro,
   sessao = false,
   variant = "default",
+  rotulo,
+  primeiroNome,
+  temMedia = false,
 }: {
-  encontroId: string;
+  encontro: Pick<JovemEncontro, "id" | "numero" | "data_hora" | "dupla_id">;
   sessao?: boolean;
+  /** Título do diálogo de avaliação, quando a tela já tem o rótulo. */
+  rotulo?: string;
+  primeiroNome?: string | null;
+  /** Só promete a média de avaliações quando ela existe. */
+  temMedia?: boolean;
   /** Preenchido só no gesto-âncora da tela; nas demais linhas vai outline. */
   variant?: "default" | "outline";
 }) {
@@ -38,14 +48,25 @@ export function AconteceuJovem({
       onClick={() =>
         start(async () => {
           try {
-            const res = await marcarAconteceuJovem(encontroId);
+            const res = await marcarAconteceuJovem(encontro.id);
             if (res?.error) toast.error(res.error);
             else {
               toast.success(
-                sessao
-                  ? "Sessão registrada. Conta pra gente como foi."
-                  : "Encontro registrado. Conta pra gente como foi."
+                sessao ? "Sessão confirmada." : "Encontro confirmado."
               );
+              // o host vive no layout: abre mesmo que esta linha saia da tela
+              abrirAvaliacaoEncadeada({
+                pendente: {
+                  encontroId: encontro.id,
+                  numero: encontro.numero,
+                  realizado_em: encontro.data_hora,
+                  trilha: sessao ? "especialista" : "dpp",
+                  duplaId: encontro.dupla_id,
+                  rotulo: rotulo ?? (sessao ? "Sessão" : undefined),
+                },
+                primeiroNome,
+                temMedia,
+              });
               router.refresh();
             }
           } catch {

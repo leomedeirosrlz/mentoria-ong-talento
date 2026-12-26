@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
@@ -79,6 +79,8 @@ export function AvaliacaoPendenteDialog({
   open,
   onOpenChange,
   erroSemConexao,
+  posicao,
+  onProxima,
 }: {
   pendente: AvaliacaoPendente;
   primeiroNome?: string | null;
@@ -88,14 +90,31 @@ export function AvaliacaoPendenteDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   erroSemConexao?: string;
+  /** "Avaliação 1 de 2" — só quando há sequência. */
+  posicao?: { atual: number; total: number };
+  /** Enviada esta, abre a seguinte em vez de fechar. */
+  onProxima?: () => void;
 }) {
   const router = useRouter();
+  const topo = useRef<HTMLDivElement>(null);
+  const passo = posicao?.atual ?? 1;
+  useEffect(() => {
+    // o envio acontece no fim do form: a próxima começa do topo
+    if (passo === 1) return;
+    topo.current?.scrollIntoView?.({ block: "start" });
+    topo.current?.focus({ preventScroll: true });
+  }, [passo]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* xl: 576px no desktop — largura de leitura pro form (010);
           confirmações curtas seguem nos tamanhos menores */}
       <DialogContent size="xl">
-        <DialogHeader>
+        <DialogHeader ref={topo} tabIndex={-1} className="outline-none">
+          {posicao && (
+            <p className="text-xs font-medium text-muted-foreground">
+              Avaliação {posicao.atual} de {posicao.total}
+            </p>
+          )}
           {/* data+dia primeiro: com várias pendentes na fila, é o que
               distingue qual encontro está sendo avaliado (REALIZA-524) */}
           <DialogTitle>
@@ -117,6 +136,7 @@ export function AvaliacaoPendenteDialog({
         </DialogHeader>
         <DicaLiza guia="jovem-avaliar" />
         <AvaliacaoEncontroForm
+          key={pendente.encontroId}
           embutido
           encontroId={pendente.encontroId}
           trilha={pendente.trilha}
@@ -125,7 +145,8 @@ export function AvaliacaoPendenteDialog({
           erroSemConexao={erroSemConexao}
           onEnviado={({ pedirApoio }) => {
             marcarAcaoFeita("jovem-avaliar");
-            onOpenChange(false);
+            if (onProxima) onProxima();
+            else onOpenChange(false);
             toast.success(
               pedirApoio
                 ? "Pedido enviado. A coordenação foi avisada e fala com você."

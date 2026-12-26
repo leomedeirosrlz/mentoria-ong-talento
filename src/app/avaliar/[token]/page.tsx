@@ -81,6 +81,9 @@ export default async function AvaliarTokenPage({
   // data+dia do encontro pra contextualizar — "terça-feira, 14/10 às 19:00"
   const quando =
     info?.encontro?.realizado_em ?? info?.encontro?.data_hora ?? null;
+  // link vencido não vence a avaliação de quem está logado: a página dele
+  // continua recebendo. "ok" vem da RPC: a sessão é a da dupla do link
+  const logadoDono = me?.role === "mentorado" && info?.identidade === "ok";
   // mesma régua do /f/<token>: destino interno só depois de reconhecer a
   // sessão; anônimo fica com a copy honesta e sem botão morto.
   const destinoPosResposta = !me?.role
@@ -137,19 +140,25 @@ export default async function AvaliarTokenPage({
                 pela sua página quando entrar.
               </p>
             </EstadoCard>
-          ) : info.status === "expirado" ? (
+          ) : info.status === "expirado" &&
+            !(logadoDono && info.respondida) ? (
             <EstadoCard
               icon={Clock}
               titulo="Este link expirou"
-              acao={{ href: MAILTO, label: "Pedir um novo link" }}
+              acao={
+                logadoDono
+                  ? { href: "/jovem", label: "Avaliar pela minha página" }
+                  : { href: MAILTO, label: "Pedir um novo link" }
+              }
             >
               <p>
                 O prazo pra avaliar{" "}
                 {meta?.trilha === "especialista"
                   ? "esta sessão"
                   : "este encontro"}{" "}
-                terminou. Peça um novo link à equipe Realiza.vc. Sua
-                opinião continua valendo.
+                {logadoDono
+                  ? "por este link terminou. Você ainda pode avaliar pela sua página."
+                  : "terminou. Peça um novo link à equipe Realiza.vc. Sua opinião continua valendo."}
               </p>
             </EstadoCard>
           ) : (
