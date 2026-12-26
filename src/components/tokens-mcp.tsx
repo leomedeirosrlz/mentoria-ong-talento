@@ -202,7 +202,13 @@ export function TokensMcp({
     }
   };
 
-  if (demo) return null;
+  if (demo) {
+    return (
+      <p className={cn("text-sm text-muted-foreground", className)}>
+        Na demonstração não dá pra gerar token.
+      </p>
+    );
+  }
 
   return (
     <div className={cn("space-y-2", className)}>

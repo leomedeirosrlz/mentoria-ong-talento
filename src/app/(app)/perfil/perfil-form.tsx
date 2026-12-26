@@ -26,7 +26,7 @@ import { PessoaBanner } from "@/components/pessoa-banner";
 import { SignOutButton } from "@/components/signout-button";
 import { TagInput } from "@/components/tag-input";
 import { TemaToggle } from "@/components/tema-toggle";
-import { TokensMcp } from "@/components/tokens-mcp";
+import { ConectarIa } from "@/components/conectar-ia";
 import type { Tema } from "@/lib/tema";
 import {
   CampoConsentimento,
@@ -1111,7 +1111,6 @@ export function DialogoEmail({ email }: { email: string }) {
 export function PerfilForm({
   me,
   tema,
-  demo,
   mentorProfile,
   avatarUrl,
   gravatarUrl,
@@ -1123,9 +1122,6 @@ export function PerfilForm({
   me: Profile;
   /** preferência de tema do cookie (lida na page) — alimenta o TemaToggle */
   tema: Tema;
-  /** sessão demo (cookie demo_role lido na page) — sem backend real, a
-   *  seção de token MCP não monta (RLS derrubaria o insert) */
-  demo: boolean;
   mentorProfile: MentorProfile | null;
   avatarUrl: string | null;
   /** Gravatar já confirmado no server — null = iniciais direto. */
@@ -1776,23 +1772,39 @@ export function PerfilForm({
             />
           </section>
 
-          {/* PAT de IA externa — credencial pessoal, irmã da Conta (mesmo
-              assunto: acesso). Demo não monta: sem sessão real o insert
-              morreria na RLS owner-only */}
-          {!demo && papelMcp && (
-            <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
-              <h2 className="text-base font-semibold">Conectar IA externa</h2>
+          {/* o mesmo que a Liza faz, de dentro do ChatGPT ou do Claude */}
+          {papelMcp && (
+            <section
+              id="conectar-ia"
+              className="scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]"
+            >
+              <h2 className="text-base font-semibold">
+                Realiza no ChatGPT e no Claude
+              </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Um token pessoal conecta um cliente de IA (Claude, Cursor,
-                ChatGPT) à sua conta, sempre com as suas permissões.
+                Peça por lá o que você pede pra Liza. A IA mostra uma prévia
+                antes de mudar qualquer coisa.
               </p>
-              <TokensMcp
+              <ConectarIa
                 className="mt-4"
-                textos={{
+                exemplos={
+                  temPapel(me, "mentor_dpp")
+                    ? [
+                        "Faz uma síntese dos encontros com meu jovem",
+                        "Que horários batem com ele esta semana?",
+                        "Anota o combinado: refazer o currículo até sexta",
+                      ]
+                    : [
+                        "Quais duplas precisam de atenção esta semana?",
+                        "Faz uma síntese dos encontros desta dupla",
+                        "Quais combinados estão vencidos?",
+                      ]
+                }
+                textosToken={{
                   gerar: "Gerar token",
                   campoRotulo: {
-                    label: "Rótulo",
-                    placeholder: "ex.: Claude desktop",
+                    label: "Nome do programa",
+                    placeholder: "ex.: Cursor",
                   },
                 }}
               />
