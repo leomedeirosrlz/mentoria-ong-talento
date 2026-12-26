@@ -164,7 +164,8 @@ test.describe("assistente — escritas confirmadas", () => {
       numero: 20,
       data_hora: "2099-06-02T19:00:00-03:00",
     };
-    const cid = await previaConferida(page, jwt, "agendar_encontro", args);
+    // o papel é conferido antes da prévia: a recusa vem de primeira
+    const cid = await criarPrevia(jwt, "agendar_encontro", args);
     const res = await postConfirmacao(page, {
       confirmacao_id: cid,
       tool: "agendar_encontro",

@@ -326,7 +326,10 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     ).toBeVisible({ timeout: 15_000 });
 
     // com a sugestão pendente, o gesto some da barra e do ⋯ (a RPC também
-    // deduplica); o ⋯ só existe quando sobram dois itens ou mais
+    // deduplica); o ⋯ só existe quando sobram dois itens ou mais.
+    // Recarregar com o dialog ainda fechando morre em ERR_ABORTED
+    await expect(dialogSug2).toBeHidden();
+    await page.waitForLoadState("networkidle");
     await page.reload();
     await expect(
       page.getByText("Sugestão de especialista enviada. Aguardando resposta.")

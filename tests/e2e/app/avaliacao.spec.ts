@@ -558,8 +558,11 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
       page.getByRole("heading", { name: "Como foi o encontro?" })
     ).toBeVisible();
     await expect(page.getByText(/Encontro 13 com Mentor/)).toBeVisible();
+    // a frase acompanha a dupla: a média só existe a partir de 3 respostas
     await expect(
-      page.getByText(/Seu mentor vê só a média das notas/)
+      page.getByText(
+        /Seu mentor (vê só a média das notas|só lê uma resposta se você liberar)/
+      )
     ).toBeVisible();
 
     const marcar = (campo: string, valor: string) =>

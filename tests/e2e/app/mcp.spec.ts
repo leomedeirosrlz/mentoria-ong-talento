@@ -48,7 +48,7 @@ async function rpc(
     data: { jsonrpc: "2.0", ...data },
   });
   const texto = await res.text();
-  // notification 204 has no body — the cast keeps the JSON-RPC paths typed
+  // notification 202 has no body — the cast keeps the JSON-RPC paths typed
   return {
     status: res.status(),
     body: (texto ? JSON.parse(texto) : null) as RpcBody,
@@ -71,10 +71,12 @@ test.describe("servidor MCP (/api/mcp)", () => {
     const { status, body } = await rpc(page, MCP_PAT.mentor, {
       id: 1,
       method: "initialize",
+      params: { protocolVersion: "2025-03-26" },
     });
     expect(status).toBe(200);
     expect(body.error).toBeUndefined();
     expect(body.result?.serverInfo?.name).toBe("realiza-mcp");
+    // versão conhecida volta igual à pedida
     expect(body.result?.protocolVersion).toBe("2025-03-26");
     expect(typeof body.result?.instructions).toBe("string");
     expect(body.result?.instructions?.length).toBeGreaterThan(0);
@@ -316,11 +318,11 @@ test.describe("servidor MCP (/api/mcp)", () => {
     expect(res.headers()["allow"]).toBe("POST");
   });
 
-  test("notifications/initialized sem id → 204", async ({ page }) => {
+  test("notifications/initialized sem id → 202", async ({ page }) => {
     const { status, body } = await rpc(page, MCP_PAT.mentor, {
       method: "notifications/initialized",
     });
-    expect(status).toBe(204);
+    expect(status).toBe(202);
     expect(body).toBeNull();
   });
 });

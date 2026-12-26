@@ -1402,9 +1402,10 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     const inlineAgendar = page.getByRole("button", {
       name: /^Agendar \d+º encontro$/,
     });
+    const mais = page.getByRole("button", { name: "Mais ações da dupla" });
+    await expect(inlineAgendar.or(mais).first()).toBeVisible();
     let item = inlineAgendar.first();
     if (!(await inlineAgendar.count())) {
-      const mais = page.getByRole("button", { name: "Mais ações da dupla" });
       await mais.click();
       item = page
         .locator('[data-slot="dropdown-menu-content"]')
