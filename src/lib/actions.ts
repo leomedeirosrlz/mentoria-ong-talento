@@ -59,6 +59,14 @@ import {
   urlOk,
 } from "./escritas";
 import {
+  criarCombinadoCore,
+  desfazerNaoAconteceuCore,
+  marcarCombinadoCore,
+  marcarNaoAconteceuCore,
+  salvarLinkEncontroCore,
+} from "./escritas-dupla";
+import { lerGradesDaDupla } from "./horarios-em-comum";
+import {
   removerMatchingPerfil,
   sincronizarMatchingPerfilMentorado,
   sincronizarMatchingPerfilPessoa,
@@ -2805,25 +2813,8 @@ export async function marcarNaoAconteceu(encontroId: string, duplaId: string) {
   if (await demoAtivo()) return { error: DEMO_MSG };
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  // só encontro já passado de dupla ativa — UI esconde o botão, a action garante
-  const { data: enc } = await supabase
-    .from("encontros").select("data_hora, duplas(status)").eq("id", encontroId).single();
-  if (enc && new Date(enc.data_hora).getTime() > Date.now()) {
-    return { error: "Esse encontro ainda não aconteceu." };
-  }
-  const dupla = Array.isArray(enc?.duplas) ? enc?.duplas[0] : enc?.duplas;
-  if (dupla && dupla.status !== "ativa") return { error: "Essa dupla não está ativa." };
-  const { data, error } = await supabase
-    .from("encontros")
-    .update({ status: "nao_aconteceu" })
-    .eq("id", encontroId)
-    // "remarcado" é status legado (a RPC de remarcação grava "agendado" de
-    // novo) — uma row vencida nele tem a mesma ambiguidade e precisa poder
-    // ser encerrada como não-aconteceu, senão fica presa pra sempre
-    .in("status", ["agendado", "remarcado"])
-    .select("id");
-  if (error) return { error: erroAmigavel(error) };
-  if (!data?.length) return { error: "Esse encontro não está mais agendado." };
+  const r = await marcarNaoAconteceuCore(supabase, encontroId);
+  if ("error" in r) return { error: r.error };
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath("/agenda");
@@ -2835,20 +2826,8 @@ export async function desfazerNaoAconteceu(encontroId: string, duplaId: string) 
   if (await demoAtivo()) return { error: DEMO_MSG };
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  // dupla fechada é histórico congelado — a UI esconde o Desfazer e a
-  // action espelha o guard do marcarNaoAconteceu
-  const { data: enc } = await supabase
-    .from("encontros").select("duplas(status)").eq("id", encontroId).single();
-  const dupla = Array.isArray(enc?.duplas) ? enc?.duplas[0] : enc?.duplas;
-  if (dupla && dupla.status !== "ativa") return { error: "Essa dupla não está ativa." };
-  const { data, error } = await supabase
-    .from("encontros")
-    .update({ status: "agendado" })
-    .eq("id", encontroId)
-    .eq("status", "nao_aconteceu")
-    .select("id");
-  if (error) return { error: erroAmigavel(error) };
-  if (!data?.length) return { error: 'Esse encontro não está marcado como "não aconteceu".' };
+  const r = await desfazerNaoAconteceuCore(supabase, encontroId);
+  if ("error" in r) return { error: r.error };
   revalidatePath("/");
   revalidatePath("/duplas");
   revalidatePath("/agenda");
@@ -2866,63 +2845,12 @@ export async function salvarLinkEncontro(encontroId: string, link: string | null
   if (await demoAtivo()) return { error: DEMO_MSG };
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  // quem combina a chamada é a dupla — coord/sup acompanham e copiam o link,
-  // nunca editam (mesma regra do agendarEncontro: a RLS deixaria a coord
-  // escrever, então o contrato mora aqui)
-  if (
-    !temPapel(eu, "mentor_dpp") &&
-    !temPapel(eu, "mentor_especialista") &&
-    eu.role !== "mentorado"
-  ) {
-    return { error: "O link da chamada é combinado pela dupla. A coordenação acompanha." };
-  }
-  const { data: encontro } = await supabase
-    .from("encontros")
-    .select("id, numero, status, data_hora, dupla_id, duplas(status, trilha)")
-    .eq("id", encontroId)
-    .maybeSingle();
-  if (!encontro) return { error: "Encontro não encontrado." };
-  // remarcado é legado mantido (marcarNaoAconteceu aceita): a row ainda é
-  // agendável, só o status ficou velho — bloquear impedia trocar o link
-  if (encontro.status !== "agendado" && encontro.status !== "remarcado") {
-    return { error: "Só dá pra mexer no link de um encontro agendado." };
-  }
-  const dupla = Array.isArray(encontro.duplas) ? encontro.duplas[0] : encontro.duplas;
-  if (dupla && dupla.status !== "ativa") return { error: "Essa dupla não está ativa." };
-  const linkLimpo = link?.trim() || null;
-  if (linkLimpo && !urlOk(linkLimpo)) {
-    return { error: "Confira o link: precisa ser um endereço completo (https://…)." };
-  }
-
-  if (eu.role === "mentorado") {
-    // 0256: RPC própria do gesto, uniforme pras duas trilhas — antes o ramo
-    // pegava carona na agendar_encontro_mentorado, que trava trilha dpp e
-    // deixava sessão com especialista sem caminho. Futuro, status e vínculo
-    // são validados lá dentro, com as mesmas mensagens da leitura acima
-    const { data, error } = await supabase.rpc("salvar_link_encontro_mentorado", {
-      p_encontro: encontroId,
-      p_link: linkLimpo,
-    });
-    if (error) return { error: erroAmigavel(error) };
-    const ret = retornoRpc(data);
-    if (ret.error) return { error: ret.error };
-  } else {
-    // .eq("status") + select: se a row mudou de status entre a leitura e o
-    // update (ou a RLS escondeu — não é a dupla dele), nada é escrito e o
-    // retorno vazio vira erro em vez de sucesso mudo
-    const { data, error } = await supabase
-      .from("encontros")
-      .update({ link: linkLimpo })
-      .eq("id", encontroId)
-      .in("status", ["agendado", "remarcado"])
-      .select("id");
-    if (error) return { error: erroAmigavel(error) };
-    if (!data?.length) return { error: "Esse encontro não está mais agendado." };
-  }
+  const r = await salvarLinkEncontroCore(supabase, eu, { encontroId, link });
+  if ("error" in r) return { error: r.error };
   revalidatePath("/");
   revalidatePath("/agenda");
   revalidatePath("/duplas");
-  revalidatePath(`/duplas/${encontro.dupla_id}`);
+  revalidatePath(`/duplas/${r.duplaId}`);
   revalidatePath("/jovem");
   revalidatePath("/jovem/agenda");
   return { ok: true };
@@ -3869,49 +3797,14 @@ export async function criarCombinadoEncontro(
   if (await demoAtivo()) return { error: DEMO_MSG };
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  // o combinado é da dupla — a coord só marca feito (toggleEncaminhamento)
-  if (!temPapel(eu, "mentor_dpp") && !temPapel(eu, "mentor_especialista")) {
-    return { error: "O combinado é da dupla. A coordenação só pode marcar como feito." };
-  }
-  if (responsavel !== "mentor" && responsavel !== "mentorado") {
-    return { error: "Escolha quem fica responsável pelo combinado." };
-  }
-
-  const { data: d } = await supabase.from("duplas").select("status, trilha, cronograma_id").eq("id", duplaId).single();
-  if (!d) return { error: "Dupla não encontrada." };
-  if (d.status !== "ativa") return { error: "Essa dupla não está ativa." };
-  if (d.trilha !== "especialista" && !d.cronograma_id) {
-    return { error: "Essa dupla está sem cronograma. A coordenação vincula um na edição da dupla." };
-  }
-
-  // teto de nº por trilha — o combinado segue o passo do guia (16 DPP / 5
-  // especialista); no DPP o teto é do cronograma dela, não do calendário global
-  const maxNum = d.trilha === "especialista"
-    ? maxEncontros("especialista")
-    : (
-        await supabase
-          .from("ciclo_eventos").select("numero")
-          .eq("tipo", "encontro")
-          .eq("cronograma_id", d.cronograma_id!)
-          .order("numero", { ascending: false }).limit(1).maybeSingle()
-      ).data?.numero ?? 16;
-  if (!Number.isInteger(numero) || numero < 1 || numero > maxNum) {
-    return { error: "Escolha um encontro da lista." };
-  }
-
-  const limpo = descricao.trim();
-  if (limpo.length < 2) return { error: "Escreva o combinado antes de adicionar." };
-  if (limpo.length > 500) return { error: "Combinado muito longo (máx. 500 caracteres)." };
-  const prazoLimpo = prazo?.trim() ?? "";
-  if (prazoLimpo && !/^\d{4}-\d{2}-\d{2}$/.test(prazoLimpo)) {
-    return { error: "Confira a data do prazo." };
-  }
-
-  const { error } = await supabase
-    .from("encaminhamentos")
-    .insert({ dupla_id: duplaId, numero, descricao: limpo, responsavel, prazo: prazoLimpo || null, created_by: eu.id });
-  if (error) return { error: erroAmigavel(error) };
-
+  const r = await criarCombinadoCore(supabase, eu, {
+    duplaId,
+    numero,
+    descricao,
+    responsavel,
+    prazo,
+  });
+  if ("error" in r) return { error: r.error };
   revalidatePath("/agenda");
   revalidatePath(`/duplas/${duplaId}`);
   return { ok: true };
@@ -3975,21 +3868,8 @@ export async function toggleEncaminhamento(id: string, feito: boolean, duplaId: 
   if (await demoAtivo()) return { error: DEMO_MSG };
   const { supabase, me: eu } = await me();
   if (!eu) return { error: "Sessão expirada. Entre de novo." };
-  // combinado de dupla fechada é histórico — só dupla viva marca
-  const { data: dupla } = await supabase
-    .from("duplas").select("status").eq("id", duplaId).single();
-  if (dupla && dupla.status !== "ativa" && dupla.status !== "pausada") {
-    return { error: "Essa dupla não está mais ativa." };
-  }
-  const { data, error } = await supabase
-    .from("encaminhamentos")
-    .update({ status: feito ? "feito" : "pendente" })
-    .eq("id", id)
-    .select("id");
-  if (error) return { error: erroAmigavel(error) };
-  if (!data?.length) {
-    return { error: "Não foi possível concluir. Recarregue a página e tente de novo." };
-  }
+  const r = await marcarCombinadoCore(supabase, { id, feito });
+  if ("error" in r) return { error: r.error };
   revalidatePath("/");
   revalidatePath("/agenda");
   revalidatePath("/duplas");
@@ -4438,28 +4318,12 @@ export async function disponibilidadesDaDupla(duplaId: string): Promise<{
   }
   const { supabase, me: eu } = await me();
   if (!eu) return vazio;
-  const { data: dupla } = await supabase
-    .from("duplas")
-    .select("mentor_id, mentorado_id, trilha")
-    .eq("id", duplaId)
-    .maybeSingle();
-  if (!dupla || dupla.trilha === "especialista") return vazio;
-  const [{ data: mp }, { data: jovem }] = await Promise.all([
-    supabase
-      .from("mentor_profiles")
-      .select("disponibilidade")
-      .eq("profile_id", dupla.mentor_id)
-      .maybeSingle(),
-    supabase
-      .from("mentorados")
-      .select("disponibilidade, nome, nome_social")
-      .eq("id", dupla.mentorado_id)
-      .maybeSingle(),
-  ]);
+  const g = await lerGradesDaDupla(supabase, duplaId);
+  if (!g) return vazio;
   return {
-    mentor: (mp?.disponibilidade ?? null) as Disponibilidade | null,
-    jovem: (jovem?.disponibilidade ?? null) as Disponibilidade | null,
-    jovemNome: primeiroNomeDe(jovem?.nome_social ?? jovem?.nome),
+    mentor: g.mentor,
+    jovem: g.jovem,
+    jovemNome: primeiroNomeDe(g.jovemNome),
   };
 }
 

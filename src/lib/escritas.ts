@@ -20,6 +20,9 @@ import type { AppRole, SituacaoMentorado } from "@/lib/types";
 export type AtorEscrita = {
   id: string;
   role: AppRole | null;
+  /** papéis efetivos (0085) — quem é coordenação E mentor usa o gesto de
+   *  mentor mesmo com outro papel primário */
+  papeis?: AppRole[] | null;
 };
 
 export type ResultadoCore = { error: string; duplaId?: string } | { ok: true; valor?: string | null };
