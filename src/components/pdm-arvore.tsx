@@ -79,6 +79,8 @@ export function PdmArvore({
   podeEditar,
   podeAdicionarSub,
   acoes,
+  enxuto = false,
+  daVez,
 }: {
   nos: PdmNo[];
   /** A lista completa de irmãos deste nível (serve pra desabilitar
@@ -91,6 +93,10 @@ export function PdmArvore({
   /** true enquanto o doc cabe mais um subitem (teto 20/documento). */
   podeAdicionarSub: boolean;
   acoes: PdmArvoreAcoes;
+  /** Leitura do jovem: só a meta da vez nasce aberta, as outras são uma
+   *  linha e o critério mora atrás de um toque. */
+  enxuto?: boolean;
+  daVez?: string;
 }) {
   const lista = irmaos ?? nos;
   return (
@@ -110,6 +116,8 @@ export function PdmArvore({
           acoes={acoes}
           irmaos={lista}
           origemPai={origemPai}
+          enxuto={enxuto}
+          daVez={daVez}
         />
       ))}
     </ul>
@@ -126,6 +134,8 @@ function NoPdm({
   acoes,
   irmaos,
   origemPai,
+  enxuto,
+  daVez,
 }: {
   no: PdmNo;
   nivel: number;
@@ -136,11 +146,17 @@ function NoPdm({
   acoes: PdmArvoreAcoes;
   irmaos: PdmNo[];
   origemPai?: PdmNo["origem"];
+  enxuto: boolean;
+  daVez?: string;
 }) {
   // motion.layout é FLIP: mede antes/depois e anima só transform. Com
   // reduced-motion a reordenação continua acontecendo, só sem deslocamento.
   const reducedMotion = useReducedMotion();
-  const [aberto, setAberto] = useState(nivel === 0);
+  // null = segue o padrão, que muda quando a meta da vez muda
+  const [escolha, setAberto] = useState<boolean | null>(null);
+  const [verDetalhes, setVerDetalhes] = useState(false);
+  const emFoco = enxuto && no.id === daVez;
+  const aberto = escolha ?? (nivel === 0 && (!enxuto || emFoco));
   const [renomeando, setRenomeando] = useState(false);
   const [novoTitulo, setNovoTitulo] = useState("");
   const tituloBtnRef = useRef<HTMLButtonElement>(null);
@@ -154,6 +170,27 @@ function NoPdm({
   const temFilhos = filhosVisiveis.length > 0;
   const descartada = no.status === "descartada";
   const atingida = no.status === "atingida";
+  const linhaDeMeta = enxuto && ehMeta;
+  const detalhes = !linhaDeMeta || (emFoco ? verDetalhes : aberto);
+  // meta fechada abre junto com o formulário, senão a submeta nova nasce escondida
+  const novaSubmeta = (pai: PdmNo) => {
+    if (linhaDeMeta) setAberto(true);
+    acoes.onNovaSubmeta(pai);
+  };
+  const temDetalhes = Boolean(
+    no.prazoAlvo ||
+      no.indicador ||
+      no.porque ||
+      no.areaVida ||
+      autorEdicaoItem(no) ||
+      (no.origem !== "manual" && no.origem !== origemPai && acoes.onVerOrigem)
+  );
+  // só na leitura: o que falta fazer vem antes do feito (a ordem salva não muda)
+  const filhosNaTela = enxuto
+    ? [...filhosVisiveis].sort(
+        (a, b) => Number(a.status === "atingida") - Number(b.status === "atingida")
+      )
+    : filhosVisiveis;
   const profundo = nivel >= NIVEL_MAX_RECUO;
   // autoria (0211): "editado por" só quando a última escrita mudou de
   // mãos — o próprio autor ajustando não vira selo redundante
@@ -193,8 +230,13 @@ function NoPdm({
   const linhaTitulo = (
     <span
       className={cn(
-        "block text-sm leading-snug",
-        ehMeta ? "font-semibold sm:text-[15px]" : "font-medium",
+        "block leading-snug",
+        !emFoco && "text-sm",
+        emFoco
+          ? "text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]"
+          : ehMeta
+            ? "font-semibold sm:text-[15px]"
+            : "font-medium",
         (atingida || descartada) && "text-muted-foreground",
         descartada && "line-through decoration-muted-foreground/50"
       )}
@@ -331,9 +373,11 @@ function NoPdm({
             </>
           )}
           {/* o que é (acima), até quando, como saber; o resto é secundário */}
-          {(no.prazoAlvo || (atingida && no.atingidaEm) || descartada) && (
+          {((no.prazoAlvo && detalhes) ||
+            (atingida && no.atingidaEm) ||
+            descartada) && (
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs">
-              {no.prazoAlvo && (
+              {no.prazoAlvo && detalhes && (
                 <span className="inline-flex items-center gap-1">
                   <CalendarBlank size={12} aria-hidden className="shrink-0" />
                   até {formatDate(no.prazoAlvo)}
@@ -352,7 +396,7 @@ function NoPdm({
               )}
             </p>
           )}
-          {no.indicador && (
+          {no.indicador && detalhes && (
             // line-clamp em vez de truncate: sem hover no toque e sem ficha
             // pro leitor read-only, é o caminho de leitura
             <p
@@ -363,12 +407,12 @@ function NoPdm({
               {no.indicador}
             </p>
           )}
-          {no.porque && (
+          {no.porque && detalhes && (
             <p className="mt-1 px-1 text-xs leading-relaxed text-muted-foreground">
               {no.porque}
             </p>
           )}
-          {(no.areaVida || editadoPor) && (
+          {(no.areaVida || editadoPor) && detalhes && (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
               {no.areaVida && (
                 <Badge variant="outline" className="text-xs font-medium">
@@ -383,15 +427,26 @@ function NoPdm({
               )}
             </p>
           )}
-          {(temFilhos || verOrigem) && (
+          {emFoco && podeEditar && !atingida && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mx-1 mt-2"
+              onClick={() => acoes.onStatus(no, "atingida")}
+            >
+              Já consegui
+              <span className="sr-only">: {no.titulo}</span>
+            </Button>
+          )}
+          {(temFilhos || verOrigem || (linhaDeMeta && temDetalhes)) && (
             <div className="flex flex-wrap items-center gap-x-4">
-              {temFilhos && (
+              {(temFilhos || (linhaDeMeta && !emFoco && temDetalhes)) && (
                 <Button
                   ref={tituloBtnRef}
                   type="button"
                   variant="ghost"
                   size="xs"
-                  onClick={() => setAberto((v) => !v)}
+                  onClick={() => setAberto(!aberto)}
                   aria-expanded={aberto}
                   data-pdm-focus={`${no.id}:titulo`}
                   className={ACAO_DISCRETA}
@@ -402,12 +457,26 @@ function NoPdm({
                     aria-hidden
                     className={cn("transition-transform", aberto && "rotate-90")}
                   />
-                  {aberto ? "Esconder" : "Ver"} {filhosVisiveis.length}{" "}
-                  {filhosVisiveis.length === 1 ? "submeta" : "submetas"}
+                  {aberto ? "Esconder" : "Ver"}{" "}
+                  {!temFilhos
+                    ? "detalhes"
+                    : `${filhosVisiveis.length} ${filhosVisiveis.length === 1 ? "submeta" : "submetas"}`}
                   <span className="sr-only"> de “{no.titulo}”</span>
                 </Button>
               )}
-              {verOrigem && (
+              {emFoco && temDetalhes && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setVerDetalhes((v) => !v)}
+                  aria-expanded={verDetalhes}
+                  className={ACAO_DISCRETA}
+                >
+                  {verDetalhes ? "Esconder critério" : "Critério e prazo"}
+                </Button>
+              )}
+              {verOrigem && detalhes && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -464,7 +533,7 @@ function NoPdm({
                 </>
               )}
               {podeAdicionarSub && !descartada && (
-                <DropdownMenuItem onClick={() => acoes.onNovaSubmeta(no)}>
+                <DropdownMenuItem onClick={() => novaSubmeta(no)}>
                   <Plus size={16} aria-hidden data-icon="inline-start" />
                   Adicionar submeta
                 </DropdownMenuItem>
@@ -517,13 +586,14 @@ function NoPdm({
           )}
         >
           <PdmArvore
-            nos={filhosVisiveis}
+            nos={filhosNaTela}
             irmaos={filhosVisiveis}
             nivel={nivel + 1}
             origemPai={no.origem}
             podeEditar={podeEditar}
             podeAdicionarSub={podeAdicionarSub}
             acoes={acoes}
+            enxuto={enxuto}
           />
           {botaoSubmetaVisivel && (
             <div className="px-1.5 pb-1.5 pt-0.5">
@@ -534,9 +604,9 @@ function NoPdm({
       )}
       {/* o fim da meta é onde a submeta nasce — o gesto fica visível,
           não depende de abrir o ⋮ (nem de a meta ter filhos ainda) */}
-      {botaoSubmetaVisivel && !(temFilhos && aberto) && (
+      {botaoSubmetaVisivel && !(temFilhos && aberto) && (!linhaDeMeta || aberto || (!temFilhos && !temDetalhes)) && (
         <div className="ml-4 mt-0.5 sm:ml-6">
-          <BotaoNovaSubmeta pai={no} onNovaSubmeta={acoes.onNovaSubmeta} />
+          <BotaoNovaSubmeta pai={no} onNovaSubmeta={novaSubmeta} />
         </div>
       )}
     </motion.li>

@@ -359,7 +359,8 @@ test.describe("coordenação — fluxos operacionais", () => {
     );
 
     await page.goto("/duplas");
-    await page.getByRole("button", { name: "Importar CSV" }).click();
+    await page.getByRole("button", { name: "Mais opções" }).click();
+    await page.getByRole("menuitem", { name: "Importar CSV" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 

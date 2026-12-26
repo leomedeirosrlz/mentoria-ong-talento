@@ -183,7 +183,8 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/duplas");
 
-    const entrada = page.getByRole("link", { name: /Aguardando par/ });
+    await page.getByRole("button", { name: "Mais opções" }).click();
+    const entrada = page.getByRole("menuitem", { name: "Aguardando par" });
     await expect(entrada).toBeVisible();
     await expect(entrada).toHaveAttribute(
       "href",

@@ -52,7 +52,7 @@ export function PrivacidadeCard({
 
   return (
     <section className="rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
-      <h2 className="text-base font-semibold">
+      <h2 className="text-lg font-semibold tracking-tight">
         Privacidade
       </h2>
       <div className="mt-4 space-y-4">
@@ -70,7 +70,7 @@ export function PrivacidadeCard({
             className="mt-0.5"
           />
           <span>
-            <span className="font-medium">
+            <span>
               Compartilhar meu WhatsApp com os colegas
             </span>{" "}
             <span className="text-muted-foreground">

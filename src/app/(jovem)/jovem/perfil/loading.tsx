@@ -10,18 +10,23 @@ export default function Loading() {
       aria-label="Carregando"
       className="mx-auto max-w-3xl space-y-6"
     >
-      {/* card de capa — banner + avatar sobreposto + nome/meta */}
-      <header className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-        <Skeleton className="h-28 w-full rounded-none sm:h-36" />
-        <div className="px-4 pb-5 sm:px-6 sm:pb-6">
-          <Skeleton className="relative z-10 -mt-10 size-20 shrink-0 rounded-full ring-4 ring-card sm:-mt-12 sm:size-24" />
-          <Skeleton className="mt-3 h-7 w-48 max-w-full" />
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-            <Skeleton className="h-5 w-24 rounded-full" />
-            <Skeleton className="h-4 w-36" />
-          </div>
+      {/* foto + nome, e as conquistas logo abaixo */}
+      <header className="flex items-center gap-4">
+        <Skeleton className="size-20 shrink-0 rounded-full sm:size-24" />
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-48 max-w-full" />
         </div>
       </header>
+
+      <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-6">
+        <Skeleton className="h-5 w-40" />
+        <div className="mt-4 flex items-center gap-4">
+          <Skeleton className="size-26 shrink-0 rounded-[28%]" />
+          <Skeleton className="h-9 w-44" />
+        </div>
+        <Skeleton className="mt-4 h-2 w-full" />
+      </section>
 
       {/* Seus dados — overline + lápis + linhas de dl */}
       <section className="rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">

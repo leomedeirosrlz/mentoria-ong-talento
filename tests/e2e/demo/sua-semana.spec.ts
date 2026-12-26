@@ -11,7 +11,7 @@ const D_PEND = "de000000-0000-4000-8000-000000001538"; // Carlos × Caio
 const D_RISCO = "de000000-0000-4000-8000-000000001539"; // Fernanda × Dandara
 
 test.describe("Sua semana — jovem", () => {
-  test("o combinado é extensão do hero: status, ritmo, CTAs", async ({
+  test("o combinado mora em Para fazer agora: status, ritmo, CTAs", async ({
     page,
   }) => {
     await entrarNaDemo(page, "mentorado");
@@ -20,6 +20,9 @@ test.describe("Sua semana — jovem", () => {
     // "este é o Nº" só aparece quando o encontro em destaque é passo do
     // plano (exercido no card do mentor). Aqui ficam status, ritmo,
     // progresso e os gestos no mesmo lugar do hero
+    // uma vez só, em "Para fazer agora": a linha "Seu plano" abre o resto
+    const paraFazer = page.locator('section[aria-labelledby="fazer-titulo"]');
+    await paraFazer.getByRole("button", { name: /^Seu plano/ }).click();
     await expect(page.getByText("Pra ficar em dia")).toBeVisible();
     await expect(
       page.getByText("até 2 encontros por semana")
@@ -42,13 +45,9 @@ test.describe("Sua semana — mentor", () => {
   }) => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/");
-    // a seção do card que tem o combinado é a da d-ok (única com plano)
-    const semana = page.locator("section", {
-      has: page.getByRole("link", { name: "Ver o plano" }),
-    });
-    await expect(
-      semana.getByRole("heading", { name: "Sua semana" })
-    ).toBeVisible();
+    // o plano mora atrás de uma linha no cartão da d-ok (única com plano)
+    await page.getByRole("button", { name: /Plano pra ficar em dia/ }).click();
+    const semana = page.locator('[data-slot="semana-plano-faixa"]');
     await expect(semana.getByText("Pra ficar em dia")).toBeVisible();
     // o mentor propôs — "você combinou", nunca o próprio nome
     await expect(

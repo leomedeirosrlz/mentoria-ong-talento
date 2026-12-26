@@ -14,6 +14,7 @@ import {
   type NoJornada,
 } from "@/lib/ciclo";
 import type { DuplaStatus } from "@/lib/types";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useFadeX } from "@/lib/use-fade-x";
 import { cn } from "@/lib/utils";
 
@@ -155,12 +156,15 @@ export function TrilhaJornada({
   statusDupla,
   duplaId,
   sessao = false,
+  quieta = false,
 }: {
   jornada: JornadaDupla;
   statusDupla: DuplaStatus;
   duplaId: string;
   /** Trilha de especialista: os nós são sessões ("Sessão 3"), não encontros. */
   sessao?: boolean;
+  /** dentro de um cartão que já tem o seu título: "Jornada" vira rótulo */
+  quieta?: boolean;
 }) {
   const refAtual = useRef<HTMLLIElement | null>(null);
   const [agoraMs] = useState(() => Date.now());
@@ -228,15 +232,38 @@ export function TrilhaJornada({
 
   return (
     <section aria-label="Jornada da dupla">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Jornada</h2>
-        <p className="text-xs font-medium text-muted-foreground tabular-nums">
+      <div className="flex items-center gap-2">
+        <h2 className={quieta ? "text-sm" : "text-lg font-semibold tracking-tight"}>Jornada</h2>
+        <p className="text-xs text-muted-foreground tabular-nums">
           {progressoTrilha({
             esp: sessao,
             feitos: jornada.feitos,
             total: jornada.total,
           })}
         </p>
+        {legenda.length > 0 && (
+          <Popover>
+            <PopoverTrigger className="-my-2 ml-auto inline-flex min-h-11 cursor-pointer items-center rounded-lg px-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Legenda
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-[min(18rem,calc(100vw-2rem))] space-y-2 p-4 text-sm">
+              {(pendencia || proximo) && <p>{[pendencia, proximo].filter(Boolean).join(" ")}</p>}
+              {jornada.faseAtual && (
+                <p className="text-muted-foreground">
+                  Fase {jornada.faseAtual.indice} de {jornada.faseAtual.total}: {jornada.faseAtual.nome}
+                </p>
+              )}
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                {legenda.map((item) => (
+                  <span key={item.chave} className="flex items-center gap-1.5">
+                    {chaveDot(item.chave)}
+                    {item.texto}
+                  </span>
+                ))}
+              </p>
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
 
       {/* pt-2.5 abre espaço pro marcador de marco que flutua acima do disco.
@@ -323,39 +350,7 @@ export function TrilhaJornada({
         })}
       </ol>
 
-      <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-        {caption ? (
-          <p>{caption}</p>
-        ) : (
-          <>
-            {(pendencia || proximo) && (
-              <p className="text-sm text-foreground">
-                {[pendencia, proximo].filter(Boolean).join(" ")}
-              </p>
-            )}
-            {jornada.faseAtual && (
-              <p>
-                Fase {jornada.faseAtual.indice} de {jornada.faseAtual.total}:{" "}
-                {jornada.faseAtual.nome}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* mini-chave junto dos dots — só os estados presentes na jornada:
-          trilha no início não fala de pendência, trilha limpa não fala de
-          "não aconteceu" (chave explica o que existe, não o universo) */}
-      {legenda.length > 0 && (
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {legenda.map((item) => (
-            <span key={item.chave} className="flex items-center gap-1.5">
-              {chaveDot(item.chave)}
-              {item.texto}
-            </span>
-          ))}
-        </p>
-      )}
+      {caption && <p className="mt-1 text-xs text-muted-foreground">{caption}</p>}
     </section>
   );
 }

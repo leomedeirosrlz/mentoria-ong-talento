@@ -24,7 +24,7 @@ import {
   type TomSituacao,
 } from "@/components/dupla-linha";
 import { buttonVariants } from "@/components/ui/button";
-import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
+import { Placar, type ItemPlacar, type TomPlacar } from "@/components/ui/placar";
 import { Input } from "@/components/ui/input";
 
 // ============================================================
@@ -70,14 +70,13 @@ type LinhaComDimensoes = LinhaFila & { dimensoes: DimensoesItem };
 
 type FiltroFila = "todas" | "urgentes" | "sem_data" | "registro_pendente";
 
-const FILTROS: { id: FiltroFila; rotulo: string }[] = [
-  { id: "todas", rotulo: "Todas" },
-  { id: "urgentes", rotulo: "Urgentes" },
-  { id: "sem_data", rotulo: "Sem agendamento" },
-  { id: "registro_pendente", rotulo: "Registro pendente" },
+const FILTROS: { id: Exclude<FiltroFila, "todas">; rotulo: string; tom: TomPlacar }[] = [
+  { id: "urgentes", rotulo: "urgentes", tom: "risco" },
+  { id: "sem_data", rotulo: "sem agendamento", tom: "atencao" },
+  { id: "registro_pendente", rotulo: "sem registro", tom: "atencao" },
 ];
 
-/** O predicado de cada chip. "Urgente" é o pedido de apoio ou a avaliação
+/** O predicado de cada número do placar. "Urgente" é o pedido de apoio ou a avaliação
  *  baixa com dificuldade: as únicas linhas que a coordenação atende antes
  *  de qualquer outra. */
 const MATCH_FILTRO: Record<FiltroFila, (l: LinhaComDimensoes) => boolean> = {
@@ -103,12 +102,19 @@ const ORIGEM_APOIO: Record<string, string> = {
   ambos: "pedido do mentor e do jovem",
 };
 
-export function FilaAcompanhar({ linhas }: { linhas: LinhaFila[] }) {
+export function FilaAcompanhar({
+  linhas,
+  apoioAberto,
+}: {
+  linhas: LinhaFila[];
+  /** pedidos de apoio em todas as duplas vivas: a fila deles é /chamados */
+  apoioAberto: number;
+}) {
   const [filtro, setFiltro] = useState<FiltroFila>("todas");
   const [busca, setBusca] = useState("");
 
   // as dimensões derivam uma vez por render — a mesma régua alimenta os
-  // counts dos chips e o agrupamento
+  // números do placar e o agrupamento
   const itens = useMemo<LinhaComDimensoes[]>(
     () => linhas.map((l) => ({ ...l, dimensoes: dimensoesDoItem(l.item) })),
     [linhas]
@@ -141,46 +147,47 @@ export function FilaAcompanhar({ linhas }: { linhas: LinhaFila[] }) {
   const demais = visiveis.filter((l) => !MATCH_FILTRO.urgentes(l));
   const dividir = semSelecao && urgentes.length > 0 && demais.length > 0;
 
+  // o placar é o filtro: tocar de novo no número ligado volta à fila inteira
+  const placar: ItemPlacar[] = FILTROS.map((f) => ({
+    id: f.id,
+    n: itens.filter(MATCH_FILTRO[f.id]).length,
+    rotulo: f.rotulo,
+    tom: f.tom,
+    ativo: filtro === f.id,
+    aoTocar: () => setFiltro(filtro === f.id ? "todas" : f.id),
+  }));
+  if (apoioAberto > 0)
+    placar.push({
+      id: "apoio",
+      n: apoioAberto,
+      rotulo: apoioAberto === 1 ? "pedido de apoio" : "pedidos de apoio",
+      tom: "apoio",
+      href: "/chamados",
+    });
+
   return (
     <>
-      <FilterChipRow
-        role="group"
-        aria-label="Filtrar a fila de acompanhamento"
-        className="mt-3"
-      >
-        {FILTROS.map((f) => {
-          const n = itens.filter(MATCH_FILTRO[f.id]).length;
-          // chip com 0 resultado não filtra nada — esconde (o ativo fica
-          // pra não prender a pessoa num filtro sem saída)
-          if (f.id !== "todas" && n === 0 && filtro !== f.id) return null;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filtro === f.id}
-              onClick={() => setFiltro(filtro === f.id && f.id !== "todas" ? "todas" : f.id)}
-              className={filterChipCls(filtro === f.id)}
-            >
-              {f.rotulo}
-              <span className={filtro === f.id ? "text-background/70 tabular-nums" : "tabular-nums text-muted-foreground"}>
-                {n}
-              </span>
-            </button>
-          );
-        })}
-        {/* a busca só aparece quando a fila é longa — com poucas linhas ela é
-            controle a mais sem ganho */}
-        {linhas.length > 10 && (
-          <Input
-            type="search"
-            aria-label="Buscar dupla pelo nome"
-            placeholder="Buscar por nome"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            className="w-full sm:ml-auto sm:w-52"
-          />
-        )}
-      </FilterChipRow>
+      <Placar rotulo="Filtrar a fila de acompanhamento" itens={placar} />
+
+      <h2 className="mt-5 text-lg font-semibold tracking-tight">
+        Para acompanhar{" "}
+        <span className="text-sm font-normal text-muted-foreground tabular-nums">
+          · {linhas.length}
+        </span>
+      </h2>
+
+      {/* a busca só aparece quando a fila é longa: com poucas linhas ela é
+          controle a mais sem ganho */}
+      {linhas.length > 10 && (
+        <Input
+          type="search"
+          aria-label="Buscar dupla pelo nome"
+          placeholder="Buscar nome"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          className="mt-3 w-full sm:w-72"
+        />
+      )}
 
       {visiveis.length === 0 ? (
         <p className="mt-3 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
@@ -279,7 +286,6 @@ function LinhaAcompanhar({
   const aguardando = enviadoEm
     ? `lembrete enviado ${formatDiaMes(enviadoEm.toISOString()).replace(/\/\d{4}$/, "")}, aguardando a dupla`
     : null;
-  const meta = [turmaLonga(item.turma), aguardando].filter(Boolean).join(" · ");
   const [headline = "", ...resto] = item.contextoPartes;
   const motivo = [headline, ...resto].filter(Boolean).join(" · ");
   const situacao = situacaoDaFila(item);
@@ -291,7 +297,8 @@ function LinhaAcompanhar({
       mentorado={linha.mentorado}
       situacao={situacao}
       apoio={item.saude.apoio.aberto ? { detalhe: ORIGEM_APOIO[origem] } : null}
-      meta={meta || null}
+      meta={aguardando}
+      dica={turmaLonga(item.turma)}
       motivo={motivo || null}
       progresso={linha.progresso}
       acao={

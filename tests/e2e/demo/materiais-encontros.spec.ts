@@ -195,6 +195,7 @@ test.describe("demo — jornada do mentorado (REALIZA-386)", () => {
     );
     // as 5 estações com instrumento de sistema da dupla (as duas rodas
     // apontam o mesmo doc); avaliação recorrente e 360º não têm guia
+    await trilha.getByRole("button", { name: /^Feitos/ }).click();
     const guias = trilha.getByRole("link", { name: "Ler o guia" });
     await expect(guias).toHaveCount(5);
     await expect(

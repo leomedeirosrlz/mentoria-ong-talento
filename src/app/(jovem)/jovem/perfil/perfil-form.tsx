@@ -30,6 +30,7 @@ import {
   formatWhatsApp,
 } from "@/lib/ciclo";
 import { maskWhatsApp } from "@/lib/utils";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { updateMeuPerfil } from "@/lib/actions";
 import {
   salvarDisponibilidadeJovem,
@@ -98,6 +99,7 @@ function DialogoDados({ me }: { me: Profile }) {
         toast.error(res.error);
         return;
       }
+      marcaAcaoPropria();
       toast.success("Alterações salvas.");
       setSujo(false);
       setOpen(false);
@@ -219,12 +221,9 @@ export function DadosSecao({ me }: { me: Profile }) {
     <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">
+          <h2 className="text-lg font-semibold tracking-tight">
             Seus dados
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Seu mentor e a coordenação usam esses contatos pra falar com você.
-          </p>
         </div>
         <DialogoDados me={me} />
       </div>
@@ -326,7 +325,7 @@ export function FotoPerfil({
 
   return (
     <div className="flex shrink-0 flex-col items-start gap-1">
-      <div className="relative z-10 -mt-10 sm:-mt-12">
+      <div className="relative">
         <Avatar
           nome={nome}
           papel="mentorado"
@@ -414,6 +413,7 @@ function DialogoFicha({ perfil }: { perfil: JovemPerfil }) {
         toast.error(res.error);
         return;
       }
+      marcaAcaoPropria();
       toast.success("Alterações salvas.");
       setSujo(false);
       setOpen(false);
@@ -509,7 +509,7 @@ export function FichaSecao({ perfil }: { perfil: JovemPerfil | null }) {
         onClick={cliqueSoDoDialog}
         className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:rounded-xl sm:px-6 sm:py-4 sm:group-open/ficha:rounded-b-none [&::-webkit-details-marker]:hidden"
       >
-        <span className="text-sm font-semibold">Sua ficha no programa</span>
+        <span className="text-lg font-semibold tracking-tight">Sua ficha no programa</span>
         {perfil ? (
           pendentes > 0 ? (
             <Badge
@@ -611,6 +611,7 @@ export function DisponibilidadeCard({
           toast.error(res.error);
           return;
         }
+        marcaAcaoPropria();
         toast.success("Disponibilidade salva.");
         setOpen(false);
         router.refresh();
@@ -624,13 +625,9 @@ export function DisponibilidadeCard({
     <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">
+          <h2 className="text-lg font-semibold tracking-tight">
             Sua disponibilidade
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Os dias e períodos que costumam ser livres pra você. A agenda
-            do seu mentor cruza com eles pra marcar os encontros.
-          </p>
         </div>
         <FormSurface
           open={open}
@@ -680,7 +677,7 @@ export function ContaSecao({ me, tema }: { me: Profile; tema: Tema }) {
   return (
     <>
       <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 [&>*:not(h2)]:max-sm:px-0 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
-        <h2 className="text-base font-semibold sm:px-6 sm:pt-5">
+        <h2 className="text-lg font-semibold tracking-tight sm:px-6 sm:pt-5">
           Conta
         </h2>
         <ContaLinha

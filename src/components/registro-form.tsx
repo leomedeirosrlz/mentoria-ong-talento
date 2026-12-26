@@ -13,6 +13,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { salvarRegistro } from "@/lib/actions";
 import { abrirAncoraRegistro } from "@/lib/ancora-registro";
 import { demoAtivoClient } from "@/lib/demo/shared";
@@ -761,6 +762,7 @@ export function RegistroForm({
             });
           }
           salvoOk.current = true;
+          marcaAcaoPropria();
           marcarAcaoFeita("registrar");
           if (saveTimer.current) clearTimeout(saveTimer.current);
           try {

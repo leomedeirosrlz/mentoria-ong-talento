@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { toast } from "@/lib/toast";
 import {
   desmarcarEncontro,
@@ -51,6 +52,7 @@ export function AconteceuJovem({
             const res = await marcarAconteceuJovem(encontro.id);
             if (res?.error) toast.error(res.error);
             else {
+              marcaAcaoPropria();
               toast.success(
                 sessao ? "Sessão confirmada." : "Encontro confirmado."
               );

@@ -1044,6 +1044,16 @@ test.describe("PDM vivo (REALIZA-181)", () => {
     // transparente pros dois lados (US13 §2)
     await relogar(page, JOVEM_EMAIL, SENHA);
     await page.goto("/jovem/pdm");
+    // no portal do jovem o critério e a autoria moram atrás de um toque
+    await secao
+      .locator('ul[role="tree"] > li', {
+        hasText: "Conseguir um jovem aprendiz até julho e2e",
+      })
+      .getByRole("button", {
+        name: /^(Critério e prazo|Ver detalhes|Ver \d+ submetas?)/,
+      })
+      .first()
+      .click();
     await expect(
       secao.getByText(/editado por Mentor E2E/)
     ).toBeVisible({ timeout: 15_000 });

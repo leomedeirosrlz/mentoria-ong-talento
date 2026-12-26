@@ -19,6 +19,7 @@ import {
 } from "@/lib/ciclo";
 import { saudeDoRecorte } from "@/lib/agenda-coordenacao";
 import {
+  APOIO_SEM_DONO,
   montarFila,
   planosForaDaFila,
   type ItemDaFila,
@@ -44,6 +45,7 @@ import {
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
 import { DuplaLinhaMenu } from "@/components/dupla-linha-menu";
 import { SaudePrograma } from "@/components/saude-programa";
+import { Mais } from "@/components/ui/mais";
 import { SetupChecklist } from "@/components/setup-checklist";
 import { GuiaAoChegar } from "@/components/guia-liza";
 import { SolicitacoesCoordCard } from "@/components/solicitacoes-coord-card";
@@ -80,6 +82,7 @@ export function DashboardCoordenacao({
   termo,
   seletorContexto,
   contextoTurma,
+  turmas,
   turmaFoco = null,
 }: {
   duplas: Dupla[];
@@ -109,12 +112,13 @@ export function DashboardCoordenacao({
   /** faixa do termo de adesão e destaques — entra no topo absoluto, acima da saudação. */
   termo?: ReactNode;
   /** Contexto de turma (REALIZA-73): o seletor vai no header, à direita do
-   *  h1; `contextoTurma` é a faixa "Mostrando: …" + o hub de turmas entre
-   *  o header e a Situação; `turmaFoco` é o label em foco (null = todas) —
-   *  a página já entrega `duplas`/`cronogramas` recortadas, e o painel usa
-   *  o label só pra escrever o contexto nos links que gera (?turma=). */
+   *  h1; `contextoTurma` é a faixa "Mostrando: …" acima da situação e
+   *  `turmas` o hub, ao lado da fila; `turmaFoco` é o label em foco (null =
+   *  todas): a página já entrega `duplas`/`cronogramas` recortadas, e o
+   *  painel usa o label só pra escrever o contexto nos links (?turma=). */
   seletorContexto?: ReactNode;
   contextoTurma?: ReactNode;
+  turmas?: ReactNode;
   turmaFoco?: string | null;
 }) {
   const hoje = new Date(agora);
@@ -203,10 +207,14 @@ export function DashboardCoordenacao({
         fatos={{ papel: supervisor ? "supervisor" : "coordenacao" }}
       />
 
-      {/* saudação, igual à home do mentor — o seletor de contexto de
-          turma encosta à direita quando a página manda (multi-turma) */}
-      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
+      {/* a saudação não é a resposta da tela: fica pequena */}
+      <header
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+          !seletorContexto && "max-sm:sr-only"
+        )}
+      >
+        <h1 className="text-sm text-muted-foreground max-sm:sr-only">
           {meuNome ? `Olá, ${meuNome}` : "Visão geral"}
         </h1>
         {seletorContexto}
@@ -223,22 +231,15 @@ export function DashboardCoordenacao({
         />
       )}
 
-      {/* situação das duplas: a régua do programa, a mesma de /duplas —
-          cada fatia com chip lá é atalho pra lista já filtrada (?recorte=) */}
-      <div className="animate-enter rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5">
-        {/* com turma em foco os atalhos pousam na /duplas já com ela —
-            a URL carrega o contexto (?turma=<label> é recorte lá) */}
-        <Suspense fallback={<Skeleton className="h-16 w-full" />}>
-          <SaudePrograma
-            saude={situacao}
-            linkBase={
-              turmaFoco
-                ? `/duplas?turma=${encodeURIComponent(turmaFoco)}`
-                : "/duplas"
-            }
-          />
-        </Suspense>
-      </div>
+      {/* a mesma régua de /duplas: cada número é atalho pra lista já filtrada.
+          Com turma em foco a URL leva o contexto junto */}
+      <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+        <SaudePrograma
+          className="animate-enter"
+          saude={situacao}
+          linkBase={turmaFoco ? `/duplas?turma=${encodeURIComponent(turmaFoco)}` : "/duplas"}
+        />
+      </Suspense>
 
       <div
         className={cn(
@@ -286,7 +287,7 @@ export function DashboardCoordenacao({
               className="@container space-y-3"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <h2 id="precisa-titulo" className="text-base font-semibold">
+                <h2 id="precisa-titulo" className="text-lg font-semibold tracking-tight">
                   Precisa de você hoje
                 </h2>
                 {fila.length > 5 && (
@@ -333,12 +334,16 @@ export function DashboardCoordenacao({
           {/* plano e recesso de quem não está na fila acima (520) */}
           <PrecisaDeVoce itens={planos.itens} total={planos.total} />
 
-          {/* esta semana: uma linha por turma — o fechamento do encontro com
-              a barra fina. "registraram" conta quem entregou o registro */}
-          <section aria-labelledby="semana-titulo" className="space-y-3">
-            <h2 id="semana-titulo" className="text-base font-semibold">
-              Esta semana
-            </h2>
+          {/* esta semana: o fechamento do encontro por turma, recolhido;
+              "registraram" conta quem entregou o registro */}
+          <Mais
+            rotulo="Esta semana"
+            resumo={
+              resumos.length
+                ? `${resumos.reduce((n, r) => n + r.resumo.comRegistro, 0)} de ${resumos.reduce((n, r) => n + r.resumo.total, 0)} registraram`
+                : "sem encontro"
+            }
+          >
             {resumos.length === 0 ? (
               <Card mobileFlat="section">
                 <CardContent className="text-sm text-muted-foreground sm:px-5">
@@ -431,10 +436,11 @@ export function DashboardCoordenacao({
                 })}
               </ul>
             )}
-          </section>
+          </Mais>
         </div>
 
         <aside className="min-w-0 space-y-2">
+          {turmas}
           <AvisosSection avisos={avisos} souCoord={!supervisor} />
 
           {/* pedidos de especialista e trilhas: só a coordenação monitora.
@@ -525,6 +531,9 @@ function LinhaDaDupla({
 }: { linha: LinhaFila; i: number } & DesenhoLinha) {
   const { dupla: d, saude, acao, avisos, link } = linha;
   const encerra = acao.tipo === "rito";
+  // é o que põe a linha no topo: fica escrito ao lado do pedido, não na memória
+  const semDono = linha.memoria.includes(APOIO_SEM_DONO);
+  const memoria = linha.memoria.filter((t) => t !== APOIO_SEM_DONO);
   return (
     <DuplaLinha
       mentor={pessoaLinha(d.mentor)}
@@ -532,14 +541,14 @@ function LinhaDaDupla({
       situacao={situacaoLinha(d, saude)}
       apoio={
         acao.tipo === "apoio"
-          ? { detalhe: ORIGEM_APOIO[saude.apoio.origem ?? "mentor"] }
+          ? { detalhe: ORIGEM_APOIO[saude.apoio.origem ?? "mentor"], semDono }
           : null
       }
-      meta={[
-        turmaLonga(d.turma),
-        d.trilha === "especialista" ? TRILHA_LABEL[d.trilha] : null,
-        ...linha.memoria,
-      ]
+      // uma linha de apoio por vez: com aviso ou link, a memória abre no toque
+      meta={avisos.length || link ? null : memoria.join(" · ") || null}
+      mais={avisos.length || link ? memoria : undefined}
+      rotuloMais="contato"
+      dica={[turmaLonga(d.turma), d.trilha === "especialista" ? TRILHA_LABEL[d.trilha] : null]
         .filter(Boolean)
         .join(" · ")}
       motivo={linha.motivo}
@@ -558,7 +567,7 @@ function LinhaDaDupla({
         avisos.length || link ? (
           <>
             {avisos.map((t) => (
-              <span key={t} className="basis-full text-xs">
+              <span key={t} className="text-xs">
                 {t}
               </span>
             ))}
@@ -610,42 +619,38 @@ function AcaoDaLinha({
   const nomeMentor = d.mentor?.nome_social || d.mentor?.nome || "mentor";
   const nomeJovem = d.mentorado.nome_social || d.mentorado.nome;
   return (
-    // o botão compartilhado esconde o rótulo no celular e tem menos de 44px:
-    // aqui ele aparece escrito, sem mexer nas outras telas
-    <div className="[&_button]:min-h-11 [&_button]:w-auto [&_button]:px-3 [&_button>span]:inline md:pointer-fine:[&_button]:min-h-8">
-      <DuplaWaAcao
-        duplaId={d.id}
-        destNome={nomeMentor}
-        telefone={d.mentor?.whatsapp ?? null}
-        mensagem={lembrete.corpo}
-        destinatarios={{
-          // a pendência é do mentor; o jovem recebe o check-in neutro —
-          // nunca a cobrança operacional
-          padrao: "mentor",
-          mentor: {
-            nome: nomeMentor,
-            telefone: d.mentor?.whatsapp ?? null,
-            mensagem: lembrete.corpo,
-          },
-          mentorado: {
-            nome: nomeJovem,
-            telefone: d.mentorado?.whatsapp ?? null,
-            mensagem:
-              msgsContato({
-                eu: meuNome,
-                mentorNome: primeiroNome(nomeMentor),
-                mentoradoNome: nomeJovem,
-              }).mentorado ?? "",
-          },
-        }}
-        nudge={{
-          destino: "mentor",
-          titulo: lembrete.titulo,
-          href: lembrete.href ?? `/duplas/${d.id}`,
-          bloqueadoAte: acao.bloqueadoAte,
-        }}
-      />
-    </div>
+    <DuplaWaAcao
+      duplaId={d.id}
+      destNome={nomeMentor}
+      telefone={d.mentor?.whatsapp ?? null}
+      mensagem={lembrete.corpo}
+      destinatarios={{
+        // a pendência é do mentor; o jovem recebe o check-in neutro —
+        // nunca a cobrança operacional
+        padrao: "mentor",
+        mentor: {
+          nome: nomeMentor,
+          telefone: d.mentor?.whatsapp ?? null,
+          mensagem: lembrete.corpo,
+        },
+        mentorado: {
+          nome: nomeJovem,
+          telefone: d.mentorado?.whatsapp ?? null,
+          mensagem:
+            msgsContato({
+              eu: meuNome,
+              mentorNome: primeiroNome(nomeMentor),
+              mentoradoNome: nomeJovem,
+            }).mentorado ?? "",
+        },
+      }}
+      nudge={{
+        destino: "mentor",
+        titulo: lembrete.titulo,
+        href: lembrete.href ?? `/duplas/${d.id}`,
+        bloqueadoAte: acao.bloqueadoAte,
+      }}
+    />
   );
 }
 
@@ -710,7 +715,10 @@ function pessoaLinha(p: {
   };
 }
 
-const BOTAO_ACAO = buttonVariants({ variant: "outline", size: "sm" });
+const BOTAO_ACAO = cn(
+  buttonVariants({ variant: "outline", size: "sm" }),
+  "min-h-11 md:pointer-fine:min-h-8"
+);
 
 /** Versão curta do motivo — usada na linha "Em risco" do resumo copiável. */
 function motivoCurto(s: DuplaSaude): string {

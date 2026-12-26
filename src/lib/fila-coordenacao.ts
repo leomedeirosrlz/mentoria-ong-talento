@@ -71,6 +71,8 @@ export function memoriaDoContato(i: Interacao | undefined): string | null {
   return `${oQue} em ${diaMes(i.created_at)}${quem ? ` por ${quem}` : ""}`;
 }
 
+export const APOIO_SEM_DONO = "Ninguém assumiu";
+
 /** O chamado de apoio que a linha abre. Sem chamado encontrado não se afirma
  *  nada sobre quem assumiu. Havendo mais de um, o sem dono vem primeiro. */
 export function apoioDaDupla(
@@ -84,7 +86,7 @@ export function apoioDaDupla(
   return {
     href: `/chamados?c=${chamado.id}`,
     dono: !chamado.atribuido_a
-      ? "Ninguém assumiu"
+      ? APOIO_SEM_DONO
       : nome
         ? `Com ${nome}`
         : "Alguém da equipe assumiu",

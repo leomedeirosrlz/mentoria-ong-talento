@@ -31,61 +31,33 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
       page.getByRole("heading", { name: "Duplas", level: 1 })
     ).toBeVisible();
 
-    // o resumo único: SaudePrograma (mesmos números da agenda e da home).
-    // A barra segmentada leva o texto agregado no aria-label; a legenda
-    // repete os números como texto. Apoio é pill à parte, nunca fatia.
+    // o resumo único: SaudePrograma (mesmos números da agenda e da home),
+    // em placar — o próprio número é o filtro. Apoio é casa à parte
     const resumo = page.locator(RESUMO);
     await expect(resumo).toBeVisible();
-    await expect(
-      resumo.getByRole("heading", { name: "Situação das duplas" })
-    ).toBeVisible();
-    await expect(
-      resumo.getByRole("img", {
-        name: /\d+ em andamento: \d+ em risco, \d+ em atenção, \d+ em dia\. \d+ pausadas?, \d+ concluídas?, \d+ encerradas?\. \d+ com apoio aberto\./,
-      })
-    ).toBeVisible();
-    const legenda = resumo.getByRole("listitem");
-    await expect(legenda).toHaveCount(6);
-    await expect(legenda.nth(0)).toContainText("em risco");
-    await expect(legenda.nth(1)).toContainText("em atenção");
-    await expect(legenda.nth(2)).toContainText("em dia");
-    await expect(legenda.nth(3)).toContainText(/pausadas?/);
-    await expect(legenda.nth(4)).toContainText(/concluídas?/);
-    // "encerradas" é um balde só — desistência e fechamento formal somam
-    // na mesma fatia (REALIZA-377); a linha distingue pelo desfecho
-    await expect(legenda.nth(5)).toContainText(/encerradas?/);
-    await expect(resumo.getByText(/com apoio aberto/)).toBeVisible();
+    const casas = resumo.getByRole("listitem");
+    await expect(casas).toHaveCount(4);
+    await expect(casas.nth(0)).toContainText("em risco");
+    await expect(casas.nth(1)).toContainText("em atenção");
+    await expect(casas.nth(2)).toContainText("em dia");
+    await expect(casas.nth(3)).toContainText("apoio aberto");
     // a definição da régua não fica na tela — mora no popover "Como
     // calculamos" (convenção: a interface não explica a si mesma)
-    await resumo
-      .getByRole("button", { name: "Como calculamos" })
-      .click();
+    await page.getByRole("button", { name: "Como calculamos" }).click();
     await expect(
       page.getByText(/2 ou mais encontros atrasados/)
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // chips de situação com contador — clicar filtra a lista (o gesto que
-    // os segmentos da barra faziam antes); "Todas" vem pressionada
-    const chips = page.getByRole("group", { name: "Filtrar por situação" });
+    // o resto dos filtros mora no painel, com contador
+    await page.getByRole("button", { name: "Filtros" }).click();
+    const painel = page.getByRole("dialog");
+    const chips = painel.getByRole("group", { name: "Filtrar por situação" });
     await expect(
       chips.getByRole("button", { name: /Todas \d+/ })
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      chips.getByRole("button", { name: /Em risco \d+/ })
-    ).toBeVisible();
-    await expect(
-      chips.getByRole("button", { name: /Atenção \d+/ })
-    ).toBeVisible();
-    await expect(
-      chips.getByRole("button", { name: /Em andamento \d+/ })
-    ).toBeVisible();
-    await expect(
-      chips.getByRole("button", { name: /Pausadas \d+/ })
-    ).toBeVisible();
-    await expect(
-      chips.getByRole("button", { name: /Concluídas \d+/ })
-    ).toBeVisible();
+    for (const nome of [/Em risco \d+/, /Atenção \d+/, /Em andamento \d+/, /Pausadas \d+/, /Concluídas \d+/])
+      await expect(chips.getByRole("button", { name: nome })).toBeVisible();
     // desistente não tem chip próprio — entra no balde "Encerradas"
     // (REALIZA-377): o chip único cobre desistência + fechamento formal
     await expect(
@@ -97,24 +69,24 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     await expect(
       chips.getByRole("button", { name: /Apoio \d+/ })
     ).toBeVisible();
-    // a posição das turmas vive nos chips de turma, com contador também
     await expect(
-      page.getByRole("button", { name: /Turma 1 \d+/ })
+      painel.getByRole("button", { name: /Turma 1 \d+/ })
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /Turma 2 \d+/ })
+      painel.getByRole("button", { name: /Turma 2 \d+/ })
     ).toBeVisible();
+    await painel.getByRole("button", { name: /Aplicar/ }).click();
+    await expect(painel).toBeHidden();
 
     const linhas = page.locator(LINHAS_COORD);
     const n = await linhas.count();
     expect(n).toBeGreaterThan(3);
 
-    // o chip filtra de verdade: "Em risco N" reduz a lista às N duplas em
-    // risco do recorte (o dataset pode ganhar novas duplas em risco; o
-    // número do chip é a fonte da verdade, não um 1 fixo)
-    const chipRisco = chips.getByRole("button", { name: /Em risco \d+/ });
-    const riscoN = Number((await chipRisco.innerText()).match(/\d+/)?.[0]);
-    await chipRisco.click();
+    // o número filtra de verdade: "N em risco" reduz a lista às N duplas em
+    // risco do recorte (o número do placar é a fonte da verdade)
+    const casaRisco = resumo.getByRole("button", { name: /\d+ em risco/ });
+    const riscoN = Number((await casaRisco.innerText()).match(/\d+/)?.[0]);
+    await casaRisco.click();
     await expect(page.locator(LINHAS_COORD)).toHaveCount(riscoN);
     await expect(
       page
@@ -122,7 +94,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
         .filter({ hasText: "Fernanda" })
         .filter({ hasText: "Dandara" })
     ).toHaveCount(1);
-    await chips.getByRole("button", { name: /Todas \d+/ }).click();
+    await page.getByRole("button", { name: "Tirar filtro Em risco" }).click();
     await expect(linhas).toHaveCount(n);
 
     // altura de linha: nada de card alto nem linha espremida demais. A
@@ -327,8 +299,10 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
 
     // 240 — nenhum chip de situação com contador zero: o dataset cobre
     // todas as fatias, então se a régua falhar um "… 0" aparece
+    await page.getByRole("button", { name: "Filtros" }).click();
     const chips = page.getByRole("group", { name: "Filtrar por situação" });
     await expect(chips.getByRole("button", { name: / 0$/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
 
     // 241 — uma âncora por linha com o nome da dupla; clicar no corpo do
     // card (fora dos controles) abre a ficha via o link esticado
@@ -395,11 +369,11 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
         card.getByRole("link", { name: /Ver ficha/ })
       ).toHaveCount(1);
 
-      // as ações moram na célula order-2 (topo à direita, ao lado das
-      // pílulas): um botão verde por card que abre o preview da mensagem,
+      // as ações moram na célula order-6 (pé do cartão, ao lado do
+      // progresso): um botão verde por card que abre o preview da mensagem,
       // 44px; o "Ver ficha" visual dela é decorativo — a âncora real é o
       // link esticado que cobre o card inteiro (REALIZA-241)
-      const celulaAcoes = card.locator(":scope > div > div.order-2");
+      const celulaAcoes = card.locator(":scope > div > div.order-6");
       const wa = celulaAcoes.getByRole("button", {
         name: /: ver a mensagem antes de enviar$/,
       });
@@ -420,7 +394,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     // pro wa.me) e "Copiar texto" são o contrato do dialog
     const wa = cards
       .first()
-      .locator(":scope > div > div.order-2")
+      .locator(":scope > div > div.order-6")
       .getByRole("button", { name: /: ver a mensagem antes de enviar$/ });
     await wa.click();
     const dialog = page.getByRole("dialog");
@@ -459,7 +433,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     const resumo = page.locator(RESUMO);
     await expect(resumo).toBeVisible();
     await expect(
-      resumo.getByRole("img", { name: /\d+ em andamento:/ })
+      resumo.getByRole("list", { name: "Situação das duplas" })
     ).toBeVisible();
     await expect(
       page.getByRole("group", { name: "Filtrar por situação" })
@@ -545,59 +519,49 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     // (supervisão removida — sem ⋮ de ações secundárias nesta view)
   });
 
-  test("coordenação: ?recorte= pousa com a fatia ativa — chip + lista", async ({
+  test("coordenação: ?recorte= pousa com a fatia ativa — placar + lista", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
 
-    const chips = page.getByRole("group", { name: "Filtrar por situação" });
+    const resumo = page.locator(RESUMO);
     const linhas = page.locator(LINHAS_COORD);
-    // o número do chip é a promessa da régua — a contagem de linhas é
+    const ligado = (nome: string) =>
+      page.getByRole("button", { name: `Tirar filtro ${nome}` });
+    // o número do placar é a promessa da régua — a contagem de linhas é
     // conferida contra ele, não contra um número chumbado do fixture
-    const nDoChip = async (nome: RegExp) => {
-      const txt =
-        (await chips.getByRole("button", { name: nome }).textContent()) ?? "";
-      return Number(txt.match(/(\d+)/)?.[1] ?? -1);
-    };
+    const nDaCasa = async (nome: RegExp) =>
+      Number(
+        (await resumo.getByRole("button", { name: nome }).innerText()).match(/\d+/)?.[0]
+      );
 
-    // ?recorte=risco — a dupla em risco do fixture é a única linha
     await page.goto("/duplas?recorte=risco");
     await expect(
-      chips.getByRole("button", { name: /Em risco \d+/ })
+      resumo.getByRole("button", { name: /\d+ em risco/ })
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(linhas).toHaveCount(await nDoChip(/Em risco \d+/));
+    await expect(ligado("Em risco")).toBeVisible();
+    await expect(linhas).toHaveCount(await nDaCasa(/\d+ em risco/));
     await expect(linhas.first()).toContainText("Dandara");
 
-    // ?recorte=atencao — outra fatia, mesmo contrato
     await page.goto("/duplas?recorte=atencao");
     await expect(
-      chips.getByRole("button", { name: /Atenção \d+/ })
+      resumo.getByRole("button", { name: /\d+ em atenção/ })
     ).toHaveAttribute("aria-pressed", "true");
-    await expect(linhas).toHaveCount(await nDoChip(/Atenção \d+/));
+    await expect(linhas).toHaveCount(await nDaCasa(/\d+ em atenção/));
 
-    // ?recorte=apoio — sobreposição: toda linha do recorte traz a pill
-    // "Apoio pedido" (a dupla segue na situação dela e está no apoio).
-    // a pill carrega a origem do pedido no sr-only ("Apoio pedido, <origem>"),
-    // então o match é substring, nunca exact
+    // ?recorte=apoio — sobreposição: toda linha do recorte traz "Apoio
+    // pedido" (a dupla segue na situação dela e está no apoio)
     await page.goto("/duplas?recorte=apoio");
-    await expect(
-      chips.getByRole("button", { name: /Apoio \d+/ })
-    ).toHaveAttribute("aria-pressed", "true");
-    const nApoio = await nDoChip(/Apoio \d+/);
+    const nApoio = await nDaCasa(/\d+ apoio aberto/);
     await expect(linhas).toHaveCount(nApoio);
     for (let i = 0; i < nApoio; i++)
       await expect(linhas.nth(i).getByText("Apoio pedido")).toBeVisible();
 
-    // deep link antigo: ?recorte=desistente (época do chip próprio)
-    // aterrissa no chip "Encerradas" — o balde que cobre desistência
-    // + fechamento formal (REALIZA-377)
+    // deep link antigo: ?recorte=desistente aterrissa em "Encerradas" — o
+    // balde que cobre desistência + fechamento formal (REALIZA-377). Fora
+    // do placar, o filtro ligado fica escrito acima da lista
     await page.goto("/duplas?recorte=desistente");
-    await expect(
-      chips.getByRole("button", { name: /Encerradas \d+/ })
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect(linhas).toHaveCount(await nDoChip(/Encerradas \d+/));
-    // a linha continua distinguindo o desfecho: a desistente do fixture
-    // (Carlos × Laura) lê "Desistente" e a remanejada lê "Encerrada"
+    await expect(ligado("Encerradas")).toBeVisible();
     await expect(
       linhas
         .filter({ hasText: "Laura" })
@@ -609,56 +573,61 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
         .getByText("Encerrada", { exact: true })
     ).toBeVisible();
 
-    // recorte desconhecido não vira chip fantasma — cai em "Todas"
+    // recorte desconhecido não vira filtro fantasma
     await page.goto("/duplas?recorte=bogus");
     await expect(
-      chips.getByRole("button", { name: /Todas \d+/ })
-    ).toHaveAttribute("aria-pressed", "true");
+      page.getByRole("list", { name: "Filtros ligados" })
+    ).toHaveCount(0);
 
-    // na própria /duplas a fatia do resumo é botão, não link — ativa o
-    // chip equivalente sem recarregar a página
-    await page
-      .locator(RESUMO)
-      .getByRole("button", { name: /em risco/ })
-      .click();
-    await expect(
-      chips.getByRole("button", { name: /Em risco \d+/ })
-    ).toHaveAttribute("aria-pressed", "true");
-    // a troca de recorte remonta as linhas com a entrada escalonada —
-    // re-key no container e o animate-enter re-roda (convenção de filtro).
-    // LINHAS_* mira o wrapper @container; a classe mora no filho da linha
+    // o número ativa o filtro sem recarregar a página, e a troca remonta as
+    // linhas com a entrada escalonada
+    await resumo.getByRole("button", { name: /\d+ em risco/ }).click();
+    await expect(ligado("Em risco")).toBeVisible();
     await expect(
       linhas.first().locator(":scope > .animate-enter")
     ).toHaveCount(1);
   });
 
-  test("supervisor: ?recorte= abre a linha de chips só enquanto há recorte", async ({
+  // turma e mentor moram no mesmo painel e os dois gravam a URL
+  test("coordenação: turma e mentor ligados juntos se mantêm", async ({ page }) => {
+    await entrarNaDemo(page, "coordenacao");
+    await page.goto("/duplas");
+    await page.getByRole("button", { name: "Filtros" }).click();
+    const painel = page.getByRole("dialog");
+    await painel.getByRole("button", { name: /Turma 1 \d+/ }).click();
+    await expect(page).toHaveURL(/turma=/);
+    await painel.getByRole("combobox", { name: "Filtrar por mentor" }).click();
+    await page.getByRole("option", { name: "Fernanda Alves" }).click();
+    await painel.getByRole("button", { name: /Aplicar/ }).click();
+    await expect(page).toHaveURL(/mentor=/);
+    await expect(page).toHaveURL(/turma=/);
+    await expect(
+      page.getByRole("button", { name: "Tirar filtro Turma 1" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Tirar filtro Mentor Fernanda Alves" })
+    ).toBeVisible();
+    await expect(page.locator(LINHAS_COORD)).toHaveCount(1);
+  });
+
+  test("supervisor: ?recorte= mostra o filtro ligado até ser tirado", async ({
     page,
   }) => {
     await entrarNaDemo(page, "supervisor");
-
-    // o default segue sem linha de filtro (desenho enxuto do auxiliar)
     await page.goto("/duplas");
     await expect(
-      page.getByRole("group", { name: "Filtrar por situação" })
+      page.getByRole("list", { name: "Filtros ligados" })
     ).toHaveCount(0);
 
-    // com ?recorte= a fatia chega ativa e os chips aparecem pra devolver
-    // o controle — o apoio supervisionado do fixture é o do Caio (1)
+    // o apoio supervisionado do fixture é o do Caio (1)
     await page.goto("/duplas?recorte=apoio");
-    const chips = page.getByRole("group", { name: "Filtrar por situação" });
-    await expect(chips).toBeVisible();
-    await expect(
-      chips.getByRole("button", { name: /Apoio \d+/ })
-    ).toHaveAttribute("aria-pressed", "true");
     const linhas = page.locator(LINHAS_SUP);
     await expect(linhas).toHaveCount(1);
     await expect(linhas.first()).toContainText("Caio");
 
-    // "Todas" desfaz o recorte — a linha de chips volta a sumir
-    await chips.getByRole("button", { name: /Todas \d+/ }).click();
+    await page.getByRole("button", { name: "Tirar filtro Apoio" }).click();
     await expect(
-      page.getByRole("group", { name: "Filtrar por situação" })
+      page.getByRole("list", { name: "Filtros ligados" })
     ).toHaveCount(0);
     expect(await linhas.count()).toBeGreaterThan(1);
   });
@@ -742,7 +711,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     await page.goto("/duplas");
     const linhas = page.locator(LINHAS_COORD);
     const nomesDuplas = async () =>
-      (await linhas.locator("p.text-sm.font-semibold").allInnerTexts()).map(
+      (await linhas.locator("p.flex-col-reverse > span.font-semibold").allInnerTexts()).map(
         (t) => t.replace(/\s+/g, " ").trim()
       );
     const cmp = (a: string, b: string) =>

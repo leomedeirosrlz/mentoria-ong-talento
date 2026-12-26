@@ -32,6 +32,11 @@ import type {
 import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { cn } from "@/lib/utils";
 
+/* O card de campanha vem pronto de outro módulo e, alto, esticaria a fileira
+ * inteira: no carrossel ele fica na mesma altura dos demais. */
+const CAMPANHA_BAIXA =
+  "h-full w-full [&_article]:min-h-24 [&_article]:py-2.5 sm:[&_article]:min-h-[120px] [&_[data-destaque-corpo]]:sr-only [&_h3]:mt-1 [&_h3]:line-clamp-1 sm:[&_h3]:mt-1 sm:[&_h3]:text-lg [&_[data-destaque-corpo]+div]:pt-1.5 [&_[data-destaque-corpo]+div>span]:min-h-9 [&_article>div>div+div]:hidden";
+
 const NUDGE_STORAGE_KEY = "realiza:destaques-nudge-v1";
 const NUDGE_ATRASO_MS = 1200;
 const DRAG_ATIVAR_PX = 4;
@@ -537,7 +542,7 @@ export function CarrosselDeSlides<T extends { id: string }>({
         </ul>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
+      <div className={cn("flex items-center justify-between gap-2", cartazes && "mt-2")}>
         <div
           className="flex items-center gap-0.5"
           role="group"
@@ -623,7 +628,7 @@ export function BannerCarousel({
     if (unico.kind === "campanha_slot") {
       return (
         <section aria-label="Destaque" className="@container w-full min-w-0">
-          {campanha}
+          <div className={CAMPANHA_BAIXA}>{campanha}</div>
         </section>
       );
     }
@@ -650,7 +655,7 @@ export function BannerCarousel({
       superficie={superficie}
       renderSlide={(item, ativo, selecionar) =>
         item.kind === "campanha_slot" ? (
-          <div className="relative h-full w-full">
+          <div className={cn("relative", CAMPANHA_BAIXA)}>
             {campanha}
             {!ativo && (
               <Button

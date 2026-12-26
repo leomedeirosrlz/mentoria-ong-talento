@@ -134,6 +134,8 @@ test.describe("agenda da coordenação — monitoramento e lembrete real (WP5/D5
       "aria-label",
       "Para acompanhar"
     );
+    // os números ficam recolhidos, a um toque
+    await page.getByRole("button", { name: /Números da semana/ }).click();
     for (const label of [
       "Para acompanhar",
       "Semana do programa",

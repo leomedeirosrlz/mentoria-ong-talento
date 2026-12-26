@@ -80,6 +80,7 @@ import { SemaforoBadge } from "@/components/semaforo";
 import { SolicitacaoStatusChip } from "@/components/solicitacao-status-chip";
 import { SugerirEspecialistaDialog } from "@/components/sugerir-especialista-dialog";
 import { TrilhaPrazoBadge } from "@/components/trilha-prazo-badge";
+import { Mais } from "@/components/ui/mais";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { encontrosPrevistos } from "@/lib/proximo-encontro";
@@ -391,9 +392,7 @@ function CardMentorado({
             )}
           </h3>
           {cronograma && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {cronograma.nome}
-            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{cronograma.nome}</p>
           )}
         </div>
         <SemaforoBadge nivel={saude.semaforo} motivo={saude.motivo} />
@@ -403,12 +402,9 @@ function CardMentorado({
           frase da home, da jornada e da ficha (REALIZA-498) — o passo
           corrente fica no PróximoEncontro logo abaixo */}
       <div className="min-w-0">
-        <div className="flex items-baseline justify-between gap-2 text-sm">
-          <p className="font-medium">
-            {progressoTrilha({ esp: false, feitos, total })}
-          </p>
-          <span className="tabular-nums text-muted-foreground">{pct}%</span>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          {progressoTrilha({ esp: false, feitos, total })}
+        </p>
         <div
           role="progressbar"
           aria-valuenow={feitos}
@@ -447,59 +443,14 @@ function CardMentorado({
         hoje={hoje}
       />
 
-      {/* trilha(s) de especialista — leitura total, ação zero */}
-      {trilhasVivas.map((trilha) => (
-        <TrilhaBlock
-          key={trilha.dupla_id}
-          trilha={trilha}
-          primeiroNome={primeiroNome}
-          agoraMs={agoraMs}
-        />
-      ))}
-
-      {/* sem trilha viva: o pedido em voo vira stepper; sem nada em voo,
-          a porta de entrada honesta é sugerir (passa pelo jovem) */}
-      {pedidoEmVoo && (
-        <PedidoEspecialistaBlock
-          solicitacao={pedidoEmVoo}
-          primeiroNome={primeiroNome}
-          hoje={hoje}
-        />
-      )}
-      {/* a porta de entrada "sugerir" só faz sentido com a jornada viva —
-          concluída/encerrada não abre trilha nova (a pendência que resta é
-          o rito, já cobrido acima) */}
-      {dupla.status === "ativa" &&
-        trilhasVivas.length === 0 &&
-        !pedidoEmVoo && (
-          <SemTrilhaBlock
-            dupla={dupla}
-            especialistas={especialistas}
-            primeiroNome={primeiroNome}
-            tinhaHistorico={trilhasAnteriores.length > 0}
-          />
-        )}
-      {pedidosHistoricos.length > 0 && (
-        <PedidosAnterioresLine solicitacoes={pedidosHistoricos} />
-      )}
-      {trilhasAnteriores.length > 0 && (
-        <TrilhasAnteriores trilhas={trilhasAnteriores} />
-      )}
-
       {/* pendências acionáveis — deep link direto pro ponto da ficha.
           Linhas divididas, sem caixa por item: o warn já mora no ícone */}
+      {!semPendencia && (
       <section
         aria-label="Pendências da dupla"
         className="min-w-0 space-y-2 border-t border-border/60 pt-4"
       >
-        <h4 className="text-sm font-semibold text-muted-foreground">
-          Pendências da dupla
-        </h4>
-        {semPendencia ? (
-          <p className="text-sm text-muted-foreground">
-            Nada pendente. A dupla está em dia.
-          </p>
-        ) : (
+        <h4 className="sr-only">Pendências da dupla</h4>
           <ul className="divide-y divide-border/60">
             {registrosPendentes.map((e) => {
               const noLimbo = limboAberto(e, agoraMs, cobertos);
@@ -508,19 +459,14 @@ function CardMentorado({
                   key={e.id}
                   className="flex flex-wrap items-center gap-3 py-2.5"
                 >
-                  <Clock
-                    size={18}
-                    aria-hidden
-                    className="shrink-0 text-[var(--warn-text)]"
-                  />
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="text-sm font-medium">
                       Registro do encontro {e.numero}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {noLimbo
-                        ? `estava agendado ${formatDiaHora(e.data_hora)} · aconteceu? registre ou remarque`
-                        : "encontro realizado sem registro: atividades, avaliação e próximo passo"}
+                        ? `estava agendado ${formatDiaHora(e.data_hora)}`
+                        : "já aconteceu"}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -593,8 +539,67 @@ function CardMentorado({
               </li>
             )}
           </ul>
-        )}
       </section>
+      )}
+      {(trilhasVivas.length > 0 ||
+        pedidoEmVoo ||
+        pedidosHistoricos.length > 0 ||
+        trilhasAnteriores.length > 0 ||
+        (dupla.status === "ativa" && !pedidoEmVoo)) && (
+        <Mais
+          className="border-t border-border/60"
+          rotulo="Especialista"
+          resumo={
+            trilhasVivas.length > 0
+              ? "trilha em andamento"
+              : pedidoEmVoo
+                ? "pedido em andamento"
+                : undefined
+          }
+          aberto={pedidoEmVoo != null && efetivo(pedidoEmVoo) === "contra_proposta"}
+        >
+          <div className="space-y-4">
+          {/* trilha(s) de especialista — leitura total, ação zero */}
+          {trilhasVivas.map((trilha) => (
+            <TrilhaBlock
+              key={trilha.dupla_id}
+              trilha={trilha}
+              primeiroNome={primeiroNome}
+              agoraMs={agoraMs}
+            />
+          ))}
+
+          {/* sem trilha viva: o pedido em voo vira stepper; sem nada em voo,
+              a porta de entrada honesta é sugerir (passa pelo jovem) */}
+          {pedidoEmVoo && (
+            <PedidoEspecialistaBlock
+              solicitacao={pedidoEmVoo}
+              primeiroNome={primeiroNome}
+              hoje={hoje}
+            />
+          )}
+          {/* a porta de entrada "sugerir" só faz sentido com a jornada viva —
+              concluída/encerrada não abre trilha nova (a pendência que resta é
+              o rito, já cobrido acima) */}
+          {dupla.status === "ativa" &&
+            trilhasVivas.length === 0 &&
+            !pedidoEmVoo && (
+              <SemTrilhaBlock
+                dupla={dupla}
+                especialistas={especialistas}
+                primeiroNome={primeiroNome}
+                tinhaHistorico={trilhasAnteriores.length > 0}
+              />
+            )}
+          {pedidosHistoricos.length > 0 && (
+            <PedidosAnterioresLine solicitacoes={pedidosHistoricos} />
+          )}
+          {trilhasAnteriores.length > 0 && (
+            <TrilhasAnteriores trilhas={trilhasAnteriores} />
+          )}
+          </div>
+        </Mais>
+      )}
 
       {/* uma saída nomeada pro trabalho real — agendar/remarcar acontece na
           ficha, que é onde a dupla agenda (o mentor DPP não marca sessão

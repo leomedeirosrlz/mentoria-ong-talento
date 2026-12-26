@@ -3,17 +3,14 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import {
-  CalendarCheck,
-  CheckCircle,
-  ClockCounterClockwise,
-} from "@phosphor-icons/react";
+import { CheckCircle } from "@phosphor-icons/react";
 
 import { agendarEncontroJovem, conflitoEncontro } from "@/lib/actions";
 import { diaSemanaDe, formatDiaHora } from "@/lib/ciclo";
 import { ocupadoEmChoque, rotuloOrigem } from "@/lib/sugestoes-encontro";
 import type { SugestoesEncontro } from "@/lib/sugestoes-encontro-server";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { FadeTroca } from "@/components/ui/etapa";
 import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import {
@@ -42,7 +39,7 @@ export function JovemAgendarSugestao({
   comQuem,
   sugestoes,
   titulo = "Próximo passo",
-  plano,
+  compacto = false,
   retro,
   variant = "default",
 }: {
@@ -55,9 +52,9 @@ export function JovemAgendarSugestao({
   comQuem: string;
   sugestoes: SugestoesEncontro;
   titulo?: string;
-  /** "Sua semana" (combinado da dupla) — extensão do hero, como a
-   *  `plano` da Casca dos demais ramos do ProximoEncontro. */
-  plano?: ReactNode;
+  /** Já existe um encontro marcado acima: a sugestão deixa de ser a
+   *  resposta da tela e encolhe. */
+  compacto?: boolean;
   /** Caminho do "já aconteceu" — o Registrar encontro do header mora
    *  também na fileira de gestos do cartão (530). */
   retro?: ReactNode;
@@ -134,26 +131,23 @@ export function JovemAgendarSugestao({
   return (
     <FadeTroca chave={marcado ? "ok" : "sugestao"} foco>
       {marcado ? (
-        <section
-          aria-labelledby="agendar-sugestao-titulo"
-          className="space-y-5"
-        >
+        <section aria-labelledby="agendar-sugestao-titulo">
           <div
             data-slot="proximo-encontro-card"
-            className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-4 sm:p-6"
+            className="rounded-xl bg-[var(--destaque-suave)] p-4 sm:p-6"
           >
             <h2
               id="agendar-sugestao-titulo"
-              className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs"
+              className="text-sm text-muted-foreground"
             >
               {titulo}
             </h2>
-            <p className="mt-1.5 flex items-center gap-2 text-xl font-semibold tracking-tight">
+            <p className="mt-1 flex items-center gap-2 text-lg font-semibold tracking-tight">
               <CheckCircle
                 size={22}
                 weight="fill"
                 aria-hidden
-                className="text-[var(--ok-text)]"
+                className="shrink-0 text-[var(--ok-text)]"
               />
               {marcado.numero}º encontro com {comQuem}
             </p>
@@ -174,50 +168,44 @@ export function JovemAgendarSugestao({
               </div>
             )}
           </div>
-          {plano}
         </section>
       ) : (
-        <section
-          aria-labelledby="agendar-sugestao-titulo"
-          className="space-y-5"
-        >
+        <section aria-labelledby="agendar-sugestao-titulo">
           <div
             data-guia="jovem-proximo"
             data-slot="proximo-encontro-card"
-            className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-4 sm:p-6"
+            className={cn(
+              "rounded-xl p-4 sm:p-6",
+              compacto ? "bg-muted/60" : "bg-[var(--destaque-suave)]"
+            )}
           >
             <h2
               id="agendar-sugestao-titulo"
-              className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs"
+              className="text-sm text-muted-foreground"
             >
               {titulo}
             </h2>
-            <p className="mt-1.5 text-xl font-semibold tracking-tight text-balance">
+            <p
+              className={cn(
+                "mt-1 font-semibold tracking-tight text-balance first-letter:uppercase",
+                compacto
+                  ? "text-lg"
+                  : "text-[1.75rem] leading-tight sm:text-[2rem]"
+              )}
+            >
+              {dowLongo(principal.data).replace("-feira", "")}, {dataCurta}, às{" "}
+              {principal.hora}
+            </p>
+            <p className="mt-1.5 text-sm">
               {numero}º encontro com {comQuem}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Sugestão de data
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Sugestão: {rotuloOrigem(principal.origem).toLowerCase()}
             </p>
 
-            <div className="mt-3 space-y-1.5">
-              <p className="flex items-center gap-2 text-sm font-medium">
-                <CalendarCheck
-                  size={16}
-                  aria-hidden
-                  className="shrink-0 text-muted-foreground"
-                />
-                {dowLongo(principal.data).replace("-feira", "")}, {dataCurta}, às{" "}
-                {principal.hora}
-              </p>
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <ClockCounterClockwise size={14} aria-hidden className="shrink-0" />
-                {rotuloOrigem(principal.origem)}
-              </p>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <Button
-                variant={variant}
+                variant={compacto ? "outline" : variant}
                 disabled={pending}
                 onClick={() => marcar(principal.data, principal.hora, numero)}
               >
@@ -241,11 +229,7 @@ export function JovemAgendarSugestao({
                 {aviso}
               </p>
             )}
-            <p className="mt-3 text-xs text-muted-foreground">
-              {comQuem} recebe um aviso na hora.
-            </p>
           </div>
-          {plano}
 
           <SeletorDiaHora
             key={sessao}

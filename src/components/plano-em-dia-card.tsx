@@ -84,6 +84,7 @@ export function PlanoEmDiaCard({
   planoVivo = false,
   recessos = [],
   melhor = null,
+  registrosAcima = [],
 }: {
   plano: Extract<PlanoEmDia, { aplicavel: true }>;
   dupla: Dupla;
@@ -94,6 +95,8 @@ export function PlanoEmDiaCard({
   /** Já existe combinado aberto — a proposta dupla não cabe; o card
    *  aponta pra ele. */
   planoVivo?: boolean;
+  /** Encontros cujo "Registrar" a ficha já mostra acima deste bloco. */
+  registrosAcima?: string[];
   /** Recessos vigentes/futuros do cronograma — estado tri-estado. */
   recessos?: RecessoDaFicha[];
   /** Motor de cenários (1126): caminho viável mais cedo quando a
@@ -123,6 +126,9 @@ export function PlanoEmDiaCard({
   // lista e a régua não podem mostrar a simulação base quando ela diverge
   const passosPlano = melhor?.passos?.length ? melhor.passos : plano.passos;
   const agendaveis = passosPlano.filter((p) => p.acao !== "travado");
+  const registros = plano.pendenciasRegistro.filter(
+    (p) => !registrosAcima.includes(p.encontroId)
+  );
 
   // 018: a marca de sessão combinada vira o rótulo da linha — a projeção
   // mostra a decisão do mesmo jeito que o combinado lê depois
@@ -161,7 +167,7 @@ export function PlanoEmDiaCard({
           {p.numero}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{p.titulo}</p>
+          <p className="text-sm">{p.titulo}</p>
           <p className="text-sm tabular-nums text-muted-foreground">
             {p.acao === "travado" ? "Já marcado para " : "Data sugerida: "}
             <span className="font-medium text-foreground">
@@ -292,7 +298,7 @@ export function PlanoEmDiaCard({
     >
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 pt-2 sm:pt-1">
-          <h2 id="plano-em-dia-titulo" className="text-base font-semibold">
+          <h2 id="plano-em-dia-titulo" className="text-lg font-semibold tracking-tight">
             Para ficar em dia
           </h2>
           {conversa &&
@@ -315,7 +321,7 @@ export function PlanoEmDiaCard({
 
       {conversa && viavel ? (
         <div className="mt-4">
-          <p className="text-2xl font-semibold tracking-tight">
+          <p className="text-base font-semibold">
             Em dia a partir de{" "}
             <span className="whitespace-nowrap tabular-nums">
               {formatDate(viavel.data!)}
@@ -340,7 +346,7 @@ export function PlanoEmDiaCard({
         </div>
       ) : conversa ? (
         <div className="mt-4">
-          <p className="text-2xl font-semibold tracking-tight">
+          <p className="text-base font-semibold">
             Nem com 1 encontro por dia fecha
           </p>
           {plano.cabemAteEncerramento && (
@@ -373,7 +379,7 @@ export function PlanoEmDiaCard({
         // abaixo) ficam porque o combinado não os carrega (025, FR-006)
         !planoVivo && (
           <div className="mt-2">
-            <p className="text-2xl font-semibold tracking-tight">
+            <p className="text-base font-semibold">
               Em dia a partir de{" "}
               <span className="whitespace-nowrap tabular-nums">
                 {formatDate(plano.dataRecuperacao)}
@@ -390,7 +396,7 @@ export function PlanoEmDiaCard({
         )
       ) : (
         <div className="mt-4">
-          <p className="text-2xl font-semibold tracking-tight">
+          <p className="text-base font-semibold">
             Não fecha até o encerramento
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -414,7 +420,7 @@ export function PlanoEmDiaCard({
         </p>
       )}
 
-      {plano.pendenciasRegistro.length > 0 && (
+      {registros.length > 0 && (
         <div className="mt-4 border-t border-border pt-3">
           <p className="text-sm font-semibold text-foreground">
             {souMentor ? "Antes, registre o que já passou" : "Falta registro"}
@@ -425,7 +431,7 @@ export function PlanoEmDiaCard({
             </p>
           )}
           <ul className="mt-2 space-y-3">
-            {plano.pendenciasRegistro.map((p) => (
+            {registros.map((p) => (
               <li
                 key={p.encontroId}
                 className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-sm"
@@ -498,7 +504,7 @@ export function PlanoEmDiaCard({
 
       {!planoVivo && proximo && (
         <div className="mt-4 border-t border-border pt-3">
-          <p className="text-sm font-semibold text-foreground">Próximo passo</p>
+          <p className="text-sm text-muted-foreground">Próximo passo</p>
           <ol className="mt-2">{linha(proximo)}</ol>
           {(depois.length > 0 || observacoes.length > 0) && (
             <details className="group mt-1">

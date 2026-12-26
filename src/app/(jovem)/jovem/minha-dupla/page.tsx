@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, CalendarCheck, Compass, Footprints, Handshake, ListChecks } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, CaretRight, WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
+import { Avatar } from "@/components/avatar";
 import { JovemCombinados } from "@/components/jovem-combinados";
 import { ContatoLinha } from "@/components/jovem-rede";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Mais } from "@/components/ui/mais";
+import { avatarPublicUrl } from "@/lib/avatar";
 import {
   avaliacoesPendentesPorSessao,
   formatDate,
@@ -13,6 +17,7 @@ import {
   passoEsp,
   rotuloPasso,
   toDateStr,
+  waLink,
 } from "@/lib/ciclo";
 import { agrupaContatosPorPessoa } from "@/lib/jovem-contatos";
 import { seloDuplaLabel, vinculoDeContato } from "@/lib/jovem-diretorio";
@@ -28,6 +33,8 @@ import {
   getJovemPlano,
 } from "@/lib/queries-jovem";
 import { turmaLonga } from "@/lib/turma";
+import { cn } from "@/lib/utils";
+import { msgApresentacaoJovem } from "@/lib/whatsapp-msgs";
 import type { EncontroStatus } from "@/lib/types";
 import { encontrosPrevistos } from "@/lib/proximo-encontro";
 
@@ -220,226 +227,247 @@ export default async function MinhaDuplaPage() {
     });
   }
 
+  const principal = adultos[0] ?? null;
+  const outros = adultos.slice(1);
+  const nomePrincipal = principal
+    ? principal.nome_social || principal.nome || "?"
+    : "";
+  const waPrincipal = principal
+    ? waLink(principal.whatsapp, msgApresentacaoJovem(nomeJovem))
+    : null;
+  const [proximo, ...depois] = proximos;
+  const linhaEncontro = (
+    e: (typeof encontrosDaDupla)[number],
+    passado: boolean
+  ) => {
+    const quando = e.realizado_em ?? e.data_hora;
+    return (
+      <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+        <span>
+          {nomeDoPasso(e)} · {passado ? formatDiaMes(quando) : formatDiaHora(quando)}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {statusEncontro(
+            e.status,
+            passado && (quando ? new Date(quando).getTime() < agora : true)
+          )}
+        </span>
+      </li>
+    );
+  };
+
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Minha dupla</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Minha dupla</h1>
       </header>
 
-      <section aria-labelledby="mentor-titulo" className="space-y-2.5">
-        <h2 id="mentor-titulo" className="flex items-center gap-2 font-semibold">
-          <Handshake size={18} className="text-muted-foreground" aria-hidden />
-          Sua dupla e apoio
-        </h2>
-        <Card mobileFlat="section">
-          <CardContent className="px-4 py-4">
-            {dupla?.status === "pausada" && (
-              <p className="mb-3 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
-                <span className="font-medium">Mentoria pausada.</span> A coordenação retoma quando for a hora.
-              </p>
-            )}
-            {(dupla?.status === "concluida" || dupla?.status === "encerrada") && (
-              <p className="mb-3 rounded-lg border border-border/60 bg-muted/40 px-4 py-3 text-sm">
-                <span className="font-medium">
-                  {dupla.status === "concluida" ? "Mentoria concluída." : "Mentoria encerrada."}
-                </span>{" "}
-                {dupla.status === "concluida"
-                  ? "Vocês chegaram ao fim da jornada. O histórico continua aqui."
-                  : "A dupla terminou antes do previsto. O histórico continua aqui."}
-              </p>
-            )}
-            {dupla && (
-              <p className="mb-2 text-xs text-muted-foreground">
-                {[
-                  dupla.trilha === "especialista"
-                    ? dupla.demanda || "Trilha de especialista"
-                    : turmaLonga(dupla.turma) || null,
-                  dupla.iniciada_em ? `desde ${formatDate(dupla.iniciada_em)}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
-            {adultos.length ? (
-              <ul className="divide-y divide-border/60">
-                {adultos.map((c) => (
-                  <ContatoLinha
-                    key={`${c.papel}-${c.id}`}
-                    c={c}
-                    selo={seloDuplaLabel(
-                      c.dupla_id ? porDupla.get(c.dupla_id)?.status : null,
-                      c.dupla_id ? porDupla.get(c.dupla_id)?.trilha : null
-                    )}
-                    vinculo={vinculoDeContato(c)}
-                    nomeJovem={nomeJovem}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Você ainda não tem uma dupla. Quando a coordenação formar a sua, seu mentor aparece aqui.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </section>
-
-      <section aria-labelledby="encontros-titulo" className="space-y-2.5">
-        <h2 id="encontros-titulo" className="flex items-center gap-2 font-semibold">
-          <CalendarCheck size={18} className="text-muted-foreground" aria-hidden />
-          Encontros
-        </h2>
-        <Card mobileFlat="section">
-          <CardContent className="space-y-4 px-4 py-4">
-            <div>
-              <h3 className="text-sm font-medium">Próximos</h3>
-              {proximos.length ? (
-                <ul className="mt-2 divide-y divide-border/60">
-                  {proximos.map((e) => (
-                    <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                      <span>{nomeDoPasso(e)} · {formatDiaHora(e.data_hora)}</span>
-                      <span className="text-xs font-medium text-muted-foreground">{statusEncontro(e.status, false)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-muted-foreground">Nenhum encontro agendado no momento.</p>
-              )}
-            </div>
-            <div>
-              <h3 className="text-sm font-medium">Anteriores</h3>
-              {anteriores.length ? (
-                <ul className="mt-2 divide-y divide-border/60">
-                  {anteriores.map((e) => {
-                    const quando = e.realizado_em ?? e.data_hora;
-                    const passado = quando ? new Date(quando).getTime() < agora : true;
-                    return (
-                      <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                        <span>{nomeDoPasso(e)} · {formatDiaMes(quando)}</span>
-                        <span className="text-xs font-medium text-muted-foreground">{statusEncontro(e.status, passado)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-muted-foreground">Seus encontros realizados aparecem aqui.</p>
-              )}
-              <Link href="/jovem/agenda" className="mt-3 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                Ver agenda completa <ArrowRight size={14} aria-hidden />
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section aria-labelledby="plano-titulo" className="space-y-2.5">
-        <h2 id="plano-titulo" className="flex items-center gap-2 font-semibold">
-          <ListChecks size={18} className="text-muted-foreground" aria-hidden />
-          Combinados e plano
-        </h2>
-        <Card mobileFlat="section">
-          <CardContent className="space-y-4 px-4 py-4">
-            {plano ? (
-              <div className="rounded-lg bg-muted/50 px-3 py-3">
-                <p className="text-sm font-medium">Pra ficar em dia</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {leituraPlano === "proposto_staff_falta_meu"
-                    ? "Uma proposta espera o seu aceite."
-                    : leituraPlano === "proposto_staff_falta_outro"
-                      ? "Você já aceitou. Agora falta o aceite do seu mentor."
-                      : leituraPlano === "contestado"
-                        ? "A versão anterior não serviu. Vocês podem combinar uma nova."
-                        : `${plano.passos.length} passo${plano.passos.length === 1 ? "" : "s"} combinado${plano.passos.length === 1 ? "" : "s"}.`}
-                </p>
-                <Link href="/jovem/combinado" className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                  Ler o plano <ArrowRight size={14} aria-hidden />
-                </Link>
+      <section aria-labelledby="mentor-titulo" className="space-y-3">
+        {dupla?.status === "pausada" && (
+          <p className="rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
+            <span className="font-semibold">Mentoria pausada.</span> A coordenação retoma quando for a hora.
+          </p>
+        )}
+        {(dupla?.status === "concluida" || dupla?.status === "encerrada") && (
+          <p className="rounded-lg border border-border/60 bg-muted/40 px-4 py-3 text-sm">
+            <span className="font-semibold">
+              {dupla.status === "concluida" ? "Mentoria concluída." : "Mentoria encerrada."}
+            </span>{" "}
+            {dupla.status === "concluida"
+              ? "Vocês chegaram ao fim da jornada. O histórico continua aqui."
+              : "A dupla terminou antes do previsto. O histórico continua aqui."}
+          </p>
+        )}
+        {principal ? (
+          <Card>
+            <CardContent className="space-y-4 p-4 sm:p-6">
+              <div className="flex items-center gap-4">
+                <Avatar
+                  nome={nomePrincipal}
+                  src={principal.avatar_path ? avatarPublicUrl(principal.avatar_path) : null}
+                  size={72}
+                />
+                <div className="min-w-0">
+                  <p className="text-sm text-muted-foreground">
+                    {[
+                      vinculoDeContato(principal),
+                      seloDuplaLabel(
+                        principal.dupla_id ? porDupla.get(principal.dupla_id)?.status : null,
+                        principal.dupla_id ? porDupla.get(principal.dupla_id)?.trilha : null
+                      ),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <h2 id="mentor-titulo" className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
+                    {nomePrincipal}
+                  </h2>
+                </div>
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Quando você e seu mentor combinarem um plano, ele aparece aqui.</p>
-            )}
-            <div>
-              <h3 className="text-sm font-medium">Seus combinados</h3>
-              <JovemCombinados
-                itens={combinados}
-                hoje={hoje}
-                duplaId={
-                  dupla && (dupla.status === "ativa" || dupla.status === "pausada")
-                    ? dupla.id
-                    : null
-                }
-              />
-            </div>
-          </CardContent>
-        </Card>
+              {waPrincipal && (
+                <a
+                  href={waPrincipal}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Conversar com ${nomePrincipal} no WhatsApp`}
+                  className={cn(buttonVariants({ size: "lg" }), "h-12 w-full sm:w-auto")}
+                >
+                  <WhatsappLogo size={20} aria-hidden />
+                  WhatsApp
+                  <span className="sr-only"> (abre em nova aba)</span>
+                </a>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-x-4">
+                <Link
+                  href={`/jovem/pessoas/${principal.id}`}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center rounded-md text-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Ver perfil e e-mail
+                </Link>
+                {dupla && (
+                  <p className="text-xs text-muted-foreground">
+                    {[
+                      dupla.trilha === "especialista"
+                        ? dupla.demanda || "Trilha de especialista"
+                        : turmaLonga(dupla.turma) || null,
+                      dupla.iniciada_em ? `desde ${formatDate(dupla.iniciada_em)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <h2 id="mentor-titulo" className="text-lg font-semibold tracking-tight">
+              Você ainda não tem uma dupla
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Quando a coordenação formar a sua, seu mentor aparece aqui.
+            </p>
+          </>
+        )}
+        {outros.length > 0 && (
+          <Mais
+            rotulo="Quem mais apoia você"
+            resumo={outros
+              .map((c) => (c.nome_social || c.nome || "").split(" ")[0])
+              .join(", ")}
+          >
+            <ul className="divide-y divide-border/60">
+              {outros.map((c) => (
+                <ContatoLinha
+                  key={`${c.papel}-${c.id}`}
+                  c={c}
+                  selo={seloDuplaLabel(
+                    c.dupla_id ? porDupla.get(c.dupla_id)?.status : null,
+                    c.dupla_id ? porDupla.get(c.dupla_id)?.trilha : null
+                  )}
+                  vinculo={vinculoDeContato(c)}
+                  nomeJovem={nomeJovem}
+                />
+              ))}
+            </ul>
+          </Mais>
+        )}
       </section>
 
-      {duplaPdm && (
-        <section aria-labelledby="pdm-titulo" className="space-y-2.5">
-          <h2 id="pdm-titulo" className="flex items-center gap-2 font-semibold">
-            <Compass size={18} className="text-muted-foreground" aria-hidden />
-            Meu plano de desenvolvimento
+      {fazer.length > 0 && (
+        <section aria-labelledby="fazer-titulo" className="space-y-2.5">
+          <h2 id="fazer-titulo" className="text-lg font-semibold tracking-tight">
+            O que você precisa fazer
           </h2>
           <Card mobileFlat="section">
-            <CardContent className="px-4 py-4">
-              <p className="text-sm text-muted-foreground">
-                {pdm && pdm.total > 0
-                  ? `${pdm.atingidas} de ${pdm.total} ${pdm.total === 1 ? "meta atingida" : "metas atingidas"}.`
-                  : "Seu plano aparece aqui quando você e seu mentor começarem a montar suas metas."}
-              </p>
-              {pdm && pdm.total > 0 && (
-                <div
-                  role="progressbar"
-                  aria-label="Progresso do PDM"
-                  aria-valuemin={0}
-                  aria-valuemax={pdm.total}
-                  aria-valuenow={pdm.atingidas}
-                  className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
-                >
-                  <div
-                    className="h-full rounded-full bg-[var(--destaque)]"
-                    style={{ width: `${Math.round((pdm.atingidas / pdm.total) * 100)}%` }}
-                  />
+            <CardContent className="divide-y divide-border/60 px-4 py-0">
+              {fazer.map((item) => (
+                <div key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+                  <div className="min-w-0 flex-1 basis-48">
+                    <p className="text-sm font-semibold">{item.titulo}</p>
+                    {item.detalhe && (
+                      <p className="mt-0.5 text-xs text-muted-foreground">{item.detalhe}</p>
+                    )}
+                  </div>
+                  <Link href={item.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                    {item.rotulo} <ArrowRight size={14} aria-hidden />
+                  </Link>
                 </div>
-              )}
-              <Link href="/jovem/pdm" className="mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-                Abrir meu PDM <ArrowRight size={14} aria-hidden />
-              </Link>
+              ))}
             </CardContent>
           </Card>
         </section>
       )}
 
-      <section aria-labelledby="fazer-titulo" className="space-y-2.5">
-        <h2 id="fazer-titulo" className="flex items-center gap-2 font-semibold">
-          <Footprints size={18} className="text-muted-foreground" aria-hidden />
-          O que você precisa fazer
+      <section aria-labelledby="encontros-titulo" className="space-y-1">
+        <h2 id="encontros-titulo" className="text-lg font-semibold tracking-tight">
+          Próximo encontro
         </h2>
-        <Card mobileFlat="section">
-          <CardContent className="divide-y divide-border/60 px-4 py-0">
-            {fazer.length ? (
-              fazer.map((item) => (
-                <div key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-                  <div className="min-w-0 flex-1 basis-48">
-                    <p className="text-sm font-medium">{item.titulo}</p>
-                    {item.detalhe && (
-                      <p className="mt-0.5 text-xs text-muted-foreground">{item.detalhe}</p>
-                    )}
-                  </div>
-                  <Link
-                    href={item.href}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {item.rotulo} <ArrowRight size={14} aria-hidden />
-                  </Link>
-                </div>
-              ))
-            ) : (
-              <p className="py-4 text-sm text-muted-foreground">Nada pendente agora. Novas tarefas e combinados aparecem aqui.</p>
+        {proximo ? (
+          <ul>{linhaEncontro(proximo, false)}</ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Nenhum encontro agendado no momento.</p>
+        )}
+        {depois.length + anteriores.length > 0 && (
+          <Mais
+            rotulo="Outros encontros"
+            resumo={String(depois.length + anteriores.length)}
+          >
+            <ul className="divide-y divide-border/60">
+              {depois.map((e) => linhaEncontro(e, false))}
+              {anteriores.map((e) => linhaEncontro(e, true))}
+            </ul>
+          </Mais>
+        )}
+        <Link href="/jovem/agenda" className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Ver agenda completa
+        </Link>
+      </section>
+
+      <section aria-labelledby="plano-titulo" className="space-y-2.5">
+        <h2 id="plano-titulo" className="text-lg font-semibold tracking-tight">
+          Seus combinados
+        </h2>
+        <JovemCombinados
+          itens={combinados}
+          hoje={hoje}
+          duplaId={
+            dupla && (dupla.status === "ativa" || dupla.status === "pausada")
+              ? dupla.id
+              : null
+          }
+        />
+        {plano && (
+          <Link href="/jovem/combinado" className={LINHA}>
+            <span>Ler o plano</span>
+            <span className="text-muted-foreground">
+              {leituraPlano === "proposto_staff_falta_meu"
+                ? "falta o seu aceite"
+                : leituraPlano === "proposto_staff_falta_outro"
+                  ? "falta o aceite do mentor"
+                  : leituraPlano === "contestado"
+                    ? "vocês podem combinar um novo"
+                    : `${plano.passos.length} passo${plano.passos.length === 1 ? "" : "s"}`}
+            </span>
+            <CaretRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
+          </Link>
+        )}
+        {duplaPdm && (
+          <Link href="/jovem/pdm" className={LINHA}>
+            <span>Abrir meu PDM</span>
+            {pdm && pdm.total > 0 && (
+              <span className="text-muted-foreground">
+                {pdm.atingidas} de {pdm.total} {pdm.total === 1 ? "meta" : "metas"}
+              </span>
             )}
-          </CardContent>
-        </Card>
+            <CaretRight size={14} aria-hidden className="ml-auto text-muted-foreground" />
+          </Link>
+        )}
       </section>
     </div>
   );
 }
+
+const LINHA =
+  "flex min-h-11 items-center gap-2 border-t border-border/60 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";

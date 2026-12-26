@@ -2,9 +2,9 @@ import type { Page } from "@playwright/test";
 import { entrarNaDemo, expect, test } from "../helpers";
 
 // 016 + 024 + REALIZA-529 — "Suas conquistas" no perfil do jovem: nível
-// por tempo de programa, estante earned-only, famílias com tiers e a área
-// "Ainda por vir" apagada e sem cadeado, tudo atrás de expansões (a página
-// não cresce com a coleção). Os selos são cenas isométricas em canvas
+// por tempo de programa, estante aberta, famílias com tiers e as que ainda
+// vêm em silhueta e sem cadeado; as faixas ficam recolhidas. Spec 042: a
+// conquista nova espera o toque num cartão e comemora em tela cheia. Os selos são cenas isométricas em canvas
 // (src/lib/selos); o jovem escolhe até 3 pra mostrar ao lado da foto, sem
 // caixa em volta. Toda peça abre o detalhe.
 //
@@ -26,7 +26,7 @@ test.describe("demo — conquistas do jovem", () => {
     await entrarNaDemo(page, "mentorado");
   });
 
-  /** Abre uma expansão do card pelo título (fechadas por padrão). */
+  /** Abre uma expansão do card pelo título (fechada por padrão). */
   async function abrir(page: Page, titulo: string) {
     const card = page.locator("section#conquistas");
     const gatilho = card.getByRole("button", { name: new RegExp(`^${titulo}`) });
@@ -41,17 +41,11 @@ test.describe("demo — conquistas do jovem", () => {
     await page.goto("/jovem/perfil");
     const card = page.locator("section#conquistas");
     await expect(
-      card.getByRole("button", { name: /^Seu nível Constância Desde/ })
+      card.getByRole("button", { name: "Seu nível Constância" })
     ).toBeVisible();
     await expect(card.getByText("Próximo nível: Veterania")).toBeVisible();
     await expect(
-      card.getByText("3 meses de programa e 8 encontros com seu mentor")
-    ).toBeVisible();
-    await expect(
       card.getByRole("progressbar", { name: "Encontros: 4 de 8" })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("progressbar", { name: /^Tempo de programa: \d+ de 90 dias$/ })
     ).toBeVisible();
     await expect(card.getByText(/^Faltam 4 encontros e \d+ dias$/)).toBeVisible();
 
@@ -68,6 +62,20 @@ test.describe("demo — conquistas do jovem", () => {
     await expect(faixas.nth(2)).toContainText("Próxima");
     await expect(faixas.nth(3)).toContainText("Ainda por vir");
 
+    await faixas.nth(2).getByRole("button").click();
+    await expect(
+      page
+        .getByRole("dialog")
+        .getByText("3 meses de programa e 8 encontros com seu mentor")
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("dialog")
+        .getByRole("progressbar", { name: /^Tempo de programa: \d+ de 90 dias$/ })
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
     await faixas.nth(3).getByRole("button").click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -79,35 +87,38 @@ test.describe("demo — conquistas do jovem", () => {
     ).toBeVisible();
   });
 
-  test("a lista não toma scroll: estante e futuras nascem fechadas e abrem sob demanda", async ({
+  test("estante aberta, próxima em destaque e faixas recolhidas", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
     const card = page.locator("section#conquistas");
-    await expect(card.getByRole("list", { name: "Estante" })).toHaveCount(0);
-    await expect(card.getByRole("list", { name: "Ainda por vir" })).toHaveCount(0);
-
-    const fechado = (await card.boundingBox())!.height;
-    await abrir(page, "Estante");
     const estante = card.getByRole("list", { name: "Estante" });
     await expect(estante.getByText("Primeiro encontro")).toBeVisible();
     await expect(estante.getByText("Metade do caminho")).toHaveCount(0);
-
-    await abrir(page, "Ainda por vir");
     const futuras = card.getByRole("list", { name: "Ainda por vir" });
     await expect(futuras.getByText("Metade do caminho")).toBeVisible();
     await expect(futuras.getByText("Reta final")).toBeVisible();
     await expect(futuras.getByText("Primeiro encontro")).toHaveCount(0);
-    expect((await card.boundingBox())!.height).toBeGreaterThan(fechado + 200);
+    await expect(card.getByText(/^\d+ de \d+$/).last()).toBeVisible();
+    await expect(
+      card.getByRole("button", { name: /^Próxima: Metade do caminho\. Faltam 4/ })
+    ).toBeVisible();
+    await expect(
+      card.getByRole("list", { name: "Faixas de nível" })
+    ).toBeHidden();
     await expect(card.getByText(/cadeado|bloquead/i)).toHaveCount(0);
+    // conquistas vêm antes dos dados pessoais
+    const dados = page.getByRole("heading", { name: "Seus dados" });
+    expect((await card.boundingBox())!.y).toBeLessThan(
+      (await dados.boundingBox())!.y
+    );
   });
 
   test("selos são canvas locais: ganho em cor, futuro apagado e parado", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = await abrir(page, "Estante");
-    await abrir(page, "Ainda por vir");
+    const card = page.locator("section#conquistas");
     const estante = card.getByRole("list", { name: "Estante" });
     const futuras = card.getByRole("list", { name: "Ainda por vir" });
 
@@ -117,21 +128,24 @@ test.describe("demo — conquistas do jovem", () => {
     await expect(futuras.locator("canvas").first()).toHaveClass(/grayscale/);
     await expect(estante.locator("canvas").first()).not.toHaveClass(/grayscale/);
 
-    // o canvas pintou de verdade (não ficou em branco)
-    const pintou = await estante.locator("canvas").first().evaluate((c: HTMLCanvasElement) => {
-      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
-      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
-      return false;
-    });
-    expect(pintou).toBe(true);
+    // o canvas pintou de verdade (não ficou em branco); a estante já vem
+    // aberta do server, então a pintura espera a hidratação
+    await expect
+      .poll(() =>
+        estante.locator("canvas").first().evaluate((c: HTMLCanvasElement) => {
+          const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+          for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+          return false;
+        })
+      )
+      .toBe(true);
   });
 
   test("detalhe da peça: data, critério e estado; futura sem data", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = await abrir(page, "Estante");
-    await abrir(page, "Ainda por vir");
+    const card = page.locator("section#conquistas");
 
     await card.getByRole("button", { name: /^Primeiro encontro/ }).click();
     let dialog = page.getByRole("dialog");
@@ -156,8 +170,7 @@ test.describe("demo — conquistas do jovem", () => {
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = await abrir(page, "Estante");
-    await abrir(page, "Ainda por vir");
+    const card = page.locator("section#conquistas");
     await expect(
       card.getByRole("button", { name: /^Primeiro encontro Conquistada em \d{2} de / })
     ).toBeVisible();
@@ -291,35 +304,76 @@ test.describe("demo — conquistas do jovem", () => {
     });
   });
 
-  test("demo: nenhum toast de level-up, mesmo com a baseline zerada", async ({
+  test("conquista nova: espera o toque, comemora, continua e não volta", async ({
     page,
   }) => {
-    // a baseline local persistiria entre visitantes da mesma máquina — o
-    // notifier sai antes de ler/escrever qualquer coisa em modo demo
-    await page.addInitScript(() => {
-      try {
-        for (const k of Object.keys(localStorage))
-          if (k.startsWith("realiza:nivel:")) localStorage.setItem(k, "-1");
-      } catch {
-        /* storage fora continua fora */
-      }
-    });
     await page.goto("/jovem/perfil");
+    const cartao = page.getByRole("button", { name: /^Conquista nova/ });
+    await expect(cartao).toBeVisible();
+    // na demo nada abre sozinho
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await cartao.click();
+    const dialog = page.getByRole("dialog", { name: "Constância" });
+    await expect(dialog.getByText("Subiu de nível")).toBeVisible();
+    const continuar = dialog.getByRole("button", { name: "Continuar" });
+    await expect(continuar).toBeFocused();
+    await expect(dialog.locator("[data-fase='6']")).toBeVisible();
     await expect(
-      page.locator("header").getByRole("button", { name: /^Constância\./ })
+      dialog.getByRole("progressbar", { name: /Até Veterania: encontros: 4 de 8/ })
     ).toBeVisible();
-    // o efeito do notifier roda no mount — assert negativo pede um
-    // respiro pra não passar antes da hidratação
+    await continuar.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(cartao).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.locator("section#conquistas")).toBeVisible();
     await page.waitForTimeout(1200);
-    await expect(page.getByText(/Subiu de nível/)).toHaveCount(0);
+    await expect(cartao).toHaveCount(0);
+  });
+
+  test("tocar pula para o fim, Esc fecha e Mostrar no perfil não falha calado", async ({
+    page,
+  }) => {
+    await page.goto("/jovem/perfil");
+    await page.getByRole("button", { name: /^Conquista nova/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Constância" });
+    await dialog.getByText("Subiu de nível").click({ force: true });
+    await expect(dialog.locator("[data-fase='6']")).toBeVisible();
+    // Constância já está na vitrine da sugestão: o botão grava a escolha
+    await dialog.getByRole("button", { name: "Mostrar no perfil" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Está no seu perfil.");
+    // salvar o selo não pode derrubar a própria comemoração
+    await page.waitForTimeout(2000);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  test("Ver de novo toca a mesma comemoração por cima do detalhe", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/jovem/perfil");
+    await page
+      .locator("section#conquistas")
+      .getByRole("button", { name: /^Não faltou/ })
+      .click();
+    await page.getByRole("button", { name: "Ver de novo" }).click();
+    const festa = page.getByRole("dialog", { name: "Não faltou" }).last();
+    // sem movimento: a peça já chega acesa, com o botão
+    await expect(festa.locator("[data-fase='6']")).toBeVisible();
+    await festa.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByRole("button", { name: "Ver de novo" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("famílias com tiers: maior degrau na estante, escada no detalhe", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = await abrir(page, "Estante");
-    await abrir(page, "Ainda por vir");
+    const card = page.locator("section#conquistas");
     const estante = card.getByRole("list", { name: "Estante" });
 
     // tiers ganhos da Bia: presença 1 (4 seguidos) e perfil (ficha cheia)

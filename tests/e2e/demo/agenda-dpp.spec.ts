@@ -172,6 +172,10 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
     await expect(page.getByText("Bia").first()).toBeVisible();
     await expect(page.getByText(/Matheus Gonçalves/).first()).toBeVisible();
 
+    // especialista mora atrás de uma linha em cada card
+    for (const linha of await page.getByRole("button", { name: /^Especialista/ }).all())
+      await linha.click();
+
     // Ana: a trilha ativa da Sofia acompanhada de dentro do card — modo
     // "acompanha, não participa", com sessões marcadas "registro entregue"
     // e a ★ que a jovem deu (projeção completa da trilha_do_jovem)

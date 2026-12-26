@@ -242,7 +242,7 @@ test.describe("panorama do ciclo", () => {
     // a situação é uma barra segmentada nomeada com os números por
     // extenso (o mesmo resumo de /duplas e da agenda)
     await expect(
-      page.getByRole("img", { name: /em andamento: \d+ em risco/ })
+      page.getByRole("list", { name: "Situação das duplas" })
     ).toBeVisible();
     // as barras são uma imagem nomeada com os dados por extenso
     await expect(

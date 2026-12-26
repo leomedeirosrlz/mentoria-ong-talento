@@ -149,7 +149,7 @@ export function MateriaisLista({
           >
             {/* trigger dentro do h3: a região segue nomeada por heading e
                 a linha toda vira alvo de toque ≥44px no mobile */}
-            <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <h3 className="text-sm text-muted-foreground">
               <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg px-2 -mx-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8">
                 <span className="min-w-0 flex-1">
                   {rotulo}
@@ -199,7 +199,7 @@ export function MateriaisLista({
           className="animate-enter space-y-2"
           style={{ "--i": Math.min(grupos.length, 10) } as CSSProperties}
         >
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <h3 className="text-sm text-muted-foreground">
             A caminho
           </h3>
           <div className="divide-y divide-border/60 border-t border-dashed border-border">
@@ -244,19 +244,16 @@ export function MateriaisLista({
               mesmo padrão das estações: o grupo inteiro lê como seção */}
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-0 py-3.5 outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 flex-1">
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="text-sm text-muted-foreground">
                 Mais adiante na jornada · {trancados.length}{" "}
                 {trancados.length === 1 ? "material" : "materiais"}
               </h3>
-              <span className="mt-1 block text-sm font-medium">
+              <span className="mt-1 block text-sm">
                 {trancados
                   .slice(0, 2)
                   .map((m) => `${m.titulo} (enc. ${m.encontro_num})`)
                   .join(" · ")}
                 {trancados.length > 2 && ` · +${trancados.length - 2}`}
-              </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                Cada um abre sozinho quando a jornada chega no encontro.
               </span>
             </span>
             <CaretDown

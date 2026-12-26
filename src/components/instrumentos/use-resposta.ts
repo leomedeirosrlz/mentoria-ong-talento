@@ -6,6 +6,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { submeterRespostaFormulario } from "@/lib/forms/actions";
 import {
   campoRespondido,
@@ -181,6 +182,7 @@ export function useResposta({
             /* idem a escrita — conveniência */
           }
         }
+        marcaAcaoPropria();
         setEnviado(true);
       } catch {
         setErro("Sem conexão. Confira a internet e tente de novo.");

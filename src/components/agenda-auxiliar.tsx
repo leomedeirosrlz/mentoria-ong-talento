@@ -43,6 +43,7 @@ import { avatarPublicUrl } from "@/lib/avatar";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/avatar";
 import { AuxCardAcoes } from "@/components/aux-card-acoes";
+import { PONTO_SITUACAO, TEXTO_SITUACAO } from "@/components/dupla-linha";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
 import { SemanaDoPrograma } from "@/components/semana-do-programa";
 import { PAINEL_AGENDA } from "@/lib/agenda-abas";
@@ -157,39 +158,16 @@ export function AgendaAuxiliar({
       {abas}
 
       <div id={PAINEL_AGENDA} role="tabpanel" className="space-y-6">
-        {/* a mesma faixa "Semana do programa" da coordenação (v8b), com o
-            denominador do escopo do auxiliar: os oficiais dos cronogramas
-            das supervisionadas. "o que cobre" porque
-            quem lê monitora — o card não agenda nada. */}
-        <SemanaDoPrograma
-          itens={itensDaSemanaPrograma(
-            // recorte do escopo: só eventos dos cronogramas das
-            // supervisionadas — a faixa da aux nunca mostra turma alheia
-            eventos.filter((e) => cronosDelas.has(e.cronograma_id)),
-            cronogramas.filter((c) => cronosDelas.has(c.id)),
-            agora,
-            // meta "N duplas" conta as supervisionadas daquele cronograma
-            duplas
-          )}
-          hoje={hoje}
-          modo="coord"
-          comLinkDia={comLinkDia}
-          titulo="Semana do programa"
-          ariaLabel="Semana do programa"
-        />
+        {!consolidada && correndo.length > 0 && (
+          <SaudePrograma
+            saude={saudeDoRecorte(duplas, eventos, agora)}
+            nivel="h2"
+            linkBase="/duplas"
+          />
+        )}
 
         {!consolidada ? (
           <div className="space-y-6">
-            {correndo.length > 0 && (
-              <div className="rounded-xl border bg-card p-4">
-                <SaudePrograma
-                  saude={saudeDoRecorte(duplas, eventos, agora)}
-                  nivel="h2"
-                  linkBase="/duplas"
-                />
-              </div>
-            )}
-
             {grupos.length === 0 ? (
               <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-4 sm:py-3 text-sm text-muted-foreground">
                 Você ainda não supervisiona nenhuma dupla. Quando a coordenação
@@ -210,7 +188,7 @@ export function AgendaAuxiliar({
                   aria-label={`Duplas da ${g.turma ? turmaLonga(g.turma) : "trilha de especialista"}`}
                   className="space-y-3"
                 >
-                  <h2 className="text-base font-semibold">{rotuloGrupo}</h2>
+                  <h2 className="text-lg font-semibold tracking-tight">{rotuloGrupo}</h2>
                   <div className="grid items-start gap-4 lg:grid-cols-2">
                     {g.duplas.map((d) => (
                       <CardDuplaAux
@@ -263,6 +241,27 @@ export function AgendaAuxiliar({
             agora={agora}
           />
         )}
+
+        {/* a mesma faixa "Semana do programa" da coordenação (v8b), com o
+            denominador do escopo do auxiliar: os oficiais dos cronogramas
+            das supervisionadas. "o que cobre" porque
+            quem lê monitora — o card não agenda nada. */}
+        <SemanaDoPrograma
+          itens={itensDaSemanaPrograma(
+            // recorte do escopo: só eventos dos cronogramas das
+            // supervisionadas — a faixa da aux nunca mostra turma alheia
+            eventos.filter((e) => cronosDelas.has(e.cronograma_id)),
+            cronogramas.filter((c) => cronosDelas.has(c.id)),
+            agora,
+            // meta "N duplas" conta as supervisionadas daquele cronograma
+            duplas
+          )}
+          hoje={hoje}
+          modo="coord"
+          comLinkDia={comLinkDia}
+          titulo="Semana do programa"
+          ariaLabel="Semana do programa"
+        />
       </div>
     </div>
   );
@@ -293,12 +292,12 @@ export function CabecalhoAuxiliar({
   ];
   const { seg, dom } = semanaBounds(new Date(`${hoje}T12:00:00Z`));
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3">
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-xl font-semibold tracking-tight">
           Agenda das minhas duplas
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           {turmasTxt.join(" e ")}
           {correndo.length > 0 &&
             `${turmasTxt.length > 0 ? " · " : ""}semana ${semanaIso(hoje)}, ${Number(seg.slice(8, 10))} a ${Number(dom.slice(8, 10))} de ${mesLongo(dom)}`}
@@ -359,6 +358,16 @@ function CardDuplaAux({
     d.status !== "ativa"
       ? { tom: "muted" as TomTag, rotulo: rotuloStatus(d) }
       : SEM_CARD[saude.semaforo];
+  const situacao =
+    tag.tom === "danger" ? "risco" : tag.tom === "warn" ? "atencao" : "neutro";
+  // em atenção sem problema na 1ª frase, a pendência vem no fim: nada se recolhe
+  const [principal, ...demais] =
+    situacao !== "neutro" && !contexto.problema
+      ? [contexto.texto]
+      : // a pendência e o encaminhamento ficam no primeiro olhar, mesmo na 2ª frase
+        contexto.texto.split(
+          /(?<=\.)\s+(?!Sem encontro agendado(?: nesta semana)? \(prazo|Levar à coordenação)/
+        );
   // Lembrar existe quando há pendência apontável — em dia não leva nudge
   const lembrete =
     d.status === "ativa" && saude.sinais.length > 0
@@ -378,30 +387,45 @@ function CardDuplaAux({
           }
         />
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold leading-snug">
-            {nome}
-            <PillTurma turma={d.turma} />
-          </p>
+          <p className="text-base font-semibold leading-snug">{nome}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             mentor: {d.mentor?.nome_social || d.mentor?.nome}
           </p>
         </div>
-        <Tag tom={tag.tom}>{tag.rotulo}</Tag>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 whitespace-nowrap text-sm",
+            TEXTO_SITUACAO[situacao]
+          )}
+        >
+          {PONTO_SITUACAO[situacao] && (
+            <span aria-hidden className={cn("size-2 rounded-full", PONTO_SITUACAO[situacao])} />
+          )}
+          {tag.rotulo}
+        </span>
       </div>
       <p
         className={cn(
           "mt-2.5 text-sm leading-snug",
-          contexto.problema
-            ? "font-medium text-destructive"
-            : "text-muted-foreground"
+          !contexto.problema && "text-muted-foreground"
         )}
       >
-        {contexto.texto}
+        {principal}
       </p>
+      {demais.length > 0 && (
+        <details className="w-fit max-w-full text-xs text-muted-foreground">
+          <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4 md:pointer-fine:min-h-6">
+            Detalhes
+          </summary>
+          <p className="pb-1">{demais.join(" ")}</p>
+        </details>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {/* primária visível (REALIZA-186): Lembrar — mostra o cap de 48h
             inline. Supervisão + ficha vão pro ⋯ quando as 3 existem */}
         {lembrete && (
+          // o botão compartilhado esconde o rótulo no celular: aqui ele aparece
+          <span className="[&_button]:min-h-11 [&_button]:w-auto [&_button]:px-3 [&_button>span]:inline md:pointer-fine:[&_button]:min-h-8">
           <DuplaWaAcao
             duplaId={d.id}
             destNome={d.mentor?.nome_social || d.mentor?.nome || "mentor"}
@@ -437,6 +461,7 @@ function CardDuplaAux({
               bloqueadoAte: lembreteBloqueadoAte(nudge, agora),
             }}
           />
+          </span>
         )}
         <AuxCardAcoes
           href={`/duplas/${d.id}`}
@@ -494,10 +519,6 @@ function ConsolidadaAux({
 
   return (
     <div className="space-y-5">
-      <p className="max-w-[78ch] text-xs leading-relaxed text-muted-foreground">
-        Uma só lista, em ordem de data. Cada item mostra <b>turma</b> e{" "}
-        <b>dupla</b>. O número do encontro é sempre “enc. N · turma”.
-      </p>
       {dias.length === 0 ? (
         <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-4 sm:py-3 text-sm text-muted-foreground">
           Semana vazia por aqui. Nada nas duplas que você supervisiona

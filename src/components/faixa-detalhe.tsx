@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { ConquistaEmblema } from "@/components/conquista-emblema";
+import { festaDaFaixa } from "@/components/conquistas/novas";
+import { VerDeNovo } from "@/components/conquistas/ver-de-novo";
 import {
   DialogDescription,
   DialogHeader,
@@ -49,7 +51,7 @@ export function Ficha({ itens }: { itens: [string, ReactNode][] }) {
     <dl className="space-y-3 rounded-lg bg-muted/50 p-3.5">
       {itens.map(([rotulo, valor]) => (
         <div key={rotulo}>
-          <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <dt className="text-xs text-muted-foreground">
             {rotulo}
           </dt>
           <dd className="mt-0.5 text-sm text-pretty">{valor}</dd>
@@ -76,7 +78,7 @@ export function Barra({
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-muted-foreground">{rotulo}</span>
-        <span className="font-medium tabular-nums">{valor}</span>
+        <span className="tabular-nums">{valor}</span>
       </div>
       <div
         role="progressbar"
@@ -105,20 +107,28 @@ const PARADA = {
 export function ProximoNivel({
   nivel,
   faixa,
+  curto = false,
 }: {
   nivel: NiveisJornada;
   faixa: NivelJornada;
+  /** só a barra que ainda anda: a dos encontros, ou a do tempo quando eles
+   *  já bastam */
+  curto?: boolean;
 }) {
   const p = nivel.proximo!;
+  const soTempo =
+    curto && p.dias != null && p.encontros.atual >= p.encontros.alvo;
   return (
     <>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Barra
-          rotulo={nivel.sessao ? "Sessões" : "Encontros"}
-          atual={p.encontros.atual}
-          alvo={p.encontros.alvo}
-        />
-        {p.dias && (
+      <div className={curto ? "mt-2" : "mt-3 grid gap-3 sm:grid-cols-2"}>
+        {!soTempo && (
+          <Barra
+            rotulo={nivel.sessao ? "Sessões" : "Encontros"}
+            atual={p.encontros.atual}
+            alvo={p.encontros.alvo}
+          />
+        )}
+        {p.dias && (!curto || soTempo) && (
           <Barra
             rotulo="Tempo de programa"
             atual={p.dias.atual}
@@ -171,6 +181,7 @@ export function FaixaDetalhe({
         <DialogTitle>{f.titulo}</DialogTitle>
         <DialogDescription>{descricao}</DialogDescription>
       </DialogHeader>
+      {f.estado === "ganho" && <VerDeNovo festa={festaDaFaixa(f, nivel)} />}
       <Ficha
         itens={[
           ["O que reconhece", f.detalhe],
@@ -179,7 +190,7 @@ export function FaixaDetalhe({
       />
       {f.chave === nivel.proximo?.chave && (
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             O que falta
           </p>
           <ProximoNivel nivel={nivel} faixa={f} />

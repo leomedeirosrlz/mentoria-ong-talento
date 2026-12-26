@@ -52,7 +52,7 @@
   isolation: isolate;
   display: grid;
   align-items: center;
-  min-height: clamp(180px, 21cqw, 204px);
+  min-height: 96px;
   height: 100%;
   overflow: hidden;
   border-radius: calc(var(--radius-banner, 1.25rem) - var(--espessura-borda));
@@ -70,7 +70,7 @@
   position: absolute;
   right: 0;
   top: 50%;
-  width: clamp(160px, 44cqw, 340px);
+  width: clamp(150px, 30cqw, 220px);
   aspect-ratio: 1;
   transform: translateY(-50%);
   background: url("/banners/retrospectiva-luz.webp") center / cover no-repeat;
@@ -87,23 +87,29 @@
 .vidro canvas[data-pintado] { opacity: 1; }
 .conteudo {
   position: relative;
-  padding: clamp(16px, 2.4cqw, 24px) clamp(18px, 3.6cqw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px clamp(16px, 3.6cqw, 28px);
   pointer-events: none;
 }
 .remetente { display: flex; align-items: center; gap: .52rem; color: #e1e7d4; font-size: .82rem; }
 .remetente > span { display: grid; place-items: center; width: 22px; height: 22px; }
 .titulo {
-  margin: 8px 0 12px;
-  padding-right: .12em;
-  font: 500 clamp(22px, 4.4cqw, 40px)/1.05 var(--font-sans), sans-serif;
-  letter-spacing: -.052em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 clamp(16px, 3cqw, 22px)/1.2 var(--font-sans), sans-serif;
+  letter-spacing: -.02em;
 }
-.titulo em { display: block; font-style: normal; color: #e2f19b; }
+.titulo em { font-style: normal; color: #e2f19b; }
+.acao { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 36px;
+  flex-shrink: 0;
   gap: .5rem;
   padding: 0 1.125rem;
   border-radius: 100px;
@@ -130,21 +136,30 @@
   .capa:hover .cta svg { transform: translate(2px,-2px); }
 }
 @container (max-width: 530px) {
-  .vidro { right: -28px; width: clamp(160px, 46cqw, 232px); top: 48%; }
+  .vidro { right: -28px; width: 160px; }
   .conteudo { background: linear-gradient(90deg, #101c1b70, #101c1b2a 48%, transparent 64%); }
 }
 @container (max-width: 440px) {
-  .papel { min-height: 176px; }
-  .vidro { right: -24px; top: 46%; width: clamp(150px, 44cqw, 194px); }
-  .titulo { font-size: clamp(22px, 6.4cqw, 26px); margin-block: 8px 12px; }
-  .titulo span { display: block; }
+  .vidro { right: -24px; width: 150px; }
 }
+@media (min-width: 640px) {
+  .papel { min-height: 120px; }
+  .conteudo { gap: 12px; }
+  .cta { min-height: 40px; }
+}
+/* slide estreito: a Liza sairia cortada ao lado do botão */
 @container (max-width: 340px) {
   .vidro { right: -32px; }
   .conteudo { padding-inline: 16px; }
 }
 @container (max-width: 310px) {
   .vidro { right: -40px; }
+}
+/* slide estreito: a arte recua pra não passar por baixo do título, e a Liza sairia cortada */
+@container (max-width: 360px) {
+  .remetente { display: none; }
+  .vidro { right: -84px; }
+  .conteudo { background: linear-gradient(90deg, #101c1b 0 72%, #101c1b80 84%, transparent 94%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .vidro canvas, .cta svg { transition: none; }

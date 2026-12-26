@@ -109,10 +109,14 @@ function AcoesItem({
   item,
   dupla,
   primario,
+  destaque = false,
 }: {
   item: AgendaItem;
   dupla: Dupla | undefined;
   primario: boolean;
+  /** no bloco do próximo compromisso: botões em linha própria, e sem ação
+   *  urgente sobra um caminho à vista (abrir a dupla) */
+  destaque?: boolean;
 }) {
   const router = useRouter();
   const [dialogo, setDialogo] = useState<DialogoItem | null>(null);
@@ -189,7 +193,9 @@ function AcoesItem({
     <>
       <div
         className={cn(
-          primaria
+          destaque
+            ? "flex flex-wrap items-center gap-2"
+            : primaria
             ? "flex w-full flex-wrap items-center justify-start gap-2 ps-[4.25rem] sm:ms-auto sm:w-auto sm:shrink-0 sm:justify-end sm:self-center sm:ps-0"
             : "ms-auto flex shrink-0 items-center self-start"
         )}
@@ -229,6 +235,11 @@ function AcoesItem({
             <CalendarPlus aria-hidden />
             Agendar encontro
           </Button>
+        )}
+        {destaque && primaria == null && item.duplaId && (
+          <Link href={`/duplas/${item.duplaId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Abrir dupla
+          </Link>
         )}
         <AcoesMenu itens={itensMenu} label={`Ações: ${item.titulo}`} />
       </div>
@@ -273,6 +284,41 @@ function AcoesItem({
           />
         )}
     </>
+  );
+}
+
+/** O próximo compromisso com hora, da própria pessoa: a resposta da tela. */
+function Proximo({
+  quando,
+  item,
+  dupla,
+  primario,
+}: {
+  quando: string;
+  item: AgendaItem;
+  dupla: Dupla | undefined;
+  primario: boolean;
+}) {
+  return (
+    <section aria-label="Próximo compromisso">
+      <p className="text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
+        {quando} às {item.hora}
+      </p>
+      <h2 className="mt-1 text-sm">{item.titulo}</h2>
+      {item.meta.map((m) => (
+        <p key={m} className="mt-0.5 text-xs text-muted-foreground">
+          {m}
+        </p>
+      ))}
+      {item.estado && item.estado !== "agendado" && (
+        <p className="mt-1.5">
+          <Tag tom={item.tom}>{item.estado}</Tag>
+        </p>
+      )}
+      <div className="mt-3">
+        <AcoesItem item={item} dupla={dupla} primario={primario} destaque />
+      </div>
+    </section>
   );
 }
 
@@ -440,9 +486,9 @@ function PendenciasBanner({
     <Collapsible.Root
       open={aberto}
       onOpenChange={setAberto}
-      className="rounded-xl border border-border bg-card"
+      className="border-y border-border/60"
     >
-      <Collapsible.Trigger className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3.5 text-left text-sm font-medium transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4">
+      <Collapsible.Trigger className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span
           aria-hidden
           className="size-2 shrink-0 rounded-full bg-[var(--warn)]"
@@ -464,7 +510,7 @@ function PendenciasBanner({
         keepMounted
         className="h-[var(--collapsible-panel-height)] overflow-hidden opacity-100 transition-[height,opacity] duration-200 data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 [&[hidden]:not([hidden='until-found'])]:hidden"
       >
-        <ul className="divide-y divide-border/60 border-t border-border/60 px-3.5 sm:px-4">
+        <ul className="divide-y divide-border/60 border-t border-border/60">
           {avisos.map((av) => (
             <LinhaAviso
               key={av.id}
@@ -488,25 +534,17 @@ function Secao({
   /** id do item que renderiza o CTA decisivo preenchido — um por contexto. */
   primarioId: string | null;
 }) {
-  const vazia = secao.grupos.length === 0;
+  // dia sem nada não ocupa bloco
+  if (secao.grupos.length === 0) return null;
   return (
     <section aria-label={`Agenda de ${secao.titulo.toLowerCase()}`}>
       <div className="flex items-baseline gap-2.5">
-        <h2 className="text-base font-semibold">{secao.titulo}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{secao.titulo}</h2>
         {secao.sub && (
           <p className="text-xs text-muted-foreground">{secao.sub}</p>
         )}
       </div>
       <div className="mt-2.5 space-y-2">
-        {vazia && (
-          <p className="max-sm:border-t max-sm:border-dashed max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:border sm:border-dashed sm:px-5 sm:py-3 text-sm text-muted-foreground">
-            {secao.id === "hoje"
-              ? "Nada para hoje."
-              : secao.id === "amanha"
-                ? "Nada para amanhã."
-                : "Nada marcado depois de amanhã."}
-          </p>
-        )}
         {secao.grupos.map((g) => (
           <div key={g.dia ?? "sem-data"}>
             {g.rotulo && (
@@ -594,6 +632,34 @@ export function AgendaMinha({
     return null;
   }, [secoes]);
 
+  const proximo = (() => {
+    for (const secao of secoes)
+      for (const g of secao.grupos) {
+        // o de hoje que já acabou segue na lista, mas não é o "próximo"
+        const item = g.itens.find((i) => {
+          if ((i.tipo !== "encontro" && i.tipo !== "sessao_esp") || !i.hora || i.convidado) return false;
+          const inicio = i.encontro?.data_hora;
+          return (
+            !inicio ||
+            new Date(inicio).getTime() + Math.max(i.encontro!.duracao_min, 0) * 60_000 >= agora
+          );
+        });
+        if (item) {
+          const quando =
+            secao.id === "hoje" ? "Hoje" : secao.id === "amanha" ? "Amanhã" : (g.rotulo ?? secao.titulo);
+          return { item, quando };
+        }
+      }
+    return null;
+  })();
+  // o destacado não se repete na lista
+  const lista = secoes.map((secao) => ({
+    ...secao,
+    grupos: secao.grupos
+      .map((g) => ({ ...g, itens: g.itens.filter((i) => i.id !== proximo?.item.id) }))
+      .filter((g) => g.itens.length > 0),
+  }));
+
   if (duplas.length === 0) {
     return (
       <Card mobileFlat="section">
@@ -609,7 +675,15 @@ export function AgendaMinha({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-3xl space-y-6">
+      {proximo && (
+        <Proximo
+          quando={proximo.quando}
+          item={proximo.item}
+          dupla={proximo.item.duplaId ? duplasPorId.get(proximo.item.duplaId) : undefined}
+          primario={proximo.item.id === primarioAcaoId}
+        />
+      )}
       {/* com uma dupla só não há o que filtrar */}
       {duplas.filter((d) => d.status === "ativa").length > 1 && (
         <div className="flex items-center gap-2">
@@ -642,17 +716,13 @@ export function AgendaMinha({
         </div>
       )}
 
-      <div className="max-w-3xl space-y-6">
-        <PendenciasBanner avisos={avisos} duplasPorId={duplasPorId} />
-        {secoes.map((s) => (
-          <Secao
-            key={s.id}
-            secao={s}
-            duplasPorId={duplasPorId}
-            primarioId={primarioAcaoId}
-          />
-        ))}
-      </div>
+      <PendenciasBanner avisos={avisos} duplasPorId={duplasPorId} />
+      {lista.map((s) => (
+        <Secao key={s.id} secao={s} duplasPorId={duplasPorId} primarioId={primarioAcaoId} />
+      ))}
+      {!proximo && lista.every((s) => s.grupos.length === 0) && (
+        <p className="text-sm text-muted-foreground">Nada marcado.</p>
+      )}
     </div>
   );
 }

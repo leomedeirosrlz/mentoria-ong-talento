@@ -399,9 +399,9 @@ test.describe("demo — chamados (WP1)", () => {
     await page.goto("/jovem");
 
     const fazer = page.getByRole("region", { name: "Para fazer agora" });
-    // a lista mostra 3 à vista e o resto em "e mais N" — as pendências de
+    // a lista mostra 3 à vista e o resto em "Ver mais N" — as pendências de
     // chamado (prioridade 50 do motor) ficam no painel recolhido
-    await fazer.getByRole("button", { name: /e mais \d+/ }).click();
+    await fazer.getByRole("button", { name: /Ver mais \d+/ }).click();
     // CHA-000147 em atendimento com a Marina E com resposta pública →
     // "Marina respondeu seu pedido", assunto de contexto e "Ver resposta"
     await expect(
@@ -449,7 +449,7 @@ test.describe("demo — chamados (WP1)", () => {
     // 390px sem overflow horizontal (re-navega → recolhe → expande de novo)
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/jovem");
-    await fazer.getByRole("button", { name: /e mais \d+/ }).click();
+    await fazer.getByRole("button", { name: /Ver mais \d+/ }).click();
     await expect(
       fazer.getByText("Marina respondeu seu pedido")
     ).toBeVisible();

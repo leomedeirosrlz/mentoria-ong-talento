@@ -17,6 +17,7 @@ import type {
   SolicitacaoProposta,
 } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
@@ -73,6 +74,7 @@ export function DemandasEspecialista({
   const router = useRouter();
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<FiltroMural>("todos");
+  const [verTodos, setVerTodos] = useState(false);
   /** Pedidos que a corrida de aceite levou — o card fica no lugar (a RPC já
    *  respondeu "não está mais aberta") mas sem ações, até o refresh tirar
    *  ele do mural. */
@@ -114,6 +116,16 @@ export function DemandasEspecialista({
     return menciona(filtro);
   });
 
+  // o que espera resposta desta pessoa nunca fica atrás do "Ver os outros"
+  const esperaPorMim = (s: SolicitacaoEspecialista) =>
+    s.especialista_desejado_id === meuId ||
+    (s.status_efetivo ?? s.status) === "contra_proposta";
+  const mostrados =
+    verTodos || buscaNorm || filtro !== "todos"
+      ? visiveis
+      : visiveis.filter((s, i) => i < 2 || esperaPorMim(s));
+  const escondidos = visiveis.length - mostrados.length;
+
   const aceitas = solicitacoes.filter(
     (s) =>
       (s.status_efetivo ?? s.status) === "aceita" &&
@@ -146,7 +158,7 @@ export function DemandasEspecialista({
     <section aria-label="Pedidos de mentoria especializada">
       <details id="mural-especialista" className="group scroll-mt-20" open={inicialAberto || undefined}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg py-2 pr-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-          <h2 className="text-base font-semibold">
+          <h2 className="text-lg font-semibold tracking-tight">
             Pedidos de especialista{" "}
             <span className="text-sm font-normal tabular-nums text-muted-foreground">
               ({emAberto.length})
@@ -249,7 +261,7 @@ export function DemandasEspecialista({
           </p>
         ) : (
           <ul className="space-y-3">
-            {visiveis.map((s) => {
+            {mostrados.map((s) => {
               const praMim = s.especialista_desejado_id === meuId;
               const negociando =
                 (s.status_efetivo ?? s.status) === "contra_proposta";
@@ -336,11 +348,16 @@ export function DemandasEspecialista({
             })}
           </ul>
         )}
+        {escondidos > 0 && (
+          <Button variant="outline" onClick={() => setVerTodos(true)}>
+            {escondidos === 1 ? "Ver o outro pedido" : `Ver os outros ${escondidos} pedidos`}
+          </Button>
+        )}
 
         {aceitas.length > 0 && (
           <Card mobileFlat="section">
             <CardContent className="space-y-1">
-              <p className="pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <p className="pb-1 text-sm font-semibold">
                 Sessões confirmadas
               </p>
               <ul className="divide-y divide-border/60">

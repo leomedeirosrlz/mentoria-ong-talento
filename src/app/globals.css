@@ -1188,3 +1188,76 @@
     corner-shape: squircle;
   }
 }
+
+/* ---------- conquistas (spec 042): o ritmo da comemoração. Só transform e
+   opacity; o guarda global de prefers-reduced-motion zera o que sobrar. */
+.cq-entra {
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  transition:
+    opacity 220ms ease-out,
+    transform 380ms cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+.cq-veio {
+  opacity: 1;
+  transform: none;
+}
+@keyframes cq-chega {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(0.86); }
+}
+/* antecipação: treme cada vez mais e encolhe antes de estourar */
+@keyframes cq-treme {
+  0% { transform: scale(0.86) rotate(0); }
+  15% { transform: scale(0.87) rotate(-4deg); }
+  30% { transform: scale(0.86) rotate(4deg); }
+  45% { transform: scale(0.85) rotate(-7deg); }
+  60% { transform: scale(0.84) rotate(7deg); }
+  75% { transform: scale(0.81) rotate(-9deg); }
+  88% { transform: scale(0.78) rotate(8deg); }
+  100% { transform: scale(0.74) rotate(0); }
+}
+@keyframes cq-estoura {
+  0% { transform: scale(0.74); }
+  38% { transform: scale(1.22); }
+  62% { transform: scale(0.94); }
+  82% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+@keyframes cq-anel {
+  from { opacity: 1; transform: scale(0.7); }
+  to { opacity: 0; transform: scale(2.1); }
+}
+@keyframes cq-raios {
+  from { opacity: 0; transform: scale(0.3) rotate(0); }
+}
+@keyframes cq-gira {
+  to { rotate: 360deg; }
+}
+@keyframes cq-liza {
+  from { opacity: 0; transform: translateY(24px) scale(0.3); }
+}
+@keyframes cq-espia {
+  0%, 76%, 100% { transform: rotate(0); }
+  80% { transform: rotate(-9deg); }
+  84% { transform: rotate(9deg); }
+  88% { transform: rotate(-6deg); }
+  92% { transform: rotate(4deg); }
+}
+.cq-chega { animation: cq-chega 260ms cubic-bezier(0.2, 0, 0, 1) both; }
+.cq-treme { animation: cq-treme var(--cq-treme-ms, 620ms) ease-in both; }
+.cq-estoura { animation: cq-estoura 520ms ease-out both; }
+.cq-anel { animation: cq-anel 640ms cubic-bezier(0.1, 0.6, 0.3, 1) both; }
+.cq-anel-2 { animation-delay: 140ms; }
+.cq-raios {
+  animation:
+    cq-raios 500ms cubic-bezier(0.2, 0, 0, 1) both,
+    cq-gira 28s linear infinite;
+}
+.cq-raios-volta {
+  animation:
+    cq-raios 700ms cubic-bezier(0.2, 0, 0, 1) both,
+    cq-gira 44s linear infinite reverse;
+}
+.cq-liza { animation: cq-liza 480ms 200ms cubic-bezier(0.34, 1.6, 0.64, 1) both; }
+.cq-espia { animation: cq-espia 3.2s ease-in-out infinite; }

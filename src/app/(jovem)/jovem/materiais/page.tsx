@@ -5,8 +5,6 @@ import {
   CaretRight,
   CheckCircle,
   Flag,
-  FolderOpen,
-  UsersThree,
 } from "@phosphor-icons/react/dist/ssr";
 import {
   AvaliarPendenteButton,
@@ -21,6 +19,10 @@ import {
 import { JornadaRascunho } from "@/components/jornada-rascunho";
 import { ReverRespostaDialog } from "@/components/jornada-rever";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Mais } from "@/components/ui/mais";
+import { JovemSecaoRecolhivel } from "@/components/encontro-disclosure";
+import { hrefMaterial, materiaisDoNumero } from "@/lib/materiais";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate, diaMesCurto, TRILHA_LEN } from "@/lib/ciclo";
 import { turmaLonga } from "@/lib/turma";
@@ -29,6 +31,7 @@ import {
   datasOficiaisDe,
   encCorrenteDe,
   estacoesJornada,
+  materialLiberadoParaJovem,
   temStoriesDaJovem,
   momentoRefazerRoda,
   parRoda,
@@ -241,6 +244,26 @@ export default async function JovemMateriais({
   const eventoFim =
     passosGuia.find((e) => e.numero === 16) ?? passosGuia.at(-1) ?? null;
 
+  const doEncontro = materiaisDoNumero({
+    materiais: materiais.filter((m) =>
+      materialLiberadoParaJovem(m, encontroCorrente)
+    ),
+    trilha: "dpp",
+    numero: proximoPendente,
+  })
+    .map((m) => ({
+      titulo: m.titulo,
+      href: hrefMaterial(m, "/jovem/materiais/documento"),
+    }))
+    .filter((m): m is { titulo: string; href: string } => m.href != null);
+  const naEstante = estacoes.filter((e) => e.chave !== "avaliacao_encontro");
+  const abertas = naEstante.filter((e) => e.estado !== "feito");
+  const feitas = naEstante.filter((e) => e.estado === "feito");
+  const entregaAberta =
+    naEstante.find(
+      (e) => e.estado === "a_fazer" && !!e.token && !e.respostas
+    ) ?? null;
+
   const resumo = resumoJornada(estacoes);
   const progresso = resumo.total > 0 ? (resumo.feitas / resumo.total) * 100 : 0;
 
@@ -447,68 +470,82 @@ export default async function JovemMateriais({
 
   return (
     <div className="space-y-6">
-      {/* ---------- hero slim (anti-extensão mobile): UM card só ----------
-          528: o "Próximo marco" virou zona embutida aqui dentro — hero +
-          faixa eram dois cards seguidos (~390px de dobra no mobile). */}
-      <Card mobileFlat className="animate-enter">
-        <CardContent className="space-y-3 max-sm:pt-0 sm:space-y-4 sm:pt-5">
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight">
-                Materiais
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {dupla.turma ? `${turmaLonga(dupla.turma)} · ` : ""}
-                você está no encontro {proximoPendente} de {TRILHA_LEN.dpp}
-              </p>
-              {fase && (
-                <p className="mt-1.5">
-                  <Badge variant="secondary" className="font-medium">
-                    Fase · {fase}
-                  </Badge>
-                </p>
-              )}
-            </div>
-            {/* no mobile a contagem desce pra ponta da barra — o bloco
-                text-3xl só existe no desktop, onde ele nunca embrulha */}
-            <div className="hidden text-right sm:block">
-              <p className="text-3xl font-bold leading-none tabular-nums">
-                {resumo.feitas}
-                <span className="text-lg font-semibold text-muted-foreground">
-                  /{resumo.total}
-                </span>
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                entregas feitas
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <div
-              className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted sm:h-2.5"
-              role="img"
-              aria-label={`${resumo.feitas} de ${resumo.total} entregas feitas`}
+      <header>
+        <h1 className="text-xl font-semibold tracking-tight">Materiais</h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {dupla.turma ? `${turmaLonga(dupla.turma)} · ` : ""}
+          você está no encontro {proximoPendente} de {TRILHA_LEN.dpp}
+        </p>
+        {fase && (
+          <p className="text-xs text-muted-foreground">Fase · {fase}</p>
+        )}
+      </header>
+
+      {/* responde "o que uso neste encontro?": a entrega aberta vem antes do
+          material de leitura */}
+      <section
+        aria-labelledby="do-encontro-titulo"
+        className={cn(
+          "rounded-xl",
+          entregaAberta || doEncontro[0]
+            ? "bg-[var(--destaque-suave)] p-4 sm:p-6"
+            : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+        )}
+      >
+        <h2 id="do-encontro-titulo" className="text-sm text-muted-foreground">
+          {entregaAberta || doEncontro[0]
+            ? `Para o ${proximoPendente}º encontro`
+            : `Nada novo para ler no ${proximoPendente}º encontro.`}
+        </h2>
+        {(entregaAberta || doEncontro[0]) && (
+          <p className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
+            {entregaAberta?.titulo ?? doEncontro[0]?.titulo}
+          </p>
+        )}
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-2",
+            (entregaAberta || doEncontro[0]) && "mt-3.5"
+          )}
+        >
+          {entregaAberta ? (
+            <Link
+              href={`/f/${entregaAberta.token}`}
+              className={cn(buttonVariants({ size: "lg" }), "h-12 w-full sm:w-auto")}
             >
-              <div
-                className="h-full rounded-full bg-[var(--brand-lime)]"
-                style={{ width: `${progresso}%` }}
-              />
-            </div>
-            <p className="text-xs font-semibold tabular-nums text-muted-foreground sm:hidden">
-              {resumo.feitas}
-              <span className="font-normal">/{resumo.total}</span>
-            </p>
-          </div>
-          {/* ---------- "Próximo marco" (485/515 + 528 embutido) — só o
-              próximo marco de ação ainda não ganho; é a linha de próximo
-              passo do card (a "Próxima parada" morreu na 528: a estante
-              logo abaixo já mostra a estação trancada com a mesma data).
-              Os ganhos moram na estante do perfil e a faixa só aponta
-              pra ela. Sem gesto próprio: não compete com o
-              agendar/registrar da home. ---------- */}
-          <MarcosACaminho marcos={conq.marcos} embutido />
-        </CardContent>
-      </Card>
+              Responder
+            </Link>
+          ) : doEncontro[0] ? (
+            <a
+              href={doEncontro[0].href}
+              className={cn(buttonVariants({ size: "lg" }), "h-12 w-full sm:w-auto")}
+            >
+              Abrir
+            </a>
+          ) : (
+            <a
+              href="#acervo"
+              className={buttonVariants({ variant: "outline", size: "lg" })}
+            >
+              Ver o acervo
+            </a>
+          )}
+        </div>
+        {doEncontro.length > (entregaAberta ? 0 : 1) && (
+          <ul className="mt-2 text-sm">
+            {doEncontro.slice(entregaAberta ? 0 : 1).map((m) => (
+              <li key={m.href}>
+                <a
+                  href={m.href}
+                  className="inline-flex min-h-11 items-center underline underline-offset-4"
+                >
+                  {m.titulo}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* ---------- sub-nav de página ---------- */}
       <nav
@@ -543,13 +580,23 @@ export default async function JovemMateriais({
         aria-labelledby="meus-instrumentos-titulo"
         className="scroll-mt-28 space-y-4 md:scroll-mt-14"
       >
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div>
-            <h2 id="meus-instrumentos-titulo" className="text-base font-semibold">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex items-center gap-3">
+            <h2 id="meus-instrumentos-titulo" className="text-lg font-semibold tracking-tight">
               Meus instrumentos
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Os próximos abrem no encontro certo.
+            <div
+              className="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
+              role="img"
+              aria-label={`${resumo.feitas} de ${resumo.total} entregas feitas`}
+            >
+              <div
+                className="h-full rounded-full bg-[var(--brand-lime)]"
+                style={{ width: `${progresso}%` }}
+              />
+            </div>
+            <p className="text-xs tabular-nums text-muted-foreground">
+              {resumo.feitas}/{resumo.total}
             </p>
           </div>
           {/* histórico da recorrente — com pendência o acesso mora no
@@ -588,48 +635,53 @@ export default async function JovemMateriais({
             </span>
           </div>
         )}
-        <div className="grid grid-cols-1 items-start max-sm:divide-y max-sm:divide-border/60 max-sm:border-t max-sm:border-border/60 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
-          {/* ordem do guia: as 4 de construção e as duas de fechamento —
-              a recorrente mora no banner/histórico, não aqui. O "Ler o
-              guia" é a tira de rodapé dentro da borda do card (486) —
-              leitura em hierarquia secundária, um gesto por card segue */}
-          {estacoes
-            .filter((est) => est.chave !== "avaliacao_encontro")
-            .map((est) => (
-              <InstrumentoCard
-                key={est.chave}
-                est={est}
-                {...propsEstacao(est.chave)}
-              />
+        {abertas.length > 0 && (
+          <div className={ESTANTE}>
+            {abertas.map((est) => (
+              <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
             ))}
-        </div>
+          </div>
+        )}
+        {feitas.length > 0 && (
+          <Mais rotulo="Feitos" resumo={String(feitas.length)}>
+            <div className={ESTANTE}>
+              {feitas.map((est) => (
+                <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
+              ))}
+            </div>
+          </Mais>
+        )}
         {/* a bandeira terminal — o encontro 16 da turma dela */}
         <p className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
           <Flag size={14} className="shrink-0" aria-hidden />
           {eventoFim?.numero != null && eventoFim.data != null
             ? `Encontro ${eventoFim.numero} · ${formatDate(eventoFim.data)}`
             : "Encontro 16"}
-          <span className="font-semibold text-foreground">
-            Celebração da jornada
-          </span>
+          <span className="text-foreground">Celebração da jornada</span>
         </p>
+        <MarcosACaminho marcos={conq.marcos} embutido />
       </section>
 
       {/* REALIZA-359 — a retrospectiva DELA: mesma tela derivada da
           ficha, alimentada só pelo recorte mentee (sem notas do mentor,
           sem a autoavaliação dele — o bloco nem renderiza) */}
       {retroJovem && (
-        <div id="retrospectiva" className="space-y-3">
+        <div className="space-y-3">
           {temStories && (
             <Link
               href={CONVITE_RETROSPECTIVA.acaoPrincipal.href}
               prefetch={false}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--brand-lime)] px-5 font-medium text-[var(--brand-ink)]"
+              className={buttonVariants({ variant: "outline", size: "lg" })}
             >
               Ver minha retrospectiva <CaretRight size={16} aria-hidden />
             </Link>
           )}
-          <RetrospectivaJornada dados={retroJovem} />
+          <JovemSecaoRecolhivel
+            ancora="retrospectiva"
+            titulo="Resumo da jornada"
+          >
+            <RetrospectivaJornada dados={retroJovem} />
+          </JovemSecaoRecolhivel>
         </div>
       )}
 
@@ -637,15 +689,11 @@ export default async function JovemMateriais({
           mentor publica. A coleta ficou fora da plataforma (decisão Leo,
           out/2026) — o que mora aqui é só a devolutiva já consolidada */}
       {consolidadoTerc && (
-        <section
-          aria-labelledby="terceiros-titulo"
-          className="scroll-mt-28 space-y-3 md:scroll-mt-14"
+        <JovemSecaoRecolhivel
+          ancora="terceiros-titulo"
+          titulo="Como as pessoas próximas te veem"
         >
-          <h2 id="terceiros-titulo" className="flex items-center gap-2 text-base font-semibold">
-            <UsersThree size={18} className="text-muted-foreground" aria-hidden />
-            Como as pessoas próximas te veem
-          </h2>
-          <Card mobileFlat="section" className="animate-enter">
+          <Card mobileFlat="section">
             <CardContent>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">
                 {consolidadoTerc.consolidado}
@@ -656,7 +704,7 @@ export default async function JovemMateriais({
               </p>
             </CardContent>
           </Card>
-        </section>
+        </JovemSecaoRecolhivel>
       )}
 
       {/* ---------- acervo: a biblioteca, agora progressiva (REALIZA-160 —
@@ -666,23 +714,10 @@ export default async function JovemMateriais({
         aria-labelledby="acervo-titulo"
         className="scroll-mt-28 space-y-4 md:scroll-mt-14"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2
-              id="acervo-titulo"
-              className="flex items-center gap-2 text-base font-semibold"
-            >
-              <FolderOpen
-                size={18}
-                className="text-muted-foreground"
-                aria-hidden
-              />
-              Acervo
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Para ler e consultar quando quiser. Não conta no seu progresso.
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="acervo-titulo" className="text-lg font-semibold tracking-tight">
+            Acervo
+          </h2>
           <BibliotecaViewToggle superficie="jovem" total={materiais.length} />
         </div>
         <MateriaisLista
@@ -696,6 +731,9 @@ export default async function JovemMateriais({
 }
 
 // ---------- "Meus instrumentos" — os cards-produto (v5c) ----------
+
+const ESTANTE =
+  "grid grid-cols-1 items-start max-sm:divide-y max-sm:divide-border/60 max-sm:border-t max-sm:border-border/60 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4";
 
 /** Sub-rótulo do título — a linha curta do mock v5c que situa o formato
  *  sem repetir o nome ("leitura inicial", "modelo SMART"). */

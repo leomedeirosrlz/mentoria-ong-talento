@@ -35,6 +35,7 @@ export function Placar({
   rotulo: string;
   className?: string;
 }) {
+  const temTecla = itens.some((i) => i.href || i.aoTocar);
   return (
     <ul
       aria-label={rotulo}
@@ -42,14 +43,21 @@ export function Placar({
     >
       {itens.map((i) => (
         <li key={i.id} className="min-w-0 sm:min-w-32 sm:flex-1">
-          <Casa item={i} />
+          <Casa item={i} alinhada={temTecla} />
         </li>
       ))}
     </ul>
   );
 }
 
-function Casa({ item: { n, rotulo, tom = "neutro", href, aoTocar, ativo } }: { item: ItemPlacar }) {
+function Casa({
+  item: { n, rotulo, tom = "neutro", href, aoTocar, ativo },
+  alinhada,
+}: {
+  item: ItemPlacar;
+  /** com teclas ao lado, o número solto segue a margem delas */
+  alinhada: boolean;
+}) {
   const conteudo = (
     <>
       <span
@@ -85,5 +93,5 @@ function Casa({ item: { n, rotulo, tom = "neutro", href, aoTocar, ativo } }: { i
         {conteudo}
       </Link>
     );
-  return <div className={cn(caixa, "px-0")}>{conteudo}</div>;
+  return <div className={cn(caixa, !alinhada && "px-0")}>{conteudo}</div>;
 }

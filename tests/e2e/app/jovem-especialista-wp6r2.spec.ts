@@ -240,6 +240,7 @@ test.describe("WP6-R2 — encaixa e autor da sugestão", () => {
     await expect(
       sugestoes.getByText("Otávio Martins sugeriu um especialista pra você")
     ).toBeVisible();
+    await sugestoes.getByRole("button", { name: "Ver detalhes" }).click();
     await expect(sugestoes.getByText(/Pensando em:/)).toBeVisible();
     await expect(sugestoes.getByText(/Luísa/)).toBeVisible();
   });

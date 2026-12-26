@@ -86,6 +86,7 @@ test.describe("demo — Materiais do mentorado", () => {
     const trilha = page.locator(
       'section[aria-labelledby="meus-instrumentos-titulo"]'
     );
+    await trilha.getByRole("button", { name: /^Feitos/ }).click();
     for (const titulo of [
       "Roda da Vida · leitura inicial",
       "Construindo a sua Visão",
@@ -139,6 +140,7 @@ test.describe("demo — Materiais do mentorado", () => {
     const trilha = page.locator(
       'section[aria-labelledby="meus-instrumentos-titulo"]'
     );
+    await trilha.getByRole("button", { name: /^Feitos/ }).click();
     await trilha
       .getByRole("button", { name: /Roda da Vida · leitura inicial/ })
       .click();
@@ -200,9 +202,6 @@ test.describe("demo — Materiais do mentorado", () => {
     const acervo = page.locator("section#acervo");
     await expect(
       acervo.getByRole("heading", { name: "Acervo" })
-    ).toBeVisible();
-    await expect(
-      acervo.getByText(/Para ler e consultar quando quiser/)
     ).toBeVisible();
     // o acervo do mentorado é `todos` + `mentorado` (0139/0167): guias,
     // roteiros e o Feedback Construtivo (instrumento de fala do mentor) não

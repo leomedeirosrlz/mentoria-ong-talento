@@ -223,7 +223,7 @@ async function convergirPiso() {
 
 /** Lista única de pendências do /jovem (REALIZA-493): o item de avaliação
  *  é agregado — "N encontro(s) esperando sua avaliação" — e o "Avaliar"
- *  abre a mais recente (alvoId do motor). Pode cair no "e mais N" quando a
+ *  abre a mais recente (alvoId do motor). Pode cair no "Ver mais N" quando a
  *  fila passa de 3 — expande antes de ler. */
 async function abrirAvaliarPendente(page: Page) {
   const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
@@ -231,7 +231,7 @@ async function abrirAvaliarPendente(page: Page) {
     hasText: /esperando sua avaliação/,
   });
   if (!(await item.isVisible().catch(() => false))) {
-    await fazer.getByText(/e mais \d+/).click();
+    await fazer.getByText(/Ver mais \d+/).click();
   }
   await expect(item).toBeVisible();
   // clique pré-hidratação é no-op silencioso (o botão SSR já é visível) —
@@ -289,13 +289,13 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
     ).toBeVisible();
     // a pendência mora na lista única "Para fazer agora" (493): UMA linha
     // agrupada ("1 encontro esperando sua avaliação") com o gesto Avaliar
-    // no mais recente. Passa do 3º à vista cai no "e mais N" — abre antes
+    // no mais recente. Passa do 3º à vista cai no "Ver mais N" — abre antes
     const fazer = page.locator('section[aria-labelledby="fazer-titulo"]');
     const itemAval = fazer.locator("li", {
       hasText: /esperando sua avaliação/,
     });
     if ((await itemAval.count()) === 0)
-      await fazer.getByText(/e mais \d+/).click();
+      await fazer.getByText(/Ver mais \d+/).click();
     await itemAval.getByRole("button", { name: "Avaliar" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
@@ -451,7 +451,7 @@ test.describe("avaliação estrela do jovem (REALIZA-109)", () => {
       hasText: /esperando sua avaliação/,
     });
     if ((await itemAval.count()) === 0)
-      await fazer.getByText(/e mais \d+/).click();
+      await fazer.getByText(/Ver mais \d+/).click();
     await itemAval.getByRole("button", { name: "Avaliar" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(/14º encontro/)).toBeVisible();

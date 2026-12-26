@@ -21,14 +21,12 @@ vi.mock("@/lib/actions", () => ({
   salvarLinkEncontro: vi.fn(async () => ({ ok: true })),
 }));
 
-import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
+import { JovemParaFazer } from "@/components/jovem-para-fazer";
 import { SuaSemanaPlano } from "@/components/sua-semana-plano";
 import { suaSemana } from "@/lib/sua-semana";
 import type { PlanoCombinado } from "@/lib/plano-combinado";
-import { perfilDeEncontros } from "@/lib/sugestoes-encontro";
 import { montar } from "./dom";
 
-const HOJE = "2026-11-23";
 
 const planoCom = (over: Partial<PlanoCombinado>): PlanoCombinado => ({
   id: "pl-1",
@@ -53,61 +51,24 @@ const links = (alvo: ParentNode) =>
     href: a.getAttribute("href") ?? "",
   }));
 
-describe("ProximoEncontro — o plano entra em TODO ramo (P0)", () => {
-  const agendar = {
-    duplaId: "d-1",
-    numero: 7,
-    numeros: [7, 8],
-    comQuem: "Ricardo",
-    sugestoes: {
-      perfil: perfilDeEncontros([], new Date(`${HOJE}T12:00:00-03:00`)),
-      datas: [],
-      disponibilidade: null,
-      janela: null,
-      ocupados: [],
-      principal: { data: "2026-11-24", hora: "19:00", origem: "padrao" as const },
-      duracaoMin: 60,
-      hoje: HOJE,
-    },
-  };
-
-  it("sem encontro futuro e com sugestão: o combinado renderiza no mesmo cartão", () => {
+describe("Home do jovem — o combinado aparece uma vez só", () => {
+  it("o combinado mora só em \"Para fazer agora\", mesmo sem pendência", () => {
     const { alvo, desmontar } = montar(
-      <ProximoEncontro
-        proximo={null}
-        rotulo={null}
-        hoje={HOJE}
-        agendar={agendar}
-        linkEditavel={false}
-        emCurso
-        concluida={false}
+      <JovemParaFazer
+        pendencias={[]}
+        totalAntesPromocao={1}
+        encontros={{}}
+        pendentes={[]}
+        retro={{ duplaId: null, numeros: [] }}
         primeiroNome="Bia"
         plano={<div data-slot="semana">o combinado da dupla</div>}
       />
     );
-    const secao = alvo.querySelector("section")!;
-    expect(secao.textContent).toContain("7º encontro com Ricardo");
+    const secao = alvo.querySelector('section[aria-labelledby="fazer-titulo"]')!;
     expect(secao.querySelector('[data-slot="semana"]')?.textContent).toBe(
       "o combinado da dupla"
     );
-    desmontar();
-  });
-
-  it("sem sugestão viável o ramo antigo também leva o plano", () => {
-    const { alvo, desmontar } = montar(
-      <ProximoEncontro
-        proximo={null}
-        rotulo={null}
-        hoje={HOJE}
-        agendar={{ ...agendar, sugestoes: null }}
-        linkEditavel={false}
-        emCurso
-        concluida={false}
-        primeiroNome="Bia"
-        plano={<div data-slot="semana">o combinado da dupla</div>}
-      />
-    );
-    expect(alvo.querySelector('[data-slot="semana"]')).not.toBeNull();
+    expect(secao.textContent).not.toContain("Tudo em dia");
     desmontar();
   });
 });
@@ -241,29 +202,6 @@ describe("SuaSemanaPlano — CTA e pill por estado", () => {
       proximoNumero: 6,
     })!;
     const { alvo, desmontar } = montar(
-      <ProximoEncontro
-        proximo={{
-          id: "e-6",
-          dupla_id: "d-1",
-          numero: 6,
-          data_hora: "2026-12-15T22:00:00Z",
-          realizado_em: null,
-          duracao_min: 60,
-          status: "agendado",
-          link: "https://meet.google.com/abc-defg-hij",
-          motivo_reagendamento: null,
-          created_by: null,
-          sessao_id: null,
-        }}
-        adiantado
-        rotulo="6º encontro com Ricardo"
-        hoje={HOJE}
-        agendar={null}
-        linkEditavel
-        emCurso
-        concluida={false}
-        primeiroNome="Bia"
-        plano={
           <SuaSemanaPlano
             {...base}
             perspectiva="jovem"
@@ -274,16 +212,9 @@ describe("SuaSemanaPlano — CTA e pill por estado", () => {
             acaoSecundaria
             materiais={[{ href: "/materiais/roteiro-6", titulo: "Roteiro do 6º" }]}
           />
-        }
-      />
     );
-    const secao = alvo.querySelector("section")!;
-    const cardAmarelo = secao.querySelector('[data-slot="proximo-encontro-card"]')!;
-    const faixa = secao.querySelector('[data-slot="semana-plano-faixa"]')!;
-    expect(cardAmarelo).not.toBeNull();
+    const faixa = alvo.querySelector('[data-slot="semana-plano-faixa"]')!;
     expect(faixa).not.toBeNull();
-    // faixa fica fora do card amarelo, mas dentro da mesma seção
-    expect(cardAmarelo.contains(faixa)).toBe(false);
     // contagem aparece uma única vez (no cabeçalho da faixa, não repetida acima da barra)
     expect(faixa.textContent?.match(/0 de 2 feitos/g)).toHaveLength(1);
     // disclosure de roteiro/materiais preservado funcional

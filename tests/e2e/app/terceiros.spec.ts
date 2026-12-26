@@ -130,6 +130,9 @@ test("fluxo completo: convite → resposta pública → consolidado pro jovem", 
   await expect(
     page.getByRole("heading", { name: "Como as pessoas próximas te veem" })
   ).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("button", { name: "Como as pessoas próximas te veem" })
+    .click();
   await expect(page.getByText(CONSOLIDADO)).toBeVisible();
   await expect(page.getByText(CONVIDADO)).toHaveCount(0);
 });

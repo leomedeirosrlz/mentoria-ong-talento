@@ -90,7 +90,6 @@ import {
   rotuloEncontro,
   passosDaTrilha,
   podeEntrarAgora,
-  progressoTrilha,
   saudadeDaDupla,
   SITUACAO_MENTORADO_LABEL,
   toDateStr,
@@ -139,6 +138,7 @@ import { ArquivosDupla } from "@/components/arquivos-dupla";
 import { TrajetoriaAvaliacoes } from "@/components/trajetoria-avaliacoes";
 import { SolicitacaoStatusChip } from "@/components/solicitacao-status-chip";
 import { DevolutivaComposer } from "@/components/devolutivas-card";
+import { Mais } from "@/components/ui/mais";
 import { TrilhaJornada } from "@/components/trilha-jornada";
 import { TrilhaPrazoBadge } from "@/components/trilha-prazo-badge";
 import { TrilhaFechamento } from "@/components/trilha-fechamento";
@@ -152,7 +152,7 @@ import {
   PdmDupla,
   TerceirosDupla,
 } from "./ficha-paineis-lazy";
-import { DuplaMaisMenu, type AcaoSecundariaDupla } from "./mais-menu";
+import { DuplaMaisMenu } from "./mais-menu";
 import { DevolutivaEspecialista } from "@/components/devolutiva-especialista";
 import { MarcoNotifier } from "@/components/marco-notifier";
 import { Badge } from "@/components/ui/badge";
@@ -274,7 +274,7 @@ function linhaDoProximo(
     case "limbo":
       if (!passou) return `Agendado para ${formatDiaHora(enc?.data_hora)}.`;
       return souMentor
-        ? `Estava marcado para ${formatDiaHora(enc?.data_hora)}. Conte como foi ou avise que não aconteceu.`
+        ? `Estava marcado para ${formatDiaHora(enc?.data_hora)}.`
         : `Estava marcado para ${formatDiaHora(enc?.data_hora)} e ainda está sem registro.`;
     case "agendado":
       return `Agendado para ${formatDiaHora(enc?.data_hora)}.`;
@@ -1014,9 +1014,6 @@ export default async function DuplaPage({
     ? (dupla.notas?.find((n) => n.numero === passoAtual.numero)?.texto ?? null)
     : null;
   const guiaAtual = passoAtual && !ehEsp ? guiaDoEncontro(passoAtual.numero) : null;
-  // corta só entre frases: nada do guia se perde
-  const [conducaoInicio, ...conducaoResto] =
-    guiaAtual?.conduzir.split(/(?<=[.!?]”?)\s+(?=\p{Lu}|“)/u) ?? [];
   const chamadaAtual = linkSeguro(encontroAtual?.link);
   const chamadaNoCabecalho =
     !!encontroAtual && noCabecalho.chamadaDe === encontroAtual.id;
@@ -1045,8 +1042,11 @@ export default async function DuplaPage({
     pedidos.push(
       // o pedido em andamento é assunto da ficha: quem abriu (ou a coord)
       // responde a proposta daqui; a thread mostra a mesa
-      <div key="negociacao" className="text-sm max-sm:border-t max-sm:border-border max-sm:pt-4 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-        <p className="text-sm font-semibold text-foreground">Pedido de mentor especialista</p>
+      <div key="negociacao" className="text-sm max-sm:border-t max-sm:border-border sm:rounded-xl sm:bg-card sm:px-4 sm:shadow-[var(--shadow-border)]">
+        <Mais
+          rotulo="Pedido de mentor especialista"
+          aberto={(solEmAberto.status_efetivo ?? solEmAberto.status) !== "aberta"}
+        >
         {(solEmAberto.demanda || solEmAberto.motivo) && (
           <p className="mt-1 whitespace-pre-line break-words">
             {solEmAberto.demanda || solEmAberto.motivo}
@@ -1075,6 +1075,7 @@ export default async function DuplaPage({
               : undefined
           }
         />
+        </Mais>
       </div>
     );
   }
@@ -1172,23 +1173,6 @@ export default async function DuplaPage({
     souCoord && (dupla.status === "ativa" || dupla.status === "pausada")
       ? dupla
       : null;
-  // rotina visível, no máximo duas: "Pedir apoio" nunca se esconde numa
-  // dupla viva; o segundo slot acompanha o momento do calendário. Lado da
-  // equipe: envio de form antes do pedido de especialista.
-  const secundariasFicha = (
-    souMentor
-      ? [
-          podePedirApoio ? "apoio" : null,
-          acaoAgendar ? "agendar" : null,
-          acaoRemarcar ? "remarcar" : null,
-          acaoSolicitar ? "solicitar" : null,
-          acaoSugerir ? "sugerir" : null,
-        ]
-      : [
-          acaoFormulario ? "form" : null,
-          acaoSolicitar ? "solicitar" : null,
-        ]
-  ).filter((a): a is AcaoSecundariaDupla => a != null).slice(0, 2);
   const hrefAnistia = hrefAnistiaNaFicha({
     duplaId: dupla.id,
     papel: souMentor ? "mentor_da_dupla" : souCoord ? "coordenacao" : "outro",
@@ -1254,7 +1238,10 @@ export default async function DuplaPage({
         // o aviso de pendência anterior aparece uma vez, no primeiro passo
         // adiante; repetido em cada linha virava ruído
         // só o registro mais antigo em aberto vem preenchido
-        registroPrimario={pendenteRegistro == null || enc?.id === pendenteRegistro.id}
+        // com a primária no cabeçalho, a linha não repete o botão lima
+        registroPrimario={
+          primarioMentor == null && (pendenteRegistro == null || enc?.id === pendenteRegistro.id)
+        }
         lacunaAnterior={
           enc == null && !passoRegularizado && passo.numero === primeiroComLacuna
             ? proximoNumero
@@ -1352,12 +1339,15 @@ export default async function DuplaPage({
   const proximoPassoTexto = noAtual && passoAtual
     ? linhaDoProximo(noAtual.estado, encontroAtual, passoAtual, passou, souMentor)
     : null;
+  // o botão do topo pede o registro mais antigo; sem o "também", o bloco de
+  // baixo parece contradizê-lo
+  const outroPendente = pendenteRegistro != null && pendenteRegistro.id !== encontroAtual?.id;
   const tituloAtual =
     passoAtual && passou
       ? noAtual?.estado === "limbo"
         ? ehEsp
-          ? `A sessão ${passoAtual.numero} já passou`
-          : `O ${passoAtual.numero}º encontro já passou`
+          ? `A sessão ${passoAtual.numero} ${outroPendente ? "também " : ""}já passou`
+          : `O ${passoAtual.numero}º encontro ${outroPendente ? "também " : ""}já passou`
         : ehEsp
           ? `Falta registrar a sessão ${passoAtual.numero}`
           : `Falta registrar o ${passoAtual.numero}º encontro`
@@ -1414,6 +1404,14 @@ export default async function DuplaPage({
     souMentor && (dupla.status === "ativa" || dupla.status === "pausada");
   const vozVisivel = (souCoord || me.role === "supervisor" || souMentor) &&
     (ehEsp ? souMentor : true);
+  const registrosAcima = souMentor
+    ? [
+        pendenteRegistro && !momento.chamada ? pendenteRegistro.id : null,
+        noCabecalho.registroDe ?? null,
+        podeResolverAtual ? (encontroAtual?.id ?? null) : null,
+        registroQueSobrou?.id ?? null,
+      ].filter((x): x is string => x != null)
+    : [];
   const painelAgora = (
     <>
       <section className="sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
@@ -1442,7 +1440,7 @@ export default async function DuplaPage({
 
       {ehEsp && dupla.demanda && (
         <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-          <h2 className="text-base font-semibold">Contexto</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Contexto</h2>
           <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">
             {dupla.demanda}
           </p>
@@ -1450,7 +1448,7 @@ export default async function DuplaPage({
       )}
       {ehEsp && !dupla.demanda && (
         <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-          <h2 className="text-base font-semibold">Contexto</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Contexto</h2>
           <p className="mt-2 text-sm italic text-muted-foreground">
             {souCoord
               ? "Sem contexto registrado. Edite a dupla pra adicionar."
@@ -1465,28 +1463,15 @@ export default async function DuplaPage({
         aria-labelledby="proximo-encontro"
         className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]"
       >
-        <h2 id="proximo-encontro" className="text-base font-semibold">
+        <h2 id="proximo-encontro" className="text-lg font-semibold tracking-tight">
           {tituloAtual}
         </h2>
         {momento.chamada && outroMarcadoBloco}
         {passoAtual && noAtual ? (
           <div className="mt-3 space-y-3">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden
-                className={cn(
-                  "grid size-8 shrink-0 place-items-center rounded-full font-mono text-xs font-semibold tabular-nums",
-                  noAtual.estado === "agendado"
-                    ? "bg-[var(--brand-lime)]/20 text-foreground ring-1 ring-[var(--brand-lime)]/60"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {passoAtual.numero}
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">{passoAtual.titulo}</p>
-                <p className="mt-0.5 text-sm text-muted-foreground">{proximoPassoTexto}</p>
-              </div>
+            <div>
+              <p className="text-sm">{passoAtual.titulo}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{proximoPassoTexto}</p>
             </div>
             {podeResolverAtual && encontroAtual &&
               (souMentor || (souCoord && noAtual.estado === "limbo")) && (
@@ -1524,28 +1509,13 @@ export default async function DuplaPage({
                 equipe lê o que o encontro cobre */}
             {guiaAtual &&
               (souMentor ? (
-                <div className="max-w-prose text-sm">
-                  <p>
-                    <span className="font-medium">Como conduzir: </span>
-                    <span className="text-muted-foreground">{conducaoInicio}</span>
-                  </p>
-                  {conducaoResto.length > 0 && (
-                    <Collapsible.Root>
-                      <Collapsible.Trigger className="group flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-9">
-                        Ver o passo a passo
-                        <CaretDown size={14} aria-hidden className="transition-transform group-data-[panel-open]:rotate-180" />
-                      </Collapsible.Trigger>
-                      <Collapsible.Panel hiddenUntilFound className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
-                        <p className="pb-1 text-muted-foreground">{conducaoResto.join(" ")}</p>
-                      </Collapsible.Panel>
-                    </Collapsible.Root>
-                  )}
-                </div>
+                <Mais rotulo="Como conduzir">
+                  <p className="max-w-prose text-sm text-muted-foreground">{guiaAtual.conduzir}</p>
+                </Mais>
               ) : (
-                <p className="text-sm">
-                  <span className="font-medium">O que cobre: </span>
-                  <span className="text-muted-foreground">{guiaAtual.cobre}</span>
-                </p>
+                <Mais rotulo="O que cobre">
+                  <p className="max-w-prose text-sm text-muted-foreground">{guiaAtual.cobre}</p>
+                </Mais>
               ))}
             {notaAtual && (
               <div className="rounded-lg bg-muted/50 px-3.5 py-3 text-sm shadow-[var(--shadow-inset)]">
@@ -1661,6 +1631,7 @@ export default async function DuplaPage({
           souStaff={souStaff}
           planoVivo={planoVivoFicha != null}
           recessos={recessosDaFicha}
+          registrosAcima={registrosAcima}
           melhor={
             cenariosPlano?.menorFriccao
               ? {
@@ -1701,7 +1672,7 @@ export default async function DuplaPage({
 
       {pedidos.length > 0 && (
         <section aria-labelledby="pedidos-abertos" className="space-y-3">
-          <h2 id="pedidos-abertos" className="text-base font-semibold">
+          <h2 id="pedidos-abertos" className="text-lg font-semibold tracking-tight">
             Pedidos em aberto
           </h2>
           {pedidos}
@@ -1716,7 +1687,7 @@ export default async function DuplaPage({
           className="scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">Combinados</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Combinados</h2>
             {/* sem WhatsApp o botão fica desabilitado com a razão visível —
                 esconder deixaria o mentor procurando uma ação que sumiu */}
             {souMentor && combinadosPendentes.length > 0 && (
@@ -1729,12 +1700,6 @@ export default async function DuplaPage({
               />
             )}
           </div>
-          <p className="mb-2 mt-1 text-xs text-muted-foreground">
-            Tarefas que a dupla combinou {ehEsp ? "nas sessões" : "nos encontros"}
-            {(souMentor || souCoord) &&
-              (dupla.status === "ativa" || dupla.status === "pausada") &&
-              ". Marque quando forem feitas"}.
-          </p>
           <EncaminhamentosList
             itens={dupla.encaminhamentos}
             duplaId={dupla.id}
@@ -1811,7 +1776,7 @@ export default async function DuplaPage({
       <section aria-labelledby="lista-encontros" className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 id="lista-encontros" className="text-base font-semibold">
+            <h2 id="lista-encontros" className="text-lg font-semibold tracking-tight">
               {ehEsp ? "Sessões" : "Encontros"}
             </h2>
             {/* as datas das linhas são as do guia do ciclo — a dupla confirma
@@ -1850,6 +1815,9 @@ export default async function DuplaPage({
             Essa dupla ainda não tem calendário definido. Escolha um em Editar dupla.
           </p>
         )}
+        {total > 0 && (
+          <TrajetoriaAvaliacoes encontros={dupla.encontros} total={total} sessao={ehEsp} />
+        )}
         {encontrosVisiveis.concat(futurosComPendencia).map(renderEncontro)}
         {encontrosColapsados.length > 0 && (
           <Collapsible.Root>
@@ -1870,7 +1838,7 @@ export default async function DuplaPage({
 
       {ehEsp && (devolutivasFeed.length > 0 || souMentor) && (
         <section aria-labelledby="devolutivas-trilha" className="space-y-3 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-          <h2 id="devolutivas-trilha" className="text-base font-semibold">
+          <h2 id="devolutivas-trilha" className="text-lg font-semibold tracking-tight">
             Devolutivas da trilha
           </h2>
           {devolutivasFeed.length > 0 && (
@@ -2027,7 +1995,7 @@ export default async function DuplaPage({
   const painelPessoas = (
     <>
       <section aria-labelledby="pessoa-mentor" className="sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-        <h2 id="pessoa-mentor" className="text-base font-semibold">
+        <h2 id="pessoa-mentor" className="text-lg font-semibold tracking-tight">
           {ehEsp ? "Mentor especialista" : "Mentor"}
         </h2>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -2065,7 +2033,7 @@ export default async function DuplaPage({
       </section>
 
       <section aria-labelledby="pessoa-mentorado" className="space-y-2 text-sm max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-        <h2 id="pessoa-mentorado" className="text-base font-semibold">
+        <h2 id="pessoa-mentorado" className="text-lg font-semibold tracking-tight">
           Mentorado
         </h2>
         {/* avatar+nome num link só (padrão da lista de pessoas) */}
@@ -2142,13 +2110,17 @@ export default async function DuplaPage({
 
       {dupla.supervisor && (
         <section aria-labelledby="pessoa-supervisor" className="text-sm max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-4 sm:shadow-[var(--shadow-border)]">
-          <h2 id="pessoa-supervisor" className="text-base font-semibold">
+          <h2 id="pessoa-supervisor" className="text-lg font-semibold tracking-tight">
             Auxiliar executivo
           </h2>
           <p className="mt-2">{dupla.supervisor.nome_social ?? dupla.supervisor.nome}</p>
         </section>
       )}
 
+
+      {turmaLonga(dupla.turma) && (
+        <p className="text-sm text-muted-foreground">{turmaLonga(dupla.turma)}</p>
+      )}
 
       {!ehEsp && <DevolutivaEspecialista solicitacoes={solicitacoes} />}
     </>
@@ -2177,8 +2149,8 @@ export default async function DuplaPage({
           redirect server-side não deixa o dialog dar */}
       {remanejada === "1" && <RemanejoFlash origemId={origem?.id ?? null} />}
 
-      {/* cabeçalho: identidade da dupla, estado com o motivo e uma ação */}
-      <header className="relative overflow-hidden rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5">
+      {/* cabeçalho: nomes, o estado numa frase e um botão */}
+      <header>
         {/* no celular os rostos ganham linha própria: ao lado, os nomes
             quebravam no meio do conector */}
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">
@@ -2189,7 +2161,7 @@ export default async function DuplaPage({
             size={40}
             linkar
           />
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-balance">
+          <h1 className="min-w-0 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
             <DuplaNomes
               mentor={dupla.mentor.nome_social ?? dupla.mentor.nome}
               mentorado={dupla.mentorado.nome_social ?? dupla.mentorado.nome}
@@ -2197,58 +2169,22 @@ export default async function DuplaPage({
           </h1>
         </div>
 
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {[
-            turmaLonga(dupla.turma),
-            // sem cronograma não há total: "0 de 0" mentiria
-            total > 0 &&
-              progressoTrilha({ esp: ehEsp, feitos: jornada.feitos, total }),
-            dupla.supervisor &&
-              `auxiliar executivo ${dupla.supervisor.nome_social ?? dupla.supervisor.nome}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-
-        {/* linha "Situação" — texto e sinais, sem chip de botão (o estado
-            do pedido de especialista saiu daqui: mora no card "Pedidos em
-            aberto", review 21/11 #9) */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          <span className="text-xs font-medium text-muted-foreground">
-            Situação
-          </span>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <SemaforoBadge nivel={saude.semaforo} motivo={saude.motivo} />
-          {/* pro mentor o próprio pedido de apoio é eixo separado (WP2):
-              um chamado já recebido ao lado do semáforo real — o tom é
-              "avisamos, relaxa", não alarme */}
-          {souMentor && saude.pediuApoio && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--info-text)] sm:text-[11px]">
-              <HandHeart size={12} aria-hidden />
-              Apoio solicitado
-              <span className="font-normal">· a coordenação entra em contato</span>
+          {/* apoio é eixo separado do semáforo: em dia E com chamado */}
+          {(souMentor ? saude.pediuApoio : saude.apoio.aberto) && (
+            <span className="inline-flex items-center gap-1.5 text-[var(--info-text)]">
+              <HandHeart size={14} aria-hidden />
+              {souMentor
+                ? "Apoio solicitado"
+                : `Apoio aberto${
+                    saude.apoio.origem === "mentorado"
+                      ? " · do mentorado"
+                      : saude.apoio.origem === "ambos"
+                        ? " · dos dois"
+                        : ""
+                  }`}
             </span>
-          )}
-          {/* apoio aberto é eixo separado do semáforo (WP2): pra equipe a
-              jornada pode estar em dia E ter chamado — o pill azul mostra
-              o trabalho sem fingir falha da dupla */}
-          {!souMentor && saude.apoio.aberto && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--info-text)] sm:text-[11px]">
-              <HandHeart size={12} aria-hidden />
-              Apoio aberto
-              {saude.apoio.origem === "mentorado"
-                ? " · do mentorado"
-                : saude.apoio.origem === "ambos"
-                  ? " · dos dois"
-                  : ""}
-            </span>
-          )}
-          {/* trilha sem passos carregados: sairia só a legenda, sem dots */}
-          {total > 0 && (
-            <TrajetoriaAvaliacoes
-              encontros={dupla.encontros}
-              total={total}
-              sessao={ehEsp}
-            />
           )}
           {/* trilha fora do padrão DPP é fato da dupla — aparece como badge
               quieto pra ninguém ler o contador /5 como bug */}
@@ -2322,28 +2258,15 @@ export default async function DuplaPage({
           </p>
         )}
 
-        {/* no celular a primária ocupa a linha inteira e o resto divide em
-            duas colunas (o ímpar estica); no desktop, primária à esquerda e
-            as rotinas à direita */}
-        {/* no celular cada botão tem a largura do próprio rótulo e estica
-            pra fechar a linha: nada de meia coluna quebrando o texto */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-11 max-sm:[&>*]:max-w-full max-sm:[&>*]:shrink max-sm:[&>*]:grow max-sm:[&>*]:whitespace-normal max-sm:[&>*]:text-center max-sm:[&>*>svg]:hidden sm:justify-end">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {temPrimaria && (
             // o Lembrar/Chamar da lista é só ícone no celular; aqui tem largura
             // de sobra pro rótulo
             <div
               data-guia={guiaDaPrimaria}
-              className="flex max-sm:!basis-full sm:mr-auto max-sm:[&>*]:grow max-sm:[&_span]:inline">
+              className="flex [&>*]:min-h-11 max-sm:grow max-sm:[&>*]:h-auto max-sm:[&>*]:grow max-sm:[&>*]:whitespace-normal max-sm:[&_span]:inline">
               {souMentor ? primarioMentor : acaoWA && <DuplaWaAcao {...acaoWA} />}
             </div>
-          )}
-          {hrefAnistia && (
-            <Link
-              href={hrefAnistia}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Regularizar o período
-            </Link>
           )}
           <DuplaMaisMenu
             duplaId={dupla.id}
@@ -2356,7 +2279,7 @@ export default async function DuplaPage({
             editar={podeEditarDupla ? dupla : null}
             encerrar={podeEncerrarTrilha}
             remanejar={acaoRemanejar}
-            secundarias={secundariasFicha}
+            atalhos={hrefAnistia ? [{ href: hrefAnistia, rotulo: "Regularizar o período" }] : []}
             primarioPresente={temPrimaria}
           />
         </div>

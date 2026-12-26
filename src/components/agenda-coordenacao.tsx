@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { PAINEL_AGENDA } from "@/lib/agenda-abas";
 import {
@@ -21,6 +20,7 @@ import type { Interacao } from "@/lib/interacoes";
 import type { CicloEvento, Cronograma, Dupla } from "@/lib/types";
 import { FilaAcompanhar, type LinhaFila } from "@/components/fila-acompanhar";
 import { NumerosSemanaSecao } from "@/components/numeros-semana";
+import { Mais } from "@/components/ui/mais";
 import { SemanaDoPrograma } from "@/components/semana-do-programa";
 import { lembreteDaDupla, mesLongo, semanaIso } from "@/components/agenda-partes";
 
@@ -116,10 +116,13 @@ export function AgendaCoordenacao({
     agoraMs
   );
   const duplasPorId = new Map(duplas.map((d) => [d.id, d]));
-  const sintese =
-    acompanhar.length > 0
-      ? sinteseMonitoramento(acompanhar, resumos, duplas, eventos, agora)
-      : null;
+  const apoioAberto = sinteseMonitoramento(
+    acompanhar,
+    resumos,
+    duplas,
+    eventos,
+    agora
+  ).apoioAberto;
   // as linhas saem daqui já prontas pra boundary client da fila: destino,
   // rótulo, texto do lembrete e telefone resolvem no server — a Dupla
   // cruza inteira (o ⋯ real e o "Quem recebe" precisam dela); CicloEvento
@@ -229,82 +232,21 @@ export function AgendaCoordenacao({
       {abas}
 
       <div id={PAINEL_AGENDA} role="tabpanel" className="space-y-6">
-        {/* faixa de síntese — leitura de 2s do estado da fila, acima dela.
-            Só existe com fila viva (o empty state da seção já cobre o "tudo
-            em dia"); o único número com peso é o de críticas */}
-        {sintese && (
-          <p
-            role="note"
-            aria-label="Síntese do monitoramento"
-            className="text-xs leading-relaxed text-muted-foreground"
-          >
-            <b className="font-semibold text-foreground">
-              {sintese.total} para acompanhar
-            </b>
-            {sintese.criticas > 0 && (
-              <>
-                {" · "}
-                <b className="font-semibold text-foreground">
-                  {sintese.criticas}{" "}
-                  {sintese.criticas === 1 ? "urgente" : "urgentes"}
-                </b>
-              </>
-            )}
-            {/* "sem agendamento" aqui = denominador das linhas-resumo
-                (semAgendamento), não o motivo sem_data da fila — o rótulo
-                casa com o "N sem agendamento" delas pra não parecer o mesmo
-                número do chip do filtro */}
-            {sintese.semData > 0 && ` · ${sintese.semData} sem agendamento`}
-            {sintese.registrosPendentes > 0 &&
-              ` · ${sintese.registrosPendentes} ${
-                sintese.registrosPendentes === 1
-                  ? "registro pendente"
-                  : "registros pendentes"
-              }`}
-            {sintese.lembretesEm48h > 0 &&
-              ` · ${sintese.lembretesEm48h} ${
-                sintese.lembretesEm48h === 1 ? "lembrete" : "lembretes"
-              } em 48h`}
-            {/* pedidos de apoio contam TODAS as duplas vivas — o sinal mais
-                urgente da tela, e a fila dele é /chamados (uma dupla "em
-                dia" com pedido aberto não aparece em "para acompanhar") */}
-            {sintese.apoioAberto > 0 && (
-              <>
-                {" · "}
-                <Link
-                  href="/chamados"
-                  className="-my-1 py-1 font-medium text-foreground underline decoration-muted-foreground/40 underline-offset-2 transition-colors hover:text-primary"
-                >
-                  {sintese.apoioAberto}{" "}
-                  {sintese.apoioAberto === 1
-                    ? "pedido de apoio"
-                    : "pedidos de apoio"}
-                </Link>
-              </>
-            )}
-          </p>
-        )}
-
-        {/* ---- Para acompanhar (REALIZA-176): a fila operacional é a 1ª
-            seção — a pergunta dos 5s, quem pede ação. Chips filtram de
-            verdade (FilaAcompanhar); Lembrar é o único gesto sobre dupla
-            aqui — quem agenda é a dupla. ---- */}
+        {/* a fila operacional é a 1ª seção: quem pede ação. O placar dela
+            filtra; Lembrar é o único gesto sobre dupla aqui */}
         <section
           aria-label="Para acompanhar"
           title="Sem agendamento ou atrasadas. Lembrar envia um aviso à dupla (notificação + WhatsApp se houver). A coordenação não marca o encontro por ela."
         >
-          <h2 className="text-base font-semibold">
-            Para acompanhar{" "}
-            <span className="font-normal text-muted-foreground">
-              · {acompanhar.length}
-            </span>
-          </h2>
           {acompanhar.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
-              Tudo em dia. Nenhuma dupla pede atenção.
-            </p>
+            <>
+              <h2 className="text-lg font-semibold tracking-tight">Para acompanhar</h2>
+              <p className="mt-3 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
+                Tudo em dia. Nenhuma dupla pede atenção.
+              </p>
+            </>
           ) : (
-            <FilaAcompanhar linhas={linhas} />
+            <FilaAcompanhar linhas={linhas} apoioAberto={apoioAberto} />
           )}
         </section>
 
@@ -325,7 +267,9 @@ export function AgendaCoordenacao({
         {/* ---- Números da semana (v8b): cobertura honesta por encontro +
             situação das duplas (a mesma de /duplas) + pulso com a ★ do jovem.
             O toggle T1/T2/Todas é estado próprio da seção ---- */}
-        <NumerosSemanaSecao opcoes={numeros.opcoes} agregados={numeros.agregados} />
+        <Mais rotulo="Números da semana" resumo="cobertura e registros">
+          <NumerosSemanaSecao opcoes={numeros.opcoes} agregados={numeros.agregados} />
+        </Mais>
       </div>
     </div>
   );
@@ -346,12 +290,12 @@ export function CabecalhoCoordenacao({
   const { seg, dom } = semanaBounds(new Date(`${hoje}T12:00:00Z`));
   const rotuloHoje = rotuloDiaAgenda(hoje);
   return (
-    <header className="flex flex-wrap items-end justify-between gap-3">
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-xl font-semibold tracking-tight">
           Agenda do programa
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground">
           Semana {semanaIso(hoje)} · {Number(seg.slice(8, 10))} a{" "}
           {Number(dom.slice(8, 10))} de {mesLongo(dom)} · hoje,{" "}
           {rotuloHoje.charAt(0).toLowerCase() + rotuloHoje.slice(1)}

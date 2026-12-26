@@ -4,7 +4,6 @@ import {
   CalendarPlus,
   CaretDown,
   ClockCounterClockwise,
-  SunHorizon,
   WhatsappLogo,
 } from "@phosphor-icons/react/dist/ssr";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +32,7 @@ import {
   avaliacoesPendentesPorSessao,
   formatDate,
   formatMesAnoLongo,
+  linkSeguro,
   maxEncontros,
   numerosRegularizadosDaDupla,
   passoEsp,
@@ -74,6 +74,7 @@ import { PlanoAcordosCard } from "@/components/plano-acordos";
 import { CombinarPlano } from "@/components/combinar-plano";
 import { RoteirosPlano } from "@/components/roteiros-plano";
 import { RecessoDecisao } from "@/components/recesso-dupla-card";
+import { Mais } from "@/components/ui/mais";
 import type { Disponibilidade, DuplaRegularizacao } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -516,10 +517,7 @@ export default async function JovemAgenda() {
       />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Seus encontros com o mentor e especialistas. As datas vocês combinam aqui.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight">Agenda</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* o formulário vazio só sobra de rede de segurança: quando o
@@ -555,6 +553,35 @@ export default async function JovemAgenda() {
         </div>
       </header>
 
+      {/* o primeiro da lista é a resposta da tela */}
+      {encontros.length > 0 && futuros.length > 0 && (
+        <section aria-labelledby="agenda-proximos" className="space-y-2">
+          <h2 id="agenda-proximos" className="text-lg font-semibold tracking-tight">
+            Próximos
+          </h2>
+          <Card mobileFlat="section" className="overflow-hidden sm:py-0">
+            <CardContent className="divide-y divide-border/60 overflow-hidden p-0">
+              {futuros.map((e, i) => (
+                <EncontroLinha
+                  key={e.id}
+                  e={e}
+                  futuro
+                  destaque={i === 0}
+                  agora={agora}
+                  duplaAtiva={ativaPorDupla.get(e.dupla_id) ?? false}
+                  trilha={trilhaPorDupla.get(e.dupla_id) ?? "dpp"}
+                  rotulo={rotuloDaLinha(e)}
+                  adiantado={e.adiantado}
+                  sugestoes={
+                    e.dupla_id === duplaDpp?.id ? sugestoesAgendar : null
+                  }
+                />
+              ))}
+            </CardContent>
+          </Card>
+        </section>
+      )}
+
       {/* 481: a sugestão concreta é o próximo passo da página — um toque
           marca; "Escolher outro dia" abre o seletor de chips */}
       {duplaDpp?.id != null &&
@@ -566,6 +593,7 @@ export default async function JovemAgenda() {
             numeros={numerosLivres.map((x) => x.numero)}
             comQuem={nomeDaDupla(duplaDpp.id, false)}
             sugestoes={sugestoesAgendar}
+            compacto={futuros.length > 0}
             retro={
               numerosRetro.length > 0 ? (
                 <JovemRetroativoDialog
@@ -585,34 +613,6 @@ export default async function JovemAgenda() {
           />
         )}
 
-      {/* Próximos encontros logo abaixo do Próximo passo */}
-      {encontros.length > 0 && futuros.length > 0 && (
-        <section aria-labelledby="agenda-proximos" className="space-y-2">
-          <h2 id="agenda-proximos" className="text-base font-semibold">
-            Próximos
-          </h2>
-          <Card mobileFlat="section">
-            <CardContent className="divide-y divide-border/60 p-0">
-              {futuros.map((e) => (
-                <EncontroLinha
-                  key={e.id}
-                  e={e}
-                  futuro
-                  agora={agora}
-                  duplaAtiva={ativaPorDupla.get(e.dupla_id) ?? false}
-                  trilha={trilhaPorDupla.get(e.dupla_id) ?? "dpp"}
-                  rotulo={rotuloDaLinha(e)}
-                  adiantado={e.adiantado}
-                  sugestoes={
-                    e.dupla_id === duplaDpp?.id ? sugestoesAgendar : null
-                  }
-                />
-              ))}
-            </CardContent>
-          </Card>
-        </section>
-      )}
-
       {/* o que a agenda pede do jovem — a mesma lista da home, no recorte
           daqui (sem desfecho, retroativo, avaliação). Some quando não há
           pedido: a agenda segue sendo consulta */}
@@ -626,47 +626,54 @@ export default async function JovemAgenda() {
           retro={{ duplaId: duplaDpp?.id ?? null, numeros: numerosRetro }}
           primeiroNome={primeiroNome}
           mediaPorDupla={mediaPorDupla}
+          // o lima já é do próximo encontro (chamada) ou da sugestão de data
+          acaoPrincipal={
+            futuros.length > 0
+              ? linkSeguro(futuros[0].link) == null
+              : !sugestoesAgendar?.principal
+          }
         />
       )}
 
       {/* decisão de recesso da dupla (518 tri-estado): pendente vira
           pergunta na agenda dele — o jovem também é lado e responde pela
           dupla (a RPC é a mesma do mentor) */}
-      {recessosDaAgenda.length > 0 && duplaDpp?.id != null && (
-        <Card mobileFlat="section">
-          <CardContent className="space-y-3 p-4">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
-              >
-                <SunHorizon size={16} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">
-                  {recessosDaAgenda.length > 1
-                    ? "Recessos do programa"
-                    : "Recesso do programa"}
-                </p>
-                {!recessosDaAgenda.every(
-                  (r) => r.declaradoEm != null && r.usa != null
-                ) && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Vocês decidem juntos se pausam os encontros ou seguem
-                    se encontrando. Qualquer um dos dois pode responder
-                    pela dupla.
-                  </p>
-                )}
-              </div>
-            </div>
+      {recessosDaAgenda.length > 0 &&
+        duplaDpp?.id != null &&
+        (() => {
+          const decidido = recessosDaAgenda.every(
+            (r) => r.declaradoEm != null && r.usa != null
+          );
+          const titulo =
+            recessosDaAgenda.length > 1
+              ? "Recessos do programa"
+              : "Recesso do programa";
+          const decisao = (
             <RecessoDecisao
               duplaId={duplaDpp.id}
               recessos={recessosDaAgenda}
               podeDeclarar
             />
-          </CardContent>
-        </Card>
-      )}
+          );
+          return decidido ? (
+            <Mais rotulo={titulo}>{decisao}</Mais>
+          ) : (
+            <Card mobileFlat="section">
+              <CardContent className="space-y-3 p-4">
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight">
+                    {titulo}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Vocês pausam ou seguem se encontrando? Um dos dois
+                    responde pela dupla.
+                  </p>
+                </div>
+                {decisao}
+              </CardContent>
+            </Card>
+          );
+        })()}
 
       {/* o combinado do plano "ficar em dia" (459/518): chega pela
           jovem_plano, o recorte definer — aceitar e confirmar datas são
@@ -678,14 +685,15 @@ export default async function JovemAgenda() {
       {(combinadoPlano != null || mostrarCombinarPlano) && (
         <Card id="plano" mobileFlat="section" className="scroll-mt-20">
           <CardContent className="space-y-3 p-4">
-            <h2 className="text-base font-semibold">Pra ficar em dia</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Pra ficar em dia</h2>
             {combinadoPlano ? (
               <>
-                <p className="text-sm text-muted-foreground">
-                  {combinadoPlano.status === "contestado"
-                    ? "O plano anterior não funcionou. Vocês podem montar outro juntos."
-                    : "Os próximos passos pra colocar os encontros em dia."}
-                </p>
+                {combinadoPlano.status === "contestado" && (
+                  <p className="text-sm text-muted-foreground">
+                    O plano anterior não funcionou. Vocês podem montar outro
+                    juntos.
+                  </p>
+                )}
                 <PlanoAcordosCard
                   plano={combinadoPlano}
                   duplaId={duplaDpp?.id ?? undefined}
@@ -763,7 +771,7 @@ export default async function JovemAgenda() {
         <section aria-labelledby="agenda-esp" className="space-y-2">
           <h2
             id="agenda-esp"
-            className="text-base font-semibold"
+            className="text-lg font-semibold tracking-tight"
           >
             Mentoria especializada
           </h2>
@@ -795,9 +803,7 @@ export default async function JovemAgenda() {
                           Horários {esp.deQuem}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Sessões de 1h. Escolha um horário e envie o
-                          pedido. Quando {esp.quem} aceitar, a sessão
-                          aparece na sua agenda.
+                          Sessões de 1h, depois que {esp.quem} aceitar
                         </p>
                       </div>
                       {esp.wa && (

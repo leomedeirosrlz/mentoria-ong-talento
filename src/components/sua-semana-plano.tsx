@@ -86,9 +86,12 @@ export function SuaSemanaPlano({
       data-slot={faixa ? "semana-plano-faixa" : "semana-plano"}
       className={cn(
         "space-y-3",
-        faixa
-          ? "border-t border-border/70 pt-4"
-          : "mt-4 border-t border-foreground/10 pt-4"
+        // no card do mentor o bloco já mora atrás de uma linha própria
+        mentor
+          ? "pt-1"
+          : faixa
+            ? "border-t border-border/70 pt-4"
+            : "mt-4 border-t border-foreground/10 pt-4"
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">

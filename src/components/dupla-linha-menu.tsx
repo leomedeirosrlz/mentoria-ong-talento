@@ -8,13 +8,11 @@
 // banco na 1ª abertura (a linha não pagava um fetch por card), e
 // editar/remanejar/encerrar leem status e trilha da própria dupla.
 //
-// O trigger replica o ⋯ decorativo que substitui (outline sm, "Ações" a
-// partir do md) e o wrapper no DuplaLinha o põe em z-20, acima do link
+// O wrapper no DuplaLinha põe o trigger em z-20, acima do link
 // esticado: o clique abre o menu, nunca navega. Os dialogs ficam fora do
 // popup, controlados por estado — mesmo padrão do "Mais" da ficha
 // (REALIZA-157): fechar o menu não os desmonta e o foco volta pro ⋯.
-// Sem nenhum item o componente rende nada — o caller cai no ⋯ decorativo
-// do DuplaLinha quando passa o menu como null/undefined.
+// Sem nenhum item o componente rende nada.
 
 import { useState } from "react";
 import {
@@ -115,8 +113,6 @@ export function DuplaLinhaMenu({
     }
   }
 
-  // caller sem ações sobrando (ex.: supervisor) não abre menu — o ⋯
-  // decorativo do DuplaLinha mantém o visual da casa
   if (!editar && !temForm && !temRemanejar && !encerrar) return null;
 
   return (
@@ -126,10 +122,9 @@ export function DuplaLinhaMenu({
           aria-label="Ações da dupla"
           className={cn(
             buttonVariants({ variant: "outline", size: "sm" }),
-            "w-11 shrink-0 px-0 text-muted-foreground md:w-auto md:px-2.5"
+            "min-h-11 w-11 shrink-0 px-0 text-muted-foreground md:pointer-fine:min-h-8"
           )}
         >
-          <span className="hidden whitespace-nowrap md:inline">Ações</span>
           <DotsThree weight="bold" aria-hidden />
         </DropdownMenuTrigger>
         {/* w-56: o popup é mais largo que o trigger — a âncora ficaria

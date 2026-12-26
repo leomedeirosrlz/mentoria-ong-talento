@@ -9,6 +9,7 @@ import {
   PaperPlaneRight,
   Star,
 } from "@phosphor-icons/react";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { submeterAvaliacao } from "@/lib/actions-avaliacao";
 import { privacidadeAvaliacao } from "@/lib/avaliacao-privacidade";
 import {
@@ -156,6 +157,7 @@ export function AvaliacaoEncontroForm({
           }
         }
         setPedidoAjuda(!!r.pedirApoio);
+        marcaAcaoPropria();
         setEnviado(true);
         onEnviado?.({ pedirApoio: !!r.pedirApoio });
       } catch {

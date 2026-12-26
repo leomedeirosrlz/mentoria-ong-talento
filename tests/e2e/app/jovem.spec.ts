@@ -647,28 +647,34 @@ test.describe("mentorado — shell /jovem", () => {
     ).toBeDisabled();
   });
 
-  test("perfil: a faixa nova avisa uma vez — o toast de level-up (024)", async ({
+  test("perfil: a faixa nova vira conquista nova e não volta (spec 042)", async ({
     page,
   }) => {
-    // baseline local abaixo da faixa real: o caminho do encontro
-    // retroativo ou da correção da coordenação (FR-012). A chave é por
-    // ficha (mentorado.id) e só se semeia quando ausente — senão o init
-    // script re-zeraria a baseline na segunda navegação do teste
-    await page.addInitScript((id) => {
-      const k = `realiza:nivel:${id}`;
-      if (localStorage.getItem(k) === null) localStorage.setItem(k, "-1");
-    }, IDS.mentorado);
+    // memória do aparelho sem nenhuma chave vista, com a régua de encontros
+    // já conhecida: o caminho do encontro retroativo ou da correção da
+    // coordenação. Só responde enquanto a página não gravou a dela
+    await page.addInitScript(() => {
+      const ler = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (k: string) {
+        const v = ler.call(this, k);
+        return v === null && k.startsWith("realiza:conquistas:")
+          ? '{"fontes":["encontros"],"vistas":[],"progresso":{}}'
+          : v;
+      };
+    });
     await page.goto("/jovem/perfil");
-    await expect(page.getByText(/^Subiu de nível: /)).toBeVisible();
-    // a baseline gravada segura a próxima visita: um toast por faixa nova.
-    // O assert negativo pede a página hidratada + um respiro — o efeito
-    // do notifier roda no mount, contagem 0 imediata seria falso passe
+    const cartao = page.getByRole("button", { name: /conquistas? novas?/i });
+    await cartao.click();
+    const festa = page.getByRole("dialog");
+    await expect(festa.locator("[data-fase='6']")).toBeVisible();
+    await festa.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goto("/jovem/perfil");
     await expect(
       page.getByRole("heading", { name: "Mentorada E2E", level: 1 })
     ).toBeVisible();
     await page.waitForTimeout(1200);
-    await expect(page.getByText(/^Subiu de nível: /)).toHaveCount(0);
+    await expect(cartao).toHaveCount(0);
   });
 
   test("perfil edita os dados dele pelo lápis — o gesto do perfil de todos", async ({

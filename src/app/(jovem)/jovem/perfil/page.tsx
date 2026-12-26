@@ -1,4 +1,4 @@
-import { MapPin, ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -25,11 +25,10 @@ import { papelLabel } from "@/lib/ciclo";
 import { getMe } from "@/lib/queries";
 import { ConquistasCard } from "./conquistas-card";
 import { VitrineSelos } from "./vitrine-selos";
-import { NivelNotifier } from "@/components/nivel-notifier";
+import { ConquistasNovas } from "@/components/conquistas/conquistas-novas";
+import type { Fonte } from "@/components/conquistas/novas";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { gravatarUrlSeExiste } from "@/lib/gravatar";
-import { Badge } from "@/components/ui/badge";
-import { PessoaBanner } from "@/components/pessoa-banner";
 import {
   ContaSecao,
   DadosSecao,
@@ -138,6 +137,13 @@ export default async function JovemPerfil({
     }))
   );
 
+  // o que veio de fato: fonte que falhou não entra na memória do aparelho,
+  // senão a volta dela viraria uma chuva de "conquista nova"
+  const fontes: Fonte[] = ["encontros", "avaliacoes", "combinados", "assinaturas"];
+  if (jornada) fontes.push("jornada");
+  if (pdmDocs.every((d) => d != null)) fontes.push("pdm");
+  if (perfil) fontes.push("perfil");
+
   const nomeTela = me.nome_social || me.nome;
   // a foto do jovem mora em mentorados.avatar_path (é o que jovem_perfil
   // projeta); profiles.avatar_path é a dos adultos
@@ -200,32 +206,22 @@ export default async function JovemPerfil({
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
-      {/* o mesmo cartão-banner do /perfil de staff: avatar posicionado
-          com z-10 sobre o banner, câmera de upload instantâneo (a antiga
-          decisão "iniciais só" caiu com a foto liberada, REALIZA-419) e
-          a bio por baixo do nome quando preenchida */}
-      <header className="max-sm:-mx-4 overflow-hidden sm:mx-0 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
-        <PessoaBanner
-          papel="mentorado"
-          nome={nomeTela}
-          cidade={me.cidade}
-          uf={me.uf}
-          areas={me.interesses}
-          seed={me.id}
-        />
-        <div className="relative px-4 pb-2 sm:px-6 sm:pb-6">
-          {/* wrap só entre blocos: o grupo de selos é flex-nowrap e, quando
-              não cabe ao lado da foto, desce inteiro pra borda esquerda do
-              bloco — nunca quebra peça por linha nem invade a câmera */}
-          <div className="flex flex-wrap items-end justify-start gap-x-4 gap-y-3">
-            <FotoPerfil
-              nome={nomeTela}
-              pasta={me.id}
-              src={avatarUrl}
-              fallbackSrc={demo ? null : await gravatarUrlSeExiste(me.email)}
-            />
-            {/* os selos do perfil (529): só as peças, sem caixa; o lápis
-                abre a escolha de até 3 */}
+      {/* sem capa: o que se procura aqui são as conquistas e os dados */}
+      <header className="space-y-3">
+        <div className="flex items-center gap-4">
+          <FotoPerfil
+            nome={nomeTela}
+            pasta={me.id}
+            src={avatarUrl}
+            fallbackSrc={demo ? null : await gravatarUrlSeExiste(me.email)}
+          />
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight">{nomeTela}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {[papelLabel("mentorado"), meta].filter(Boolean).join(" · ")}
+            </p>
+            {/* os selos do perfil (529): só as peças, sem caixa; o lápis abre a
+                escolha de até 3 */}
             {conq.temJornada || opcoesSelo.length > 0 ? (
               <VitrineSelos
                 pecas={selosPerfil}
@@ -235,27 +231,20 @@ export default async function JovemPerfil({
               />
             ) : null}
           </div>
-          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
-            {nomeTela}
-          </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
-            <Badge variant="outline" className="gap-1.5 font-normal">
-              {papelLabel("mentorado")}
-            </Badge>
-            {meta ? (
-              <span className="flex items-center gap-1.5">
-                <MapPin size={14} className="shrink-0" aria-hidden />
-                {meta}
-              </span>
-            ) : null}
-          </div>
-          {me.bio?.trim() ? (
-            <p className="mt-3 max-w-2xl text-sm text-pretty whitespace-pre-wrap">
-              {me.bio}
-            </p>
-          ) : null}
         </div>
+        {me.bio?.trim() ? (
+          <p className="max-w-2xl text-sm text-pretty whitespace-pre-wrap">{me.bio}</p>
+        ) : null}
       </header>
+
+      <ConquistasNovas
+        dono={me.id}
+        conquistas={conq.conquistas}
+        futuras={conq.futuras}
+        nivel={conq.nivel}
+        fontes={fontes}
+        perfil={{ escolhidas: chavesNoPerfil, opcoes: opcoesSelo }}
+      />
 
       {/* mesma partição do /perfil de staff em xl: coluna principal com o
           que o jovem edita e acompanha; trilho com os cartões de conta
@@ -263,6 +252,21 @@ export default async function JovemPerfil({
           mobile que já existia */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-6">
+          {/* jornada (DPP ou especialista) OU as peças gerais da 024 —
+              perfil e termo chegam antes da primeira dupla, então o card
+              renderiza com qualquer peça, jornada ou não */}
+          {(conq.temJornada ||
+            conq.conquistas.length > 0 ||
+            conq.futuras.length > 0) && (
+            <ConquistasCard
+              conquistas={conq.conquistas}
+              futuras={conq.futuras}
+              nivel={conq.nivel}
+              opcoes={opcoesSelo}
+              escolhidas={chavesNoPerfil}
+            />
+          )}
+
           <DadosSecao me={me} />
 
           {/* a grade semanal é dele e editável (REALIZA-114) — só renderiza
@@ -300,12 +304,9 @@ export default async function JovemPerfil({
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 id="sua-rede-titulo" className="text-base font-semibold">
+                <h2 id="sua-rede-titulo" className="text-lg font-semibold tracking-tight">
                   Sua rede
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Mentor, especialista e equipe do seu programa.
-                </p>
               </div>
               <Link
                 href="/jovem/especialistas"
@@ -341,20 +342,6 @@ export default async function JovemPerfil({
             )}
           </section>
 
-          {/* jornada (DPP ou especialista) OU as peças gerais da 024 —
-              perfil e termo chegam antes da primeira dupla, então o card
-              renderiza com qualquer peça, jornada ou não */}
-          {(conq.temJornada ||
-            conq.conquistas.length > 0 ||
-            conq.futuras.length > 0) && (
-            <ConquistasCard
-              conquistas={conq.conquistas}
-              futuras={conq.futuras}
-              nivel={conq.nivel}
-              opcoes={opcoesSelo}
-              escolhidas={chavesNoPerfil}
-            />
-          )}
         </div>
 
         <div className="min-w-0 space-y-6">
@@ -366,20 +353,6 @@ export default async function JovemPerfil({
         </div>
       </div>
 
-      {/* o toast da subida de faixa (024): baseline em localStorage,
-          dispara uma vez por nível novo cruzado */}
-      <NivelNotifier
-        mentoradoId={perfil?.id ?? me.id}
-        atual={conq.nivel?.atual ?? null}
-        titulo={
-          conq.nivel?.faixas.find((f) => f.chave === conq.nivel?.atual)
-            ?.titulo ?? null
-        }
-        criterio={
-          conq.nivel?.faixas.find((f) => f.chave === conq.nivel?.atual)
-            ?.criterio ?? null
-        }
-      />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookOpen, CaretDown } from "@phosphor-icons/react/dist/ssr";
+import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 
 /** Roteiro e materiais do próximo encontro quando a dupla não tem plano (com
  *  plano, a mesma lista mora dentro do bloco do combinado). */
@@ -13,8 +13,7 @@ export function MateriaisDoEncontro({
 }) {
   return (
     <details className="group/mat">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <BookOpen aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">Roteiro e materiais {rotulo}</span>
         <CaretDown
           aria-hidden

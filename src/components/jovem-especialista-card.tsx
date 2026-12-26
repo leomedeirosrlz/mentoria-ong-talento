@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Check, UserCheck } from "@phosphor-icons/react";
 import type { JovemEspecialista } from "@/lib/types";
 import type { VarianteCardEsp } from "@/lib/jovem-especialista";
@@ -163,7 +164,7 @@ export function JovemEspecialistaCard({
         </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           className="w-full"
           onClick={onTogglePreferencia}
         >
@@ -175,10 +176,31 @@ export function JovemEspecialistaCard({
 
   return (
     <EspecialistaCatalogoCard
-      e={e}
+      // no cardápio do jovem só entra o que ajuda a escolher; bio e
+      // currículo moram no perfil ("Ver perfil")
+      e={{
+        ...e,
+        bio: null,
+        experiencia_previa: null,
+        formacao_externa: null,
+        voluntariado: null,
+      }}
       badge={badge}
       href={href}
-      rodape={rodape}
+      rodape={
+        <>
+          {rodape}
+          {href && (
+            <Link
+              href={href}
+              prefetch={false}
+              className="flex min-h-11 items-center justify-center rounded-md text-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Ver perfil
+            </Link>
+          )}
+        </>
+      }
     />
   );
 }
