@@ -266,7 +266,7 @@ function Globo({
           <clipPath id={`${irisId}-palpebra${lado}`}>
             <motion.path
               initial={false}
-              animate={{ d: olhoPath(rx + 0.5, ry + 0.5, topo * pose.sy, pose.olhoBaixo) }}
+              animate={{ d: olhoPath(rx, ry, topo * pose.sy, pose.olhoBaixo) }}
               transition={transicao}
             />
           </clipPath>

@@ -273,10 +273,7 @@ export function ProximoEncontro({
                 variant={acaoPrincipal ? "default" : "outline"}
                 size="lg"
                 data-telemetry-alvo="jovem-cta-proximo:agendar"
-                className={cn(
-                  "h-12 w-full sm:w-auto md:pointer-fine:h-10",
-                  !acaoPrincipal && "bg-background"
-                )}
+                className="h-12 w-full sm:w-auto md:pointer-fine:h-10"
               >
                 Agendar o {agendar.numero}º encontro
               </Button>

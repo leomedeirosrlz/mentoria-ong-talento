@@ -215,7 +215,6 @@ export function JovemAgendarSugestao({
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Button
                 variant={variant}
-                className={variant === "outline" ? "bg-background" : undefined}
                 disabled={pending}
                 onClick={() => marcar(principal.data, principal.hora, numero)}
               >

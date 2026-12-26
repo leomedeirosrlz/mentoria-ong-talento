@@ -197,7 +197,7 @@ export function DuplaWaAcao({
           o rótulo inteiro sem corte (sem colidir com md:pointer-fine:size-8). */}
       <Button
         variant="outline"
-        size="default"
+        size="sm"
         onClick={() => setAberto(true)}
         aria-label={`${rotulo} ${destNome.split(" ")[0]}: ver a mensagem antes de enviar`}
         title={
