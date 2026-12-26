@@ -4,7 +4,9 @@ import { Skeleton } from "@/components/ui/skeleton";
  *  não tem loading próprio e herdaria o de outra. */
 export function EsqueletoNeutro() {
   return (
-    <div role="status" aria-label="Carregando" className="space-y-6">
+    // a altura segura o rodapé fora da tela: curto demais, ele aparecia no
+    // meio e pulava quando o conteúdo entrava
+    <div role="status" aria-label="Carregando" className="min-h-dvh space-y-6">
       <header>
         <Skeleton className="h-8 w-48 max-w-full" />
         <Skeleton className="mt-2 h-4 w-72 max-w-full" />

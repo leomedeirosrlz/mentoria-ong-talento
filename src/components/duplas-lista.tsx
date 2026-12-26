@@ -88,11 +88,14 @@ import {
 } from "@/components/ui/select";
 
 // dialogs da coordenação — atrás de clique, viram chunk sob demanda
-const NovaDuplaDialog = dynamic(() =>
-  import("@/components/nova-dupla-dialog").then((m) => m.NovaDuplaDialog)
+// (o `loading` guarda o lugar do botão e impede que a lista inteira suma)
+const NovaDuplaDialog = dynamic(
+  () => import("@/components/nova-dupla-dialog").then((m) => m.NovaDuplaDialog),
+  { loading: () => <span aria-hidden className="block h-9 w-28 max-sm:h-11 max-sm:w-full" /> }
 );
-const ImportarCsvDialog = dynamic(() =>
-  import("@/components/importar-csv-dialog").then((m) => m.ImportarCsvDialog)
+const ImportarCsvDialog = dynamic(
+  () => import("@/components/importar-csv-dialog").then((m) => m.ImportarCsvDialog),
+  { loading: () => <span aria-hidden className="block h-9 w-28 max-sm:h-11" /> }
 );
 
 type Saude = ReturnType<typeof saudadeDaDupla>;

@@ -92,6 +92,8 @@ Quem mexe no repo sem contexto precisa de duas coisas: saber **qual regra não p
 | Fila da equipe: uma linha por dupla, motivo verdadeiro, último contato sem dizer que a mensagem saiu, proposta vencendo no nível do risco (spec 041) | `tests/fila-coordenacao.test.tsx` |
 | "Já aconteceu" abre a avaliação; sequência; link vencido só abre saída para o dono (spec 041) | `tests/fechar-ciclo-jovem.test.tsx`, `tests/avaliar-link-expirado.test.tsx` |
 | Uso: sem comparação com período incompleto, menos de 3 pessoas sem número, taxa só com prazo encerrado (spec 041) | `tests/adocao-medicao.test.ts`, `src/lib/ia/adocao-tool.test.ts`, `tests/metricas-registro.test.ts` |
+| Peça carregada depois (`dynamic`) tem a própria espera: sem ela a página inteira volta ao esqueleto | `tests/carregamento-proprio.test.ts` |
+| Remanejo copia o histórico e mantém o original: "o que foi feito" e a demora do registro contam uma vez | `tests/adocao-medicao.test.ts` |
 
 E2e `app` (backend real, obrigatório no PR) e `demo` cobrem os fluxos por papel — a lista de specs por subsistema está no índice do Playwright.
 

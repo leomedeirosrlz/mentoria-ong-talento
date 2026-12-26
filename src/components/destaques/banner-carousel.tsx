@@ -32,8 +32,11 @@ import type {
 import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { cn } from "@/lib/utils";
 
-const BannerRetrospectiva = dynamic(() =>
-  import("./banner-retrospectiva").then(modulo => modulo.BannerRetrospectiva)
+const BannerRetrospectiva = dynamic(
+  () => import("./banner-retrospectiva").then(modulo => modulo.BannerRetrospectiva),
+  // sem `loading` não há Suspense próprio: a página inteira voltava ao
+  // esqueleto enquanto este cartão carregava
+  { loading: () => <div aria-hidden className="h-full min-h-44 w-full rounded-2xl bg-muted" /> }
 );
 
 const NUDGE_STORAGE_KEY = "realiza:destaques-nudge-v1";

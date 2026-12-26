@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   Briefcase,
@@ -88,8 +89,9 @@ const alvoProfile = (p: Profile): AlvoPessoa => ({
 
 // o card da fila só existe pra coordenação — quase 1k linhas fora do
 // chunk de quem visita /pessoas como mentor/supervisor (SSR mantido)
-const FilaEspera = dynamic(() =>
-  import("@/components/fila-espera").then((m) => m.FilaEspera)
+const FilaEspera = dynamic(
+  () => import("@/components/fila-espera").then((m) => m.FilaEspera),
+  { loading: () => <Skeleton className="h-64 w-full" /> }
 );
 
 /** Status de assinatura de uma pessoa, montado na page a partir do resumo:
