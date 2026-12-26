@@ -2179,10 +2179,6 @@ export default async function DuplaPage({
 
       {/* cabeçalho: identidade da dupla, estado com o motivo e uma ação */}
       <header className="relative overflow-hidden rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5">
-        <span
-          aria-hidden
-          className="absolute inset-x-0 top-0 h-1 bg-[linear-gradient(90deg,var(--brand-lime),var(--role-mentorado))]"
-        />
         {/* no celular os rostos ganham linha própria: ao lado, os nomes
             quebravam no meio do conector */}
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-3">

@@ -5,6 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* Na Mitr o peso 500 já lê como negrito em 12 a 14px. Com ele em todo
+     rótulo e item nada se destacava: sobram dois pesos, normal e semibold. */
+  --font-weight-medium: 400;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
