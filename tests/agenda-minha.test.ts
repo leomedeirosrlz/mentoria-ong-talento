@@ -477,6 +477,24 @@ describe("pendências — warnrows do topo do Hoje", () => {
     expect(item!.acoes).toContain("entrar");
   });
 
+  it("registrar aparece desde o início do encontro, nunca antes", () => {
+    const e = mkEncontro({
+      id: "e-agora",
+      numero: 7,
+      data_hora: `${HOJE}T19:00:00-03:00`,
+    });
+    const acoesEm = (hora: string) =>
+      todosOsItens(
+        deriveAgendaMinha({
+          ...BASE,
+          duplas: [mkDupla({ encontros: [e] })],
+          agora: Date.parse(`${HOJE}T${hora}:00-03:00`),
+        })
+      ).find((i) => i.id === "enc-e-agora")!.acoes;
+    expect(acoesEm("18:59")).not.toContain("registrar");
+    expect(acoesEm("19:00")).toContain("registrar");
+  });
+
   it("combinado pendente com prazo vencido vira aviso pro item na ficha", () => {
     const d = mkDupla({
       encaminhamentos: [
