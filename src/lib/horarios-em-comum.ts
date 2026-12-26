@@ -20,6 +20,7 @@ import type {
 } from "@/lib/types";
 
 export type GradesDaDupla = {
+  mentorId: string;
   mentor: Disponibilidade | null;
   jovem: Disponibilidade | null;
   jovemNome: string | null;
@@ -51,6 +52,7 @@ export async function lerGradesDaDupla(
       .maybeSingle(),
   ]);
   return {
+    mentorId: dupla.mentor_id as string,
     mentor: (mp?.disponibilidade ?? null) as Disponibilidade | null,
     jovem: (jovem?.disponibilidade ?? null) as Disponibilidade | null,
     jovemNome: (jovem?.nome_social ?? jovem?.nome ?? null) as string | null,
@@ -109,7 +111,12 @@ export function cruzarHorarios(params: {
   agora: Date;
   dias: number;
   /** encontros já marcados do mentor na janela (qualquer dupla dele) */
-  marcados: { data_hora: string | null; status: string }[];
+  marcados: {
+    data_hora: string | null;
+    status: string;
+    duracao_min?: number | null;
+    sessao_id?: string | null;
+  }[];
 }): HorariosEmComum {
   const { mentor, jovem, agora, dias, marcados } = params;
   const temMentor = celulasDe(mentor).length > 0;
@@ -131,17 +138,21 @@ export function cruzarHorarios(params: {
     return { situacao: "sem_intersecao", dias, semana: [], janelas: [] };
   }
 
-  const ocupadas = new Set(
-    marcados
-      .filter(
-        (e) =>
-          e.data_hora && (e.status === "agendado" || e.status === "remarcado")
-      )
-      .map((e) => {
-        const iso = e.data_hora as string;
-        return `${toDateStr(new Date(iso))}:${periodoDoInstante(iso)}`;
-      })
-  );
+  const chave = (iso: string) =>
+    `${toDateStr(new Date(iso))}:${periodoDoInstante(iso)}`;
+  const ocupadas = new Set<string>();
+  for (const e of marcados) {
+    if (!e.data_hora) continue;
+    const inicio = Date.parse(e.data_hora);
+    const minutos = e.duracao_min ?? (e.sessao_id ? 120 : 60);
+    const emAndamento =
+      inicio <= agora.getTime() && agora.getTime() < inicio + minutos * 60_000;
+    // quem já registrou o encontro em curso continua nele até o fim
+    const marcado = e.status === "agendado" || e.status === "remarcado";
+    if (!marcado && !(emAndamento && e.status === "realizado")) continue;
+    ocupadas.add(chave(e.data_hora));
+    if (emAndamento) ocupadas.add(chave(agora.toISOString()));
+  }
   const hoje = toDateStr(agora);
   const horaAgora = Number(fmtHora.format(agora));
   const janelas: JanelaEmComum[] = [];

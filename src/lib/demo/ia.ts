@@ -152,12 +152,17 @@ function uiAjuda(pergunta: string): UiBloco | null {
 // "kaua" viram a mesma chave; o length>1 nos callers evita inicial solta
 /** Cartão de confirmação igual ao da vida real, com o Confirmar simulado: o
  *  visitante sente o gesto inteiro sem nada ser gravado. */
-const confirmacaoDemo = (tool: string, resumo: string): UiBloco => ({
+const confirmacaoDemo = (
+  tool: string,
+  resumo: string,
+  textos?: { rotulo: string; texto: string }[]
+): UiBloco => ({
   kind: "confirmacao",
   confirmacao_id: novoUuid(),
   tool,
   args: {},
   resumo,
+  textos,
   expira_em_minutos: 10,
   simulada: true,
 });
@@ -353,7 +358,9 @@ function acaoDaDuplaDemo(
       jovem: cheia?.mentorado.disponibilidade ?? null,
       agora,
       dias: 7,
-      marcados: duplas.flatMap((d) => d.encontros),
+      marcados: base.duplas
+        .filter((d) => d.mentor.id === cheia?.mentor.id)
+        .flatMap((d) => d.encontros),
     });
     const ui = uiDaTool("horarios_em_comum", {
       dupla_id: alvo.id,
@@ -408,6 +415,9 @@ function acaoDaDuplaDemo(
       };
     }
     const iso = `${dia}T${hora}:00-03:00`;
+    const linkMarcado = getDemoData()
+      .duplas.flatMap((d) => d.encontros)
+      .find((e) => e.id === marcado?.id)?.link;
     const semana = DIAS_SEMANA_LABELS[diaSemanaDe(dia)].toLowerCase();
     return {
       content: `Confira e confirme no cartão. ${curto} recebe o aviso na hora.`,
@@ -415,7 +425,7 @@ function acaoDaDuplaDemo(
         confirmacaoDemo(
           "agendar_encontro",
           marcado
-            ? `Remarcar o ${marcado.numero}º encontro com ${jovem} pra ${semana}, ${formatDiaHora(iso)}`
+            ? `Remarcar o ${marcado.numero}º encontro com ${jovem}, de ${formatDiaHora(marcado.data_hora!)} para ${semana}, ${formatDiaHora(iso)}${linkMarcado ? `\nLink da chamada: continua o mesmo (${linkMarcado}).` : ""}`
             : `Agendar o ${proximo}º encontro com ${jovem} em ${semana}, ${formatDiaHora(iso)}`
         ),
       ],
@@ -462,7 +472,13 @@ function acaoDaDuplaDemo(
     ui: [
       confirmacaoDemo(
         "criar_combinado",
-        `Criar combinado pra ${jovem}, no ${numero}º encontro: "${texto.charAt(0).toUpperCase()}${texto.slice(1)}"`
+        `Criar combinado pra ${jovem}, no ${numero}º encontro`,
+        [
+          {
+            rotulo: "Combinado",
+            texto: `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`,
+          },
+        ]
       ),
     ],
   };

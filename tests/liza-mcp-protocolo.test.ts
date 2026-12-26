@@ -6,15 +6,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/mcp/route";
 import { IA_TOOL_CATALOGO, IA_TOOLS, type IaToolNome } from "@/lib/ia/tools";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn() }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), exec: vi.fn() }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: vi.fn(() => ({ rpc: m.rpc })),
 }));
 vi.mock("@/lib/ia/impersonar", () => ({
-  clientImpersonado: vi.fn(),
+  clientImpersonado: vi.fn(async () => ({ rpc: m.exec })),
   clientComTokenUsuario: vi.fn(),
 }));
-vi.mock("@/lib/ia/rate-limit", () => ({ consumirLimiteIa: vi.fn() }));
+vi.mock("@/lib/ia/rate-limit", () => ({
+  consumirLimiteIa: vi.fn(async () => ({ permitido: true, requestId: "r1" })),
+}));
 
 const pedir = (corpo: Record<string, unknown>) =>
   POST(
@@ -92,5 +94,45 @@ describe("/api/mcp — protocolo", () => {
         escreve && !SO_ACRESCENTAM.includes(t.name)
       );
     }
+  });
+});
+
+describe("/api/mcp — segundo passo das escritas", () => {
+  it("tools/list anuncia confirmacao_id opcional só nas tools que escrevem", async () => {
+    const res = await pedir({ id: 1, method: "tools/list" });
+    const tools = (await res.json()).result.tools as {
+      name: string;
+      inputSchema: {
+        properties?: Record<string, { type?: string; format?: string }>;
+        required?: string[];
+      };
+    }[];
+    for (const t of tools) {
+      const escreve = (IA_TOOLS[t.name as IaToolNome] as { escreve?: boolean }).escreve === true;
+      const campo = t.inputSchema.properties?.confirmacao_id;
+      if (escreve) {
+        expect(campo, t.name).toMatchObject({ type: "string", format: "uuid" });
+        expect(t.inputSchema.required ?? [], t.name).not.toContain("confirmacao_id");
+      } else {
+        expect(campo, t.name).toBeUndefined();
+      }
+    }
+  });
+
+  it("tools/call separa o campo antes de validar os argumentos", async () => {
+    const cid = "99999999-8888-4777-8666-555555555555";
+    const chamado = "11111111-2222-4333-8444-555555555555";
+    m.exec.mockResolvedValue({ data: null, error: null });
+    const res = await pedir({
+      id: 1,
+      method: "tools/call",
+      params: { name: "assumir_chamado", arguments: { chamado_id: chamado, confirmacao_id: cid } },
+    });
+    expect((await res.json()).result.content[0].text).toContain("Confirmação inválida");
+    expect(m.exec).toHaveBeenCalledWith("ia_confirmacao_consumir", {
+      p_id: cid,
+      p_tool: "assumir_chamado",
+      p_args: { chamado_id: chamado },
+    });
   });
 });

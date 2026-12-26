@@ -2824,7 +2824,9 @@ type DocFeito = {
   mentor: { nome: string | null; whatsapp: string | null } | null;
 };
 
-export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
+export function CardConfirmacao({ b: proposta }: { b: UiConfirmacao }) {
+  // a prévia é trocada quando o servidor acusa que os dados mudaram
+  const [b, setB] = useState(proposta);
   type Estado =
     | "pendente"
     | "enviando"
@@ -2840,7 +2842,9 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
   const router = useRouter();
   // o prazo visual espelha o do banco (a linha tem expira_em) — vencer
   // aqui poupa um clique fadado a falhar no servidor
-  const [expiraEm] = useState(() => Date.now() + b.expira_em_minutos * 60_000);
+  const [expiraEm, setExpiraEm] = useState(
+    () => Date.now() + b.expira_em_minutos * 60_000
+  );
   useEffect(() => {
     if (estado !== "pendente") return;
     const t = setTimeout(
@@ -2872,6 +2876,14 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
         | {
             ok?: boolean;
             erro?: string;
+            previa?: Pick<
+              UiConfirmacao,
+              | "confirmacao_id"
+              | "args"
+              | "resumo"
+              | "textos"
+              | "expira_em_minutos"
+            >;
             dados?: ({ url?: string | null } & Partial<DocFeito>) | null;
           }
         | null;
@@ -2905,6 +2917,12 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
         }
         // a tela atrás da conversa ainda mostra o estado de antes
         router.refresh();
+      } else if (j.previa) {
+        const nova = j.previa;
+        setB((antes) => ({ ...antes, textos: undefined, ...nova }));
+        setExpiraEm(Date.now() + nova.expira_em_minutos * 60_000);
+        setDetalhe(j.erro ?? null);
+        setEstado("pendente");
       } else {
         // o servidor é quem sabe: recusa de domínio consumiu a prévia e
         // inválida/expirada/usada já não prestava — as duas encerram o card
@@ -2932,7 +2950,25 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
           : undefined
       }
     >
-      <p className="text-sm leading-snug break-words">{b.resumo}</p>
+      <p className="text-sm leading-snug whitespace-pre-line [overflow-wrap:anywhere]">
+        {b.resumo}
+      </p>
+      {b.textos?.map((t, i) => (
+        <div key={i} className="mt-2.5">
+          <p className={EYEBROW}>{t.rotulo}</p>
+          <div
+            role="region"
+            aria-label={t.rotulo}
+            tabIndex={0}
+            className={cn(
+              "mt-1 max-h-40 overflow-y-auto rounded-[0.75rem] bg-muted px-3 py-2 text-sm leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]",
+              FOCO
+            )}
+          >
+            {t.texto}
+          </div>
+        </div>
+      ))}
       {estado === "feito" && doc ? (
         <BlocoDocFeito doc={doc} origem={origem} />
       ) : estado === "feito" ? (
@@ -2971,6 +3007,11 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
         </p>
       ) : (
         <>
+          {detalhe && (
+            <p role="alert" className="mt-3 text-sm text-[var(--danger-text)]">
+              {detalhe}
+            </p>
+          )}
           <div className="mt-3.5 flex items-center gap-2">
             <Button
               onClick={confirmar}
@@ -2988,9 +3029,6 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
               Agora não
             </Button>
           </div>
-          {detalhe && (
-            <p className="mt-2 text-xs text-[var(--danger-text)]">{detalhe}</p>
-          )}
         </>
       )}
     </Cartao>

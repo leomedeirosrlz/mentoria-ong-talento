@@ -15,6 +15,7 @@
  *  demo (lib/demo/ia.ts) e a nota de cards em prompts.ts. */
 
 import type { JanelaEmComum, SituacaoHorarios } from "@/lib/horarios-em-comum";
+import type { TextoPrevia } from "@/lib/ia/previa";
 import type { Semaforo } from "@/lib/ciclo";
 import type { DuplaDesfecho } from "@/lib/dupla-desfecho";
 import type { DocBloco } from "@/lib/materiais-documentos";
@@ -477,6 +478,8 @@ export type UiConfirmacao = {
   tool: string;
   args: Record<string, unknown>;
   resumo: string;
+  /** o que sai em nome da pessoa, inteiro */
+  textos?: TextoPrevia[];
   expira_em_minutos: number;
   /** request_id da reserva da mensagem que propôs — o card reposta no
    *  Confirmar e o evento da execução sai com o MESMO id da prévia:

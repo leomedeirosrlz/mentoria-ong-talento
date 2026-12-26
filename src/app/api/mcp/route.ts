@@ -65,6 +65,26 @@ const PROTOCOLOS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 const negociarProtocolo = (pedido: unknown): string =>
   PROTOCOLOS.find((v) => v === pedido) ?? PROTOCOLOS[0];
 
+/** Nas escritas o segundo passo leva `confirmacao_id`, que fica fora do
+ *  schema de domínio: sem anunciá-lo, o cliente que valida pelo schema não
+ *  consegue confirmar. */
+function esquemaDeEntrada(t: (typeof IA_TOOL_CATALOGO)[number]) {
+  const json = z.toJSONSchema(t.schema);
+  if (!t.escreve) return json;
+  return {
+    ...json,
+    properties: {
+      ...json.properties,
+      confirmacao_id: {
+        type: "string",
+        format: "uuid",
+        description:
+          "Vem na prévia. Envie junto dos mesmos argumentos só depois do sim da pessoa.",
+      },
+    },
+  };
+}
+
 function rpcResult(id: unknown, result: unknown) {
   return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result });
 }
@@ -216,7 +236,7 @@ export async function POST(req: Request) {
       ).map((t) => ({
         name: t.nome,
         description: t.descricao,
-        inputSchema: z.toJSONSchema(t.schema),
+        inputSchema: esquemaDeEntrada(t),
         annotations: t.anotacoes,
       }));
       return rpcResult(id, { tools });
@@ -277,7 +297,17 @@ export async function POST(req: Request) {
       );
       if (!r.ok) {
         return rpcResult(id, {
-          content: [{ type: "text", text: r.erro }],
+          content: [
+            { type: "text", text: r.erro },
+            ...(r.previa
+              ? [
+                  {
+                    type: "text",
+                    text: JSON.stringify({ pendente_confirmacao: r.previa }),
+                  },
+                ]
+              : []),
+          ],
           isError: true,
         });
       }

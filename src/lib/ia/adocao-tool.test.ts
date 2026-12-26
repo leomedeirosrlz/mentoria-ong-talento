@@ -149,6 +149,38 @@ describe("adocao_por_superficie — dados", () => {
     expect(resumo?.params.p_papel).toBe("mentor_dpp");
   });
 
+  it("papel escondido na lista não volta com número pelo filtro", async () => {
+    // supervisor (2) fica sem número e a coordenação (4), a segunda menor,
+    // some junto: filtrar por ela não pode desfazer isso
+    const ativas: Record<string, number> = {
+      supervisor: 2,
+      coordenacao: 4,
+      mentor_dpp: 9,
+      mentorado: 20,
+      mentor_especialista: 6,
+    };
+    const supabase = comTabelas({
+      rpc: async (fn: string, params: Record<string, unknown>) => ({
+        data:
+          fn === "adocao_superficies"
+            ? SUPERFICIES
+            : { ...RESUMO, ativas: ativas[String(params.p_papel)] ?? 41 },
+        error: null,
+      }),
+    } as unknown as SupabaseClient);
+    const resumoDe = async (papel: string) => {
+      const r = await rodar({ papel }, supabase);
+      if (!r.ok) throw new Error(r.erro);
+      return (r.dados as { resumo: unknown }).resumo;
+    };
+    expect(await resumoDe("coordenacao")).toMatchObject({
+      ativas: null,
+      ativas_prev: null,
+      poucas_pessoas: true,
+    });
+    expect(await resumoDe("mentor_dpp")).toMatchObject({ ativas: 9 });
+  });
+
   it("sem período anterior completo não manda número para comparar", async () => {
     const r = await rodar(
       {},

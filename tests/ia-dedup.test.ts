@@ -6,6 +6,7 @@
 // O supabase fake é o mesmo chainable mínimo do ia-tools.test.ts: o que
 // se conta aqui é quantas vezes a tool leu (from) ou chamou RPC.
 
+import { ecoarPrevia } from "./ecoar-previa";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -249,8 +250,10 @@ describe("dedup — fora do contrato", () => {
 
 describe("dedup — escrita confirmada", () => {
   const confirmada = { ia_confirmacao_consumir: true };
-  const escrever = (supabase: SupabaseClient) =>
-    exec("desmarcar_encontro", { encontro_id: UUID, confirmacao_id: CID }, supabase);
+  const escrever = async (supabase: SupabaseClient) => {
+    await ecoarPrevia(supabase, "desmarcar_encontro", { encontro_id: UUID });
+    return exec("desmarcar_encontro", { encontro_id: UUID, confirmacao_id: CID }, supabase);
+  };
   const ler = (supabase: SupabaseClient) =>
     exec("combinados_das_duplas", {}, supabase);
 

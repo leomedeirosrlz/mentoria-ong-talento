@@ -358,7 +358,7 @@ export const getSolicitacaoMuralIa = cache(
     const { data, error } = await supabase
       .from("solicitacoes_mural")
       .select(
-        "id, mentorado_nome, mentorado_nome_social, especialista_nome, especialista_nome_social"
+        "id, mentorado_nome, mentorado_nome_social, especialista_nome, especialista_nome_social, especialista_desejado_nome, slot_proposto"
       )
       .eq("id", id)
       .maybeSingle();
@@ -369,6 +369,8 @@ export const getSolicitacaoMuralIa = cache(
       mentorado_nome_social: string | null;
       especialista_nome: string | null;
       especialista_nome_social: string | null;
+      especialista_desejado_nome?: string | null;
+      slot_proposto?: string | null;
     } | null;
   }
 );
@@ -1015,6 +1017,46 @@ export async function getEncaminhamentosIa(
   const { data, error } = await q;
   if (error) throw error;
   return (data ?? []) as unknown as EncaminhamentoIa[];
+}
+
+/** Agenda de UM mentor, com o que dá a duração de cada encontro. */
+export async function getAgendaDoMentorIa(
+  supabase: SupabaseClient,
+  mentorId: string,
+  desdeIso: string,
+  ateIso: string
+) {
+  const { data, error } = await supabase
+    .from("encontros")
+    .select(
+      "data_hora, status, duracao_min, sessao_id, dupla:duplas!inner(mentor_id)"
+    )
+    .eq("dupla.mentor_id", mentorId)
+    .gte("data_hora", desdeIso)
+    .lte("data_hora", ateIso)
+    .order("data_hora", { ascending: true })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as unknown as {
+    data_hora: string | null;
+    status: string;
+    duracao_min: number | null;
+    sessao_id: string | null;
+  }[];
+}
+
+/** Nome de um especialista como o jovem o vê no catálogo dele. */
+export async function getEspecialistaJovemIa(
+  supabase: SupabaseClient,
+  id: string
+) {
+  const { data, error } = await supabase
+    .from("jovem_especialistas")
+    .select("nome, nome_social")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data ?? null) as { nome: string; nome_social: string | null } | null;
 }
 
 /** Só o que a síntese conta: o texto do combinado não entra na consulta. */

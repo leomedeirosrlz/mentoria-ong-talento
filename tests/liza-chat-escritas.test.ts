@@ -211,7 +211,7 @@ describe("escritas do chat", () => {
     expect(run).not.toHaveBeenCalled();
     expect(escritas).toEqual([]);
     expect(
-      rpcs.map((r) => r.nome).filter((n) => !["ia_confirmacao_criar", "ia_confirmacao_consumir", "registrar_ia_evento"].includes(n))
+      rpcs.map((r) => r.nome).filter((n) => !["ia_confirmacao_criar", "ia_confirmacao_consumir", "registrar_ia_evento", "conflito_encontro"].includes(n))
     ).toEqual([]);
   });
 

@@ -22,6 +22,36 @@ const statusDaDupla = (d: DuplaEmbutida) =>
 
 const DUPLA_INATIVA = "Essa dupla não está ativa.";
 
+// ---------- agenda ----------
+
+/** Encontro agendado do mesmo mentorado em OUTRA dupla a menos de 1h. */
+export type ConflitoNaAgenda = {
+  numero: number;
+  data_hora: string;
+  trilha: "dpp" | "especialista";
+};
+
+/** A RPC é definer porque o mentor não lê a outra trilha do jovem. Aviso de
+ *  apoio: a falha volta marcada, nunca como erro. */
+export async function lerConflitos(
+  supabase: SupabaseClient,
+  duplaId: string,
+  quando: Date
+): Promise<{ conflitos: ConflitoNaAgenda[]; falhou: boolean }> {
+  const { data, error } = await supabase.rpc("conflito_encontro", {
+    p_dupla: duplaId,
+    p_data_hora: quando.toISOString(),
+  });
+  if (error) {
+    console.error("conflito_encontro:", error);
+    return { conflitos: [], falhou: true };
+  }
+  return {
+    conflitos: (Array.isArray(data) ? data : []) as ConflitoNaAgenda[],
+    falhou: false,
+  };
+}
+
 // ---------- encontro ----------
 
 /** Encontro que passou e não rolou. Só data vencida de dupla ativa. */

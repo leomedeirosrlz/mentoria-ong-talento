@@ -64,6 +64,29 @@ async function criarPrevia(
   return id;
 }
 
+/** A rota só executa a prévia que ainda confere. O texto real é do servidor:
+ *  o primeiro POST, com o resumo provisório, devolve a prévia nova. */
+async function previaConferida(
+  page: Page,
+  jwt: string,
+  tool: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const provisoria = await criarPrevia(jwt, tool, args);
+  const res = await postConfirmacao(page, {
+    confirmacao_id: provisoria,
+    tool,
+    args,
+  });
+  const j = (await res.json()) as {
+    ok: boolean;
+    previa?: { confirmacao_id: string };
+  };
+  expect(j.ok).toBe(false);
+  expect(j.previa?.confirmacao_id).toBeTruthy();
+  return j.previa!.confirmacao_id;
+}
+
 test.describe("assistente — escritas confirmadas", () => {
   test.skip(!appEnvOk(), "spec app — precisa das envs E2E_*");
 
@@ -77,7 +100,7 @@ test.describe("assistente — escritas confirmadas", () => {
 
     // feliz: prévia → POST → insert em interacoes (canal in_app, autor
     // do dono da prévia — a coord)
-    const cid = await criarPrevia(jwt, "registrar_interacao", args);
+    const cid = await previaConferida(page, jwt, "registrar_interacao", args);
     const okRes = await postConfirmacao(page, {
       confirmacao_id: cid,
       tool: "registrar_interacao",
@@ -141,7 +164,7 @@ test.describe("assistente — escritas confirmadas", () => {
       numero: 20,
       data_hora: "2099-06-02T19:00:00-03:00",
     };
-    const cid = await criarPrevia(jwt, "agendar_encontro", args);
+    const cid = await previaConferida(page, jwt, "agendar_encontro", args);
     const res = await postConfirmacao(page, {
       confirmacao_id: cid,
       tool: "agendar_encontro",

@@ -53,6 +53,43 @@ async function confirmar(alvo: HTMLElement) {
 const responder = (corpo: unknown, status = 200) =>
   fetchMock.mockResolvedValue(new Response(JSON.stringify(corpo), { status }));
 
+describe("CardConfirmacao — texto inteiro e prévia que mudou", () => {
+  it("mostra o texto longo inteiro, com rolagem própria e foco por teclado", () => {
+    const longo = "palavra ".repeat(600).trim();
+    const alvo = tela(
+      createElement(CardConfirmacao, {
+        b: confirmacao({ textos: [{ rotulo: "Mensagem", texto: longo }] }),
+      })
+    );
+    const caixa = alvo.querySelector<HTMLElement>('[role="region"][aria-label="Mensagem"]')!;
+    expect(caixa.textContent).toBe(longo);
+    expect(caixa.tabIndex).toBe(0);
+    expect(caixa.className).toContain("overflow-y-auto");
+    expect(caixa.className).toContain("max-h-");
+  });
+
+  it("troca pela prévia nova e só confirma a nova", async () => {
+    responder({
+      ok: false,
+      erro: "Isso mudou desde que você pediu. Confira de novo.",
+      previa: {
+        confirmacao_id: "c2",
+        args: { encontro_id: "e1" },
+        resumo: "Desmarcar o 5º encontro, de 07/01",
+        expira_em_minutos: 10,
+      },
+    });
+    const alvo = tela(createElement(CardConfirmacao, { b: confirmacao() }));
+    await confirmar(alvo);
+    expect(alvo.textContent).toContain("de 07/01");
+    expect(alvo.textContent).toContain("Isso mudou desde que você pediu");
+    responder({ ok: true, dados: { ok: true } });
+    await confirmar(alvo);
+    const corpo = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(corpo.confirmacao_id).toBe("c2");
+  });
+});
+
 describe("CardConfirmacao", () => {
   it("nada sai antes do toque", () => {
     tela(createElement(CardConfirmacao, { b: confirmacao() }));

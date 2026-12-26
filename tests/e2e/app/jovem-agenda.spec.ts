@@ -1274,7 +1274,14 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
         body: { p_tool: tool, p_args: args, p_resumo: `e2e ${tool}` },
       });
       expect(res.status).toBe(200);
-      return (await res.json()) as string;
+      const provisoria = (await res.json()) as string;
+      // a rota só executa a prévia que confere: o primeiro POST devolve a
+      // prévia com o texto real do servidor
+      const conferida = (await (
+        await postConf({ confirmacao_id: provisoria, tool, args })
+      ).json()) as { previa?: { confirmacao_id: string } };
+      expect(conferida.previa?.confirmacao_id).toBeTruthy();
+      return conferida.previa!.confirmacao_id;
     };
 
     // primeiro passo elegível real — o mesmo recorte da tool

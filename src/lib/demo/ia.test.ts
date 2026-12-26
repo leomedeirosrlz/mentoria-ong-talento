@@ -268,7 +268,11 @@ describe("responderDemoIa — ficar em dia (026/FR-016)", () => {
 
 describe("responderDemoIa — pedidos de ação da dupla", () => {
   const resumos = (ui: UiBloco[]) =>
-    ui.flatMap((b) => (b.kind === "confirmacao" ? [`${b.tool}: ${b.resumo}`] : []));
+    ui.flatMap((b) =>
+      b.kind === "confirmacao"
+        ? [`${b.tool}: ${b.resumo}${(b.textos ?? []).map((t) => `: "${t.texto}"`).join("")}`]
+        : []
+    );
   const kinds = async (frase: string) => (await responderDemoIa(frase))?.ui.map((b) => b.kind) ?? [];
   const opcoes = (content: string) =>
     (blocoJson(content, "escolha").opcoes as { valor: string }[]).map((o) => o.valor);

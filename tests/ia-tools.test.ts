@@ -4,6 +4,8 @@
 // O supabase fake é chainable no mínimo que as queries usam — as linhas
 // voltam prontas (a RLS real não roda aqui; o que se testa é a tool).
 
+import { ecoarPrevia } from "./ecoar-previa";
+import { montarPrevia, type PreviaBruta } from "@/lib/ia/previa";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -78,9 +80,6 @@ function supaFake({
   let auditAwaited = false;
 
   const builder = (tabela: string) => {
-    // a checagem de "outro encontro no dia" usa gte+lt; nos testes a faixa
-    // responde vazia — o cenário de colisão tem teste próprio
-    let faixaVazia = false;
     const rows = () => tabelas[tabela] ?? [];
     const b: Record<string, unknown> = {
       select: (sel?: unknown) => {
@@ -96,10 +95,7 @@ function supaFake({
       neq: () => b,
       gt: () => b,
       gte: () => b,
-      lt: () => {
-        faixaVazia = true;
-        return b;
-      },
+      lt: () => b,
       lte: () => b,
       order: (campo: string, op?: unknown) => {
         orderCalls.push({ tabela, campo, op });
@@ -1873,6 +1869,7 @@ describe("tools de escrita — canal e confirmação (0163)", () => {
       return orig(n, a as Record<string, unknown>);
     }) as never);
 
+    await ecoarPrevia(supabase, "resolver_chamado", { chamado_id: UUID, resumo: "combinamos novo horário", confirmacao_id: CID });
     const r = await executarTool(
       "resolver_chamado",
       { chamado_id: UUID, resumo: "combinamos novo horário", confirmacao_id: CID },
@@ -1952,6 +1949,7 @@ describe("tools de escrita — canal e confirmação (0163)", () => {
       return orig(n, a as Record<string, unknown>);
     }) as never);
 
+    await ecoarPrevia(supabase, "aceitar_solicitacao", { solicitacao_id: UUID, confirmacao_id: CID });
     const r = await executarTool(
       "aceitar_solicitacao",
       { solicitacao_id: UUID, confirmacao_id: CID },
@@ -2019,6 +2017,12 @@ describe("escritas do domínio (REALIZA-126)", () => {
       tabelas: { interacoes: [{ id: UUID }] },
       rpcData: { ia_confirmacao_consumir: "Registrar contato na dupla" },
     });
+    await ecoarPrevia(supabase, "registrar_interacao", {
+        dupla_id: UUID,
+        tipo: "apoio",
+        nota: "atendido o pedido",
+        confirmacao_id: CID,
+      });
     const r = await executarTool(
       "registrar_interacao",
       {
@@ -2082,6 +2086,7 @@ describe("escritas do domínio (REALIZA-126)", () => {
       },
       rpcData: { ia_confirmacao_consumir: "Marcar situação" },
     });
+    await ecoarPrevia(supabase, "marcar_situacao_mentorado", { mentorado_id: UUID, situacao: "concluido", confirmacao_id: CID });
     const r = await executarTool(
       "marcar_situacao_mentorado",
       { mentorado_id: UUID, situacao: "concluido", confirmacao_id: CID },
@@ -2115,6 +2120,7 @@ describe("escritas do domínio (REALIZA-126)", () => {
         emitir_link_instrumento: { token: "tok123", reutilizado: false },
       },
     });
+    await ecoarPrevia(supabase, "emitir_link_instrumento", { dupla_id: UUID, sistema: "visao", confirmacao_id: CID });
     const r = await executarTool(
       "emitir_link_instrumento",
       { dupla_id: UUID, sistema: "visao", confirmacao_id: CID },
@@ -2144,6 +2150,7 @@ describe("escritas do domínio (REALIZA-126)", () => {
         my_profile_id: "coord-1",
       },
     });
+    await ecoarPrevia(supabase, "agendar_encontro", { dupla_id: UUID, numero: 6, data_hora: FUTURO, confirmacao_id: CID });
     const r = await executarTool(
       "agendar_encontro",
       { dupla_id: UUID, numero: 6, data_hora: FUTURO, confirmacao_id: CID },
@@ -2171,6 +2178,7 @@ describe("escritas do domínio (REALIZA-126)", () => {
         my_profile_id: "mentor-1",
       },
     });
+    await ecoarPrevia(supabase, "agendar_encontro", { dupla_id: UUID, numero: 6, data_hora: FUTURO, confirmacao_id: CID });
     const r = await executarTool(
       "agendar_encontro",
       { dupla_id: UUID, numero: 6, data_hora: FUTURO, confirmacao_id: CID },
@@ -2212,6 +2220,12 @@ describe("escritas do domínio (REALIZA-126)", () => {
         my_profile_id: "coord-1",
       },
     });
+    await ecoarPrevia(supabase, "editar_campo_pessoa", {
+        pessoa_id: UUID,
+        campo: "whatsapp",
+        valor: "11 98765-4321",
+        confirmacao_id: CID,
+      });
     const r = await executarTool(
       "editar_campo_pessoa",
       {
@@ -2338,6 +2352,7 @@ describe("retroativo do jovem — tools da Liza (461, RPCs 0207/0208)", () => {
       },
     });
     const calls2 = espiaRpc(s2);
+    await ecoarPrevia(s2, "jovem_registrar_retroativo", { ...args, confirmacao_id: CID });
     const r2 = await executarTool(
       "jovem_registrar_retroativo",
       { ...args, confirmacao_id: CID },
@@ -2382,6 +2397,7 @@ describe("retroativo do jovem — tools da Liza (461, RPCs 0207/0208)", () => {
         },
       },
     });
+    await ecoarPrevia(supabase, "jovem_registrar_retroativo", { dupla_id: UUID, numero: 16, data_hora: PASSADO, confirmacao_id: CID });
     const r = await executarTool(
       "jovem_registrar_retroativo",
       { dupla_id: UUID, numero: 16, data_hora: PASSADO, confirmacao_id: CID },
@@ -2400,6 +2416,7 @@ describe("retroativo do jovem — tools da Liza (461, RPCs 0207/0208)", () => {
       rpcData: { ia_confirmacao_consumir: "Desfazer" },
     });
     const rpcCalls = espiaRpc(supabase);
+    await ecoarPrevia(supabase, "jovem_desfazer_retroativo", { encontro_id: UUID, confirmacao_id: CID });
     const r = await executarTool(
       "jovem_desfazer_retroativo",
       { encontro_id: UUID, confirmacao_id: CID },
@@ -2473,10 +2490,13 @@ const ARGS_RESUMO = {
 type ResumoFn = (
   a: never,
   s: SupabaseClient
-) => string | Promise<string>;
+) => PreviaBruta | Promise<PreviaBruta>;
 
-const resumoDe = (nome: (typeof IA_TOOL_NOMES)[number]) =>
-  (IA_TOOLS[nome] as unknown as { resumo?: ResumoFn }).resumo;
+const resumoDe = (nome: (typeof IA_TOOL_NOMES)[number]) => {
+  const fn = (IA_TOOLS[nome] as unknown as { resumo?: ResumoFn }).resumo!;
+  return async (args: never, supabase: SupabaseClient) =>
+    montarPrevia(await fn(args, supabase)).resumo;
+};
 
 const TABELAS_NOMES = {
   duplas: [
@@ -2538,7 +2558,9 @@ describe("resumo de confirmação — zero uuid em texto visível (FR-010)", () 
         semResumo.push(nome);
         continue;
       }
-      const r = await t.resumo(ARGS_RESUMO as never, supabase);
+      const r = JSON.stringify(
+        montarPrevia(await t.resumo(ARGS_RESUMO as never, supabase))
+      );
       expect(r, `resumo de ${nome}`).not.toMatch(UUID_RE);
     }
     // o contrato é todas as escritas terem resumo próprio — a contagem
@@ -2593,7 +2615,9 @@ describe("resumo de confirmação — zero uuid em texto visível (FR-010)", () 
         { solicitacao_id: UUID } as never,
         supabase
       )
-    ).toBe("Aceitar o pedido de especialista de Caio Silva");
+    ).toBe(
+      "Aceitar o pedido de especialista de Caio Silva\nO pedido ainda não tem horário."
+    );
     expect(
       await resumoDe("jovem_marcar_combinado")!(
         { combinado_id: UUID, feito: true } as never,

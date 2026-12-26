@@ -24,6 +24,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ATIVIDADES_ENCONTRO,
   DIAS_SEMANA_LABELS,
+  MOTIVOS_REAGENDAMENTO,
   PERIODOS_LABELS,
   comparaNome,
   encontrosComRegularizacao,
@@ -79,6 +80,8 @@ import {
   getCombinadoIa,
   getEncontroJovemIa,
   getAgendaPeriodoIa,
+  getAgendaDoMentorIa,
+  getEspecialistaJovemIa,
   getCapacidadeInsumos,
   getChamadoIa,
   getChamadosIa,
@@ -156,7 +159,16 @@ import {
 } from "@/lib/escritas-dupla";
 import { encontrosPrevistos } from "@/lib/proximo-encontro";
 import { ALCANCE_HORARIOS, cruzarHorarios, lerGradesDaDupla } from "@/lib/horarios-em-comum";
+import { lerConflitos } from "@/lib/escritas-dupla";
+import { erroAmigavel } from "@/lib/utils";
 import { getIaConfig } from "./config";
+import {
+  dataHoraComFuso,
+  montarPrevia,
+  type Previa,
+  type PreviaBruta,
+  type TextoPrevia,
+} from "./previa";
 import { CacheTtl } from "./cache";
 import { buscarNosGuias, catalogoGuias } from "./guias";
 import { emitirProdutoEvento } from "../produto-eventos-server";
@@ -171,15 +183,27 @@ export type CanalIa = "chat" | "mcp" | "importacao" | "relatorio";
 /** O `roles` do registry — vocabulário do banco (app_role). */
 export type Papel = AppRole;
 
+export type PendenteConfirmacao = {
+  confirmacao_id: string;
+  tool: string;
+  args: unknown;
+  resumo: string;
+  textos?: TextoPrevia[];
+  expira_em_minutos: number;
+  instrucao: string;
+};
+
 export type ResultadoTool =
   | { ok: true; dados: unknown }
-  | { ok: false; erro: string };
+  /** `previa`: a nova, quando o que a pessoa ia confirmar mudou */
+  | { ok: false; erro: string; previa?: PendenteConfirmacao };
 
 type ContextoIa = {
   supabase: SupabaseClient;
   papel: Papel;
   /** papéis efetivos (my_papeis) — recorte de audiência dos guias */
   papeis: Papel[];
+  canal?: CanalIa;
 };
 
 /** Hooks opcionais das escritas. `args: never` casa implementações com
@@ -192,8 +216,11 @@ type HooksEscrita = {
   resumo?: (
     args: never,
     supabase: SupabaseClient
-  ) => string | Promise<string>;
+  ) => PreviaBruta | Promise<PreviaBruta>;
 };
+
+const LINK_NO_AGENDAMENTO =
+  "link https da chamada. Omita para manter o link atual; envie vazio só se a pessoa pediu para tirar";
 
 const TODOS_PAPEIS: readonly Papel[] = [
   "coordenacao",
@@ -505,11 +532,36 @@ async function rpcEscreve(
   params: Record<string, unknown>
 ): Promise<unknown> {
   const { data, error } = await ctx.supabase.rpc(fn, params);
-  if (error) throw new ErroTool(error.message || "A ação não foi aceita.");
+  if (error) {
+    // só o `raise exception` do domínio (P0001) foi escrito pra pessoa ler
+    throw new ErroTool(
+      error.code === "P0001" ? error.message : erroAmigavel(error)
+    );
+  }
   const d = data as { error?: string } | null;
   if (d && typeof d === "object" && typeof d.error === "string")
     throw new ErroTool(d.error);
   return data ?? { ok: true };
+}
+
+/** A dupla dona do plano. O jovem não lê `dupla_planos` pela RLS: o plano
+ *  dele chega pela RPC `jovem_plano`, e a dupla pela view `jovem_duplas`. */
+async function duplaDoPlano(
+  supabase: SupabaseClient,
+  planoId: string
+): Promise<string | null> {
+  const direto = await getPlanoDuplaIa(supabase, planoId).catch(() => null);
+  if (direto) return direto.dupla_id;
+  const { data } = await supabase.rpc("jovem_plano");
+  if ((data as { id?: string } | null)?.id !== planoId) return null;
+  const { data: duplas } = await supabase
+    .from("jovem_duplas")
+    .select("id")
+    .in("status", ["ativa", "pausada"])
+    .neq("trilha", "especialista")
+    .order("iniciada_em", { ascending: false, nullsFirst: false })
+    .limit(1);
+  return (duplas as { id: string }[] | null)?.[0]?.id ?? null;
 }
 
 /** A RPC do passo grava a data sem olhar a agenda; a tela confere antes, e
@@ -520,21 +572,19 @@ async function exigirHorarioLivre(
   a: { plano_id: string; numero: number; data_hora: string }
 ): Promise<void> {
   const inicio = Date.parse(a.data_hora);
-  const plano = await getPlanoDuplaIa(ctx.supabase, a.plano_id).catch(
-    () => null
-  );
+  const duplaId = await duplaDoPlano(ctx.supabase, a.plano_id);
   // data torta ou plano que não é da pessoa: quem recusa é a RPC, que sabe
   // dizer o motivo
-  if (!plano || !Number.isFinite(inicio)) return;
+  if (!duplaId || !Number.isFinite(inicio)) return;
   const [dupla, outras] = await Promise.all([
     ctx.supabase
       .from("encontros")
       .select("numero, data_hora")
-      .eq("dupla_id", plano.dupla_id)
+      .eq("dupla_id", duplaId)
       .in("status", ["agendado", "remarcado"])
       .neq("numero", a.numero),
     ctx.supabase.rpc("conflito_encontro", {
-      p_dupla: plano.dupla_id,
+      p_dupla: duplaId,
       p_data_hora: new Date(inicio).toISOString(),
     }),
   ]);
@@ -648,7 +698,8 @@ async function rotuloEncontro(
   const dia = (iso: string | null | undefined) =>
     iso ? `, de ${formatDiaHora(iso)}` : "";
   if (!e) {
-    const j = await getEncontroJovemIa(supabase, encontroId).catch(() => null);
+    // erro aqui sobe: sem a data não há o que conferir na confirmação
+    const j = await getEncontroJovemIa(supabase, encontroId);
     return j ? `${j.numero}º encontro${dia(j.data_hora)}` : "encontro";
   }
   const nomes = juntaNomes(e.dupla?.mentorado, e.dupla?.mentor);
@@ -661,6 +712,160 @@ const trecho = (texto: string | null | undefined, max = 240) => {
   const t = (texto ?? "").trim().replace(/\s+/g, " ");
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };
+
+const SEM_AGENDA = "Não consegui conferir a agenda. Tente de novo.";
+
+type EncontroAtual = {
+  data_hora: string | null;
+  link: string | null;
+  status: string;
+} | null;
+
+/** O que já está gravado no número: é o que diz se a escrita é remarcação e
+ *  qual link ela mantém. Sem essa leitura nada é proposto nem gravado. */
+async function encontroAtual(
+  supabase: SupabaseClient,
+  duplaId: string,
+  numero: number
+): Promise<EncontroAtual> {
+  const { data, error } = await supabase
+    .from("encontros")
+    .select("data_hora, link, status")
+    .eq("dupla_id", duplaId)
+    .eq("numero", numero)
+    .maybeSingle();
+  if (error) throw new ErroTool(SEM_AGENDA);
+  return data as EncontroAtual;
+}
+
+const mesmoMinuto = (a: string, b: string) =>
+  Math.floor(Date.parse(a) / 60_000) === Math.floor(Date.parse(b) / 60_000);
+
+const mesmoInstante = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+
+/** `igual` segue quem grava: o core do mentor compara o instante, a RPC do
+ *  jovem (0244) compara até o minuto. */
+const mudaData = (
+  atual: EncontroAtual,
+  nova: string,
+  igual: (a: string, b: string) => boolean = mesmoMinuto
+) => !!atual?.data_hora && !igual(atual.data_hora, nova);
+
+function linhaDoLink(
+  novo: string | undefined,
+  atual: string | null | undefined
+): string | null {
+  const limpo = novo?.trim();
+  if (limpo === undefined || limpo === atual) {
+    return atual ? `Link da chamada: continua o mesmo (${atual}).` : null;
+  }
+  if (!limpo) {
+    return atual ? `Link da chamada: será retirado (${atual}).` : null;
+  }
+  return `Link da chamada: ${limpo}${atual ? ` (no lugar de ${atual})` : ""}.`;
+}
+
+function fraseDeData(
+  alvo: string,
+  atual: EncontroAtual,
+  nova: string,
+  igual?: (a: string, b: string) => boolean
+): string {
+  if (mudaData(atual, nova, igual)) {
+    return `Remarcar o ${alvo}, de ${formatDiaHora(atual!.data_hora)} para ${formatDiaHora(nova)}.`;
+  }
+  return `${atual?.data_hora ? "Atualizar" : "Agendar"} o ${alvo} em ${formatDiaHora(nova)}.`;
+}
+
+/** Aviso, nunca bloqueio: a mesma régua dos diálogos de agendar. */
+async function avisoDeConflito(
+  supabase: SupabaseClient,
+  duplaId: string,
+  dataHora: string
+): Promise<string | null> {
+  const r = await lerConflitos(supabase, duplaId, new Date(dataHora));
+  if (r.falhou) {
+    return "Não consegui conferir se há outro encontro nesse horário.";
+  }
+  if (!r.conflitos.length) return null;
+  const outros = r.conflitos
+    .map(
+      (c) =>
+        `${c.numero}º encontro ${c.trilha === "especialista" ? "com especialista" : "da mentoria"}, ${formatDiaHora(c.data_hora)}`
+    )
+    .join("; ");
+  return `Atenção: já há outro encontro perto desse horário (${outros}). Dá para confirmar mesmo assim.`;
+}
+
+const linhas = (...partes: (string | null | undefined)[]) =>
+  partes.filter(Boolean).join("\n");
+
+const rotuloMotivo = (motivo: string | undefined) =>
+  MOTIVOS_REAGENDAMENTO.find((m) => m.value === motivo?.trim())?.label ??
+  motivo;
+
+/** Datas do recesso, só pra leitura: se falhar, a prévia sai sem elas e a
+ *  conferência na confirmação acusa a diferença. */
+async function periodoDoRecesso(eventoId: string): Promise<string> {
+  try {
+    const e = (await getCicloEventosPlano()).find((x) => x.id === eventoId);
+    if (!e?.data) return "";
+    const br = (d: string) => d.split("-").reverse().join("/");
+    return ` de ${br(e.data)}${e.data_fim ? ` a ${br(e.data_fim)}` : ""}`;
+  } catch {
+    return "";
+  }
+}
+
+async function linhasDeRecesso(
+  decisoes: { ciclo_evento_id: string; usa: boolean }[] | undefined
+): Promise<string[]> {
+  return Promise.all(
+    (decisoes ?? []).map(
+      async (d) =>
+        `Recesso${await periodoDoRecesso(d.ciclo_evento_id)}: ${d.usa ? "pausar os encontros" : "seguir nos encontrando"}.`
+    )
+  );
+}
+
+async function recessoVigente(
+  supabase: SupabaseClient,
+  duplaId: string
+): Promise<string> {
+  const [cx, evs] = await Promise.all([
+    // 527: jovem declara também — dupla e calendário saem pela
+    // leitura de serviço do contextoPlano, não pela RLS do papel
+    contextoPlanoCom(supabase, duplaId, []),
+    getCicloEventosPlano(),
+  ]);
+  if ("error" in cx) throw new ErroTool(cx.error);
+  const d = cx.dupla;
+  const hoje = toDateStr(new Date());
+  const cand = evs
+    .filter(
+      (e) =>
+        e.tipo === "recesso" &&
+        e.cronograma_id === d.cronograma_id &&
+        e.data != null &&
+        (e.data_fim ?? e.data) >= hoje
+    )
+    .sort((x, y) => x.data!.localeCompare(y.data!))[0];
+  if (!cand)
+    throw new ErroTool(
+      "Não encontrei recesso vigente ou futuro no cronograma desta dupla."
+    );
+  return cand.id;
+}
+
+async function nomeDoEspecialista(
+  supabase: SupabaseClient,
+  id: string
+): Promise<string> {
+  const p = await getEspecialistaJovemIa(supabase, id);
+  const nome = nomeExibicao(p);
+  if (!nome) throw new ErroTool("Não encontrei esse especialista no catálogo.");
+  return nome;
+}
 
 /** "chamado #7 (app não abre)" — ou só "chamado". */
 async function rotuloChamado(
@@ -1528,12 +1733,19 @@ export const IA_TOOLS = {
       const cx = await contextoPlanoCom(supabase, a.dupla_id, []);
       if ("error" in cx) throw new ErroTool(cx.error);
     },
-    resumo: async (a: { dupla_id: string; ritmo?: number }, supabase) => {
+    resumo: async (a: PlanoProporArgs, supabase) => {
       const dupla = await rotuloDupla(supabase, a.dupla_id);
       const base = `Propor o plano "ficar em dia"${dupla ? ` de ${dupla}` : " da dupla"}`;
-      return a.ritmo
-        ? `${base} com ${rotuloRitmo(a.ritmo)}`
-        : `${base} no ritmo mais leve que fecha`;
+      return linhas(
+        a.ritmo
+          ? `${base} com ${rotuloRitmo(a.ritmo)}`
+          : `${base} no ritmo mais leve que fecha`,
+        a.sem_grade ? "Sem usar os horários marcados por vocês." : null,
+        a.fusao?.length
+          ? `Juntar na mesma sessão os encontros ${a.fusao.map((g) => g.join(" e ")).join("; ")}.`
+          : null,
+        ...(await linhasDeRecesso(a.decisoes_recesso))
+      );
     },
     run: async (a: PlanoProporArgs, ctx) => {
       const [eventos, cx] = await Promise.all([
@@ -1688,9 +1900,23 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["mentor_dpp", "mentorado"],
     escreve: true,
-    resumo: async (a: { plano_id: string; acao: string }, supabase) => {
+    resumo: async (
+      a: {
+        plano_id: string;
+        acao: string;
+        motivo?: string;
+        decisoes?: { ciclo_evento_id: string; usa: boolean }[];
+      },
+      supabase
+    ) => {
       const dupla = await rotuloPlano(supabase, a.plano_id);
-      return `${a.acao === "aceitar" ? "Aceitar" : "Contestar"} o plano "ficar em dia"${dupla ? ` de ${dupla}` : ""}`;
+      return {
+        resumo: linhas(
+          `${a.acao === "aceitar" ? "Aceitar" : "Contestar"} o plano "ficar em dia"${dupla ? ` de ${dupla}` : ""}`,
+          ...(await linhasDeRecesso(a.decisoes))
+        ),
+        textos: [{ rotulo: "Motivo", texto: a.motivo }],
+      };
     },
     run: async (
       a: {
@@ -1732,14 +1958,12 @@ export const IA_TOOLS = {
       .object({
         plano_id: z.uuid().describe("id do plano (uuid)"),
         numero: z.number().int().min(1).max(24).describe("encontro do escopo"),
-        data_hora: z
-          .string()
-          .describe("data/hora ISO 8601 com fuso (ex.: 2026-12-01T19:00:00-03:00)"),
+        data_hora: dataHoraComFuso("data e hora do encontro"),
         link: z
           .string()
           .max(500)
           .optional()
-          .describe("link https da chamada (opcional)"),
+          .describe(LINK_NO_AGENDAMENTO),
         motivo: z
           .string()
           .max(140)
@@ -1750,22 +1974,50 @@ export const IA_TOOLS = {
     roles: ["mentor_dpp", "mentorado"],
     escreve: true,
     resumo: async (
-      a: { plano_id: string; numero: number; data_hora: string },
+      a: {
+        plano_id: string;
+        numero: number;
+        data_hora: string;
+        link?: string;
+        motivo?: string;
+      },
       supabase
     ) => {
-      const dupla = await rotuloPlano(supabase, a.plano_id);
-      return `Aplicar o passo do ${a.numero}º encontro${dupla ? ` de ${dupla}` : ""} em ${formatDiaHora(a.data_hora)}`;
+      const duplaId = await duplaDoPlano(supabase, a.plano_id);
+      if (!duplaId) throw new ErroTool("Não encontrei esse plano.");
+      const [dupla, atual] = await Promise.all([
+        rotuloDupla(supabase, duplaId),
+        encontroAtual(supabase, duplaId, a.numero),
+      ]);
+      return {
+        resumo: linhas(
+          fraseDeData(
+            `${a.numero}º encontro${dupla ? ` de ${dupla}` : ""}, pelo plano`,
+            atual,
+            a.data_hora
+          ),
+          linhaDoLink(a.link, atual?.link)
+        ),
+        textos: [{ rotulo: "Motivo", texto: a.motivo }],
+      };
     },
     run: async (
       a: { plano_id: string; numero: number; data_hora: string; link?: string; motivo?: string },
       ctx
     ) => {
       await exigirHorarioLivre(ctx, a);
+      let link = a.link?.trim() || null;
+      if (a.link === undefined) {
+        const duplaId = await duplaDoPlano(ctx.supabase, a.plano_id);
+        if (!duplaId) throw new ErroTool("Não encontrei esse plano.");
+        link =
+          (await encontroAtual(ctx.supabase, duplaId, a.numero))?.link ?? null;
+      }
       const res = await rpcEscreve(ctx, "plano_aplicar_passo", {
         p_plano: a.plano_id,
         p_numero: a.numero,
         p_data_hora: a.data_hora,
-        p_link: a.link?.trim() || null,
+        p_link: link,
         p_motivo: a.motivo ?? null,
         p_via: "liza",
       });
@@ -1837,11 +2089,23 @@ export const IA_TOOLS = {
     roles: ["coordenacao", "supervisor", "mentor_dpp"],
     escreve: true,
     resumo: async (
-      a: { dupla_id: string; tipo: string; destino: string },
+      a: {
+        dupla_id: string;
+        tipo: string;
+        destino: string;
+        motivo?: string;
+        evidencias?: string[];
+      },
       supabase
     ) => {
       const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `Sugerir intervenção "${a.tipo}" pra ${a.destino}${dupla ? ` (dupla ${dupla})` : ""}`;
+      return {
+        resumo: `Sugerir intervenção "${a.tipo}" pra ${a.destino}${dupla ? ` (dupla ${dupla})` : ""}`,
+        textos: [
+          { rotulo: "Motivo", texto: a.motivo },
+          { rotulo: "Evidências", texto: a.evidencias?.join("\n") },
+        ],
+      };
     },
     run: async (
       a: { dupla_id: string; tipo: string; destino: string; motivo?: string; evidencias?: string[] },
@@ -1892,12 +2156,18 @@ export const IA_TOOLS = {
       a: {
         dupla_id: string;
         numero: number;
-        ajustes: { sugestao: string }[];
+        ajustes: { sugestao: string; justificativa: string }[];
       },
       supabase
     ) => {
       const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `Ajustar o guia do ${a.numero}º encontro${dupla ? ` de ${dupla}` : ""} (${a.ajustes.length} ajuste${a.ajustes.length > 1 ? "s" : ""})`;
+      return {
+        resumo: `Ajustar o guia do ${a.numero}º encontro${dupla ? ` de ${dupla}` : ""} (${a.ajustes.length} ajuste${a.ajustes.length > 1 ? "s" : ""})`,
+        textos: a.ajustes.map((x, i) => ({
+          rotulo: `Ajuste ${i + 1}`,
+          texto: `${x.sugestao}\nPor quê: ${x.justificativa}`,
+        })),
+      };
     },
     run: async (
       a: { dupla_id: string; numero: number; ajustes: { sugestao: string; justificativa: string }[] },
@@ -2027,22 +2297,22 @@ export const IA_TOOLS = {
     run: async (a: { dupla_id: string; dias?: number }, ctx) => {
       const agora = new Date();
       const dias = a.dias ?? 7;
-      const [grades, marcados] = await Promise.all([
-        lerGradesDaDupla(ctx.supabase, a.dupla_id),
-        getAgendaPeriodoIa(
-          ctx.supabase,
-          agora.toISOString(),
-          // a busca pode avançar além de `dias`; a agenda lida cobre o alcance
-          new Date(
-            agora.getTime() + ALCANCE_HORARIOS * 86_400_000
-          ).toISOString()
-        ),
-      ]);
+      const grades = await lerGradesDaDupla(ctx.supabase, a.dupla_id);
       if (!grades) {
         throw new ErroTool(
           "Não encontrei a grade dessa dupla. Na trilha especialista o horário sai do combinado da sessão."
         );
       }
+      // só a agenda do mentor da dupla: a RLS de quem pede pode alcançar
+      // encontros de outras pessoas
+      const marcados = await getAgendaDoMentorIa(
+        ctx.supabase,
+        grades.mentorId,
+        // recua pra pegar o encontro em andamento
+        new Date(agora.getTime() - 12 * 3_600_000).toISOString(),
+        // a busca pode avançar além de `dias`; a agenda lida cobre o alcance
+        new Date(agora.getTime() + ALCANCE_HORARIOS * 86_400_000).toISOString()
+      );
       const r = cruzarHorarios({
         mentor: grades.mentor,
         jovem: grades.jovem,
@@ -2230,10 +2500,21 @@ export const IA_TOOLS = {
           dadosVerTocar(ctx.supabase, desde, p),
         ]);
       const superficies = projetaSuperficies(linhas);
+      const geral = projetaResumo(resumo);
+      // papel escondido na lista não reaparece com número pelo filtro
+      const escondido =
+        p != null &&
+        ativas_por_papel.some((x) => x.papel === p && x.pessoas == null);
       return {
         janela_dias: janela,
         papel: papel ?? "todos",
-        resumo: { ...projetaResumo(resumo), sups_vivas: contarVivas(linhas) },
+        resumo: {
+          ...geral,
+          ...(escondido
+            ? { ativas: null, ativas_prev: null, poucas_pessoas: true }
+            : {}),
+          sups_vivas: contarVivas(linhas),
+        },
         ativas_por_papel,
         tarefas_concluidas: tarefas,
         ver_tocar,
@@ -2992,8 +3273,28 @@ export const IA_TOOLS = {
       .strict(),
     roles: TODOS_PAPEIS,
     escreve: true,
-    resumo: (a: { categoria: string; assunto: string; mensagem?: string }) =>
-      `Abrir chamado "${a.assunto}" (categoria ${a.categoria})${a.mensagem ? `: "${trecho(a.mensagem)}"` : ""}`,
+    resumo: async (
+      a: {
+        categoria: string;
+        assunto: string;
+        mensagem: string;
+        descricao_outro?: string;
+        dupla_id?: string;
+      },
+      supabase
+    ) => {
+      const dupla = a.dupla_id ? await rotuloDupla(supabase, a.dupla_id) : null;
+      return {
+        resumo: linhas(
+          `Abrir chamado "${a.assunto}" (categoria ${a.categoria})`,
+          a.dupla_id ? `Ligado à dupla${dupla ? ` de ${dupla}` : ""}.` : null
+        ),
+        textos: [
+          { rotulo: "Sobre o que é", texto: a.descricao_outro },
+          { rotulo: "Mensagem", texto: a.mensagem },
+        ],
+      };
+    },
     run: async (
       a: {
         categoria: string;
@@ -3026,8 +3327,10 @@ export const IA_TOOLS = {
       .strict(),
     roles: TODOS_PAPEIS,
     escreve: true,
-    resumo: async (a: { chamado_id: string; texto?: string }, supabase) =>
-      `Comentar no ${await rotuloChamado(supabase, a.chamado_id)}${a.texto ? `: "${trecho(a.texto)}"` : ""}`,
+    resumo: async (a: { chamado_id: string; texto?: string }, supabase) => ({
+      resumo: `Comentar no ${await rotuloChamado(supabase, a.chamado_id)}`,
+      textos: [{ rotulo: "Comentário", texto: a.texto }],
+    }),
     run: async (a: { chamado_id: string; texto: string }, ctx) =>
       rpcEscreve(ctx, "comentar_chamado", {
         p_id: a.chamado_id,
@@ -3048,8 +3351,10 @@ export const IA_TOOLS = {
       .strict(),
     roles: TODOS_PAPEIS,
     escreve: true,
-    resumo: async (a: { chamado_id: string; texto?: string }, supabase) =>
-      `Acrescentar informação ao ${await rotuloChamado(supabase, a.chamado_id)}${a.texto ? `: "${trecho(a.texto)}"` : ""}`,
+    resumo: async (a: { chamado_id: string; texto?: string }, supabase) => ({
+      resumo: `Acrescentar informação ao ${await rotuloChamado(supabase, a.chamado_id)}`,
+      textos: [{ rotulo: "Informação", texto: a.texto }],
+    }),
     run: async (a: { chamado_id: string; texto: string }, ctx) =>
       rpcEscreve(ctx, "acrescentar_info_chamado", {
         p_id: a.chamado_id,
@@ -3141,8 +3446,10 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["coordenacao", "supervisor"],
     escreve: true,
-    resumo: async (a: { chamado_id: string; resumo?: string }, supabase) =>
-      `Resolver o ${await rotuloChamado(supabase, a.chamado_id)}${a.resumo ? `: "${trecho(a.resumo)}"` : ""}`,
+    resumo: async (a: { chamado_id: string; resumo?: string }, supabase) => ({
+      resumo: `Resolver o ${await rotuloChamado(supabase, a.chamado_id)}`,
+      textos: [{ rotulo: "Solução", texto: a.resumo }],
+    }),
     run: async (a: { chamado_id: string; resumo: string }, ctx) =>
       rpcEscreve(ctx, "resolver_chamado", {
         p_id: a.chamado_id,
@@ -3175,8 +3482,10 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["coordenacao", "supervisor"],
     escreve: true,
-    resumo: async (a: { chamado_id: string; texto?: string }, supabase) =>
-      `Publicar atualização no ${await rotuloChamado(supabase, a.chamado_id)}${a.texto ? `: "${trecho(a.texto)}"` : ""}`,
+    resumo: async (a: { chamado_id: string; texto?: string }, supabase) => ({
+      resumo: `Publicar atualização no ${await rotuloChamado(supabase, a.chamado_id)}`,
+      textos: [{ rotulo: "Atualização", texto: a.texto }],
+    }),
     run: async (a: { chamado_id: string; texto: string }, ctx) =>
       rpcEscreve(ctx, "publicar_atualizacao_chamado", {
         p_id: a.chamado_id,
@@ -3204,7 +3513,7 @@ export const IA_TOOLS = {
       const c = await getCombinadoJovemIa(supabase, a.combinado_id).catch(
         () => null
       );
-      return `${a.feito ? "Marcar feito" : "Desmarcar"} o combinado${c?.texto ? ` "${c.texto.slice(0, 60)}"` : ""}`;
+      return `${a.feito ? "Marcar feito" : "Desmarcar"} o combinado${c?.texto ? ` "${trecho(c.texto, 120)}"` : ""}`;
     },
     run: async (a: { combinado_id: string; feito: boolean }, ctx) =>
       rpcEscreve(ctx, "marcar_combinado", {
@@ -3222,10 +3531,8 @@ export const IA_TOOLS = {
       .object({
         dupla_id: z.uuid().describe("id da dupla DPP (minha_dupla lista)"),
         numero: z.number().int().min(1).max(16).describe("número do encontro"),
-        data_hora: z
-          .string()
-          .describe("data/hora ISO 8601 com fuso, ex. 2026-11-10T19:00:00-03:00"),
-        link: z.string().max(500).optional().describe("link da chamada"),
+        data_hora: dataHoraComFuso("data e hora do encontro"),
+        link: z.string().max(500).optional().describe(LINK_NO_AGENDAMENTO),
         motivo: z
           .string()
           .max(280)
@@ -3236,11 +3543,32 @@ export const IA_TOOLS = {
     roles: ["mentorado"],
     escreve: true,
     resumo: async (
-      a: { dupla_id: string; numero: number; data_hora: string; motivo_tardio?: string },
+      a: {
+        dupla_id: string;
+        numero: number;
+        data_hora: string;
+        link?: string;
+        motivo?: string;
+      },
       supabase
     ) => {
-      const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `Agendar o ${a.numero}º encontro${dupla ? ` de ${dupla}` : ""} em ${formatDiaHora(a.data_hora)}`;
+      const [dupla, atual, aviso] = await Promise.all([
+        rotuloDupla(supabase, a.dupla_id),
+        encontroAtual(supabase, a.dupla_id, a.numero),
+        avisoDeConflito(supabase, a.dupla_id, a.data_hora),
+      ]);
+      return {
+        resumo: linhas(
+          fraseDeData(
+            `${a.numero}º encontro${dupla ? ` de ${dupla}` : ""}`,
+            atual,
+            a.data_hora
+          ),
+          linhaDoLink(a.link, atual?.link),
+          aviso
+        ),
+        textos: [{ rotulo: "Motivo", texto: a.motivo }],
+      };
     },
     run: async (
       a: {
@@ -3251,14 +3579,21 @@ export const IA_TOOLS = {
         motivo?: string;
       },
       ctx
-    ) =>
-      rpcEscreve(ctx, "agendar_encontro_mentorado", {
+    ) => {
+      // a RPC grava o link que receber, inclusive vazio
+      const link =
+        a.link === undefined
+          ? ((await encontroAtual(ctx.supabase, a.dupla_id, a.numero))?.link ??
+            null)
+          : a.link.trim() || null;
+      return rpcEscreve(ctx, "agendar_encontro_mentorado", {
         p_dupla: a.dupla_id,
         p_numero: a.numero,
         p_data_hora: a.data_hora,
-        p_link: a.link ?? null,
+        p_link: link,
         p_motivo: a.motivo ?? null,
-      }),
+      });
+    },
   },
 
   desmarcar_encontro: {
@@ -3323,11 +3658,7 @@ export const IA_TOOLS = {
           .min(1)
           .max(16)
           .describe("número do encontro do guia"),
-        data_hora: z
-          .string()
-          .describe(
-            "data/hora ISO 8601 com fuso de quando aconteceu, ex. 2026-11-10T19:00:00-03:00"
-          ),
+        data_hora: dataHoraComFuso("data e hora de quando aconteceu"),
       })
       .strict(),
     roles: ["mentorado"],
@@ -3336,8 +3667,14 @@ export const IA_TOOLS = {
       a: { dupla_id: string; numero: number; data_hora: string },
       supabase
     ) => {
-      const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `Registrar o ${a.numero}º encontro${dupla ? ` de ${dupla}` : ""} como realizado em ${formatDiaHora(a.data_hora)}`;
+      const [dupla, atual] = await Promise.all([
+        rotuloDupla(supabase, a.dupla_id),
+        encontroAtual(supabase, a.dupla_id, a.numero),
+      ]);
+      const antes = mudaData(atual, a.data_hora)
+        ? `, no lugar de ${formatDiaHora(atual!.data_hora)}`
+        : "";
+      return `Registrar o ${a.numero}º encontro${dupla ? ` de ${dupla}` : ""} como realizado em ${formatDiaHora(a.data_hora)}${antes}`;
     },
     run: async (
       a: { dupla_id: string; numero: number; data_hora: string },
@@ -3391,40 +3728,23 @@ export const IA_TOOLS = {
     // my_mentorado_id) — coord na allowlist prometia o que o banco recusa
     roles: ["mentor_dpp", "mentorado"],
     escreve: true,
-    resumo: async (a: { dupla_id: string; usa: boolean }, supabase) => {
+    resumo: async (
+      a: { dupla_id: string; usa: boolean; ciclo_evento_id?: string },
+      supabase
+    ) => {
       const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `${a.usa ? "Usar" : "Atravessar"} o recesso na dupla${dupla ? ` de ${dupla}` : ""}`;
+      const evento =
+        a.ciclo_evento_id ??
+        (await recessoVigente(supabase, a.dupla_id).catch(() => null));
+      const periodo = evento ? await periodoDoRecesso(evento) : "";
+      return `${a.usa ? "Usar" : "Atravessar"} o recesso${periodo} na dupla${dupla ? ` de ${dupla}` : ""}`;
     },
     run: async (
       a: { dupla_id: string; ciclo_evento_id?: string; usa: boolean },
       ctx
     ) => {
-      let evento = a.ciclo_evento_id ?? null;
-      if (!evento) {
-        const [cx, evs] = await Promise.all([
-          // 527: jovem declara também — dupla e calendário saem pela
-          // leitura de serviço do contextoPlano, não pela RLS do papel
-          contextoPlanoCom(ctx.supabase, a.dupla_id, []),
-          getCicloEventosPlano(),
-        ]);
-        if ("error" in cx) throw new ErroTool(cx.error);
-        const d = cx.dupla;
-        const hoje = toDateStr(new Date());
-        const cand = evs
-          .filter(
-            (e) =>
-              e.tipo === "recesso" &&
-              e.cronograma_id === d.cronograma_id &&
-              e.data != null &&
-              (e.data_fim ?? e.data) >= hoje
-          )
-          .sort((x, y) => x.data!.localeCompare(y.data!))[0];
-        if (!cand)
-          throw new ErroTool(
-            "Não encontrei recesso vigente ou futuro no cronograma desta dupla."
-          );
-        evento = cand.id;
-      }
+      const evento =
+        a.ciclo_evento_id ?? (await recessoVigente(ctx.supabase, a.dupla_id));
       return rpcEscreve(ctx, "declarar_recesso", {
         p_dupla: a.dupla_id,
         p_evento: evento,
@@ -3504,16 +3824,32 @@ export const IA_TOOLS = {
           .optional()
           .describe("o que a pessoa quer trabalhar"),
         motivo: z.string().max(2000).optional(),
-        slot: z
-          .string()
-          .optional()
-          .describe("horário preferido ISO 8601 com fuso"),
+        slot: dataHoraComFuso("horário preferido").optional(),
       })
       .strict(),
     roles: ["mentorado"],
     escreve: true,
-    resumo: (a: { demanda?: string }) =>
-      `Pedir um mentor especialista${a.demanda ? `: "${trecho(a.demanda)}"` : ""}`,
+    resumo: async (
+      a: {
+        especialista_id?: string;
+        demanda?: string;
+        motivo?: string;
+        slot?: string;
+      },
+      supabase
+    ) => ({
+      resumo: linhas(
+        "Pedir um mentor especialista",
+        a.especialista_id
+          ? `Especialista: ${await nomeDoEspecialista(supabase, a.especialista_id)}.`
+          : null,
+        a.slot ? `Horário pedido: ${formatDiaHora(a.slot)}.` : null
+      ),
+      textos: [
+        { rotulo: "O que você quer trabalhar", texto: a.demanda },
+        { rotulo: "Motivo", texto: a.motivo },
+      ],
+    }),
     run: async (
       a: {
         especialista_id?: string;
@@ -3546,8 +3882,30 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["mentorado"],
     escreve: true,
-    resumo: (a: { demanda?: string }) =>
-      `Aceitar a sugestão de especialista${a.demanda ? `: "${trecho(a.demanda)}"` : ""}`,
+    resumo: async (
+      a: {
+        solicitacao_id: string;
+        demanda?: string;
+        objetivo?: string;
+        especialista_id?: string;
+      },
+      supabase
+    ) => {
+      const nome = a.especialista_id
+        ? await nomeDoEspecialista(supabase, a.especialista_id)
+        : (await getSolicitacaoMuralIa(supabase, a.solicitacao_id))
+            ?.especialista_desejado_nome;
+      return {
+        resumo: linhas(
+          "Aceitar a sugestão de especialista",
+          nome ? `Especialista: ${nome}.` : null
+        ),
+        textos: [
+          { rotulo: "O que você quer trabalhar", texto: a.demanda },
+          { rotulo: "Objetivo", texto: a.objetivo },
+        ],
+      };
+    },
     run: async (
       a: {
         solicitacao_id: string;
@@ -3573,17 +3931,25 @@ export const IA_TOOLS = {
     schema: z
       .object({
         solicitacao_id: z.uuid(),
-        slot: z
-          .string()
-          .optional()
-          .describe("data/hora da primeira sessão ISO 8601 com fuso"),
+        slot: dataHoraComFuso("data e hora da primeira sessão").optional(),
       })
       .strict(),
     roles: ["mentor_especialista"],
     escreve: true,
-    resumo: async (a: { solicitacao_id: string }, supabase) => {
-      const nome = await rotuloSolicitacao(supabase, a.solicitacao_id);
-      return `Aceitar o pedido de especialista${nome ? ` de ${nome}` : ""}`;
+    resumo: async (
+      a: { solicitacao_id: string; slot?: string },
+      supabase
+    ) => {
+      const s = await getSolicitacaoMuralIa(supabase, a.solicitacao_id);
+      const nome = s?.mentorado_nome_social ?? s?.mentorado_nome;
+      // sem slot, a RPC usa o horário que veio no pedido
+      const quando = a.slot ?? s?.slot_proposto;
+      return linhas(
+        `Aceitar o pedido de especialista${nome ? ` de ${nome}` : ""}`,
+        quando
+          ? `Primeira sessão: ${formatDiaHora(quando)}.`
+          : "O pedido ainda não tem horário."
+      );
     },
     run: async (a: { solicitacao_id: string; slot?: string }, ctx) =>
       rpcEscreve(ctx, "aceitar_solicitacao", {
@@ -3600,20 +3966,21 @@ export const IA_TOOLS = {
     schema: z
       .object({
         solicitacao_id: z.uuid(),
-        slot: z
-          .string()
-          .describe("horário proposto ISO 8601 com fuso"),
+        slot: dataHoraComFuso("horário proposto"),
         mensagem: z.string().max(2000).optional(),
       })
       .strict(),
     roles: ["mentor_especialista"],
     escreve: true,
     resumo: async (
-      a: { solicitacao_id: string; slot: string },
+      a: { solicitacao_id: string; slot: string; mensagem?: string },
       supabase
     ) => {
       const nome = await rotuloSolicitacao(supabase, a.solicitacao_id);
-      return `Contra-propor o horário ${formatDiaHora(a.slot)}${nome ? ` pro pedido de ${nome}` : ""}`;
+      return {
+        resumo: `Contra-propor o horário ${formatDiaHora(a.slot)}${nome ? ` pro pedido de ${nome}` : ""}`,
+        textos: [{ rotulo: "Mensagem", texto: a.mensagem }],
+      };
     },
     run: async (
       a: { solicitacao_id: string; slot: string; mensagem?: string },
@@ -3644,7 +4011,10 @@ export const IA_TOOLS = {
       supabase
     ) => {
       const nome = await rotuloSolicitacao(supabase, a.solicitacao_id);
-      return `Recusar o pedido de especialista${nome ? ` de ${nome}` : ""}${a.justificativa ? `: "${trecho(a.justificativa)}"` : ""}`;
+      return {
+        resumo: `Recusar o pedido de especialista${nome ? ` de ${nome}` : ""}`,
+        textos: [{ rotulo: "Justificativa", texto: a.justificativa }],
+      };
     },
     run: async (
       a: { solicitacao_id: string; justificativa: string },
@@ -3688,7 +4058,10 @@ export const IA_TOOLS = {
       supabase
     ) => {
       const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `Registrar ${a.tipo} na dupla${dupla ? ` de ${dupla}` : ""}${a.nota ? `: ${a.nota}` : ""}`;
+      return {
+        resumo: `Registrar ${a.tipo} na dupla${dupla ? ` de ${dupla}` : ""}`,
+        textos: [{ rotulo: "Nota", texto: a.nota }],
+      };
     },
     run: async (a: { dupla_id: string; tipo: "contato" | "apoio"; nota?: string }, ctx) =>
       rodarCore(registrarInteracaoCore(ctx.supabase, await atorDoCanal(ctx), a)),
@@ -3713,13 +4086,16 @@ export const IA_TOOLS = {
     roles: ["coordenacao"],
     escreve: true,
     resumo: async (
-      a: { situacao: string; mentorado_id: string },
+      a: { situacao: string; mentorado_id: string; motivo?: string },
       supabase
     ) => {
       const nome = await getPessoaNomeIa(supabase, a.mentorado_id)
         .then(nomeExibicao)
         .catch(() => null);
-      return `Marcar situação "${a.situacao}"${nome ? ` de ${nome}` : " do mentorado"}`;
+      return {
+        resumo: `Marcar situação "${a.situacao}"${nome ? ` de ${nome}` : " do mentorado"}`,
+        textos: [{ rotulo: "Motivo da saída", texto: a.motivo }],
+      };
     },
     run: async (
       a: { mentorado_id: string; situacao: "ativo" | "desistente" | "concluido"; motivo?: string },
@@ -3776,14 +4152,19 @@ export const IA_TOOLS = {
       // o card de documento precisa de quem recebe e da ponte (527): a
       // ficha já traz nomes e whatsapps no escopo do papel — jovem sem
       // WhatsApp cai no repasse pro mentor, os dois sem número = só copiar
-      const ficha = d?.token
-        ? await getDuplaIa(ctx.supabase, a.dupla_id).catch(() => null)
-        : null;
-      return {
+      const emitido = {
         url: d?.token ? `/f/${d.token}` : null,
         token: d?.token ?? null,
         sistema: a.sistema,
         reutilizado: d?.reutilizado === true,
+      };
+      // contato só serve ao card do chat: não sai pra cliente externo
+      if (ctx.canal === "mcp") return emitido;
+      const ficha = d?.token
+        ? await getDuplaIa(ctx.supabase, a.dupla_id).catch(() => null)
+        : null;
+      return {
+        ...emitido,
         // quem assina o convite (msgLinkWhatsApp): do número do mentor a
         // voz "a equipe" lê errado — ele assina como pessoa
         remetente: ctx.papel === "mentor_dpp" ? "mentor" : "equipe",
@@ -3812,12 +4193,12 @@ export const IA_TOOLS = {
       .object({
         dupla_id: z.uuid().describe("id da própria dupla (uuid — duplas_do_usuario devolve)"),
         numero: z.number().int().min(1).max(24).describe("número do encontro na jornada"),
-        data_hora: z.string().describe("data/hora ISO 8601 com fuso (ex.: 2026-12-01T19:00:00-03:00)"),
+        data_hora: dataHoraComFuso("data e hora do encontro"),
         link: z
           .string()
           .max(500)
           .optional()
-          .describe("link https da chamada (opcional)"),
+          .describe(LINK_NO_AGENDAMENTO),
         motivo: z
           .string()
           .max(140)
@@ -3830,11 +4211,36 @@ export const IA_TOOLS = {
     roles: ["mentor_dpp", "mentor_especialista"],
     escreve: true,
     resumo: async (
-      a: { dupla_id: string; numero: number; data_hora: string; motivo_tardio?: string },
+      a: {
+        dupla_id: string;
+        numero: number;
+        data_hora: string;
+        link?: string;
+        motivo?: string;
+      },
       supabase
     ) => {
-      const dupla = await rotuloDupla(supabase, a.dupla_id);
-      return `Agendar o ${a.numero}º encontro${dupla ? ` de ${dupla}` : " da dupla"} em ${formatDiaHora(a.data_hora)}`;
+      const [dupla, atual, aviso] = await Promise.all([
+        rotuloDupla(supabase, a.dupla_id),
+        encontroAtual(supabase, a.dupla_id, a.numero),
+        avisoDeConflito(supabase, a.dupla_id, a.data_hora),
+      ]);
+      return {
+        resumo: linhas(
+          fraseDeData(
+            `${a.numero}º encontro${dupla ? ` de ${dupla}` : " da dupla"}`,
+            atual,
+            a.data_hora,
+            mesmoInstante
+          ),
+          linhaDoLink(a.link, atual?.link),
+          aviso
+        ),
+        // o motivo só é gravado quando a data muda
+        textos: mudaData(atual, a.data_hora, mesmoInstante)
+          ? [{ rotulo: "Motivo da remarcação", texto: rotuloMotivo(a.motivo) }]
+          : [],
+      };
     },
     run: async (
       a: { dupla_id: string; numero: number; data_hora: string; link?: string; motivo?: string },
@@ -3853,7 +4259,7 @@ export const IA_TOOLS = {
           dupla_id: a.dupla_id,
           numero: a.numero,
           data_hora: a.data_hora,
-          link: a.link?.trim() || null,
+          link: a.link === undefined ? undefined : a.link.trim() || null,
           motivo: ehPreset ? preset : preset ? "outro" : undefined,
           motivo_outro: ehPreset ? undefined : preset || undefined,
         })
@@ -3914,9 +4320,17 @@ export const IA_TOOLS = {
     escreve: true,
     resumo: async (a: { encontro_id: string; link: string }, supabase) => {
       const e = await rotuloEncontro(supabase, a.encontro_id);
-      return a.link.trim()
-        ? `Usar o link ${trecho(a.link, 120)} no ${e}`
-        : `Tirar o link da chamada do ${e}`;
+      const { data, error } = await supabase
+        .from("encontros")
+        .select("link")
+        .eq("id", a.encontro_id)
+        .maybeSingle();
+      if (error) throw new ErroTool(SEM_AGENDA);
+      const atual = (data as { link?: string | null } | null)?.link;
+      const novo = a.link.trim();
+      return novo
+        ? `Usar o link ${novo} no ${e}${atual && atual !== novo ? ` (no lugar de ${atual})` : ""}`
+        : `Tirar o link da chamada do ${e}${atual ? ` (${atual})` : ""}`;
     },
     run: async (a: { encontro_id: string; link: string }, ctx) => {
       await rodarCore(
@@ -3973,7 +4387,10 @@ export const IA_TOOLS = {
         a.responsavel === "mentor"
           ? `pra você, na dupla${d ? ` com ${nomeExibicao(d.mentorado) ?? "o jovem"}` : ""} (o jovem não vê)`
           : `pra ${nomeExibicao(d?.mentorado) ?? "o jovem"}`;
-      return `Criar combinado ${quem}, no ${a.numero}º encontro: "${trecho(a.descricao)}"${a.prazo ? `, até ${a.prazo.split("-").reverse().join("/")}` : ""}`;
+      return {
+        resumo: `Criar combinado ${quem}, no ${a.numero}º encontro${a.prazo ? `, até ${a.prazo.split("-").reverse().join("/")}` : ""}`,
+        textos: [{ rotulo: "Combinado", texto: a.descricao }],
+      };
     },
     run: async (
       a: {
@@ -4135,7 +4552,11 @@ export const IA_TOOLS = {
       const nome = await getPessoaNomeIa(supabase, a.pessoa_id)
         .then(nomeExibicao)
         .catch(() => null);
-      return `Editar ${a.campo}${nome ? ` de ${nome}` : " da pessoa"} pra "${a.valor.slice(0, 80)}"`;
+      const alvo = `${a.campo}${nome ? ` de ${nome}` : " da pessoa"}`;
+      return {
+        resumo: a.valor.trim() ? `Editar ${alvo}` : `Apagar ${alvo}`,
+        textos: [{ rotulo: "Novo valor", texto: a.valor }],
+      };
     },
     run: async (a: { pessoa_id: string; campo: string; valor: string }, ctx) =>
       rodarCore(
@@ -4185,6 +4606,7 @@ export const IA_TOOL_CATALOGO = IA_TOOL_NOMES.map((n) => {
     descricao: t.descricao,
     roles: t.roles,
     schema: t.schema,
+    escreve: (t as { escreve?: boolean }).escreve === true,
     anotacoes: anotacoesMcp(
       t.nome,
       (t as { escreve?: boolean }).escreve === true
@@ -4341,6 +4763,7 @@ export async function executarTool(
   let ok = false;
   let erro: string | null = null;
   let dados: unknown = null;
+  let previaNova: PendenteConfirmacao | undefined;
   // resposta servida do dedup por sessão — vira args.cache no evento
   let dedupHit = false;
   // log registra os args crus enquanto o parse não valida; depois, os
@@ -4412,19 +4835,18 @@ export async function executarTool(
       // (ok=true, sem efeito); com ele consome atomicamente (dono, mesma
       // tool, mesmo hash, uso único, não expirado) e só então executa
       const hooks = tool as HooksEscrita;
-      if (typeof confirmacaoId !== "string" || !confirmacaoId) {
-        // a prévia também é gate: validação específica da tool roda antes
-        // de gravar o envelope — o que não pode ser proposto não pede "sim"
-        await hooks.validaPreview?.(parsed.data as never, supabase);
-        // o resumo nomeia por nomes (026/FR-010) — args serializados com
-        // uuid nunca viram texto visível; sem resumo próprio o fallback é
-        // a descrição da tool, também sem args
-        const resumo =
+      const montar = async (): Promise<Previa> =>
+        montarPrevia(
+          // o resumo nomeia por nomes (026/FR-010) — args serializados com
+          // uuid nunca viram texto visível; sem resumo próprio o fallback é
+          // a descrição da tool, também sem args
           (await hooks.resumo?.(parsed.data as never, supabase)) ??
-          `${tool.descricao.split(/[.;]/)[0]}`.slice(0, 300);
+            `${tool.descricao.split(/[.;]/)[0]}`.slice(0, 300)
+        );
+      const gravar = async (previa: Previa): Promise<PendenteConfirmacao> => {
         const { data: cid, error: eCriar } = await supabase.rpc(
           "ia_confirmacao_criar",
-          { p_tool: nome, p_args: parsed.data, p_resumo: resumo }
+          { p_tool: nome, p_args: parsed.data, p_resumo: previa.resumo }
         );
         if (eCriar || !cid) {
           console.error("ia_confirmacao_criar:", eCriar);
@@ -4432,17 +4854,22 @@ export async function executarTool(
             "Não consegui preparar a confirmação — tente de novo."
           );
         }
-        dados = {
-          pendente_confirmacao: {
-            confirmacao_id: cid,
-            tool: nome,
-            args: parsed.data,
-            resumo,
-            expira_em_minutos: 10,
-            instrucao:
-              "Nada foi alterado ainda. Para executar, chame a mesma tool com os mesmos argumentos mais confirmacao_id.",
-          },
+        return {
+          confirmacao_id: cid as string,
+          tool: nome,
+          args: parsed.data,
+          resumo: previa.resumo,
+          ...(previa.textos.length ? { textos: previa.textos } : {}),
+          expira_em_minutos: 10,
+          instrucao:
+            "Nada foi alterado ainda. Para executar, chame a mesma tool com os mesmos argumentos mais confirmacao_id.",
         };
+      };
+      if (typeof confirmacaoId !== "string" || !confirmacaoId) {
+        // a prévia também é gate: validação específica da tool roda antes
+        // de gravar o envelope — o que não pode ser proposto não pede "sim"
+        await hooks.validaPreview?.(parsed.data as never, supabase);
+        dados = { pendente_confirmacao: await gravar(await montar()) };
         ok = true;
       } else {
         const { data: consumida, error: eConsumir } = await supabase.rpc(
@@ -4460,11 +4887,27 @@ export async function executarTool(
             "Confirmação inválida, expirada ou já utilizada (ou os argumentos mudaram) — peça a prévia de novo."
           );
         }
+        // a agenda pode ter mudado entre a prévia e o "sim": só roda se a
+        // pessoa ainda estaria confirmando o mesmo texto. Se a conferência
+        // falhar, o erro sobe e nada é gravado
+        const atual = await montar();
+        if (atual.resumo !== consumida) {
+          dedupTools.limpar();
+          previaNova = await gravar(atual).catch(() => undefined);
+          throw new ErroTool(
+            "Isso mudou desde que você pediu. Confira de novo."
+          );
+        }
         // a escrita muda o que as leituras devolvem: sem limpar, a pessoa
         // confirma e a Liza segue contando o estado de antes por 90s. Vale
         // também quando a escrita falha no meio
         try {
-          dados = await tool.run(parsed.data as never, { supabase, papel, papeis });
+          dados = await tool.run(parsed.data as never, {
+            supabase,
+            papel,
+            papeis,
+            canal,
+          });
         } finally {
           dedupTools.limpar();
         }
@@ -4523,7 +4966,9 @@ export async function executarTool(
       duracao_ms: Date.now() - inicio,
       request_id: requestId ?? null,
     });
-    return ok ? { ok: true, dados } : { ok: false, erro: erro! };
+    return ok
+      ? { ok: true, dados }
+      : { ok: false, erro: erro!, ...(previaNova ? { previa: previaNova } : {}) };
   }
 
   try {
@@ -4542,5 +4987,7 @@ export async function executarTool(
     console.error("registrar_ia_evento:", e);
   }
 
-  return ok ? { ok: true, dados } : { ok: false, erro: erro! };
+  return ok
+      ? { ok: true, dados }
+      : { ok: false, erro: erro!, ...(previaNova ? { previa: previaNova } : {}) };
 }

@@ -756,6 +756,7 @@ export async function POST(req: Request) {
                     tool: pend.tool,
                     args: pend.args ?? {},
                     resumo: pend.resumo,
+                    textos: pend.textos,
                     expira_em_minutos: pend.expira_em_minutos,
                     // correlaciona o evento da execução com o da prévia —
                     // o endpoint repassa no dispatch

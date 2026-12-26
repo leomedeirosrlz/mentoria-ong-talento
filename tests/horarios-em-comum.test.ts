@@ -84,3 +84,31 @@ it("período do instante usa o fuso de São Paulo", () => {
   expect(periodoDoInstante("2026-12-28T12:00:00Z")).toBe("manha");
   expect(periodoDoInstante("2026-12-28T15:00:00Z")).toBe("tarde");
 });
+
+describe("cruzarHorarios — encontro em andamento", () => {
+  // sábado, 15h: o encontro começou às 11h30 e dura quatro horas
+  const emCurso = {
+    data_hora: "2026-12-26T11:30:00-03:00",
+    duracao_min: 240,
+    sessao_id: "s1",
+  };
+  it.each(["agendado", "realizado"])("%s ocupa também o período de agora", (status) => {
+    const r = cruzarHorarios({
+      ...base,
+      mentor: grade("sab:tarde"),
+      jovem: grade("sab:tarde"),
+      marcados: [{ ...emCurso, status }],
+    });
+    expect(r.janelas[0]).toMatchObject({ data: "2026-12-26", periodo: "tarde", ocupada: true });
+  });
+
+  it("encontro que já terminou não ocupa o período de agora", () => {
+    const r = cruzarHorarios({
+      ...base,
+      mentor: grade("sab:tarde"),
+      jovem: grade("sab:tarde"),
+      marcados: [{ data_hora: "2026-12-26T10:00:00-03:00", status: "realizado" }],
+    });
+    expect(r.janelas[0]).toMatchObject({ periodo: "tarde", ocupada: false });
+  });
+});

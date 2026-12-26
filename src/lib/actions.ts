@@ -61,9 +61,11 @@ import {
 import {
   criarCombinadoCore,
   desfazerNaoAconteceuCore,
+  lerConflitos,
   marcarCombinadoCore,
   marcarNaoAconteceuCore,
   salvarLinkEncontroCore,
+  type ConflitoNaAgenda,
 } from "./escritas-dupla";
 import { lerGradesDaDupla } from "./horarios-em-comum";
 import {
@@ -4106,11 +4108,7 @@ export async function pedirAjudaJovem(mensagem: string) {
 
 /** Conflito de horário que conflito_encontro devolve: encontro agendado do
  *  mesmo mentorado em OUTRA dupla a menos de 1h — warning, nunca bloqueio. */
-export type ConflitoEncontro = {
-  numero: number;
-  data_hora: string;
-  trilha: "dpp" | "especialista";
-};
+export type ConflitoEncontro = ConflitoNaAgenda;
 
 function retornoRpc(data: unknown): { error?: string; ok?: boolean } {
   return (data ?? {}) as { error?: string; ok?: boolean };
@@ -4254,18 +4252,8 @@ export async function conflitoEncontro(
   if (!eu) return vazio;
   const quando = parseDataHora(dataHora);
   if (!duplaId || !quando) return vazio;
-  const { data, error } = await supabase.rpc("conflito_encontro", {
-    p_dupla: duplaId,
-    p_data_hora: quando.toISOString(),
-  });
-  if (error) {
-    console.error("conflitoEncontro:", error);
-    return vazio;
-  }
-  return {
-    ok: true,
-    conflitos: (Array.isArray(data) ? data : []) as ConflitoEncontro[],
-  };
+  const { conflitos } = await lerConflitos(supabase, duplaId, quando);
+  return { ok: true, conflitos };
 }
 
 /** Primeiro nome de uso — nome social quando existe, senão o primeiro token
