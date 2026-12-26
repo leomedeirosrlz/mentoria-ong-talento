@@ -22,6 +22,7 @@ import { createHash } from "crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  ATIVIDADES_ENCONTRO,
   DIAS_SEMANA_LABELS,
   PERIODOS_LABELS,
   comparaNome,
@@ -91,6 +92,7 @@ import {
   getCronogramasIa,
   getCombinadoJovemIa,
   getEncaminhamentosIa,
+  getPlacarCombinadosIa,
   getEncontroIa,
   getFechadasIa,
   getFilaInsumos,
@@ -944,6 +946,11 @@ const contar = (valores: (string | null | undefined)[]) => {
     .map(([valor, vezes]) => ({ valor, vezes }));
 };
 
+/** Só as opções da lista vão pra IA. */
+const LISTA_ATIVIDADES = new Set<string>(ATIVIDADES_ENCONTRO);
+const atividadesDaLista = (atividades: string[] | null | undefined) =>
+  (atividades ?? []).filter((a) => LISTA_ATIVIDADES.has(a));
+
 /** Síntese dos encontros de uma dupla — pura. Só campo estruturado: o texto
  *  que o mentor escreve sobre o jovem fica fora da IA até o parecer
  *  jurídico (docs/lgpd/base-legal.md §6), e a resposta diz isso pra ninguém
@@ -951,7 +958,7 @@ const contar = (valores: (string | null | undefined)[]) => {
 export function projetarSintese(
   ficha: ReturnType<typeof projetarFicha>,
   registros: Awaited<ReturnType<typeof getRegistrosDaDuplaIa>>,
-  combinados: Awaited<ReturnType<typeof getEncaminhamentosIa>>,
+  combinados: Awaited<ReturnType<typeof getPlacarCombinadosIa>>,
   hoje: string
 ) {
   const linha = [...registros].sort(
@@ -978,7 +985,7 @@ export function projetarSintese(
       realizado_em: r.encontro.realizado_em ?? r.encontro.data_hora,
       avaliacao: r.avaliacao,
       dificuldade: r.dificuldade,
-      atividades: r.atividades,
+      atividades: atividadesDaLista(r.atividades),
       precisa_apoio: r.precisa_apoio,
       proximo_passo: r.proximo_passo,
     })),
@@ -1948,7 +1955,7 @@ export const IA_TOOLS = {
           realizado_em: r.encontro.realizado_em,
           avaliacao: r.avaliacao,
           dificuldade: r.dificuldade,
-          atividades: r.atividades,
+          atividades: atividadesDaLista(r.atividades),
           precisa_apoio: r.precisa_apoio,
           proximo_passo: r.proximo_passo,
           registrado_em: r.created_at,
@@ -1968,11 +1975,7 @@ export const IA_TOOLS = {
         getDuplaIa(ctx.supabase, dupla_id),
         getCicloEventosIa(ctx.supabase),
         getRegistrosDaDuplaIa(ctx.supabase, dupla_id, 50),
-        getEncaminhamentosIa(ctx.supabase, {
-          duplaId: dupla_id,
-          status: "todos",
-          limite: 100,
-        }),
+        getPlacarCombinadosIa(ctx.supabase, dupla_id),
       ]);
       if (!dupla) return null;
       return projetarSintese(

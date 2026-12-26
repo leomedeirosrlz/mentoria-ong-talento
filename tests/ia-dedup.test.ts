@@ -246,3 +246,37 @@ describe("dedup — fora do contrato", () => {
     expect(fromCalls).toHaveLength(3);
   });
 });
+
+describe("dedup — escrita confirmada", () => {
+  const confirmada = { ia_confirmacao_consumir: true };
+  const escrever = (supabase: SupabaseClient) =>
+    exec("desmarcar_encontro", { encontro_id: UUID, confirmacao_id: CID }, supabase);
+  const ler = (supabase: SupabaseClient) =>
+    exec("combinados_das_duplas", {}, supabase);
+
+  it.each([
+    ["deu certo", {}, true],
+    ["falhou no meio", { desmarcar_encontro: { message: "não deu" } }, false],
+  ])("a mesma leitura volta ao banco quando a escrita %s", async (_, rpcErro, ok) => {
+    const { supabase, fromCalls } = supaFake({ rpcData: confirmada, rpcErro });
+    const leituras = () => fromCalls.filter((t) => t === "encaminhamentos").length;
+
+    await ler(supabase);
+    await ler(supabase);
+    expect(leituras()).toBe(1);
+
+    expect((await escrever(supabase)).ok).toBe(ok);
+    await ler(supabase);
+    expect(leituras()).toBe(2);
+  });
+
+  it("prévia não limpa: nada mudou ainda", async () => {
+    const { supabase, fromCalls } = supaFake({
+      rpcData: { ia_confirmacao_criar: CID },
+    });
+    await ler(supabase);
+    await exec("desmarcar_encontro", { encontro_id: UUID }, supabase);
+    await ler(supabase);
+    expect(fromCalls.filter((t) => t === "encaminhamentos")).toHaveLength(1);
+  });
+});
