@@ -50,8 +50,8 @@ export function msgAguardandoPar(
 ): string {
   const oi = pn(nome) ? `Oi ${pn(nome)}` : "Oi";
   return lado === "mentorado"
-    ? `${oi}, tudo bem? ${autoria(autorNome)}. Sua inscrição no Programa de Mentoria já está com a gente. Estamos cuidando do seu pareamento e te aviso assim que fechar. Precisa de algo por aí?`
-    : `${oi}, tudo bem? ${autoria(autorNome)}. Passando pra confirmar: você segue na reserva de mentores pra próxima dupla. A disponibilidade continua a mesma?`;
+    ? `${oi}, tudo bem? ${autoria(autorNome)}. Sua inscrição no Programa de Mentoria já está com a gente. Estamos procurando a sua dupla e te aviso assim que der certo. Precisa de algo por aí?`
+    : `${oi}, tudo bem? ${autoria(autorNome)}. Você está na lista de mentores para a próxima dupla. Os seus horários continuam os mesmos?`;
 }
 
 /** Forma alternativa de chamada (saudação neutra + caso em texto livre por
@@ -97,35 +97,35 @@ const CATALOGO: Record<ContextoWA, Msgs> = {
   // canal de resposta pra um pedido que não é dele
   apoio: {
     mentor: (i) =>
-      `${oiM(i)}, tudo bem? ${autoria(i.autorNome)}. Vi o seu pedido de apoio no registro da mentoria${comMd(i)}. O que está rolando? Pode contar comigo.`,
+      `${oiM(i)}, tudo bem? ${autoria(i.autorNome)}. Vi o seu pedido de apoio no registro da mentoria${comMd(i)}. O que está acontecendo? Pode contar comigo.`,
   },
   // pedido de apoio do JOVEM (avaliacao_jovem.pedir_apoio — pode ser sobre
   // o próprio mentor): a resposta é chamar ELE, nunca o mentor. O texto
   // acolhe sem expor o teor — ele sabe o que pediu.
   apoio_jovem: {
     mentorado: (i) =>
-      `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Vimos o seu pedido e queremos te ouvir. Quando puder, chama a gente por aqui.`,
+      `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Recebemos a sua mensagem no Programa de Mentoria e queremos te ouvir. Quando puder, responda por aqui.`,
   },
   // agendado vencido sem virar realizado — a pergunta honesta é "rolou?"
   limbo: {
     mentor: (i) =>
-      `${oiM(i)}, tudo bem? ${autoria(i.autorNome)}. O ${oExtra(i)}encontro de vocês estava agendado e já passou. Rolou? Se rolou, dá pra registrar como foi; se não, vale remarcar.`,
+      `${oiM(i)}, tudo bem? ${autoria(i.autorNome)}. O ${oExtra(i)}encontro de vocês estava agendado e já passou. Aconteceu? Se sim, dá para registrar o encontro; se não, dá para remarcar.`,
     mentorado: (i) =>
-      `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Passando pra ver se precisa de algo. O encontro${comM(i)} estava marcado pra esses dias. Rolou direitinho?`,
+      `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Passando pra ver se precisa de algo. O encontro${comM(i)} estava marcado para esses dias. Deu tudo certo?`,
   },
   // realizado sem follow-up — o registro é do mentor
   registro_pendente: {
     mentor: (i) =>
-      `${oiM(i)}, tudo bem? ${autoria(i.autorNome)}. Vi que o encontro${comMd(i)} rolou, mas ainda falta o registro. Consegue preencher hoje? Leva poucos minutos.`,
+      `${oiM(i)}, tudo bem? ${autoria(i.autorNome)}. O encontro${comMd(i)} aconteceu, mas ainda falta o registro. Consegue registrar quando puder? Leva poucos minutos.`,
     mentorado: (i) =>
       `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Passando pra ver como foi o encontro${comM(i)} e se precisa de algo por aqui.`,
   },
   // a coorte invisível: a semana oficial abriu e a dupla ainda não marcou
   sem_encontro: {
     mentor: (i) =>
-      `${oiM(i)}! ${autoria(i.autorNome)}. Passando pra lembrar de marcar o ${oExtra(i)}encontro de vocês${comMd(i)}. A semana oficial já está aberta. Qualquer coisa me chama :)`,
+      `${oiM(i)}! ${autoria(i.autorNome)}. Passando pra lembrar de agendar o ${oExtra(i)}encontro de vocês${comMd(i)}. A semana do encontro já começou. Qualquer coisa me chama.`,
     mentorado: (i) =>
-      `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Passando pra ver se precisa de algo. A agenda do ${oExtra(i)}encontro${comM(i)} ainda está livre. Vale combinar um horário.`,
+      `${oiMd(i)}, tudo bem? ${autoria(i.autorNome)}. Passando pra ver se precisa de algo. O ${oExtra(i)}encontro${comM(i)} ainda não foi agendado. Que tal combinar um horário?`,
   },
   // encaminhamento aberto/vencido — os dois lados podem destravar a tarefa
   combinado: {
@@ -174,27 +174,29 @@ export function msgsContato(
   // texto livre — o chamador traz o fecho contextual de cada ponta (ex.: o
   // "É direto por aqui: {link}" do card de registro pendente)
   const livre = info as { casoMentor?: string; casoMentorado?: string };
-  const assinaturaEquipe = `Aqui é ${
-    ctx.eu ? `${pn(ctx.eu)}, da equipe` : "a equipe"
-  } do Realiza.vc`;
+  const assinaturaEquipe = autoria(ctx.eu);
   // a ponta do mentorado muda de voz com o remetente: staff = equipe, mentor
   // = a própria pessoa. A do mentor é sempre staff — não existe fluxo de
   // mentor mandando mensagem de equipe pra si mesmo.
   const assinaturaJovem =
     ctx.remetente === "mentor"
       ? pn(ctx.eu)
-        ? `Aqui é ${pn(ctx.eu)}, seu mentor`
-        : "Aqui é seu mentor"
+        ? `Aqui é ${pn(ctx.eu)}, da sua mentoria no Realiza.vc`
+        : "Escrevo pela sua mentoria no Realiza.vc"
       : assinaturaEquipe;
+  const nomes: InfoWA = {
+    mentorNome: ctx.mentorNome,
+    mentoradoNome: ctx.mentoradoNome,
+  };
   return {
-    mentor: `Oi ${pn(ctx.mentorNome)}, tudo bem? ${assinaturaEquipe}. Passando pra acompanhar a mentoria com ${pn(ctx.mentoradoNome)}. ${
+    mentor: `${oiM(nomes)}, tudo bem? ${assinaturaEquipe}. Passando pra acompanhar a mentoria${comMd(nomes)}. ${
       livre.casoMentor ?? "Como estão as coisas?"
     }`,
-    mentorado: `Oi ${pn(ctx.mentoradoNome)}, tudo bem? ${assinaturaJovem}. ${
+    mentorado: `${oiMd(nomes)}, tudo bem? ${assinaturaJovem}. ${
       livre.casoMentorado ??
       (ctx.remetente === "mentor"
         ? "Passando pra ver como você está e se precisa de algo por aqui."
-        : `Passando pra saber como está indo a mentoria com ${pn(ctx.mentorNome)} e se precisa de algo.`)
+        : `Passando pra saber como está indo a mentoria${comM(nomes)} e se precisa de algo.`)
     }`,
   };
 }
@@ -217,7 +219,7 @@ export function msgPlanoCombinado({
 }): string {
   const oi = pn(paraNome ?? undefined) ? `Oi ${pn(paraNome ?? undefined)}` : "Oi";
   const autor = quem ? `${quem} combinou` : "eu combinei";
-  return `${oi}, ${autor} um plano de encontros com você no Realiza.vc. Dá uma olhada e confirma se serve: ${href}`;
+  return `${oi}, ${autor} um plano de encontros com você no Programa de Mentoria do Realiza.vc. Veja se as datas servem e responda por aqui: ${href}`;
 }
 
 /** Apresentação do jovem no canal direto — a mesma frase abre a conversa
@@ -227,7 +229,9 @@ export function msgApresentacaoJovem(
   nomeJovem: string,
   colega = false
 ): string {
+  const nome = (nomeJovem ?? "").trim();
+  const sou = nome ? `Olá! Sou ${nome},` : "Olá! Sou";
   return colega
-    ? `Olá! Sou ${nomeJovem}, da sua turma no programa Realiza.vc.`
-    : `Olá! Sou ${nomeJovem}, mentorado(a) do programa Realiza.vc.`;
+    ? `${sou} da sua turma no programa Realiza.vc.`
+    : `${sou} do Programa de Mentoria do Realiza.vc.`;
 }

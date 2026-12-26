@@ -571,7 +571,7 @@ export async function enviarLinksAssinatura({
   if (!limpos.length)
     return { error: "Nenhum destinatário com e-mail cadastrado." };
 
-  const assunto = `${docTitulo}: link pra assinar`;
+  const assunto = `Assine o documento: ${docTitulo}`;
   const { enviados, falhas, error } = await enviarEmailsIndividuais({
     mensagens: limpos.map((e) => {
       // a autorização sai da caixa da família: saúda o responsável

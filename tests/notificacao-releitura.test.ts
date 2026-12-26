@@ -47,7 +47,7 @@ describe("reescreveTitulo — pares ambíguos da tabela", () => {
       )
     ).toEqual({
       titulo: "Igor Batista confirmou a sugestão do mentor",
-      corpo: "O mural decide.",
+      corpo: "Aguardando um especialista aceitar.",
     });
     // a 2ª mint em aberto (0087) — sem nome escolhido
     expect(
@@ -58,7 +58,7 @@ describe("reescreveTitulo — pares ambíguos da tabela", () => {
       )
     ).toEqual({
       titulo: "Igor Batista pediu apoio de especialista sem escolher um nome",
-      corpo: "O mural decide.",
+      corpo: "Aguardando um especialista aceitar.",
     });
   });
 

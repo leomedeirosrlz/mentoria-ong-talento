@@ -86,6 +86,7 @@ export async function dispararParaRoles({
   autorId,
   supabase,
   excluirRoles,
+  htmlJovem,
 }: {
   tipo: "comunicado" | "material";
   refId?: string | null;
@@ -97,6 +98,8 @@ export async function dispararParaRoles({
   /** papéis a tirar do fan-out mesmo constando na audiência — o material
    *  com liberação programada (REALIZA-160) não vaza pro jovem por e-mail */
   excluirRoles?: string[];
+  /** corpo pra quem é jovem, quando o botão da equipe não abre pra esse papel */
+  htmlJovem?: string;
 }): Promise<ResumoEnvioEmail> {
   const roles = rolesParaAudiencias(audiencias, excluirRoles);
   try {
@@ -107,7 +110,7 @@ export async function dispararParaRoles({
     // senão o híbrido via in-app (has_papel) mas o e-mail não chegaria
     const { data: pessoas, error: errPessoas } = await supabase
       .from("profiles")
-      .select("id, profile_papeis!inner(papel)")
+      .select("id, role, profile_papeis!inner(papel)")
       .in("profile_papeis.papel", roles)
       .eq("ativo", true);
     if (errPessoas) console.error("dispararParaRoles: profiles", errPessoas);
@@ -115,6 +118,11 @@ export async function dispararParaRoles({
     const ids = [...new Set((pessoas ?? []).map((p) => p.id))];
 
     let emails: string[] = [];
+    // o app manda o jovem pro shell dele pelo papel primário
+    const idsJovens = new Set(
+      (pessoas ?? []).filter((p) => p.role === "mentorado").map((p) => p.id)
+    );
+    const emailsJovens = new Set<string>();
     if (ids.length) {
       const { data: contatos, error: errContatos } = await supabase
         .from("profiles_contato")
@@ -122,6 +130,9 @@ export async function dispararParaRoles({
         .in("id", ids)
         .not("email", "is", null);
       if (errContatos) console.error("dispararParaRoles: contatos", errContatos);
+      for (const c of contatos ?? []) {
+        if (c.email && c.id && idsJovens.has(c.id)) emailsJovens.add(c.email);
+      }
       emails = [
         ...new Set(
           (contatos ?? [])
@@ -131,9 +142,23 @@ export async function dispararParaRoles({
       ];
     }
 
-    const envio = emails.length
-      ? await enviarEmailsLote({ para: emails, assunto, html })
-      : { enviados: 0, falhas: [] as string[] };
+    const grupos = htmlJovem
+      ? [
+          { para: emails.filter((e) => !emailsJovens.has(e)), corpo: html },
+          { para: emails.filter((e) => emailsJovens.has(e)), corpo: htmlJovem },
+        ]
+      : [{ para: emails, corpo: html }];
+    const envio: { enviados: number; falhas: string[]; error?: string } = {
+      enviados: 0,
+      falhas: [],
+    };
+    for (const g of grupos) {
+      if (!g.para.length) continue;
+      const r = await enviarEmailsLote({ para: g.para, assunto, html: g.corpo });
+      envio.enviados += r.enviados;
+      envio.falhas.push(...r.falhas);
+      if (r.error) envio.error = r.error;
+    }
     const resumo: ResumoEnvioEmail = {
       destinatarios: emails.length,
       enviados: envio.enviados,
@@ -240,17 +265,24 @@ export async function dispararMaterialEmail({
     : material.path
       ? `${SITE_URL}/api/material/${material.id}`
       : (material.url ?? `${SITE_URL}/materiais`);
-  const html = emailMaterial({
-    titulo: material.titulo,
-    descricao: material.descricao,
-    tipoLabel: TIPO_LABEL_MATERIAL[material.tipo] ?? "Material",
-    ctaHref: destino,
-  });
+  const montar = (ctaHref: string) =>
+    emailMaterial({
+      titulo: material.titulo,
+      descricao: material.descricao,
+      tipoLabel: TIPO_LABEL_MATERIAL[material.tipo] ?? "Material",
+      ctaHref,
+    });
+  // /materiais é da equipe; o jovem lê os materiais em /jovem/materiais
+  const destinoJovem = destino.startsWith(`${SITE_URL}/materiais`)
+    ? destino.replace(`${SITE_URL}/materiais`, `${SITE_URL}/jovem/materiais`)
+    : destino;
+  const html = montar(destino);
   return dispararParaRoles({
     tipo: "material",
     refId: material.id,
     assunto: `Novo material de apoio: ${material.titulo}`,
     html,
+    ...(destinoJovem !== destino ? { htmlJovem: montar(destinoJovem) } : {}),
     audiencias,
     autorId,
     supabase,
@@ -543,8 +575,10 @@ export async function enviarInstrumentoLote(input: {
       via === "jovem" ? primeiroNome(r.jovem?.nome) : primeiroNome(r.mentor?.nome);
     const subject =
       via === "jovem"
-        ? `${titulo}: chegou a sua vez na jornada`
-        : `${titulo}: link de ${primeiroNome(r.jovem?.nome) || "sua jovem"}`;
+        ? `Sua vez de responder: ${titulo}`
+        : primeiroNome(r.jovem?.nome)
+          ? `Repasse para ${primeiroNome(r.jovem?.nome)}: ${titulo}`
+          : `Repasse este link: ${titulo}`;
     const html =
       via === "jovem"
         ? emailInstrumentoJovem({
@@ -656,8 +690,6 @@ export async function enviarInstrumentoLote(input: {
 // destinatários; aqui o Resend faz o fan-out individual com a copy do
 // desfecho (não é exercício da jornada — é a pergunta do 6 meses). O
 // disparo é gesto humano da coordenação, nunca automático.
-
-const DESFECHO_TITULO = "Depois da mentoria";
 
 export async function enviarDesfechoLote(input: {
   duplaIds: string[];
@@ -793,8 +825,10 @@ export async function enviarDesfechoLote(input: {
         : primeiroNome(r.mentor?.nome);
     const subject =
       via === "jovem"
-        ? `${DESFECHO_TITULO}: como você está?`
-        : `${DESFECHO_TITULO}: link de ${primeiroNome(r.jovem?.nome) || "sua jovem"}`;
+        ? "Depois da mentoria: conte como você está"
+        : primeiroNome(r.jovem?.nome)
+          ? `Repasse para ${primeiroNome(r.jovem?.nome)}: Depois da mentoria`
+          : "Repasse este link: Depois da mentoria";
     const html =
       via === "jovem"
         ? emailDesfechoJovem({ primeiroNome: nomeDestino, link })

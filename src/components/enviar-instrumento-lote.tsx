@@ -554,13 +554,13 @@ export function EnviarInstrumentoLote({
       contador={contador}
       disparar={(duplaIds) => enviarInstrumentoLote({ sistema, duplaIds })}
       previewEmail={{
-        titulo: `${instrumento}: chegou a sua vez na jornada`,
+        titulo: instrumento,
         corpo: (
           <>
             “Oi, Ana! Chegou a sua vez de responder{" "}
-            <strong>{instrumento}</strong>, um exercício da sua jornada de
-            mentoria. Responda no seu tempo, direto pelo botão, sem senha
-            nem cadastro.” + o link pessoal.
+            <strong>{instrumento}</strong>, um exercício da sua mentoria.
+            Responda no seu tempo pelo botão “Responder o exercício”. Não
+            precisa de senha nem de cadastro.”
           </>
         ),
       }}

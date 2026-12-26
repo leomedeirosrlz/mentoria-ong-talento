@@ -197,7 +197,7 @@ export async function submeterAvaliacao(input: EnvioAvaliacao) {
       // token (anon) nenhuma tabela é legível — a RPC definer entrega o
       // contexto mínimo; no caminho logado a sessão lê o próprio encontro
       // e o próprio nome no profile.
-      let jovemNome = "Um jovem";
+      let jovemNome = "";
       let numero = 0;
       if (token) {
         const info = await avaliacaoPorToken(token);
@@ -227,7 +227,7 @@ export async function submeterAvaliacao(input: EnvioAvaliacao) {
         .map((d) => d.email)
         .filter((e): e is string => !!e);
       if (emails.length && duplaId) {
-        const assunto = `Pedido de ajuda · ${jovemNome.split(/\s+/)[0]}`;
+        const assunto = "Um pedido de ajuda espera resposta";
         const html = emailApoioJovem({
           jovemNome,
           encontroNumero: numero,
