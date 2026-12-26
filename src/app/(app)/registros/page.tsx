@@ -567,7 +567,15 @@ export default async function RegistrosPage({
                     aria-current={ativo ? "page" : undefined}
                     className={pillCls(ativo)}
                   >
-                    {o.rotulo}
+                    {o.valor !== "ciclo" ? (
+                      // no celular as três opções cabem numa linha só
+                      <>
+                        <span className="max-sm:sr-only">Últimas </span>
+                        {o.rotulo.replace("Últimas ", "")}
+                      </>
+                    ) : (
+                      o.rotulo
+                    )}
                   </Link>
                 );
               })}

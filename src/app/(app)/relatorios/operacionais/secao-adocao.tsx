@@ -539,7 +539,7 @@ export async function SecaoAdocao({
               }
               animate
               i={3}
-              className={CARD}
+              className={cn(CARD, "col-span-2 lg:col-span-1")}
             />
           </div>
         </section>
