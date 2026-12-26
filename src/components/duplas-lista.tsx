@@ -1982,7 +1982,7 @@ function VisaoSupervisor({
               </>
             );
           })()}{" "}
-          · agrupadas por turma{" "}
+          · agrupadas por turma,{" "}
           {/* dentro de cada turma, a ordenação corrente — clicar cicla
               (mesmo controle do header da coluna; serve no mobile) */}
           <button
@@ -1991,7 +1991,6 @@ function VisaoSupervisor({
             title="Ordenar a lista"
             className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
           >
-            <span aria-hidden>· </span>
             {ordem
               ? `por ${ORDEM_ROTULO[ordem.col][String(ordem.dir) as "1" | "-1"]}`
               : "por prioridade"}

@@ -187,10 +187,10 @@ export const TOM_DOC: Record<
   },
   info: {
     banda: "bg-[var(--info)]/12",
-    forte: "text-[var(--info)]",
+    forte: "text-[var(--info-text)]",
     barra: "bg-[var(--info)]",
     chip: "bg-[var(--info)] text-[var(--status-foreground)]",
-    dot: "border-[var(--info)]/45 bg-[var(--info-bg)] text-[var(--info)]",
+    dot: "border-[var(--info)]/45 bg-[var(--info-bg)] text-[var(--info-text)]",
     trilho: "bg-[var(--info-border)]",
   },
 };
