@@ -52,7 +52,9 @@ export function RegistroInline({
   const aberto = forcado ?? hashBate;
   // abriu pelo hash (deep link ou navegação de fora), não por clique local
   const abriuPeloHash = forcado === null && hashBate;
-  const abertoAnt = useRef(aberto);
+  // começa em falso: quem chega pelo link monta o card já aberto, e isso
+  // também conta como abrir
+  const abertoAnt = useRef(false);
 
   // O clique no CTA também dispara hashchange depois de abrir localmente; a
   // transição só conta quando `aberto` vai de falso pra verdadeiro e veio do
