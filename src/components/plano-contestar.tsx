@@ -41,13 +41,15 @@ export function PlanoContestarButton({
         "contestar",
         undefined,
         duplaId ?? undefined
-      );
+      ).catch(() => ({
+        error: "Não consegui enviar. Confira a internet e toque de novo.",
+      }));
       if ("error" in r) {
         toast.error(r.error);
         return;
       }
       setRespondido(true);
-      toast.success("Plano encerrado. A equipe foi avisada.");
+      toast.success("Plano encerrado. A outra pessoa da dupla recebe um aviso.");
       router.refresh();
     });
 
@@ -63,7 +65,7 @@ export function PlanoContestarButton({
         onClick={() => setConfirmando(true)}
       >
         <X aria-hidden />
-        Não serve pra mim
+        {pending ? "Enviando..." : "Não serve pra mim"}
       </Button>
       <Dialog open={confirmando} onOpenChange={setConfirmando}>
         <DialogContent size="sm">
@@ -71,8 +73,8 @@ export function PlanoContestarButton({
             <DialogTitle>Encerrar este plano?</DialogTitle>
           </DialogHeader>
           <DialogDescription className="leading-relaxed">
-            O plano deixa de valer e a equipe é avisada. Depois, um plano
-            novo pode nascer da conversa de vocês.
+            O plano deixa de valer e a outra pessoa da dupla recebe um aviso.
+            Depois, vocês podem combinar um plano novo.
           </DialogDescription>
           <DialogFooter>
             <Button

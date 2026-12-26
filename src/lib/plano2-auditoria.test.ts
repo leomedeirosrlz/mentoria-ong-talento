@@ -93,8 +93,14 @@ vi.mock("@/lib/plano-servico", async (importOriginal) => {
   return { ...real, contextoPlano: mPlano.contextoPlano };
 });
 
-const { combinarPlano, responderPlano, responderPlanoComRecesso } =
-  await import("./actions-plano");
+const {
+  aplicarPassoPlano,
+  aplicarSessaoPlano,
+  combinarPlano,
+  responderPlano,
+  responderPlanoComRecesso,
+  simularPlano,
+} = await import("./actions-plano");
 
 // Relógio fixo: segunda-feira 12/01/2026 — todas as datas derivam dela.
 const HOJE = new Date("2026-01-12T12:00:00Z");
@@ -951,6 +957,16 @@ describe("responderPlano — p_decisoes no aceite (0245)", () => {
     });
     expect("p_decisoes" in resp[0]).toBe(false);
   });
+
+  it("o e-mail de plano sai no aceite e não sai ao contestar", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      ctxPlano0245("mentor", dupla({ recessos: [] }))
+    );
+    await responderPlano("pl-1", "contestar", undefined, "d-1");
+    expect(mPlano.enviarEmails).not.toHaveBeenCalled();
+    await responderPlano("pl-1", "aceitar", undefined, "d-1");
+    expect(mPlano.enviarEmails).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("responderPlanoComRecesso — aceite confirma a suposição (0245)", () => {
@@ -1125,5 +1141,121 @@ describe("responderPlanoComRecesso — aceite confirma a suposição (0245)", ()
       p_motivo: null,
     });
     expect("p_decisoes" in resp[0]).toBe(false);
+  });
+});
+
+describe("simularPlano — o recesso respondido volta na resposta", () => {
+  beforeEach(() => {
+    vi.setSystemTime(AGORA_0245);
+    mPlano.contextoPlano.mockReset();
+    mPlano.getCicloEventos.mockReset().mockResolvedValue(eventos0245);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("a resposta ainda não gravada vem com `usa` preenchido", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      ctxPlano0245("mentor", dupla({ recessos: [] }))
+    );
+    const r = await simularPlano("d-1", {
+      ritmo: 1,
+      decisoes: [{ cicloEventoId: REC_0245, usa: false }],
+    });
+    expect(r).toMatchObject({ ok: true });
+    if (!("ok" in r)) return;
+    expect(r.recessos.find((x) => x.cicloEventoId === REC_0245)?.usa).toBe(
+      false
+    );
+  });
+});
+
+describe("aplicar passo — a agenda é conferida no servidor", () => {
+  const EM = "2026-01-20T19:00:00-03:00";
+  const comPlano = (
+    encontros: Encontro[],
+    passos: { numero: number }[] = []
+  ) =>
+    ctxPlano0245(
+      "mentor",
+      dupla({
+        encontros,
+        planos: [{ id: "pl-1", passos } as unknown as DuplaPlano],
+      })
+    );
+
+  beforeEach(() => {
+    vi.setSystemTime(AGORA_0245);
+    mPlano.rpc.mockReset().mockResolvedValue({ data: {}, error: null });
+    mPlano.contextoPlano.mockReset();
+    mPlano.emitirEvento.mockReset().mockResolvedValue(undefined);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("horário de outro encontro da dupla é recusado, dizendo qual", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      comPlano([enc(7, { data_hora: "2026-01-20T19:30:00-03:00" })])
+    );
+    const r = await aplicarPassoPlano("pl-1", 6, EM, undefined, undefined, "d-1");
+    expect(r).toMatchObject({ error: expect.stringContaining("7º encontro") });
+    expect(chamadasRpc0245("plano_aplicar_passo")).toHaveLength(0);
+  });
+
+  it("encontro do jovem em outra dupla também recusa", async () => {
+    mPlano.contextoPlano.mockResolvedValue(comPlano([]));
+    mPlano.rpc.mockImplementation(async (fn: string) => ({
+      data: fn === "conflito_encontro" ? [{ numero: 1 }] : {},
+      error: null,
+    }));
+    const r = await aplicarPassoPlano("pl-1", 6, EM, undefined, undefined, "d-1");
+    expect(r).toMatchObject({ error: expect.stringContaining("outro encontro") });
+    expect(chamadasRpc0245("plano_aplicar_passo")).toHaveLength(0);
+  });
+
+  it("mudar a data de um encontro leva o motivo que o banco exige e mantém o link", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      comPlano([
+        enc(6, {
+          status: "nao_aconteceu",
+          data_hora: "2026-01-06T19:00:00-03:00",
+          link: "https://meet.example/x",
+        }),
+      ])
+    );
+    const r = await aplicarPassoPlano("pl-1", 6, EM, undefined, undefined, "d-1");
+    expect(r).toMatchObject({ ok: true });
+    expect(chamadasRpc0245("plano_aplicar_passo")[0]).toMatchObject({
+      p_motivo: expect.stringContaining("plano"),
+      p_link: "https://meet.example/x",
+    });
+  });
+
+  it("passo já marcado noutra data não finge que gravou a nova", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      comPlano(
+        [enc(6, { data_hora: "2026-01-22T19:00:00-03:00" })],
+        [{ numero: 6 }]
+      )
+    );
+    const r = await aplicarPassoPlano("pl-1", 6, EM, undefined, undefined, "d-1");
+    expect(r).toMatchObject({
+      error: expect.stringContaining("22/01 às 19:00"),
+    });
+    expect(chamadasRpc0245("plano_aplicar_passo")).toHaveLength(0);
+  });
+
+  it("a sessão de 2h não passa por cima de um encontro na 2ª hora", async () => {
+    mPlano.contextoPlano.mockResolvedValue(
+      comPlano([enc(8, { data_hora: "2026-01-20T20:00:00-03:00" })])
+    );
+    const r = await aplicarSessaoPlano(
+      "pl-1",
+      [6, 7],
+      EM,
+      120,
+      undefined,
+      undefined,
+      "d-1"
+    );
+    expect(r).toMatchObject({ error: expect.stringContaining("8º encontro") });
+    expect(chamadasRpc0245("plano_aplicar_sessao")).toHaveLength(0);
   });
 });

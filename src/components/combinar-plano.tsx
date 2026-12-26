@@ -302,21 +302,7 @@ export function CombinarPlano({
         });
         return;
       }
-      // recesso recém-respondido deixa de ser pendente e ainda não está
-      // gravado, então não volta na resposta: sem segurar aqui, a
-      // pergunta sumia do meio do passo a passo e do resumo
-      const respondidos = p.decisoes ?? decisoes;
-      setSim((ant) => ({
-        ...r,
-        recessos: [
-          ...r.recessos,
-          ...(ant?.recessos.filter(
-            (x) =>
-              x.cicloEventoId in respondidos &&
-              !r.recessos.some((y) => y.cicloEventoId === x.cicloEventoId)
-          ) ?? []),
-        ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
-      }));
+      setSim(r);
       setLado(r.lado);
       // nasce marcada a sugestão, que é a mesma data do card; quem já
       // escolheu não é sobrescrito
