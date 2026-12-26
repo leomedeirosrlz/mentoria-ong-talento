@@ -91,7 +91,7 @@ test("abrir zera sem marcar; chegada com painel aberto volta a contar; marcar tu
   // marcar só o item novo não zera o badge: badge é chegada desde a abertura,
   // não contagem de não lidas
   await corrida.getByRole("button", { name: "Marcar como lida" }).click();
-  await expect(corrida).toHaveClass(/opacity-65/);
+  await expect(corrida.getByText("Lida.", { exact: true })).toHaveCount(1);
   await expect(sino).toHaveAttribute("aria-label", "Notificações, 1 nova");
 
   await page.keyboard.press("Escape");

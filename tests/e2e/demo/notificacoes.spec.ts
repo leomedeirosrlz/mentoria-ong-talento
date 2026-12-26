@@ -152,7 +152,7 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
 
     await expect(popover).toBeVisible();
     expect(page.url()).toBe(urlAntes);
-    await expect(item).toHaveClass(/opacity-65/);
+    await expect(item.getByText("Lida.", { exact: true })).toHaveCount(1);
     await expect(
       item.getByRole("button", { name: "Marcar como lida" })
     ).toHaveCount(0);
@@ -179,7 +179,7 @@ test.describe("notificações — badge por abertura e leitura por item", () => 
 
     await expect(popover).toBeVisible();
     expect(page.url()).toBe(urlAntes);
-    await expect(item).toHaveClass(/opacity-65/);
+    await expect(item.getByText("Lida.", { exact: true })).toHaveCount(1);
   });
 
   test("shell de staff zera pelo mesmo contrato e mobile mantém alvo de toque", async ({
