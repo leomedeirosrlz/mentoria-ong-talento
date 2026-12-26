@@ -287,7 +287,7 @@ export const getEncontroIa = cache(
     const { data, error } = await supabase
       .from("encontros")
       .select(
-        `numero,
+        `numero, data_hora, link,
          dupla:duplas!inner(
            id,
            mentor:profiles!duplas_mentor_id_fkey(nome, nome_social),
@@ -299,6 +299,8 @@ export const getEncontroIa = cache(
     if (error) throw error;
     return data as unknown as {
       numero: number;
+      data_hora: string | null;
+      link: string | null;
       dupla: {
         id: string;
         mentor: { nome: string; nome_social: string | null } | null;
@@ -378,6 +380,46 @@ export const getCombinadoJovemIa = cache(
       .maybeSingle();
     if (error) throw error;
     return (data ?? null) as { texto: string | null } | null;
+  }
+);
+
+/** Encontro sem o embed da dupla: o jovem lê `encontros` (0068) mas não a
+ *  tabela `duplas`, então o !inner do getEncontroIa volta vazio pra ele. */
+export const getEncontroJovemIa = cache(
+  async (supabase: SupabaseClient, id: string) => {
+    const { data, error } = await supabase
+      .from("encontros")
+      .select("numero, data_hora")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return (data ?? null) as { numero: number; data_hora: string | null } | null;
+  }
+);
+
+/** Combinado solto com a dupla nomeada — o resumo de confirmação cita o
+ *  texto e de quem é, nunca o id. */
+export const getCombinadoIa = cache(
+  async (supabase: SupabaseClient, id: string) => {
+    const { data, error } = await supabase
+      .from("encaminhamentos")
+      .select(
+        `descricao,
+         dupla:duplas!inner(
+           mentor:profiles!duplas_mentor_id_fkey(nome, nome_social),
+           mentorado:mentorados(nome, nome_social)
+         )`
+      )
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return data as unknown as {
+      descricao: string;
+      dupla: {
+        mentor: { nome: string; nome_social: string | null } | null;
+        mentorado: { nome: string; nome_social: string | null } | null;
+      };
+    } | null;
   }
 );
 
@@ -846,7 +888,7 @@ export const getAgendaPeriodoIa = cache(
     const { data, error } = await supabase
       .from("encontros")
       .select(
-        `numero, status, data_hora, realizado_em,
+        `id, numero, status, data_hora, realizado_em, link,
          dupla:duplas!inner(
            id,
            mentor:profiles!duplas_mentor_id_fkey(nome, nome_social),
@@ -859,6 +901,8 @@ export const getAgendaPeriodoIa = cache(
       .limit(200);
     if (error) throw error;
     return (data ?? []) as unknown as {
+      id: string;
+      link: string | null;
       numero: number;
       status: string;
       data_hora: string | null;

@@ -193,8 +193,8 @@ describe("registry", () => {
     expect(IA_TOOL_NOMES.sort()).toEqual(
       [
         "abrir_chamado",
-        "acrescentar_info_chamado",
         "aceitar_solicitacao",
+        "acrescentar_info_chamado",
         "adocao_caminhos",
         "adocao_coorte",
         "adocao_funil",
@@ -212,6 +212,7 @@ describe("registry", () => {
         "comentar_chamado",
         "confirmar_sugestao_especialista",
         "contra_propor_solicitacao",
+        "criar_combinado",
         "declarar_recesso",
         "desmarcar_encontro",
         "devolver_chamado_fila",
@@ -226,6 +227,7 @@ describe("registry", () => {
         "guia_consulta",
         "guia_limpar",
         "historico_encontros",
+        "horarios_em_comum",
         "instrumentos_da_dupla",
         "intervencao_sugerir",
         "jovem_agendar_encontro",
@@ -235,6 +237,8 @@ describe("registry", () => {
         "jovem_marcar_nao_aconteceu",
         "jovem_pedir_especialista",
         "jovem_registrar_retroativo",
+        "marcar_combinado",
+        "marcar_nao_aconteceu",
         "marcar_situacao_mentorado",
         "mensagem_template",
         "meu_plano",
@@ -261,6 +265,8 @@ describe("registry", () => {
         "resolver_chamado",
         "resumo_dupla",
         "resumo_semana",
+        "salvar_link_encontro",
+        "sintese_encontros",
       ].sort()
     );
     for (const t of IA_TOOL_CATALOGO) {
@@ -2459,6 +2465,9 @@ const ARGS_RESUMO = {
   valor: "11999990000",
   slot: "2026-12-02T19:00:00-03:00",
   nota: "falou com o mentor",
+  link: "https://meet.google.com/abc",
+  descricao: "refazer o currículo",
+  responsavel: "mentorado",
 };
 
 type ResumoFn = (
@@ -2482,8 +2491,18 @@ const TABELAS_NOMES = {
   encontros: [
     {
       numero: 5,
+      data_hora: "2026-12-31T22:00:00Z",
       dupla: {
         id: UUID,
+        mentor: { nome: "Ricardo Alves", nome_social: null },
+        mentorado: { nome: "Ana Beatriz", nome_social: null },
+      },
+    },
+  ],
+  encaminhamentos: [
+    {
+      descricao: "refazer o currículo",
+      dupla: {
         mentor: { nome: "Ricardo Alves", nome_social: null },
         mentorado: { nome: "Ana Beatriz", nome_social: null },
       },
@@ -2534,7 +2553,9 @@ describe("resumo de confirmação — zero uuid em texto visível (FR-010)", () 
         { encontro_id: UUID } as never,
         supabase
       )
-    ).toBe("Desmarcar o 5º encontro de Ana Beatriz e Ricardo Alves");
+    ).toBe(
+      "Desmarcar o 5º encontro de Ana Beatriz e Ricardo Alves, de 31/12 às 19:00"
+    );
     expect(
       await resumoDe("resolver_chamado")!(
         { chamado_id: UUID } as never,

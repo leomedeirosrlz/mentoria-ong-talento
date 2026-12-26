@@ -48,7 +48,7 @@ import {
   RespostaMd,
 } from "@/components/assistente-md";
 import { CHIP_LIZA, Sugestoes } from "@/components/assistente-blocos";
-import { UiCard } from "@/components/assistente-cards";
+import { PedirParaLiza, UiCard } from "@/components/assistente-cards";
 import { LizaDormindo } from "@/components/liza/liza-dormindo";
 import { T } from "@/components/motion";
 import Link from "next/link";
@@ -1517,6 +1517,9 @@ export function AssistenteConversa({
             const corpo = (
               <>
                 {ui.length ? (
+                  <PedirParaLiza
+                    value={(t) => void enviar(t, { origem: "pill" })}
+                  >
                   <div className="space-y-2.5">
                     {ui.map((b) => (
                       // duas prévias de escrita podem coexistir na mesma
@@ -1530,6 +1533,7 @@ export function AssistenteConversa({
                       />
                     ))}
                   </div>
+                  </PedirParaLiza>
                 ) : null}
                 {esperando ? (
                   indicador

@@ -22,6 +22,8 @@ import { createHash } from "crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  DIAS_SEMANA_LABELS,
+  PERIODOS_LABELS,
   comparaNome,
   encontrosComRegularizacao,
   encontroTemConteudo,
@@ -62,6 +64,8 @@ import {
 } from "@/lib/relatorios/dados";
 import { temPapel } from "@/lib/types";
 import type {
+  DiaSemana,
+  Periodo,
   AppRole,
   CicloEvento,
   Disponibilidade,
@@ -71,6 +75,8 @@ import type {
   Profile,
 } from "@/lib/types";
 import {
+  getCombinadoIa,
+  getEncontroJovemIa,
   getAdocaoResumoIa,
   getAdocaoSuperficiesIa,
   getAgendaPeriodoIa,
@@ -130,6 +136,14 @@ import {
   registrarInteracaoCore,
   type AtorEscrita,
 } from "@/lib/escritas";
+import {
+  criarCombinadoCore,
+  desfazerNaoAconteceuCore,
+  marcarCombinadoCore,
+  marcarNaoAconteceuCore,
+  salvarLinkEncontroCore,
+} from "@/lib/escritas-dupla";
+import { cruzarHorarios, lerGradesDaDupla } from "@/lib/horarios-em-comum";
 import { getIaConfig } from "./config";
 import { CacheTtl } from "./cache";
 import { buscarNosGuias, catalogoGuias } from "./guias";
@@ -401,6 +415,58 @@ export const ESCRITAS_DOMINIO = new Set([
   "emitir_link_instrumento",
   "agendar_encontro",
   "editar_campo_pessoa",
+  // gestos da dupla: nascem já sob a chave, nos dois canais
+  "marcar_nao_aconteceu",
+  "salvar_link_encontro",
+  "criar_combinado",
+  "marcar_combinado",
+]);
+
+/** Escritas que a Liza oferece no CHAT — lista própria, separada da chave
+ *  IA_ESCRITAS: o que o chat anuncia e o que a chave desliga no MCP são
+ *  decisões diferentes. Ficam fora de propósito plano_*, declarar_recesso,
+ *  guia_* e intervencao_sugerir: o gesto delas mora no botão do próprio
+ *  card ou da ficha, e dois caminhos pro mesmo gesto confundem. */
+export const ESCRITAS_CHAT = new Set([
+  ...ESCRITAS_DOMINIO,
+  "abrir_chamado",
+  "comentar_chamado",
+  "acrescentar_info_chamado",
+  "pedir_reabertura_chamado",
+  "assumir_chamado",
+  "atribuir_chamado",
+  "devolver_chamado_fila",
+  "resolver_chamado",
+  "reabrir_chamado",
+  "publicar_atualizacao_chamado",
+  "desmarcar_encontro",
+  "disponibilidade_semana",
+  "jovem_marcar_combinado",
+  "jovem_agendar_encontro",
+  "jovem_marcar_aconteceu",
+  "jovem_marcar_nao_aconteceu",
+  "jovem_registrar_retroativo",
+  "jovem_desfazer_retroativo",
+  "jovem_pedir_especialista",
+  "confirmar_sugestao_especialista",
+  "aceitar_solicitacao",
+  "contra_propor_solicitacao",
+  "recusar_solicitacao",
+]);
+
+/** Escritas que só acrescentam: não trocam nem apagam o que já existe. O
+ *  resto vai pro cliente MCP como alteração (destructiveHint), que é o que
+ *  faz ChatGPT e Claude pedirem confirmação com mais cuidado. */
+const ESCRITAS_ADITIVAS = new Set([
+  "abrir_chamado",
+  "comentar_chamado",
+  "acrescentar_info_chamado",
+  "publicar_atualizacao_chamado",
+  "registrar_interacao",
+  "criar_combinado",
+  "emitir_link_instrumento",
+  "jovem_pedir_especialista",
+  "intervencao_sugerir",
 ]);
 
 /** Sufixo de descrição das tools `escreve` — ensina o client o protocolo de
@@ -408,6 +474,15 @@ export const ESCRITAS_DOMINIO = new Set([
  *  o modelo lê pra usar a tool. */
 const ESCRITA_DOC =
   " AÇÃO EM 2 PASSOS: a primeira chamada devolve {pendente_confirmacao} com a prévia e o confirmacao_id — nada é alterado ainda. Mostre a prévia à pessoa; só depois do 'sim' chame de novo com os MESMOS argumentos mais o campo confirmacao_id. A confirmação expira em 10 minutos e vale uma única vez.";
+
+/** Descrição da tool pro CHAT: lá o "sim" é o botão do card e o modelo nunca
+ *  vê o confirmacao_id, então o protocolo de duas chamadas só confundiria. */
+export function descricaoNoChat(descricao: string): string {
+  return descricao.replace(
+    ESCRITA_DOC,
+    " Mostra um card pra pessoa confirmar; nada muda antes do toque dela."
+  );
+}
 
 /** Traduz o retorno das RPCs de escrita (definer): `raise exception` vira
  *  erro PostgREST com a mensagem em pt-BR; várias devolvem {error:"…"} em
@@ -435,7 +510,7 @@ async function atorDoCanal(ctx: ContextoIa): Promise<AtorEscrita> {
   ]);
   const id = (pid.data as string | null) ?? null;
   if (!id) throw new ErroTool("Sessão expirada. Entre de novo.");
-  return { id, role: (role.data as AppRole | null) ?? null };
+  return { id, role: (role.data as AppRole | null) ?? null, papeis: ctx.papeis };
 }
 
 /** Converte o contrato dos cores ({error}|{ok}) no das tools (ErroTool) —
@@ -502,16 +577,30 @@ async function rotuloPlano(
   return p ? rotuloDupla(supabase, p.dupla_id) : null;
 }
 
-/** "5º encontro de Ana e Ricardo" — sem o artigo, pra compor "o/do". */
+/** "5º encontro de Ana e Ricardo, de 31/12 às 19h" — sem o artigo, pra
+ *  compor "o/do". A data entra porque é por ela que a pessoa confere se é
+ *  o encontro certo antes de confirmar. */
 async function rotuloEncontro(
   supabase: SupabaseClient,
   encontroId: string
 ): Promise<string> {
   const e = await getEncontroIa(supabase, encontroId).catch(() => null);
-  if (!e) return "encontro";
+  const dia = (iso: string | null | undefined) =>
+    iso ? `, de ${formatDiaHora(iso)}` : "";
+  if (!e) {
+    const j = await getEncontroJovemIa(supabase, encontroId).catch(() => null);
+    return j ? `${j.numero}º encontro${dia(j.data_hora)}` : "encontro";
+  }
   const nomes = juntaNomes(e.dupla?.mentorado, e.dupla?.mentor);
-  return `${e.numero}º encontro${nomes ? ` de ${nomes}` : ""}`;
+  return `${e.numero}º encontro${nomes ? ` de ${nomes}` : ""}${dia(e.data_hora)}`;
 }
+
+/** Trecho do que a pessoa ditou: quem confirma precisa ler o que vai sair
+ *  com o nome dela, não só saber que "um texto" vai. */
+const trecho = (texto: string | null | undefined, max = 240) => {
+  const t = (texto ?? "").trim().replace(/\s+/g, " ");
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
 
 /** "chamado #7 (app não abre)" — ou só "chamado". */
 async function rotuloChamado(
@@ -783,6 +872,7 @@ export function projetarFicha(d: DuplaIa, eventos: CicloEvento[]) {
       }),
     encontros: encontros
       .map((e) => ({
+        encontro_id: e.id,
         numero: e.numero,
         status: e.status,
         regularizado: e.regularizado === true && e.status !== "realizado",
@@ -793,6 +883,68 @@ export function projetarFicha(d: DuplaIa, eventos: CicloEvento[]) {
         tem_registro: encontroTemConteudo(e, encontros),
       }))
       .sort((a, b) => a.numero - b.numero),
+  };
+}
+
+/** Conta ocorrências preservando a ordem de quem aparece mais. */
+const contar = (valores: (string | null | undefined)[]) => {
+  const m = new Map<string, number>();
+  for (const v of valores) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m]
+    .sort((a, b) => b[1] - a[1])
+    .map(([valor, vezes]) => ({ valor, vezes }));
+};
+
+/** Síntese dos encontros de uma dupla — pura. Só campo estruturado: o texto
+ *  que o mentor escreve sobre o jovem fica fora da IA até o parecer
+ *  jurídico (docs/lgpd/base-legal.md §6), e a resposta diz isso pra ninguém
+ *  completar a lacuna inventando a conversa. */
+export function projetarSintese(
+  ficha: ReturnType<typeof projetarFicha>,
+  registros: Awaited<ReturnType<typeof getRegistrosDaDuplaIa>>,
+  combinados: Awaited<ReturnType<typeof getEncaminhamentosIa>>,
+  hoje: string
+) {
+  const linha = [...registros].sort(
+    (a, b) => a.encontro.numero - b.encontro.numero
+  );
+  const pendentes = combinados.filter((c) => c.status === "pendente");
+  return {
+    dupla_id: ficha.dupla_id,
+    mentor: ficha.mentor,
+    mentorado: ficha.mentorado,
+    trilha: ficha.trilha,
+    turma: ficha.turma,
+    encontros: {
+      realizados: ficha.feitos,
+      esperados_ate_hoje: ficha.esperado,
+      regularizados_por_resumo: ficha.regularizados_por_resumo,
+      proximo: ficha.proximo_encontro,
+      sem_registro: ficha.encontros
+        .filter((e) => e.status === "realizado" && !e.tem_registro)
+        .map((e) => e.numero),
+    },
+    linha_do_tempo: linha.map((r) => ({
+      numero: r.encontro.numero,
+      realizado_em: r.encontro.realizado_em ?? r.encontro.data_hora,
+      avaliacao: r.avaliacao,
+      dificuldade: r.dificuldade,
+      atividades: r.atividades,
+      precisa_apoio: r.precisa_apoio,
+      proximo_passo: r.proximo_passo,
+    })),
+    dificuldades: contar(registros.map((r) => r.dificuldade)),
+    avaliacoes: contar(registros.map((r) => r.avaliacao)),
+    pedidos_de_apoio: registros.filter((r) => r.precisa_apoio).length,
+    combinados: {
+      feitos: combinados.filter((c) => c.status === "feito").length,
+      pendentes: pendentes.length,
+      vencidos: pendentes.filter((c) => c.prazo != null && c.prazo < hoje)
+        .length,
+    },
+    fora_desta_leitura:
+      "As reflexões e observações escritas nos registros não entram aqui. Não descreva o que foi conversado: diga que os detalhes estão nos registros da ficha.",
+    link: `/duplas/${ficha.dupla_id}?aba=encontros`,
   };
 }
 
@@ -1757,6 +1909,89 @@ export const IA_TOOLS = {
     },
   },
 
+  sintese_encontros: {
+    nome: "sintese_encontros",
+    descricao:
+      "Tudo o que a plataforma tem ESTRUTURADO sobre os encontros de uma dupla, junto numa leitura: quantos aconteceram e quantos eram esperados, a linha do tempo (data, avaliação do mentor, dificuldade, atividades, próximo passo), as dificuldades que se repetem, pedidos de apoio e o placar dos combinados. Use pra 'faz uma síntese dos encontros', 'como a mentoria evoluiu', 'me prepara pro próximo encontro', 'resumo pra supervisão'. As reflexões escritas pelo mentor NÃO vêm: não deduza o que foi conversado. O texto dos combinados sai por combinados_das_duplas.",
+    schema: duplaIdArgs,
+    roles: ["coordenacao", "supervisor", "mentor_dpp", "mentor_especialista"],
+    run: async ({ dupla_id }: z.infer<typeof duplaIdArgs>, ctx) => {
+      const [dupla, eventos, registros, combinados] = await Promise.all([
+        getDuplaIa(ctx.supabase, dupla_id),
+        getCicloEventosIa(ctx.supabase),
+        getRegistrosDaDuplaIa(ctx.supabase, dupla_id, 50),
+        getEncaminhamentosIa(ctx.supabase, {
+          duplaId: dupla_id,
+          status: "todos",
+          limite: 100,
+        }),
+      ]);
+      if (!dupla) return null;
+      return projetarSintese(
+        projetarFicha(dupla, eventos),
+        registros,
+        combinados,
+        toDateStr(new Date())
+      );
+    },
+  },
+
+  horarios_em_comum: {
+    nome: "horarios_em_comum",
+    descricao:
+      "Os horários em que o mentor e o jovem da dupla estão livres ao mesmo tempo, cruzando a grade semanal que cada um marcou, já projetados nas datas dos próximos dias. Use pra 'que horários batem com meu jovem essa semana?', 'quando dá pra marcar com a Ana?', 'o jovem pode quinta à noite?'. A grade é por dia e período (manhã 8h às 12h, tarde 12h às 18h, noite 18h às 22h): ela NÃO diz a hora exata, então confirme a hora com a pessoa antes de agendar. `ocupada` = o mentor já tem encontro naquele período. `situacao` diz por que não há horário: falta_jovem ou falta_mentor (a pessoa ainda não marcou a grade) é diferente de sem_intersecao (os dois marcaram e não bate). Só trilha DPP.",
+    schema: z
+      .object({
+        dupla_id: z
+          .uuid()
+          .describe("id da dupla (uuid — duplas_do_usuario devolve)"),
+        dias: z
+          .number()
+          .int()
+          .min(1)
+          .max(28)
+          .optional()
+          .describe("quantos dias à frente, contando hoje (padrão 7)"),
+      })
+      .strict(),
+    // só o mentor por enquanto: pro jovem, grade que a RLS esconde leria
+    // como "não preenchida", e mostrar a grade do mentor a ele é decisão
+    // de produto em aberto
+    roles: ["mentor_dpp"],
+    run: async (a: { dupla_id: string; dias?: number }, ctx) => {
+      const agora = new Date();
+      const dias = a.dias ?? 7;
+      const [grades, marcados] = await Promise.all([
+        lerGradesDaDupla(ctx.supabase, a.dupla_id),
+        getAgendaPeriodoIa(
+          ctx.supabase,
+          agora.toISOString(),
+          new Date(agora.getTime() + dias * 86_400_000).toISOString()
+        ),
+      ]);
+      if (!grades) {
+        throw new ErroTool(
+          "Não encontrei a grade dessa dupla. Na trilha especialista o horário sai do combinado da sessão."
+        );
+      }
+      const r = cruzarHorarios({
+        mentor: grades.mentor,
+        jovem: grades.jovem,
+        agora,
+        dias,
+        marcados,
+      });
+      return {
+        dupla_id: a.dupla_id,
+        mentorado: grades.jovemNome,
+        dias,
+        situacao: r.situacao,
+        semana: r.semana,
+        janelas: r.janelas,
+      };
+    },
+  },
+
   aguardando_par: {
     nome: "aguardando_par",
     descricao:
@@ -2084,7 +2319,7 @@ export const IA_TOOLS = {
   agenda_do_periodo: {
     nome: "agenda_do_periodo",
     descricao:
-      "Encontros das duplas numa janela de dias (padrão: próximos 14, com os últimos 3 incluídos): número do encontro, a dupla, o status e a data/hora. Use pra 'o que tem essa semana?', 'próximos encontros', 'agenda da dupla'.",
+      "Encontros das duplas numa janela de dias (padrão: próximos 14, com os últimos 3 incluídos): número do encontro, a dupla, o status, a data/hora, o link da chamada quando há e o encontro_id que as ações pedem (desmarcar, trocar link, marcar que não aconteceu). Use pra 'o que tem essa semana?', 'próximos encontros', 'agenda da dupla'.",
     schema: agendaArgs,
     roles: ["coordenacao", "supervisor", "mentor_dpp", "mentor_especialista"],
     run: async ({ dias, incluir_recentes }: z.infer<typeof agendaArgs>, ctx) => {
@@ -2099,6 +2334,7 @@ export const IA_TOOLS = {
         ate,
         total: encontros.length,
         encontros: encontros.map((e) => ({
+          encontro_id: e.id,
           dupla_id: e.dupla.id,
           mentor: e.dupla.mentor?.nome_social ?? e.dupla.mentor?.nome ?? null,
           mentorado:
@@ -2107,6 +2343,14 @@ export const IA_TOOLS = {
           status: e.status,
           data_hora: e.data_hora,
           realizado_em: e.realizado_em,
+          // só no que ainda vai acontecer: link de encontro passado não
+          // serve pra nada e engorda a resposta
+          ...(e.link &&
+          (e.status === "agendado" || e.status === "remarcado") &&
+          e.data_hora &&
+          e.data_hora >= new Date(agora).toISOString()
+            ? { link: e.link }
+            : {}),
         })),
       };
     },
@@ -2666,8 +2910,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: TODOS_PAPEIS,
     escreve: true,
-    resumo: (a: { categoria: string; assunto: string }) =>
-      `Abrir chamado "${a.assunto}" (categoria ${a.categoria})`,
+    resumo: (a: { categoria: string; assunto: string; mensagem?: string }) =>
+      `Abrir chamado "${a.assunto}" (categoria ${a.categoria})${a.mensagem ? `: "${trecho(a.mensagem)}"` : ""}`,
     run: async (
       a: {
         categoria: string;
@@ -2700,8 +2944,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: TODOS_PAPEIS,
     escreve: true,
-    resumo: async (a: { chamado_id: string }, supabase) =>
-      `Comentar no ${await rotuloChamado(supabase, a.chamado_id)}`,
+    resumo: async (a: { chamado_id: string; texto?: string }, supabase) =>
+      `Comentar no ${await rotuloChamado(supabase, a.chamado_id)}${a.texto ? `: "${trecho(a.texto)}"` : ""}`,
     run: async (a: { chamado_id: string; texto: string }, ctx) =>
       rpcEscreve(ctx, "comentar_chamado", {
         p_id: a.chamado_id,
@@ -2722,8 +2966,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: TODOS_PAPEIS,
     escreve: true,
-    resumo: async (a: { chamado_id: string }, supabase) =>
-      `Acrescentar informação ao ${await rotuloChamado(supabase, a.chamado_id)}`,
+    resumo: async (a: { chamado_id: string; texto?: string }, supabase) =>
+      `Acrescentar informação ao ${await rotuloChamado(supabase, a.chamado_id)}${a.texto ? `: "${trecho(a.texto)}"` : ""}`,
     run: async (a: { chamado_id: string; texto: string }, ctx) =>
       rpcEscreve(ctx, "acrescentar_info_chamado", {
         p_id: a.chamado_id,
@@ -2815,8 +3059,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["coordenacao", "supervisor"],
     escreve: true,
-    resumo: async (a: { chamado_id: string }, supabase) =>
-      `Resolver o ${await rotuloChamado(supabase, a.chamado_id)}`,
+    resumo: async (a: { chamado_id: string; resumo?: string }, supabase) =>
+      `Resolver o ${await rotuloChamado(supabase, a.chamado_id)}${a.resumo ? `: "${trecho(a.resumo)}"` : ""}`,
     run: async (a: { chamado_id: string; resumo: string }, ctx) =>
       rpcEscreve(ctx, "resolver_chamado", {
         p_id: a.chamado_id,
@@ -2849,8 +3093,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["coordenacao", "supervisor"],
     escreve: true,
-    resumo: async (a: { chamado_id: string }, supabase) =>
-      `Publicar atualização no ${await rotuloChamado(supabase, a.chamado_id)}`,
+    resumo: async (a: { chamado_id: string; texto?: string }, supabase) =>
+      `Publicar atualização no ${await rotuloChamado(supabase, a.chamado_id)}${a.texto ? `: "${trecho(a.texto)}"` : ""}`,
     run: async (a: { chamado_id: string; texto: string }, ctx) =>
       rpcEscreve(ctx, "publicar_atualizacao_chamado", {
         p_id: a.chamado_id,
@@ -3130,7 +3374,12 @@ export const IA_TOOLS = {
     escreve: true,
     resumo: (a: { celulas?: { dia: string; periodo: string }[] }) =>
       a.celulas?.length
-        ? `Salvar sua grade semanal (${a.celulas.length} ${a.celulas.length === 1 ? "período livre" : "períodos livres"})`
+        ? `Salvar sua grade semanal (${a.celulas.length} ${a.celulas.length === 1 ? "período livre" : "períodos livres"}): ${a.celulas
+            .map(
+              (c) =>
+                `${DIAS_SEMANA_LABELS[c.dia as DiaSemana]?.toLowerCase() ?? c.dia} ${PERIODOS_LABELS[c.periodo as Periodo]?.toLowerCase() ?? c.periodo}`
+            )
+            .join(", ")}`
         : "Limpar sua grade semanal",
     run: async (a: { celulas: { dia: string; periodo: string }[] }, ctx) => {
       // round-trip pelo parser do domínio — a RPC/coluna revalida no banco
@@ -3181,7 +3430,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["mentorado"],
     escreve: true,
-    resumo: () => `Pedir um mentor especialista`,
+    resumo: (a: { demanda?: string }) =>
+      `Pedir um mentor especialista${a.demanda ? `: "${trecho(a.demanda)}"` : ""}`,
     run: async (
       a: {
         especialista_id?: string;
@@ -3214,7 +3464,8 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["mentorado"],
     escreve: true,
-    resumo: () => `Aceitar a sugestão de especialista`,
+    resumo: (a: { demanda?: string }) =>
+      `Aceitar a sugestão de especialista${a.demanda ? `: "${trecho(a.demanda)}"` : ""}`,
     run: async (
       a: {
         solicitacao_id: string;
@@ -3306,9 +3557,12 @@ export const IA_TOOLS = {
       .strict(),
     roles: ["mentor_especialista"],
     escreve: true,
-    resumo: async (a: { solicitacao_id: string }, supabase) => {
+    resumo: async (
+      a: { solicitacao_id: string; justificativa?: string },
+      supabase
+    ) => {
       const nome = await rotuloSolicitacao(supabase, a.solicitacao_id);
-      return `Recusar o pedido de especialista${nome ? ` de ${nome}` : ""}`;
+      return `Recusar o pedido de especialista${nome ? ` de ${nome}` : ""}${a.justificativa ? `: "${trecho(a.justificativa)}"` : ""}`;
     },
     run: async (
       a: { solicitacao_id: string; justificativa: string },
@@ -3525,6 +3779,172 @@ export const IA_TOOLS = {
     },
   },
 
+  marcar_nao_aconteceu: {
+    nome: "marcar_nao_aconteceu",
+    descricao:
+      "Marca que um encontro já vencido NÃO aconteceu, ou desfaz essa marca (desfazer=true volta pra agendado). Use pra 'o encontro de ontem não rolou', 'ele não apareceu'. agenda_do_periodo e ficha_dupla devolvem o encontro_id. Encontro futuro não se marca: é desmarcar_encontro ou agendar_encontro com a nova data." +
+      ESCRITA_DOC,
+    schema: z
+      .object({
+        encontro_id: z.uuid().describe("id do encontro (uuid)"),
+        desfazer: z
+          .boolean()
+          .optional()
+          .describe("true desfaz a marca de não aconteceu"),
+      })
+      .strict(),
+    roles: ["mentor_dpp", "mentor_especialista", "coordenacao"],
+    escreve: true,
+    resumo: async (
+      a: { encontro_id: string; desfazer?: boolean },
+      supabase
+    ) => {
+      const e = await rotuloEncontro(supabase, a.encontro_id);
+      return a.desfazer
+        ? `Desfazer o "não aconteceu" do ${e}`
+        : `Marcar que o ${e} não aconteceu`;
+    },
+    run: async (a: { encontro_id: string; desfazer?: boolean }, ctx) => {
+      await rodarCore(
+        a.desfazer
+          ? desfazerNaoAconteceuCore(ctx.supabase, a.encontro_id)
+          : marcarNaoAconteceuCore(ctx.supabase, a.encontro_id)
+      );
+      return { ok: true };
+    },
+  },
+
+  salvar_link_encontro: {
+    nome: "salvar_link_encontro",
+    descricao:
+      "Coloca, troca ou tira o link da chamada de um encontro agendado, sem mexer na data. Link vazio tira. agenda_do_periodo, ficha_dupla e minha_agenda devolvem o id do encontro. Quem combina a chamada é a dupla: a equipe não edita." +
+      ESCRITA_DOC,
+    schema: z
+      .object({
+        encontro_id: z.uuid().describe("id do encontro (uuid)"),
+        link: z
+          .string()
+          .max(500)
+          .describe("endereço completo (https://…) ou vazio pra tirar"),
+      })
+      .strict(),
+    roles: ["mentor_dpp", "mentor_especialista", "mentorado"],
+    escreve: true,
+    resumo: async (a: { encontro_id: string; link: string }, supabase) => {
+      const e = await rotuloEncontro(supabase, a.encontro_id);
+      return a.link.trim()
+        ? `Usar o link ${trecho(a.link, 120)} no ${e}`
+        : `Tirar o link da chamada do ${e}`;
+    },
+    run: async (a: { encontro_id: string; link: string }, ctx) => {
+      await rodarCore(
+        salvarLinkEncontroCore(ctx.supabase, await atorDoCanal(ctx), {
+          encontroId: a.encontro_id,
+          link: a.link,
+        })
+      );
+      return { ok: true };
+    },
+  },
+
+  criar_combinado: {
+    nome: "criar_combinado",
+    descricao:
+      "Cria um combinado da dupla num encontro da jornada: o que ficou de ser feito, por quem e até quando. responsavel=mentorado aparece pro jovem; responsavel=mentor é lembrete do próprio mentor e o jovem não vê. Use pra 'anota que a Ana vai refazer o currículo até sexta'. Escreva o combinado curto e no infinitivo, sem dado sensível do jovem." +
+      ESCRITA_DOC,
+    schema: z
+      .object({
+        dupla_id: z
+          .uuid()
+          .describe("id da dupla (uuid — duplas_do_usuario devolve)"),
+        numero: z
+          .number()
+          .int()
+          .min(1)
+          .max(24)
+          .describe("número do encontro em que foi combinado"),
+        descricao: z.string().min(2).max(500).describe("o que ficou combinado"),
+        responsavel: z
+          .enum(["mentorado", "mentor"])
+          .describe("quem vai fazer"),
+        prazo: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional()
+          .describe("data limite YYYY-MM-DD, se a pessoa disse"),
+      })
+      .strict(),
+    roles: ["mentor_dpp", "mentor_especialista"],
+    escreve: true,
+    resumo: async (
+      a: {
+        dupla_id: string;
+        numero: number;
+        descricao: string;
+        responsavel: "mentorado" | "mentor";
+        prazo?: string;
+      },
+      supabase
+    ) => {
+      const d = await getDuplaIa(supabase, a.dupla_id).catch(() => null);
+      const quem =
+        a.responsavel === "mentor"
+          ? `pra você, na dupla${d ? ` com ${nomeExibicao(d.mentorado) ?? "o jovem"}` : ""} (o jovem não vê)`
+          : `pra ${nomeExibicao(d?.mentorado) ?? "o jovem"}`;
+      return `Criar combinado ${quem}, no ${a.numero}º encontro: "${trecho(a.descricao)}"${a.prazo ? `, até ${a.prazo.split("-").reverse().join("/")}` : ""}`;
+    },
+    run: async (
+      a: {
+        dupla_id: string;
+        numero: number;
+        descricao: string;
+        responsavel: "mentorado" | "mentor";
+        prazo?: string;
+      },
+      ctx
+    ) => {
+      await rodarCore(
+        criarCombinadoCore(ctx.supabase, await atorDoCanal(ctx), {
+          duplaId: a.dupla_id,
+          numero: a.numero,
+          descricao: a.descricao,
+          responsavel: a.responsavel,
+          prazo: a.prazo ?? null,
+        })
+      );
+      return { ok: true };
+    },
+  },
+
+  marcar_combinado: {
+    nome: "marcar_combinado",
+    descricao:
+      "Marca um combinado da dupla como feito, ou volta pra pendente. combinados_das_duplas devolve o id. Pro jovem é jovem_marcar_combinado." +
+      ESCRITA_DOC,
+    schema: z
+      .object({
+        combinado_id: z.uuid().describe("id do combinado (uuid)"),
+        feito: z.boolean().describe("true = feito; false = volta a pendente"),
+      })
+      .strict(),
+    roles: ["mentor_dpp", "mentor_especialista", "coordenacao"],
+    escreve: true,
+    resumo: async (a: { combinado_id: string; feito: boolean }, supabase) => {
+      const c = await getCombinadoIa(supabase, a.combinado_id).catch(() => null);
+      const nomes = juntaNomes(c?.dupla?.mentorado, c?.dupla?.mentor);
+      return `${a.feito ? "Marcar como feito" : "Voltar pra pendente"} o combinado${c ? ` "${trecho(c.descricao, 120)}"` : ""}${nomes ? ` de ${nomes}` : ""}`;
+    },
+    run: async (a: { combinado_id: string; feito: boolean }, ctx) => {
+      await rodarCore(
+        marcarCombinadoCore(ctx.supabase, {
+          id: a.combinado_id,
+          feito: a.feito,
+        })
+      );
+      return { ok: true };
+    },
+  },
+
 
   pessoas_agregado: {
     nome: "pessoas_agregado",
@@ -3663,6 +4083,19 @@ export const IA_TOOL_NOMES = Object.keys(IA_TOOLS) as IaToolNome[];
 /** Catálogo do registry pra expor ao transporte (chat/MCP): nome +
  *  descrição + papéis — o schema zod vira JSON Schema na camada que monta o
  *  payload do provedor. */
+/** Dicas de comportamento do MCP. Sem readOnlyHint o ChatGPT trata toda
+ *  consulta como escrita e pede aprovação até pra ler a agenda. São só
+ *  dicas: quem garante permissão e confirmação continua sendo o servidor. */
+export function anotacoesMcp(nome: string, escreve: boolean) {
+  return {
+    readOnlyHint: !escreve,
+    destructiveHint: escreve && !ESCRITAS_ADITIVAS.has(nome),
+    // tudo fica dentro do programa: nenhuma tool navega na internet nem
+    // manda pra destino livre
+    openWorldHint: false,
+  };
+}
+
 export const IA_TOOL_CATALOGO = IA_TOOL_NOMES.map((n) => {
   const t = IA_TOOLS[n];
   return {
@@ -3670,6 +4103,10 @@ export const IA_TOOL_CATALOGO = IA_TOOL_NOMES.map((n) => {
     descricao: t.descricao,
     roles: t.roles,
     schema: t.schema,
+    anotacoes: anotacoesMcp(
+      t.nome,
+      (t as { escreve?: boolean }).escreve === true
+    ),
   };
 });
 
@@ -3714,6 +4151,8 @@ const ARGS_MINIMIZADOS: Record<string, readonly string[]> = {
   registrar_interacao: ["nota"],
   marcar_situacao_mentorado: ["motivo"],
   agendar_encontro: ["motivo", "link"],
+  salvar_link_encontro: ["link"],
+  criar_combinado: ["descricao"],
   editar_campo_pessoa: ["valor"],
   // plano/guia/intervenção (459): motivos e textos livres, mesma régua
   plano_responder: ["motivo"],
@@ -3939,7 +4378,14 @@ export async function executarTool(
             "Confirmação inválida, expirada ou já utilizada (ou os argumentos mudaram) — peça a prévia de novo."
           );
         }
-        dados = await tool.run(parsed.data as never, { supabase, papel, papeis });
+        // a escrita muda o que as leituras devolvem: sem limpar, a pessoa
+        // confirma e a Liza segue contando o estado de antes por 90s. Vale
+        // também quando a escrita falha no meio
+        try {
+          dados = await tool.run(parsed.data as never, { supabase, papel, papeis });
+        } finally {
+          dedupTools.limpar();
+        }
         ok = true;
       }
     } else {

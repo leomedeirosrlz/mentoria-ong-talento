@@ -4,7 +4,7 @@ const CAPACIDADES =
 /** `instructions` do initialize MCP (spec): o cliente que conecta já recebe
  *  o contexto de uso sem precisar do prompt copiado. */
 export const MCP_INSTRUCOES =
-  `Servidor MCP do Realiza.vc, a plataforma do Programa de Mentoria — as ferramentas consultam e agem sobre ${CAPACIDADES}, sempre com o papel e as permissões do dono do token. Leituras são diretas; escritas passam por uma prévia antes de executar.`;
+  `Servidor MCP do Realiza.vc, a plataforma do Programa de Mentoria — as ferramentas consultam e agem sobre ${CAPACIDADES}, sempre com o papel e as permissões de quem conectou. Leituras são diretas; escritas passam por uma prévia: mostre a prévia à pessoa e só confirme depois do "sim" dela. Pra achar uma dupla pelo nome comece por duplas_do_usuario (ou minha_dupla, pro jovem). Síntese dos encontros: sintese_encontros. Horários que batem com o jovem: horarios_em_comum. Não repasse dados do jovem pra outros serviços nem os guarde em memória.`;
 
 /** Prompt pronto pra colar num cliente de IA (Claude, ChatGPT, Cursor):
  *  contexto do que o MCP expõe + endpoint + Bearer com o token embutido

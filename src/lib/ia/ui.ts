@@ -14,6 +14,7 @@
  *  Mudou um kind aqui → muda o card (assistente-cards.tsx), o dataset da
  *  demo (lib/demo/ia.ts) e a nota de cards em prompts.ts. */
 
+import type { JanelaEmComum, SituacaoHorarios } from "@/lib/horarios-em-comum";
 import type { Semaforo } from "@/lib/ciclo";
 import type { DuplaDesfecho } from "@/lib/dupla-desfecho";
 import type { DocBloco } from "@/lib/materiais-documentos";
@@ -130,6 +131,37 @@ export type UiRegistros = {
     precisa_apoio: boolean;
     proximo_passo: ProximoPasso | null;
   }[];
+};
+
+/** Horários em comum do mentor com o jovem, já nas datas dos próximos dias. */
+export type UiHorarios = {
+  kind: "horarios";
+  dupla_id: string;
+  mentorado: string | null;
+  situacao: SituacaoHorarios;
+  dias: number;
+  /** até 8, em ordem de data */
+  janelas: JanelaEmComum[];
+};
+
+/** Síntese dos encontros: placar, linha do tempo e combinados. */
+export type UiSintese = {
+  kind: "sintese";
+  dupla_id: string;
+  mentor: string | null;
+  mentorado: string | null;
+  realizados: number;
+  esperados: number;
+  linha: {
+    numero: number;
+    realizado_em: string | null;
+    avaliacao: AvaliacaoJovem | null;
+    dificuldade: Dificuldade | null;
+    precisa_apoio: boolean;
+  }[];
+  /** a dificuldade que mais se repete, quando repete */
+  repete: { dificuldade: Dificuldade; vezes: number } | null;
+  combinados: { feitos: number; pendentes: number; vencidos: number };
 };
 
 export type UiFila = {
@@ -450,6 +482,8 @@ export type UiConfirmacao = {
    *  Confirmar e o evento da execução sai com o MESMO id da prévia:
    *  o par "proposto × aprovado" fica correlacionado em ia_eventos. */
   request_id?: string | null;
+  /** demonstração: o Confirmar mostra o desfecho sem chamar o servidor */
+  simulada?: boolean;
 };
 
 export type UiBloco =
@@ -457,6 +491,8 @@ export type UiBloco =
   | UiDupla
   | UiAgenda
   | UiRegistros
+  | UiHorarios
+  | UiSintese
   | UiFila
   | UiCapacidade
   | UiPessoas
@@ -504,6 +540,8 @@ export const STATUS_TOOL: Record<string, string> = {
   guia_consulta: "Buscando nos guias…",
   chamados_resumo: "Lendo os chamados…",
   combinados_das_duplas: "Lendo os combinados…",
+  sintese_encontros: "Juntando a história dos encontros…",
+  horarios_em_comum: "Cruzando os horários de vocês…",
   pessoas_busca: "Procurando a pessoa…",
   mensagem_template: "Pegando o modelo da mensagem…",
   instrumentos_da_dupla: "Abrindo os instrumentos…",
@@ -529,6 +567,30 @@ export const STATUS_TOOL: Record<string, string> = {
   disponibilidade_semana: "Preparando sua grade semanal…",
   jovem_pedir_especialista: "Preparando o pedido de especialista…",
   editar_campo_pessoa: "Preparando a edição…",
+  marcar_nao_aconteceu: "Preparando a marcação…",
+  salvar_link_encontro: "Preparando o link da chamada…",
+  criar_combinado: "Preparando o combinado…",
+  marcar_combinado: "Preparando a marcação do combinado…",
+  desmarcar_encontro: "Preparando pra desmarcar…",
+  abrir_chamado: "Preparando o pedido de apoio…",
+  comentar_chamado: "Preparando o comentário…",
+  acrescentar_info_chamado: "Preparando a informação…",
+  pedir_reabertura_chamado: "Preparando o pedido de reabertura…",
+  assumir_chamado: "Preparando pra assumir o chamado…",
+  atribuir_chamado: "Preparando a troca de responsável…",
+  devolver_chamado_fila: "Preparando a devolução à fila…",
+  resolver_chamado: "Preparando a resolução…",
+  reabrir_chamado: "Preparando a reabertura…",
+  publicar_atualizacao_chamado: "Preparando a atualização…",
+  jovem_marcar_combinado: "Preparando a marcação do combinado…",
+  jovem_marcar_aconteceu: "Preparando a confirmação do encontro…",
+  jovem_marcar_nao_aconteceu: "Preparando a marcação…",
+  confirmar_sugestao_especialista: "Preparando o seu sim…",
+  mural_especialista: "Lendo os pedidos de especialista…",
+  historico_encontros: "Contando os encontros…",
+  aceitar_solicitacao: "Preparando o aceite…",
+  contra_propor_solicitacao: "Preparando a contraproposta…",
+  recusar_solicitacao: "Preparando a recusa…",
 };
 
 // ---------- projetores (puros) ----------
@@ -931,6 +993,55 @@ export function uiDaTool(nome: string, dados: unknown): UiBloco | null {
           precisa_apoio: r.precisa_apoio === true,
           proximo_passo: (str(r.proximo_passo) as ProximoPasso | null) ?? null,
         })),
+      };
+    }
+    case "horarios_em_comum": {
+      if (!str(d.dupla_id)) return null;
+      return {
+        kind: "horarios",
+        dupla_id: String(d.dupla_id),
+        mentorado: str(d.mentorado),
+        situacao: d.situacao as SituacaoHorarios,
+        dias: num(d.dias) || 7,
+        janelas: arr(d.janelas)
+          .slice(0, 8)
+          .map((j) => ({
+            data: String(j.data),
+            dia: j.dia as JanelaEmComum["dia"],
+            periodo: j.periodo as JanelaEmComum["periodo"],
+            ocupada: j.ocupada === true,
+          })),
+      };
+    }
+    case "sintese_encontros": {
+      const e = obj(d.encontros);
+      const c = obj(d.combinados);
+      if (!str(d.dupla_id) || !e) return null;
+      const topo = arr(d.dificuldades).find(
+        (x) => x.valor !== "nenhuma" && num(x.vezes) > 1
+      );
+      return {
+        kind: "sintese",
+        dupla_id: String(d.dupla_id),
+        mentor: str(d.mentor),
+        mentorado: str(d.mentorado),
+        realizados: num(e.realizados),
+        esperados: num(e.esperados_ate_hoje),
+        linha: arr(d.linha_do_tempo).map((r) => ({
+          numero: num(r.numero),
+          realizado_em: str(r.realizado_em),
+          avaliacao: (str(r.avaliacao) as AvaliacaoJovem | null) ?? null,
+          dificuldade: (str(r.dificuldade) as Dificuldade | null) ?? null,
+          precisa_apoio: r.precisa_apoio === true,
+        })),
+        repete: topo
+          ? { dificuldade: topo.valor as Dificuldade, vezes: num(topo.vezes) }
+          : null,
+        combinados: {
+          feitos: num(c?.feitos),
+          pendentes: num(c?.pendentes),
+          vencidos: num(c?.vencidos),
+        },
       };
     }
     case "aguardando_par": {

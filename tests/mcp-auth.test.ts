@@ -56,18 +56,21 @@ vi.mock("@/lib/ia/tools", () => ({
       nome: "leitura_coord",
       descricao: "só coordenação",
       schema: z.object({}),
+      anotacoes: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       roles: ["coordenacao"],
     },
     {
       nome: "leitura_jovem",
       descricao: "só mentorado",
       schema: z.object({}),
+      anotacoes: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       roles: ["mentorado"],
     },
     {
       nome: "leitura_geral",
       descricao: "qualquer papel",
       schema: z.object({}),
+      anotacoes: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       roles: [
         "coordenacao",
         "supervisor",

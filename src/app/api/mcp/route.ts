@@ -59,7 +59,11 @@ const Rpc = z.object({
   params: z.record(z.string(), z.unknown()).optional(),
 });
 
-const PROTOCOLO = "2025-03-26";
+// da mais nova pra mais antiga: o cliente que pede uma destas recebe a
+// mesma de volta; pedido desconhecido recebe a mais nova (spec, lifecycle)
+const PROTOCOLOS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
+const negociarProtocolo = (pedido: unknown): string =>
+  PROTOCOLOS.find((v) => v === pedido) ?? PROTOCOLOS[0];
 
 function rpcResult(id: unknown, result: unknown) {
   return NextResponse.json({ jsonrpc: "2.0", id: id ?? null, result });
@@ -185,15 +189,16 @@ export async function POST(req: Request) {
   if (!msg.success) return rpcErro(null, -32700, "Pedido inválido.");
   const { id, method, params } = msg.data;
 
-  // notificações do protocolo (sem id → sem resposta)
+  // notificações do protocolo (sem id → sem resposta). A spec pede 202
+  // sem corpo: cliente estrito trata outro status como falha de conexão
   if (id == null && method.startsWith("notifications/")) {
-    return new Response(null, { status: 204 });
+    return new Response(null, { status: 202 });
   }
 
   switch (method) {
     case "initialize":
       return rpcResult(id, {
-        protocolVersion: PROTOCOLO,
+        protocolVersion: negociarProtocolo(params?.protocolVersion),
         capabilities: { tools: {} },
         serverInfo: { name: "realiza-mcp", version: "1.0.0" },
         instructions: MCP_INSTRUCOES,
@@ -201,7 +206,7 @@ export async function POST(req: Request) {
     case "ping":
       return rpcResult(id, {});
     case "tools/list": {
-      // IA_ESCRITAS=0 esconde as 5 do domínio também do catálogo — o
+      // IA_ESCRITAS=0 esconde as do domínio também do catálogo — o
       // gate no executarTool é a garantia; aqui elas nem aparecem
       const escritasOff = process.env.IA_ESCRITAS === "0";
       const tools = IA_TOOL_CATALOGO.filter(
@@ -212,6 +217,7 @@ export async function POST(req: Request) {
         name: t.nome,
         description: t.descricao,
         inputSchema: z.toJSONSchema(t.schema),
+        annotations: t.anotacoes,
       }));
       return rpcResult(id, { tools });
     }

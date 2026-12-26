@@ -12,11 +12,13 @@
 
 import { createContext, use, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   BookOpenText,
   CalendarBlank,
+  CalendarCheck,
   CaretDown,
   CaretRight,
   ChartBar,
@@ -29,6 +31,7 @@ import {
   HourglassMedium,
   Lifebuoy,
   ListChecks,
+  ListMagnifyingGlass,
   NotePencil,
   Path,
   SealQuestion,
@@ -59,15 +62,19 @@ import type {
   UiFontes,
   UiInstrumentos,
   UiPessoas,
+  UiHorarios,
   UiRegistros,
   UiSaude,
+  UiSintese,
 } from "@/lib/ia/ui";
 import { metaFonte } from "@/lib/ia/fontes";
 import {
   AVALIACAO_LABEL,
   CHAMADO_CATEGORIA_LABEL,
   CHAMADO_STATUS_LABEL,
+  DIAS_SEMANA_LABELS,
   DIFICULDADE_LABEL,
+  PERIODOS_LABELS,
   PROXIMO_PASSO_LABEL,
   TRILHA_LABEL,
   formatDate,
@@ -258,8 +265,17 @@ const SELO: Partial<Record<UiKind, Icon>> = {
   plano_jovem: Path,
   regularizacao: HandHeart,
   confirmacao: SealQuestion,
+  horarios: CalendarCheck,
+  sintese: ListMagnifyingGlass,
 };
 const AssuntoCtx = createContext<UiKind | null>(null);
+
+/** Continua a conversa a partir de um toque no cartão: manda a frase como se
+ *  a pessoa tivesse escrito. Sem provedor (galeria, teste) o cartão mostra o
+ *  mesmo conteúdo sem virar botão. */
+export const PedirParaLiza = createContext<((texto: string) => void) | null>(
+  null
+);
 
 /** Moldura de todo card: o container que as @-variants leem, título h3
  *  (o card vive dentro da resposta, abaixo do h2 da tela) e rodapé de
@@ -488,6 +504,10 @@ function CartaoDoBloco({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
       return ehJovem ? null : <CardRegularizacao b={bloco} />;
     case "confirmacao":
       return <CardConfirmacao b={bloco} />;
+    case "horarios":
+      return <CardHorarios b={bloco} />;
+    case "sintese":
+      return <CardSintese b={bloco} r={r} />;
   }
 }
 
@@ -1997,6 +2017,192 @@ export function CardRegistros({ b, r = rotas(false) }: { b: UiRegistros; r?: Rot
   );
 }
 
+// ---------- horários em comum ----------
+
+/** O que falta quando não há horário: cada motivo tem uma saída diferente,
+ *  então nenhum deles vira "sem horários" genérico. */
+function semHorario(b: UiHorarios, jovem: string): { texto: string; pedir?: string; acao?: string } {
+  switch (b.situacao) {
+    case "falta_jovem":
+      return {
+        texto: `${jovem} ainda não marcou os horários livres.`,
+        pedir: `Escreva uma mensagem pedindo pra ${jovem} marcar os horários livres`,
+        acao: `Pedir pra ${jovem} marcar`,
+      };
+    case "falta_mentor":
+      return {
+        texto: "Falta você marcar os seus horários livres.",
+        pedir: "Quero marcar meus horários livres",
+        acao: "Marcar os meus",
+      };
+    case "faltam_os_dois":
+      return {
+        texto: `Nem você nem ${jovem} marcaram os horários livres ainda.`,
+        pedir: "Quero marcar meus horários livres",
+        acao: "Começar pelos meus",
+      };
+    case "sem_intersecao":
+      return {
+        texto: `Os horários de vocês não se cruzam na semana. Vale combinar um dia direto com ${jovem}.`,
+        pedir: `Escreva uma mensagem pra ${jovem} combinando um horário`,
+        acao: "Escrever pra combinar",
+      };
+    default:
+      return { texto: `Nenhum horário em comum nos próximos ${b.dias} dias.` };
+  }
+}
+
+export function CardHorarios({ b }: { b: UiHorarios }) {
+  const pedir = use(PedirParaLiza);
+  const agora = useAgora();
+  const jovem = (b.mentorado ?? "").split(" ")[0] || "o jovem";
+  const vazio = b.janelas.length ? null : semHorario(b, jovem);
+  const dias: { data: string; itens: UiHorarios["janelas"] }[] = [];
+  for (const j of b.janelas) {
+    const g = dias.at(-1);
+    if (g?.data === j.data) g.itens.push(j);
+    else dias.push({ data: j.data, itens: [j] });
+  }
+  return (
+    <Cartao
+      titulo={`Horários que batem com ${jovem}`}
+      meta={b.janelas.length ? `próximos ${b.dias} dias` : undefined}
+    >
+      {vazio ? (
+        <>
+          <p className="text-sm leading-snug">{vazio.texto}</p>
+          {pedir && vazio.pedir && (
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => pedir(vazio.pedir!)}>
+              {vazio.acao}
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <ul className="space-y-3">
+            {dias.map((g, i) => {
+              // meio-dia: a data é de calendário e não pode voltar um dia no fuso
+              const iso = `${g.data}T12:00:00-03:00`;
+              return (
+                <li key={g.data} style={passo(i + 1)} className="animate-enter">
+                  <p className={EYEBROW}>{rotuloDia(iso, agora)}</p>
+                  <ul className="mt-1.5 flex flex-wrap gap-2">
+                    {g.itens.map((j) => {
+                      const periodo = PERIODOS_LABELS[j.periodo];
+                      return (
+                        <li key={j.periodo}>
+                          {pedir && !j.ocupada ? (
+                            <Button
+                              variant="outline"
+                              aria-label={`Marcar com ${jovem} ${DIAS_SEMANA_LABELS[j.dia].toLowerCase()}, ${diaMesCurto(iso)}, ${periodo.toLowerCase()}`}
+                              onClick={() =>
+                                pedir(
+                                  `Quero marcar com ${jovem} ${DIAS_SEMANA_LABELS[j.dia].toLowerCase()}, ${j.data.slice(8, 10)}/${j.data.slice(5, 7)}, ${j.periodo === "manha" ? "de manhã" : j.periodo === "tarde" ? "à tarde" : "à noite"}`
+                                )
+                              }
+                            >
+                              {periodo}
+                            </Button>
+                          ) : (
+                            <span className="inline-flex min-h-11 items-center gap-1.5 rounded-[0.875rem] bg-muted px-3.5 text-sm text-muted-foreground md:pointer-fine:min-h-9">
+                              {periodo}
+                              {j.ocupada && <span className="text-xs">· você já tem encontro</span>}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Manhã é das 8h às 12h, tarde das 12h às 18h e noite das 18h às 22h.
+          </p>
+        </>
+      )}
+    </Cartao>
+  );
+}
+
+// ---------- síntese dos encontros ----------
+
+const TINTA_AVALIACAO: Record<string, string> = {
+  excelente: "bg-[var(--ok)]",
+  boa: "bg-[var(--brand-lime)]",
+  regular: "bg-[var(--warn)]",
+  baixa: "bg-[var(--danger)]",
+};
+
+export function CardSintese({ b, r = rotas(false) }: { b: UiSintese; r?: Rotas }) {
+  const apoio = b.linha.filter((l) => l.precisa_apoio).length;
+  const c = b.combinados;
+  return (
+    <Cartao
+      titulo={<DuplaNomes mentor={b.mentor ?? "Mentor"} mentorado={b.mentorado ?? "Mentorado"} />}
+      eyebrow="Síntese dos encontros"
+      rodape={<Rodape href={r.encontros(b.dupla_id)}>Ler os registros na ficha</Rodape>}
+    >
+      <dl className="grid grid-cols-3 gap-2">
+        {[
+          { rotulo: "encontros feitos", valor: String(b.realizados) },
+          { rotulo: c.pendentes === 1 ? "combinado aberto" : "combinados abertos", valor: String(c.pendentes) },
+          { rotulo: apoio === 1 ? "pedido de apoio" : "pedidos de apoio", valor: String(apoio) },
+        ].map((x) => (
+          <div key={x.rotulo} className="flex min-w-0 flex-col-reverse justify-end rounded-[0.75rem] bg-muted px-2.5 py-2">
+            <dt className="mt-1 text-xs leading-tight text-muted-foreground">{x.rotulo}</dt>
+            <dd className="text-xl leading-none font-semibold tabular-nums">{x.valor}</dd>
+          </div>
+        ))}
+      </dl>
+      {b.linha.length ? (
+        <>
+          <p className={cn(EYEBROW, "mt-4")}>Como cada encontro foi avaliado</p>
+          <ol className="mt-2 space-y-1.5">
+            {b.linha.map((l, i) => {
+              const dif = l.dificuldade && l.dificuldade !== "nenhuma" ? l.dificuldade : null;
+              return (
+                <li key={l.numero} style={passo(i + 1)} className="animate-enter flex items-baseline gap-2 text-sm">
+                  <span
+                    aria-hidden
+                    className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", (l.avaliacao && TINTA_AVALIACAO[l.avaliacao]) || "bg-border")}
+                  />
+                  <span className="shrink-0 font-medium tabular-nums">{l.numero}º</span>
+                  <span className="min-w-0 flex-1">
+                    {l.avaliacao ? AVALIACAO_LABEL[l.avaliacao] : "Sem avaliação"}
+                    {dif && <span className="text-muted-foreground"> · {DIFICULDADE_LABEL[dif].toLowerCase()}</span>}
+                    {l.precisa_apoio && <span className="text-muted-foreground"> · pediu apoio</span>}
+                  </span>
+                  {valida(l.realizado_em) && (
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{diaMesCurto(l.realizado_em!)}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <Vazio>Nenhum registro entregue ainda</Vazio>
+      )}
+      {(b.repete || c.vencidos > 0) && (
+        <ul className="mt-3 space-y-1 border-t border-border/60 pt-3 text-sm">
+          {b.repete && (
+            <li>
+              <b className="font-semibold">{DIFICULDADE_LABEL[b.repete.dificuldade]}</b> apareceu em {b.repete.vezes} encontros.
+            </li>
+          )}
+          {c.vencidos > 0 && (
+            <li>
+              {c.vencidos === 1 ? "1 combinado passou" : `${c.vencidos} combinados passaram`} do prazo.
+            </li>
+          )}
+        </ul>
+      )}
+    </Cartao>
+  );
+}
+
 // ---------- fila ----------
 
 function LinhaPessoa({
@@ -2619,6 +2825,7 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
   const [url, setUrl] = useState<string | null>(null);
   const [doc, setDoc] = useState<DocFeito | null>(null);
   const origem = useOrigem();
+  const router = useRouter();
   // o prazo visual espelha o do banco (a linha tem expira_em) — vencer
   // aqui poupa um clique fadado a falhar no servidor
   const [expiraEm] = useState(() => Date.now() + b.expira_em_minutos * 60_000);
@@ -2632,6 +2839,10 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
   }, [estado, expiraEm]);
 
   async function confirmar() {
+    if (b.simulada) {
+      setEstado("feito");
+      return;
+    }
     setEstado("enviando");
     setDetalhe(null);
     try {
@@ -2675,6 +2886,8 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
             : null
         );
         setEstado("feito");
+        // a tela atrás da conversa ainda mostra o estado de antes
+        router.refresh();
       } else {
         // o servidor é quem sabe: recusa de domínio consumiu a prévia e
         // inválida/expirada/usada já não prestava — as duas encerram o card
@@ -2689,20 +2902,28 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
 
   return (
     <Cartao
-      titulo="Confirmação pendente"
+      titulo={
+        estado === "feito"
+          ? "Pronto"
+          : estado === "pendente" || estado === "enviando"
+            ? "Posso fazer isso?"
+            : "Não foi feito"
+      }
       meta={
         estado === "pendente" || estado === "enviando"
-          ? `expira em ${b.expira_em_minutos} min`
+          ? `vale por ${b.expira_em_minutos} min`
           : undefined
       }
     >
-      <p className="text-sm leading-snug">{b.resumo}</p>
+      <p className="text-sm leading-snug break-words">{b.resumo}</p>
       {estado === "feito" && doc ? (
         <BlocoDocFeito doc={doc} origem={origem} />
       ) : estado === "feito" ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-[var(--ok-text)]">
           <CheckCircle size={16} aria-hidden className="shrink-0" />
-          Feito.
+          {b.simulada
+            ? "Feito. Na demonstração nada é gravado."
+            : "Feito."}
           {url && (
             <a
               href={url}
@@ -2733,21 +2954,21 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
         </p>
       ) : (
         <>
-          <div className="mt-2.5 flex items-center gap-2">
+          <div className="mt-3.5 flex items-center gap-2">
             <Button
-              size="sm"
               onClick={confirmar}
               disabled={estado === "enviando"}
+              className="flex-1 @sm:flex-none"
             >
-              {estado === "enviando" ? "Confirmando…" : "Confirmar"}
+              {estado === "enviando" ? "Fazendo…" : "Pode fazer"}
             </Button>
             <Button
-              size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setEstado("cancelado")}
               disabled={estado === "enviando"}
+              className="flex-1 @sm:flex-none"
             >
-              Cancelar
+              Agora não
             </Button>
           </div>
           {detalhe && (
