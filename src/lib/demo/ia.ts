@@ -176,17 +176,20 @@ function acaoDaDuplaDemo(
 ): RespostaDemo | null {
   const p = pergunta.toLowerCase();
   const ehMentor = role === "mentor_dpp";
-  const intencao = /s[ií]ntese|sintetiz|evolu[ií]|resum\w* (?:d?os )?encontros|prepar\w* (?:pr[ao]|o) (?:pr[oó]ximo )?encontro/.test(p)
-    ? "sintese"
-    : ehMentor && /hor[aá]rios? .*(bat|comum|livre|jovem)|quando (d[aá]|posso|podemos).*(marcar|encontr)|que dia/.test(p)
-      ? "horarios"
-      : ehMentor && /(marca|marcar|agenda|agendar)\b.*(\d{1,2}\/\d{1,2}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)/.test(p)
-        ? "agendar"
-        : /n[aã]o (aconteceu|rolou|apareceu|veio)|faltou/.test(p)
-          ? "nao_aconteceu"
-          : ehMentor && /(anota|cria|adiciona|registra|combina)\w*\b.*(combinado|que (?:el[ea]|[ao]) |vai )/.test(p)
-            ? "combinado"
-            : null;
+  // a ordem importa: "marca que o encontro de quinta não aconteceu" também
+  // casa com agendar, e "o jovem não veio" também fala de encontro
+  const intencao =
+    /n[aã]o (aconteceu|rolou|apareceu|veio)|faltou/.test(p)
+      ? "nao_aconteceu"
+      : /s[ií]ntese|sintetiz|evolu[ií]|resum\w* (?:d?os )?encontros|prepar\w* (?:pr[ao]|o) (?:pr[oó]ximo )?encontro/.test(p)
+        ? "sintese"
+        : ehMentor && /(anota|cria|adiciona|registra|combina)\w*\b.*(combinado|que (?:el[ea]|[ao]) |vai )/.test(p)
+          ? "combinado"
+          : ehMentor && /hor[aá]rios? .*(bat|comum|livre|jovem)|quando (d[aá]|posso|podemos).*(marcar|encontr)|que dia/.test(p)
+            ? "horarios"
+            : ehMentor && /(marca|marcar|agenda|agendar)\b.*(\d{1,2}\/\d{1,2}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)/.test(p)
+              ? "agendar"
+              : null;
   if (!intencao) return null;
 
   const dpp = duplas.filter((d) => d.trilha !== "especialista");
