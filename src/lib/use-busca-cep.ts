@@ -31,9 +31,13 @@ export const STATUS_CEP: Record<Exclude<StatusCep, "idle">, string> = {
  *  mesmo; edição manual posterior sempre vence (até a próxima busca). */
 export function useBuscaCep({
   onEndereco,
+  onBusca,
   cepInicial,
 }: {
   onEndereco: (endereco: ViaCepEndereco) => void;
+  /** Avisa que uma busca saiu: o hospedeiro guarda o que está nos campos
+   *  pra não apagar, na resposta, o que a pessoa digitar no meio. */
+  onBusca?: () => void;
   /** CEP já salvo — nasce exibido sem disparar busca, e um blur sem
    *  mudança não consulta de novo. */
   cepInicial?: string | null;
@@ -53,6 +57,7 @@ export function useBuscaCep({
 
   function dispara(digitos: string) {
     cepBuscado.current = digitos;
+    onBusca?.();
     setStatus("buscando");
     start(async () => {
       const r = await buscarCep(digitos);

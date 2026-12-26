@@ -74,6 +74,43 @@ describe("EnderecoCivilFields no Brasil", () => {
     desmontar();
   });
 
+  it("resposta atrasada do ViaCEP não apaga o que a pessoa já digitou", async () => {
+    let responder: (r: unknown) => void = () => {};
+    buscarCepMock.mockReturnValue(new Promise((ok) => (responder = ok)));
+    const { alvo, desmontar } = montarEndereco();
+
+    act(() => digitar(campo(alvo, "cep"), "01001-000"));
+    act(() => digitar(campo(alvo, "logradouro"), "Rua do Jovem"));
+    responder({
+      kind: "ok",
+      endereco: { logradouro: "Praça da Sé", bairro: "Sé", cidade: "São Paulo", uf: "SP" },
+    });
+    await assentar();
+
+    expect(campo(alvo, "logradouro").value).toBe("Rua do Jovem");
+    // o que ficou em branco a busca completa
+    expect(campo(alvo, "bairro").value).toBe("Sé");
+    expect(campo(alvo, "cidade").value).toBe("São Paulo");
+    desmontar();
+  });
+
+  it("trocar o CEP troca o endereço que já estava salvo", async () => {
+    buscarCepMock.mockResolvedValue({
+      kind: "ok",
+      endereco: { logradouro: "Praça da Sé", bairro: "Sé", cidade: "São Paulo", uf: "SP" },
+    });
+    const { alvo, desmontar } = montarEndereco({
+      defaults: { cep: "01310100", logradouro: "Avenida Paulista", numero: "10", complemento: "", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP" },
+    });
+
+    act(() => digitar(campo(alvo, "cep"), "01001-000"));
+    await assentar();
+
+    expect(campo(alvo, "logradouro").value).toBe("Praça da Sé");
+    expect(campo(alvo, "bairro").value).toBe("Sé");
+    desmontar();
+  });
+
   it.each([
     { resposta: { kind: "erro" }, status: "Não deu pra consultar o ViaCEP" },
     { resposta: { kind: "nao_encontrado" }, status: "CEP não encontrado" },
