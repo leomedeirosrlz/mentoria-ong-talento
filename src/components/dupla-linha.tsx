@@ -157,8 +157,10 @@ export function DuplaLinha({
           aria-label={`Ver ficha da dupla de ${fichaNome}`}
           className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:rounded-none"
         />
-        {/* situação e apoio — pill de estado e pill de apoio, sempre separadas */}
-        <div className="order-1 flex flex-wrap items-center gap-1.5 @4xl:order-none @4xl:flex-col @4xl:items-start @4xl:gap-1.5">
+        {/* situação e apoio — pill de estado e pill de apoio, sempre separadas.
+            No celular as duas se empilham em vez de empurrar a ação pra uma
+            linha solta */}
+        <div className="order-1 flex min-w-28 flex-1 flex-wrap items-center gap-1.5 @4xl:min-w-0 @4xl:order-none @4xl:flex-col @4xl:items-start @4xl:gap-1.5">
           <span
             className={cn(
               "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none",
