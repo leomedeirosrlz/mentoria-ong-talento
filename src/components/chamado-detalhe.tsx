@@ -1153,7 +1153,7 @@ function ChamadoComposer({
       <div
         role="radiogroup"
         aria-label="Tipo de mensagem"
-        className="mb-2.5 inline-flex max-w-full rounded-lg bg-muted p-0.5"
+        className="mb-2.5 inline-flex max-w-full rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
       >
         {(
           [

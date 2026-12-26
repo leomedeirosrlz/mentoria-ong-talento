@@ -74,7 +74,7 @@ export function FormularioPreview({
             <div
               role="group"
               aria-label="Tamanho da tela da prévia"
-              className="flex shrink-0 rounded-full bg-muted p-0.5"
+              className="flex shrink-0 rounded-full bg-muted p-0.5 shadow-[var(--trilho)]"
             >
               {(
                 [

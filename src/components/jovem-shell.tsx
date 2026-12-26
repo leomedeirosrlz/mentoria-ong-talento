@@ -205,7 +205,7 @@ export function JovemShell({
                       layoutId="nav-jovem-side"
                       transition={T.pill}
                       aria-hidden
-                      className="absolute inset-0 -z-10 rounded-lg bg-[var(--role-mentorado)]"
+                      className="absolute inset-0 -z-10 rounded-[0.75rem] bg-[var(--role-mentorado)] shadow-[var(--tecla-pilula-amarela)]"
                     />
                   )}
                   <item.icon
@@ -283,7 +283,7 @@ export function JovemShell({
                   aria-current={at ? "page" : undefined}
                   aria-label={"curto" in item ? item.label : undefined}
                   className={cn(
-                    "relative flex flex-1 flex-col items-center gap-1 whitespace-nowrap py-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                    "relative flex flex-1 flex-col items-center gap-1.5 whitespace-nowrap py-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
                     at
                       ? "font-semibold text-sidebar-foreground"
                       : "font-medium text-sidebar-foreground/75 active:text-sidebar-foreground",
@@ -295,10 +295,10 @@ export function JovemShell({
                       layoutId="nav-jovem-bottom"
                       transition={T.pill}
                       aria-hidden
-                      className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--role-mentorado)]"
+                      className="absolute top-1.5 h-7 w-14 rounded-full bg-[var(--role-mentorado)] shadow-[var(--tecla-pilula-amarela)]"
                     />
                   )}
-                  <item.icon size={20} weight={at ? "fill" : "regular"} aria-hidden />
+                  <item.icon size={20} weight={at ? "fill" : "regular"} aria-hidden className={cn("relative", at && "text-[var(--destaque-foreground)]")} />
                   {"curto" in item ? item.curto : item.label}
                 </Link>
               );
@@ -307,7 +307,7 @@ export function JovemShell({
               <SheetTrigger
                 aria-label={menuAtivo ? "Menu, seção atual fora da barra" : "Menu"}
                 className={cn(
-                  "relative flex flex-1 flex-col items-center gap-1 whitespace-nowrap py-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                  "relative flex flex-1 flex-col items-center gap-1.5 whitespace-nowrap py-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
                   menuAtivo
                     ? "font-semibold text-sidebar-foreground"
                     : "font-medium text-sidebar-foreground/75 active:text-sidebar-foreground",
@@ -321,10 +321,10 @@ export function JovemShell({
                     layoutId="nav-jovem-bottom"
                     transition={T.pill}
                     aria-hidden
-                    className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--role-mentorado)]"
+                    className="absolute top-1.5 h-7 w-14 rounded-full bg-[var(--role-mentorado)] shadow-[var(--tecla-pilula-amarela)]"
                   />
                 )}
-                <List size={20} weight={menuAtivo ? "bold" : "regular"} aria-hidden />
+                <List size={20} weight={menuAtivo ? "bold" : "regular"} aria-hidden className={cn("relative", menuAtivo && "text-[var(--destaque-foreground)]")} />
                 Menu
               </SheetTrigger>
               <SheetContent side="left" className="pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
@@ -355,7 +355,7 @@ export function JovemShell({
                             layoutId="nav-jovem-sheet"
                             transition={T.pill}
                             aria-hidden
-                            className="absolute inset-0 -z-10 rounded-lg bg-[var(--role-mentorado)]"
+                            className="absolute inset-0 -z-10 rounded-[0.75rem] bg-[var(--role-mentorado)] shadow-[var(--tecla-pilula-amarela)]"
                           />
                         )}
                         <item.icon size={18} weight={at ? "fill" : "regular"} aria-hidden className="relative" />

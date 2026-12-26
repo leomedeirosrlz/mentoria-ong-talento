@@ -729,7 +729,7 @@ export function LoginForm() {
               {/* segmento concêntrico: raio externo = interno + padding (8+4=12).
                   escolha excludente → radio com legend (não tablist): setas e
                   estado "selecionado" vêm de graça, sem tabpanel nem roving tabindex */}
-              <fieldset className="rounded-xl bg-muted p-1">
+              <fieldset className="rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
                 <legend className="sr-only">Forma de entrada</legend>
                 <div className="grid grid-cols-2 gap-1">
                   {(
@@ -964,7 +964,7 @@ function SeloUltimo({ className }: { className: string }) {
       aria-hidden="true"
       data-selo-ultimo=""
       className={cn(
-        "pointer-events-none absolute rounded-full bg-[var(--brand-lime)] px-1.5 py-px text-[10px] font-semibold leading-4 text-[var(--brand-ink)] shadow-sm",
+        "pointer-events-none absolute rounded-full bg-[var(--brand-lime)] px-1.5 py-px text-[10px] font-semibold leading-4 text-[var(--brand-ink)] shadow-[var(--tecla-pilula)]",
         className
       )}
     >

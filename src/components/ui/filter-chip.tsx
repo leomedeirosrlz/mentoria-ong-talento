@@ -7,10 +7,10 @@ import { FadeX } from "@/components/fade-x"
    md:pointer-fine:min-h-8 no desktop com mouse (tablet touch fica em 44px). Dots de status e contagens vivem dentro do chip. */
 export const filterChipCls = (ativo: boolean) =>
   cn(
-    "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8",
+    "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-medium transition-[color,background-color,box-shadow,translate] duration-100 ease-snappy active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring md:pointer-fine:min-h-8 md:pointer-fine:px-3",
     ativo
-      ? "border-foreground bg-foreground text-background"
-      : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+      ? "bg-foreground text-background shadow-[var(--tecla-tinta)]"
+      : "bg-(--tecla-fundo) text-foreground shadow-[var(--tecla)] hover:shadow-[var(--tecla-hover)]"
   )
 
 /* Régua de pills de filtro: nunca quebra pra segunda linha — o overflow

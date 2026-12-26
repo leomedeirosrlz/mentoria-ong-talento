@@ -18,7 +18,7 @@ export default function Loading() {
 
       {/* barra de modos — UM tablist (AbasAgenda: container muted com p-1 e
           tabs de 44px no mobile / 32 no desktop, sem quebra) */}
-      <div className="flex w-fit items-center gap-1 rounded-lg bg-muted p-1">
+      <div className="flex w-fit items-center gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
         <Skeleton className="h-11 w-28 rounded-md sm:h-8" />
         <Skeleton className="h-11 w-32 rounded-md sm:h-8" />
         <Skeleton className="h-11 w-24 rounded-md sm:h-8" />

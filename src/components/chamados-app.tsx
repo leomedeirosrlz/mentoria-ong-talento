@@ -318,7 +318,7 @@ export function ChamadosApp({
         <div
           role="tablist"
           aria-label="Recorte da fila"
-          className="mb-3 flex rounded-lg bg-muted p-0.5"
+          className="mb-3 flex rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
         >
           {ABAS.map(({ v, rotulo }, i) => (
             <Button

@@ -248,6 +248,16 @@ function subscribeDesktop(cb: () => void) {
   return () => mq.removeEventListener("change", cb);
 }
 
+const FAZENDO: Partial<Record<LizaEstado, string>> = {
+  ouvindo: "Lendo com você…",
+  consultando: "Procurando…",
+  escrevendo: "Escrevendo…",
+  falando: "Escrevendo…",
+  acolhendo: "Com você",
+  erro: "Não consegui responder",
+  sonolento: "Dormindo",
+};
+
 function Cabecalho({
   onFechar,
   onNovaConversa,
@@ -271,20 +281,15 @@ function Cabecalho({
   jovem?: boolean;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4 py-3">
-      <span className="grid size-8 shrink-0 place-items-center">
-        <LizaBlob tamanho={34} estado={estado} />
+    <div className="flex shrink-0 items-center gap-1 border-b border-border/70 py-2 pr-2 pl-4">
+      <span className="grid size-9 shrink-0 place-items-center">
+        <LizaBlob tamanho={38} estado={estado} />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-sm font-semibold">
-          Assistente
-          <span
-            aria-hidden
-            className="size-1.5 rounded-full bg-[var(--ok-text)]"
-          />
-        </p>
-        <p className="text-xs text-muted-foreground sm:text-[11px]">
-          {jovem ? "Sua mentoria e os guias" : "Operação e guias do programa"}
+      <div className="ml-1.5 min-w-0 flex-1">
+        <p className="text-[0.9375rem] leading-tight font-semibold">Liza</p>
+        {/* a linha conta o que ela está fazendo; parada, diz do que entende */}
+        <p className="truncate text-xs text-muted-foreground">
+          {FAZENDO[estado] ?? (jovem ? "Sua mentoria" : "Assistente do programa")}
         </p>
       </div>
       {onHistorico && (

@@ -295,7 +295,7 @@ export function AvaliacaoEncontroForm({
                 </span>
               </legend>
               <div className="clear-both pt-1.5">
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+                <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
                 {AVANCEI_AVALIACAO.map((o) => (
                   <label
                     key={o.value}

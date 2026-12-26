@@ -267,7 +267,7 @@ export function EspecialistaHorarios({
             <div
               role="radiogroup"
               aria-label="Tipo de exceção"
-              className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:w-72"
+              className="grid grid-cols-2 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)] sm:w-72"
             >
               {(
                 [
@@ -277,7 +277,7 @@ export function EspecialistaHorarios({
               ).map(([v, l]) => (
                 <label
                   key={v}
-                  className="flex h-11 cursor-pointer items-center justify-center rounded-lg px-1 text-sm font-medium text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50 md:h-10"
+                  className="flex h-11 cursor-pointer items-center justify-center rounded-lg px-1 text-sm font-medium text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-[var(--tecla-pilula)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 md:h-10"
                 >
                   <input
                     type="radio"

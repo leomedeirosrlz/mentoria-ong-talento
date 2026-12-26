@@ -244,7 +244,7 @@ export function PainelCoordenacao({
         <div
           role="tablist"
           aria-label="Visões do painel da coordenação"
-          className="flex w-fit max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex w-fit max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {abas.map((aba, indice) => {
             const selecionada = aba.id === abaAtiva;
@@ -266,7 +266,7 @@ export function PainelCoordenacao({
                 className={cn(
                   "h-auto min-h-11 shrink-0 gap-1.5 rounded-md px-3 text-sm font-medium sm:min-h-8",
                   selecionada
-                    ? "bg-[var(--brand-lime)] font-semibold text-[var(--brand-ink)] shadow-sm hover:bg-[var(--brand-lime)] hover:text-[var(--brand-ink)]"
+                    ? "bg-[var(--brand-lime)] font-semibold text-[var(--brand-ink)] shadow-[var(--tecla-pilula)] hover:bg-[var(--brand-lime)] hover:text-[var(--brand-ink)]"
                     : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
                 )}
               >
