@@ -44,9 +44,7 @@ export default async function TurmasPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Operação"
         title="Turmas e cronogramas"
-        meta="O calendário oficial de cada turma: encontros, preparação e encerramento"
         actions={
           !demo && (
             <Link
@@ -89,9 +87,6 @@ export default async function TurmasPage() {
           )}
         </div>
       ) : (
-        /* card = banner de perfil (v1a): identidade visual por turma +
-           bloco funcional "semana do encontro N" + stats em faixa
-           (REALIZA-200) */
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {ordenados.map((c, i) => (
             <li

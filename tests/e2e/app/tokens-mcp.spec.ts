@@ -37,10 +37,12 @@ test.describe("tokens MCP (emissão self-service)", () => {
     await loginComSenha(page, MENTOR_EMAIL, SENHA);
     await page.goto("/perfil");
 
-    const secao = page.locator("section", {
+    const secao = page.locator("details", {
       has: page.getByRole("heading", { name: TITULO }),
     });
     await expect(secao).toBeVisible();
+    // o passo a passo mora recolhido no grupo
+    await secao.getByRole("heading", { name: TITULO }).click();
     // o caminho principal é o endereço + entrar com a conta; o token fica
     // recolhido, pra quem usa outro programa
     await expect(secao.getByText(/^https?:\/\/.*\/api\/mcp$/)).toBeVisible();

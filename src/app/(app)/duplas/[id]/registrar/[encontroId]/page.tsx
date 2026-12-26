@@ -31,7 +31,9 @@ import {
 import type { Encontro, Material } from "@/lib/types";
 import { turmaLonga } from "@/lib/turma";
 import { PageHeader } from "@/components/page-header";
-import { VoltarLink } from "@/components/voltar-link";
+import { VoltarDoRegistro } from "@/components/registro-link";
+import { hrefRegistrar } from "@/lib/ancora-registro";
+import { pathInterno } from "@/lib/utils";
 import { RevelarApos } from "@/components/revelar-apos";
 import { RegistroPagina } from "@/components/registro-pagina";
 import { buttonVariants } from "@/components/ui/button";
@@ -82,7 +84,9 @@ function EstadoBloqueado({
   titulo,
   descricao,
   recarregar,
+  de,
 }: {
+  de: string | null;
   id: string;
   encontro: Encontro;
   dupla: {
@@ -105,7 +109,7 @@ function EstadoBloqueado({
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader
-        kicker={<VoltarLink fallback={hrefFicha} />}
+        kicker={<VoltarDoRegistro de={de} fallback={hrefFicha} />}
         title={tituloDaTarefa(dupla, encontro)}
         meta={
           <span className="flex flex-wrap items-center gap-x-1.5">
@@ -132,7 +136,7 @@ function EstadoBloqueado({
             <RevelarApos from={encontro.data_hora}>
               {/* <a> de propósito: reload completo reavalia a hora no servidor */}
               <a
-                href={`/duplas/${id}/registrar/${encontro.id}`}
+                href={hrefRegistrar(id, encontro.id, de ?? undefined)}
                 className={buttonVariants({ size: "sm" })}
               >
                 Recarregar
@@ -162,10 +166,11 @@ export default async function RegistrarEncontroPage({
   searchParams,
 }: {
   params: Promise<{ id: string; encontroId: string }>;
-  searchParams: Promise<{ salvo?: string; fluxo?: string }>;
+  searchParams: Promise<{ salvo?: string; fluxo?: string; de?: string }>;
 }) {
   const { id, encontroId } = await params;
-  const { salvo, fluxo } = await searchParams;
+  const { salvo, fluxo, de: deBruto } = await searchParams;
+  const de = pathInterno(deBruto);
   // link podre não faz round-trip: 404 antes da query (privacidade + custo)
   if (!UUID_RE.test(id) || !UUID_RE.test(encontroId)) notFound();
 
@@ -228,6 +233,7 @@ export default async function RegistrarEncontroPage({
               : "concluída";
         return (
           <EstadoBloqueado
+            de={de}
             id={id}
             encontro={enc}
             dupla={dupla}
@@ -240,6 +246,7 @@ export default async function RegistrarEncontroPage({
         if (!enc) notFound();
         return (
           <EstadoBloqueado
+            de={de}
             id={id}
             encontro={enc}
             dupla={dupla}
@@ -312,7 +319,7 @@ export default async function RegistrarEncontroPage({
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader
-        kicker={<VoltarLink fallback={`/duplas/${dupla.id}?aba=encontros`} />}
+        kicker={<VoltarDoRegistro de={de} fallback={`/duplas/${dupla.id}?aba=encontros`} />}
         title={tituloDaTarefa(dupla, encontro)}
         meta={
           <span className="flex flex-wrap items-center gap-x-1.5">
@@ -364,6 +371,7 @@ export default async function RegistrarEncontroPage({
         proximosRegistros={proximos}
         cobertura={cobertura}
         sessaoGrupo={sessaoGrupo}
+        de={de}
         // telemetria (REALIZA-217): encontro "externo" nasceu no fluxo
         // retroativo — a sessão do form é catch-up, não novo
         origem={encontro.origem === "externo" ? "retroativo" : "novo"}

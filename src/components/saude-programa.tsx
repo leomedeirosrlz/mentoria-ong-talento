@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Info, Lifebuoy } from "@phosphor-icons/react";
+import { Info } from "@phosphor-icons/react";
 import type { RecorteFatia, SaudeRecorte } from "@/lib/agenda-coordenacao";
 import { cn } from "@/lib/utils";
-import { BarraSegmentada } from "@/components/viz";
+import { Mais } from "@/components/ui/mais";
+import { Placar, type ItemPlacar } from "@/components/ui/placar";
 import {
   Popover,
   PopoverContent,
@@ -12,11 +13,10 @@ import {
 } from "@/components/ui/popover";
 
 // ============================================================
-// Situação das duplas: o resumo de saúde do programa. Uma só leitura
-// para /duplas, para a agenda (coordenação e supervisão) e, depois, para
-// a home. Recebe os números prontos de `saudeDoRecorte` (lib): o
-// componente só apresenta, não recalcula. Denominador explícito, apoio
-// como pill à parte, nenhum número dentro dos segmentos.
+// Situação das duplas: o resumo de saúde do programa, o mesmo em /duplas,
+// home, registros e relatórios. Recebe os números prontos de
+// `saudeDoRecorte` (lib): só apresenta, não recalcula. Risco, atenção, em
+// dia e apoio viram placar; o que está fora da régua fica recolhido.
 // ============================================================
 
 /** Regras que a leitura usa. Ficam no popover "Como calculamos", nunca
@@ -71,6 +71,9 @@ export function SaudePrograma({
   className,
   linkBase,
   onRecorte,
+  ativo,
+  semOutras = false,
+  compacto = false,
 }: {
   /** Números de `saudeDoRecorte` — mesmo objeto em qualquer tela. */
   saude: SaudeRecorte;
@@ -87,222 +90,126 @@ export function SaudePrograma({
    *  navegar (mutuamente exclusivo com `linkBase` — ganha se os dois
    *  vierem). Sem os dois o resumo é leitura pura. */
   onRecorte?: (id: RecorteFatia) => void;
+  /** Fatia ligada na lista: a casa correspondente fica afundada. */
+  ativo?: RecorteFatia | "todas";
+  /** A tela já oferece pausadas, concluídas, encerradas e o "Como
+   *  calculamos" em outro lugar. */
+  semOutras?: boolean;
+  /** Dentro de outra seção: números pequenos, pra não disputar o topo. */
+  compacto?: boolean;
 }) {
   const Titulo = nivel;
-  const {
-    emAndamento,
-    risco,
-    atencao,
-    emDia,
-    apoio,
-    pausadas,
-    concluidas,
-    encerradas,
-    total,
-  } = saude;
-  const nPausadas = pausadas === 1 ? "pausada" : "pausadas";
-  const nConcluidas = concluidas === 1 ? "concluída" : "concluídas";
-  const nEncerradas = encerradas === 1 ? "encerrada" : "encerradas";
-  const segmentos = [
-    { valor: risco, rotulo: "em risco", cls: "bg-[var(--danger)]" },
-    { valor: atencao, rotulo: "em atenção", cls: "bg-[var(--warn)]" },
-    { valor: emDia, rotulo: "em dia", cls: "bg-[var(--ok)]" },
-    { valor: pausadas, rotulo: nPausadas, cls: "bg-[var(--info)]" },
-    // fechadas saem da régua de status, sem cor de alerta: concluída é
-    // cinza sólido, encerrada (desistência + fechamento formal) o cinza
-    // mais claro — duas texturas neutras
-    { valor: concluidas, rotulo: nConcluidas, cls: "bg-muted-foreground" },
-    { valor: encerradas, rotulo: nEncerradas, cls: "bg-muted-foreground/40" },
+  const { emAndamento, risco, atencao, emDia, apoio, pausadas, concluidas, encerradas, total } =
+    saude;
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+  const destino = (id: RecorteFatia) =>
+    linkBase ? `${linkBase}${linkBase.includes("?") ? "&" : "?"}recorte=${id}` : undefined;
+  const casa = (id: RecorteFatia): Pick<ItemPlacar, "aoTocar" | "href" | "ativo"> =>
+    onRecorte
+      ? { aoTocar: () => onRecorte(id), ativo: ativo === id }
+      : { href: destino(id) };
+  const itens: ItemPlacar[] = [
+    { id: "risco", n: risco, rotulo: "em risco", tom: "risco", ...casa("risco") },
+    { id: "atencao", n: atencao, rotulo: "em atenção", tom: "atencao", ...casa("atencao") },
   ];
+  if (apoio > 0)
+    itens.push({ id: "apoio", n: apoio, rotulo: "apoio aberto", tom: "apoio", ...casa("apoio") });
+  // por último: não filtra nada, e no meio das teclas parecia um buraco
+  itens.push({ id: "emdia", n: emDia, rotulo: "em dia", tom: "ok" });
+  const outras: { id: RecorteFatia; texto: string }[] = [
+    { id: "andamento", texto: `${emAndamento} em andamento` },
+    { id: "pausada", texto: plural(pausadas, "pausada", "pausadas") },
+    { id: "concluida", texto: plural(concluidas, "concluída", "concluídas") },
+    { id: "encerrada", texto: plural(encerradas, "encerrada", "encerradas") },
+  ];
+  const regras = comoCalculamos && <ComoCalculamos />;
 
   return (
-    <section aria-label={titulo} className={cn("min-w-0", className)}>
-      {/* título e "Como calculamos" numa linha; o total em andamento divide a
-          de baixo com o apoio. As outras contagens já estão na legenda */}
-      <div className="flex items-center justify-between gap-x-4">
-        <Titulo className="min-w-0 text-base font-semibold">{titulo}</Titulo>
-        {comoCalculamos && <ComoCalculamos />}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-4">
-        <p className="text-sm text-muted-foreground">
-          <Atalho id="andamento" linkBase={linkBase} onRecorte={onRecorte}>
-            <b className="font-semibold text-foreground tabular-nums">
-              {emAndamento} em andamento
-            </b>
-          </Atalho>
-        </p>
-        {apoio > 0 && (
-          <Atalho
-            id="apoio"
-            linkBase={linkBase}
-            onRecorte={onRecorte}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 text-xs font-semibold text-[var(--info-text)] hover:no-underline md:pointer-fine:inline-flex md:pointer-fine:min-h-8"
-          >
-            <Lifebuoy size={13} aria-hidden />
-            <span className="tabular-nums">{apoio}</span>
-            com apoio aberto
-          </Atalho>
-        )}
-      </div>
-
-      {total > 0 ? (
-        <>
-          <BarraSegmentada
-            className="mt-2"
-            altura="md"
-            denominador={total}
-            animate
-            segmentos={segmentos}
-            ariaLabel={`${emAndamento} em andamento: ${risco} em risco, ${atencao} em atenção, ${emDia} em dia. ${pausadas} ${nPausadas}, ${concluidas} ${nConcluidas}, ${encerradas} ${nEncerradas}. ${apoio} com apoio aberto.`}
-          />
-          <ul className="mt-1 flex flex-wrap gap-x-4 text-sm sm:mt-3 sm:gap-x-5 sm:gap-y-2">
-            <Item
-              id="risco"
-              n={risco}
-              rotulo="em risco"
-              dot="bg-[var(--danger)]"
-              texto="text-[var(--danger-text)]"
-              linkBase={linkBase}
-              onRecorte={onRecorte}
-            />
-            <Item
-              id="atencao"
-              n={atencao}
-              rotulo="em atenção"
-              dot="bg-[var(--warn)]"
-              texto="text-[var(--warn-text)]"
-              linkBase={linkBase}
-              onRecorte={onRecorte}
-            />
-            <Item n={emDia} rotulo="em dia" dot="bg-[var(--ok)]" texto="text-[var(--ok-text)]" />
-            <Item
-              id="pausada"
-              n={pausadas}
-              rotulo={nPausadas}
-              dot="bg-[var(--info)]"
-              texto="text-[var(--info-text)]"
-              linkBase={linkBase}
-              onRecorte={onRecorte}
-            />
-            <Item
-              id="concluida"
-              n={concluidas}
-              rotulo={nConcluidas}
-              dot="bg-muted-foreground"
-              texto="text-foreground"
-              linkBase={linkBase}
-              onRecorte={onRecorte}
-            />
-            <Item
-              id="encerrada"
-              n={encerradas}
-              rotulo={nEncerradas}
-              dot="bg-muted-foreground/40"
-              texto="text-muted-foreground"
-              linkBase={linkBase}
-              onRecorte={onRecorte}
-            />
-          </ul>
-        </>
+    <section aria-label={titulo} className={cn("@container min-w-0", className)}>
+      <Titulo className={compacto ? "text-lg font-semibold tracking-tight" : "sr-only"}>
+        {titulo}
+      </Titulo>
+      {total === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma dupla neste recorte ainda.</p>
+      ) : compacto ? (
+        <ul aria-label={titulo} className="flex flex-wrap gap-x-4">
+          {itens.map((i) => {
+            const texto = (
+              <span className={COR_COMPACTA[i.tom ?? "neutro"]}>
+                <b className="font-semibold tabular-nums">{i.n}</b> {i.rotulo}
+              </span>
+            );
+            return (
+              <li key={i.id} className="inline-flex min-h-11 items-center text-sm">
+                {i.href ? (
+                  <Link href={i.href} prefetch={false} className={LINK}>
+                    {texto}
+                  </Link>
+                ) : (
+                  texto
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">
-          Nenhuma dupla neste recorte ainda.
-        </p>
+        <Placar rotulo={titulo} itens={itens} />
+      )}
+      {!semOutras && (
+        <div className="mt-1 flex items-start gap-2">
+          {total > 0 ? (
+            <Mais rotulo="Outras situações" className="min-w-0 flex-1 sm:max-w-md">
+              <ul className="flex flex-wrap gap-x-5 text-sm">
+                {outras.map((o) => {
+                  const href = destino(o.id);
+                  return (
+                    <li key={o.id} className="inline-flex min-h-11 items-center">
+                      {onRecorte ? (
+                        <button type="button" onClick={() => onRecorte(o.id)} className={LINK}>
+                          {o.texto}
+                        </button>
+                      ) : href ? (
+                        <Link href={href} prefetch={false} className={LINK}>
+                          {o.texto}
+                        </Link>
+                      ) : (
+                        o.texto
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Mais>
+          ) : (
+            <span className="flex-1" />
+          )}
+          {regras}
+        </div>
       )}
     </section>
   );
 }
 
-/** Atalho de fatia — `<Link>` fora da /duplas (`linkBase?recorte=<id>`),
- *  `<button>` na própria (`onRecorte` ativa o chip). Sem nenhum dos dois é
- *  um `<span>`: o item existe igual, só não é clicável. */
-function Atalho({
-  id,
-  linkBase,
-  onRecorte,
-  className,
-  children,
-}: {
-  id: RecorteFatia;
-  linkBase?: string;
-  onRecorte?: (id: RecorteFatia) => void;
-  className?: string;
-  children?: React.ReactNode;
-}) {
-  const cls = cn(
-    "inline-flex min-h-11 items-center rounded-sm underline-offset-2 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:inline md:pointer-fine:min-h-0",
-    className
-  );
-  if (onRecorte)
-    return (
-      <button
-        type="button"
-        onClick={() => onRecorte(id)}
-        className={cn(cls, "cursor-pointer")}
-      >
-        {children}
-      </button>
-    );
-  if (linkBase)
-    // linkBase pode já trazer params (a home com turma em foco manda
-    // `/duplas?turma=<label>` — o recorte tem que somar, não partir a URL)
-    return (
-      <Link
-        href={`${linkBase}${linkBase.includes("?") ? "&" : "?"}recorte=${id}`}
-        prefetch={false}
-        className={cls}
-      >
-        {children}
-      </Link>
-    );
-  return <span className={className}>{children}</span>;
-}
+const LINK =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function Item({
-  n,
-  rotulo,
-  dot,
-  texto,
-  id,
-  linkBase,
-  onRecorte,
-}: {
-  n: number;
-  rotulo: string;
-  dot: string;
-  texto: string;
-  /** fatia com chip na /duplas — o item vira atalho; sem id fica texto. */
-  id?: RecorteFatia;
-  linkBase?: string;
-  onRecorte?: (id: RecorteFatia) => void;
-}) {
-  // um só filho: dentro do link flex o espaço entre número e rótulo sumiria
-  const conteudo = (
-    <span className={cn("whitespace-nowrap", texto)}>
-      <b className="font-semibold tabular-nums">{n}</b> {rotulo}
-    </span>
-  );
-  return (
-    <li className="inline-flex min-h-11 items-center gap-1.5 md:pointer-fine:min-h-0">
-      <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", dot)} />
-      {id ? (
-        <Atalho id={id} linkBase={linkBase} onRecorte={onRecorte}>
-          {conteudo}
-        </Atalho>
-      ) : (
-        conteudo
-      )}
-    </li>
-  );
-}
+const COR_COMPACTA = {
+  risco: "text-[var(--danger-text)]",
+  atencao: "text-[var(--warn-text)]",
+  ok: "text-[var(--ok-text)]",
+  apoio: "text-[var(--info-text)]",
+  neutro: "text-foreground",
+} as const;
 
-function ComoCalculamos() {
+export function ComoCalculamos() {
   return (
     <Popover>
-      <PopoverTrigger className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs max-sm:min-w-11 max-sm:justify-center font-semibold text-foreground/80 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-8">
-        <Info size={14} aria-hidden />
-        {/* no celular só o ícone: o texto empurrava o título pra duas linhas */}
-        <span className="max-sm:sr-only">Como calculamos</span>
+      <PopoverTrigger
+        aria-label="Como calculamos"
+        title="Como calculamos"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Info size={18} aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="end" tabIndex={0} className="w-[min(22rem,calc(100vw-2rem))] p-4">
         <p className="text-sm font-semibold">Como calculamos</p>

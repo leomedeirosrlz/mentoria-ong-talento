@@ -108,12 +108,12 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
       page.getByText(/Registro do encontro 2 · Matheus/)
     ).toBeVisible();
     const link = page
-      .locator(`a[href*="${DUPLA_T2C}"][href*="#registrar-"]`)
+      .locator(`a[href*="${DUPLA_T2C}/registrar/"]`)
       .first();
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute(
       "href",
-      new RegExp(`^/duplas/${DUPLA_T2C}#registrar-`)
+      new RegExp(`^/duplas/${DUPLA_T2C}/registrar/`)
     );
   });
 
@@ -172,6 +172,10 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
     await expect(page.getByText("Bia").first()).toBeVisible();
     await expect(page.getByText(/Matheus Gonçalves/).first()).toBeVisible();
 
+    // especialista mora atrás de uma linha em cada card
+    for (const linha of await page.getByRole("button", { name: /^Especialista/ }).all())
+      await linha.click();
+
     // Ana: a trilha ativa da Sofia acompanhada de dentro do card — modo
     // "acompanha, não participa", com sessões marcadas "registro entregue"
     // e a ★ que a jovem deu (projeção completa da trilha_do_jovem)
@@ -223,11 +227,11 @@ test.describe("agenda demo do mentor DPP — Minha agenda / Por mentorado / Cale
       .filter({ hasText: /Registro do encontro 2/ });
     await expect(pendenciaRegistro).toBeVisible();
     const link = pendenciaRegistro
-      .locator(`a[href*="${DUPLA_T2C}"][href*="#registrar-"]`)
+      .locator(`a[href*="${DUPLA_T2C}/registrar/"]`)
       .first();
     await expect(link).toHaveAttribute(
       "href",
-      new RegExp(`^/duplas/${DUPLA_T2C}#registrar-`)
+      new RegExp(`^/duplas/${DUPLA_T2C}/registrar/`)
     );
 
     // d-rito (Gustavo) — a concluída do Ricardo com o rito de encerramento

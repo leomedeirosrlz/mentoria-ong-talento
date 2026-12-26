@@ -7,16 +7,15 @@ import {
   ClockCounterClockwise,
   FileArrowDown,
   Flag,
-  FolderOpen,
-  Handshake,
   HourglassMedium,
-  ListChecks,
-  Megaphone,
   ShareNetwork,
   Signature,
   Siren,
   Star,
 } from "@phosphor-icons/react/dist/ssr";
+import { ConquistasNovas } from "@/components/conquistas/conquistas-novas";
+import type { Fonte } from "@/components/conquistas/novas";
+import { conquistasDoJovem } from "@/lib/conquistas";
 import { JovemAvaliacoes } from "@/components/jovem-avaliacoes";
 import { JovemChamados } from "@/components/jovem-chamados";
 import { ContatoLinha } from "@/components/jovem-rede";
@@ -106,6 +105,8 @@ import { materiaisComRoteiroPlano } from "@/lib/plano-roteiros";
 import { quemCombinou, suaSemana } from "@/lib/sua-semana";
 import { materiaisDoNumero } from "@/lib/materiais";
 import { PlanoContestarButton } from "@/components/plano-contestar";
+import { fraseDoCombinado } from "@/components/plano-em-dia-pecas";
+import { Mais } from "@/components/ui/mais";
 import { SuaSemanaPlano } from "@/components/sua-semana-plano";
 import { getComunicados, getMateriais, getMe } from "@/lib/queries";
 import type {
@@ -944,6 +945,35 @@ export default async function JovemHome({
     pendenciasVisiveis: pendenciasAcionaveisHome,
   });
 
+  const outroDoPlano =
+    (duplaAtual?.mentor_nome_social ?? duplaAtual?.mentor_nome ?? "").split(
+      " "
+    )[0] || "seu mentor";
+  const pedeResposta =
+    semanaJovem != null &&
+    fraseDoCombinado(semanaJovem.resumo, "jovem", outroDoPlano).cta ===
+      "Ver e responder";
+
+  const conq = conquistasDoJovem({
+    encontros,
+    duplas,
+    jornada,
+    avaliacoes,
+    encaminhamentos,
+    assinaturas,
+    perfil: perfil
+      ? {
+          whatsapp: perfil.whatsapp,
+          disponibilidade: perfil.disponibilidade,
+          bioOuInteresses: !!me.bio?.trim() || (me.interesses?.length ?? 0) > 0,
+        }
+      : null,
+  });
+  // o PDM não é lido aqui: sem a fonte na lista, as peças dele não contam como novas
+  const fontesConquista: Fonte[] = ["encontros", "avaliacoes", "combinados", "assinaturas"];
+  if (jornada) fontesConquista.push("jornada");
+  if (perfil) fontesConquista.push("perfil");
+
   return (
     <div className="grid grid-cols-1 gap-5">
       <GuiaAoChegar
@@ -955,10 +985,17 @@ export default async function JovemHome({
           pedidos: meusChamados.itens.length,
         }}
       />
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Olá, {primeiroNome}
-        </h1>
+      <header className="-my-2 flex min-h-12 items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-base">Olá, {primeiroNome}</h1>
+        <ConquistasNovas
+          compacto
+          dono={me.id}
+          conquistas={conq.conquistas}
+          futuras={conq.futuras}
+          nivel={conq.nivel}
+          fontes={fontesConquista}
+          className="shrink-0"
+        />
       </header>
 
       {/* destaques abaixo da saudação e acima do card do próximo encontro */}
@@ -1003,36 +1040,6 @@ export default async function JovemHome({
         emCurso={duplaEmCurso}
         concluida={concluida}
         primeiroNome={primeiroNome}
-        plano={
-          // Proposta C: o combinado vive como faixa própria logo abaixo da
-          // caixa do próximo encontro, mantendo um único CTA preenchido na dobra
-          semanaJovem && duplaAtual ? (
-            <SuaSemanaPlano
-              semana={semanaJovem}
-              perspectiva="jovem"
-              superficie="faixa"
-              acaoSecundaria={Boolean(
-                proximo?.link || agendar || ctaPrimeiraDobra.paraFazerFilled
-              )}
-              outro={
-                (duplaAtual.mentor_nome_social ?? duplaAtual.mentor_nome ?? "")
-                  .split(" ")[0] || "seu mentor"
-              }
-              quem={quemPlano}
-              combinadoHref="/jovem/combinado"
-              responderHref="/jovem/agenda#plano"
-              contestar={
-                semanaJovem.contestavel && planoJovem ? (
-                  <PlanoContestarButton
-                    planoId={planoJovem.id}
-                    duplaId={duplaAtual.id}
-                  />
-                ) : null
-              }
-              materiais={materiaisDoPasso}
-            />
-          ) : undefined
-        }
       />
 
       <JovemParaFazer
@@ -1045,6 +1052,39 @@ export default async function JovemHome({
         mediaPorDupla={mediaPorDupla}
         ocultarCombinados={ocultarCombinados}
         acaoPrincipal={ctaPrimeiraDobra.paraFazerFilled}
+        plano={
+          semanaJovem && duplaAtual ? (
+            <Mais
+              rotulo="Seu plano"
+              resumo={
+                pedeResposta
+                  ? "falta você responder"
+                  : `${semanaJovem.resumo.feitos} de ${semanaJovem.resumo.total} passos`
+              }
+              aberto={pedeResposta}
+            >
+              <SuaSemanaPlano
+                semana={semanaJovem}
+                perspectiva="jovem"
+                superficie="faixa"
+                acaoSecundaria
+                outro={outroDoPlano}
+                quem={quemPlano}
+                combinadoHref="/jovem/combinado"
+                responderHref="/jovem/agenda#plano"
+                contestar={
+                  semanaJovem.contestavel && planoJovem ? (
+                    <PlanoContestarButton
+                      planoId={planoJovem.id}
+                      duplaId={duplaAtual.id}
+                    />
+                  ) : null
+                }
+                materiais={materiaisDoPasso}
+              />
+            </Mais>
+          ) : undefined
+        }
       />
 
       {/* Combinados — sempre visíveis/abertos com 1 clique logo abaixo de
@@ -1054,9 +1094,8 @@ export default async function JovemHome({
           <div className="flex items-center justify-between gap-3">
             <h2
               id="combinados-titulo"
-              className="flex scroll-mt-20 items-center gap-2 font-semibold"
+              className="flex scroll-mt-20 items-center gap-2 text-lg font-semibold tracking-tight"
             >
-              <ListChecks size={18} className="text-muted-foreground" aria-hidden />
               Meus combinados
             </h2>
             {resumoCombinados && (
@@ -1153,8 +1192,7 @@ export default async function JovemHome({
           dupla atual primeiro); a rede inteira segue em /jovem/pessoas. */}
       <section aria-labelledby="dupla-titulo">
         <div className="mb-2.5 flex items-center justify-between gap-3">
-          <h2 id="dupla-titulo" className="flex items-center gap-2 font-semibold">
-            <Handshake size={18} className="text-muted-foreground" aria-hidden />
+          <h2 id="dupla-titulo" className="text-lg font-semibold tracking-tight">
             Minha mentoria
           </h2>
           <Link
@@ -1417,8 +1455,7 @@ export default async function JovemHome({
         // id="avisos": a notificação do aviso aponta pra "/#avisos" — o
         // redirect do (app) devolve pra cá e o fragmento ancora na seção
         <section id="avisos" aria-labelledby="avisos-titulo">
-          <h2 id="avisos-titulo" className="mb-2.5 flex items-center gap-2 font-semibold">
-            <Megaphone size={18} className="text-muted-foreground" aria-hidden />
+          <h2 id="avisos-titulo" className="mb-2.5 text-lg font-semibold tracking-tight">
             Avisos
           </h2>
           <Card mobileFlat="section" className="animate-enter">
@@ -1451,40 +1488,6 @@ export default async function JovemHome({
             </CardContent>
           </Card>
         </section>
-      )}
-
-      {/* Materiais viram um cartão-resumo: a home só diz quantos existem e
-          manda pra estante — ler material é consulta, não o "agora". O gate
-          progressivo (REALIZA-160) segue na contagem (não anuncia o que o
-          acervo ainda não liberou). */}
-      {materiaisVisiveis.length > 0 && (
-        <Card mobileFlat="section" className="animate-enter">
-          <CardContent className="p-0">
-            <Link
-              href="/jovem/materiais"
-              className="group flex min-h-11 items-center gap-3 py-3 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground">
-                <FolderOpen size={15} aria-hidden />
-              </span>
-              <p className="min-w-0 flex-1 text-sm">
-                <span className="font-medium">Materiais de apoio</span>
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {materiaisVisiveis.length}{" "}
-                  {materiaisVisiveis.length === 1
-                    ? "material liberado"
-                    : "materiais liberados"}
-                </span>
-              </p>
-              <ArrowRight
-                size={14}
-                aria-hidden
-                className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-              />
-            </Link>
-          </CardContent>
-        </Card>
       )}
 
       {/* vazio honesto: sem dupla, sem nada — a home segue útil pelo pedido

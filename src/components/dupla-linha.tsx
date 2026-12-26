@@ -1,32 +1,27 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import { DotsThree, Lifebuoy } from "@phosphor-icons/react/dist/ssr";
+import { Lifebuoy } from "@phosphor-icons/react/dist/ssr";
 import { DuplaAvatares } from "@/components/dupla-avatares";
-import { DuplaNomes } from "@/components/dupla-nomes";
-import { buttonVariants } from "@/components/ui/button";
+import { HighlightText } from "@/components/highlight-text";
 import { progressoTrilha } from "@/lib/ciclo";
 import { cn } from "@/lib/utils";
 
 // ============================================================
 // A linha canônica de dupla (/duplas e fila de acompanhamento).
 // Anatomia fixa, uma gramática só:
-//   [situação + apoio] · dupla (mentor e mentorado, quebram linha)
-//   · motivo em até duas linhas · encontros n/total · nota do mentor
-//   · UMA ação contextual + ⋯ para o resto + Ver ficha.
-// Superfície neutra: a cor de status fica só na pill e nos quadrados.
+//   estado · jovem (e o mentor embaixo) · um motivo · encontros n/total
+//   · UMA ação contextual + ⋯ para o resto; a linha inteira abre a ficha.
+// Superfície neutra: a cor de status fica só no estado e nos quadrados.
 // Só apresenta: quem calcula a situação é `saudeDoRecorte`/`saudadeDaDupla`.
 // ============================================================
 
 /** A grade das colunas. Responde ao CONTAINER da linha (container query), não
- *  à tela: a home põe a lista numa coluna de ~2/3 e ali a grade estoura. Abaixo
- *  de 56rem (@4xl) a linha empilha, como no celular. Seis colunas cabem a
- *  partir daí (≈ 894px com as gaps de 12px), e /duplas a 1280px tem ~1008px.
- *  Colunas de borda com largura FIXA: cada linha é o próprio container, então
- *  uma coluna `auto` faria cada linha medir diferente ("Lembrada 24/10" é mais
- *  larga que "Lembrar") e a tabela desalinhava. Só dupla e motivo são fluidas.
- *  O cabeçalho da lista usa a mesma grade e a mesma gap (@4xl:gap-x-3). */
+ *  à tela: a home põe a lista numa coluna estreita e ali a grade estoura.
+ *  Abaixo de 56rem (@4xl) a linha empilha, como no celular. Colunas de borda
+ *  com largura FIXA: cada linha é o próprio container, então uma coluna `auto`
+ *  desalinharia a tabela. O cabeçalho da lista usa a mesma grade e gap. */
 export const GRID_DUPLA_LG =
-  "@4xl:grid-cols-[108px_minmax(212px,1.45fr)_minmax(112px,1.15fr)_132px_76px_156px]";
+  "@4xl:grid-cols-[112px_minmax(228px,1.2fr)_minmax(0,1.4fr)_128px_212px]";
 
 export type PessoaLinha = {
   id: string;
@@ -56,6 +51,13 @@ export const PONTO_SITUACAO: Record<TomSituacao, string | null> = {
   pausa: "bg-[var(--pausa)]",
 };
 
+export const TEXTO_SITUACAO: Record<TomSituacao, string> = {
+  risco: "text-[var(--danger-text)]",
+  atencao: "text-[var(--warn-text)]",
+  neutro: "text-muted-foreground",
+  pausa: "text-muted-foreground",
+};
+
 const QUADRADO_ON: Record<TomSituacao, string> = {
   risco: "bg-[var(--danger)]",
   atencao: "bg-[var(--warn)]",
@@ -83,19 +85,26 @@ export type DuplaLinhaProps = {
   mentorado: PessoaLinha;
   situacao: { rotulo: string; tom: TomSituacao };
   /** pedido de apoio aberto: pill à parte, nunca troca a situação */
-  apoio?: { detalhe?: string } | null;
-  /** "Turma 1 · sup. Paulo" — já montado pelo caller */
+  apoio?: { detalhe?: string; semDono?: boolean } | null;
+  /** memória curta do que já foi feito ("lembrete enviado…") */
   meta?: string | null;
-  /** o motivo em uma linha, na linguagem do guia */
+  /** contexto que não entra na linha (turma, auxiliar): no `title` dos nomes */
+  dica?: string | null;
+  /** os motivos separados por " · ", o mais grave primeiro: a linha mostra
+   *  esse e conta os demais */
   motivo?: string | null;
   progresso?: ProgressoDupla | null;
-  /** nota do mentor: pill + rótulo curto ("3º enc."); o texto íntegro no title */
+  /** fatos de apoio que não entram no primeiro olhar: abrem junto dos
+   *  motivos excedentes */
+  mais?: string[];
+  /** o que `mais` guarda, para o rótulo dizer o que abre */
+  rotuloMais?: string;
+  /** avisos e saídas extras da linha, embaixo do motivo */
   nota?: ReactNode;
   /** a UMA ação contextual: Lembrar, Chamar, Registrar, Concluir rito */
   acao?: ReactNode;
   /** o ⋯ real: o caller monta (DuplaLinhaMenu com as ações que os dados
-   *  dele sustentam). Ausente, o ⋯ decorativo permanece — contextos sem
-   *  ações sobrando (visão do supervisor) mantêm o visual da casa. */
+   *  dele sustentam) */
   menu?: ReactNode;
   fichaHref: string;
   /** primeiro nome do mentorado, pro aria-label do "Ver ficha" */
@@ -113,8 +122,11 @@ export function DuplaLinha({
   situacao,
   apoio,
   meta,
+  dica,
   motivo,
   progresso,
+  mais = [],
+  rotuloMais = "detalhes",
   nota,
   acao,
   menu,
@@ -131,6 +143,16 @@ export function DuplaLinha({
     progresso && progresso.esperado != null && total > 0
       ? Math.min(progresso.esperado / total, 1)
       : null;
+  const [principal, ...demais] = motivo?.split(" · ") ?? [];
+  const extras = [...demais, ...mais];
+  const rotuloExtras = [
+    demais.length > 0 && `+${demais.length} ${demais.length === 1 ? "motivo" : "motivos"}`,
+    mais.length > 0 && rotuloMais,
+  ]
+    .filter(Boolean)
+    .join(" e ");
+  const nomeMentor = mentor.nome_social ?? mentor.nome;
+  const nomeJovem = mentorado.nome_social ?? mentorado.nome;
 
   // o wrapper é o container: a linha e seus filhos leem a largura dele, não a
   // da tela. Em uma lista de cards o wrapper tem a largura da lista inteira.
@@ -141,6 +163,8 @@ export function DuplaLinha({
         className={cn(
           "relative animate-enter flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card p-3 transition-colors hover:bg-muted/50",
           // container largo: a grade densa; estreito: a mesma linha empilhada do celular
+          // coluna de 2/3: nomes e ação lado a lado, motivo e progresso idem
+          "@xl:grid @xl:grid-cols-[minmax(0,1fr)_11rem]",
           "@4xl:grid @4xl:gap-x-3 @4xl:gap-y-0 @4xl:rounded-none @4xl:border-0 @4xl:bg-transparent @4xl:px-5 @4xl:py-3",
           GRID_DUPLA_LG,
           className
@@ -157,76 +181,98 @@ export function DuplaLinha({
           aria-label={`Ver ficha da dupla de ${fichaNome}`}
           className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring @4xl:rounded-none"
         />
-        {/* situação e apoio — pill de estado e pill de apoio, sempre separadas.
-            No celular as duas se empilham em vez de empurrar a ação pra uma
-            linha solta */}
-        <div className="order-1 flex min-w-28 flex-1 flex-wrap items-center gap-1.5 @4xl:min-w-0 @4xl:order-none @4xl:flex-col @4xl:items-start @4xl:gap-1.5">
+        {/* estado e apoio: sempre escritos; em dia não ganha cor */}
+        <div className="order-1 flex min-w-28 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-sm @xl:col-span-2 @4xl:col-span-1 @4xl:min-w-0 @4xl:order-none @4xl:flex-col @4xl:items-start">
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none",
-              PILL_SITUACAO[situacao.tom]
+              "inline-flex items-center gap-1.5 whitespace-nowrap",
+              TEXTO_SITUACAO[situacao.tom]
             )}
           >
             {PONTO_SITUACAO[situacao.tom] && (
-              <span aria-hidden className={cn("size-1.5 rounded-full", PONTO_SITUACAO[situacao.tom])} />
+              <span aria-hidden className={cn("size-2 rounded-full", PONTO_SITUACAO[situacao.tom])} />
             )}
             {situacao.rotulo}
           </span>
           {apoio && (
             <span
               title={apoio.detalhe}
-              className="relative z-20 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--info-border)] bg-[var(--info-bg)] px-2 py-1 text-[11px] font-semibold leading-none text-[var(--info-text)]"
+              className="relative z-20 inline-flex items-center gap-1 whitespace-nowrap text-xs text-[var(--info-text)]"
             >
-              <Lifebuoy size={12} aria-hidden />
-              Apoio pedido
+              <Lifebuoy size={13} aria-hidden />
+              {apoio.semDono ? "Apoio pedido, ninguém assumiu" : "Apoio pedido"}
               {apoio.detalhe && <span className="sr-only">, {apoio.detalhe}</span>}
             </span>
           )}
         </div>
 
-        {/* a dupla — o nome não trunca: quebra linha */}
-        <div className="order-3 flex min-w-0 basis-full items-start gap-2.5 @4xl:order-none @4xl:basis-auto">
+        {/* o jovem é quem a equipe procura: vem em cima e em destaque. No DOM
+            a ordem segue mentor e jovem, a mesma que o leitor de tela ouve */}
+        <div className="order-3 flex min-w-0 basis-full items-center gap-2.5 @4xl:order-none @4xl:basis-auto">
           <DuplaAvatares mentor={mentor} mentorado={mentorado} size={32} />
-          <div className="min-w-0">
-            <p className="text-sm font-semibold leading-snug">
-              <DuplaNomes
-                mentor={mentor.nome_social ?? mentor.nome}
-                mentorado={mentorado.nome_social ?? mentorado.nome}
-                marca={marca}
-              />
+          <div className="min-w-0" title={dica ?? undefined}>
+            <p className="flex flex-col-reverse">
+              <span className="text-xs text-muted-foreground">
+                com {marca ? <HighlightText texto={nomeMentor} query={marca} /> : nomeMentor}
+              </span>
+              <span className="text-base leading-snug font-semibold">
+                <span className="sr-only"> e </span>
+                {marca ? <HighlightText texto={nomeJovem} query={marca} /> : nomeJovem}
+              </span>
             </p>
-            {meta && <p className="mt-0.5 text-xs text-muted-foreground">{meta}</p>}
+            {dica && <span className="sr-only">{dica}</span>}
+            {meta && (
+              <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={meta}>
+                {meta}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* o motivo é a informação que decide a ação: até duas linhas; o texto
-            íntegro fica no title */}
-        <div className="order-4 min-w-0 basis-full text-[13px] leading-snug @4xl:order-none @4xl:basis-auto">
-          <p className="line-clamp-2" title={motivo ?? undefined}>
-            {motivo ?? "Sem pendências"}
+        {/* um motivo só, o mais grave; o resto abre com um toque */}
+        <div className="order-4 min-w-0 basis-full text-sm leading-snug @xl:order-5 @4xl:order-none @4xl:basis-auto">
+          <p
+            className={cn("line-clamp-2", !principal && "text-muted-foreground")}
+            title={principal}
+          >
+            {principal ?? "Sem pendências"}
           </p>
+          {extras.length > 0 && (
+            // z-20: acima do link esticado do card
+            <details className="relative z-20 w-fit max-w-full text-xs text-muted-foreground">
+              <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4 md:pointer-fine:min-h-6">
+                {rotuloExtras.charAt(0).toUpperCase() + rotuloExtras.slice(1)}
+              </summary>
+              <ul className="space-y-1 pb-1">
+                {extras.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {nota && (
+            <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">{nota}</div>
+          )}
         </div>
 
         {/* encontros: um quadrado por encontro da trilha */}
         <div
           className={cn(
-            "order-5 min-w-0 basis-full @4xl:order-none @4xl:basis-auto",
+            "order-5 min-w-0 flex-1 @xl:order-6 @4xl:order-none",
             !progresso && "@max-4xl:hidden"
           )}
         >
           {progresso && (
-            <>
-              <p className="text-xs">
-                <b className="font-semibold tabular-nums whitespace-nowrap text-foreground">
-                  {progressoTrilha({
-                    esp: progresso.sessao === true,
-                    feitos,
-                    total,
-                    curta: true,
-                  })}
-                </b>
+            <div title={progresso.legenda}>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {progressoTrilha({
+                  esp: progresso.sessao === true,
+                  feitos,
+                  total,
+                  curta: true,
+                })}
               </p>
-              <div className="relative mt-1">
+              <div className="relative mt-1 max-w-40">
                 <div
                   role="img"
                   aria-label={`${progressoTrilha({ esp: progresso.sessao === true, feitos, total })}${
@@ -252,49 +298,21 @@ export function DuplaLinha({
                   />
                 )}
               </div>
-              {/* legenda sob a barra: na coluna de 132px ela não cabe ao lado
-                  do "n de N" e truncava ("espera…") */}
-              {progresso.legenda && (
-                <p className="mt-1 text-xs text-muted-foreground">{progresso.legenda}</p>
-              )}
-            </>
+            </div>
           )}
         </div>
 
-        {/* nota do mentor: pill + rótulo curto, nunca "Boa" solta */}
-        <div
-          className={cn(
-            "order-6 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 @4xl:order-none @4xl:flex-col @4xl:items-start",
-            nota == null && "@max-4xl:hidden"
+        {/* ação contextual e ⋯, acima do link esticado. No celular a ação
+            fecha o cartão, ao lado do progresso */}
+        <div className="order-6 ml-auto flex items-center justify-end gap-1.5 @xl:order-4 @4xl:order-none @4xl:ml-0">
+          {/* o botão compartilhado esconde o rótulo no celular: aqui ele
+              aparece escrito e com alvo de 44 px */}
+          {acao != null && (
+            <span className="relative z-20 [&_button]:min-h-11 [&_button]:w-auto [&_button]:px-3 [&_button>span]:inline md:pointer-fine:[&_button]:min-h-8">
+              {acao}
+            </span>
           )}
-        >
-          {nota}
-        </div>
-
-        {/* ação contextual, ⋯ e o Ver ficha decorativo. No celular ficam no
-            topo à direita. Os controles reais sobem com `relative` pra ficar
-            acima do link esticado; o "Ver ficha" é um span aria-hidden sem
-            posição — o clique passa pro link do card (pointer-events-none) */}
-        <div className="order-2 ml-auto flex items-center gap-1.5 @4xl:order-none @4xl:ml-0 @4xl:flex-col @4xl:items-end @4xl:gap-1">
-          {acao != null && <span className="relative z-20">{acao}</span>}
-          <span className="flex items-center gap-1 @4xl:justify-end">
-            {menu != null ? (
-              /* o ⋯ real vem do caller (client component com os dialogs
-                 dele); fica acima do link esticado como a ação ao lado */
-              <span className="relative z-20">{menu}</span>
-            ) : (
-              <span
-                aria-hidden
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "pointer-events-none w-11 shrink-0 px-0 text-muted-foreground md:w-auto md:px-2.5"
-                )}
-              >
-                <span className="hidden whitespace-nowrap md:inline">Ações</span>
-                <DotsThree weight="bold" />
-              </span>
-            )}
-          </span>
+          {menu != null && <span className="relative z-20">{menu}</span>}
         </div>
       </div>
     </div>

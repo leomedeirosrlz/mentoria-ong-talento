@@ -1,10 +1,9 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Espelho do ChamadosApp na visão da equipe (o caso comum desta rota):
-// barra de busca + filtros + "Novo chamado", abas de recorte, linhas da
-// fila e, em lg, o painel do detalhe ao lado com a mesma silhueta do
-// esqueleto que o ChamadosApp usa ao trocar de chamado. Só aparece na
-// entrada da rota: trocar `?c=` é transição e mantém a tela anterior.
+// barra de busca + filtros + "Novo chamado", abas de recorte e linhas da
+// fila. Só aparece na entrada da rota: trocar `?c=` é transição e mantém a
+// tela anterior.
 export default function Loading() {
   return (
     <div
@@ -13,10 +12,10 @@ export default function Loading() {
       className="mx-auto w-full max-w-6xl"
     >
       <header className="mb-5">
-        <Skeleton className="h-7 w-40 sm:h-8" />
+        <Skeleton className="h-9 w-44 sm:h-10" />
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
+      <div className="max-w-3xl">
         {/* ===== fila ===== */}
         <section className="min-w-0">
           {/* busca + filtros; "Novo chamado" só a partir de md (no celular
@@ -54,36 +53,6 @@ export default function Loading() {
               )
             )}
           </ul>
-        </section>
-
-        {/* ===== detalhe: no mobile só existe depois de escolher um
-            chamado; em lg o painel ocupa a segunda coluna ===== */}
-        <section className="hidden min-w-0 lg:block">
-          <div className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-            <div className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
-              <div className="flex items-center gap-2">
-                <Skeleton className="h-5 w-28 rounded-full" />
-                <Skeleton className="ml-auto h-8 w-24" />
-              </div>
-              <Skeleton className="h-6 w-3/4" />
-              <Skeleton className="h-4 w-1/2" />
-            </div>
-            <div className="space-y-5 px-4 py-5 sm:px-5">
-              {[0, 1].map((i) => (
-                <div key={i} className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Skeleton className="size-6 rounded-full" />
-                    <Skeleton className="h-4 w-32" />
-                  </div>
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-4 w-2/3" />
-                </div>
-              ))}
-            </div>
-            <div className="border-t border-border px-4 py-4 sm:px-5">
-              <Skeleton className="h-24 w-full rounded-lg" />
-            </div>
-          </div>
         </section>
       </div>
     </div>

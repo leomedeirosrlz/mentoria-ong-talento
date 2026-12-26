@@ -20,7 +20,7 @@ import {
 //     DPP ativa/pausada → ao menos uma linha → o painel renderiza;
 //   · o cronograma "Calendário oficial" já passou do enc. 5 → roda
 //     inicial/visão/metas/PDM sem resposta contam como fora da janela →
-//     a lista de ação renderiza com "Ver ficha" e Lembrar/badge;
+//     o instrumento mais atrasado chega aberto, com o Lembrar na linha;
 //   · specs NÃO escrevem aqui — o painel é leitura pura (o Lembrar de
 //     verdade já tem cobertura própria em agenda-coordenacao).
 
@@ -57,31 +57,26 @@ test.describe("coordenação — instrumentos da jornada em /materiais", () => {
     ).toHaveAttribute("aria-selected", "true");
 
     const inst = page.locator('section[aria-labelledby="instrumentos-titulo"]');
-    const roda = inst.locator("article", { hasText: "Roda da Vida · leitura inicial" });
-    await expect(roda.getByText(/responderam/)).toBeVisible();
-    await expect(
-      inst.locator("article", { hasText: "Avaliação do encontro" }).getByText(/de \d+ avaliados/)
-    ).toBeVisible();
+    await expect(inst.getByText(/com atraso/)).toBeVisible();
 
-    // a fila de atrasados: cada linha aponta pra ficha (âncora de
-    // instrumentos) e lembra o JOVEM, não o mentor
-    const fila = page.locator('section[aria-labelledby="atrasados-titulo"]');
+    // cada linha aponta pra ficha e lembra o JOVEM, não o mentor
+    const primeiro = inst.locator("article").first();
     await expect(
-      fila.getByRole("link", { name: "Ver ficha" }).first()
+      primeiro.locator('a[href$="#instrumentos"]').first()
     ).toHaveAttribute("href", /^\/duplas\/.+#instrumentos$/);
     await expect(
-      fila
-        .getByRole("button", { name: /^Lembrar / })
-        .or(fila.getByRole("button", { name: /Lembrada / }))
-        .or(fila.getByText("dupla pausada"))
+      primeiro
+        .getByRole("button", { name: /^(Lembrar|Lembrada)/ })
+        .or(primeiro.getByText("pausada"))
         .first()
     ).toBeVisible();
-    await expect(fila.getByRole("button", { name: /^Lembrar Mentor E2E/ })).toHaveCount(0);
+    await expect(
+      primeiro.getByRole("button", { name: /^Lembrar Mentor E2E/ })
+    ).toHaveCount(0);
 
-    // REALIZA-210: a biblioteca é uma lista só
     await page.goto("/materiais?aba=biblioteca");
     await expect(
-      page.getByRole("heading", { name: /Todos os materiais/ })
+      page.getByRole("heading", { name: "Todos os encontros" })
     ).toBeVisible();
     await expect(page.locator("details")).toHaveCount(0);
   });
@@ -94,36 +89,27 @@ test.describe("coordenação — instrumentos da jornada em /materiais", () => {
     await loginComSenha(page, COORD_EMAIL, COORD_SENHA);
     await page.goto("/materiais?aba=instrumentos");
 
-    const instrumentos = page.locator("section", {
-      has: page.getByRole("heading", {
-        name: "Instrumentos do programa",
-        level: 2,
-      }),
-    });
+    const instrumentos = page.locator(
+      'section[aria-labelledby="instrumentos-titulo"]'
+    );
     await expect(instrumentos).toBeVisible();
 
     // a fixture e2e tem dupla DPP sem link algum de visão → o lote dela
-    // tem elegíveis; a tag "a cada encontro" substituiu a tag de estado na
-    // avaliação de encontro (ela não tranca nem fecha)
+    // tem elegíveis, dentro do instrumento aberto
+    const visao = instrumentos.locator("article", {
+      hasText: "Construindo a sua Visão",
+    });
+    const abre = visao.getByRole("button", { name: /Construindo a sua Visão/ });
+    if ((await abre.getAttribute("aria-expanded")) !== "true") await abre.click();
     await expect(
-      instrumentos.getByRole("button", { name: /Enviar em lote/ }).first()
+      visao.getByRole("button", { name: /Enviar em lote/ })
     ).toBeVisible();
-    await expect(instrumentos.getByText("a cada encontro")).toBeVisible();
 
-    // REALIZA-331: o card inteiro abre a página do instrumento — as
-    // respostas por dupla moram lá dentro (/materiais/instrumentos/<chave>)
-    const abrir = instrumentos
-      .getByRole("link", { name: /^Abrir / })
-      .first();
-    await expect(abrir).toBeVisible();
-    await expect(abrir).toHaveAttribute(
-      "href",
-      /^\/materiais\/instrumentos\//
-    );
+    // REALIZA-331: a página do instrumento tem as respostas por dupla
+    const abrir = visao.getByRole("link", { name: /^Abrir / });
+    await expect(abrir).toHaveAttribute("href", /^\/materiais\/instrumentos\//);
     await abrir.click();
     await page.waitForURL(/\/materiais\/instrumentos\/[^/]+/);
-    // a página por instrumento: seletor no topo (troca sem sair da
-    // leitura) + uma linha por dupla do escopo
     await expect(
       page.getByRole("navigation", { name: "Trocar de instrumento" })
     ).toBeVisible();
@@ -132,37 +118,6 @@ test.describe("coordenação — instrumentos da jornada em /materiais", () => {
     ).toBeVisible();
     await page.goBack();
 
-    // REALIZA-257: a janela do guia é indicador pra coordenação, não trava —
-    // e a régua é a posição da dupla (último realizado + 1), não o calendário
-    // da turma. Card fora da janela mostra quando ela abre e continua
-    // consultável (o cadeado "ainda não abriu" não existe pro coord).
-    const rodaFormal = instrumentos.locator("article", {
-      hasText: "Roda da Vida · aplicação formal",
-    });
-    await expect(rodaFormal).toBeVisible();
-    if (
-      await rodaFormal
-        .getByText("ainda não disponível")
-        .first()
-        .isVisible()
-        .catch(() => false)
-    ) {
-      // indicador de janela + card navegável (a página mostra as duplas
-      // "ainda não abriu"); emitir em lote não tem elegível fora da janela
-      await expect(rodaFormal.getByText(/abre no encontro 12/)).toBeVisible();
-      await expect(
-        rodaFormal.getByRole("link", { name: /^Abrir / })
-      ).toBeVisible();
-      await expect(
-        rodaFormal.getByRole("button", { name: /Enviar em lote/ })
-      ).toHaveCount(0);
-    } else {
-      await expect(rodaFormal.getByText("liberado").first()).toBeVisible();
-    }
-    // invariante do papel: na régua da coord nenhum card carrega o cadeado
-    await expect(instrumentos.getByText("ainda não abriu")).toHaveCount(0);
-
-    // rodapé coord-only apontando os forms de bordo
     await expect(
       instrumentos.getByRole("link", { name: "Formulários" })
     ).toBeVisible();
@@ -177,123 +132,49 @@ test.describe("coordenação — instrumentos da jornada em /materiais", () => {
     await loginComSenha(page, SUP_EMAIL, SENHA_STAFF);
     await page.goto("/materiais");
 
-    // Lembrar fica pro supervisor, agora na fila de atrasados e direto pro
-    // jovem — mesma união de estados do spec de coord
-    const fila = page.locator('section[aria-labelledby="atrasados-titulo"]');
+    // Lembrar fica pro supervisor, direto pro jovem
+    const instrumentos = page.locator(
+      'section[aria-labelledby="instrumentos-titulo"]'
+    );
     await expect(
-      fila
-        .getByRole("button", { name: /^Lembrar / })
-        .or(fila.getByRole("button", { name: /Lembrada / }))
-        .or(fila.getByText("dupla pausada"))
+      instrumentos
+        .getByRole("button", { name: /^(Lembrar|Lembrada)/ })
+        .or(instrumentos.getByText("pausada"))
         .first()
     ).toBeVisible();
-
-    // a régua mora na aba Instrumentos
-    await page.goto("/materiais?aba=instrumentos");
-    const instrumentos = page.locator("section", {
-      has: page.getByRole("heading", {
-        name: "Instrumentos do programa",
-        level: 2,
-      }),
-    });
-    await expect(instrumentos).toBeVisible();
-    // a régua mostra o estado real das estações — "ainda não abriu" só
-    // quando o escopo inteiro está abaixo do encIni (régua = posição da
-    // dupla, não o calendário). A …0030 carrega o realizado nº16 da
-    // avaliação pendente, então estações tardias podem já estar abertas:
-    // pill "libera no encontro N" quando fechada, "liberado" quando não.
-    const libera = instrumentos.getByText(/libera no encontro/);
-    if (await libera.first().isVisible()) {
-      await expect(libera.first()).toBeVisible();
-    } else {
-      await expect(
-        instrumentos.getByText("liberado").first()
-      ).toBeVisible();
-    }
-    // nada de gesto de coord
+    // nenhum gesto de coord
     await expect(
       instrumentos.getByRole("button", { name: /Enviar em lote/ })
     ).toHaveCount(0);
-    await expect(
-      instrumentos.getByRole("link", { name: "Ver respostas" })
-    ).toHaveCount(0);
-    // trancado continua sem ação: o único link do card é o de navegação
-    // pra página do instrumento (leitura pura por lá — linhas "ainda não
-    // abriu", nenhum gesto); a data de liberação é um pill, não um botão
-    const rodaFormal = instrumentos.locator("article", {
-      hasText: "Roda da Vida · aplicação formal",
-    });
-    await expect(rodaFormal.getByRole("button")).toHaveCount(0);
-    // e o invariante geral: card "ainda não abriu" tem só o link "Abrir"
-    for (const card of await instrumentos
-      .locator("article", { hasText: "ainda não abriu" })
-      .all()) {
-      const links = card.getByRole("link");
-      await expect(links).toHaveCount(1);
-      await expect(links.first()).toHaveAttribute(
-        "href",
-        /^\/materiais\/instrumentos\//
-      );
-      await expect(card.getByRole("button")).toHaveCount(0);
-    }
-    // rodapé de formulários é coord-only
     await expect(
       instrumentos.getByRole("link", { name: "Formulários" })
     ).toHaveCount(0);
   });
 
-  // REALIZA-194 — o mentor lê catálogo + deep links (nunca espelho da
-  // ficha): o acervo é a aba default dele (o conteúdo útil primeiro) e na
-  // aba Instrumentos cada card linka a ficha dele na âncora #instrumentos;
-  // o rodapé repete o mapa de fichas.
-  test("mentor vê acervo primeiro e catálogo com links pra ficha", async ({
+  // o mentor lê o estado de cada jovem, com a ação ao lado
+  test("mentor vê acervo primeiro e o estado do jovem com a ficha", async ({
     page,
   }) => {
     await loginComSenha(page, MENTOR_EMAIL, SENHA_STAFF);
     await page.goto("/materiais");
-
-    // painel staff-only some pro mentor — e o acervo é a aba de abertura
-    // dele (a ordem "acervo antes do catálogo" virou a aba default)
-    await expect(
-      page.locator('section[aria-labelledby="atrasados-titulo"]')
-    ).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "Resumo da biblioteca" })
     ).toBeVisible();
 
     await page.goto("/materiais?aba=instrumentos");
-    const instrumentos = page.locator("section", {
-      has: page.getByRole("heading", {
-        name: "Instrumentos do programa",
-        level: 2,
-      }),
-    });
+    const instrumentos = page.locator(
+      'section[aria-labelledby="instrumentos-titulo"]'
+    );
     await expect(instrumentos).toBeVisible();
-
-    // a ficha do mentor é 1 (dupla e2e …0030) → sem o que escolher, o
-    // seletor some; o card traz a ação secundária "Ficha" apontando pra
-    // âncora de instrumentos; o rodapé repete o mapa com o nome social
-    // do jovem
     const naFicha = instrumentos
-      .getByRole("link", { name: "Ficha", exact: true })
+      .getByRole("link", { name: /^Abrir a ficha de / })
       .first();
-    await expect(naFicha).toBeVisible();
     await expect(naFicha).toHaveAttribute(
       "href",
       `/duplas/${DUPLA_ID}?aba=instrumentos#instrumentos`
     );
     await expect(
-      instrumentos.getByText(/Estado e envio por dupla na ficha:/)
-    ).toBeVisible();
-    await expect(
-      instrumentos.getByRole("link", { name: "Mentorada E2E" })
-    ).toBeVisible();
-    // mentor nunca vê gesto de coord
-    await expect(
       instrumentos.getByRole("button", { name: /Enviar em lote/ })
-    ).toHaveCount(0);
-    await expect(
-      instrumentos.getByRole("link", { name: "Ver respostas" })
     ).toHaveCount(0);
   });
 });

@@ -68,6 +68,11 @@ test.describe("demo — contexto de turma (REALIZA-73 · fase A)", () => {
 
     // (3) navegar pra /duplas: o chip da T2 já vem ativo (contexto é inicial)
     await page.goto("/duplas");
+    // o filtro ligado fica escrito acima da lista; o painel confirma
+    await expect(
+      page.getByRole("button", { name: "Tirar filtro Turma 2" })
+    ).toBeVisible();
+    await page.getByRole("button", { name: /^Filtros/ }).click();
     // a página tem dois grupos com chip "Todas" (situação e turma) —
     // o grupo "Filtrar por turma" desambigua
     const grupoTurma = page.getByRole("group", { name: "Filtrar por turma" });

@@ -11,6 +11,7 @@ import {
   RelatorioSecaoTopo,
   RelatorioTabela,
 } from "./relatorio-secao";
+import { Placar } from "@/components/ui/placar";
 
 // Seção "Formulários" (REALIZA-389): o resumo responde "qual a taxa de
 // resposta do recorte e quem ainda deve"; a fila leva ao formulário (onde
@@ -59,86 +60,51 @@ export function SecaoFormularios({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
-            {/* a régua: emitidos x respondidos */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Taxa de resposta</h3>
-              <p className="mt-2 text-sm">
-                <b className="text-base font-semibold tabular-nums">
-                  {respondidos.length}
-                </b>
-                <span className="text-muted-foreground">
-                  {" "}
-                  de {itens.length}{" "}
-                  {itens.length === 1 ? "link" : "links"} respondidos (
-                  {taxa}%)
-                </span>
-              </p>
-              <BarraSegmentada
-                className="mt-3"
-                altura="md"
-                denominador={itens.length}
-                animate
-                legenda
-                segmentos={[
-                  {
-                    valor: respondidos.length,
-                    rotulo:
-                      respondidos.length === 1 ? "respondido" : "respondidos",
-                    cls: "bg-muted-foreground",
-                  },
-                  {
-                    valor: itens.length - respondidos.length,
-                    rotulo: "sem resposta",
-                    cls: "bg-[var(--warn)]",
-                  },
-                ]}
-              />
-              <p className="mt-3 text-xs text-muted-foreground">
-                {respostasTotal}{" "}
-                {respostasTotal === 1 ? "resposta chegou" : "respostas chegaram"}{" "}
-                com esses filtros.
-              </p>
-            </div>
+          <Placar
+            rotulo="Links de formulário"
+            itens={[
+              { id: "pendentes", n: pendentes.length, rotulo: "sem resposta", tom: "atencao", href: "#fila" },
+              { id: "respondidos", n: respondidos.length, rotulo: "respondidos" },
+              { id: "espera", n: maisAntigoDias ?? 0, rotulo: "dias o mais antigo" },
+            ]}
+          />
 
-            {/* o que ainda espera resposta */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Aguardando resposta</h3>
-              {pendentes.length > 0 ? (
-                <>
-                  <p className="mt-2 text-sm">
-                    <b className="text-base font-semibold tabular-nums">
-                      {pendentes.length}
-                    </b>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      {pendentes.length === 1
-                        ? "link sem resposta"
-                        : "links sem resposta"}
-                    </span>
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {maisAntigoDias === 0
-                      ? "o mais antigo foi emitido hoje"
-                      : maisAntigoDias === 1
-                        ? "o mais antigo espera desde ontem"
-                        : `o mais antigo espera há ${maisAntigoDias} dias`}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Nenhum link nomeado aguardando resposta.
-                </p>
-              )}
-            </div>
+          <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
+            <h2 className="text-lg font-semibold tracking-tight">
+              {taxa}% dos links tiveram resposta
+            </h2>
+            <BarraSegmentada
+              className="mt-3"
+              altura="md"
+              denominador={itens.length}
+              animate
+              legenda
+              segmentos={[
+                {
+                  valor: respondidos.length,
+                  rotulo: respondidos.length === 1 ? "respondido" : "respondidos",
+                  cls: "bg-muted-foreground",
+                },
+                {
+                  valor: itens.length - respondidos.length,
+                  rotulo: "sem resposta",
+                  cls: "bg-[var(--warn)]",
+                },
+              ]}
+            />
+            <p className="mt-3 text-xs text-muted-foreground">
+              {respostasTotal}{" "}
+              {respostasTotal === 1 ? "resposta chegou" : "respostas chegaram"} com esses
+              filtros.
+            </p>
           </div>
 
           {/* quem ainda deve */}
           {pendentes.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">
+            <div id="fila" className="scroll-mt-4">
+              <h2 className="mb-2 text-lg font-semibold tracking-tight">
                 A cobrar ({pendentes.length})
-              </h3>
+              </h2>
               <RelatorioLista>
                 {pendentes.map((item, i) => (
                   <LinhaFormulario key={item.linkId} item={item} i={i} hojeDia={hojeDia} />
@@ -239,7 +205,8 @@ function LinhaFormulario({
         situacao={
           item.respondido
             ? { rotulo: "Respondido", tom: "pausa" }
-            : { rotulo: "Pendente", tom: "atencao" }
+            : // a fila inteira é pendente: a pílula igual em toda linha não informa
+              undefined
         }
         titulo={item.linha.destinatario || "Link genérico"}
         meta={meta}

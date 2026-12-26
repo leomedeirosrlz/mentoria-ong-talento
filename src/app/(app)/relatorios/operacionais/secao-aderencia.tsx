@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
@@ -14,6 +15,7 @@ import type {
   ItemAderencia,
   ResumoAderencia,
 } from "@/lib/relatorios/operacional";
+import { Mais } from "@/components/ui/mais";
 import { BarraSegmentada } from "@/components/viz";
 import { SaudePrograma } from "@/components/saude-programa";
 import { DuplaLinha, type TomSituacao } from "@/components/dupla-linha";
@@ -58,6 +60,8 @@ export function SecaoAderencia({
   meuNome,
   origem,
   hoje,
+  leitura,
+  funil,
 }: {
   resumo: ResumoAderencia;
   /** /api/export?tipo=aderencia&… — com o recorte ativo. */
@@ -69,6 +73,9 @@ export function SecaoAderencia({
   meuNome: string;
   origem: string;
   hoje: Date;
+  /** a leitura entra logo depois do placar */
+  leitura?: ReactNode;
+  funil?: ReactNode;
 }) {
   const linhas = resumo.itens.map((i) => i.linha);
 
@@ -86,69 +93,85 @@ export function SecaoAderencia({
         </p>
       ) : (
         <>
-          {/* resumo: saúde canônica + régua do calendário + registros */}
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] md:col-span-2 xl:col-span-1">
-              <SaudePrograma
-                saude={resumo.saude}
-                nivel="h3"
-                linkBase="/duplas"
-              />
-            </div>
+          <SaudePrograma saude={resumo.saude} linkBase="/duplas" />
 
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Encontros devidos</h3>
-              {resumo.esperados > 0 ? (
-                <>
-                  <p className="mt-2 text-sm">
-                    <b className="text-base font-semibold tabular-nums">
-                      {resumo.realizadosNoPrazo}
-                    </b>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      de {resumo.esperados} até hoje
-                    </span>
-                  </p>
-                  <BarraSegmentada
-                    className="mt-3"
-                    altura="md"
-                    denominador={resumo.esperados}
-                    animate
-                    legenda
-                    segmentos={[
-                      {
-                        valor: resumo.realizadosNoPrazo,
-                        rotulo: "realizados",
-                        cls: "bg-[var(--ok)]",
-                      },
-                      {
-                        valor: resumo.emAtraso,
-                        rotulo: "em atraso",
-                        cls: "bg-[var(--warn)]",
-                      },
-                    ]}
-                  />
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    {resumo.atrasDoCalendario === 1
-                      ? "1 dupla atrás do calendário"
-                      : `${resumo.atrasDoCalendario} duplas atrás do calendário`}
-                    {resumo.adiantados > 0 &&
-                      ` · +${resumo.adiantados} ${
-                        resumo.adiantados === 1
-                          ? "adiantado ou em reposição"
-                          : "adiantados ou em reposição"
-                      }`}
-                  </p>
-                </>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Nada devido pelo calendário até hoje.
+          {leitura}
+
+          <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
+            {resumo.esperados > 0 ? (
+              <>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {resumo.realizadosNoPrazo} de {resumo.esperados} encontros devidos já
+                  aconteceram
+                </h2>
+                <BarraSegmentada
+                  className="mt-3"
+                  altura="md"
+                  denominador={resumo.esperados}
+                  animate
+                  legenda
+                  segmentos={[
+                    { valor: resumo.realizadosNoPrazo, rotulo: "realizados", cls: "bg-[var(--ok)]" },
+                    { valor: resumo.emAtraso, rotulo: "em atraso", cls: "bg-[var(--warn)]" },
+                  ]}
+                />
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {resumo.atrasDoCalendario === 1
+                    ? "1 dupla atrás do calendário"
+                    : `${resumo.atrasDoCalendario} duplas atrás do calendário`}
+                  {resumo.adiantados > 0 &&
+                    ` · +${resumo.adiantados} ${
+                      resumo.adiantados === 1
+                        ? "adiantado ou em reposição"
+                        : "adiantados ou em reposição"
+                    }`}
                 </p>
-              )}
-            </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Nada devido pelo calendário até hoje.
+              </p>
+            )}
+          </div>
 
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Registros</h3>
+          {/* a fila: duplas ativas com sinal ou apoio, por urgência */}
+          {resumo.fila.length > 0 ? (
+            <div>
+              <h2 className="mb-2 text-lg font-semibold tracking-tight">
+                Precisa de ação ({resumo.fila.length})
+              </h2>
+              {/* o @container da lista: os @4xl: do ul respondem à largura
+                  dele, não da tela */}
+              <div className="@container">
+                <ul
+                  key={resumo.fila.map((i) => i.dupla.id).join("|")}
+                  className="space-y-3 @4xl:space-y-0 @4xl:divide-y @4xl:divide-border/60 @4xl:overflow-hidden @4xl:rounded-xl @4xl:bg-card @4xl:shadow-[var(--shadow-border)]"
+                >
+                  {resumo.fila.map((item, i) => (
+                    <li key={item.dupla.id}>
+                      <LinhaAderencia
+                        item={item}
+                        eventos={eventos}
+                        crons={crons}
+                        nudges={nudges}
+                        meuNome={meuNome}
+                        origem={origem}
+                        hoje={hoje}
+                        i={i}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-xl bg-card px-4 py-4 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
+              Nenhuma dupla em andamento precisa de ação agora.
+            </p>
+          )}
+
+          <div className="border-y border-border/60">
+            <Mais rotulo="Registro dos encontros" resumo={`${resumo.registrosPendentes} sem registro`}>
               <dl className="mt-3 grid grid-cols-3 gap-x-3">
                 <Stat
                   rotulo="duplas sem registro"
@@ -182,44 +205,13 @@ export function SecaoAderencia({
                     }.`}
                 </p>
               )}
-            </div>
+            </Mais>
+            {funil && (
+              <Mais rotulo="Do primeiro acesso ao primeiro registro" className="border-t border-border/60">
+                {funil}
+              </Mais>
+            )}
           </div>
-
-          {/* a fila: duplas ativas com sinal ou apoio, por urgência */}
-          {resumo.fila.length > 0 ? (
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">
-                Precisa de ação ({resumo.fila.length})
-              </h3>
-              {/* o @container da lista: os @4xl: do ul respondem à largura
-                  dele, não da tela */}
-              <div className="@container">
-                <ul
-                  key={resumo.fila.map((i) => i.dupla.id).join("|")}
-                  className="space-y-3 @4xl:space-y-0 @4xl:divide-y @4xl:divide-border/60 @4xl:overflow-hidden @4xl:rounded-xl @4xl:bg-card @4xl:shadow-[var(--shadow-border)]"
-                >
-                  {resumo.fila.map((item, i) => (
-                    <li key={item.dupla.id}>
-                      <LinhaAderencia
-                        item={item}
-                        eventos={eventos}
-                        crons={crons}
-                        nudges={nudges}
-                        meuNome={meuNome}
-                        origem={origem}
-                        hoje={hoje}
-                        i={i}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : (
-            <p className="rounded-xl bg-card px-4 py-4 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-              Nenhuma dupla em andamento precisa de ação agora.
-            </p>
-          )}
 
           {/* a massa do recorte: mesma linha, colapsada */}
           {resumo.demais.length > 0 && (

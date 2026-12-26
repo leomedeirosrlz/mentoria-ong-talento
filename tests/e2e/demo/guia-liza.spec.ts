@@ -68,6 +68,7 @@ for (const tela of TELAS) {
     }) => {
       await entrarNaDemo(page, "mentor_dpp");
       await page.goto("/ajuda");
+      await page.getByRole("button", { name: "A Liza mostra na tela" }).click();
       await page
         .getByRole("link", { name: "Me mostra: agendar um encontro" })
         .click();

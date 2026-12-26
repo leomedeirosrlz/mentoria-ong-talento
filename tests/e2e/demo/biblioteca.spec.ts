@@ -1,178 +1,64 @@
-import { entrarNaDemo, expect, test } from "../helpers";
+import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
-// REALIZA-250 — a biblioteca deixa de ser uma lista única e vira seções
-// derivadas do `tipo` do material. Depois da 0135/0138 e da 0194 o dataset
-// demo espelha o catálogo de prod: 30 linhas, todas acionáveis — 16 roteiros
-// e Perguntas Eficazes caem em "Conteúdos e roteiros", e TODO material com
-// arquivo é documento nativo (path "doc:<slug>" → /materiais/documento/<slug>,
-// sem passar pela rota de arquivo — guias, cronogramas e templates do cap. 14
-// inclusos). "Encontro N" segue meta da linha, nunca seção. Read-only —
-// seguro em qualquer ambiente.
+// A biblioteca responde "o que uso no encontro da vez?": busca no topo, o
+// roteiro do jovem, a faixa de encontros e dois grupos. Read-only.
 
-test.describe("demo — biblioteca por categoria (REALIZA-250)", () => {
-  test("coordenação: seções nomeadas, vazia some e busca filtra dentro", async ({
+test.describe("demo — biblioteca de materiais", () => {
+  test("coordenação: faixa de encontros, grupos e busca por número", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/materiais?aba=biblioteca");
 
-    const bib = page.getByRole("region", { name: /Todos os materiais/ });
-    await expect(bib).toBeVisible();
-
-    // cada categoria é um landmark nomeado (section + aria-labelledby no
-    // heading da seção) — o leitor de tela anuncia a categoria ao navegar
-    // entre grupos; o nome carrega a contagem ("Guias 2")
-    const guias = bib.getByRole("region", { name: /Guias/ });
-    const conteudos = bib.getByRole("region", {
-      name: /Conteúdos e roteiros/,
-    });
-    const modelos = bib.getByRole("region", {
-      name: /^Modelos/,
-    });
-    const links = bib.getByRole("region", { name: /Links/ });
-    await expect(guias).toBeVisible();
-    await expect(conteudos).toBeVisible();
-    await expect(modelos).toBeVisible();
-    await expect(links).toBeVisible();
-    // encontro é metadado da linha, não seção
-    await expect(
-      bib.getByRole("region", { name: /Encontro \d+/ })
-    ).toHaveCount(0);
-
-    // o catálogo espelha prod: 2 guias, 20 conteúdos (16 roteiros +
-    // Perguntas Eficazes + Feedback Construtivo + 2 cronogramas),
-    // 6 modelos (Roda da Vida, Definindo Metas, os 3 modelos de mensagem e o
-    // checklist de competências; o checklist de autoavaliação saiu —
-    // REALIZA-236), 2 links
-    await expect(guias.getByRole("listitem")).toHaveCount(2);
-    await expect(conteudos.getByRole("listitem")).toHaveCount(20);
-    await expect(modelos.getByRole("listitem")).toHaveCount(6);
-    await expect(links.getByRole("listitem")).toHaveCount(2);
-    await expect(
-      conteudos.getByRole("link", { name: /Roteiro Semana 16/ })
-    ).toBeVisible();
-    await expect(
-      conteudos.getByRole("link", { name: /Perguntas Eficazes/ })
-    ).toBeVisible();
-
-    // REALIZA-380 — os guias e os cronogramas também são nativos: a linha
-    // abre o documento do app, nunca a rota de arquivo nem PDF de storage
-    await expect(
-      guias.getByRole("link", { name: /Guia do Mentor DPP/ })
-    ).toHaveAttribute("href", "/materiais/documento/guia-mentor-dpp");
-    await expect(
-      guias.getByRole("link", { name: /Guia do Mentor Especialista/ })
-    ).toHaveAttribute("href", "/materiais/documento/guia-mentor-especialista");
-    await expect(
-      conteudos.getByRole("link", { name: /Perguntas Eficazes/ })
-    ).toHaveAttribute("href", "/materiais/documento/perguntas-eficazes");
-    await expect(
-      conteudos.getByRole("link", { name: /Cronograma do programa — Turma 1/ })
-    ).toHaveAttribute("href", "/materiais/documento/ciclo-cronograma");
-
-    // os templates do cap. 14 são documentos nativos — o link abre a
-    // página do app, nunca a rota de arquivo (/api/material) nem "em breve"
-    const doc = modelos.getByRole("link", {
-      name: /Checklist de competências do mentor/,
-    });
-    await expect(doc).toHaveAttribute(
-      "href",
-      "/materiais/documento/checklist-competencias"
+    const bib = page.getByRole("region", { name: "Biblioteca" });
+    const quinto = bib.getByRole("button", { name: /^5º encontro/ });
+    await agirComConfirma(
+      () => quinto.click(),
+      async () => (await quinto.getAttribute("aria-pressed")) === "true"
     );
-    await expect(
-      modelos.getByRole("link", {
-        name: /Mensagem de preparação do mentorado/,
-      })
-    ).toHaveAttribute("href", "/materiais/documento/mensagem-preparacao");
+    await expect(bib.getByRole("link", { name: /Roteiro Semana 5/ })).toBeVisible();
 
-    // o documento renderiza de verdade — hero do guia + corpo copiável +
-    // voltar pra biblioteca; slug desconhecido cai em 404
-    await doc.click();
-    await expect(page).toHaveURL("/materiais/documento/checklist-competencias");
+    await bib.getByRole("button", { name: /^Guias e apoio/ }).click();
+    // documentos nativos abrem a página do app, nunca a rota de arquivo
     await expect(
-      page.getByRole("heading", { name: "Checklist de competências do mentor", level: 1 })
-    ).toBeVisible();
-    // a tabela de competências aparece mais de uma vez no documento
-    await expect(
-      page.getByRole("columnheader", { name: "Competência" }).first()
-    ).toBeVisible();
-    await page
-      .locator("#conteudo")
-      .getByRole("link", { name: "Materiais de apoio" })
-      .click();
-    await expect(page).toHaveURL(/\/materiais\?aba=biblioteca/);
-    // o guia nativo renderiza no padrão dos demais docs de corpus: hero
-    // com o título oficial e os cards de encontro do capítulo "Os 16
-    // encontros" (REALIZA-380)
-    await page.goto("/materiais/documento/guia-mentor-dpp");
-    await expect(
-      page.getByRole("heading", {
-        name: "Guia do Mentor de Desenvolvimento Pessoal e Profissional",
-        level: 1,
-      })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: /Os 16 encontros/ })
-    ).toBeVisible();
+      bib.getByRole("link", { name: /Guia do Mentor DPP/ })
+    ).toHaveAttribute("href", "/materiais/documento/guia-mentor-dpp");
+
+    const busca = page.getByRole("searchbox", {
+      name: "Buscar material de apoio",
+    });
+    const achados = page.getByRole("region", { name: "Resultado da busca" });
+    await busca.fill("6");
+    await expect(achados.getByRole("link", { name: /Roteiro Semana 6/ })).toBeVisible();
+    await expect(achados.getByRole("link", { name: /Roteiro Semana 16/ })).toHaveCount(0);
+    await busca.fill("guia do mentor");
+    await expect(achados.getByRole("link", { name: /Guia do Mentor DPP/ })).toBeVisible();
+    await busca.fill("zzz impossível");
+    await expect(page.getByText(/Nenhum material com/)).toBeVisible();
 
     await page.goto("/materiais/documento/nao-existe");
     await expect(page.getByText(/não encontrada|not found/i).first()).toBeVisible();
-    await page.goto("/materiais?aba=biblioteca");
-
-    // ordem dentro da seção: encontro crescente primeiro (Encontro 1
-    // antes do 2 e do 12) — o resto do critério é ordem→título
-    const metas = await modelos
-      .getByText(/Encontro \d+/)
-      .allTextContents();
-    const ordens = metas.map((t) =>
-      Number(t.match(/Encontro (\d+)/)?.[1] ?? 0)
-    );
-    expect([...ordens].sort((a, b) => a - b)).toEqual(ordens);
-
-    // a busca é global e filtra DENTRO das seções — a que zera some
-    await page
-      .getByRole("searchbox", { name: "Buscar material de apoio" })
-      .fill("Guia do Mentor");
-    await expect(guias).toBeVisible();
-    await expect(guias.getByRole("listitem")).toHaveCount(2);
-    await expect(
-      bib.getByRole("region", { name: /Conteúdos e roteiros/ })
-    ).toHaveCount(0);
-    await expect(
-      bib.getByRole("region", { name: /^Modelos/ })
-    ).toHaveCount(0);
-    await expect(
-      bib.getByRole("region", { name: /Links/ })
-    ).toHaveCount(0);
-
-    // busca sem resultado: nenhuma seção, empty state no lugar
-    await page
-      .getByRole("searchbox", { name: "Buscar material de apoio" })
-      .fill("zzz impossível");
-    await expect(bib.getByRole("heading", { level: 3 })).toHaveCount(0);
-    await expect(page.getByText(/Nenhum material com/)).toBeVisible();
   });
 
-  test("mentor: card da semana em cima e a mesma biblioteca agrupada", async ({
-    page,
-  }) => {
+  test("mentor: o roteiro do encontro de cada jovem", async ({ page }) => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/materiais");
 
-    // o card do encontro vigente segue no topo; as categorias vêm abaixo
     const resumo = page.getByRole("region", { name: "Resumo da biblioteca" });
-    await expect(resumo).toBeVisible();
-    const guias = resumo.getByRole("region", { name: /Guias/ });
-    await expect(guias).toBeVisible();
+    // o passo do jovem, não a semana da turma
+    await expect(resumo.getByText(/Para o 4º encontro com Matheus/)).toBeVisible();
     await expect(
-      resumo.getByRole("region", { name: /Conteúdos e roteiros/ })
-    ).toBeVisible();
+      resumo.getByRole("link", { name: "Abrir roteiro" })
+    ).toHaveAttribute("href", "/materiais/documento/roteiro-encontro-04");
+    await resumo
+      .getByRole("button", { name: "Também: 5º encontro com Bia" })
+      .click();
+    await expect(resumo.getByRole("link", { name: "Abrir roteiro" })).toHaveCount(2);
+
+    // mensagens prontas, com copiar
+    await resumo.getByRole("button", { name: /^Para mandar ao jovem/ }).click();
     await expect(
-      resumo.getByRole("region", { name: /^Modelos/ })
-    ).toBeVisible();
-    // o Ricardo é híbrido (DPP + especialista) — a seção Guias mostra os
-    // dois guias da audiência dele, e só eles
-    await expect(guias.getByText("Guia do Mentor DPP")).toBeVisible();
-    await expect(guias.getByRole("listitem")).toHaveCount(2);
+      resumo.getByRole("button", { name: /^Copiar mensagem/ })
+    ).toHaveCount(3);
   });
 });

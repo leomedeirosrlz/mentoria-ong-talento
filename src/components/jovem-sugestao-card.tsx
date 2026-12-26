@@ -3,7 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CaretRight, Check, X } from "@phosphor-icons/react";
+import { CaretRight } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import {
   confirmarSugestaoEspecialista,
@@ -23,6 +23,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FormSurface } from "@/components/form-surface";
+import { Mais } from "@/components/ui/mais";
+import { ExpandirTexto } from "@/components/expandir-texto";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { EspecialistaSeletor } from "@/components/especialista-seletor";
@@ -164,61 +166,63 @@ export function SugestaoEspecialistaCard({
     esp !== (s.especialista_desejado_id ?? QUALQUER);
 
   return (
-    <div className="rounded-xl border border-[var(--role-mentorado)]/40 bg-[var(--role-mentorado)]/10 p-4">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold">
-          {autor} sugeriu um especialista pra você
-        </p>
-        <p className="mt-1 text-sm leading-relaxed break-words text-muted-foreground">
-          {s.demanda}
-        </p>
+    <div className="rounded-xl bg-[var(--destaque-suave)] p-4">
+      <p className="text-sm text-muted-foreground">
+        {autor} sugeriu um especialista pra você
+      </p>
+      <p className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-tight break-words sm:text-[2rem]">
+        {sugerido
+          ? sugerido.nome_social || sugerido.nome
+          : (s.desejado?.nome ?? "Quem combina com o tema")}
+      </p>
+      <ExpandirTexto linhas={2} className="mt-1 text-sm leading-relaxed break-words">
+        {s.demanda}
+      </ExpandirTexto>
+      <div className="mt-4 flex gap-2">
+        <Button
+          size="lg"
+          onClick={() => setOpen(true)}
+          disabled={pending}
+          className="flex-1 sm:flex-none"
+        >
+          Aceitar
+        </Button>
+        <Button
+          size="lg"
+          variant="outline"
+          onClick={() => setDispensando(true)}
+          disabled={pending}
+          className="flex-1 sm:flex-none"
+        >
+          Agora não
+        </Button>
+      </div>
+      <Mais rotulo="Ver detalhes" className="mt-1 -mb-3">
         {s.motivo && (
-          <p className="mt-1.5 text-sm leading-relaxed break-words">
-            <span className="font-medium">O que você quer alcançar:</span> {s.motivo}
+          <p className="text-sm leading-relaxed break-words">
+            <span className="font-semibold">O que você quer alcançar:</span>{" "}
+            {s.motivo}
           </p>
         )}
         {sugerido ? (
-          <div className="mt-3 border-t border-[var(--role-mentorado)]/25 pt-3">
-            <p className="text-sm font-medium">Pensando em:</p>
-            <div className="mt-1">
-              <EspecialistaPreview e={sugerido} />
-            </div>
+          <div className="mt-3">
+            <p className="text-sm text-muted-foreground">Pensando em:</p>
+            <EspecialistaPreview e={sugerido} />
           </div>
         ) : s.desejado?.nome ? (
           // indicado fora do catálogo (inativo/removido): nome sem ficha
           // inventada — o resto o diálogo resolve na seleção
-          <p className="mt-3 border-t border-[var(--role-mentorado)]/25 pt-3 text-sm break-words">
-            <span className="font-medium">Pensando em:</span>{" "}
+          <p className="mt-3 text-sm break-words">
+            <span className="font-semibold">Pensando em:</span>{" "}
             {s.desejado.nome}
           </p>
         ) : (
-          <p className="mt-3 border-t border-[var(--role-mentorado)]/25 pt-3 text-sm text-muted-foreground">
+          <p className="mt-3 text-sm text-muted-foreground">
             Sem nome ainda: a coordenação conecta você com quem faz sentido pro
             tema.
           </p>
         )}
-      </div>
-      <div className="mt-4 flex flex-col gap-2 border-t border-[var(--role-mentorado)]/25 pt-3 sm:flex-row sm:items-center">
-        <Button
-          size="sm"
-          onClick={() => setOpen(true)}
-          disabled={pending}
-          className="w-full sm:w-auto"
-        >
-          <Check size={15} aria-hidden />
-          Quero seguir
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setDispensando(true)}
-          disabled={pending}
-          className="w-full sm:w-auto"
-        >
-          <X size={15} aria-hidden />
-          Agora não
-        </Button>
-      </div>
+      </Mais>
 
       <Dialog open={dispensando} onOpenChange={setDispensando}>
         <DialogContent size="sm">

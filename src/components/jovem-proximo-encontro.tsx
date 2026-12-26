@@ -42,7 +42,6 @@ export function ProximoEncontro({
   emCurso,
   concluida,
   primeiroNome,
-  plano,
 }: {
   /** Próximo encontro agendado/remarcado com data futura ou em andamento; null = nenhum. */
   proximo: JovemEncontro | null;
@@ -77,10 +76,6 @@ export function ProximoEncontro({
   /** Jornada DPP concluída. */
   concluida: boolean;
   primeiroNome: string;
-  /** "Sua semana" (520): o combinado como extensão do hero — a página
-   *  monta o SuaSemanaPlano e ele entra no mesmo cartão, depois das
-   *  ações. Nunca um segundo hero. */
-  plano?: React.ReactNode;
 }) {
   const link = proximo ? linkSeguro(proximo.link) : null;
   const nivel: NivelTemporalSessao | null = proximo
@@ -121,13 +116,10 @@ export function ProximoEncontro({
             agendaHref={link || riscoLinkEditavel ? agendaHref : null}
           />
         }
-        plano={plano}
       >
-        <p className="mt-1.5 text-xl font-semibold tracking-tight text-balance">
+        <p className={cn(RESPOSTA, "first-letter:uppercase")}>{quando}</p>
+        <p className="mt-1.5 text-sm">
           {rotulo ?? (sessao ? `Sessão ${proximo.numero}` : `${proximo.numero}º encontro`)}
-        </p>
-        <p className="mt-1 text-sm">
-          {quando}
           {estadoJanela && (
             <span className="font-medium text-foreground">{estadoJanela}</span>
           )}
@@ -229,7 +221,7 @@ export function ProximoEncontro({
   if (concluida) {
     return (
       <Casca {...cabecalho} titulo="Sua jornada">
-        <p className="mt-2 text-xl font-semibold tracking-tight">
+        <p className={RESPOSTA}>
           Jornada concluída
         </p>
         <p className="mt-1 text-sm">
@@ -251,14 +243,13 @@ export function ProximoEncontro({
           comQuem={agendar.comQuem}
           sugestoes={agendar.sugestoes}
           titulo="Seu próximo encontro"
-          plano={plano}
           variant={acaoPrincipal ? "default" : "outline"}
         />
       );
     }
     return (
-      <Casca {...cabecalho} titulo="Seu próximo encontro" plano={plano}>
-        <p className="mt-2 text-xl font-semibold tracking-tight text-balance">
+      <Casca {...cabecalho} titulo="Seu próximo encontro">
+        <p className={RESPOSTA}>
           O {agendar.numero}º encontro ainda não tem data
         </p>
         <p className="mt-1 text-sm">Escolham juntos o dia e a hora.</p>
@@ -289,9 +280,8 @@ export function ProximoEncontro({
       <Casca
         {...cabecalho}
         titulo={sessao ? "Sua próxima sessão" : "Seu próximo encontro"}
-        plano={plano}
       >
-        <p className="mt-2 text-xl font-semibold tracking-tight text-balance">
+        <p className={RESPOSTA}>
           {sessao ? "Nenhuma sessão marcada" : "Nenhum encontro marcado"}
         </p>
         <p className="mt-1 text-sm">
@@ -314,7 +304,7 @@ export function ProximoEncontro({
 
   return (
     <Casca {...cabecalho} guia="jovem-sem-dupla" titulo="Seu próximo encontro">
-      <p className="mt-2 text-xl font-semibold tracking-tight text-balance">
+      <p className={RESPOSTA}>
         Sua mentoria começa em breve
       </p>
       <p className="mt-1 text-sm">
@@ -324,13 +314,15 @@ export function ProximoEncontro({
   );
 }
 
+const RESPOSTA =
+  "mt-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]";
+
 function Casca({
   guia = "jovem-proximo",
   titulo,
   style,
   acaoTopo,
   destaqueJanela = false,
-  plano,
   children,
 }: {
   /** âncora do guia da Liza */
@@ -338,41 +330,32 @@ function Casca({
   titulo: string;
   style: CSSProperties;
   acaoTopo?: React.ReactNode;
-  /** Borda mais viva na janela da chamada (-30 min..+2 h), sem trocar de lugar. */
+  /** Contorno na janela da chamada (-30 min..+2 h), sem trocar de lugar. */
   destaqueJanela?: boolean;
-  /** o combinado (520 / Proposta C): faixa própria logo abaixo da caixa do
-   *  próximo encontro, dentro da mesma seção mas fora do card amarelo */
-  plano?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section
       aria-labelledby="proximo-titulo"
       style={style}
-      className="animate-enter space-y-5"
+      className="animate-enter"
     >
       <div
         data-guia={guia}
         data-slot="proximo-encontro-card"
         className={cn(
-          "rounded-xl border bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6",
-          destaqueJanela
-            ? "border-[var(--destaque)]"
-            : "border-[var(--destaque-borda)]"
+          "rounded-xl bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6",
+          destaqueJanela && "border border-[var(--destaque)]"
         )}
       >
         <div className="flex items-start justify-between gap-2">
-          <h2
-            id="proximo-titulo"
-            className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:text-xs"
-          >
+          <h2 id="proximo-titulo" className="text-sm text-muted-foreground">
             {titulo}
           </h2>
           {acaoTopo}
         </div>
         {children}
       </div>
-      {plano}
     </section>
   );
 }

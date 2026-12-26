@@ -126,7 +126,7 @@ function ItemPassosKitCompletoJovem({
             <Link
               href={item.acao.href}
               className={cn(
-                buttonVariants({ variant: "default", size: "sm" }),
+                buttonVariants({ variant: "outline", size: "sm" }),
                 "min-h-11 w-full shrink-0 sm:w-auto"
               )}
             >
@@ -348,6 +348,16 @@ export function PaginaCampanhaJovem({
     iniciarNoCompleto ? "completo" : "padrao"
   );
 
+  const faltam = !kitPadraoConcluido
+    ? resumo.kitPadrao.total - resumo.kitPadrao.cumpridos
+    : !kitCompletoConcluido && resumo.progressoKitCompleto.elegivel
+      ? Math.max(
+          resumo.progressoKitCompleto.meta -
+            resumo.progressoKitCompleto.totalQuitados,
+          0
+        )
+      : 0;
+
   const textoPontos = textoProgressoPontos(resumo.pontos.consolidados, resumo.pontos.teto);
   const kitAtualDesbloqueado =
     kitSelecionado === "padrao" ? kitPadraoLiberado : kitCompletoLiberado;
@@ -407,7 +417,7 @@ export function PaginaCampanhaJovem({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {resumo.tituloCampanha}
           </h1>
           {campanhaEncerrada && (
@@ -497,6 +507,35 @@ export function PaginaCampanhaJovem({
                 <span>{COPY_KIT_EM_REVISAO}</span>
               </div>
             )}
+
+          {/* a resposta da tela: quanto falta e o único gesto */}
+          {campanhaAtiva && !resumo.revisaoPosTrava && resumo.proximoPasso && (
+            <div className="space-y-3">
+              {faltam > 0 && (
+                <p className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
+                  {faltam === 1 ? "Falta 1 passo" : `Faltam ${faltam} passos`}{" "}
+                  para o kit{kitPadraoConcluido ? " completo" : ""}
+                </p>
+              )}
+              <Link
+                href={resumo.proximoPasso.href}
+                className={cn(
+                  buttonVariants({ variant: "default", size: "lg" }),
+                  "h-12 w-full sm:w-auto"
+                )}
+              >
+                <span>{resumo.proximoPasso.rotulo}</span>
+                <ArrowRight size={15} aria-hidden />
+              </Link>
+              {resumo.proximoPasso.detalhe &&
+                resumo.proximoPasso.detalhe.trim().toLowerCase() !==
+                  resumo.proximoPasso.rotulo.trim().toLowerCase() && (
+                  <p className="text-sm leading-snug text-muted-foreground">
+                    {resumo.proximoPasso.detalhe}
+                  </p>
+                )}
+            </div>
+          )}
 
           {/* Autorização do responsável pendente (M-4: bloqueia liberação física até assinar, sem travar pontos) */}
           {autorizacaoPendente && (
@@ -594,30 +633,6 @@ export function PaginaCampanhaJovem({
                     </li>
                   ))}
                 </ul>
-
-                {campanhaAtiva &&
-                  !resumo.revisaoPosTrava &&
-                  resumo.proximoPasso && (
-                    <div>
-                      <Link
-                        href={resumo.proximoPasso.href}
-                        className={cn(
-                          buttonVariants({ variant: "default", size: "default" }),
-                          "min-h-11 w-full sm:min-h-9 sm:w-auto"
-                        )}
-                      >
-                        <span>{resumo.proximoPasso.rotulo}</span>
-                        <ArrowRight size={15} aria-hidden />
-                      </Link>
-                      {resumo.proximoPasso.detalhe &&
-                        resumo.proximoPasso.detalhe.trim().toLowerCase() !==
-                          resumo.proximoPasso.rotulo.trim().toLowerCase() && (
-                          <p className="mt-1.5 text-xs leading-snug text-muted-foreground">
-                            {resumo.proximoPasso.detalhe}
-                          </p>
-                        )}
-                    </div>
-                  )}
 
                 {(kitPadraoLiberado || kitCompletoLiberado) &&
                   (resumo.kitPadraoTravadoEm || resumo.kitCompletoTravadoEm) && (

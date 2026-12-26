@@ -399,13 +399,12 @@ test.describe("mentorado — shell /jovem", () => {
     await expect(
       page.getByRole("heading", { name: "Materiais", level: 1 })
     ).toBeVisible();
-    // hero — posição no ciclo + progresso de entregas. O d2 convergido no
-    // piso dá "encontro 16 de 16"; a regex tolera um sweep paralelo que
-    // apague a âncora (a trilha tranca, mas o hub continua de pé)
+    // posição no ciclo dentro de "Minha jornada". O d2 convergido no piso
+    // dá "encontro 16 de 16"; a regex tolera um sweep paralelo que apague a
+    // âncora
+    await page.getByRole("button", { name: "Minha jornada" }).click();
     await expect(page.getByText(/encontro \d+ de 16/)).toBeVisible();
-    await expect(
-      page.getByRole("img", { name: /\d+ de 7 entregas feitas/ })
-    ).toBeVisible();
+    await expect(page.getByText(/\d+ de 7 feitos/)).toBeVisible();
 
     // a estante "Meus instrumentos" (v6a) — os 6 instrumentos de entrega
     // única sempre na ordem narrativa do guia; a recorrente saiu da
@@ -414,6 +413,10 @@ test.describe("mentorado — shell /jovem", () => {
     const trilha = page.locator(
       'section[aria-labelledby="meus-instrumentos-titulo"]'
     );
+    for (const nome of [/^Feitos/, /^Abrem mais para a frente/]) {
+      const grupo = trilha.getByRole("button", { name: nome });
+      if (await grupo.count()) await grupo.click();
+    }
     for (const titulo of [
       "Roda da Vida · leitura inicial",
       "Construindo a sua Visão",
@@ -437,22 +440,17 @@ test.describe("mentorado — shell /jovem", () => {
         )
         .first()
     ).toBeVisible();
-    // a recorrente: a fixture deixa o enc. 16 realizado sem a estrela — a
-    // pendência vira banner no topo da estante (ou "Suas avaliações" se
-    // um spec paralelo já avaliou — os dois são o estado honesto).
-    // .first: o texto pode sair no banner e no rótulo da estação — vale
-    // qualquer um dos dois visível
+    // o topo pede uma coisa por vez: o instrumento aberto vem antes da nota
+    // do enc. 16; sem nenhum dos dois (um spec paralelo avaliou), o caminho
+    // é o histórico
     await expect(
-      trilha
-        .getByText(/Falta a nota do encontro \d+|Suas avaliações/)
+      page
+        .getByRole("heading", { name: /^(Falta a sua nota|Faltam \d+ notas suas)$/ })
+        .or(page.getByRole("link", { name: "Responder", exact: true }))
+        .or(page.getByRole("button", { name: /Suas avaliações/ }))
         .first()
     ).toBeVisible();
 
-    // sub-nav de página + o acervo — a biblioteca de sempre continua embaixo
-    const nav = page.getByRole("navigation", { name: "Nesta página" });
-    await expect(
-      nav.getByRole("link", { name: "Meus instrumentos" })
-    ).toBeVisible();
     await expect(
       page.locator("section#acervo").getByRole("heading", { name: "Acervo" })
     ).toBeVisible();
@@ -581,6 +579,8 @@ test.describe("mentorado — shell /jovem", () => {
       const trilha = page.locator(
         'section[aria-labelledby="meus-instrumentos-titulo"]'
       );
+      const feitos = trilha.getByRole("button", { name: /^Feitos/ });
+      if (await feitos.count()) await feitos.click();
       const card = trilha.locator("article", {
         hasText: "Roda da Vida · leitura inicial",
       });
@@ -622,78 +622,74 @@ test.describe("mentorado — shell /jovem", () => {
     await expect(
       page.getByRole("heading", { name: "Mentorada E2E", level: 1 })
     ).toBeVisible();
-    // o desenho é o do perfil de todo mundo: badge de papel no header,
-    // ficha como gaveta (summary), dados como seção e conta no fim
-    // .first: "Mentorado" sai no badge do header e no papel da ficha —
-    // vale o badge, que é o primeiro da página
+    // papel no header, os dados em linhas e a conta no fim
+    // .first: "Mentorado" também pode sair no menu do shell
     await expect(page.getByText("Mentorado").first()).toBeVisible();
-    await expect(
-      page.locator("summary").getByText("Sua ficha no programa")
-    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Seus dados" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Conta" })
+      page.getByRole("heading", { name: "Conta e privacidade" })
     ).toBeVisible();
     await expect(page.getByText(/jovem-e2e@realiza\.test/)).toBeVisible();
     // opt-in colega↔colega (0076): a ficha do jovem não tem WhatsApp — o
     // controle aparece desligado e explicado, nunca escondido
     await expect(
-      page.getByRole("heading", { name: "Privacidade" })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("switch", { name: /Compartilhar meu WhatsApp/ })
+      page.getByRole("switch", { name: "WhatsApp visível para colegas" })
     ).toBeDisabled();
   });
 
-  test("perfil: a faixa nova avisa uma vez — o toast de level-up (024)", async ({
+  test("perfil: a faixa nova vira conquista nova e não volta (spec 042)", async ({
     page,
   }) => {
-    // baseline local abaixo da faixa real: o caminho do encontro
-    // retroativo ou da correção da coordenação (FR-012). A chave é por
-    // ficha (mentorado.id) e só se semeia quando ausente — senão o init
-    // script re-zeraria a baseline na segunda navegação do teste
-    await page.addInitScript((id) => {
-      const k = `realiza:nivel:${id}`;
-      if (localStorage.getItem(k) === null) localStorage.setItem(k, "-1");
-    }, IDS.mentorado);
+    // memória do aparelho sem nenhuma chave vista, com a régua de encontros
+    // já conhecida: o caminho do encontro retroativo ou da correção da
+    // coordenação. Só responde enquanto a página não gravou a dela
+    await page.addInitScript(() => {
+      const ler = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (k: string) {
+        const v = ler.call(this, k);
+        return v === null && k.startsWith("realiza:conquistas:")
+          ? '{"fontes":["encontros"],"vistas":[],"progresso":{}}'
+          : v;
+      };
+    });
     await page.goto("/jovem/perfil");
-    await expect(page.getByText(/^Subiu de nível: /)).toBeVisible();
-    // a baseline gravada segura a próxima visita: um toast por faixa nova.
-    // O assert negativo pede a página hidratada + um respiro — o efeito
-    // do notifier roda no mount, contagem 0 imediata seria falso passe
+    const cartao = page.getByRole("button", { name: /conquistas? novas?/i });
+    await cartao.click();
+    const festa = page.getByRole("dialog");
+    await expect(festa.locator("[data-fase='6']")).toBeVisible();
+    await festa.getByRole("button", { name: "Continuar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goto("/jovem/perfil");
     await expect(
       page.getByRole("heading", { name: "Mentorada E2E", level: 1 })
     ).toBeVisible();
     await page.waitForTimeout(1200);
-    await expect(page.getByText(/^Subiu de nível: /)).toHaveCount(0);
+    await expect(cartao).toHaveCount(0);
   });
 
-  test("perfil edita os dados dele pelo lápis — o gesto do perfil de todos", async ({
+  test("perfil edita os dados dele tocando na linha", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
     const dialog = page.getByRole("dialog");
+    const linha = page.getByRole("button", { name: /^WhatsApp (\(|Adicionar)/ });
     await agirComConfirma(
-      () => page.getByRole("button", { name: "Editar seus dados" }).click(),
+      () => linha.click(),
       () => dialog.isVisible()
     );
     await expect(
-      dialog.getByRole("heading", { name: "Seus dados" })
+      dialog.getByRole("heading", { name: "WhatsApp" })
     ).toBeVisible();
-    await dialog
-      .getByLabel("Seu WhatsApp")
-      .fill("(11) 98888-7777");
-    await dialog.getByRole("button", { name: /Salvar/i }).click();
-    await expect(page.getByText("(11) 98888-7777")).toBeVisible({
-      timeout: 15_000,
-    });
+    await dialog.getByLabel("Seu WhatsApp").fill("(11) 98888-7777");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await expect(linha).toContainText("(11) 98888-7777", { timeout: 15_000 });
     // reverte — o spec é rerodável e o número não é fixture de ninguém
-    await page.getByRole("button", { name: "Editar seus dados" }).click();
-    await page.getByRole("dialog").getByLabel("Seu WhatsApp").fill("");
-    await page.getByRole("dialog").getByRole("button", { name: /Salvar/i }).click();
+    await linha.click();
+    await dialog.getByLabel("Seu WhatsApp").fill("");
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await expect(linha).toContainText("Adicionar", { timeout: 15_000 });
   });
 
   test("pessoas lista a equipe das duplas e o diretório de colegas", async ({

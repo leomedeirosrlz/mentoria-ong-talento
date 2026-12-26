@@ -17,8 +17,8 @@ const FAIXA = [
   new RegExp(String.raw`border-[ltrb]-${LIMA}`, "i"),
   // filete desenhado por sombra interna deslocada
   /shadow-\[inset_0_-?\d+px_0_0_var\(--brand-lime\)\]/,
-  // tracinho em degradê sob o título
-  /h-\[\dpx\][^"\n]*bg-gradient-to-r/,
+  // tracinho ou régua fina em degradê, sob o título ou no topo do cartão
+  /h-(?:\[\dpx\]|0\.5|1)(?![\d.])[^"\n]*bg-(?:gradient-to-|linear-|\[linear-gradient)/,
 ];
 
 describe("verde da marca", () => {

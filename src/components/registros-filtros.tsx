@@ -46,6 +46,8 @@ type Draft = {
   apoio: boolean;
   tardio: boolean;
   ordem: OrdemRegistros;
+  turma: string;
+  periodo: string;
 };
 
 function draftDe(f: FiltrosRegistro, ordem: OrdemRegistros): Draft {
@@ -57,6 +59,8 @@ function draftDe(f: FiltrosRegistro, ordem: OrdemRegistros): Draft {
     apoio: !!f.apoio,
     tardio: !!f.tardio,
     ordem,
+    turma: f.turma ?? TODAS,
+    periodo: f.periodo ?? "ciclo",
   };
 }
 
@@ -74,7 +78,7 @@ export function RegistrosFiltros({
 }: {
   filtros: FiltrosRegistro;
   duplas: DuplaOpcao[];
-  /** cronogramas do recorte `?turma=` — alimenta o chip removível. */
+  /** turmas do escopo: o recorte `?turma=` mora na janela e vira chip. */
   turmas?: Cronograma[];
   maxEncontro: number;
   /** nºs de encontro que TÊM registro no escopo do papel — pílula sem
@@ -181,7 +185,9 @@ export function RegistrosFiltros({
     (draft.dificuldade !== TODAS ? 1 : 0) +
     (draft.dupla !== TODAS ? 1 : 0) +
     (draft.apoio ? 1 : 0) +
-    (draft.tardio ? 1 : 0);
+    (draft.tardio ? 1 : 0) +
+    (draft.turma !== TODAS ? 1 : 0) +
+    (draft.periodo !== "ciclo" ? 1 : 0);
 
   function aplicarDraft() {
     const p = new URLSearchParams();
@@ -191,10 +197,8 @@ export function RegistrosFiltros({
     if (draft.dupla !== TODAS) p.set("dupla", draft.dupla);
     if (draft.apoio) p.set("apoio", "1");
     if (draft.tardio) p.set("tardio", "1");
-    // recorte do panorama não mora no modal, mas é filtro de verdade —
-    // "Aplicar" não pode jogar fora o que as pills montaram
-    if (filtrosRef.current.turma) p.set("turma", filtrosRef.current.turma);
-    if (filtrosRef.current.periodo) p.set("periodo", filtrosRef.current.periodo);
+    if (draft.turma !== TODAS) p.set("turma", draft.turma);
+    if (draft.periodo !== "ciclo") p.set("periodo", draft.periodo);
     if (filtrosRef.current.q) p.set("q", filtrosRef.current.q);
     if (draft.ordem !== "recentes") p.set("ordem", draft.ordem);
     if (grupoRef.current !== "dupla") p.set("grupo", grupoRef.current);
@@ -278,7 +282,7 @@ export function RegistrosFiltros({
     return `/registros${qs ? `?${qs}` : ""}`;
   })();
 
-  const sel = (k: keyof Omit<Draft, "apoio" | "tardio">) => (v: string) =>
+  const sel = (k: keyof Omit<Draft, "apoio" | "tardio" | "ordem"> | "ordem") => (v: string) =>
     setDraft((d) => ({ ...d, [k]: v }));
 
   return (
@@ -303,7 +307,7 @@ export function RegistrosFiltros({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Buscar nos registros"
-              className="pl-8"
+              className="pl-9 md:pointer-fine:pl-9"
             />
           </div>
           <FiltrosButton
@@ -367,6 +371,8 @@ export function RegistrosFiltros({
                   dupla: TODAS,
                   apoio: false,
                   tardio: false,
+                  turma: TODAS,
+                  periodo: "ciclo",
                   // ordenar não é filtro — o Limpar preserva a escolha
                   ordem: d.ordem,
                 }))
@@ -382,6 +388,45 @@ export function RegistrosFiltros({
         }
       >
           <div className="space-y-4">
+            {(turmas.length > 1 || draft.turma !== TODAS) && (
+              <fieldset>
+                <legend className={OVERLINE}>Turma</legend>
+                <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                  <OpcaoPilula nome="flt-turma" valor={TODAS} atual={draft.turma} onSelect={sel("turma")}>
+                    Todas
+                  </OpcaoPilula>
+                  {turmas.map((t) => (
+                    <OpcaoPilula
+                      key={t.id}
+                      nome="flt-turma"
+                      valor={t.id}
+                      atual={draft.turma}
+                      onSelect={sel("turma")}
+                    >
+                      {turmaCurta(t.turma)}
+                    </OpcaoPilula>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            <fieldset>
+              <legend className={OVERLINE}>Período</legend>
+              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                {PERIODO_REGISTROS_OPCOES.map((o) => (
+                  <OpcaoPilula
+                    key={o.valor}
+                    nome="flt-periodo"
+                    valor={o.valor}
+                    atual={draft.periodo}
+                    onSelect={sel("periodo")}
+                  >
+                    {o.rotulo}
+                  </OpcaoPilula>
+                ))}
+              </div>
+            </fieldset>
+
             <fieldset>
               <legend className={OVERLINE}>Sinal</legend>
               <div className="mt-1.5 -mx-1 space-y-0.5">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { CaretDown, ListChecks, Plus, X } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { criarCombinadoJovem, marcarCombinadoFeito } from "@/lib/actions";
 import { formatDate } from "@/lib/ciclo";
 import { demoAtivoClient } from "@/lib/demo/shared";
@@ -74,7 +75,10 @@ export function JovemCombinados({
         const res = await marcarCombinadoFeito(t.id, feito);
         if (res?.error) toast.error(res.error);
         else {
-          if (feito) toast.success("Combinado marcado como feito.");
+          if (feito) {
+            marcaAcaoPropria();
+            toast.success("Combinado marcado como feito.");
+          }
           router.refresh();
         }
       } catch {

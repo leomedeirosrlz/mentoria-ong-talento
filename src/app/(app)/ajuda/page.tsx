@@ -32,16 +32,12 @@ export default async function AjudaPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Ajuda"
-        meta="Perguntas frequentes e o caminho de cada coisa no programa."
-      />
+      <PageHeader title="Ajuda" />
       <AjudaAbas ativa={ativa} base="/ajuda">
         {ativa === "perguntas" ? (
-          <div className="space-y-6">
-            <AjudaMeMostra papeis={papeis} />
-            <AjudaPerguntas perguntas={perguntasPara(papeis, PERGUNTAS)} />
-          </div>
+          <AjudaPerguntas perguntas={perguntasPara(papeis, PERGUNTAS)}>
+            <AjudaMeMostra papeis={papeis} recolhido />
+          </AjudaPerguntas>
         ) : (
           <AjudaComoFunciona
             secoes={secoesPara(papeis, COMO_FUNCIONA)}

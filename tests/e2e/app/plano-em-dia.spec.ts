@@ -157,7 +157,8 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
   test("pós-save oferece 'registrar o próximo também' e preenche o rascunho", async ({
     page,
   }) => {
-    const e3 = await criarEncontro(3, "realizado", -3);
+    // dois encontros no mesmo dia: só assim os campos passam de um pro outro
+    const e3 = await criarEncontro(3, "realizado", -1);
     const e4 = await criarEncontro(4, "realizado", -1);
     await page.goto(`/duplas/${DUPLA_ID}?aba=encontros`);
 
@@ -194,7 +195,7 @@ test.describe("plano pra ficar em dia + registro encadeado (REALIZA-397)", () =>
       () => form3.getByText(/Passo 3 de 3/).isVisible()
     );
     const proximoTambem = linha3.getByRole("button", {
-      name: "Registrar 4º encontro",
+      name: "Registrar também o 4º encontro",
       exact: true,
     });
     await agirComConfirma(

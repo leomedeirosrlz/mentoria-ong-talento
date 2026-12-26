@@ -30,6 +30,7 @@ import {
 } from "@/lib/ciclo";
 import { hrefMaterial } from "@/lib/materiais";
 import { passoRegularizadoVisual } from "@/lib/estado-encontro";
+import type { ProximoRegistro } from "@/lib/registro-contexto";
 import type { DestinoWA } from "@/components/whatsapp-rapido";
 import { WhatsAppRapido } from "@/components/whatsapp-rapido";
 import { AvaliacaoBadge } from "@/components/semaforo";
@@ -170,7 +171,7 @@ export function EncontroRow({
   /** Fila de encontros devendo registro, em ordem de nº (sessão dupla,
    *  REALIZA-397) — o pós-save oferece "Registrar o Nº também?" pro
    *  primeiro que a sessão não cobriu. */
-  proximosRegistros?: { encontroId: string; numero: number }[] | null;
+  proximosRegistros?: ProximoRegistro[] | null;
   /** Passos do guia que a sessão pode cobrir junto do registro (007 US11)
    *  — a mesma régua que o salvarRegistro revalida no servidor. */
   cobertura?: { numero: number; titulo: string }[] | null;
@@ -238,7 +239,10 @@ export function EncontroRow({
   const ehDoc = (m: Material) => m.path?.startsWith("doc:") ?? false;
   const hrefDoMaterial = (m: Material) => {
     const h = hrefMaterial(m);
-    return h && ehDoc(m) ? `${h}?dupla=${duplaId}` : h;
+    // &encontro= deixa o "Voltar" do documento cair neste ponto da lista
+    return h && ehDoc(m)
+      ? `${h}?dupla=${duplaId}${encontro ? `&encontro=${encontro.id}` : ""}`
+      : h;
   };
   const materialHref = material ? hrefDoMaterial(material) : null;
   // a chamada é a ação nº1 na janela do encontro (QW5: 30 min antes a 2h
@@ -744,7 +748,10 @@ export function EncontroRow({
               </EncontroDisclosure>
             </div>
           )}
-          {feito && (
+          {/* pro mentor, ausência não diz nada: a resposta pode existir e não
+              ter sido liberada. Só o especialista, que vê a nota de cada
+              sessão, sabe quando não há */}
+          {feito && (avaliacaoJovem != null || !souMentor || (ehEsp && estrelaJovem == null)) && (
             <div className="space-y-2">
               {avaliacaoJovem ? (
                 <EncontroDisclosure

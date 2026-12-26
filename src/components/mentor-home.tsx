@@ -13,7 +13,6 @@ import {
   formatDiaSemanaHora,
   jornadaDaDupla,
   linkSeguro,
-  numerosRegularizadosDaDupla,
   passoEsp,
   passosDaTrilha,
   rotuloEncontro,
@@ -21,6 +20,7 @@ import {
   toDateStr,
   totalDaTrilha,
 } from "@/lib/ciclo";
+import { turmaLonga } from "@/lib/turma";
 import { limboFechado } from "@/lib/agenda-minha";
 import {
   combinadoDaDupla,
@@ -31,7 +31,8 @@ import { propostoEmDoPlano } from "@/lib/plano-combinado";
 import { hrefMaterial, materiaisDoNumero } from "@/lib/materiais";
 import { getRoteirosPlanos } from "@/lib/queries";
 import { materiaisComRoteiroPlano } from "@/lib/plano-roteiros";
-import { momentoDoMentor } from "@/lib/mentor-proximo";
+import { momentoDoMentor, proximoNumeroLivre } from "@/lib/mentor-proximo";
+import { LinkRegistrar } from "@/components/registro-link";
 import { MateriaisDoEncontro } from "@/components/materiais-do-encontro";
 import { PlanoContestarButton } from "@/components/plano-contestar";
 import { SuaSemanaPlano } from "@/components/sua-semana-plano";
@@ -51,13 +52,16 @@ import type {
   Material,
   Profile,
 } from "@/lib/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { capitalizar, cn } from "@/lib/utils";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
 import { ocupadosAgendados } from "@/lib/sugestoes-encontro";
 import { CombinadoCheck } from "@/components/combinado-check";
-import { DuplaNomes } from "@/components/dupla-nomes";
+import { Avatar } from "@/components/avatar";
+import { Mais } from "@/components/ui/mais";
+import { avatarPublicUrl } from "@/lib/avatar";
+import { fraseDoCombinado } from "@/components/plano-em-dia-pecas";
 import { GuiaAoChegar } from "@/components/guia-liza";
 import { RegistrarRetroativoDialog } from "@/components/registrar-retroativo-dialog";
 import { TrilhaJornada } from "@/components/trilha-jornada";
@@ -99,19 +103,6 @@ export async function MentorHome({
   pedidos?: number;
 }) {
   const hoje = new Date();
-  // "Semana do Nº" é do cronograma da dupla DPP do mentor (0061) — mentor com
-  // duplas em duas turmas vê a da primeira ativa; sem dupla DPP, o vigente
-  // global segue valendo como contexto
-  const cronDaHome =
-    duplas.find((d) => d.trilha !== "especialista" && d.status === "ativa")
-      ?.cronograma_id ??
-    duplas.find((d) => d.trilha !== "especialista")?.cronograma_id ??
-    cronogramaVigente(cronogramas, hoje)?.id ??
-    null;
-  const eventoSemana = eventoDaSemana(
-    eventosDoCronograma(eventos, cronDaHome),
-    hoje
-  );
   // "Semana do Nº encontro" é o calendário DPP — pra especialista a faixa é
   // um dado alheio, tenha ele dupla ou não (every em [] = true cobre o caso
   // de ainda não pareado; um DPP sem dupla segue vendo a semana do ciclo)
@@ -139,6 +130,21 @@ export async function MentorHome({
   );
   const ativas = duplasOrdenadas.filter((d) => !finalizada(d));
   const concluidas = duplasOrdenadas.filter(finalizada);
+  // "Semana do Nº" é do cronograma da dupla DPP em destaque (0061); com duplas
+  // em duas turmas a linha diz de qual fala. Sem dupla DPP, o vigente global
+  const vivasDpp = ativas.filter((d) => d.trilha !== "especialista");
+  const duplasDpp = vivasDpp.length
+    ? vivasDpp
+    : concluidas.filter((d) => d.trilha !== "especialista");
+  const cronDaHome =
+    duplasDpp[0]?.cronograma_id ?? cronogramaVigente(cronogramas, hoje)?.id ?? null;
+  const eventoSemana = eventoDaSemana(
+    eventosDoCronograma(eventos, cronDaHome),
+    hoje
+  );
+  const variasTurmas = new Set(duplasDpp.map((d) => d.cronograma_id)).size > 1;
+  const turmaDaSemana =
+    variasTurmas && duplasDpp[0]?.turma ? turmaLonga(duplasDpp[0].turma) : "turma";
   const encontros = duplas.flatMap((d) => d.encontros);
 
   // roteiros do plano (020): um batch por plano troca o link do corpus
@@ -179,17 +185,12 @@ export async function MentorHome({
       />
       <div className={cn("min-w-0 space-y-4", duplas.length > 1 && "xl:col-span-2")}>
         {termo}
-        <header>
-          <h1 className="text-2xl font-semibold tracking-tight">Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
+        <header className="text-sm text-muted-foreground">
+          <h1 className="inline">Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
           {eventoSemana && !soEspecialista && (
-            <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1.5">
-              <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--brand-lime)]" />
-              <span>
-                <span className="font-medium text-foreground">
-                  Semana do {eventoSemana.numero}º encontro
-                </span>
-                {eventoSemana.fase ? ` · ${eventoSemana.fase}` : ""}
-              </span>
+            <p className="inline">
+              {" "}
+              · Semana do {eventoSemana.numero}º encontro na {turmaDaSemana}
             </p>
           )}
         </header>
@@ -199,29 +200,16 @@ export async function MentorHome({
           depende do empty state. Com zero duplas o empty state logo abaixo
           carrega a mesma copy/CTA, sem duplicar a cobrança */}
       {gradeEspecialistaPendente && duplas.length > 0 && (
-        <div
-          className={cn(
-            "flex flex-col gap-3 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/[0.07] px-4 py-3 sm:flex-row sm:items-center sm:px-5",
-            duplas.length > 1 && "xl:col-span-2"
-          )}
-        >
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            <CalendarPlus
-              size={18}
-              aria-hidden
-              className="mt-0.5 shrink-0 text-[var(--warn-text)]"
-            />
-            <p className="min-w-0 text-sm leading-relaxed text-foreground">
-              Os jovens só conseguem marcar sessões depois que você abrir seus horários de atendimento.
-            </p>
-          </div>
+        <div className={cn("flex items-center gap-3", duplas.length > 1 && "xl:col-span-2")}>
+          <CalendarPlus size={18} aria-hidden className="shrink-0 text-[var(--warn-text)]" />
+          <p className="min-w-0 flex-1 text-sm sm:flex-none">Os jovens ainda não podem marcar.</p>
           {/* com dupla ativa, a decisiva é a do card dela */}
           <Link
             href="/perfil#horarios"
-            className={buttonVariants({
-              variant: ativas.length > 0 ? "outline" : "default",
-              size: "lg",
-            })}
+            className={cn(
+              buttonVariants({ variant: ativas.length > 0 ? "outline" : "default", size: "sm" }),
+              "max-sm:h-auto max-sm:min-h-11 max-sm:whitespace-normal max-sm:text-center"
+            )}
           >
             Configurar horários
           </Link>
@@ -306,14 +294,15 @@ export async function MentorHome({
         // limbo fechado: agendado/remarcado cujo horário previsto (início
         // + duração) já passou. Enquanto a chamada rola o encontro ainda
         // não é cobrança — a régua é a mesma `limboFechado` da agenda
-        const semRegistro = [...encontrosOperacionais]
+        const semRegistroTodos = [...encontrosOperacionais]
           .sort((a, b) => a.numero - b.numero)
-          .find(
+          .filter(
             (e) =>
               !encontroTemConteudo(e, cobertos) &&
               (e.status === "realizado" ||
                 limboFechado(e, hoje.getTime(), cobertos))
           );
+        const semRegistro = semRegistroTodos[0];
         const pendentes = dupla.encaminhamentos
           .filter((t) => t.status === "pendente")
           // vencido primeiro, depois o prazo mais próximo — a mesma ordem
@@ -360,7 +349,6 @@ export async function MentorHome({
         } = momentoDoMentor(encontrosOperacionais, semRegistro, hoje);
         const numeroProximo = (e: Encontro) =>
           ehEsp ? passoEsp(e, dupla.encontros) : e.numero;
-        const hrefRegistrar = (e: Encontro) => `/duplas/${dupla.id}/registrar/${e.id}`;
         // "Agendar próximo encontro" no estado quieto: primeiro número
         // PENDENTE do ciclo — livre = sem row realizada/agendada/remarcada
         // (nao_aconteceu e cancelado voltam a ser agendáveis; o dialog
@@ -368,42 +356,10 @@ export async function MentorHome({
         // Antes era o primeiro livre DEPOIS do agendado: com um buraco
         // atrás (9º marcado, 8º pulado) a home sugeria pular adiante pro
         // 10º — divergia do "resolve na ordem" das outras superfícies
-        const numerosCalendario = new Set(
-          eventosDaDupla
-            .filter((e) => e.tipo === "encontro" && e.numero != null)
-            .map((e) => e.numero!)
-        );
-        const regularizadosOperacionais = numerosRegularizadosDaDupla(
-          dupla,
-          ehEsp ? [] : numerosCalendario
-        );
-        const numerosOcupados = new Set([
-          ...dupla.encontros
-            .filter(
-              (e) =>
-                e.status === "realizado" ||
-                e.status === "agendado" ||
-                e.status === "remarcado"
-            )
-            .map((e) => e.numero),
-          ...regularizadosOperacionais,
-        ]);
-        let seguinteNumero: number | null = null;
-        if (agendado && !suprimirCtaOperacional) {
-          // same queue as alvoAgendamento (ciclo.ts): restarts at the 1st
-          // official step — pre-entry defasados lead the retro catch-up,
-          // they are not a forbidden gap
-          const pisoSeguinte =
-            eventosDaDupla
-              .filter((e) => e.tipo === "encontro" && e.numero != null && e.data != null)
-              .sort((a, b) => a.data!.localeCompare(b.data!))[0]?.numero ?? 1;
-          for (let n = pisoSeguinte; n <= totalDupla; n++) {
-            if (!numerosOcupados.has(n)) {
-              seguinteNumero = n;
-              break;
-            }
-          }
-        }
+        const seguinteNumero =
+          agendado && !suprimirCtaOperacional
+            ? proximoNumeroLivre(dupla, eventosDaDupla, totalDupla)
+            : null;
         const encontroSeguinte =
           seguinteNumero != null
             ? (dupla.encontros.find((e) => e.numero === seguinteNumero) ?? null)
@@ -524,186 +480,180 @@ export async function MentorHome({
         // no mobile (<640px) o card abre sem casca redundante (Proposta A):
         // o banner ink sangra full-bleed e o corpo ganha +32px úteis (328px),
         // preservando o card elevado em grade no sm+ / xl:grid-cols-2.
-        const temCtaPrimarioSemana = Boolean(
-          ativa &&
-            (chamada ||
-              semRegistro ||
-              (!cicloCompleto && !agendado && !operacaoRegularizadaSemCta && !ehEsp))
+        // um botão lima por tela: o do primeiro cartão, o mais urgente
+        const principal = i === 0 ? "default" : "outline";
+        const frase = cn(
+          "font-semibold tracking-tight text-balance",
+          i === 0 ? "text-[1.75rem] leading-tight sm:text-[2rem]" : "text-lg"
+        );
+        const apoio = "mt-1 text-sm text-muted-foreground";
+        const acoes = "mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap";
+        const vencidos = pendentes.filter((t) => t.prazo != null && t.prazo < hojeStr).length;
+        const planoPedeResposta =
+          !!semanaPlano &&
+          (fraseDoCombinado(semanaPlano.resumo, "mentor", jovemNome.split(" ")[0]).cta === "Ver e responder" ||
+            (semanaPlano.estado === "ativo_sem_minha_ciencia" && semanaPlano.contestavel));
+        const blocoPlano = semanaPlano && planoVivo && (
+          <SuaSemanaPlano
+            semana={semanaPlano}
+            perspectiva="mentor"
+            outro={jovemNome.split(" ")[0] ?? "seu jovem"}
+            quem={quemPlano}
+            combinadoHref={`/duplas/${dupla.id}/combinado`}
+            confirmarHref={
+              semanaPlano.resumo.proximo
+                ? `/duplas/${dupla.id}#acordos`
+                : null
+            }
+            // só onde a frase promete "avisar por aqui"; nos demais
+            // estados o gesto mora no ⋯ do plano, na ficha
+            contestar={
+              semanaPlano.estado === "ativo_sem_minha_ciencia" &&
+              semanaPlano.contestavel ? (
+                <PlanoContestarButton
+                  planoId={planoVivo.id}
+                  duplaId={dupla.id}
+                />
+              ) : null
+            }
+            materiais={materiaisDoPasso}
+            acaoSecundaria
+            superficie="faixa"
+          />
         );
         const card = (
           <Card
             mobileFlat
             style={{ "--i": Math.min(i, 10) } as CSSProperties}
-            className="animate-enter sm:overflow-hidden sm:[--card-spacing:--spacing(5)]"
+            className={cn("animate-enter", i > 0 && "max-sm:border-t max-sm:border-border max-sm:pt-5")}
           >
-            {/* banner ink da dupla: no mobile é um bloco com o mesmo raio dos
-                banners do topo e empilha a meta abaixo do nome pra não esmagar o lockup em 3 linhas;
-                no sm+ mantém -mt-(--card-spacing) colado no topo do card */}
-            <CardHeader className="relative overflow-hidden bg-[var(--brand-ink)] text-white max-sm:rounded-(--radius-banner) max-sm:py-4 sm:-mt-(--card-spacing) sm:pb-(--card-spacing) sm:pt-(--card-spacing)">
-              {/* o banner inteiro navega pra ficha (REALIZA-526): stretched
-                  link cobre o header — o "Abrir dupla" fica por cima como
-                  affordance redundante (relative) e o resto é texto inerte.
-                  O stretch NÃO desce pro CardContent: lá dentro vivem CTAs */}
-              <Link
-                href={`/duplas/${dupla.id}`}
-                prefetch={false}
-                aria-label={`Abrir dupla de ${(dupla.mentorado.nome_social ?? dupla.mentorado.nome).split(" ")[0]}`}
-                className="absolute inset-0 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand-lime)]"
-              />
-              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 max-sm:px-4 sm:flex-nowrap sm:items-center">
-                {/* a base larga faz o "Abrir dupla" descer antes de espremer o nome */}
-                <div className="min-w-0 flex-1 basis-64">
-                  <CardTitle className="text-lg font-semibold">
-                    <DuplaNomes
-                      mentor="Você"
-                      mentorado={dupla.mentorado.nome_social ?? dupla.mentorado.nome}
-                      onDark
-                    />
-                  </CardTitle>
-                  {/* o auxiliar executivo que acompanha a dupla — meta discreto
-                      sob o lockup; white/75 garante contraste >= 7:1 no ink */}
-                  {dupla.supervisor && (
-                    <p className="mt-0.5 text-xs text-white/75">
-                      Auxiliar executivo:{" "}
-                      {dupla.supervisor.nome_social ?? dupla.supervisor.nome}
-                    </p>
-                  )}
-                  {(ehEsp || !ativa) && (
-                    <p className="mt-0.5 text-xs text-white/75">
-                      {[ehEsp && "Mentoria especializada", !ativa && "Pausada"]
+            <CardContent className="space-y-4">
+              {/* rosto e nome são o que distingue um cartão do outro */}
+              <div className="relative flex items-center gap-3">
+                <Link
+                  href={`/duplas/${dupla.id}`}
+                  prefetch={false}
+                  aria-label={`Abrir dupla de ${jovemNome.split(" ")[0]}`}
+                  className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <Avatar
+                  papel="mentorado"
+                  nome={jovemNome}
+                  src={dupla.mentorado.avatar_path ? avatarPublicUrl(dupla.mentorado.avatar_path) : null}
+                  size={40}
+                />
+                <div className="min-w-0 flex-1">
+                  <CardTitle className="text-lg font-semibold tracking-tight">{jovemNome}</CardTitle>
+                  {(ehEsp || !ativa || jornada.nos.length < 2) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                      {[
+                        ehEsp && "Mentoria especializada",
+                        !ativa && "Pausada",
+                        jornada.nos.length < 2 && `${feitos}/${totalDupla} ${ehEsp ? "sessões" : "encontros"}`,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
                   )}
-                  {/* a contagem mora na Jornada; sem trilha desenhada, aqui */}
-                  {jornada.nos.length < 2 && (
-                    <p className="mt-0.5 text-xs text-white/75 tabular-nums">
-                      {feitos}/{totalDupla} {ehEsp ? "sessões" : "encontros"}
-                    </p>
-                  )}
-                  {/* prazo de 3 meses da trilha — o diferenciador entre duplas
-                      especialistas concorrentes; a retintada adapta o badge
-                      outline ao banner ink (o componente é superfície clara) */}
+                  {/* o prazo é o que diferencia duas trilhas especialistas */}
                   {ehEsp && (
-                    <div className="mt-2 [&>span]:border-white/30 [&>span]:text-white/80">
+                    <div className="mt-1">
                       <TrilhaPrazoBadge dupla={dupla} />
                     </div>
                   )}
                 </div>
-                {/* affordance redundante sobre o stretched link — o
-                    sinal de "isso navega" fica visível mesmo sem pendência;
-                    o relative o mantém clicável acima do cobertor */}
                 <Link
                   data-guia="inicio-abrir-dupla"
                   href={`/duplas/${dupla.id}`}
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "sm" }),
-                    "group relative -ml-2 text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-[var(--brand-lime)] sm:-mr-2 sm:ml-0"
-                  )}
+                  className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "group relative text-muted-foreground")}
                 >
                   Abrir dupla
-                  <CaretRight
-                    aria-hidden
-                    className="transition-transform group-hover:translate-x-0.5"
-                  />
+                  <CaretRight aria-hidden className="transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </div>
-            </CardHeader>
 
-            <CardContent className="space-y-5 pt-4 sm:pt-0">
-              {/* "Sua semana" (520): próximo encontro no card amarelo e faixa do
-                  plano separada logo abaixo — mesma hierarquia da Home do Jovem */}
-              <section
-                aria-labelledby={`semana-${dupla.id}`}
-                className="space-y-4"
-              >
-                <div
-                  data-guia="inicio-semana"
-                  className={cn(
-                    "rounded-lg p-4",
-                    ativa
-                      ? "bg-[var(--destaque-suave)] border border-[var(--destaque-borda)]"
-                      : "bg-muted/50"
-                  )}
-                >
-                  <h2 id={`semana-${dupla.id}`} className="text-base font-semibold">
-                    Sua semana
-                  </h2>
-                  <div className="mt-2">
+              <section aria-labelledby={`semana-${dupla.id}`} className="space-y-4">
+                <h2 id={`semana-${dupla.id}`} className="sr-only">
+                  Sua semana
+                </h2>
+                <div data-guia="inicio-semana">
                   {!ativa ? (
-                    <p className="font-medium text-muted-foreground">
-                      {dupla.status === "pausada"
-                        ? "Dupla pausada. A coordenação retoma quando for a hora."
-                        : "Dupla encerrada. Os registros continuam aqui."}
-                    </p>
+                    <>
+                      <p className={frase}>{dupla.status === "pausada" ? "Dupla pausada." : "Dupla encerrada."}</p>
+                      <p className={apoio}>
+                        {dupla.status === "pausada"
+                          ? "A coordenação retoma quando for a hora."
+                          : "Os registros continuam aqui."}
+                      </p>
+                    </>
                   ) : chamada && agendado ? (
                     <>
-                      <p className="font-medium">
+                      <p className={frase}>{capitalizar(formatDiaSemanaHora(agendado.data_hora))}</p>
+                      <p className={apoio}>
                         {rotuloDe(agendado)} agendad{ehEsp ? "a" : "o"}
                       </p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
-                        {formatDiaSemanaHora(agendado.data_hora)}
-                      </p>
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                      <div className={acoes}>
                         <a
                           href={chamada}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={buttonVariants({ size: "lg" })}
+                          className={buttonVariants({ variant: principal, size: "lg" })}
                         >
                           <VideoCamera aria-hidden />
                           Entrar na chamada
                           <span className="sr-only"> (abre em nova aba)</span>
                         </a>
                         {comecou && (
-                          <Link
+                          <LinkRegistrar
                             data-guia="registrar"
-                            href={hrefRegistrar(agendado)}
+                            duplaId={dupla.id} encontroId={agendado.id}
                             className={buttonVariants({ variant: "outline", size: "lg" })}
                           >
                             <ClipboardText size={16} />
                             Já terminou? Registrar
-                          </Link>
+                          </LinkRegistrar>
                         )}
                       </div>
                       {registroAntigo && (
                         <p className="mt-3 text-sm text-muted-foreground">
-                          {ehEsp
-                            ? "Também falta o registro de uma sessão anterior. "
-                            : `Também falta o registro do ${registroAntigo.numero}º encontro. `}
-                          <Link
+                          {semRegistroTodos.filter((e) => e.id !== agendado.id).length > 1
+                            ? `Também faltam ${semRegistroTodos.filter((e) => e.id !== agendado.id).length} registros. `
+                            : ehEsp
+                              ? "Também falta o registro de uma sessão anterior. "
+                              : `Também falta o registro do ${registroAntigo.numero}º encontro. `}
+                          <LinkRegistrar
                             data-guia={comecou ? undefined : "registrar"}
-                            href={hrefRegistrar(registroAntigo)}
+                            duplaId={dupla.id} encontroId={registroAntigo.id}
                             className="inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
                           >
                             {ehEsp ? "Registrar sessão" : `Registrar ${registroAntigo.numero}º encontro`}
-                          </Link>
+                          </LinkRegistrar>
                         </p>
                       )}
                     </>
                   ) : semRegistro ? (
                     <>
-                      <p className="font-medium">
-                        {semRegistro.status !== "realizado"
-                          ? `${comArtigo(semRegistro)} estava agendad${ehEsp ? "a" : "o"} e já passou.`
-                          : `${comArtigo(semRegistro)} aconteceu.`}
+                      <p className={frase}>
+                        {semRegistroTodos.length > 1
+                          ? `Falta registrar ${semRegistroTodos.length} ${ehEsp ? "sessões" : "encontros"}`
+                          : ehEsp
+                            ? "Falta registrar a sessão"
+                            : `Falta registrar o ${semRegistro.numero}º encontro`}
                       </p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
-                        {semRegistro.status !== "realizado"
-                          ? "Se rolou, conte como foi."
-                          : "Falta só o registro de como foi."}
-                      </p>
+                      {semRegistro.status !== "realizado" && (
+                        <p className={apoio}>A data já passou. Se rolou, conte como foi.</p>
+                      )}
                       {/* no limbo a pergunta "rolou?" tem duas saídas —
                           registrar (se sim) ou remarcar (se não) */}
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-                        <Link
+                      <div className={acoes}>
+                        <LinkRegistrar
                           data-guia="registrar"
-                          href={`/duplas/${dupla.id}/registrar/${semRegistro.id}`}
-                          className={buttonVariants({ size: "lg" })}
+                          duplaId={dupla.id} encontroId={semRegistro.id}
+                          className={buttonVariants({ variant: principal, size: "lg" })}
                         >
                           <ClipboardText size={16} />
                           {ehEsp ? "Registrar sessão" : `Registrar ${semRegistro.numero}º encontro`}
-                        </Link>
+                        </LinkRegistrar>
                         {semRegistro.status !== "realizado" && (
                           <AgendarEncontroDialog
                             ocupados={ocupadosDupla}
@@ -723,49 +673,47 @@ export async function MentorHome({
                         )}
                       </div>
                       {agendado && agendado.id !== semRegistro.id && (
-                        <p className="mt-3 text-sm">
-                          <span className="font-medium">Próximo marcado:</span>{" "}
+                        <p className="mt-3 text-sm text-muted-foreground">
+                          Próximo marcado:{" "}
                           {rotuloDe(agendado)}, {formatDiaSemanaHora(agendado.data_hora)}.
                           {comecou && (
                             <>
                               {" "}
-                              <Link
-                                href={hrefRegistrar(agendado)}
+                              <LinkRegistrar
+                                duplaId={dupla.id} encontroId={agendado.id}
                                 className="inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
                               >
                                 Já terminou? Registrar
-                              </Link>
+                              </LinkRegistrar>
                             </>
                           )}
                         </p>
                       )}
                     </>
                   ) : cicloCompleto ? (
-                    <p className="font-medium">
+                    <p className={frase}>
                       {ehEsp
                         ? `${totalDupla} sessões concluídas.`
                         : `${totalDupla} encontros concluídos.`}
                     </p>
                   ) : agendado ? (
                     <>
-                      <p className="font-medium">
+                      <p className={frase}>{capitalizar(formatDiaSemanaHora(agendado.data_hora))}</p>
+                      <p className={apoio}>
                         {rotuloDe(agendado)} agendad{ehEsp ? "a" : "o"}
                       </p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
-                        {formatDiaSemanaHora(agendado.data_hora)}
-                      </p>
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                      <div className={acoes}>
                         {/* na hora do encontro o link da chamada é a ação nº1 —
                             chip próprio, não texto corrido (mesmo fix do CC-1) */}
                         {comecou && (
-                          <Link
+                          <LinkRegistrar
                             data-guia="registrar"
-                            href={hrefRegistrar(agendado)}
+                            duplaId={dupla.id} encontroId={agendado.id}
                             className={buttonVariants({ variant: "outline", size: "lg" })}
                           >
                             <ClipboardText size={16} />
                             Já terminou? Registrar
-                          </Link>
+                          </LinkRegistrar>
                         )}
                         {linkSeguro(agendado.link) && (
                           <a
@@ -809,8 +757,8 @@ export async function MentorHome({
                     </>
                   ) : operacaoRegularizadaSemCta ? (
                     <>
-                      <p className="font-medium">Sem encontros a agendar agora.</p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
+                      <p className={frase}>Sem encontros a agendar agora.</p>
+                      <p className={apoio}>
                         O restante do período foi fechado por resumo com a coordenação (sem contar como encontro realizado).
                       </p>
                     </>
@@ -819,33 +767,33 @@ export async function MentorHome({
                     // nunca "ainda não agendado". "não aconteceu" é marcação
                     // de alguém (até do jovem) — o texto aponta o desfazer
                     <>
-                      <p className="font-medium">
+                      <p className={frase}>
                         {rotuloDe(encontroAlvo)}{" "}
                         {encontroAlvo.status === "nao_aconteceu" ||
                         encontroAlvo.status === "cancelado"
                           ? "não aconteceu."
                           : "já passou."}
                       </p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
+                      <p className={apoio}>
                         {encontroAlvo.status === "nao_aconteceu"
                           ? "Remarque quando puder. Se rolou, desfaça a marcação em Abrir dupla."
                           : encontroAlvo.status === "cancelado"
                             ? "Remarque quando puder. Se rolou, registre."
                             : "Se rolou, registre. Se não, remarque."}
                       </p>
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                      <div className={acoes}>
                         {/* nao_aconteceu tem o Desfazer na ficha (undo da
                             marcação); pro cancelado e pro passado o caminho
                             é o registro — o salvarRegistro corrige o status */}
                         {encontroAlvo.status !== "nao_aconteceu" && (
-                            <Link
+                            <LinkRegistrar
                               data-guia="registrar"
-                              href={`/duplas/${dupla.id}/registrar/${encontroAlvo.id}`}
+                              duplaId={dupla.id} encontroId={encontroAlvo.id}
                               className={buttonVariants({ variant: "outline", size: "lg" })}
                             >
                               <ClipboardText size={16} />
                               {ehEsp ? "Registrar sessão" : `Registrar ${encontroAlvo.numero}º encontro`}
-                            </Link>
+                            </LinkRegistrar>
                           )}
                         <AgendarEncontroDialog
                             ocupados={ocupadosDupla}
@@ -858,7 +806,7 @@ export async function MentorHome({
                             (dupla.mentorado.nome_social ?? dupla.mentorado.nome).split(" ")[0]
                           }
                           trigger={
-                            <Button size="lg">
+                            <Button variant={principal} size="lg">
                               <CalendarPlus size={16} />
                               {ehEsp ? "Remarcar sessão" : `Remarcar ${proximoNumero}º encontro`}
                             </Button>
@@ -870,19 +818,22 @@ export async function MentorHome({
                     // na trilha especialista não existe "agendar o próximo":
                     // toda sessão nasce de um pedido aceito (jovem ou staff)
                     // — o dialog daqui criaria a row que a action recusa
-                    <p className="font-medium">
-                      Quando você aceitar um pedido do jovem ou da coordenação,
-                      a sessão aparece aqui.
-                    </p>
+                    <>
+                      <p className={frase}>Sem sessão marcada.</p>
+                      <p className={apoio}>
+                        Quando você aceitar um pedido do jovem ou da coordenação,
+                        a sessão aparece aqui.
+                      </p>
+                    </>
                   ) : (
                     <>
-                      <p className="font-medium">{proximoNumero}º encontro ainda não agendado</p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
+                      <p className={frase}>Marque o {proximoNumero}º encontro</p>
+                      <p className={apoio}>
                         {sugeridoProximo
                           ? `Sugerido: ${formatDate(sugeridoProximo)}`
                           : "Data a combinar"}
                       </p>
-                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                      <div className={acoes}>
                         <AgendarEncontroDialog
                             ocupados={ocupadosDupla}
                           duplaId={dupla.id}
@@ -894,7 +845,7 @@ export async function MentorHome({
                             (dupla.mentorado.nome_social ?? dupla.mentorado.nome).split(" ")[0]
                           }
                           trigger={
-                            <Button size="lg" data-guia="agendar">
+                            <Button variant={principal} size="lg" data-guia="agendar">
                               <CalendarPlus size={16} />
                               Agendar {proximoNumero}º encontro
                             </Button>
@@ -903,52 +854,27 @@ export async function MentorHome({
                       </div>
                     </>
                   )}
-                  {ativa && !suprimirCtaOperacional && faltantes.length > 0 && (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      Encontraram-se sem agendar?{" "}
-                      <RegistrarRetroativoDialog
-                        duplaId={dupla.id}
-                        faltantes={faltantes}
-                        trigger={
-                          <button
-                            type="button"
-                            className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
-                          >
-                            {ehEsp ? "Registrar sessão já realizada" : "Registrar encontro já realizado"}
-                          </button>
-                        }
-                      />
-                    </p>
-                  )}
                 </div>
-                </div>
-                {semanaPlano && planoVivo && (
-                  <SuaSemanaPlano
-                    semana={semanaPlano}
-                    perspectiva="mentor"
-                    outro={jovemNome.split(" ")[0] ?? "seu jovem"}
-                    quem={quemPlano}
-                    combinadoHref={`/duplas/${dupla.id}/combinado`}
-                    confirmarHref={
-                      semanaPlano.resumo.proximo
-                        ? `/duplas/${dupla.id}#acordos`
-                        : null
-                    }
-                    // só onde a frase promete "avisar por aqui"; nos demais
-                    // estados o gesto mora no ⋯ do plano, na ficha
-                    contestar={
-                      semanaPlano.estado === "ativo_sem_minha_ciencia" &&
-                      semanaPlano.contestavel ? (
-                        <PlanoContestarButton
-                          planoId={planoVivo.id}
-                          duplaId={dupla.id}
-                        />
-                      ) : null
-                    }
-                    materiais={materiaisDoPasso}
-                    acaoSecundaria={temCtaPrimarioSemana}
-                    superficie="faixa"
-                  />
+                {planoPedeResposta && blocoPlano}
+              </section>
+
+              {/* pedido de apoio feito pelo próprio mentor: confirma recebimento
+                  em tom de acolhida — não o semáforo de risco da coordenação */}
+              {saude.pediuApoio && dupla.status !== "encerrada" && dupla.status !== "concluida" && (
+                <p className="flex items-start gap-2 text-sm">
+                  <HandHeart size={18} aria-hidden className="mt-0.5 shrink-0 text-[var(--warn-text)]" />
+                  <span>Apoio solicitado. A coordenação vai entrar em contato com você.</span>
+                </p>
+              )}
+
+              <div className="divide-y divide-border/60 border-y border-border/60 empty:hidden">
+                {blocoPlano && !planoPedeResposta && (
+                  <Mais
+                    rotulo="Plano pra ficar em dia"
+                    resumo={`${semanaPlano!.resumo.feitos} de ${semanaPlano!.resumo.total}`}
+                  >
+                    {blocoPlano}
+                  </Mais>
                 )}
                 {!semanaPlano && ativa && materiaisDoPasso.length > 0 && (
                   <MateriaisDoEncontro
@@ -960,69 +886,60 @@ export async function MentorHome({
                     materiais={materiaisDoPasso}
                   />
                 )}
-              </section>
-
-              {/* pedido de apoio feito pelo próprio mentor: confirma recebimento
-                  em tom de acolhida — não o semáforo de risco da coordenação */}
-              {saude.pediuApoio && dupla.status !== "encerrada" && dupla.status !== "concluida" && (
-                <p className="flex items-start gap-2.5 rounded-lg border border-[var(--warn)]/40 bg-[var(--warn)]/8 px-4 py-3 text-sm">
-                  <HandHeart
-                    size={18}
-                    aria-hidden
-                    className="mt-0.5 shrink-0 text-[var(--warn-text)]"
-                  />
-                  <span>
-                    <span className="font-medium">Apoio solicitado.</span>{" "}
-                    A coordenação já foi avisada e vai entrar em contato com você.
-                  </span>
-                </p>
-              )}
-              {/* combinados: mesma superfície, separados por divisória —
-                  pt-5 espelha o space-y-5 acima dela (a régua fica centrada
-                  no mesmo respiro de 20px que separa os blocos) */}
-              <section className="border-t border-border/60 pt-5">
-                <h2 className="text-base font-semibold">Combinados abertos</h2>
-                <div className="mt-2">
-                  {pendentes.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nenhum pendente.</p>
-                  ) : (
+                {pendentes.length > 0 && (
+                  <Mais
+                    rotulo={pendentes.length === 1 ? "1 combinado aberto" : `${pendentes.length} combinados abertos`}
+                    resumo={
+                      vencidos > 0 ? (
+                        <span className="text-[var(--warn-text)]">
+                          {vencidos} {vencidos === 1 ? "vencido" : "vencidos"}
+                        </span>
+                      ) : undefined
+                    }
+                  >
                     <ul className="space-y-1">
-                      {pendentes.slice(0, 4).map((t) => {
-                        // vencido repete a gramática do EncaminhamentosList —
-                        // cor nunca é o único canal (PV-2). O item marca feito
-                        // aqui mesmo — a ficha fica a um toque pelo link
-                        const vencido = t.prazo != null && t.prazo < hojeStr;
-                        return (
-                          <CombinadoCheck
-                            key={t.id}
-                            id={t.id}
-                            duplaId={dupla.id}
-                            descricao={t.descricao}
-                            prazoLabel={t.prazo ? `até ${formatDate(t.prazo)}` : null}
-                            vencido={vencido}
-                          />
-                        );
-                      })}
-                      {/* cap em 4 — o sufixo declara o overflow e leva à ficha (PD-2) */}
+                      {pendentes.slice(0, 4).map((t) => (
+                        // o item marca feito aqui mesmo — a ficha fica a um
+                        // toque pelo link
+                        <CombinadoCheck
+                          key={t.id}
+                          id={t.id}
+                          duplaId={dupla.id}
+                          descricao={t.descricao}
+                          prazoLabel={t.prazo ? `até ${formatDate(t.prazo)}` : null}
+                          vencido={t.prazo != null && t.prazo < hojeStr}
+                        />
+                      ))}
                       {pendentes.length > 4 && (
                         <li>
                           <Link
                             href={`/duplas/${dupla.id}#combinados`}
-                            className="flex min-h-11 items-center gap-2 rounded-md text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
+                            className="flex min-h-11 items-center rounded-md text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8"
                           >
-                            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
                             +{pendentes.length - 4} mais · ver todos
                           </Link>
                         </li>
                       )}
                     </ul>
-                  )}
-                </div>
-              </section>
+                  </Mais>
+                )}
+                {ativa && !suprimirCtaOperacional && faltantes.length > 0 && (
+                  <RegistrarRetroativoDialog
+                    duplaId={dupla.id}
+                    faltantes={faltantes}
+                    trigger={
+                      <Button variant="ghost" className="h-11 w-full justify-start px-0">
+                        {ehEsp ? "Registrar sessão já realizada" : "Registrar encontro já realizado"}
+                      </Button>
+                    }
+                  />
+                )}
+              </div>
               {/* o mapa vem depois do que fazer: quem abre o app uma vez por
                   semana precisa da ação antes das 16 bolinhas */}
-              <div className="border-t border-border/60 pt-5">
+              <div>
               <TrilhaJornada
+                quieta
                 jornada={jornada}
                 statusDupla={dupla.status}
                 duplaId={dupla.id}
@@ -1038,7 +955,7 @@ export async function MentorHome({
 
       {concluidas.length > 0 && (
         <section aria-labelledby="ciclos-concluidos" className="xl:col-span-2 space-y-3">
-          <h2 id="ciclos-concluidos" className="text-base font-semibold">
+          <h2 id="ciclos-concluidos" className="text-lg font-semibold tracking-tight">
             Ciclos concluídos
           </h2>
           {concluidas.map((dupla) => {
@@ -1063,10 +980,7 @@ export async function MentorHome({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold">
-                      <DuplaNomes
-                        mentor="Você"
-                        mentorado={dupla.mentorado.nome_social ?? dupla.mentorado.nome}
-                      />
+                      {dupla.mentorado.nome_social ?? dupla.mentorado.nome}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {SITUACAO_DUPLA_LABEL[situacaoDaDupla(dupla)]} ·{" "}

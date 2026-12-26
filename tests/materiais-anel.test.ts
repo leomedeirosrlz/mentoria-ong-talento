@@ -19,11 +19,6 @@ const SRC = readFileSync(
   "utf8"
 );
 
-const SRC_CARD = readFileSync(
-  path.join(process.cwd(), "src/components/material-card.tsx"),
-  "utf8"
-);
-
 /** Recorta o trecho entre dois marcadores — o assert fica escopado ao
  *  bloco, não ao arquivo inteiro (o ring-inset segue legítimo em outras
  *  superfícies, como o <summary> do "Mais adiante"). */
@@ -65,17 +60,5 @@ describe("anel do card-estante (022/US1)", () => {
     expect(conteudo).not.toContain("{guia}");
     // {guia} entra como irmão do gesto nas 3 variantes do card
     expect(SRC.match(/\{guia\}/g)).toHaveLength(3);
-  });
-
-  it("a âncora do MaterialCard troca ring-inset por outline", () => {
-    // o card compartilhado (spec 029) concentra a classe do link no
-    // linkCls — é lá que o anel mora, sobre a capa opaca
-    const i = SRC_CARD.indexOf("const linkCls");
-    expect(i).toBeGreaterThan(-1);
-    const ancora = SRC_CARD.slice(i, SRC_CARD.indexOf(";", i));
-    expect(ancora).not.toContain("ring-inset");
-    expect(ancora).toContain("focus-visible:outline-2");
-    expect(ancora).toContain("focus-visible:-outline-offset-2");
-    expect(ancora).toContain("focus-visible:outline-ring");
   });
 });

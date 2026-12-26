@@ -53,7 +53,7 @@ export function NumerosSemanaSecao({
   return (
     <section aria-label="Números da semana">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-base font-semibold">Números da semana</h2>
+        <h2 className="sr-only">Números da semana</h2>
         {opcoes.length > 1 && (
           <FilterChipRow
             role="group"
@@ -84,7 +84,7 @@ export function NumerosSemanaSecao({
             pill da turma, link pro dia oficial, "N de M com registro" e a
             barra única lime (REALIZA-176) — "sem data" é trilho, não fatia */}
         <div className="rounded-xl border bg-card p-4">
-          <h3 className="text-base font-semibold">
+          <h3 className="text-sm font-semibold">
             Cobertura do encontro da semana
           </h3>
           <ul className="mt-3 space-y-4">
@@ -143,13 +143,13 @@ export function NumerosSemanaSecao({
             parte e nunca tira a dupla da sua situação. Cada fatia com chip
             lá é atalho pra lista já filtrada (?recorte=) */}
         <div className="rounded-xl border bg-card p-4">
-          <SaudePrograma saude={ag.saude} nivel="h3" linkBase="/duplas" />
+          <SaudePrograma saude={ag.saude} nivel="h3" linkBase="/duplas" compacto />
         </div>
 
         {/* (c) pulso — sinais do registro semanal + a voz do jovem; cada
             número com denominador ou escala, nunca solto */}
         <div className="rounded-xl border bg-card p-4">
-          <h3 className="text-base font-semibold">Pulso da semana</h3>
+          <h3 className="text-sm font-semibold">Pulso da semana</h3>
           <div className="mt-3 space-y-3">
             <div>
               <p className="flex items-baseline justify-between text-xs text-muted-foreground">

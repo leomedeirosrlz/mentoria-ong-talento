@@ -1,15 +1,13 @@
 import { entrarNaDemo, expect, test } from "../helpers";
 
-// REALIZA-203 — /turmas no desenho v1a (card = perfil da turma): banner
-// ink com a sigla ghost + linha de dados, nome canônico + SiglaTurma +
-// StatusBadge, meta "Ciclo … · início → fim", bloco funcional "Semana do
-// encontro N" tintado na cor da turma e a faixa de stats
-// (duplas | mentores | jovens). O card inteiro é link pra
+// REALIZA-203 — /turmas: cada card traz nome canônico + SiglaTurma +
+// StatusBadge, "Ciclo … · início → fim", a "Semana do encontro N" em
+// destaque e o tamanho (duplas, mentores, jovens). O card inteiro é link pra
 // /turmas/<id> — a interação honesta é abrir a T1 e ler a régua lá.
 // Read-only — seguro em qualquer deploy, produção inclusa.
 
-test.describe("demo — /turmas (REALIZA-203 · card v1a)", () => {
-  test("renderiza os cards com banner, bloco funcional e stats; card abre a turma", async ({
+test.describe("demo — /turmas (REALIZA-203)", () => {
+  test("renderiza os cards com a semana e o tamanho; card abre a turma", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
@@ -40,11 +38,11 @@ test.describe("demo — /turmas (REALIZA-203 · card v1a)", () => {
     await expect(t2).toBeVisible();
 
     for (const card of [t1, t2]) {
-      // bloco funcional tintado — "Semana do encontro N — <quando>"
+      // o destaque: a semana em que a turma está
       await expect(card.getByText(/Semana do encontro \d+/)).toBeVisible();
       // badge de estado do cronograma
       await expect(card.getByText(/^Ativ/)).toBeVisible();
-      // faixa de stats — as três legendas do rodapé
+      // o tamanho da turma no rodapé
       for (const rotulo of [/duplas?$/, /mentores?$/, /jovens?$/]) {
         await expect(card.getByText(rotulo).first()).toBeVisible();
       }

@@ -212,7 +212,7 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     // a sugestão vive no "Para fazer agora" — e precisa nomear o autor
     // ("Mentor sugeriu…", o stitch do RLS); sem o stitch cai em "Seu mentor"
     const paraFazer = page.locator('section[aria-labelledby="fazer-titulo"]');
-    // a sugestão pode estar no "e mais N" (a seção mostra 3 por vez) — e o
+    // a sugestão pode estar no "Ver mais N" (a seção mostra 3 por vez) — e o
     // painel fechado nem monta o item: count() único lia a seção antes da
     // montagem/stream e o clique pré-hidratação era no-op, então o expect
     // de 5s estourava com a sugestão atrás do "e mais". Repetir o gesto até
@@ -222,7 +222,7 @@ test.describe("WP6 — especialista do lado do jovem", () => {
       await agirComConfirma(
         async () => {
           const maisItens = paraFazer.getByRole("button", {
-            name: /^e mais \d+/,
+            name: /^Ver mais \d+/,
           });
           if (await maisItens.first().isVisible().catch(() => false)) {
             await maisItens.first().click().catch(() => {});
@@ -241,10 +241,11 @@ test.describe("WP6 — especialista do lado do jovem", () => {
     await expect(
       page.getByText("Mentor E2E sugeriu um especialista pra você")
     ).toBeVisible();
+    await page.getByRole("button", { name: "Ver detalhes" }).click();
     await expect(page.getByText(/Pensando em:/)).toBeVisible();
     await expect(page.getByText("Esp Dois E2E").first()).toBeVisible();
     await expect(page.getByText(DEMANDA_SUG)).toBeVisible();
-    await page.getByRole("button", { name: /Quero seguir/ }).click();
+    await page.getByRole("button", { name: "Aceitar", exact: true }).click();
     await page
       .getByRole("button", { name: /Enviar pedido/ })
       .click();

@@ -204,7 +204,7 @@ Instigantes, estimulam a reflexão e direcionam a atenção do(a) mentorado(a) p
 | "Por que você não resolveu esse problema?" | "O que te impediu de resolver esse problema?" | "Por que" pode soar acusatório |
 | "Você não acha que deveria estudar mais?" | "O que você precisaria para avançar nos estudos?" | Perguntas fechadas e sugestivas encerram a reflexão |
 
-Mais exemplos no documento "Perguntas Eficazes", no material complementar (aba Biblioteca de /materiais).
+Mais exemplos no documento "Perguntas Eficazes", no material complementar (Materiais de apoio, aba Biblioteca).
 
 ### Feedback construtivo
 

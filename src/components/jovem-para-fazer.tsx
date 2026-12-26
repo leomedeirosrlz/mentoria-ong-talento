@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { filaDeAvaliacao } from "@/lib/fila-avaliacao";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
@@ -9,15 +10,12 @@ import {
   CaretDown,
   CheckCircle,
   ClockCounterClockwise,
-  HandHeart,
-  ListChecks,
-  Megaphone,
   ShareNetwork,
   Signature,
-  Sparkle,
   Star,
   XCircle,
 } from "@phosphor-icons/react";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { marcarCombinadoFeito } from "@/lib/actions";
 import { maxEncontros } from "@/lib/ciclo";
 import { demoAtivoClient } from "@/lib/demo/shared";
@@ -25,7 +23,6 @@ import { toast } from "@/lib/toast";
 import {
   pendenciaTemAcao,
   type PendenciaJovem,
-  type TipoPendencia,
 } from "@/lib/pendencias-jovem";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import {
@@ -55,29 +52,6 @@ export type EncontroCtx = {
   esp: boolean;
 };
 
-const ICONE: Record<
-  TipoPendencia,
-  { Icone: typeof Star; cls: string }
-> = {
-  encontro_sem_desfecho: {
-    Icone: CalendarDots,
-    cls: "bg-[var(--warn)]/15 text-[var(--warn-text)]",
-  },
-  registro_retroativo: {
-    Icone: ClockCounterClockwise,
-    cls: "bg-[var(--brand-lime)]/20 text-foreground",
-  },
-  termo: { Icone: Signature, cls: "bg-muted text-muted-foreground" },
-  combinado: { Icone: ListChecks, cls: "bg-muted text-muted-foreground" },
-  avaliacao: {
-    Icone: Star,
-    cls: "bg-[var(--brand-lime)]/20 text-foreground",
-  },
-  especialista: { Icone: Sparkle, cls: "bg-muted text-muted-foreground" },
-  aviso: { Icone: Megaphone, cls: "bg-muted text-muted-foreground" },
-  chamado: { Icone: HandHeart, cls: "bg-muted text-muted-foreground" },
-};
-
 /** Lista única de pendências do jovem (REALIZA-493): a ordem vem pronta do
  *  motor (`derivarPendencias`) — 3 à vista e o resto em "e mais N". O
  *  primeiro item (destaque do motor) ganha a única ação preenchida; os
@@ -96,6 +70,7 @@ export function JovemParaFazer({
   totalAntesPromocao,
   ocultarCombinados = false,
   acaoPrincipal = true,
+  plano,
 }: {
   pendencias: PendenciaJovem[];
   /** alvoId → row + régua da dupla (só encontros viram gesto na tela). */
@@ -122,17 +97,21 @@ export function JovemParaFazer({
   /** Permite rebaixar o 1º item para outline quando o card do próximo encontro
    *  segura o CTA preenchido na 1ª dobra. */
   acaoPrincipal?: boolean;
+  /** O combinado "ficar em dia" como uma linha da lista (só na home): é o
+   *  único lugar da página onde ele aparece e conta nos itens à vista. */
+  plano?: React.ReactNode;
 }) {
   const listaPendencias = ocultarCombinados
     ? pendencias.filter((p) => p.tipo !== "combinado")
     : pendencias;
 
-  if (listaPendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
+  if (!plano && listaPendencias.length === 0 && (totalAntesPromocao ?? 0) > 0) {
     return null;
   }
 
-  const visiveis = listaPendencias.slice(0, maxVisiveis);
-  const resto = listaPendencias.slice(maxVisiveis);
+  const vagas = plano ? maxVisiveis - 1 : maxVisiveis;
+  const visiveis = listaPendencias.slice(0, vagas);
+  const resto = listaPendencias.slice(vagas);
   const ctxItem = {
     encontros,
     pendentes,
@@ -152,12 +131,12 @@ export function JovemParaFazer({
 
   return (
     <section data-guia="jovem-fazer" aria-labelledby={id} className="space-y-3">
-      <h2 id={id} className="font-semibold">
+      <h2 id={id} className="text-lg font-semibold tracking-tight">
         {titulo}
       </h2>
       <Card className="animate-enter" style={{ "--i": 1 } as React.CSSProperties}>
         <CardContent className="p-0">
-          {listaPendencias.length === 0 ? (
+          {listaPendencias.length === 0 && !plano ? (
             <p className="flex items-center gap-3 px-5 py-3.5 text-sm text-muted-foreground">
               <CheckCircle
                 size={18}
@@ -179,10 +158,20 @@ export function JovemParaFazer({
                   />
                 ))}
               </ul>
+              {plano && (
+                <div
+                  className={cn(
+                    "px-5 py-1",
+                    visiveis.length > 0 && "border-t border-border/60"
+                  )}
+                >
+                  {plano}
+                </div>
+              )}
               {resto.length > 0 && (
                 <Collapsible.Root>
-                  <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1 border-t border-border/60 px-5 text-left text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50">
-                    e mais {resto.length}
+                  <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1 border-t border-border/60 px-5 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50">
+                    Ver mais {resto.length}
                     <CaretDown
                       size={14}
                       aria-hidden
@@ -246,7 +235,6 @@ function PendenciaItem({
   primeiroNome: string;
   mediaPorDupla?: ReadonlyMap<string, boolean>;
 }) {
-  const { Icone, cls } = ICONE[p.tipo];
   // no passo final o "Já aconteceu" não existe: perguntar sem oferecer o
   // "sim" deixaria o jovem sem saída, então a linha diz quem confirma
   const ctx =
@@ -271,17 +259,8 @@ function PendenciaItem({
   });
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-full",
-          cls
-        )}
-      >
-        <Icone size={16} />
-      </span>
       <div className="min-w-0 flex-1 basis-44">
-        <p className="text-sm font-medium">{titulo}</p>
+        <p className="text-sm">{titulo}</p>
         {contexto && (
           <p className="mt-0.5 text-xs text-muted-foreground">{contexto}</p>
         )}
@@ -391,46 +370,15 @@ function acoesPendencia({
       );
 
     case "avaliacao": {
-      const alvo = pendentes.find((a) => a.encontroId === p.acao.alvoId);
-      if (!alvo) return null;
-      // dupla conhecida fora do mapa = zero respostas → sem lote,
-      // a copy não promete média; sem duplaId o default otimista vale
-      const temMedia = (a: AvaliacaoPendente) =>
-        a.duplaId ? (mediaPorDupla?.get(a.duplaId) ?? false) : true;
-      const proximas = pendentes
-        .filter((a) => a.encontroId !== alvo.encontroId)
-        .sort(
-          (a, b) =>
-            Date.parse(b.realizado_em ?? "") - Date.parse(a.realizado_em ?? "")
-        )
-        .map((a) => ({ pendente: a, temMedia: temMedia(a) }));
-      if (proximas.length === 0) {
-        return (
-          <AvaliarPendenteButton
-            pendente={alvo}
-            primeiroNome={primeiroNome}
-            variant={cheio}
-            temMedia={temMedia(alvo)}
-          />
-        );
-      }
+      if (!pendentes.some((a) => a.encontroId === p.acao.alvoId)) return null;
       return (
-        <Button
-          data-guia="jovem-avaliar"
+        <AvaliarFila
+          pendentes={pendentes}
+          primeiroNome={primeiroNome}
+          mediaPorDupla={mediaPorDupla}
           variant={cheio}
-          size="sm"
-          onClick={() =>
-            abrirAvaliacaoEncadeada({
-              pendente: alvo,
-              temMedia: temMedia(alvo),
-              primeiroNome,
-              proximas,
-            })
-          }
-        >
-          <Star size={15} aria-hidden />
-          {p.acao.rotulo}
-        </Button>
+          rotulo={p.acao.rotulo}
+        />
       );
     }
 
@@ -600,6 +548,7 @@ function MarcarCombinadoButton({
             if (res?.error) {
               toast.error(res.error);
             } else {
+              marcaAcaoPropria();
               toast.success("Combinado marcado como feito.");
               router.refresh();
             }
@@ -610,6 +559,57 @@ function MarcarCombinadoButton({
       }}
     >
       {marcadoDemo ? "Feito" : pending ? "Salvando…" : "Marcar como feito"}
+    </Button>
+  );
+}
+
+/** "Avaliar": abre direto a avaliação do primeiro da fila e segue pelas
+ *  demais. Usado no Início, em Minha dupla e em Materiais. */
+export function AvaliarFila({
+  pendentes,
+  primeiroNome,
+  mediaPorDupla,
+  variant,
+  rotulo,
+}: {
+  pendentes: AvaliacaoPendente[];
+  primeiroNome: string;
+  mediaPorDupla?: ReadonlyMap<string, boolean>;
+  variant: "default" | "outline";
+  rotulo: string;
+}) {
+  const [alvo, ...resto] = filaDeAvaliacao(pendentes);
+  if (!alvo) return null;
+  // dupla conhecida fora do mapa = zero respostas → sem lote, a copy não
+  // promete média; sem duplaId o default otimista vale
+  const temMedia = (a: AvaliacaoPendente) =>
+    a.duplaId ? (mediaPorDupla?.get(a.duplaId) ?? false) : true;
+  if (resto.length === 0) {
+    return (
+      <AvaliarPendenteButton
+        pendente={alvo}
+        primeiroNome={primeiroNome}
+        variant={variant}
+        temMedia={temMedia(alvo)}
+      />
+    );
+  }
+  return (
+    <Button
+      data-guia="jovem-avaliar"
+      variant={variant}
+      size="sm"
+      onClick={() =>
+        abrirAvaliacaoEncadeada({
+          pendente: alvo,
+          temMedia: temMedia(alvo),
+          primeiroNome,
+          proximas: resto.map((a) => ({ pendente: a, temMedia: temMedia(a) })),
+        })
+      }
+    >
+      <Star size={15} aria-hidden />
+      {rotulo}
     </Button>
   );
 }

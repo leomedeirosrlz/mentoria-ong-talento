@@ -9,14 +9,12 @@ test.describe("demo — aba Adoção, painéis ricos", () => {
   test.beforeEach(async ({ page }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/relatorios/operacionais?aba=adocao");
+    await page.getByRole("button", { name: "Como usam" }).click();
   });
 
   test("heatmap de toques com grade e seletor de superfície", async ({
     page,
   }) => {
-    await expect(
-      page.getByRole("heading", { name: "Como usam" })
-    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Onde tocam" })
     ).toBeVisible();
@@ -95,16 +93,18 @@ test.describe("demo — aba Adoção, painéis ricos", () => {
 
   test("o recorte de papel atravessa os painéis", async ({ page }) => {
     // o chip da régua filtra o cru — os denominadores dos painéis mudam
+    await page.getByRole("button", { name: /^Período e papel/ }).click();
     await page
       .getByRole("group", { name: "Papel" })
       .getByRole("link", { name: "Mentor DPP" })
       .click();
     await expect(page).toHaveURL(/papel=mentor_dpp/);
     await expect(
-      page.getByRole("heading", { name: "Como usam" })
+      page.getByRole("button", { name: /Período e papel.*Mentor DPP/ })
     ).toBeVisible();
+    await page.getByRole("button", { name: "Como usam" }).click();
     await expect(
-      page.getByText(/só Mentor DPP/).first()
+      page.getByText(/só Mentor DPP/).filter({ visible: true }).first()
     ).toBeVisible();
   });
 
@@ -115,6 +115,7 @@ test.describe("demo — aba Adoção, painéis ricos", () => {
   test("explorador: abrir não rouba foco na espera; fechar devolve ao painel", async ({
     page,
   }) => {
+    await page.getByRole("button", { name: "Explorar os dados" }).click();
     await page.getByRole("button", { name: "Abrir o explorador" }).click();
 
     // a fase de espera entrou pelo crossfade — e o foco NÃO viajou pra

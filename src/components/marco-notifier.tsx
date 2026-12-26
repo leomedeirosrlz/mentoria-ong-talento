@@ -1,16 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
-import { Flag, FlagCheckered, Medal, Trophy } from "@phosphor-icons/react";
-import { toast } from "@/lib/toast";
-import { marcosEntre, progressoTrilha, type MarcoJornada } from "@/lib/ciclo";
+import { useEffect, useState } from "react";
+import { CartaoConquista } from "@/components/conquistas/cartao-conquista";
+import { Comemoracao } from "@/components/conquistas/comemoracao";
+import { haJanelaAberta } from "@/components/conquistas/conquistas-novas";
+import type { FestaNova } from "@/components/conquistas/novas";
+import { consomeAcaoPropria } from "@/lib/acao-propria";
+import {
+  marcosEntre,
+  progressoTrilha,
+  type MarcoJornada,
+} from "@/lib/ciclo";
+import type { ConquistaPhosphor, RaridadeConquista } from "@/lib/conquistas";
 import { demoAtivoClient } from "@/lib/demo/shared";
 
-const ICONE_MARCO: Record<MarcoJornada, typeof Flag> = {
-  primeiro: Flag,
-  metade: Medal,
-  reta_final: FlagCheckered,
-  completo: Trophy,
+const ARTE_MARCO: Record<
+  MarcoJornada,
+  { icone: ConquistaPhosphor; forca: RaridadeConquista }
+> = {
+  primeiro: { icone: "flag", forca: "constancia" },
+  metade: { icone: "medal", forca: "marco_grande" },
+  reta_final: { icone: "flagCheckered", forca: "marco_grande" },
+  completo: { icone: "trophy", forca: "lendaria" },
 };
 
 function textoMarco(marco: MarcoJornada, feitos: number, total: number, esp: boolean) {
@@ -43,10 +54,15 @@ function textoMarco(marco: MarcoJornada, feitos: number, total: number, esp: boo
   }
 }
 
-/** Dispara o toast de marco quando `feitos` cruza um limiar. O baseline mora
- *  em localStorage (não em action): cobre registro retroativo, follow-up e
- *  correção feita pela coordenação — qualquer caminho que mude o número. Um
- *  toast só por visita, o mais alto da leva; storage indisponível = sem toast. */
+// na demo, um cartão só na tela, mesmo com várias duplas
+let donoDaDemo: string | null = null;
+const DEMO_VISTA = "realiza:marco:demo-vista";
+
+/** Comemora o marco quando `feitos` cruza um limiar. O baseline mora em
+ *  localStorage (não em action): cobre registro retroativo, follow-up e
+ *  correção feita pela coordenação — qualquer caminho que mude o número. Só o
+ *  mais alto da leva; storage indisponível = silêncio. O maior visto nunca
+ *  desce: correção que apaga um realizado não "des-atinge" o marco. */
 export function MarcoNotifier({
   duplaId,
   feitos,
@@ -58,31 +74,89 @@ export function MarcoNotifier({
   total: number;
   sessao?: boolean;
 }) {
+  const [festa, setFesta] = useState<FestaNova | null>(null);
+  const [aberta, setAberta] = useState(false);
+
   useEffect(() => {
-    // demo: baseline em localStorage persistiria entre visitantes — e com o
-    // dataset fixo `visto` seria sempre == feitos, então nada se perde
-    if (demoAtivoClient() || total <= 0) return;
+    if (total <= 0) return;
+    const demo = demoAtivoClient();
     const chave = `realiza:marco:${duplaId}`;
-    let visto: number;
-    try {
-      const raw = localStorage.getItem(chave);
-      visto = raw == null ? feitos : Number(raw);
-      if (!Number.isFinite(visto)) visto = feitos;
-      // guarda o maior visto: correção que apaga um realizado não "des-atinge"
-      // o marco — o ícone no nó é o que reflete a verdade do momento
-      localStorage.setItem(chave, String(Math.max(visto, feitos)));
-    } catch {
-      return;
-    }
-    const novos = marcosEntre(visto, feitos, total);
-    const marco = novos[novos.length - 1];
-    if (!marco) return;
-    const Icone = ICONE_MARCO[marco];
-    const { titulo, descricao } = textoMarco(marco, feitos, total, sessao);
-    toast.success(titulo, {
-      icon: <Icone size={18} weight="fill" aria-hidden />,
-      description: descricao,
-    });
+    const t = window.setTimeout(() => {
+      let visto = 0;
+      let marco: MarcoJornada | undefined;
+      try {
+        if (demo) {
+          if (sessionStorage.getItem(DEMO_VISTA)) return;
+          if (donoDaDemo && donoDaDemo !== duplaId) return;
+          marco = marcosEntre(0, feitos, total).at(-1);
+          if (marco) donoDaDemo = duplaId;
+        } else {
+          const raw = localStorage.getItem(chave);
+          visto = raw == null ? feitos : Number(raw);
+          if (!Number.isFinite(visto)) visto = feitos;
+          marco = marcosEntre(visto, feitos, total).at(-1);
+          if (!marco) {
+            localStorage.setItem(chave, String(Math.max(visto, feitos)));
+          }
+        }
+      } catch {
+        return;
+      }
+      if (!marco) {
+        setFesta(null);
+        return;
+      }
+      const { titulo, descricao } = textoMarco(marco, feitos, total, sessao);
+      const { icone, forca } = ARTE_MARCO[marco];
+      setFesta({
+        chave: `marco:${marco}`,
+        tambem: [],
+        fonte: "encontros",
+        forca,
+        chamada: "Marco da dupla",
+        titulo,
+        frase: descricao,
+        glifo: { tipo: "phosphor", nome: icone },
+        tom: { cor: "var(--brand-ink)", tinta: "var(--brand-lime)" },
+        chaveSelo: null,
+        barra: {
+          id: "trilha",
+          rotulo: sessao ? "Sessões" : "Encontros",
+          atual: Math.min(feitos, total),
+          alvo: total,
+        },
+        barraDe: demo ? Math.max(0, feitos - 1) : visto,
+      });
+      if (!demo && consomeAcaoPropria() && !haJanelaAberta()) setAberta(true);
+    }, 600);
+    return () => {
+      clearTimeout(t);
+      if (donoDaDemo === duplaId) donoDaDemo = null;
+    };
   }, [duplaId, feitos, total, sessao]);
-  return null;
+
+  useEffect(() => {
+    if (!aberta) return;
+    try {
+      if (demoAtivoClient()) sessionStorage.setItem(DEMO_VISTA, "1");
+      else localStorage.setItem(`realiza:marco:${duplaId}`, String(feitos));
+    } catch {
+      // sem armazenamento não há o que lembrar
+    }
+  }, [aberta, duplaId, feitos]);
+
+  if (!festa) return null;
+  return (
+    <>
+      <CartaoConquista festa={festa} quantas={1} abrir={() => setAberta(true)} />
+      <Comemoracao
+        festas={[festa]}
+        aberta={aberta}
+        aoFechar={() => {
+          setAberta(false);
+          setFesta(null);
+        }}
+      />
+    </>
+  );
 }

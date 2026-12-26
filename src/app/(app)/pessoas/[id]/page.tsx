@@ -4,35 +4,16 @@ import { notFound, redirect } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   ArrowUpRight,
-  Briefcase,
-  Buildings,
-  Cake,
   CaretRight,
   Certificate,
   CheckCircle,
-  CircleHalf,
-  ClipboardText,
-  Clock,
   EnvelopeSimple,
   FileText,
-  GenderIntersex,
-  GraduationCap,
-  HandHeart,
   Handshake,
-  Heart,
-  IdentificationCard,
   LinkedinLogo,
   LockSimple,
-  MapPin,
   NotePencil,
   Path,
-  ShieldCheck,
-  SignOut,
-  Signpost,
-  Sparkle,
-  Target,
-  User,
-  Users,
   UserSwitch,
   Warning,
   WhatsappLogo,
@@ -54,6 +35,7 @@ import {
   ESCOLARIDADE_LABELS,
   formatDate,
   formatDiaMes,
+  formatWhatsApp,
   foraDoPrograma,
   GENERO_LABELS,
   idade,
@@ -76,8 +58,13 @@ import { DuplaAvatares } from "@/components/dupla-avatares";
 import { DuplaNomes } from "@/components/dupla-nomes";
 import { MentoradoActions } from "@/components/mentorado-actions";
 import { PessoaActions } from "@/components/pessoa-actions";
-import { PessoaBanner } from "@/components/pessoa-banner";
+import {
+  GrupoDaFicha,
+  LinhaDaFicha,
+  type LinhaDaFichaDado,
+} from "@/components/pessoa-dados";
 import { PessoaMural, type MuralNota } from "@/components/pessoa-mural";
+import { TITULOS } from "@/components/perfil/dados";
 import { VoltarLink } from "@/components/voltar-link";
 
 export async function generateMetadata({
@@ -95,7 +82,7 @@ export async function generateMetadata({
 const situacaoTxt = (d: { status: string; desfecho?: DuplaDesfecho | null }) =>
   SITUACAO_DUPLA_LABEL[situacaoDaDupla(d)].toLowerCase();
 
-/** Campo da ficha — ícone de escaneio + rótulo uppercase pequeno sobre o
+/** Campo da ficha — ícone de escaneio + rótulo pequeno sobre o
  *  valor: leitura de perfil, não de resposta de formulário. Some quando o
  *  valor é vazio, exceto pra coordenação (`sempre` → "Não informado"
  *  distingue "não preenchido" de "sem permissão": pros demais os sensíveis
@@ -123,37 +110,13 @@ function Linha({
         </span>
       )}
       <div className="min-w-0">
-        <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        <dt className="text-xs text-muted-foreground">
           {rotulo}
         </dt>
         <dd className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
           {valor || <span className="text-muted-foreground">Não informado</span>}
         </dd>
       </div>
-    </div>
-  );
-}
-
-/** Título de subseção do cadastro — foreground + xs: um degrau real acima
- *  dos rótulos de campo (11px muted), abaixo do h2 do card. */
-function SubFicha({ titulo }: { titulo: string }) {
-  return (
-    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-foreground/85">
-      {titulo}
-    </h3>
-  );
-}
-
-/** Chips de informação secundária (áreas, interesses) — fundo neutro claro,
- *  sem o peso do badge secondary. */
-function Chips({ itens }: { itens: string[] }) {
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {itens.map((i) => (
-        <Badge key={i} variant="outline" className="bg-muted font-normal">
-          {i}
-        </Badge>
-      ))}
     </div>
   );
 }
@@ -260,13 +223,12 @@ export default async function PessoaPerfilPage({
       ? {
           bio: perfil.pessoa.bio,
           linkedin: linkSeguro(perfil.pessoa.linkedin),
-          areas: perfil.pessoa.areas ?? [],
+          areas: perfil.pessoa.areas?.length
+            ? perfil.pessoa.areas
+            : (perfil.mentorProfile?.areas ?? []),
           voluntariado: perfil.pessoa.voluntariado,
         }
       : null;
-  const temPerfilPro = !!perfilPro && Boolean(
-    perfilPro.bio || perfilPro.areas.length || perfilPro.voluntariado
-  );
 
   // ---------- ficha de cadastro/matching (0034) ----------
   // Públicas (grant de coluna) preenchem pra quem alcança a página; os 4
@@ -276,7 +238,7 @@ export default async function PessoaPerfilPage({
   const local = [p.cidade, p.uf].filter(Boolean).join(" · ") || null;
   const anos = idade(p.data_nascimento);
   const nascimentoTxt = p.data_nascimento
-    ? `${formatDate(p.data_nascimento)}${anos != null ? ` (${anos} anos)` : ""}`
+    ? `${p.data_nascimento.slice(0, 10).split("-").reverse().join("/")}${anos != null ? ` (${anos} anos)` : ""}`
     : null;
   const interesses = p.interesses ?? [];
   // refs já estreitadas por tipo — cargo/empresa só existem em profile,
@@ -346,36 +308,169 @@ export default async function PessoaPerfilPage({
   // (view *_pessoal); renderizam fechados num Collapsible no fim do Cadastro
   const civis = p.dados_civis ?? null;
   const resp = ment?.responsavel ?? null;
-  const temFicha = Boolean(
-    p.nome_social || local || interesses.length || p.origem ||
-    nascimentoTxt || p.genero || p.cor_raca || p.motivacao || p.pref_genero_par ||
-    (prof && (prof.cargo || prof.empresa || mp)) ||
-    (ment && (ment.escolaridade || ment.objetivos || dispMentoradoTxt))
-  );
-  // grupos do cadastro — o cabeçalho da subseção só aparece quando há pelo
-  // menos um campo visível dentro dele (pra coord `sempre` garante isso)
-  const temPessoal = Boolean(
-    p.nome_social || nascimentoTxt || p.genero || p.cor_raca || local ||
-    (ment && ment.escolaridade)
-  );
-  const temProf = Boolean(prof && (prof.cargo || prof.empresa));
   const lgpdVisivel = Boolean(
     prof && ehStaff && (prof.consent_lgpd_em != null || souCoord)
   );
-  const temPrograma = Boolean(
-    p.origem || p.motivacao || p.pref_genero_par ||
-    (ment && (ment.objetivos || dispMentoradoTxt)) ||
-    lgpdVisivel ||
-    (interesses.length > 0 && !temPerfilPro)
-  );
 
-  // banner generativo — campo = papel; a linha de dados leva até 3 áreas de
-  // atuação PROFISSIONAIS (profile.areas → mentor_profile.areas). Mentor sem
-  // áreas fica só com cidade·uf — interesses são hobbies, só entram no
-  // banner do mentorado (que não tem área profissional)
-  const areasBanner = ehMentorado
-    ? interesses
-    : (prof?.areas?.length ? prof.areas : (mp?.areas ?? []));
+  // ---------- linhas da ficha ----------
+  // só a coordenação edita, e só o que o formulário dela já tem
+  const passoContato = "Identificação e contato";
+  const passoOnde = "Onde vive e origem";
+  const passoFim = "Interesses e objetivos";
+  const passoPessoal = "Dados pessoais";
+  const passoMentor = "Ficha de mentor";
+  const em = (passo: string, campo: string) =>
+    souCoord ? { passo, campo } : undefined;
+  const doJovem = (passo: string, campo: string) =>
+    ment ? em(passo, campo) : undefined;
+  const pessoal = (passoJovem: string, idJovem: string, idEquipe: string) =>
+    ment ? em(passoJovem, idJovem) : em(passoPessoal, idEquipe);
+  const ehMentorDaFicha =
+    !!prof &&
+    (temPapel(prof, "mentor_dpp") || temPapel(prof, "mentor_especialista"));
+  const prefPar = p.pref_genero_par
+    ? PREF_GENERO_LABELS[p.pref_genero_par]
+    : null;
+
+  const contato: LinhaDaFichaDado[] = [
+    {
+      rotulo: TITULOS.whatsapp,
+      valor: p.whatsapp ? formatWhatsApp(p.whatsapp) : null,
+      editar: em(passoContato, ment ? "#em_whatsapp" : "#e_whatsapp"),
+    },
+    {
+      rotulo: "E-mail",
+      valor: p.email,
+      editar: em(passoContato, ment ? "#em_email" : "#e_email"),
+    },
+  ];
+  const sobre: LinhaDaFichaDado[] = [
+    {
+      rotulo: "Nome social",
+      valor: p.nome_social,
+      editar: em(passoContato, ment ? "#em_social" : "#e_social"),
+    },
+    {
+      rotulo: "Nascimento",
+      valor: nascimentoTxt,
+      editar: pessoal(passoContato, "#em_nasc", "#e_nasc"),
+    },
+    {
+      rotulo: "Gênero",
+      valor: p.genero ? GENERO_LABELS[p.genero] : null,
+      editar: pessoal(passoContato, '[name="genero"]', '[name="genero"]'),
+    },
+    {
+      rotulo: "Cor/raça",
+      valor: p.cor_raca ? COR_RACA_LABELS[p.cor_raca] : null,
+      editar: pessoal(passoContato, '[name="cor_raca"]', '[name="cor_raca"]'),
+    },
+    {
+      rotulo: TITULOS.escolaridade,
+      valor: ment?.escolaridade ? ESCOLARIDADE_LABELS[ment.escolaridade] : null,
+      editar: doJovem(passoOnde, '[name="escolaridade"]'),
+    },
+    { rotulo: "Cargo", valor: prof?.cargo },
+    { rotulo: "Empresa", valor: prof?.empresa },
+    { rotulo: TITULOS.bio, valor: perfilPro?.bio },
+    { rotulo: "Áreas de atuação", valor: perfilPro?.areas.join(", ") },
+    { rotulo: "Voluntariado", valor: perfilPro?.voluntariado },
+    {
+      rotulo: TITULOS.interesses,
+      valor: interesses.join(", "),
+      editar: doJovem(passoFim, '[aria-label^="Digite um interesse"]'),
+    },
+    {
+      rotulo: "ONG de origem",
+      valor: ment?.ong_origem,
+      editar: doJovem(passoOnde, "#em_ong"),
+    },
+    {
+      rotulo: "Como chegou",
+      valor: p.origem,
+      editar: doJovem(passoOnde, "#em_origem"),
+    },
+    // trilha de compliance, não perfil: fora da visão de colega
+    {
+      rotulo: "LGPD",
+      valor:
+        prof && lgpdVisivel
+          ? prof.consent_lgpd_em
+            ? `Consentimento em ${formatDate(prof.consent_lgpd_em)}`
+            : "Sem consentimento registrado"
+          : null,
+    },
+    ...(!ment && !ehMentorDaFicha ? [{ rotulo: TITULOS.motivacao, valor: p.motivacao }] : []),
+  ];
+  const mentoria: LinhaDaFichaDado[] = [
+    // situação da 0077: some pra ativo sem histórico de saída
+    {
+      rotulo: "Situação",
+      valor:
+        ment && (foraMent || ment.saiu_em)
+          ? [
+              SITUACAO_MENTORADO_LABEL[ment.situacao ?? "ativo"],
+              ment.saiu_em ? `em ${formatDiaMes(ment.saiu_em)}` : null,
+              ment.motivo_saida,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : null,
+    },
+    ...(ment
+      ? [
+          {
+            rotulo: TITULOS.objetivos,
+            valor: ment.objetivos,
+            editar: em(passoFim, "#em_objetivos"),
+          },
+          {
+            rotulo: TITULOS.disponibilidade,
+            valor: dispMentoradoTxt,
+            editar: em("Disponibilidade semanal", '[role="gridcell"] [tabindex="0"]'),
+          },
+        ]
+      : []),
+    ...(ment || ehMentorDaFicha
+      ? [
+          {
+            rotulo: TITULOS.motivacao,
+            valor: p.motivacao,
+            editar: doJovem(passoFim, "#em_motivacao"),
+          },
+          {
+            rotulo: "Preferência de par",
+            valor: prefPar,
+            editar: ment
+              ? em(passoFim, '[name="pref_genero_par"]')
+              : em(passoMentor, '[name="pref_genero_par"]'),
+          },
+        ]
+      : []),
+  ];
+  const onde: LinhaDaFichaDado[] = [
+    {
+      rotulo: TITULOS.local,
+      valor: local,
+      editar: ment ? em(passoOnde, "#em_cidade") : em(passoPessoal, "#e_cidade"),
+    },
+  ];
+  // o que o termo precisa: atalho pro passo certo, dentro do bloco fechado
+  const civisLinhas: LinhaDaFichaDado[] = [
+    {
+      rotulo: "Dados civis",
+      valor: civis ? "Editar" : null,
+      editar: em(
+        ment ? "Documentos do(a) jovem (termo de participação)" : "Documentos (termo de adesão)",
+        '[name="civis_rg"]'
+      ),
+    },
+    {
+      rotulo: "Responsável legal",
+      valor: resp ? "Editar" : null,
+      editar: doJovem("Responsável legal (autorização de menor)", "#em_parentesco"),
+    },
+  ];
 
   // presença nos encontros de formação do ciclo vs. checklist — os dois
   // sinais num stat só ("formação" aparece uma vez, consolidada)
@@ -411,93 +506,22 @@ export default async function PessoaPerfilPage({
           papel (acesso pendente) cai na home */}
       <VoltarLink fallback={me.role ? "/pessoas" : "/"} />
 
-      {/* capa estilo rede social — banner generativo diz papel + cidade +
-          áreas antes de qualquer leitura; avatar sobreposto, nome como h1,
-          meta e chips de contato (gesto do /perfil, sem modo edição aqui:
-          é a ficha de outra pessoa) */}
-      <header className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-        <PessoaBanner
-          papel={ehMentorado ? "mentorado" : (prof?.role ?? null)}
-          nome={p.nome}
-          cidade={p.cidade}
-          uf={p.uf}
-          areas={areasBanner}
-          seed={p.id}
-        />
+      {/* quem é primeiro (foto, nome, papel), contato logo abaixo */}
+      <header className="rounded-xl bg-card shadow-[var(--shadow-border)]">
         <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-            {/* size-20!/sm:size-24! sobem por cima do style inline que o
-                Avatar fixa via prop (a prop segue ditando o fontSize).
-                relative z-10 é obrigatório: sem posição própria o span do
-                Avatar pinta na camada in-flow e o banner (div relative)
-                cobre a metade que deveria sobrepor a capa */}
+          <div className="flex items-center gap-4 pt-4 sm:pt-5">
             <Avatar
               nome={p.nome}
               src={avatarSrc}
               fallbackSrc={gravatar}
               papel={ehMentorado ? "mentorado" : undefined}
               size={80}
-              className="relative z-10 size-20! -mt-10 ring-4 ring-card outline outline-1 outline-[var(--brand-ink)]/15 sm:size-24! sm:-mt-12"
+              className="shrink-0"
             />
-            {/* contato + ações — chips secundários; edição mora no ⋮ */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {wa && (
-                <a
-                  href={wa}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  <WhatsappLogo aria-hidden />
-                  WhatsApp
-                  <span className="sr-only"> (abre em nova aba)</span>
-                </a>
-              )}
-              {"email" in p && p.email && (
-                <a
-                  href={`mailto:${p.email}`}
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "sm",
-                    className: "max-w-56",
-                  })}
-                >
-                  <EnvelopeSimple aria-hidden />
-                  <span className="truncate">{p.email}</span>
-                </a>
-              )}
-              {/* LinkedIn mora junto dos contatos — links de perfil são
-                  contato, não conteúdo do Sobre */}
-              {perfilPro?.linkedin && (
-                <a
-                  href={perfilPro.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  <LinkedinLogo aria-hidden />
-                  LinkedIn
-                  <span className="sr-only"> (abre em nova aba)</span>
-                </a>
-              )}
-              {souCoord &&
-                (perfil.tipo === "profile" ? (
-                  <PessoaActions
-                    pessoa={perfil.pessoa}
-                    podeExcluir={!perfil.pessoa.user_id && perfil.duplas.length === 0}
-                  />
-                ) : (
-                  <MentoradoActions
-                    mentorado={perfil.pessoa}
-                    temDupla={perfil.duplas.length > 0}
-                    duplaVivaId={duplaVivaMent}
-                  />
-                ))}
-            </div>
-          </div>
-          <h1 className="mt-2.5 text-xl font-semibold tracking-tight sm:text-2xl">
-            {p.nome}
-          </h1>
+            <div className="min-w-0">
+              <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-[2rem]">
+                {p.nome}
+              </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
             {ehMentorado ? (
               <>
@@ -586,16 +610,165 @@ export default async function PessoaPerfilPage({
               <span>{[cargoEmpresa, local].filter(Boolean).join(" · ")}</span>
             )}
           </div>
+            </div>
+          </div>
+            {/* contato + ações — chips secundários; edição mora no ⋮ */}
+            <div className="mt-4 flex flex-wrap items-center gap-1.5">
+              {wa && (
+                <a
+                  href={wa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <WhatsappLogo aria-hidden />
+                  WhatsApp
+                  <span className="sr-only"> (abre em nova aba)</span>
+                </a>
+              )}
+              {"email" in p && p.email && (
+                <a
+                  href={`mailto:${p.email}`}
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "sm",
+                  })}
+                >
+                  <EnvelopeSimple aria-hidden />
+                  E-mail
+                </a>
+              )}
+              {/* LinkedIn mora junto dos contatos — links de perfil são
+                  contato, não conteúdo do Sobre */}
+              {perfilPro?.linkedin && (
+                <a
+                  href={perfilPro.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <LinkedinLogo aria-hidden />
+                  LinkedIn
+                  <span className="sr-only"> (abre em nova aba)</span>
+                </a>
+              )}
+              {souCoord &&
+                (perfil.tipo === "profile" ? (
+                  <PessoaActions
+                    pessoa={perfil.pessoa}
+                    podeExcluir={!perfil.pessoa.user_id && perfil.duplas.length === 0}
+                  />
+                ) : (
+                  <MentoradoActions
+                    mentorado={perfil.pessoa}
+                    temDupla={perfil.duplas.length > 0}
+                    duplaVivaId={duplaVivaMent}
+                  />
+                ))}
+            </div>
         </div>
       </header>
 
+      {/* dados à esquerda; vínculos, currículo, documentos e notas à direita.
+          minmax(0,1fr) evita o min-content estourar a página */}
+      <div
+        className={cn(
+          "grid items-start gap-4",
+          temRail ? "lg:grid-cols-2 lg:[&>*]:min-w-0" : "max-w-3xl"
+        )}
+      >
+        <div className="min-w-0 space-y-4">
+          <section
+            aria-labelledby="ficha-dados"
+            className="rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)] sm:px-5"
+          >
+            <h2 id="ficha-dados" className="text-lg font-semibold tracking-tight">
+              Cadastro
+            </h2>
+            {anos != null && anos < 18 && (
+              <p className="mt-2 rounded-lg bg-[var(--warn-bg)] px-2.5 py-1.5 text-xs text-[var(--warn-text)]">
+                Menor de idade: precisa do termo do jovem assinado e da
+                autorização do responsável.
+                {souCoord && " Confira em Documentos e assinaturas."}
+              </p>
+            )}
+          <GrupoDaFicha titulo="Contato" pessoaId={p.id} linhas={contato} />
+          <GrupoDaFicha titulo="Sobre" pessoaId={p.id} linhas={sobre} />
+          <GrupoDaFicha titulo="Mentoria" pessoaId={p.id} linhas={mentoria} />
+          <GrupoDaFicha titulo="Endereço" pessoaId={p.id} linhas={onde}>
+            {/* dados civis (0046): coord-only e fechados, como sempre */}
+            {souCoord && (
+              <div className="border-t border-border/60 pt-1">
+                <Collapsible.Root>
+                  <Collapsible.Trigger className="group flex min-h-11 w-full items-center gap-1.5 rounded-lg text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <LockSimple size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                    {resp ? "Dados civis e responsável" : "Dados civis"}
+                    <CaretRight
+                      size={14}
+                      aria-hidden
+                      className="ml-auto shrink-0 text-muted-foreground transition-transform duration-150 group-data-[panel-open]:rotate-90"
+                    />
+                  </Collapsible.Trigger>
+                  <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
+                            <dl className="pt-1 sm:grid sm:grid-cols-2 sm:gap-x-8">
+                              <Linha rotulo="Nome civil" valor={civis?.nome_civil} sempre />
+                              <Linha rotulo="RG" valor={civis?.rg} sempre />
+                              <Linha rotulo="CPF" valor={civis?.cpf ? maskCpf(civis.cpf) : null} sempre />
+                              <Linha
+                                rotulo="Nascimento"
+                                valor={civis?.data_nascimento ? formatDate(civis.data_nascimento) : null}
+                                sempre
+                              />
+                              <Linha
+                                rotulo="Endereço"
+                                valor={enderecoTxt(civis?.endereco)}
+                                sempre
+                                className="sm:col-span-2"
+                              />
+                            </dl>
+                            {resp && (
+                              <>
+                                <p className="mt-1 border-t border-border/60 pt-2.5 text-xs font-medium text-muted-foreground">
+                                  Responsável legal{resp.parentesco ? ` · ${resp.parentesco}` : ""}
+                                </p>
+                                <dl className="sm:grid sm:grid-cols-2 sm:gap-x-8">
+                                  <Linha rotulo="Nome civil" valor={resp.nome_civil} sempre />
+                                  <Linha rotulo="RG" valor={resp.rg} sempre />
+                                  <Linha rotulo="CPF" valor={resp.cpf ? maskCpf(resp.cpf) : null} sempre />
+                                  <Linha
+                                    rotulo="Nascimento"
+                                    valor={resp.data_nascimento ? formatDate(resp.data_nascimento) : null}
+                                    sempre
+                                  />
+                                  <Linha
+                                    rotulo="Endereço"
+                                    valor={enderecoTxt(resp.endereco)}
+                                    sempre
+                                    className="sm:col-span-2"
+                                  />
+                                </dl>
+                              </>
+                            )}
+                    <ul className="divide-y divide-border/60 border-t border-border/60">
+                      {civisLinhas
+                        .filter((l) => l.editar)
+                        .map((l) => (
+                          <LinhaDaFicha key={l.rotulo} pessoaId={p.id} {...l} />
+                        ))}
+                    </ul>
+                  </Collapsible.Panel>
+                </Collapsible.Root>
+              </div>
+            )}
+          </GrupoDaFicha>
+          </section>
       {/* resumo da mentoria — faixa leve logo abaixo do header: o estado
           operacional do mentor pra quem opera o programa (capacidade,
           formação consolidada num stat só, termo, disponibilidade);
           experiência e formação externa vão como linhas secundárias */}
       {mp && ehStaff && (
         <section className="rounded-xl bg-card px-4 py-4 shadow-[var(--shadow-border)] sm:px-5">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
             <Handshake size={15} aria-hidden className="shrink-0 text-muted-foreground" />
             {ehMentorHibrido
               ? "Mentoria"
@@ -603,7 +776,7 @@ export default async function PessoaPerfilPage({
                 ? "Mentoria especialista"
                 : "Mentoria DPP"}
           </h2>
-          <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-4">
+          <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-3.5 sm:grid-cols-4 lg:grid-cols-2">
             {/* a pool mostrada é a da trilha (0073); o híbrido tem as duas,
                 cada uma com X/Y e ajuste próprios — a trilha explícita
                 impede o server de derivar a pool do papel primário. O
@@ -677,7 +850,7 @@ export default async function PessoaPerfilPage({
             <Stat rotulo="Disponibilidade" valor={dispTxt ?? "—"} />
           </dl>
           {(souCoord || mp.experiencia_previa || mp.formacao_externa) && (
-            <dl className="mt-1 border-t border-border/60 text-[13px] sm:grid sm:grid-cols-2 sm:gap-x-8">
+            <dl className="mt-1 border-t border-border/60 text-[13px] ">
               <Linha
                 icone={<Path size={15} />}
                 rotulo="Experiência"
@@ -695,332 +868,6 @@ export default async function PessoaPerfilPage({
         </section>
       )}
 
-      {/* minmax(0,1fr) + min-w-0 nos filhos: sem eles o min-content das
-          seções subia pelo grid e estourava a página. items-start impede os
-          cards de esticar até a altura do vizinho. No mobile a coluna
-          principal vem primeiro no DOM (cadastro é o conteúdo primário);
-          no lg o rail estreito cai à direita por ser o segundo filho —
-          e só existe quando tem conteúdo (ficha de colega fica em coluna
-          única, sem a faixa vazia de 340px) */}
-      <div
-        className={cn(
-          "grid items-start gap-4",
-          temRail && "lg:grid-cols-[minmax(0,1fr)_340px]"
-        )}
-      >
-        <div className="min-w-0 space-y-4">
-          {/* vitrine profissional (0030) vira o "Sobre" — bio, áreas,
-              voluntariado e interesses logo abaixo do resumo, como nas
-              redes; o link de LinkedIn subiu pros chips de contato */}
-          {perfilPro && temPerfilPro && (
-            <section className="rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-border)] sm:p-5">
-              <h2 className="flex items-center gap-2 text-base font-semibold">
-                <User size={15} aria-hidden className="shrink-0 text-muted-foreground" />
-                Sobre
-              </h2>
-              {perfilPro.bio && (
-                <p className="mt-3 whitespace-pre-wrap break-words">
-                  {perfilPro.bio}
-                </p>
-              )}
-              {perfilPro.areas.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-xs text-muted-foreground">Áreas de atuação</p>
-                  <div className="mt-1.5">
-                    <Chips itens={perfilPro.areas} />
-                  </div>
-                </div>
-              )}
-              {perfilPro.voluntariado && (
-                <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
-                  <HandHeart size={13} aria-hidden className="mt-0.5 shrink-0" />
-                  <span>
-                    <span className="font-medium">Voluntariado:</span>{" "}
-                    {perfilPro.voluntariado}
-                  </span>
-                </p>
-              )}
-              {interesses.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-xs text-muted-foreground">Interesses</p>
-                  <div className="mt-1.5">
-                    <Chips itens={interesses} />
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* cadastro/matching (0034) — mesma gaveta da seção de
-              documentos: o fôlego inteiro fecha pra não competir com o
-              acompanhamento; um clique abre tudo. Os sensíveis
-              (nascimento, gênero, motivação, pref. de par) só chegam
-              preenchidos pra coordenação via view; `sempre` deixa o "Não
-              informado" explícito pra ela. Subseções com título miúdo +
-              um ícone por campo: leitura de perfil, não formulário */}
-          {(temFicha || souCoord) && (
-            <section className="rounded-xl bg-card text-sm shadow-[var(--shadow-border)]">
-              <Collapsible.Root>
-                <Collapsible.Trigger className="group flex min-h-12 w-full items-center gap-2 rounded-xl px-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5">
-                  <ClipboardText size={15} aria-hidden className="shrink-0 text-muted-foreground" />
-                  <span className="text-sm font-semibold">Cadastro</span>
-                  <CaretRight
-                    size={13}
-                    aria-hidden
-                    className="ml-auto shrink-0 text-muted-foreground transition-transform duration-150 group-data-[panel-open]:rotate-90"
-                  />
-                </Collapsible.Trigger>
-                <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
-                  <div className="border-t border-border/60 px-4 pb-4 pt-1 sm:px-5 sm:pb-5">
-                    {temFicha ? (
-                      <>
-                        {(temPessoal || souCoord) && (
-                          <div className="mt-4">
-                            <SubFicha titulo="Pessoal" />
-                            <dl className="mt-1 sm:grid sm:grid-cols-2 sm:gap-x-8">
-                              <Linha
-                                icone={<IdentificationCard size={15} />}
-                                rotulo="Nome social"
-                                valor={p.nome_social}
-                                sempre={souCoord}
-                              />
-                              <Linha
-                                icone={<Cake size={15} />}
-                                rotulo="Nascimento"
-                                valor={nascimentoTxt}
-                                sempre={souCoord}
-                              />
-                              <Linha
-                                icone={<GenderIntersex size={15} />}
-                                rotulo="Gênero"
-                                valor={p.genero ? GENERO_LABELS[p.genero] : null}
-                                sempre={souCoord}
-                              />
-                              <Linha
-                                icone={<CircleHalf size={15} />}
-                                rotulo="Cor/raça"
-                                valor={p.cor_raca ? COR_RACA_LABELS[p.cor_raca] : null}
-                                sempre={souCoord}
-                              />
-                              <Linha
-                                icone={<MapPin size={15} />}
-                                rotulo="Cidade/UF"
-                                valor={local}
-                                sempre={souCoord}
-                              />
-                              {ment && (
-                                <Linha
-                                  icone={<GraduationCap size={15} />}
-                                  rotulo="Escolaridade"
-                                  valor={ment.escolaridade ? ESCOLARIDADE_LABELS[ment.escolaridade] : null}
-                                  sempre={souCoord}
-                                />
-                              )}
-                            </dl>
-                            {anos != null && anos < 18 && (
-                              <p className="mt-1 rounded-lg bg-[var(--warn-bg)] px-2.5 py-1.5 text-xs text-[var(--warn-text)]">
-                                Menor de idade: precisa do termo dele assinado e da
-                                autorização do responsável.
-                                {souCoord && " Confira Documentos e assinaturas no painel lateral."}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {temProf && prof && (
-                          <div className="mt-5 border-t border-border/60 pt-5">
-                            <SubFicha titulo="Profissional" />
-                            <dl className="mt-1 sm:grid sm:grid-cols-2 sm:gap-x-8">
-                              <Linha
-                                icone={<Briefcase size={15} />}
-                                rotulo="Cargo"
-                                valor={prof.cargo}
-                              />
-                              <Linha
-                                icone={<Buildings size={15} />}
-                                rotulo="Empresa"
-                                valor={prof.empresa}
-                              />
-                            </dl>
-                          </div>
-                        )}
-
-                        {(temPrograma || souCoord) && (
-                          <div className="mt-5 border-t border-border/60 pt-5">
-                            <SubFicha titulo="No programa" />
-                            <dl className="mt-1 sm:grid sm:grid-cols-2 sm:gap-x-8">
-                              {/* situação da 0077 — "Saiu do programa em
-                                  dd/mm · motivo"; some pra ativo sem
-                                  histórico de saída */}
-                              {ment && (foraMent || ment.saiu_em) && (
-                                <Linha
-                                  icone={<SignOut size={15} />}
-                                  rotulo="Situação"
-                                  valor={[
-                                    SITUACAO_MENTORADO_LABEL[
-                                      ment.situacao ?? "ativo"
-                                    ],
-                                    ment.saiu_em
-                                      ? `em ${formatDiaMes(ment.saiu_em)}`
-                                      : null,
-                                    ment.motivo_saida,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                  sempre={souCoord}
-                                />
-                              )}
-                              <Linha
-                                icone={<Signpost size={15} />}
-                                rotulo="Origem"
-                                valor={p.origem}
-                                sempre={souCoord}
-                              />
-                              {ment && (
-                                <Linha
-                                  icone={<Target size={15} />}
-                                  rotulo="Objetivos"
-                                  valor={ment.objetivos}
-                                  sempre={souCoord}
-                                  className="sm:col-span-2"
-                                />
-                              )}
-                              {ment && (
-                                <Linha
-                                  icone={<Clock size={15} />}
-                                  rotulo="Disponível"
-                                  valor={dispMentoradoTxt}
-                                  sempre={souCoord}
-                                />
-                              )}
-                              <Linha
-                                icone={<Heart size={15} />}
-                                rotulo="Motivação"
-                                valor={p.motivacao}
-                                sempre={souCoord}
-                                className="sm:col-span-2"
-                              />
-                              {/* preferência de par só existe pra quem é
-                                  pareado: mentorado e mentor (REALIZA-231) */}
-                              {(ment ||
-                                (prof &&
-                                  (temPapel(prof, "mentor_dpp") ||
-                                    temPapel(prof, "mentor_especialista")))) && (
-                                <Linha
-                                  icone={<Users size={15} />}
-                                  rotulo="Pref. de par"
-                                  valor={p.pref_genero_par ? PREF_GENERO_LABELS[p.pref_genero_par] : null}
-                                  sempre={souCoord}
-                                />
-                              )}
-                              {/* consent_lgpd_em só existe em profiles — mentorado é
-                                  coberto pela autorização do responsável. Trilha de
-                                  compliance, não perfil: fora da visão de colega */}
-                              {prof && lgpdVisivel && (
-                                <Linha
-                                  icone={<ShieldCheck size={15} />}
-                                  rotulo="LGPD"
-                                  valor={
-                                    prof.consent_lgpd_em
-                                      ? `Consentimento em ${formatDate(prof.consent_lgpd_em)}`
-                                      : "Sem consentimento registrado"
-                                  }
-                                  sempre={souCoord}
-                                />
-                              )}
-                              {/* interesses ficam no Cadastro só quando não há card
-                                  Sobre (mentorado e profiles sem apresentação) */}
-                              {interesses.length > 0 && !temPerfilPro && (
-                                <div className="flex items-start gap-2.5 py-3 sm:col-span-2">
-                                  <span aria-hidden className="mt-0.5 shrink-0 text-muted-foreground/70">
-                                    <Sparkle size={15} />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                                      Interesses
-                                    </dt>
-                                    <dd className="mt-1.5">
-                                      <Chips itens={interesses} />
-                                    </dd>
-                                  </div>
-                                </div>
-                              )}
-                            </dl>
-                          </div>
-                        )}
-
-                      </>
-                    ) : (
-                      <p className="mt-2 text-muted-foreground">
-                        Nada preenchido ainda. Edite o cadastro ou peça pra pessoa completar o perfil.
-                      </p>
-                    )}
-
-                    {/* dados civis (0046) — coord-only, fechados por padrão: o que
-                        o termo de adesão precisa, sem pesar a ficha */}
-                    {souCoord && (civis || resp) && (
-                      <div className="mt-5 border-t border-border/60 pt-1">
-                        <Collapsible.Root>
-                          <Collapsible.Trigger className="group flex min-h-9 w-full items-center gap-1.5 rounded-lg py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            <LockSimple size={14} aria-hidden className="shrink-0" />
-                            {resp ? "Dados civis e responsável" : "Dados civis"}
-                            <CaretRight
-                              size={13}
-                              aria-hidden
-                              className="ml-auto shrink-0 transition-transform duration-150 group-data-[panel-open]:rotate-90"
-                            />
-                          </Collapsible.Trigger>
-                          <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
-                            <dl className="pt-1 sm:grid sm:grid-cols-2 sm:gap-x-8">
-                              <Linha rotulo="Nome civil" valor={civis?.nome_civil} sempre />
-                              <Linha rotulo="RG" valor={civis?.rg} sempre />
-                              <Linha rotulo="CPF" valor={civis?.cpf ? maskCpf(civis.cpf) : null} sempre />
-                              <Linha
-                                rotulo="Nascimento"
-                                valor={civis?.data_nascimento ? formatDate(civis.data_nascimento) : null}
-                                sempre
-                              />
-                              <Linha
-                                rotulo="Endereço"
-                                valor={enderecoTxt(civis?.endereco)}
-                                sempre
-                                className="sm:col-span-2"
-                              />
-                            </dl>
-                            {resp && (
-                              <>
-                                <p className="mt-1 border-t border-border/60 pt-2.5 text-xs font-medium text-muted-foreground">
-                                  Responsável legal{resp.parentesco ? ` · ${resp.parentesco}` : ""}
-                                </p>
-                                <dl className="sm:grid sm:grid-cols-2 sm:gap-x-8">
-                                  <Linha rotulo="Nome civil" valor={resp.nome_civil} sempre />
-                                  <Linha rotulo="RG" valor={resp.rg} sempre />
-                                  <Linha rotulo="CPF" valor={resp.cpf ? maskCpf(resp.cpf) : null} sempre />
-                                  <Linha
-                                    rotulo="Nascimento"
-                                    valor={resp.data_nascimento ? formatDate(resp.data_nascimento) : null}
-                                    sempre
-                                  />
-                                  <Linha
-                                    rotulo="Endereço"
-                                    valor={enderecoTxt(resp.endereco)}
-                                    sempre
-                                    className="sm:col-span-2"
-                                  />
-                                </dl>
-                              </>
-                            )}
-                          </Collapsible.Panel>
-                        </Collapsible.Root>
-                      </div>
-                    )}
-                  </div>
-                </Collapsible.Panel>
-              </Collapsible.Root>
-            </section>
-          )}
-
-          {/* supervisão removida (REALIZA-313) */}
         </div>
 
         {/* rail direito — referência operacional: vínculos, documentos
@@ -1034,7 +881,7 @@ export default async function PessoaPerfilPage({
               o que mostrar */}
           {(souCoord || perfil.duplas.length > 0) && (
             <section className="rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-border)] sm:p-5">
-              <h2 className="flex items-center gap-2 text-base font-semibold">
+              <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                 <DuplaIcone />
                 Duplas
               </h2>
@@ -1042,45 +889,70 @@ export default async function PessoaPerfilPage({
                 <p className="mt-2 text-muted-foreground">Nenhuma dupla no histórico.</p>
               ) : (
                 <ul className="mt-2 space-y-1">
-                  {perfil.duplas.map((d) => (
-                    <li key={d.id}>
-                      <Link
-                        href={`/duplas/${d.id}`}
-                        prefetch={false}
-                        className="group flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {d.mentor && d.mentorado && (
-                          <DuplaAvatares
-                            mentor={d.mentor}
-                            mentorado={d.mentorado}
-                            size={32}
+                  {perfil.duplas.map((d) => {
+                    // na ficha de alguém da dupla, o nome dela não se repete
+                    const outro =
+                      d.mentorado?.id === p.id
+                        ? d.mentor
+                        : d.mentor?.id === p.id
+                          ? d.mentorado
+                          : null;
+                    const papelDoOutro = !outro
+                      ? null
+                      : outro === d.mentorado
+                        ? "jovem"
+                        : d.trilha === "especialista"
+                          ? "especialista"
+                          : "mentor";
+                    return (
+                      <li key={d.id}>
+                        <Link
+                          href={`/duplas/${d.id}`}
+                          prefetch={false}
+                          className="group flex min-h-11 items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {outro ? (
+                            <Avatar
+                              nome={outro.nome}
+                              src={outro.avatar_path ? avatarPublicUrl(outro.avatar_path) : null}
+                              size={32}
+                              className="shrink-0"
+                            />
+                          ) : (
+                            d.mentor &&
+                            d.mentorado && (
+                              <DuplaAvatares mentor={d.mentor} mentorado={d.mentorado} size={32} />
+                            )
+                          )}
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm">
+                              {outro ? (
+                                outro.nome
+                              ) : d.mentor && d.mentorado ? (
+                                <DuplaNomes mentor={d.mentor.nome} mentorado={d.mentorado.nome} />
+                              ) : (
+                                "Dupla"
+                              )}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {[
+                                papelDoOutro,
+                                situacaoTxt(d),
+                                d.iniciada_em ? `desde ${formatDate(d.iniciada_em)}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </span>
+                          <ArrowUpRight
+                            size={13}
+                            aria-hidden
+                            className="shrink-0 text-muted-foreground transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-foreground"
                           />
-                        )}
-                        <span className="min-w-0 flex-1">
-                          {/* flex + min-w-0: em block o ellipsis do pai
-                              suprimia o lockup inteiro e o mentorado
-                              sumia; como flex item cada nome corta com
-                              "…" próprio */}
-                          <span className="flex min-w-0 items-center gap-1 text-sm font-medium">
-                            {d.mentor && d.mentorado ? (
-                              <DuplaNomes mentor={d.mentor.nome} mentorado={d.mentorado.nome} truncar />
-                            ) : (
-                              "Dupla"
-                            )}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {situacaoTxt(d)}
-                            {d.iniciada_em ? ` · desde ${formatDate(d.iniciada_em)}` : ""}
-                          </span>
-                        </span>
-                        <ArrowUpRight
-                          size={13}
-                          aria-hidden
-                          className="shrink-0 text-muted-foreground transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-foreground"
-                        />
-                      </Link>
-                    </li>
-                  ))}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
@@ -1151,7 +1023,7 @@ export default async function PessoaPerfilPage({
               pra escrever (ficha de colega) */}
           {(podeAnotar || notas.length > 0) && (
             <section className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight">
                 <NotePencil size={15} aria-hidden className="shrink-0 text-muted-foreground" />
                 Notas
                 <LockSimple

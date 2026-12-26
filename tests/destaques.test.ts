@@ -1116,7 +1116,7 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     expect(mUrg.alvo.innerHTML).not.toContain("w-[3px]");
     expect(
       mUrg.alvo.querySelector("[data-destaque-corpo]")?.className
-    ).toContain("line-clamp-2");
+    ).toContain("sr-only"); // spec 042: banner baixo, o texto fica a um toque
     mUrg.desmontar();
     desmontarAtual = null;
 
@@ -1161,7 +1161,7 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     mInfo.desmontar();
     desmontarAtual = null;
 
-    // Banners achatados (Rodada 2): carrossel 172/196px, cheio 156/180px
+    // spec 042: banner baixo nos três modos, 96px no celular e 120px no desktop
     const mCar = montar(
       createElement(CartaoDestaque, {
         item: cardCadastro,
@@ -1172,7 +1172,7 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     desmontarAtual = mCar.desmontar;
     expect(
       mCar.alvo.querySelector('[data-destaque-modo="carrossel"]')?.className
-    ).toContain("min-h-[172px]");
+    ).toContain("min-h-24");
     mCar.desmontar();
     desmontarAtual = null;
 
@@ -1186,6 +1186,6 @@ describe("CartaoDestaque e BannerCarousel — acaoId, onAcaoCard e pós-drag (Sp
     desmontarAtual = mCheio.desmontar;
     expect(
       mCheio.alvo.querySelector('[data-destaque-modo="cheio"]')?.className
-    ).toContain("min-h-[156px]");
+    ).toContain("sm:min-h-[120px]");
   });
 });

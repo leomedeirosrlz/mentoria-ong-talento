@@ -36,7 +36,7 @@ export function ContatoLinha({
   const nome = c.nome_social || c.nome || "?";
   const wa = waLink(c.whatsapp, msgApresentacaoJovem(nomeJovem));
   return (
-    <li className={cn("flex items-center gap-3 first:pt-0 last:pb-0", compacto ? "py-1.5" : "py-3")}>
+    <li className={cn("@container flex items-center gap-3 px-0.5 first:pt-0 last:pb-0", compacto ? "py-1.5" : "py-3")}>
       <Link
         href={`/jovem/pessoas/${c.id}`}
         prefetch={false}
@@ -67,7 +67,7 @@ export function ContatoLinha({
             )}
           >
             <EnvelopeSimple size={15} aria-hidden />
-            <span className="sr-only sm:not-sr-only sm:inline">E-mail</span>
+            <span className="sr-only @[26rem]:not-sr-only @[26rem]:inline">E-mail</span>
           </a>
         )}
         {wa && (
@@ -82,7 +82,7 @@ export function ContatoLinha({
             )}
           >
             <WhatsappLogo size={15} aria-hidden />
-            <span className="sr-only sm:not-sr-only sm:inline">WhatsApp</span>
+            <span className="sr-only @[26rem]:not-sr-only @[26rem]:inline">WhatsApp</span>
             <span className="sr-only"> (abre em nova aba)</span>
           </a>
         )}

@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { Lifebuoy } from "@phosphor-icons/react";
 import type { ChamadoFilaItem, ChamadoTimelineItem, Profile } from "@/lib/types";
 import { CHAMADO_CATEGORIA_LABEL } from "@/lib/ciclo";
 import { cn } from "@/lib/utils";
 import { ChamadoDetalhe } from "@/components/chamado-detalhe";
+import { Mais } from "@/components/ui/mais";
 import { ChamadoStatusBadge, UrgenciaMarca, relTempo } from "@/components/chamados-shared";
 
 /** O que o jovem lê no lugar do nome interno da categoria (o gravado não muda). */
@@ -41,6 +41,53 @@ export function JovemChamados({
   cSel: string | null;
 }) {
   const router = useRouter();
+  const vivos = itens.filter(
+    (c) => c.status === "aberto" || c.status === "em_atendimento"
+  );
+  const resolvidos = itens.filter((c) => !vivos.includes(c));
+  const linha = (c: ChamadoFilaItem, i: number) => (
+            <li
+              key={c.id}
+              className="animate-enter min-w-0"
+              style={{ "--i": Math.min(i, 10) } as CSSProperties}
+            >
+              {/* mesma linha de duas linhas da fila: assunto em cima,
+                  contexto+tempo e o status embaixo. O contexto do jovem é
+                  a categoria — o "dupla de" da fila repetiria o nome dele.
+                  O número CHA não aparece: é ruído de protocolo */}
+              <Link
+                href={`/jovem?c=${c.id}#apoio`}
+                prefetch={false}
+                aria-current={cSel === c.id ? "true" : undefined}
+                className={cn(
+                  "-mx-2 block min-h-11 rounded-lg px-2 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:-mx-3 sm:px-3",
+                  cSel === c.id ? "bg-muted/70" : "hover:bg-muted/40"
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  <p className="min-w-0 flex-1 break-words text-sm leading-snug">
+                    {c.assunto}
+                  </p>
+                  {c.categoria === "urgencia" && (
+                    <UrgenciaMarca className="mt-px" />
+                  )}
+                </div>
+                <div className="mt-1 flex items-center gap-2">
+                  <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                    {[CATEGORIA_JOVEM[c.categoria], relTempo(c.updated_at)]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <ChamadoStatusBadge
+                    status={c.status}
+                    dono={c.atribuido_nome}
+                    visao="autor"
+                    className="shrink-0"
+                  />
+                </div>
+              </Link>
+            </li>
+  );
   // REALIZA-424: sem pedidos a seção não ocupa a tela — a home já tem o
   // botão de pedir ajuda, um card vazio aqui só repete espaço
   if (itens.length === 0 && !(detalhe && cSel === detalhe.chamado.id)) {
@@ -52,19 +99,10 @@ export function JovemChamados({
       aria-labelledby="jovem-chamados-titulo"
       className="scroll-mt-20 rounded-xl bg-card p-5 shadow-[var(--shadow-border)] sm:p-6"
     >
-      <div className="flex items-center gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--role-mentorado)]/30 text-foreground">
-          <Lifebuoy size={17} aria-hidden />
-        </span>
-        <div>
-          <h2 id="jovem-chamados-titulo" className="text-sm font-semibold">
-            Meus pedidos de ajuda
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            O que você pediu e o que a equipe respondeu. Só você e a equipe veem.
-          </p>
-        </div>
-      </div>
+      <h2 id="jovem-chamados-titulo" className="text-lg font-semibold tracking-tight">
+        Meus pedidos de ajuda
+      </h2>
+      <p className="text-xs text-muted-foreground">Só você e a equipe veem.</p>
 
       {detalhe && cSel === detalhe.chamado.id ? (
         <div className="mt-4">
@@ -88,51 +126,22 @@ export function JovemChamados({
           “Pedir ajuda” da sua home.
         </p>
       ) : (
-        <ul className="mt-4 divide-y divide-border/60 border-t border-border/60">
-          {itens.map((c, i) => (
-            <li
-              key={c.id}
-              className="animate-enter min-w-0"
-              style={{ "--i": Math.min(i, 10) } as CSSProperties}
+        <>
+          {vivos.length > 0 && (
+            <ul className="mt-3 divide-y divide-border/60 border-t border-border/60">
+              {vivos.map(linha)}
+            </ul>
+          )}
+          {resolvidos.length > 0 && (
+            <Mais
+              rotulo="Resolvidos"
+              resumo={String(resolvidos.length)}
+              className="mt-2 border-t border-border/60"
             >
-              {/* mesma linha de duas linhas da fila: assunto em cima,
-                  contexto+tempo e o status embaixo. O contexto do jovem é
-                  a categoria — o "dupla de" da fila repetiria o nome dele.
-                  O número CHA não aparece: é ruído de protocolo */}
-              <Link
-                href={`/jovem?c=${c.id}#apoio`}
-                prefetch={false}
-                aria-current={cSel === c.id ? "true" : undefined}
-                className={cn(
-                  "-mx-2 block min-h-11 rounded-lg px-2 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:-mx-3 sm:px-3",
-                  cSel === c.id ? "bg-muted/70" : "hover:bg-muted/40"
-                )}
-              >
-                <div className="flex items-start gap-2">
-                  <p className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">
-                    {c.assunto}
-                  </p>
-                  {c.categoria === "urgencia" && (
-                    <UrgenciaMarca className="mt-px" />
-                  )}
-                </div>
-                <div className="mt-1 flex items-center gap-2">
-                  <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                    {[CATEGORIA_JOVEM[c.categoria], relTempo(c.updated_at)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  <ChamadoStatusBadge
-                    status={c.status}
-                    dono={c.atribuido_nome}
-                    visao="autor"
-                    className="shrink-0"
-                  />
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+              <ul className="divide-y divide-border/60">{resolvidos.map(linha)}</ul>
+            </Mais>
+          )}
+        </>
       )}
     </section>
   );

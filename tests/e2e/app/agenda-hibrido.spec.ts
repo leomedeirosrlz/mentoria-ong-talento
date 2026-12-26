@@ -55,7 +55,7 @@ test.describe("agenda do mentor híbrido", () => {
       .click();
     await page.waitForURL((url) => url.searchParams.get("visao") === "especialista");
     await expect(
-      page.getByText(/Mentoria especializada · até 5 sessões/)
+      page.getByRole("region", { name: "Suas trilhas" })
     ).toBeVisible();
     await expect(
       tablistModos(page).getByRole("tab", { name: "Especialista" })
@@ -92,7 +92,7 @@ test.describe("agenda do mentor híbrido", () => {
 
       // default agora é a visão especialista
       await expect(
-        page.getByText(/Mentoria especializada · até 5 sessões/)
+        page.getByRole("region", { name: "Suas trilhas" })
       ).toBeVisible();
       await expect(
         tablistModos(page).getByRole("tab", { name: "Especialista" })

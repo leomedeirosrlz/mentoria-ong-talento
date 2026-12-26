@@ -74,66 +74,24 @@ test.describe("agenda — overlay de disponibilidade do mentor (REALIZA-24)", ()
     await loginComSenha(page, EMAIL, SENHA);
   });
 
-  test("mentor vê legenda, células tintas e o detalhe do dia", async ({
+  test("mentor liga os horários livres e o dia diz quem pode", async ({
     page,
   }) => {
-    // WP3: a agenda do mentor abre em "Minha agenda" — o overlay vive na
-    // aba calendário
     await page.goto("/agenda?aba=calendario");
-
-    // legenda "Disponibilidade:" com os três estados — só existe porque
-    // algum lado tem grade preenchida
-    await expect(page.getByText("Disponibilidade:")).toBeVisible();
-    await expect(
-      page.getByText("Você livre", { exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByText("Mentorado livre", { exact: true })
-    ).toBeVisible();
-    await expect(
-      page.getByText("Ambos livres", { exact: true })
-    ).toBeVisible();
-
-    // células tintas: o aria-label do dia carrega quem tá livre — sábado é
-    // só do mentor ("você livre"), ter/qui cruzam com a mentorada
-    const celVoce = page
-      .getByRole("button", { name: /, você livre$/ })
-      .first();
-    const celAmbos = page
-      .getByRole("button", { name: /, ambos livres$/ })
-      .first();
-    await expect(celVoce).toBeVisible();
-    await expect(celAmbos).toBeVisible();
-
-    // o split "ambos" desenha um gradiente diagonal inline na célula —
-    // o marcador estável é data-tinta (o swatch da legenda não é célula,
-    // então o filtro fica dentro do gridcell)
-    await expect(
-      page
-        .locator('div[role="gridcell"] button span[data-tinta="ambos"]')
-        .first()
-    ).toBeAttached();
+    const chave = page.getByRole("checkbox", { name: "Mostrar horários livres" });
+    await expect(chave).not.toBeChecked();
+    await expect(page.locator("[data-tinta]")).toHaveCount(0);
+    await chave.check();
+    await expect(page.locator('[data-tinta="ambos"]').first()).toBeAttached();
 
     const detalhe = page.locator(
       'section[aria-label="Detalhe do dia selecionado"]'
     );
-
-    // dia "ambos": a linha nomeia os dois lados com o período de cada um
-    await celAmbos.click();
-    const linhaAmbos = detalhe.getByText(/Disponível neste dia:/);
-    await expect(linhaAmbos).toBeVisible();
-    await expect(linhaAmbos).toContainText("você");
-    await expect(linhaAmbos).toContainText("Mentorada");
-    // período da grade — "à noite" (os dois lados marcam só noite)
-    await expect(linhaAmbos).toContainText("à noite");
-
-    // dia "só mentor": a linha lista só o lado livre — o nome da mentorada
-    // não pode entrar
-    await celVoce.click();
-    const linhaVoce = detalhe.getByText(/Disponível neste dia:/);
-    await expect(linhaVoce).toBeVisible();
-    await expect(linhaVoce).toContainText("você");
-    await expect(linhaVoce).not.toContainText("Mentorada");
+    await page.getByRole("button", { name: /livres à noite$/ }).first().click();
+    await expect(detalhe.getByText(/^Você e .+ livres à noite$/)).toBeVisible();
+    // sábado é só do mentor
+    await page.getByRole("button", { name: /Você livre à noite$/ }).first().click();
+    await expect(detalhe.getByText("Você livre à noite")).toBeVisible();
   });
 
   test("coordenação não vê overlay — nem na visão de mês", async ({
@@ -142,21 +100,15 @@ test.describe("agenda — overlay de disponibilidade do mentor (REALIZA-24)", ()
     await relogar(page, COORD_EMAIL, COORD_SENHA);
     await page.goto("/agenda?aba=calendario");
 
-    // a visão default da coord é "semana"; troca pra "mês" — o overlay é
-    // prop só do mentor (undefined pra coord), a grade não pinta pra ela
-    await page
-      .locator("label", {
-        has: page.locator('input[name="agenda-visao"][value="mes"]'),
-      })
-      .click();
-
     await expect(page.locator('div[role="grid"]')).toBeVisible();
-    await expect(page.getByText("Disponibilidade:")).toHaveCount(0);
+    await expect(
+      page.getByRole("checkbox", { name: "Mostrar horários livres" })
+    ).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: /livre/ })
     ).toHaveCount(0);
     await expect(
-      page.locator('div[role="gridcell"] button span[data-tinta]')
+      page.locator("[data-tinta]")
     ).toHaveCount(0);
   });
 });

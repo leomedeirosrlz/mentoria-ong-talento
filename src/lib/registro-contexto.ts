@@ -111,13 +111,35 @@ export function combinadosPendentesDaDupla(dupla: Dupla): Encaminhamento[] {
     .sort((a, b) => (a.prazo ?? "9999").localeCompare(b.prazo ?? "9999"));
 }
 
+export type ProximoRegistro = {
+  encontroId: string;
+  numero: number;
+  dataHora: string | null;
+};
+
+/** Dois encontros feitos no mesmo dia dividem data, duração e avaliação, e o
+ *  segundo registro já abre com elas. Em dias diferentes nada passa: a data e
+ *  a nota do anterior iriam parar no encontro errado. `dataRealizada` é o
+ *  valor do campo, já no fuso do programa (UTC-3 fixo). */
+export function mesmaSessao(
+  dataRealizada: string,
+  dataHoraDoProximo: string | null
+): boolean {
+  const alvo = dataHoraDoProximo ? new Date(dataHoraDoProximo).getTime() : NaN;
+  if (Number.isNaN(alvo) || !dataRealizada) return false;
+  return (
+    new Date(alvo - 3 * 60 * 60 * 1000).toISOString().slice(0, 10) ===
+    dataRealizada.slice(0, 10)
+  );
+}
+
 /** Encontros que ainda devem registro, em ordem de número — a fila do
  *  "Registrar o Nº também" no pós-save. Inclui realizado sem registro e
  *  agendado/remarcado já vencido; futuro com data fica de fora. */
 export function filaRegistrosPendentes(
   dupla: Dupla,
   opts: { excluirEncontroId?: string; agora: Date }
-): { encontroId: string; numero: number }[] {
+): ProximoRegistro[] {
   // coberto pela sessão combinada já tem conteúdo (o da âncora) — fora da
   // fila, senão o "registrar também" ofereceria um passo já entregue (018)
   const encontros = encontrosComRegularizacao(dupla);
@@ -134,7 +156,7 @@ export function filaRegistrosPendentes(
             new Date(e.data_hora) <= opts.agora))
     )
     .sort((a, b) => a.numero - b.numero)
-    .map((e) => ({ encontroId: e.id, numero: e.numero }));
+    .map((e) => ({ encontroId: e.id, numero: e.numero, dataHora: e.data_hora }));
 }
 
 /** Passos do guia que a MESMA sessão pode cobrir junto do registro (007 US11):

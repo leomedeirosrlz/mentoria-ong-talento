@@ -181,6 +181,9 @@ test.describe("relatorios — cards da Liza (456)", () => {
     // o card vigente renderiza na seção; o hash dele ('hash-e2e-2') difere
     // do contexto real calculado na hora → badge "Desatualizado"
     await page.goto("/relatorios/operacionais?aba=aderencia");
+    await page
+      .getByRole("button", { name: /^Perguntar à Liza sobre esta aba/ })
+      .click();
     await expect(
       page.getByText(/Resposta de teste/).first()
     ).toBeVisible();

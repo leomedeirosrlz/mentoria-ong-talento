@@ -2,24 +2,35 @@
 
 Ler quando tocar qualquer UI. Convenção geral: **classes Tailwind direto no JSX** — não existe nem deve existir componente de tipografia. Referências vivas: `src/components/page-header.tsx` (título/meta de página) e `src/components/ui/label.tsx` (label de campo).
 
+## Achar em 3 segundos (spec 042)
+
+Quem abre a tela tem uma pergunta. A resposta precisa ser achada em até 3 segundos, sem ler a página. Antes de desenhar, escreva: **a pergunta, o elemento que responde, a ação e o que sai do primeiro olhar (e para onde vai)**.
+
+- **Uma coisa domina.** Um elemento de nível 1 por tela: o número, o próximo encontro ou o nome. Se a foto da tela reduzida a 25% não mostra um vencedor, a hierarquia falhou.
+- **Número grande com uma palavra**, nunca número dentro de frase: `Placar` (`src/components/ui/placar.tsx`), até quatro.
+- **Item de lista: uma âncora, uma linha de apoio, um estado, uma ação.** O resto mora na ficha, no ⋯ ou em `Mais` (`src/components/ui/mais.tsx`).
+- **Uma linha de filtros.** Busca, até quatro atalhos e `Filtros` para o resto.
+- **O conteúdo começa na primeira dobra.** Importar, exportar e configurar vão para o ⋯.
+- **Nada some do produto.** O que sai do primeiro olhar tem endereço novo, a um toque, com nome claro.
+- **Estado continua escrito.** Ícone acompanha a palavra, não substitui.
+
 ## Hierarquia de texto — escala (papel → classes)
 
-- **Título de página (h1):** `text-2xl font-semibold tracking-tight` (+`text-balance` no `PageHeader`). Kicker opcional acima do h1: `text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground`. Meta sob o h1: `mt-1.5 text-sm text-muted-foreground`.
-- **Título de seção/card:** `text-base font-semibold` (ou `font-semibold` a sós, que já é `text-base`); seções maiores de página chegam a `sm:text-lg` com `tracking-tight`. Sub-seção dentro de card/ficha: `text-sm font-semibold`.
-- **Rótulo de grupo (eyebrow):** `text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground` — padrão dominante (80+ usos); sempre caixa-alta, sempre muted.
-- **Título de item/linha:** `text-sm font-medium` em linhas de lista; `text-sm font-semibold` quando o item é o dado-âncora (nome da dupla, evento); `font-semibold` a sós em títulos de card-trabalho (cards de dupla/visão). Nunca peso normal nem `text-muted-foreground`.
-- **Corpo:** `text-sm` (ou o tamanho herdado do container). Texto explicativo/secundário: `text-sm text-muted-foreground`.
-- **Metadado** (data, contador, origem, info de apoio): `text-xs text-muted-foreground` — par dominante (500+ usos). Micro-meta de linha densa: `text-[11px] text-muted-foreground`.
-- **Label de campo:** `text-sm font-medium` (`ui/label`). Rótulo de dado em ficha (`<dt>`, "rótulo sobre valor"): `text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground`.
-- **Micro/badge:** `text-[10px]`–`text-[11px]` só em badges, indicadores e micro-UI — nunca em texto corrido.
+Quatro níveis e **dois pesos**: normal e `font-semibold`. `font-medium` resolve para o peso normal, porque na Mitr o 500 já lê como negrito.
+
+- **1 · A resposta da tela (um por tela):** `text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]`. É o h1 do `PageHeader` ou, quando existe `Placar`, são os números; nesse caso o h1 vira `text-xl`. Saudação ("Olá, Marina") é nível 3, nunca a resposta.
+- **2 · Título de seção ou cartão:** `text-lg font-semibold tracking-tight` (`CardTitle`). Se a seção precisa de explicação, o título está errado.
+- **3 · Item e corpo:** `text-sm`, peso normal. Só a âncora do item (o nome, o evento) leva `font-semibold`, uma por item.
+- **4 · Apoio:** `text-xs text-muted-foreground`, peso normal, uma linha por item. Apoio em negrito é proibido.
+- **Rótulo de campo:** `text-sm` (`ui/label`). Rótulo de dado em ficha (`<dt>`): `text-xs text-muted-foreground`.
+- **Eyebrow em caixa-alta:** só na nav e no cartão de próximo passo. Não use para nomear seção.
+- **Micro/badge:** `text-[10px]` e `text-[11px]` só em badge, contador e micro-UI.
 
 **Cor:** `text-foreground` é a camada primária (títulos, valores de dados, corpo). `text-muted-foreground` é a camada secundária — metadados, hints, labels e texto explicativo — **nunca** o valor principal de um dado. Não criar terceiro tom (`text-foreground/60` etc.) fora dos usos já estabelecidos. Papel por cor: lima = ação (um botão preenchido por tela, item ativo da nav, foco); amarelo (`--destaque`) = próximo passo, jornada, celebração — nunca alerta; status (`--danger` risco, `--warn` atenção, `--ok` feito, `--info` apoio, `--pausa`) sempre com rótulo de texto, nunca só cor; token de preenchimento nunca é cor de texto — texto de status usa o par `-text`, sobre o `-bg`.
 
 **Espaçamento:** irmãos dentro de card: `gap-2`/`gap-3` ou `space-y-2`; título de item → metadado: `mt-0.5` (linha) / `mt-1` (bloco); linhas tabulares: `divide-y divide-border/60`; itens soltos: `space-y-2`; entre seções de página: `space-y-4`–`space-y-6`/`mt-4`+; `PageHeader` resolve `gap-x-4 gap-y-3` e `mt-1.5` título→meta.
 
 **Truncate:** título de item não trunca. Metadado, legenda e linha única densa truncam — e quando o texto importa ele fica íntegro em `title`/`sr-only` ou na ficha de destino.
-
-**Título de seção ≠ rótulo:** `h2` de seção é `text-base font-semibold` (ver escala). O estilo pequeno `text-[11px] uppercase tracking-[0.08em]` é só rótulo de grupo dentro de card (ou título de grupo da nav) — usá-lo como título de seção deixa a tela sem ponto de entrada (rodada out/2026 corrigiu ~40 casos).
 
 **Piso no celular:** abaixo de `sm`, texto que informa tem no mínimo 12px (`text-xs`); 10–11px só em badge/contador puro, micro-label de gráfico/calendário e `<dt>`. Padrão quando o desktop precisa da densidade: `text-xs sm:text-[11px]`.
 

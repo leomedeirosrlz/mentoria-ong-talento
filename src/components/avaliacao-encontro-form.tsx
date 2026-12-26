@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
+  CaretDown,
   CheckCircle,
   CircleNotch,
   HandHeart,
@@ -9,6 +10,7 @@ import {
   PaperPlaneRight,
   Star,
 } from "@phosphor-icons/react";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { submeterAvaliacao } from "@/lib/actions-avaliacao";
 import { privacidadeAvaliacao } from "@/lib/avaliacao-privacidade";
 import {
@@ -81,6 +83,7 @@ export function AvaliacaoEncontroForm({
   const [erro, setErro] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
+  const maisRef = useRef<HTMLDetailsElement>(null);
 
   // só no link público: nota e comentário sobrevivem a um reload. O pedido de
   // ajuda fica de fora, não deve ficar guardado no aparelho
@@ -95,8 +98,11 @@ export function AvaliacaoEncontroForm({
         } | null;
         if (r?.estrelas) setEstrelas((atual) => atual || r.estrelas!);
         const el = formRef.current?.elements.namedItem("comentario");
-        if (r?.comentario && el instanceof HTMLTextAreaElement && !el.value)
+        if (r?.comentario && el instanceof HTMLTextAreaElement && !el.value) {
           el.value = r.comentario;
+          // o rascunho restaurado não pode voltar escondido
+          el.closest("details")?.setAttribute("open", "");
+        }
       } catch {
         // storage indisponível: o form segue vazio
       }
@@ -156,6 +162,7 @@ export function AvaliacaoEncontroForm({
           }
         }
         setPedidoAjuda(!!r.pedirApoio);
+        marcaAcaoPropria();
         setEnviado(true);
         onEnviado?.({ pedirApoio: !!r.pedirApoio });
       } catch {
@@ -269,6 +276,9 @@ export function AvaliacaoEncontroForm({
                       value={n}
                       checked={estrelas === n}
                       onChange={() => {
+                        // só na primeira nota: quem fechar não é contrariado
+                        if (!estrelas && maisRef.current)
+                          maisRef.current.open = true;
                         setEstrelas(n);
                         guardar(n);
                         setErroEstrelas(null);
@@ -302,6 +312,18 @@ export function AvaliacaoEncontroForm({
               )}
             </fieldset>
 
+            {/* só a nota é obrigatória: o resto fica a um toque. <details>
+                mantém os campos montados, então o FormData não muda */}
+            <details ref={maisRef} className={cn("group", embutido && "border-t border-border/60")}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg text-[15px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-base [&::-webkit-details-marker]:hidden">
+                Contar mais (opcional)
+                <CaretDown
+                  size={16}
+                  aria-hidden
+                  className="text-muted-foreground transition-transform group-open:rotate-180"
+                />
+              </summary>
+              <div className="space-y-3 pt-2">
             {/* sentimento — escala de conforto, separada da nota de
                 propósito: 3★ "desconfortável" é sinal diferente de 3★
                 "bem" */}
@@ -423,6 +445,8 @@ export function AvaliacaoEncontroForm({
                 </p>
               )}
             </div>
+              </div>
+            </details>
 
             {/* toggle de visibilidade do mentor — SÓ na trilha DPP: lá a
                 regra é "média por padrão, esta específica se o jovem
@@ -475,6 +499,14 @@ export function AvaliacaoEncontroForm({
               </label>
             </div>
 
+            {/* no celular o envio acompanha a rolagem; no modal, o recuo
+                negativo encosta a faixa na borda apesar do p-4 */}
+            <div
+              className={cn(
+                "sticky z-10 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:py-0",
+                embutido ? "-bottom-4 bg-popover" : "bottom-0 bg-background"
+              )}
+            >
             <Button
               type="submit"
               className="h-11 w-full md:h-10"
@@ -491,6 +523,7 @@ export function AvaliacaoEncontroForm({
                   ? "Enviar avaliação e pedir ajuda"
                   : "Enviar avaliação"}
             </Button>
+            </div>
 
             {/* pedido de ajuda abaixo do submit em 2 passos calmos: evita
                 clique acidental acima do polegar sem esconder o canal */}

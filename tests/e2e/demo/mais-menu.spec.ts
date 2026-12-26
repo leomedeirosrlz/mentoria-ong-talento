@@ -7,7 +7,7 @@ import { entrarNaDemo, expect, test } from "../helpers";
 // pro "Mais" ao fechar. Spec demo — leitura só, segura em qualquer
 // ambiente (o "Enviar formulário" abre o dialog; nada é submetido).
 //
-// Review 21/11 (#9): o cabeçalho da ficha mostra UMA ação primária e o ⋯
+// Review 21/11 (#9) e spec 042: o cabeçalho da ficha mostra UM botão e o ⋯
 // carrega TODO o resto — em qualquer viewport (o layout anterior punha
 // os itens em linha a partir do sm e o "Mais" só no celular). E o estado
 // do pedido de especialista não vira item desabilitado: mora num lugar
@@ -31,6 +31,14 @@ const DUPLA_OK = "de000000-0000-4000-8000-000000001537";
 const DUPLA_ESP1 = "de000000-0000-4000-8000-000000001542";
 
 
+// rotina antes, gestão depois — a ordem do menu
+const ITENS_COORD = [
+  "Enviar formulário",
+  "Solicitar mentor especialista",
+  "Editar dupla",
+  "Remanejar dupla",
+];
+
 test.describe("demo — ações de segunda ordem da ficha", () => {
   test("desktop: uma primária + ⋯ com os quatro itens, dialog abre e foco volta", async ({
     page,
@@ -39,12 +47,6 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto(`/duplas/${DUPLA_SEM_PEDIDO}`);
 
-    // rotinas contextuais ficam em linha (até duas); a gestão vai pro ⋯
-    for (const nome of ["Enviar formulário", "Solicitar mentor especialista"])
-      await expect(
-        page.getByRole("button", { name: nome, exact: true })
-      ).toBeVisible();
-
     const mais = page.getByRole("button", { name: "Mais ações da dupla" });
     await expect(mais).toBeVisible();
     await mais.click();
@@ -52,7 +54,7 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await expect(popup).toBeVisible();
     const itens = popup.getByRole("menuitem");
     // contagem e ORDEM — toHaveText normaliza o espaço de cada item
-    await expect(itens).toHaveText(["Editar dupla", "Remanejar dupla"]);
+    await expect(itens).toHaveText(ITENS_COORD);
 
     await popup.getByRole("menuitem", { name: "Editar dupla" }).click();
     const dialog = page.getByRole("dialog");
@@ -74,7 +76,7 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     const popup = page.locator('[data-slot="dropdown-menu-content"]');
     await expect(popup).toBeVisible();
     const itens = popup.getByRole("menuitem");
-    await expect(itens).toHaveText(["Editar dupla", "Remanejar dupla"]);
+    await expect(itens).toHaveText(ITENS_COORD);
 
     // assert positivo do REALIZA-157: cada item é a linha inteira do popup —
     // p-1 do container desconta os 8px de respiro lateral. A medição é uma
@@ -89,7 +91,7 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
         )
       )
     );
-    expect(diffs).toHaveLength(2);
+    expect(diffs).toHaveLength(4);
     for (const d of diffs) expect(d).toBeLessThan(2);
 
     await popup.getByRole("menuitem", { name: "Editar dupla" }).click();
@@ -101,7 +103,7 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
 
     // reabrir mostra o mesmo menu — o estado dos dialogs não vaza
     await mais.click();
-    await expect(popup.getByRole("menuitem")).toHaveCount(2);
+    await expect(popup.getByRole("menuitem")).toHaveCount(4);
   });
 
   test("mentor: a primária é o registrar e o pedido mora só no card", async ({
@@ -125,25 +127,20 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await expect(
       page.locator('section[aria-labelledby="pedidos-abertos"]')
     ).toBeVisible();
-    // apoio e remarcação são as rotinas em linha; o que sobra é um item só
-    // (a sugestão), que vira botão em vez de um ⋯ com uma linha
-    for (const nome of [
-      "Pedir apoio",
-      // o 3º, que passou sem registro, tem o próprio "Remarcar" na aba Agora
+    // as rotinas moram todas no ⋯
+    await page.getByRole("button", { name: "Mais ações da dupla" }).click();
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Agendar outro encontro",
       "Remarcar 4º encontro",
+      "Pedir apoio",
       "Sugerir especialista pro jovem",
-    ])
-      await expect(
-        page.getByRole("button", { name: nome, exact: true })
-      ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Mais ações da dupla" })
-    ).toHaveCount(0);
+    ]);
     // com pedido em aberto a vaga está ocupada: "Solicitar" não existe, e
-    // nenhum botão desabilitado narra o estado (a ficha já conta no card)
+    // nenhum item desabilitado narra o estado (a ficha já conta no card)
     await expect(
-      page.getByRole("button", { name: /Solicitar mentor especialista/ })
+      page.getByRole("menuitem", { name: /Solicitar mentor especialista/ })
     ).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(
       registrar.locator("xpath=../..").locator("button:disabled")
     ).toHaveCount(0);
@@ -159,10 +156,16 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto(`/duplas/${DUPLA_OK}`);
 
-    // a remarcação é rotina em linha (barra: primária + até duas), com o
-    // rótulo "Remarcar Nº encontro" — o slot cheio fica no title do dialog
-    const item = page.getByRole("button", { name: /^Remarcar \d+º encontro$/ });
-    await expect(item).toBeVisible();
+    // com um encontro marcado não há primária: remarcar e adiantar outro
+    // moram no ⋯, nunca como botão do cabeçalho
+    await expect(
+      page.getByRole("button", { name: /^Remarcar \d+º encontro$/ })
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Mais ações da dupla" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Agendar outro encontro" })
+    ).toBeVisible();
+    const item = page.getByRole("menuitem", { name: /^Remarcar \d+º encontro$/ });
 
     await item.click();
     // o dialog mora fora do popup e já abre em modo remarcação
@@ -184,9 +187,9 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await entrarNaDemo(page, "mentor_especialista");
     await page.goto(`/duplas/${DUPLA_ESP1}`);
 
-    // "Remarcar sessão" também é rotina em linha
-    const item = page.getByRole("button", { name: "Remarcar sessão", exact: true });
-    await expect(item).toBeVisible();
+    // "Remarcar sessão" também mora no ⋯
+    await page.getByRole("button", { name: "Mais ações da dupla" }).click();
+    const item = page.getByRole("menuitem", { name: "Remarcar sessão", exact: true });
 
     await item.click();
     const dialog = page.getByRole("dialog");

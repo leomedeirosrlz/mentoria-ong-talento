@@ -65,7 +65,7 @@ export function leituraSaude(tendencia: DiaSaude[]): Achado[] {
     if (delta >= 1) {
       out.push({
         tom: "atencao",
-        titulo: "Sinais em alta nos últimos 7 dias",
+        titulo: "Piorou: mais duplas com alerta que na semana anterior",
         metrica: `média de ${sinaisAgora.toFixed(1)} sinais/dia, era ${sinaisAntes.toFixed(1)}`,
         porque:
           "a média de duplas com sinal subiu uma dupla ou mais em relação à semana anterior",
@@ -75,7 +75,7 @@ export function leituraSaude(tendencia: DiaSaude[]): Achado[] {
     } else if (delta <= -1) {
       out.push({
         tom: "ok",
-        titulo: "Sinais em queda nos últimos 7 dias",
+        titulo: "Melhorou: menos duplas com alerta que na semana anterior",
         metrica: `média de ${sinaisAgora.toFixed(1)} sinais/dia, era ${sinaisAntes.toFixed(1)}`,
         porque: "há menos duplas com alerta que na semana anterior",
         intervencao: "mantenha o ritmo de cobrança que trouxe a melhora",

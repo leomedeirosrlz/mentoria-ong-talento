@@ -19,38 +19,25 @@ test("seleção de papel → onboarding → app", async ({ page }) => {
   await expect(page.getByText(/Demo · Coordenação/).first()).toBeVisible();
 });
 
-test("agenda: painel de etapas de preparação + semana do encontro", async ({
+test("agenda: etapas de preparação no ⋯ + calendário do mês", async ({
   page,
 }) => {
   await entrarNaDemo(page, "coordenacao");
   await page.goto("/agenda?aba=calendario");
+  await expect(page.locator('div[role="grid"]')).toBeVisible();
 
-  // a semana corrente tem encontro oficial — rótulo "Semana do Nº encontro"
-  // ou, em semana dupla, "Semana dos encontros N e M"
-  await expect(
-    page.getByText(/Semana do \d+º|Semana dos encontros/).first()
-  ).toBeVisible();
-
-  // painel colapsável do modelo 0062 — única superfície das etapas sem data
-  const painel = page.locator("details", {
-    hasText: "Etapas de preparação",
-  });
-  await expect(painel.getByText(/\d+ de \d+ concluídas/)).toBeVisible();
-  await painel.locator("summary").click();
-  await expect(painel.getByText("Triagem e matching")).toBeVisible();
-  await expect(painel.getByText("Concluída").first()).toBeVisible();
+  // concluídas, as etapas saem da tela; as sem data só existem aqui
+  await page.getByRole("button", { name: "Mais opções do calendário" }).click();
+  await page.getByRole("menuitem", { name: "Etapas de preparação" }).click();
+  const painel = page.getByRole("dialog");
+  await expect(painel.getByText("Triagem e matching").first()).toBeVisible();
+  await expect(painel.getByText(/Concluída/).first()).toBeVisible();
 });
 
-test("mentor DPP: entra na demo e vê a jornada", async ({ page }) => {
+test("mentor DPP: entra na demo e vê o mês", async ({ page }) => {
   await entrarNaDemo(page, "mentor_dpp");
-  // WP3: o default do mentor virou "Minha agenda" — o calendário oficial é
-  // a aba explícita ?aba=calendario
   await page.goto("/agenda?aba=calendario");
-
-  // agenda do mentor: semana do encontro + trilha/rail do ciclo
-  await expect(
-    page.getByText(/Semana do \d+º|Semana dos encontros/).first()
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /º encontro/ }).first()).toBeVisible();
 });
 
 test("mentorado: card → wizard do 1º acesso → home do /jovem, e volta pra staff", async ({

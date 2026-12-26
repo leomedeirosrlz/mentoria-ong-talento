@@ -127,9 +127,13 @@ test("fluxo completo: convite → resposta pública → consolidado pro jovem", 
   // devolutiva de terceiros que o origina)
   await relogar(page, JOVEM_EMAIL, SENHA);
   await page.goto("/jovem/materiais");
+  await page.getByRole("button", { name: "Minha jornada" }).click();
   await expect(
     page.getByRole("heading", { name: "Como as pessoas próximas te veem" })
   ).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("button", { name: "Como as pessoas próximas te veem" })
+    .click();
   await expect(page.getByText(CONSOLIDADO)).toBeVisible();
   await expect(page.getByText(CONVIDADO)).toHaveCount(0);
 });

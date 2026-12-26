@@ -97,6 +97,9 @@ test.describe("jornada — auto-emissão de instrumentos (REALIZA-152)", () => {
     }
     // trancado é card com a liberação em texto (v6a — sem tag nem
     // cadeado, a data é a resposta) — não details
+    await trilha
+      .getByRole("button", { name: /^Abrem mais para a frente/ })
+      .click();
     const metas = trilha.locator("article", {
       hasText: "Definindo minhas metas",
     });

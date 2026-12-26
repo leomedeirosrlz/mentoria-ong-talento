@@ -313,7 +313,7 @@ test.describe("PDM vivo (REALIZA-181)", () => {
       .fill("Meta da dupla e2e — revista pela jovem");
     await editar.getByRole("button", { name: "Salvar" }).click();
     await expect(
-      pdm.getByText("Meta da dupla e2e — revista pela jovem")
+      pdm.getByText("Meta da dupla e2e — revista pela jovem").first()
     ).toBeVisible({ timeout: 15_000 });
 
     // e planta a submeta pelo ⋯ do próprio nó — a filha nasce dentro do
@@ -1044,6 +1044,16 @@ test.describe("PDM vivo (REALIZA-181)", () => {
     // transparente pros dois lados (US13 §2)
     await relogar(page, JOVEM_EMAIL, SENHA);
     await page.goto("/jovem/pdm");
+    // no portal do jovem o critério e a autoria moram atrás de um toque
+    await secao
+      .locator('ul[role="tree"] > li', {
+        hasText: "Conseguir um jovem aprendiz até julho e2e",
+      })
+      .getByRole("button", {
+        name: /^(Critério e prazo|Ver detalhes|Ver \d+ submetas?)/,
+      })
+      .first()
+      .click();
     await expect(
       secao.getByText(/editado por Mentor E2E/)
     ).toBeVisible({ timeout: 15_000 });
@@ -1051,7 +1061,7 @@ test.describe("PDM vivo (REALIZA-181)", () => {
       secao.getByText(/escrita por Mentor E2E/)
     ).toBeVisible();
     await expect(
-      secao.getByText("Conseguir um jovem aprendiz até julho e2e")
+      secao.getByText("Conseguir um jovem aprendiz até julho e2e").first()
     ).toBeVisible();
 
     // --- US13 §3: rodada 2 do instrumento tenta reescrever — a edição

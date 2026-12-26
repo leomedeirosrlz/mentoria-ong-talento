@@ -14,6 +14,7 @@ import { resumoExcecao } from "@/lib/horarios-especialista";
 import { useFadeX } from "@/lib/use-fade-x";
 import type { ExcecaoEspecialista, GradeJanela } from "@/lib/types";
 import { EspecialistaGradeSemanal } from "@/components/especialista-grade-semanal";
+import { Grupo } from "@/app/(app)/perfil/perfil-form";
 import { DicaLiza } from "@/components/guia-liza";
 import { Button } from "@/components/ui/button";
 import { FaixaHorario } from "@/components/roda-horario";
@@ -202,13 +203,17 @@ export function EspecialistaHorarios({
   }
 
   return (
-    <section
+    <Grupo
       id="horarios"
-      className="scroll-mt-20 rounded-xl bg-card p-6 shadow-[var(--shadow-border)]"
+      titulo="Quando você pode atender"
+      resumo={
+        grade.length === 0
+          ? "Nenhum horário ainda"
+          : `${grade.length} ${grade.length === 1 ? "horário" : "horários"} por semana`
+      }
     >
-      <h2 className="text-base font-semibold">Quando você pode atender</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Os jovens só conseguem marcar sessão nos horários que você colocar aqui.
+      <p className="text-xs text-muted-foreground">
+        Os jovens só marcam sessão nos horários que estão aqui.
       </p>
 
       <div className="mt-5 space-y-6">
@@ -327,6 +332,6 @@ export function EspecialistaHorarios({
           )}
         </section>
       </div>
-    </section>
+    </Grupo>
   );
 }

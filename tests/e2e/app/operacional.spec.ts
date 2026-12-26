@@ -192,7 +192,7 @@ test.describe("coordenação — fluxos operacionais", () => {
     await restaurarFixtures();
   });
 
-  test("pessoas: fila 'Aguardando par' abre aberta com a contagem separada e lista o mentorado sem par", async ({
+  test("pessoas: fila 'Aguardando par' é uma linha com a contagem separada e, ao abrir, e lista o mentorado sem par", async ({
     page,
   }) => {
     await page.goto("/pessoas");
@@ -200,14 +200,14 @@ test.describe("coordenação — fluxos operacionais", () => {
     const fila = page.locator(
       'section[aria-labelledby="fila-espera-titulo"]'
     );
-    // REALIZA-446: com gente esperando o card já abre — a fila é a
-    // chamada de entrada, e o título separa os dois lados ("o que falta
-    // pra parear" fica legível sem expandir nada)
+    // a fila começa fechada: a linha separa os dois lados ("o que falta
+    // pra parear" se lê sem expandir nada)
     const gatilho = fila.getByRole("button", { name: /Aguardando par/ });
-    await expect(gatilho).toHaveAttribute("aria-expanded", "true");
+    await expect(gatilho).toHaveAttribute("aria-expanded", "false");
     await expect(
       fila.getByText(/\d+ mentorado(s)? · \d+ mentor(es)? com vaga/)
     ).toBeVisible();
+    await gatilho.click();
     // a mentorada fixture nunca teve dupla — espera na coluna de mentorados
     await expect(
       fila.getByRole("link", { name: "Abrir perfil de Mentorada E2E Livre" })
@@ -359,7 +359,8 @@ test.describe("coordenação — fluxos operacionais", () => {
     );
 
     await page.goto("/duplas");
-    await page.getByRole("button", { name: "Importar CSV" }).click();
+    await page.getByRole("button", { name: "Mais opções" }).click();
+    await page.getByRole("menuitem", { name: "Importar CSV" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -628,8 +629,7 @@ test.describe("coordenação — fluxos operacionais", () => {
     await expect(
       card.getByText(/Aguardando par/)
     ).toBeVisible();
-    // com espera na fila o card já abre — a guarda só cobre o caso
-    // de fila vazia (total 0 = fechado por padrão)
+    // o card começa fechado
     const gatilho = card.getByRole("button", {
       name: /Aguardando par/,
     });

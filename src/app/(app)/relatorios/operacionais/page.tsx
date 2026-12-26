@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -13,7 +14,6 @@ import { createClient } from "@/lib/supabase/server";
 import { demoAtivo } from "@/lib/demo/mode";
 import { getDemoData } from "@/lib/demo/data";
 import { demoTendenciaSaude } from "@/lib/demo/queries";
-import { PageHeader } from "@/components/page-header";
 import { VoltarLink } from "@/components/voltar-link";
 import { GraficoTempo } from "@/components/viz/grafico-tempo";
 import { turmaDaDupla } from "@/lib/turma";
@@ -50,7 +50,9 @@ import {
   dadosFunilInstrumentos,
   dadosFunilInstrumentosDemo,
 } from "@/lib/relatorios/adocao";
-import { LeituraPainel } from "@/components/leitura-painel";
+import { Mais } from "@/components/ui/mais";
+import { Placar } from "@/components/ui/placar";
+import { Leitura } from "./leitura";
 import { PerguntarLiza } from "@/components/perguntar-liza";
 import { leituraAderencia } from "@/lib/relatorios/leituras-aderencia";
 import { leituraAdocao } from "@/lib/relatorios/leituras-adocao";
@@ -69,7 +71,6 @@ import {
   type RecorteLiza,
 } from "@/lib/relatorios/contexto";
 import { cardVigenteDaAba } from "@/lib/actions-relatorio-ia";
-import type { Achado } from "@/lib/relatorios/leituras";
 import {
   janelaDeParam,
   papelDeParam,
@@ -224,12 +225,13 @@ export default async function RelatoriosOperacionaisPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        kicker={<VoltarLink fallback="/relatorios" />}
-        title="Outros relatórios"
-        meta="Panorama do programa e planilhas para baixar"
-      />
+      <header>
+        <VoltarLink fallback="/relatorios" />
+        <h1 className="text-xl font-semibold tracking-tight">Outros relatórios</h1>
+      </header>
       <RelatoriosAbas abas={ABAS} ativa={aba} extraParams={extraParams}>
+        {/* gap e não space-y: a fileira de chips tem margem própria negativa */}
+        <div className="flex min-w-0 flex-col gap-4">
         {/* a régua de turma não recorta evento — a aba Adoção monta a
             régua própria (janela × papel × medida) dentro da seção */}
         {aba !== "adocao" && (
@@ -253,6 +255,7 @@ export default async function RelatoriosOperacionaisPage({
           medida,
           extraParams,
         })}
+        </div>
       </RelatoriosAbas>
     </div>
   );
@@ -306,22 +309,17 @@ async function renderAba({
   };
   const rotuloAba = ABAS.find((a) => a.id === aba)!.rotulo;
 
-  /** "Leitura" determinística (455) + card "Perguntar à Liza" (456) no topo
-   *  da aba. O contexto/hash sai dos mesmos agregados que a action refaz
-   *  no banco — o badge "desatualizado" é a diferença entre os dois. */
-  async function blocoInteligencia({
-    achados,
-    contexto,
-  }: {
-    achados?: Achado[];
-    contexto: Record<string, unknown>;
-  }) {
+  /** "Perguntar à Liza" (456), recolhido no pé da aba. O contexto/hash sai
+   *  dos mesmos agregados que a action refaz no banco — o badge
+   *  "desatualizado" é a diferença entre os dois. */
+  async function liza(contexto: Record<string, unknown>) {
     const card = await cardVigenteDaAba(aba, recorteLiza);
     return (
-      <>
-        {achados && (
-          <LeituraPainel achados={achados} comoLer="A mesma régua dos dados abaixo." />
-        )}
+      <Mais
+        rotulo="Perguntar à Liza sobre esta aba"
+        resumo={card ? "com resposta" : undefined}
+        className="border-y border-border/60"
+      >
         <PerguntarLiza
           aba={aba}
           abaRotulo={rotuloAba}
@@ -330,7 +328,7 @@ async function renderAba({
           contextoHash={contextoHash(contexto)}
           card={card}
         />
-      </>
+      </Mais>
     );
   }
 
@@ -365,16 +363,20 @@ async function renderAba({
       }
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({
-            achados: leituraSaude(tendencia),
-            contexto: contextoVisao(tendencia),
-          })}
           <AbaSaude
             tendencia={tendencia}
+            turma={recorte.turma ?? null}
+            leitura={
+              <Leitura
+                achados={leituraSaude(tendencia)}
+                ocultar={(a) => /em (risco|atenção)/.test(a.titulo)}
+              />
+            }
             digestConfig={digestConfig}
             pessoasEquipe={pessoasEquipe}
             somenteLeitura={demo}
           />
+          {await liza(contextoVisao(tendencia))}
         </div>
       );
     }
@@ -395,11 +397,6 @@ async function renderAba({
       const resumo = resumoAderencia(recDuplas, eventos, crons);
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({
-            achados: leituraAderencia(resumo),
-            contexto: contextoAderencia(resumo),
-          })}
-          <SecaoFunil funil={funilMentores(recDuplas)} />
           <SecaoAderencia
             resumo={resumo}
             csvHref={csvHref("aderencia")}
@@ -409,7 +406,10 @@ async function renderAba({
             meuNome={meuNome}
             origem={origem}
             hoje={new Date()}
+            leitura={<Leitura achados={leituraAderencia(resumo)} />}
+            funil={<SecaoFunil funil={funilMentores(recDuplas)} />}
           />
+          {await liza(contextoAderencia(resumo))}
         </div>
       );
     }
@@ -422,12 +422,12 @@ async function renderAba({
         : await dadosItensAssinaturas(supabase!, recorte);
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({ contexto: contextoAssinaturas(itens) })}
           <SecaoAssinaturas
             itens={itens}
             csvHref={csvHref("assinaturas-pendentes")}
             hoje={new Date()}
           />
+          {await liza(contextoAssinaturas(itens))}
         </div>
       );
     }
@@ -439,12 +439,12 @@ async function renderAba({
         : await dadosItensInteracoes(supabase!, recorte);
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({ contexto: contextoInteracoes(itens) })}
           <SecaoInteracoes
             itens={itens}
             csvHref={csvHref("interacoes")}
             hoje={new Date()}
           />
+          {await liza(contextoInteracoes(itens))}
         </div>
       );
     }
@@ -456,12 +456,12 @@ async function renderAba({
         : await dadosItensSolicitacoes(supabase!, recorte);
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({ contexto: contextoSolicitacoes(itens) })}
           <SecaoSolicitacoes
             itens={itens}
             csvHref={csvHref("solicitacoes")}
             hoje={new Date()}
           />
+          {await liza(contextoSolicitacoes(itens))}
         </div>
       );
     }
@@ -484,7 +484,6 @@ async function renderAba({
       const resumo = resumoEncerramento(pares);
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({ contexto: contextoEncerramento(resumo) })}
           <SecaoEncerramento
             resumo={resumo}
             linhas={resumo.linhasCsv}
@@ -492,6 +491,7 @@ async function renderAba({
             eventos={eventos}
             crons={crons}
           />
+          {await liza(contextoEncerramento(resumo))}
         </div>
       );
     }
@@ -503,12 +503,12 @@ async function renderAba({
         : await dadosItensForms(supabase!, recorte);
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({ contexto: contextoFormularios(itens) })}
           <SecaoFormularios
             itens={itens}
             csvHref={csvHref("forms-taxa")}
             hoje={new Date()}
           />
+          {await liza(contextoFormularios(itens))}
         </div>
       );
     }
@@ -535,10 +535,6 @@ async function renderAba({
       const ctxArgs = { resumo, celulas, coorte, funil, janela, papel, medida };
       return (
         <div className="space-y-4">
-          {await blocoInteligencia({
-            achados: leituraAdocao(ctxArgs),
-            contexto: contextoAdocao(ctxArgs),
-          })}
           <SecaoAdocao
             d={d}
             supabase={supabase}
@@ -546,7 +542,9 @@ async function renderAba({
             papel={papel}
             medida={medida}
             extraParams={extraParams}
+            leitura={<Leitura achados={leituraAdocao(ctxArgs)} />}
           />
+          {await liza(contextoAdocao(ctxArgs))}
         </div>
       );
     }
@@ -563,79 +561,100 @@ const MIN_DIAS_GRAFICO = 7;
 
 function AbaSaude({
   tendencia,
+  turma,
+  leitura,
   digestConfig,
   pessoasEquipe,
   somenteLeitura,
 }: {
   tendencia: DiaSaude[];
+  turma: string | null;
+  leitura: ReactNode;
   digestConfig: DigestConfig;
   pessoasEquipe: { id: string; nome: string }[];
   somenteLeitura: boolean;
 }) {
   const ultimo = tendencia.at(-1);
+  const daTurma = turma ? `&turma=${encodeURIComponent(turma)}` : "";
+  const janela = tendencia.slice(-DIAS_TENDENCIA);
   return (
-    <div className="space-y-5">
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-base font-semibold">Saúde do programa</h2>
-          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            Quantas duplas estavam em risco ou pedindo atenção em cada um
-            dos últimos {DIAS_TENDENCIA} dias. Se a linha sobe, abra a aba
-            Aderência para ver quem são.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <section aria-labelledby="saude-titulo" className="space-y-2">
+        <h2 id="saude-titulo" className="sr-only">
+          Saúde do programa
+        </h2>
         {ultimo && (
-          <p className="text-sm text-muted-foreground">
-            Último dia com dados ({formatDate(ultimo.dia)}):{" "}
-            <span className="font-medium text-foreground">
-              {ultimo.risco} em risco · {ultimo.atencao} em atenção ·{" "}
-              {ultimo.ok} em dia
-            </span>
-          </p>
-        )}
-        {tendencia.length < MIN_DIAS_GRAFICO ? (
-          <div className="rounded-xl bg-card px-4 py-6 shadow-[var(--shadow-border)]">
-            <p className="text-sm font-medium">Acumulando histórico</p>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              O gráfico aparece depois de {MIN_DIAS_GRAFICO} dias de
-              histórico. A contagem diária já começou; volte em alguns
-              dias.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <GraficoSaude
-              tendencia={tendencia}
-              campo="risco"
-              rotulo="duplas em risco"
-              cor="var(--danger)"
+          <>
+            <Placar
+              rotulo="Saúde do programa"
+              itens={[
+                { id: "risco", n: ultimo.risco, rotulo: "em risco", tom: "risco", href: `/duplas?recorte=risco${daTurma}` },
+                { id: "atencao", n: ultimo.atencao, rotulo: "em atenção", tom: "atencao", href: `/duplas?recorte=atencao${daTurma}` },
+                { id: "ok", n: ultimo.ok, rotulo: "em dia ou pausadas", tom: "ok" },
+              ]}
             />
+            <p className="text-xs text-muted-foreground">
+              Último dia com dados: {formatDate(ultimo.dia)}
+            </p>
+          </>
+        )}
+      </section>
+
+      {leitura}
+
+      {tendencia.length < MIN_DIAS_GRAFICO ? (
+        <p className="text-sm text-muted-foreground">
+          O gráfico aparece depois de {MIN_DIAS_GRAFICO} dias de histórico. A contagem diária
+          já começou.
+        </p>
+      ) : (
+        <div>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">
+            {conclusao("Em risco", janela[0].risco, janela[janela.length - 1].risco)}
+          </h2>
+          <GraficoSaude
+            tendencia={tendencia}
+            campo="risco"
+            rotulo="duplas em risco"
+            cor="var(--danger)"
+          />
+          <Mais
+            rotulo="Em atenção, dia a dia"
+            className="mt-2 border-t border-border/60"
+          >
             <GraficoSaude
               tendencia={tendencia}
               campo="atencao"
               rotulo="duplas em atenção"
               cor="var(--warn)"
             />
-          </div>
-        )}
-      </section>
+          </Mais>
+        </div>
+      )}
 
-      <section className="space-y-3 rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
-        <h2 className="text-base font-semibold">Digest semanal</h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          O resumo (risco, pendências e semana) vai por e-mail na
-          frequência escolhida abaixo. O botão envia agora, mesmo que já
-          tenha ido neste período.
-        </p>
-        <DigestBotao />
-        <DigestConfigCard
-          inicial={digestConfig}
-          pessoas={pessoasEquipe}
-          somenteLeitura={somenteLeitura}
-        />
-      </section>
+      <Mais rotulo="E-mail de resumo" resumo="enviar agora ou configurar" className="border-t border-border/60">
+        <div className="space-y-3">
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Vai por e-mail na frequência escolhida abaixo. O botão envia agora, mesmo que já
+            tenha ido neste período.
+          </p>
+          <DigestBotao />
+          <DigestConfigCard
+            inicial={digestConfig}
+            pessoas={pessoasEquipe}
+            somenteLeitura={somenteLeitura}
+          />
+        </div>
+      </Mais>
     </div>
   );
+}
+
+function conclusao(nome: string, antes: number, agora: number): string {
+  const duplas = `${agora} ${agora === 1 ? "dupla" : "duplas"}`;
+  if (agora > antes) return `${nome} subiu de ${antes} para ${duplas}`;
+  if (agora < antes) return `${nome} caiu de ${antes} para ${duplas}`;
+  return `${nome} segue em ${duplas}`;
 }
 
 function GraficoSaude({

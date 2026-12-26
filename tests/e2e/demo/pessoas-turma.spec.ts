@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
 // REALIZA-376 em modo demo — /pessoas volta ao modelo de produção:
@@ -8,6 +9,15 @@ import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 // sem evidência → "Sem turma". O dataset tem multi-turma (Ricardo: T1 +
 // T2 + 2025/2026), gente sem ciclo (Marina, Renata) e todo status
 // operacional. Spec de leitura.
+
+/** Os chips de assunto do diretório moram recolhidos. */
+async function abrirAssuntos(page: Page) {
+  const gatilho = page.getByRole("button", { name: /^Filtrar por assunto/ });
+  await agirComConfirma(
+    () => gatilho.click(),
+    async () => (await gatilho.getAttribute("aria-expanded")) === "true"
+  );
+}
 
 test.describe("demo — /pessoas por cargo + pills de turma", () => {
   test("padrão é cargo: seções por papel, trilho de pills de turma", async ({
@@ -158,24 +168,39 @@ test.describe("demo — /pessoas por cargo + pills de turma", () => {
     ).toBeVisible();
   });
 
-  test("status operacionais visíveis nas linhas", async ({ page }) => {
+  test("status que pede ação fica na linha; o resto em Detalhes", async ({
+    page,
+  }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/pessoas");
-    for (const s of [
-      "convidado",
-      "não acessou",
-      "termo pendente",
-      "documentos pendentes",
-      "ativo",
-    ]) {
+    for (const s of ["não acessou", "termo pendente", "documentos pendentes"]) {
       await expect(
-        page.getByText(s, { exact: true }).first()
+        page.getByText(s, { exact: true }).filter({ visible: true }).first()
       ).toBeVisible();
+    }
+    // "convidado" e "ativo" não pedem nada: saem da linha e moram na ficha
+    // recolhida de cada pessoa
+    for (const [nome, situacao] of [
+      ["Marina Duarte", "convidado"],
+      ["Beatriz Lins", "ativo"],
+    ]) {
+      const regiao = page.getByRole("region", { name: `Detalhes de ${nome}` });
+      const gatilho = page
+        .locator("div", {
+          has: page.getByRole("link", { name: `Abrir perfil de ${nome}` }),
+        })
+        .last()
+        .getByRole("button", { name: /^Detalhes/ });
+      await agirComConfirma(
+        () => gatilho.click(),
+        async () => (await gatilho.getAttribute("aria-expanded")) === "true"
+      );
+      await expect(regiao.getByText(situacao, { exact: true })).toBeVisible();
     }
     // "inativo" só existe no arquivo colapsável do fim — abre pra conferir
     await page.getByRole("button", { name: /Inativos/ }).click();
     await expect(
-      page.getByText("inativo", { exact: true }).first()
+      page.getByText("inativo", { exact: true }).filter({ visible: true }).first()
     ).toBeVisible();
   });
 
@@ -272,6 +297,7 @@ test.describe("demo — /pessoas por cargo + pills de turma", () => {
     await expect(
       page.getByRole("group", { name: "Filtrar por trilha de mentor" })
     ).toHaveCount(0);
+    await abrirAssuntos(page);
     await expect(
       page.getByRole("group", { name: "Filtrar por área" })
     ).toBeVisible();
@@ -344,6 +370,7 @@ test.describe("demo — /pessoas por cargo + pills de turma", () => {
     });
     // o chip de tema recorta pelo que o card oferece — Ricardo não tem
     // areas cadastradas e sai do recorte de "finanças"
+    await abrirAssuntos(page);
     await page
       .getByRole("group", { name: "Filtrar por área" })
       .getByRole("button", { name: /finanças/ })

@@ -21,6 +21,7 @@ import { JovemTrilhaCard } from "@/components/jovem-trilha-card";
 import { SugestaoEspecialistaCard } from "@/components/jovem-sugestao-card";
 import { PedidoJovemItem } from "@/components/jovem-pedido-item";
 import { Card, CardContent } from "@/components/ui/card";
+import { Mais } from "@/components/ui/mais";
 import type { Disponibilidade, JovemDupla } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Especialistas" };
@@ -148,6 +149,27 @@ export default async function JovemEspecialistasPage() {
     );
   };
 
+  const emCurso = (d: JovemDupla) =>
+    d.status === "ativa" || d.status === "pausada";
+  const vivas = trilhas.filter(emCurso);
+  const encerradas = trilhas.filter((d) => !emCurso(d));
+  const cardTrilha = (d: JovemDupla, i: number) => (
+    <JovemTrilhaCard
+      key={d.id}
+      indice={i}
+      dupla={d}
+      solicitacao={solDaTrilha(d)}
+      pedidoAberto={
+        solicitacoes.find((s) => s.dupla_id === d.id && pedidoEmAberto(s)) ??
+        null
+      }
+      passos={passos}
+      encontros={encontros}
+      devolutivas={feedComAutor}
+      agoraMs={agoraMs}
+    />
+  );
+
   if (!disponivel) {
     // sem ficha de mentorado a RPC negaria — a página diz por que em vez de
     // prometer um gesto impossível (mesma régua da home)
@@ -173,10 +195,6 @@ export default async function JovemEspecialistasPage() {
     <div className="grid grid-cols-1 gap-6">
       <header>
         <h1 className="text-xl font-semibold">Especialistas</h1>
-        <p className="mt-1 max-w-lg text-sm leading-relaxed text-muted-foreground">
-          Mentores pra temas pontuais: entrevista, prova, projeto, decisão.
-          Você pede, a pessoa responde e vocês marcam a sessão juntos.
-        </p>
       </header>
 
       {sugestoes.length > 0 && (
@@ -194,28 +212,18 @@ export default async function JovemEspecialistasPage() {
           aria-labelledby="trilhas-titulo"
           className="space-y-3"
         >
-          <h2 id="trilhas-titulo" className="text-base font-semibold">
+          <h2 id="trilhas-titulo" className="text-lg font-semibold tracking-tight">
             Suas trilhas
           </h2>
-          <div className="grid gap-4">
-            {trilhas.map((d, i) => (
-              <JovemTrilhaCard
-                key={d.id}
-                indice={i}
-                dupla={d}
-                solicitacao={solDaTrilha(d)}
-                pedidoAberto={
-                  solicitacoes.find(
-                    (s) => s.dupla_id === d.id && pedidoEmAberto(s)
-                  ) ?? null
-                }
-                passos={passos}
-                encontros={encontros}
-                devolutivas={feedComAutor}
-                agoraMs={agoraMs}
-              />
-            ))}
-          </div>
+          {/* encerrada é história: fica a um toque, menos quando é só o que há */}
+          {vivas.length > 0 && <div className="grid gap-4">{vivas.map(cardTrilha)}</div>}
+          {vivas.length > 0 && encerradas.length > 0 ? (
+            <Mais rotulo="Trilhas encerradas" resumo={String(encerradas.length)}>
+              <div className="grid gap-4">{encerradas.map(cardTrilha)}</div>
+            </Mais>
+          ) : (
+            <div className="grid gap-4">{encerradas.map(cardTrilha)}</div>
+          )}
         </section>
       )}
 
@@ -224,7 +232,7 @@ export default async function JovemEspecialistasPage() {
         <section id="pedidos" aria-labelledby="pedidos-titulo">
           <h2
             id="pedidos-titulo"
-            className="mb-3 text-base font-semibold"
+            className="mb-3 text-lg font-semibold tracking-tight"
           >
             Pedidos em aberto
           </h2>
@@ -265,7 +273,7 @@ export default async function JovemEspecialistasPage() {
       <section aria-labelledby="catalogo-titulo">
         <h2
           id="catalogo-titulo"
-          className="mb-3 text-base font-semibold"
+          className="mb-3 text-lg font-semibold tracking-tight"
         >
           Quem pode te ajudar
         </h2>

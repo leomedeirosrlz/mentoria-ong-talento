@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
@@ -130,9 +130,12 @@ export function FilaEspera({
   const total = mentorados.length + mentores.length;
   // congelado na hidratação — o "há N dias" não pode divergir do SSR
   const [agoraMs] = useState(() => Date.now());
-  // com gente esperando o card já abre: a fila é chamada de entrada, não
-  // contexto escondido — fechado só faz sentido quando está vazia
-  const [open, setOpen] = useState(() => total > 0);
+  // fechada: a tela responde "onde está a pessoa X?". A contagem na linha
+  // basta, e quem vem pelo link #aguardando-par já chega com ela aberta
+  const [open, setOpen] = useState(false);
+  const abrirPeloLink = useCallback((el: HTMLElement | null) => {
+    if (el && window.location.hash === "#aguardando-par") setOpen(true);
+  }, []);
 
   const [modo, setModo] = useState<"fila" | "parear">("fila");
   const [selMentorado, setSelMentorado] = useState<string | null>(null);
@@ -462,6 +465,7 @@ export function FilaEspera({
   return (
     <Collapsible.Root open={open} onOpenChange={setOpen}>
       <section
+        ref={abrirPeloLink}
         id="aguardando-par"
         aria-labelledby="fila-espera-titulo"
         className="scroll-mt-20 rounded-xl bg-card shadow-[var(--shadow-border)] overflow-hidden"
@@ -469,16 +473,16 @@ export function FilaEspera({
         <div className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-5">
           <Collapsible.Trigger
             aria-expanded={open}
-            className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="min-w-0">
-              <span id="fila-espera-titulo" className="text-base font-semibold">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+              <span id="fila-espera-titulo" className="text-sm font-semibold">
                 Aguardando par
               </span>
               {/* a contagem separa os dois lados — "3 mentorados · 2
                   mentores com vaga" responde o que falta pra parear, não
                   só quantos esperam */}
-              <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {total === 0
                   ? "Ninguém aguardando"
                   : `${mentorados.length} ${
@@ -539,7 +543,7 @@ export function FilaEspera({
                   <MagnifyingGlass
                     aria-hidden
                     size={15}
-                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
                   />
                   <Input
                     ref={refBusca}
@@ -547,7 +551,7 @@ export function FilaEspera({
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Buscar por nome"
                     aria-label="Buscar na fila por nome"
-                    className="pl-8"
+                    className="pl-9"
                   />
                 </div>
                 {(turmasPresentes.length > 0 || semTurmaN > 0) && (
@@ -711,7 +715,7 @@ export function FilaEspera({
                       />
                     </div>
                     <div className="flex justify-end pt-1">
-                      <Button size="sm" onClick={() => setModo("parear")}>
+                      <Button size="sm" variant="outline" onClick={() => setModo("parear")}>
                         <ArrowsLeftRight size={15} aria-hidden />
                         Parear agora
                       </Button>

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 /** Cabeçalho de página: kicker → título → meta, com ações à direita.
  *  `kicker` em texto vira overline; em nó (VoltarLink) renderiza como veio —
- *  o overline não vaza pro link. Badges podem ir dentro de `title`: o h1 é
+ *  o overline não vaza pro link. `meta` carrega dado, nunca explica a página.
+ *  Badges podem ir dentro de `title`: o h1 é
  *  flex-wrap e alinha os selos na mesma linha. `media` ancora um avatar à
  *  esquerda do bloco de texto; `children` entra na coluna de texto, abaixo
  *  do meta (chips de contato, por exemplo). */
@@ -39,7 +40,7 @@ export function PageHeader({
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3">
         {media}
         <div className="min-w-0 flex-1">
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight text-balance">
+          <h1 className="flex flex-wrap items-center gap-2 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
             {title}
           </h1>
           {meta != null && (

@@ -14,14 +14,12 @@ import {
   cronogramaVigente,
   eventoDaSemana,
   eventosDoCronograma,
-  formatDiaSemanaMes,
 } from "@/lib/ciclo";
 import { saudeDoRecorte } from "@/lib/agenda-coordenacao";
 import { turmaAno, turmaDaDupla, turmaLonga } from "@/lib/turma";
 import type { CicloEvento, Cronograma, Dupla } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/cronograma-status-badge";
-import { SiglaTurma } from "@/components/turma-card";
 
 /** A faixa "Mostrando: Turma N · ver todas" — role=status anuncia o
  *  recorte ativo e entrega a saída óbvia; sem ela o foco "gruda"
@@ -91,9 +89,8 @@ export function TurmaHub({
 }) {
   const hoje = new Date(agora);
   return (
-    <section aria-label="Turmas" className="animate-enter space-y-3">
-      <FaixaTurmaFoco foco={foco} />
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-label="Turmas" className="animate-enter">
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
         {turmas.map((t, i) => (
           <li key={t} className="min-w-0">
             <TurmaHubCard
@@ -146,6 +143,12 @@ export function TurmaHubCard({
   const saude = saudeDoRecorte(duplas, eventos, hoje);
   const ano = turmaAno(turma);
   const nome = turmaLonga(turma);
+  // só o que está mal; o resto mora na página da turma
+  const mal = [
+    saude.risco > 0 && { texto: `${saude.risco} em risco`, cls: "text-[var(--danger-text)]" },
+    saude.atencao > 0 && { texto: `${saude.atencao} em atenção`, cls: "text-[var(--warn-text)]" },
+    saude.apoio > 0 && { texto: `${saude.apoio} apoio aberto`, cls: "text-[var(--info-text)]" },
+  ].filter((x) => x !== false);
 
   return (
     // re-clicar no card do foco ativo limpa o recorte (REALIZA-365) —
@@ -157,6 +160,7 @@ export function TurmaHubCard({
       }
       prefetch={false}
       aria-current={ativa ? "page" : undefined}
+      title={[ano ? `Ciclo ${ano}` : null, vigente?.nome].filter(Boolean).join(" · ") || undefined}
       aria-label={`${nome}${ano ? ` · ${ano}` : ""}, ${saude.emAndamento} ${
         saude.emAndamento === 1 ? "dupla ativa" : "duplas ativas"
       }${ativa ? " · remover o recorte" : ""}`}
@@ -166,48 +170,25 @@ export function TurmaHubCard({
         ativa && "ring-2 ring-[var(--brand-lime)]"
       )}
     >
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 font-semibold tracking-tight">
-          {nome}
-          <SiglaTurma turma={turma} className="ml-1.5" />
-        </p>
-        {vigente && <StatusBadge status={vigente.status} />}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="min-w-0 font-semibold">{nome}</p>
+        {vig?.numero != null && (
+          <p className="text-xs text-muted-foreground">encontro {vig.numero}</p>
+        )}
+        {vigente && vigente.status !== "ativo" && <StatusBadge status={vigente.status} />}
       </div>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        {[ano ? `Ciclo ${ano}` : null, vigente?.nome ?? null]
-          .filter(Boolean)
-          .join(" · ") || "Sem cronograma"}
-      </p>
-      {vig?.numero != null && (
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Semana do encontro {vig.numero} · {formatDiaSemanaMes(vig.data)}
-        </p>
-      )}
-      <p className="mt-1.5 text-sm text-muted-foreground">
-        <b className="font-semibold tabular-nums text-foreground">
-          {saude.emAndamento}
-        </b>{" "}
-        {saude.emAndamento === 1 ? "dupla ativa" : "duplas ativas"}
-        {saude.pausadas + saude.concluidas + saude.encerradas >
-          0 &&
-          ` · ${saude.pausadas + saude.concluidas + saude.encerradas} pausadas, concluídas ou encerradas`}
-        {saude.risco > 0 && (
-          <span className="font-semibold text-[var(--danger-text)]">
-            {" "}
-            · {saude.risco} em risco
+      <p className="mt-0.5 text-sm">
+        {mal.length === 0 ? (
+          <span className="text-muted-foreground">
+            {saude.emAndamento === 0 ? "Sem duplas ativas" : "Tudo em dia"}
           </span>
-        )}
-        {saude.atencao > 0 && (
-          <span className="font-semibold text-[var(--warn-text)]">
-            {" "}
-            · {saude.atencao} em atenção
-          </span>
-        )}
-        {saude.apoio > 0 && (
-          <span className="font-semibold text-[var(--info-text)]">
-            {" "}
-            · {saude.apoio} apoio aberto
-          </span>
+        ) : (
+          mal.map((m, n) => (
+            <span key={m.texto} className={m.cls}>
+              {n > 0 && <span className="text-muted-foreground"> · </span>}
+              {m.texto}
+            </span>
+          ))
         )}
       </p>
     </Link>

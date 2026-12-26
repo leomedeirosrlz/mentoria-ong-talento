@@ -112,7 +112,7 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
       page.getByText(/Semana \d+ · \d+ a \d+ de \S+ · hoje,/)
     ).toBeVisible();
     await expect(
-      page.getByRole("note", { name: "Síntese do monitoramento" })
+      page.getByRole("list", { name: "Filtrar a fila de acompanhamento" })
     ).toBeVisible();
 
     // as abas são links com role=tab + aria-selected — deep-link por ?aba=
@@ -128,6 +128,8 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
       "/agenda?aba=calendario"
     );
 
+    // os números da semana ficam recolhidos, a um toque
+    await page.getByRole("button", { name: /Números da semana/ }).click();
     // as seções do modo na ordem do aceite (REALIZA-176): a fila
     // operacional é a 1ª — "Para acompanhar" (a resposta dos 5s), depois
     // os blocos de monitoramento "Semana do programa" e "Números da
@@ -200,6 +202,7 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
   test("números da semana — cobertura honesta por turma, semáforo e recorte", async ({
     page,
   }) => {
+    await page.getByRole("button", { name: /Números da semana/ }).click();
     const sec = page.locator('section[aria-label="Números da semana"]');
     await expect(
       sec.getByRole("heading", { name: "Números da semana" })
@@ -299,13 +302,11 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     // uma com o vigente dela: os links "Encontro [45]" × "Encontro 1"
     // acima já cobrem o contrato "por turma, nunca misturado")
 
-    // (b) situação das duplas — o apoio é pill à parte (trabalho a fazer,
-    // não estado da dupla) e as regras da leitura vivem no popover "Como
-    // calculamos", nunca fixas na tela. O link pra fila do apoio mudou de
-    // lugar: agora é o "N pedidos de apoio" da síntese (assert do teste da
-    // fila), não mais um "Chamados →" dentro do card
+    // (b) situação das duplas — a mesma régua do resto do app, aqui em
+    // tamanho menor; o apoio é casa à parte e as regras vivem no popover
+    // "Como calculamos"
     const saude = sec.locator('section[aria-label="Situação das duplas"]');
-    await expect(saude.getByText(/com apoio aberto/)).toBeVisible();
+    await expect(saude.getByText(/apoio aberto/)).toBeVisible();
     await saude
       .getByRole("button", { name: /Como calculamos/ })
       .click();
@@ -318,8 +319,7 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     // não segurar o clique do recorte mais abaixo
     await page.keyboard.press("Escape");
 
-    // cada fatia com chip na /duplas é atalho pra lista já filtrada — o
-    // resumo é o "ver todas" por situação e pousa com o recorte nomeado
+    // cada fatia com chip na /duplas é atalho pra lista já filtrada
     await expect(
       saude.getByRole("link", { name: /em risco/ })
     ).toHaveAttribute("href", "/duplas?recorte=risco");
@@ -327,7 +327,7 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
       saude.getByRole("link", { name: /em atenção/ })
     ).toHaveAttribute("href", "/duplas?recorte=atencao");
     await expect(
-      saude.getByRole("link", { name: /com apoio aberto/ })
+      saude.getByRole("link", { name: /apoio aberto/ })
     ).toHaveAttribute("href", "/duplas?recorte=apoio");
 
     // (c) pulso — "N de M registros entregues" + a média ★ do jovem +
@@ -378,17 +378,15 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
       /Sem agendamento ou atrasadas/
     );
 
-    // a faixa de síntese no topo — leitura de 2s: total casa com as linhas
-    // renderizadas e 1 lembrete preso no cap. Sem seleção a fila se divide
-    // em "Urgentes" (a dimensão acompanhamento em danger: apoio aberto ou
-    // avaliação baixa com dificuldade) × "Demais duplas" — a conta honesta
-    // sai do grupo renderizado, porque nem toda urgente carrega a pill de
-    // apoio. Número chumbado quebraria seg/ter com o relógio do enc. 4
-    const sintese = page.getByRole("note", {
-      name: "Síntese do monitoramento",
+    // o placar no topo é a leitura de 2s e o próprio filtro: cada número
+    // casa com as linhas que mostra. Sem seleção a fila se divide em
+    // "Urgentes" (apoio aberto ou avaliação baixa com dificuldade) ×
+    // "Demais duplas". Número chumbado quebraria seg/ter com o enc. 4
+    const placar = page.getByRole("list", {
+      name: "Filtrar a fila de acompanhamento",
     });
-    await expect(sintese).toBeVisible();
-    const nLinhas = await fila.locator("li").count();
+    await expect(placar).toBeVisible();
+    const nLinhas = await fila.locator("li").filter({ has: page.getByRole("link", { name: /Ver ficha/ }) }).count();
     const cabUrgentes = fila.getByRole("heading", {
       name: /^Urgentes \(\d+\)$/,
     });
@@ -396,34 +394,24 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     const nUrgentes = await cabUrgentes
       .locator("xpath=..")
       .locator("li")
+      .filter({ has: page.getByRole("link", { name: /Ver ficha/ }) })
       .count();
-    await expect(sintese).toContainText(`${nLinhas} para acompanhar`);
-    await expect(sintese).toContainText(
-      `${nUrgentes} ${nUrgentes === 1 ? "urgente" : "urgentes"}`
-    );
-    await expect(sintese).toContainText(/\d+ sem agendamento/);
-    // o badge "registro pendente" virou texto do motivo — a linha lê
-    // "Registro d@ Nº encontro/sessão pendente" direto (a pendência é o
-    // que encabeça o motivo; o limbo diz "...agendado já passou. Falta o
-    // registro" e conta no sem agendamento, não aqui — mesmo predicado da
-    // síntese)
-    const nRegistros = await fila
-      .locator("li")
-      .filter({
-        hasText: /Registro d[oa] \d+[ºª] (encontro|sessão) pendente/,
-      })
-      .count();
-    await expect(sintese).toContainText(
-      `${nRegistros} ${nRegistros === 1 ? "registro pendente" : "registros pendentes"}`
-    );
-    await expect(sintese).toContainText("1 lembrete em 48h");
+    await expect(
+      fila.getByRole("heading", { name: `Para acompanhar · ${nLinhas}` })
+    ).toBeVisible();
+    await expect(
+      placar.getByRole("button", { name: new RegExp(`^${nUrgentes} urgentes$`) })
+    ).toBeVisible();
+    await expect(
+      placar.getByRole("button", { name: /^\d+ sem agendamento$/ })
+    ).toBeVisible();
+    const casaRegistro = placar.getByRole("button", { name: /^\d+ sem registro$/ });
+    const nRegistros = Number((await casaRegistro.innerText()).match(/\d+/)?.[0]);
     // apoio aberto conta TODAS as duplas vivas e aponta pra /chamados —
     // Dandara (pedido do mentor) + Caio (pedido do jovem) no dataset
-    const linkApoio = sintese.getByRole("link", {
-      name: /pedidos? de apoio/,
-    });
-    await expect(linkApoio).toBeVisible();
-    await expect(linkApoio).toHaveAttribute("href", "/chamados");
+    await expect(
+      placar.getByRole("link", { name: /pedidos? de apoio/ })
+    ).toHaveAttribute("href", "/chamados");
 
     // o segundo grupo fecha a conta com o total de linhas
     await expect(
@@ -443,6 +431,8 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     // 2 atrasados na maior parte da semana — na terça o vigente já conta:
     // 3 antes das 19h (agendado por vir) e 2 depois (o agendado cai em
     // limbo e cobre o esperado)
+    // os motivos além do primeiro abrem com um toque
+    await risco.locator("summary").click();
     // .first: o motivo pode sair em resumo e detalhe dentro da mesma li —
     // basta a primeira ocorrência visível
     await expect(
@@ -496,6 +486,8 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
       await expect(
         pend.getByRole("button", { name: /^Chamar/ })
       ).toBeVisible();
+      const mais = pend.locator("summary");
+      if ((await mais.count()) > 0) await mais.click();
       if (dowHoje === 1) {
         await expect(
           pend.getByText(/Encontro \d+ da Turma 1 ainda sem agendamento/)
@@ -559,16 +551,14 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
 
     // d-rito (Ricardo × Gustavo) — a concluída com o rito de encerramento
     // aberto (REALIZA-172): pendência da coordenação, não da dupla — a
-    // linha lê pill "Concluída" + legenda "jornada fechada" e o motivo
+    // linha lê "Concluída" (e "jornada fechada" no title do progresso) e o motivo
     // aponta a ficha; o CTA é link, sem Lembrar
     const rito = fila.locator("li", { hasText: "Gustavo Batista" });
     await expect(rito).toBeVisible();
     await expect(
       rito.getByText("Concluída", { exact: true })
     ).toBeVisible();
-    await expect(
-      rito.getByText("jornada fechada", { exact: true })
-    ).toBeVisible();
+    await expect(rito.getByTitle("jornada fechada")).toBeVisible();
     await expect(
       rito.getByText("Rito de encerramento pendente. Concluir na ficha")
     ).toBeVisible();
@@ -579,31 +569,12 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
       rito.getByRole("button", { name: /^Lembrar/ })
     ).toHaveCount(0);
 
-    // chips de filtro — cada um conta o recorte no próprio rótulo
-    // ("Todas5"/"Urgentes2": o número é span sem separador); clicar isola
-    // as linhas e desliga o agrupamento. A conta casa com a síntese
-    // calculada acima (mesma derivação de motivos)
-    const chips = fila.getByRole("group", {
-      name: "Filtrar a fila de acompanhamento",
-    });
-    await expect(
-      chips.getByRole("button", { name: /^Todas\s?\d+$/ })
-    ).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      chips.getByRole("button", {
-        name: new RegExp(`^Urgentes\\s?${nUrgentes}$`),
-      })
-    ).toBeVisible();
-    const chipRegistro = chips.getByRole("button", {
-      name: new RegExp(`^Registro pendente\\s?${nRegistros}$`),
-    });
-    await expect(chipRegistro).toBeVisible();
-    await chipRegistro.click();
-    await expect(chipRegistro).toHaveAttribute("aria-pressed", "true");
-    // o filtro isola exatamente as linhas com a pendência — a trilha da
-    // Sofia e a dupla do Matheus são as estáveis; a do Caio oscila (bloco
-    // acima cobre quando existe)
-    await expect(fila.locator("li")).toHaveCount(nRegistros);
+    // o número do placar isola as linhas e desliga o agrupamento; tocar de
+    // novo devolve a fila inteira. A trilha da Sofia e a dupla do Matheus
+    // são as pendências estáveis; a do Caio oscila (bloco acima)
+    await casaRegistro.click();
+    await expect(casaRegistro).toHaveAttribute("aria-pressed", "true");
+    await expect(fila.locator("li").filter({ has: page.getByRole("link", { name: /Ver ficha/ }) })).toHaveCount(nRegistros);
     await expect(
       fila.locator("li", { hasText: "Matheus Gonçalves" })
     ).toBeVisible();
@@ -619,7 +590,7 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     await expect(
       fila.getByRole("heading", { name: /^Urgentes \(/ })
     ).toHaveCount(0);
-    await chips.getByRole("button", { name: /^Todas\s?\d+$/ }).click();
+    await casaRegistro.click();
     await expect(
       fila.getByRole("heading", { name: `Urgentes (${nUrgentes})` })
     ).toBeVisible();
@@ -733,18 +704,14 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
         })
       ).toHaveCount(0);
 
-    // a aba Calendário é a porta pro board oficial — navega e renderiza o
-    // acompanhamento por encontro da jornada (a grade de horários é só do
-    // mentor — a coord vê Dia/Semana/Mês/Ciclo, coberto no agenda-views.spec)
+    // a aba Calendário é a porta pro mês — navega e renderiza a grade
     await page.getByRole("tab", { name: "Calendário" }).click();
     await page.waitForURL(/aba=calendario/);
     await expect(
       page.getByRole("tablist", { name: "Modos da agenda" })
         .getByRole("tab", { name: "Calendário" })
     ).toHaveAttribute("aria-selected", "true");
-    await expect(
-      page.getByRole("navigation", { name: "Encontros da jornada" })
-    ).toBeVisible();
+    await expect(page.locator('div[role="grid"]')).toBeVisible();
     // REALIZA-247: a faixa "Semana do programa" é leitura de monitoramento e
     // não existe no calendário — quem monitora está na outra aba
     await expect(
@@ -752,9 +719,6 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     ).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Agenda do programa", level: 1 })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: /Semana do \d+º encontro/ })
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: /^Agendar encontro na / })

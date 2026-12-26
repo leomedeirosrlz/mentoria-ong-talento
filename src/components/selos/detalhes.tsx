@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { ConquistaEmblema } from "@/components/conquista-emblema";
+import { festaDaConquista } from "@/components/conquistas/novas";
+import { VerDeNovo } from "@/components/conquistas/ver-de-novo";
 import { Barra, Ficha, PecaDetalhe } from "@/components/faixa-detalhe";
 import {
   DialogDescription,
@@ -57,7 +59,7 @@ function EscadaFamilia({
             movimento="quieto"
           />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm leading-tight font-medium">
+            <span className="block text-sm leading-tight">
               {t.titulo}
             </span>
             <span className="block text-xs text-muted-foreground">
@@ -71,7 +73,7 @@ function EscadaFamilia({
             </span>
           </span>
           {t.ganho && (
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {ROTULO_RARIDADE[t.raridade]}
             </span>
           )}
@@ -82,7 +84,7 @@ function EscadaFamilia({
 }
 
 const TITULO_ESCADA =
-  "mb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground";
+  "mb-1.5 text-xs text-muted-foreground";
 
 /** O detalhe de uma conquista ganha (o corpo do Dialog). */
 export function DetalheConquista({ c }: { c: Conquista }) {
@@ -95,6 +97,7 @@ export function DetalheConquista({ c }: { c: Conquista }) {
           {c.data ? `Conquistada em ${formatDate(c.data)}` : "Conquistada"}
         </DialogDescription>
       </DialogHeader>
+      <VerDeNovo festa={festaDaConquista(c)} />
       <Ficha
         itens={[
           ["O que ela marca", c.detalhe],

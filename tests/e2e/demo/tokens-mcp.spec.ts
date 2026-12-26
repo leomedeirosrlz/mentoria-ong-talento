@@ -12,6 +12,8 @@ test("perfil de staff em demo ensina a conectar e não gera token", async ({
   await entrarNaDemo(page, "mentor_dpp");
   await page.goto("/perfil");
   await expect(page.getByRole("heading", { name: TITULO })).toBeVisible();
+  // o passo a passo mora recolhido no grupo
+  await page.getByRole("heading", { name: TITULO }).click();
   await page.getByRole("button", { name: /Conecte com um token/ }).click();
   await expect(
     page.getByText("Na demonstração não dá pra gerar token.")
@@ -24,6 +26,6 @@ test("perfil do jovem em demo não mostra a seção de conexão", async ({
 }) => {
   await entrarNaDemo(page, "mentorado");
   await page.goto("/jovem/perfil");
-  await expect(page.getByRole("heading", { name: "Conta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conta e privacidade" })).toBeVisible();
   await expect(page.getByRole("heading", { name: TITULO })).toHaveCount(0);
 });

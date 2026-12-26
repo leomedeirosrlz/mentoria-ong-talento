@@ -260,7 +260,8 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
     // resumo dos horários em frase, com a edição no perfil
     await expect(
       page
-        .locator('section[aria-label="Próximas sessões"]')
+        // a mais próxima fica em destaque; as demais, em "Próximas sessões"
+        .locator('section[aria-label="Próximo compromisso"], section[aria-label="Próximas sessões"]')
         .getByText(/Mentorada/)
         .first()
     ).toBeVisible();
@@ -363,7 +364,7 @@ test.describe("mentor especialista — agenda (REALIZA-111)", () => {
       esp.getByText("Horários de Esp", { exact: true })
     ).toBeVisible();
     await expect(
-      esp.getByText(/Sessões de 1h\. Escolha um horário/)
+      esp.getByText(/Sessões de 1h, depois que/)
     ).toBeVisible();
     // os chips moram no "Ver horários de …" fechado (agenda enxuta) — abre
     // antes de ler, senão a contagem abaixo passaria por estar escondida

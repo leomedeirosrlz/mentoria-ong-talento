@@ -128,6 +128,11 @@ test.describe("agenda demo do mentor DPP — Sua semana / Do programa / Lembrar 
   test("trilha de especialista no card — acompanha, não participa", async ({
     page,
   }) => {
+    await page
+      .locator("article")
+      .filter({ hasText: "Bia" })
+      .getByRole("button", { name: /^Especialista/ })
+      .click();
     const trilha = page.locator(
       'section[aria-label="Trilha de especialista · Sofia Nogueira"]'
     );

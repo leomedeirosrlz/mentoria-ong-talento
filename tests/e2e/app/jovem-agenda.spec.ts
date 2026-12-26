@@ -566,7 +566,7 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
     // confirma no estado final, não no toast (passageiro): o agendado do
     // jovem vira realizado DELE (created_by=jovem → retroDele) e a linha
     // ganha o "Corrigir data" à vista — a pendência "Avaliar" não serve de
-    // régua porque pode cair no "e mais N" colapsado. O click tem teto
+    // régua porque pode cair no "Ver mais N" colapsado. O click tem teto
     // próprio — um click sem timeout esperaria no botão preso
     const corrigir = linha(historico, 7).getByRole("button", {
       name: "Corrigir data",
@@ -989,7 +989,7 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
     // CheckCircle já diz) e a linha ganha os gestos do criador (Corrigir data
     // à vista / Desfazer registro no ⋯ — enquanto o mentor não registra). O
     // "avaliável" se prova no avaliacao_links mintado pela 0071 (abaixo) —
-    // a pendência "Avaliar" pode cair no "e mais N" colapsado e não é
+    // a pendência "Avaliar" pode cair no "Ver mais N" colapsado e não é
     // régua confiável
     const historico = page.locator(
       'section[aria-labelledby="agenda-historico"]'
@@ -1390,8 +1390,9 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     // o cartão "Para ficar em dia" repete o botão: nome igual, destino igual
     const registrar = page.getByRole("link", { name: "Registrar 8º encontro" });
     await expect(registrar.first()).toBeVisible();
+    // o ?de= só guarda pra onde voltar depois de salvar
     const destinos = await registrar.evaluateAll((links) =>
-      links.map((a) => a.getAttribute("href"))
+      links.map((a) => a.getAttribute("href")?.split("?")[0])
     );
     expect([...new Set(destinos)]).toEqual([
       `/duplas/${DUPLA_ID}/registrar/${IDS.encontroFixture}`,

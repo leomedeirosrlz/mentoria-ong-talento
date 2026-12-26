@@ -148,6 +148,33 @@ describe("memória da linha", () => {
   });
 });
 
+describe("uma ordem só", () => {
+  // o caso Caio e Dandara: os dois com apoio sem dono; a ficha em atenção
+  // passava à frente da em risco só por nunca ter sido lembrada
+  it("no apoio sem dono, risco vem antes de atenção mesmo já lembrado", () => {
+    const apoio = { precisa_apoio: true };
+    const atencao = emDia(
+      {
+        id: "d-1",
+        mentorado: mkMentorado({ nome: "Caio" }),
+      },
+      apoio
+    );
+    const risco = emDia(
+      { id: "d-2", mentorado: mkMentorado({ nome: "Dandara" }) },
+      { ...RUIM, ...apoio }
+    );
+    const linhas = fila([atencao, risco], {
+      chamados: [chamado({ dupla_id: "d-1" }), chamado({ id: "c-2", dupla_id: "d-2" })],
+      nudges: { "d-2": contato({ dupla_id: "d-2" }) },
+    });
+    expect(linhas.map((l) => [l.dupla.id, l.saude.semaforo])).toEqual([
+      ["d-2", "risco"],
+      ["d-1", expect.not.stringMatching("risco")],
+    ]);
+  });
+});
+
 describe("motivo e ação", () => {
   it("risco só por avaliação entra, com o sinal, a data e a ficha", () => {
     const [linha] = fila([emDia({}, RUIM)]);
@@ -309,5 +336,7 @@ describe("desenho da linha", () => {
     );
     expect(html).toContain("[&amp;_button&gt;span]:inline");
     expect(html).toContain("WhatsApp aberto em 22/10 por Marina");
+    // o resumo dos motivos não promete um contato que não está ali
+    expect(html).not.toContain("e contato");
   });
 });

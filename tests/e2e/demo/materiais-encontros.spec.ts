@@ -45,9 +45,10 @@ test.describe("demo — material de apoio por encontro (REALIZA-394)", () => {
     await expect(popover.getByRole("listitem")).toHaveCount(esperado.length);
     for (const [nome, base] of esperado) {
       const link = popover.getByRole("link", { name: nome });
+      // a ficha pode acrescentar o encontro depois da dupla
       await expect(link).toHaveAttribute(
         "href",
-        `${base}?dupla=${DUPLA_OK}`
+        new RegExp(`^${base}\\?dupla=${DUPLA_OK}(&|$)`)
       );
       // doc nativo navega na mesma aba — o ?dupla= faz a ponte de volta
       await expect(link).not.toHaveAttribute("target", "_blank");
@@ -59,7 +60,7 @@ test.describe("demo — material de apoio por encontro (REALIZA-394)", () => {
       .getByRole("link", { name: /PDM: Plano de Desenvolvimento/ })
       .click();
     await expect(page).toHaveURL(
-      `/materiais/documento/instrumento-pdm?dupla=${DUPLA_OK}`
+      new RegExp(`/materiais/documento/instrumento-pdm\\?dupla=${DUPLA_OK}(&|$)`)
     );
     await expect(
       page.getByRole("heading", {
@@ -143,6 +144,8 @@ test.describe("demo — ponte instrumento ↔ documento (REALIZA-386)", () => {
     await page.goto("/materiais/instrumentos/visao");
     const sintese = page.locator("section[aria-label='Sobre o instrumento']");
     await expect(sintese).toBeVisible();
+    // recolhida: quem abre a página procura quem respondeu
+    await sintese.getByRole("button", { name: "Sobre o instrumento" }).click();
     await expect(sintese.getByRole("heading", { name: "O que é" })).toBeVisible();
     await expect(
       sintese.getByRole("heading", { name: "Quando na jornada" })
@@ -171,13 +174,21 @@ test.describe("demo — ponte instrumento ↔ documento (REALIZA-386)", () => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/materiais?aba=biblioteca");
 
+    // a busca alcança o acervo inteiro, sem abrir grupo nem número
+    const busca = page.getByRole("searchbox", {
+      name: "Buscar material de apoio",
+    });
+    await busca.fill("Roda da Vida");
     const roda = page.getByRole("link", {
       name: /Roda da Vida \(instrumento\)/,
     });
     await expect(roda.getByText("instrumento oficial")).toBeVisible();
     // roteiros e técnicas não têm instrumento ao vivo — sem selo
+    await busca.fill("Roteiro Semana 5");
     const roteiro = page.getByRole("link", { name: /Roteiro Semana 5/ });
     await expect(roteiro.getByText("instrumento oficial")).toHaveCount(0);
+    await expect(roteiro).toBeVisible();
+    await busca.fill("Feedback Construtivo");
     const feedback = page.getByRole("link", { name: /Feedback Construtivo/ });
     await expect(feedback.getByText("instrumento oficial")).toHaveCount(0);
   });
@@ -195,6 +206,8 @@ test.describe("demo — jornada do mentorado (REALIZA-386)", () => {
     );
     // as 5 estações com instrumento de sistema da dupla (as duas rodas
     // apontam o mesmo doc); avaliação recorrente e 360º não têm guia
+    await trilha.getByRole("button", { name: /^Feitos/ }).click();
+    await trilha.getByRole("button", { name: /^Abrem mais para a frente/ }).click();
     const guias = trilha.getByRole("link", { name: "Ler o guia" });
     await expect(guias).toHaveCount(5);
     await expect(

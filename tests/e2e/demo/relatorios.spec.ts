@@ -50,6 +50,7 @@ test.describe("demo — hub /relatorios", () => {
   test("digest: disparo manual volta com DEMO_MSG", async ({ page }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/relatorios/operacionais?aba=visao");
+    await page.getByRole("button", { name: /^E-mail de resumo/ }).click();
     const botao = page.getByRole("button", { name: /Enviar digest agora/ });
     // click antes da hidratação cai no vazio — tenta de novo até o feedback
     // da action aparecer (o disparo é idempotente: sempre DEMO_MSG na demo)
@@ -81,9 +82,11 @@ test.describe("demo — seções acionáveis", () => {
     await expect(
       page.getByRole("heading", { name: "Encontros devidos" })
     ).toBeVisible();
-    await expect(page.getByText(/de \d+ até hoje/)).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Registros" })
+      page.getByRole("heading", { name: /\d+ de \d+ encontros devidos/ })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Registro dos encontros/ })
     ).toBeVisible();
 
     // a fila: a d-risco (Fernanda × Dandara) lidera com apoio aberto; a
@@ -133,15 +136,11 @@ test.describe("demo — seções acionáveis", () => {
       page.getByRole("heading", { name: "Encerramentos" })
     ).toBeVisible();
     // o resumo: decisão do ciclo + a pendência da coordenação
+    const placar = page.getByRole("list", { name: "Ritos de encerramento" });
+    await expect(placar.getByRole("link", { name: /2\s*sem decisão/ })).toBeVisible();
+    await expect(placar.getByText("dias o mais antigo")).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Decisão do rito" })
-    ).toBeVisible();
-    await expect(page.getByText("2 ritos sem decisão")).toBeVisible();
-    await expect(
-      page.getByText(/o mais antigo espera há \d+ dias/)
-    ).toBeVisible();
-    await expect(
-      page.getByText("itens do checklist em aberto")
+      page.getByRole("heading", { name: /O que mais falta/ })
     ).toBeVisible();
 
     // a fila: mais antigo primeiro — a d-rito (~24d) antes da d-ok (~6d)
@@ -173,7 +172,11 @@ test.describe("demo — seções acionáveis", () => {
     // só a d-ok (T1) tem rito aberto; a d-rito é do ciclo 2025/2026 e a
     // d-fim decidida também sai do recorte
     await expect(page.getByText("A concluir (1)")).toBeVisible();
-    await expect(page.getByText("1 rito sem decisão")).toBeVisible();
+    await expect(
+      page
+        .getByRole("list", { name: "Ritos de encerramento" })
+        .getByRole("link", { name: /1\s*sem decisão/ })
+    ).toBeVisible();
     await expect(page.getByText("Gustavo")).toHaveCount(0);
     const csv = page.getByRole("link", { name: "Baixar CSV completo" });
     expect(await csv.getAttribute("href")).toContain("turma=T1");
@@ -189,10 +192,10 @@ test.describe("demo — seções acionáveis", () => {
       page.getByRole("heading", { name: "Assinaturas pendentes" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Pendências" })
+      page.getByRole("list", { name: "Assinaturas pendentes" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Por documento" })
+      page.getByRole("heading", { name: /o que mais falta|por documento/i })
     ).toBeVisible();
 
     // a fila leva à ficha da pessoa — a reemissão do link mora lá
@@ -221,12 +224,12 @@ test.describe("demo — seções acionáveis", () => {
       page.getByRole("heading", { name: "Interações" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Gestos registrados" })
+      page.getByRole("list", { name: "Contatos registrados" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Por tipo" })
+      page.getByRole("heading", { name: /Tipo mais comum/ })
     ).toBeVisible();
-    await expect(page.getByText(/por canal/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Por canal" })).toBeVisible();
 
     // cada gesto leva à ficha da dupla
     await expect(page.getByText(/Registro \(\d+\)/)).toBeVisible();
@@ -246,9 +249,8 @@ test.describe("demo — seções acionáveis", () => {
     await expect(
       page.getByRole("heading", { name: "Pedidos de especialista" })
     ).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Funil" })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Resposta" })
+      page.getByRole("list", { name: "Pedidos de especialista" })
     ).toBeVisible();
     await expect(page.getByText("esperando especialista")).toBeVisible();
 
@@ -278,10 +280,10 @@ test.describe("demo — seções acionáveis", () => {
       page.getByRole("heading", { name: /taxa de resposta de formulários/i })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Taxa de resposta", exact: true })
+      page.getByRole("list", { name: "Links de formulário" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Aguardando resposta" })
+      page.getByRole("heading", { name: /dos links tiveram resposta/ })
     ).toBeVisible();
 
     // links nomeados pendentes → fila "A cobrar" que abre o formulário

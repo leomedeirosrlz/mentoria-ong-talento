@@ -9,7 +9,6 @@ import {
 } from "@/lib/ciclo";
 import { situacaoDaDupla, SITUACAO_DUPLA_LABEL } from "@/lib/dupla-desfecho";
 import {
-  CHECKLIST_ENCERRAMENTO,
   encerramentoDecidido,
 } from "@/lib/encerramento";
 import { turmaDaDupla, turmaLonga } from "@/lib/turma";
@@ -24,7 +23,8 @@ import {
 } from "@/lib/relatorios/operacional";
 import { ENCERRAMENTO_TIPO_LABEL } from "@/lib/relatorios/dados";
 import type { LinhaEncerramento } from "@/lib/relatorios/csv";
-import { BarraSegmentada } from "@/components/viz";
+import { Placar } from "@/components/ui/placar";
+import { Barras } from "./barras";
 import { DuplaLinha, type TomSituacao } from "@/components/dupla-linha";
 import { DuplaLinhaMenu } from "@/components/dupla-linha-menu";
 import { RelatorioSecaoTopo, RelatorioTabela } from "./relatorio-secao";
@@ -67,111 +67,36 @@ export function SecaoEncerramento({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
-            {/* a régua do ciclo: decididos × pendentes */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Decisão do rito</h3>
-              <p className="mt-2 text-sm">
-                <b className="text-base font-semibold tabular-nums">
-                  {decididos}
-                </b>
-                <span className="text-muted-foreground">
-                  {" "}
-                  de {resumo.total} decididos
-                </span>
+          <div>
+            <Placar
+              rotulo="Ritos de encerramento"
+              itens={[
+                { id: "pendentes", n: resumo.pendentes.length, rotulo: "sem decisão", tom: "atencao", href: "#fila" },
+                { id: "espera", n: resumo.maisAntigoDias ?? 0, rotulo: "dias o mais antigo" },
+                { id: "decididos", n: decididos, rotulo: "decididos" },
+              ]}
+            />
+            {decididos > 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {resumo.concluidas} {resumo.concluidas === 1 ? "concluída" : "concluídas"} e{" "}
+                {resumo.encerradas} {resumo.encerradas === 1 ? "encerrada" : "encerradas"}.
               </p>
-              <BarraSegmentada
-                className="mt-3"
-                altura="md"
-                denominador={resumo.total}
-                animate
-                legenda
-                segmentos={[
-                  {
-                    valor: resumo.pendentes.length,
-                    rotulo: "sem decisão",
-                    cls: "bg-[var(--warn)]",
-                  },
-                  {
-                    valor: resumo.concluidas,
-                    rotulo:
-                      resumo.concluidas === 1 ? "concluída" : "concluídas",
-                    cls: "bg-muted-foreground",
-                  },
-                  {
-                    valor: resumo.encerradas,
-                    rotulo:
-                      resumo.encerradas === 1 ? "encerrada" : "encerradas",
-                    cls: "bg-muted-foreground/40",
-                  },
-                ]}
-              />
-              <p className="mt-3 text-xs text-muted-foreground">
-                A decisão é da coordenação e fecha o ciclo na ficha da dupla.
-              </p>
-            </div>
-
-            {/* o trabalho pendente: quantos, o mais antigo, o que falta */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Aguardando decisão</h3>
-              {resumo.pendentes.length > 0 ? (
-                <>
-                  <p className="mt-2 text-sm">
-                    <b className="text-base font-semibold tabular-nums">
-                      {resumo.pendentes.length}
-                    </b>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      {resumo.pendentes.length === 1
-                        ? "rito sem decisão"
-                        : "ritos sem decisão"}
-                    </span>
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {resumo.maisAntigoDias === 0
-                      ? "o mais antigo foi aberto hoje"
-                      : resumo.maisAntigoDias === 1
-                        ? "o mais antigo espera desde ontem"
-                        : `o mais antigo espera há ${resumo.maisAntigoDias} dias`}
-                  </p>
-                  {resumo.faltantes.length > 0 && (
-                    <dl className="mt-4 space-y-1.5 border-t border-border/60 pt-3">
-                      <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                        itens do checklist em aberto
-                      </dt>
-                      {resumo.faltantes.map((f) => (
-                        <div
-                          key={f.key}
-                          className="flex items-baseline justify-between gap-3 text-sm"
-                          title={
-                            CHECKLIST_ENCERRAMENTO.find(
-                              (i) => i.key === f.key
-                            )?.label
-                          }
-                        >
-                          <dd>{CHECKLIST_CURTO[f.key]}</dd>
-                          <dd className="font-semibold tabular-nums">
-                            {f.n}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </>
-              ) : (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Nenhum encerramento esperando decisão.
-                </p>
-              )}
-            </div>
+            )}
           </div>
+
+          {resumo.faltantes.length > 0 && (
+            <Barras
+              titulo={`O que mais falta: ${CHECKLIST_CURTO[[...resumo.faltantes].sort((a, b) => b.n - a.n)[0].key]}`}
+              itens={resumo.faltantes.map((f) => ({ rotulo: CHECKLIST_CURTO[f.key], n: f.n }))}
+            />
+          )}
 
           {/* a fila: ritos sem decisão, mais antigos primeiro */}
           {resumo.pendentes.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">
+            <div id="fila" className="scroll-mt-4">
+              <h2 className="mb-2 text-lg font-semibold tracking-tight">
                 A concluir ({resumo.pendentes.length})
-              </h3>
+              </h2>
               <div className="@container">
                 <ul
                   key={resumo.pendentes.map((i) => i.enc.id).join("|")}
@@ -350,7 +275,7 @@ function LinhaRito({
         decidido ? null : (
           <Link
             href={fichaRitoHref(d, eventos)}
-            className={cn(buttonVariants({ size: "sm" }))}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
           >
             Concluir rito
           </Link>

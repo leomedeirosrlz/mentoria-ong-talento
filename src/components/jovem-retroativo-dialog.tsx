@@ -2,6 +2,7 @@
 
 import { cloneElement, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { toast } from "@/lib/toast";
 import { registrarRetroativoJovem } from "@/lib/actions-jovem";
 import type { JovemEncontro } from "@/lib/queries-jovem";
@@ -142,6 +143,7 @@ export function JovemRetroativoDialog({
           setAviso(res.error);
           return;
         }
+        marcaAcaoPropria();
         if (atual) {
           toast.success("Data corrigida.");
           mudaOpen(false);

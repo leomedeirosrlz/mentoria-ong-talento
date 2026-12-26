@@ -153,7 +153,7 @@ test("home legada com trilha e sem grade: pendência acionável aparece fora do 
     page.getByText("Você ainda não tem trilhas de mentoria especializada.")
   ).toHaveCount(0);
   await expect(
-    page.getByText(/Os jovens só conseguem marcar sessões depois que você abrir/)
+    page.getByText("Os jovens ainda não podem marcar.")
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "Configurar horários" })).toHaveAttribute(
     "href",

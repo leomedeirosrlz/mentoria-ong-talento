@@ -16,7 +16,7 @@ origem: material "Perguntas Eficazes" publicado na Biblioteca
 
 # Perguntas Eficazes
 
-Documento complementar do guia, disponível na aba Biblioteca de /materiais. Faz parte da metodologia das duas trilhas (DPP e Especialista). Metodologia de origem: Erlich Mentoring.
+Documento complementar do guia, disponível em Materiais de apoio, na aba Biblioteca. Faz parte da metodologia das duas trilhas (DPP e Especialista). Metodologia de origem: Erlich Mentoring.
 
 ## O que são perguntas eficazes
 

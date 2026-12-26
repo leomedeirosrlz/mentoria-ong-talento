@@ -195,15 +195,19 @@ export function ChamadoDetalhe({
     }
   }
 
-  const meta = [
-    staff ? chamado.autor_nome : null,
-    // pro jovem a dupla é ele mesmo, o contexto só repetiria o nome dele.
-    // Pro autor o contexto vem null — o mentorado nomeado é a âncora da
-    // dupla (pro staff o contexto já o embute: "Dupla de <nome>")
+  // pro jovem a dupla é ele mesmo, o contexto só repetiria o nome dele.
+  // Pro autor o contexto vem null: o mentorado nomeado é a âncora da dupla
+  const contexto =
     papel === "mentorado"
       ? null
       : (chamado.contexto ??
-        (chamado.mentorado_nome ? `Mentorado: ${chamado.mentorado_nome}` : null)),
+        (chamado.mentorado_nome ? `Mentorado: ${chamado.mentorado_nome}` : null));
+  const meta = [
+    // o contexto às vezes já nomeia quem abriu: o nome não sai duas vezes
+    staff && chamado.autor_nome && !contexto?.includes(chamado.autor_nome)
+      ? chamado.autor_nome
+      : null,
+    contexto,
     `aberto ${formatDiaMes(chamado.created_at)}`,
     chamado.numero,
   ].filter(Boolean);

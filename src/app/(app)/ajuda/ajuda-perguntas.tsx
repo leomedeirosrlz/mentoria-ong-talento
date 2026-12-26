@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -19,7 +19,14 @@ import { normaliza } from "@/lib/utils";
  *  <details> nativo, a gramática do "Como conduzir" da agenda. Com busca
  *  ativa os disclosures já nascem abertos — a resposta é o que costuma
  *  carregar o termo. */
-export function AjudaPerguntas({ perguntas }: { perguntas: PerguntaAjuda[] }) {
+export function AjudaPerguntas({
+  perguntas,
+  children,
+}: {
+  perguntas: PerguntaAjuda[];
+  /** atalho entre a busca e a lista */
+  children?: ReactNode;
+}) {
   const [busca, setBusca] = useState("");
   const refBusca = useBuscaAntesDeHidratar(setBusca);
   const q = normaliza(busca.trim());
@@ -33,9 +40,9 @@ export function AjudaPerguntas({ perguntas }: { perguntas: PerguntaAjuda[] }) {
       <label className="relative block w-full sm:max-w-sm">
         <span className="sr-only">Buscar nas perguntas</span>
         <MagnifyingGlass
-          size={15}
+          size={18}
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground"
         />
         <Input
           ref={refBusca}
@@ -43,9 +50,11 @@ export function AjudaPerguntas({ perguntas }: { perguntas: PerguntaAjuda[] }) {
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Buscar nas perguntas"
-          className="pl-8"
+          className="h-12 pl-11"
         />
       </label>
+
+      {children}
 
       {visiveis.length === 0 ? (
         <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
@@ -62,7 +71,7 @@ export function AjudaPerguntas({ perguntas }: { perguntas: PerguntaAjuda[] }) {
               <section key={id} aria-labelledby={`ajuda-tema-${id}`}>
                 <h2
                   id={`ajuda-tema-${id}`}
-                  className="mb-2 text-base font-semibold"
+                  className="mb-2 text-lg font-semibold tracking-tight"
                 >
                   {rotulo}
                   <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">

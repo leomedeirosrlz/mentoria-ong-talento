@@ -1,5 +1,6 @@
 "use client";
 
+import { ExpandirTexto } from "@/components/expandir-texto";
 import {
   useEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
   useTransition,
 } from "react";
 import type { FormEvent } from "react";
+import { marcaAcaoPropria } from "@/lib/acao-propria";
 import { toast } from "@/lib/toast";
 import {
   FlagCheckered,
@@ -144,6 +146,7 @@ export function PdmDupla({
   mentoradoNome,
   instrumentosOrigem = [],
   className,
+  enxuto = false,
 }: {
   duplaId: string;
   doc: PdmDoc;
@@ -155,6 +158,8 @@ export function PdmDupla({
    *  item projetado → resposta, derivada por slot/título sem criar schema. */
   instrumentosOrigem?: PdmInstrumentoOrigem[];
   className?: string;
+  /** tela do jovem: a meta da vez domina e o resto abre no toque */
+  enxuto?: boolean;
 }) {
   // O otimismo precisa pintar no mesmo gesto (<50ms): `useOptimistic` é
   // agendado na prioridade da transition e, no gesto de clique, passava do
@@ -200,6 +205,7 @@ export function PdmDupla({
     () => arvore.filter((n) => n.status !== "descartada"),
     [arvore]
   );
+  const daVez = nosVisiveis.find((n) => n.status !== "atingida")?.id;
   const progresso = useMemo(() => progressoPdm(itensVisiveis), [itensVisiveis]);
   const subsAtivos = subitensAtivos(itensVisiveis);
   const cabeMeta = metas.length < PDM_MAX_METAS;
@@ -241,6 +247,7 @@ export function PdmDupla({
           );
           return;
         }
+        if (mutacao?.tipo === "status" && mutacao.status === "atingida") marcaAcaoPropria();
         setAnuncio(okMsg);
         toast.success(okMsg);
       } catch {
@@ -327,15 +334,26 @@ export function PdmDupla({
       aria-label="Plano de desenvolvimento"
       className={cn(
         "rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-6 lg:p-7",
+        enxuto && "max-sm:px-3",
         className
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">Plano de desenvolvimento</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            O sonho, as metas e os passos até lá, escritos em dupla.
-          </p>
+          <h2
+            className={cn(
+              enxuto
+                ? "text-sm text-muted-foreground"
+                : "text-base font-semibold"
+            )}
+          >
+            Plano de desenvolvimento
+          </h2>
+          {!enxuto && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              O sonho, as metas e os passos até lá, escritos em dupla.
+            </p>
+          )}
         </div>
         {tudoAtingido && (
           <Badge className="bg-[var(--ok)]/15 text-[var(--ok-text)]">
@@ -350,9 +368,19 @@ export function PdmDupla({
         <p className="text-sm font-semibold">Declaração de Visão</p>
         {doc.visao ? (
           <>
-            <blockquote className="mt-1.5 text-sm leading-relaxed">
-              “{doc.visao}”
-            </blockquote>
+            {enxuto ? (
+              <ExpandirTexto
+                linhas={2}
+                className="mt-1 text-sm leading-relaxed"
+                classNameBotao="mt-0 min-h-8"
+              >
+                “{doc.visao}”
+              </ExpandirTexto>
+            ) : (
+              <blockquote className="mt-1.5 text-sm leading-relaxed">
+                “{doc.visao}”
+              </blockquote>
+            )}
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground sm:text-[11px]">
               {doc.visaoPor ? (
                 <span>
@@ -415,10 +443,12 @@ export function PdmDupla({
               </span>{" "}
               metas atingidas
             </p>
-            <p className="text-xs text-muted-foreground sm:text-[11px]">
-              {podeEditar && "Toque no círculo ao atingir a meta. "}A
-              primeira é a mais importante.
-            </p>
+            {!enxuto && (
+              <p className="text-xs text-muted-foreground sm:text-[11px]">
+                {podeEditar && "Toque no círculo ao atingir a meta. "}A
+                primeira é a mais importante.
+              </p>
+            )}
           </div>
           <div
             className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"
@@ -468,6 +498,8 @@ export function PdmDupla({
               podeEditar={podeEditar}
               podeAdicionarSub={podeEditar && cabeSub}
               acoes={acoes}
+              enxuto={enxuto}
+              daVez={daVez}
             />
             {metasDescartadas.length > 0 && (
               <details className="group mt-3 rounded-xl border border-dashed border-border">

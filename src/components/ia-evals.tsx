@@ -21,12 +21,13 @@ import {
 import { HistoricoRuns } from "./ia-evals/historico";
 import { NovoRunDialog, type FormGrade } from "./ia-evals/novo-run";
 import { DetalheRun } from "./ia-evals/detalhe";
-import type {
-  Caso,
-  Item,
-  ProximoItem,
-  Run,
-  RunDetalhe,
+import {
+  diaCurta,
+  type Caso,
+  type Item,
+  type ProximoItem,
+  type Run,
+  type RunDetalhe,
 } from "./ia-evals/tipos";
 
 type Detalhe = { run: RunDetalhe; itens: Item[] };
@@ -420,6 +421,12 @@ export function IaEvals({ modelosSugeridos }: { modelosSugeridos: string[] }) {
   const ultimoComResumo =
     runs?.find((r) => r.resumo && r.resumo.total > 0) ?? null;
 
+  // run parcial distorce a proporção: o veredito só lê run concluído
+  const ultimoConcluido =
+    runs?.find(
+      (r) => r.status === "concluido" && r.resumo && r.resumo.total > 0
+    ) ?? null;
+
   return (
     <section aria-labelledby="titulo-evals" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -449,9 +456,6 @@ export function IaEvals({ modelosSugeridos }: { modelosSugeridos: string[] }) {
               </dl>
             </PopoverContent>
           </Popover>
-          <span className="hidden text-xs text-muted-foreground sm:inline">
-            casos × modelos × repetições
-          </span>
         </div>
         <Button size="sm" onClick={() => setDialogAberto(true)}>
           <Plus aria-hidden />
@@ -466,6 +470,23 @@ export function IaEvals({ modelosSugeridos }: { modelosSugeridos: string[] }) {
         >
           {erro}
         </p>
+      )}
+
+      {ultimoConcluido?.resumo && (
+        <div>
+          <p className="text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]">
+            {Math.round(
+              (ultimoConcluido.resumo.ok / ultimoConcluido.resumo.total) * 100
+            )}
+            % passou em {diaCurta(ultimoConcluido.created_at)}
+          </p>
+          <p className="mt-1 text-base">
+            {ultimoConcluido.resumo.falhas + ultimoConcluido.resumo.erros === 0
+              ? "Nenhuma falha"
+              : `${ultimoConcluido.resumo.falhas} com falha e ${ultimoConcluido.resumo.erros} com erro`}
+            {` em ${ultimoConcluido.resumo.total} itens, no último run concluído`}
+          </p>
+        </div>
       )}
 
       {runs === null ? (

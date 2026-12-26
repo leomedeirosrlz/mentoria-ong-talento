@@ -200,12 +200,14 @@ export function BannerRetrospectiva({
       <div className={styles.papel}>
         <div className={styles.vidro} ref={vidro} aria-hidden />
         <div className={styles.conteudo}>
-          <p className={styles.remetente}>
-            <span aria-hidden><LizaBlob estatico estado="aberto" tamanho={22} seguirCursor={false} /></span>
-            Da Liza
-          </p>
-          <h3 className={styles.titulo}>Tenho <span>uma coisa</span> <em>pra você</em></h3>
-          <span aria-hidden className={styles.cta}>{cta}<ArrowUpRight size={16} weight="bold" /></span>
+          <h3 className={styles.titulo}>Tenho uma coisa <em>pra você</em></h3>
+          <div className={styles.acao}>
+            <span aria-hidden className={styles.cta}>{cta}<ArrowUpRight size={16} weight="bold" /></span>
+            <p className={styles.remetente}>
+              <span aria-hidden><LizaBlob estatico estado="aberto" tamanho={22} seguirCursor={false} /></span>
+              Da Liza
+            </p>
+          </div>
         </div>
         <Link href={href} prefetch={false} className={styles.alvo}
           aria-label={ativo ? cta : `Ver destaque: ${CONVITE_RETROSPECTIVA.titulo}`}

@@ -37,16 +37,11 @@ export function VitrineSelos({
   escolhidas: string[];
   nivel: NiveisJornada | null;
 }) {
-  // Fora do fluxo, ancorado no topo-direita do bloco respeitando o padding
-  // horizontal (px-4 / sm:px-6) do container: a vitrine não empurra foto,
-  // nome nem botão e não vaza da borda quando o header faz bleed no mobile.
-  // `-me-1.5` compensa o respiro do botão de lápis, alinhando-o com os demais
-  // botões de edição da página.
   return (
     <div
       role="group"
       aria-label="Selos do perfil"
-      className="absolute top-0 end-4 -me-1.5 flex flex-nowrap items-start gap-0.5 sm:end-6"
+      className="-ms-1.5 flex flex-nowrap items-center gap-0.5"
     >
       {pecas.map((p) => (
         <Dialog key={p.chave}>
@@ -76,7 +71,6 @@ export function VitrineSelos({
       <EscolherSelos
         opcoes={opcoes}
         escolhidas={escolhidas}
-        variante="icone"
       />
     </div>
   );
@@ -86,14 +80,12 @@ export function VitrineSelos({
  *  liga/desliga a peça e o número no canto é a ordem em que aparecem; com
  *  3 marcadas as outras ficam paradas até soltar uma. A lista rola DENTRO
  *  do dialog, nunca na página. */
-export function EscolherSelos({
+function EscolherSelos({
   opcoes,
   escolhidas,
-  variante,
 }: {
   opcoes: OpcaoSelo[];
   escolhidas: string[];
-  variante: "icone" | "texto";
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -133,28 +125,18 @@ export function EscolherSelos({
         setAberto(o);
       }}
     >
-      {variante === "icone" ? (
-        <DialogTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Escolher os selos do perfil"
-              className="ms-2 size-11! self-end text-muted-foreground"
-            />
-          }
-        >
-          <PencilSimple size={16} aria-hidden />
-        </DialogTrigger>
-      ) : (
-        <DialogTrigger
-          render={
-            <Button variant="ghost" size="sm" className="-mr-2 shrink-0" />
-          }
-        >
-          Escolher selos do perfil
-        </DialogTrigger>
-      )}
+      <DialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Escolher os selos do perfil"
+            className="ms-2 size-11! text-muted-foreground"
+          />
+        }
+      >
+        <PencilSimple size={16} aria-hidden />
+      </DialogTrigger>
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Selos do perfil</DialogTitle>

@@ -90,7 +90,7 @@ export function HistoricoRuns({
     i % passoRotulo === 0 || i === ultimos.length - 1 ? diaCurta(r.created_at) : ""
   );
   return (
-    <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+    <div>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-base font-semibold">Runs recentes</h3>
         <div className="flex items-center gap-1">
@@ -146,11 +146,11 @@ export function HistoricoRuns({
 
       {ultimos.length > 1 && serie.some((v) => v != null) && (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Pass rate ao longo do tempo
+          <p className="text-xs font-semibold text-muted-foreground">
+            Aprovação ao longo do tempo
           </p>
           <Sparkline
-            className="mt-1"
+            className="mt-4"
             series={[
               { valores: serie, rotulo: "pass rate", cor: "var(--chart-1)" },
             ]}

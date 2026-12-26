@@ -34,6 +34,7 @@ import {
   SENTINEL_VAZIO,
 } from "@/components/campos-pessoais";
 import { FormSurface } from "@/components/form-surface";
+import { useEditarPelaLinha } from "@/components/pessoa-dados";
 import { WizardPassos, type PassoWizard } from "@/components/ui/etapa";
 import { formatWhatsApp } from "@/lib/ciclo";
 import { cn, maskWhatsApp } from "@/lib/utils";
@@ -130,6 +131,8 @@ export function PessoaActions({
     setUf(pessoa.uf ?? "");
     setEditOpen(true);
   }
+
+  useEditarPelaLinha(pessoa.id, abrirEdicao);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

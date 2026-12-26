@@ -62,10 +62,10 @@ const PIL: Record<string, { rotulo: string; cls: string }> = {
  *  especialista e o foco, a situação em pill, o progresso "N de 5 sessões"
  *  com barra e o próximo passo numa frase com UMA ação quando a bola tá
  *  com o jovem (responder proposta, entrar na chamada). O resto — ciclo
- *  de vida pedido→trilha, linha do tempo das sessões, feed completo de
+ *  de vida pedido→trilha, linha do tempo das sessões, feed de
  *  devolutivas e o motivo de encerramento — fica no "Ver trilha completa"
- *  (details nativo, sem animação de altura). A devolutiva mais recente
- *  fica à vista com 3 linhas; as anteriores moram no recolhível. */
+ *  (details nativo, sem animação de altura). As devolutivas
+ *  moram no recolhível. */
 export function JovemTrilhaCard({
   dupla,
   solicitacao,
@@ -298,25 +298,35 @@ export function JovemTrilhaCard({
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-52">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Próximo passo
             </p>
-            <p className="mt-0.5 text-sm">{frase}</p>
+            <p className="mt-0.5 font-semibold">{frase}</p>
           </div>
           {acao}
         </div>
 
-        {/* devolutiva mais recente à vista (3 linhas) — o resto do feed e
-            da linha do tempo ficam no recolhível abaixo */}
+        <details className="group/trilha border-t border-border/60">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+            Ver trilha completa
+            <CaretDown
+              size={14}
+              aria-hidden
+              className="shrink-0 transition-transform group-open/trilha:rotate-180"
+            />
+          </summary>
+          <div className="space-y-4 border-t border-border/60 pt-4">
+        {/* a devolutiva mais recente abre o recolhível */}
         {ultima && (
-          <div className="border-t border-border/60 pt-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <div>
+            <p className="text-xs text-muted-foreground">
               Última devolutiva
             </p>
             {/* ExpandirTexto mede as linhas renderizadas (REALIZA-438) —
                 devolutiva curta não ganha um toggle que abriria pro mesmo
                 trecho; o controle fica no fim do bloco */}
             <ExpandirTexto
+              linhas={2}
               className="mt-1 text-sm leading-relaxed"
               rotuloMais="Ler devolutiva completa"
               classNameBotao="mt-1.5 min-h-11 sm:min-h-8"
@@ -330,16 +340,6 @@ export function JovemTrilhaCard({
           </div>
         )}
 
-        <details className="group/trilha border-t border-border/60">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-            Ver trilha completa
-            <CaretDown
-              size={14}
-              aria-hidden
-              className="shrink-0 transition-transform group-open/trilha:rotate-180"
-            />
-          </summary>
-          <div className="space-y-4 border-t border-border/60 pt-4">
             {/* ciclo de vida pedido→trilha (mock v6 ol.life) — vertical no
                 mobile, 5 colunas a partir de md; um nó "atual" por vez
                 marca a fase onde a trilha está parada */}

@@ -94,6 +94,13 @@ function destinoDe(d: DuplaLote): "jovem" | "mentor" | "nenhum" {
   return "nenhum";
 }
 
+/** Dupla pausada aparece na lista, mas só recebe se a pessoa marcar. */
+export function preMarcadas(linhas: DuplaLote[]): Set<string> {
+  return new Set(
+    linhas.filter((l) => l.detalhe !== "pausada").map((l) => l.duplaId)
+  );
+}
+
 /** Curto de propósito: detalhe longo come o nome do jovem no celular. */
 function detalheDestino(d: DuplaLote): string {
   const destino = destinoDe(d);
@@ -138,7 +145,7 @@ export function EnviarLinkLote({
   const origem = useOrigem();
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<Set<string>>(
-    () => new Set(linhas.map((l) => l.duplaId))
+    () => preMarcadas(linhas)
   );
   const [report, setReport] = useState<LoteInstrumentoLinha[] | null>(null);
   const [pending, start] = useTransition();
@@ -213,7 +220,7 @@ export function EnviarLinkLote({
     if (o) {
       setReport(null);
       setCobrou(false);
-      setSel(new Set(linhas.map((l) => l.duplaId)));
+      setSel(preMarcadas(linhas));
     }
   }
 

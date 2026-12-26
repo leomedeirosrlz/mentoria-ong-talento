@@ -1,4 +1,4 @@
-import { entrarNaDemo, expect, test } from "../helpers";
+import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
 // REALIZA-413 — indicador de leitura nos materiais: check discreto na linha
 // do card da semana e selo "lido" na meta da biblioteca. A marca é
@@ -14,37 +14,39 @@ test.describe("demo — leitura de materiais (REALIZA-413)", () => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/materiais?aba=biblioteca");
 
-    // baseline narrativo da persona: guia do mentor + roteiros dos encontros
-    // já realizados (1–4) chegam marcados; o da semana corrente (5º) não
-    const bib = page.getByRole("region", { name: /Resumo da biblioteca/ });
+    // baseline da persona: guia e roteiros 1 a 4 já lidos; o 5º não
+    const bib = page.getByRole("region", { name: "Resumo da biblioteca" });
+    const apoio = bib.getByRole("button", { name: /^Guias e apoio/ });
+    await agirComConfirma(
+      () => apoio.click(),
+      async () => (await apoio.getAttribute("aria-expanded")) === "true"
+    );
     await expect(
       bib.getByRole("link", { name: /Guia do Mentor DPP/ })
     ).toHaveAccessibleName(/lido/i);
-    await expect(
-      bib.getByRole("link", { name: /Roteiro Semana 4/ })
-    ).toHaveAccessibleName(/lido/i);
-    await expect(
-      bib.getByRole("link", { name: /Roteiro Semana 6/ })
-    ).not.toHaveAccessibleName(/lido/i);
 
-    // card da semana: o roteiro do encontro vigente segue por ler
-    const semana = page
-      .getByRole("region", { name: /Encontro desta semana/ })
-      .first();
-    await expect(semana).toBeVisible();
-    const roteiro = semana.getByRole("link", { name: /Roteiro/ }).first();
+    await bib
+      .getByRole("button", { name: "Também: 5º encontro com Bia" })
+      .click();
+    const roteiro = bib.locator(
+      'a[href="/materiais/documento/roteiro-encontro-05"]'
+    );
     await expect(roteiro).toBeVisible();
     await expect(roteiro).not.toHaveAccessibleName(/lido/i);
 
-    // abrir marca — a página do doc grava a leitura na montagem
+    // abrir marca: a página do doc grava a leitura na montagem
     await roteiro.click();
     await expect(page).toHaveURL(/\/materiais\/documento\//);
 
-    // de volta, a linha do card mostra o já-lido — e segue depois do reload
-    // (a marca mora no cookie da sessão demo)
+    // de volta (grupos como estavam), o já lido aparece e segue no reload
     await page.goto("/materiais?aba=biblioteca");
-    await expect(roteiro).toHaveAccessibleName(/lido/i);
-    await page.reload();
-    await expect(roteiro).toHaveAccessibleName(/lido/i);
+    const seis = bib.getByRole("button", { name: /^5º encontro/ });
+    await agirComConfirma(
+      () => seis.click(),
+      async () => (await seis.getAttribute("aria-pressed")) === "true"
+    );
+    await expect(
+      bib.getByRole("link", { name: /Roteiro Semana 5/ }).first()
+    ).toHaveAccessibleName(/lido/i);
   });
 });

@@ -2,8 +2,6 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import {
   CalendarPlus,
-  ClockCounterClockwise,
-  HourglassMedium,
   VideoCamera,
 } from "@phosphor-icons/react/dist/ssr";
 import {
@@ -37,6 +35,7 @@ import type {
   ExcecaoEspecialista,
   GradeJanela,
 } from "@/lib/types";
+import { LinkRegistrar } from "@/components/registro-link";
 import { AgendaEspHorarios } from "@/components/agenda-especialista-horarios";
 import { SessaoEspAcoes } from "@/components/agenda-especialista-sessao-acoes";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
@@ -66,6 +65,8 @@ type Pendencia = {
   detalhe: string | null;
   /** destino da ação única — null = a linha é só o alerta (prazo). */
   href: string | null;
+  /** registro pendente: o botão abre o formulário. */
+  registrar?: { duplaId: string; encontroId: string };
   rotuloAcao: string | null;
 };
 
@@ -175,7 +176,8 @@ export function AgendaEspecialista({
               detalhe: `Aconteceu ${formatDiaHora(
                 e.realizado_em ?? e.data_hora
               )}. Conte como foi.`,
-              href: `/duplas/${d.id}#registrar-${e.id}`,
+              href: null,
+              registrar: { duplaId: d.id, encontroId: e.id },
               rotuloAcao: "Registrar sessão",
             }
           : {
@@ -185,7 +187,8 @@ export function AgendaEspecialista({
               detalhe: `Estava marcada para ${formatDiaHora(
                 e.data_hora
               )}. Aconteceu? Registre como foi ou remarque na ficha.`,
-              href: `/duplas/${d.id}#registrar-${e.id}`,
+              href: null,
+              registrar: { duplaId: d.id, encontroId: e.id },
               rotuloAcao: "Registrar sessão",
             }
       );
@@ -238,22 +241,41 @@ export function AgendaEspecialista({
     }
   }
 
+  const primeiro = grupos[0];
+  const destaque = primeiro?.itens[0];
+  const restantes = grupos
+    .map((g) => ({ ...g, itens: g.itens.filter((s) => s !== destaque) }))
+    .filter((g) => g.itens.length > 0);
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Mentoria especializada · até 5 sessões de 1h em até 3 meses
-        </p>
-      </header>
+      <h1 className="text-xl font-semibold tracking-tight">Agenda</h1>
 
       {abas}
 
       <div id={PAINEL_AGENDA} role="tabpanel" className="space-y-6">
 
+        <section aria-label="Próximo compromisso">
+          {destaque ? (
+            <ul>
+              <LinhaSessao
+                s={destaque}
+                passos={passos}
+                hojeIso={hojeIso}
+                indice={0}
+                quando={primeiro.rotulo}
+              />
+            </ul>
+          ) : (
+            <p className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
+              Nenhuma sessão marcada.
+            </p>
+          )}
+        </section>
+
         {pendencias.length > 0 && (
           <section aria-label="Precisa de você">
-            <h2 className="text-base font-semibold">Precisa de você</h2>
+            <h2 className="text-lg font-semibold tracking-tight">Precisa de você</h2>
             <div className="mt-2.5 space-y-2">
               {pendencias.map((p, i) => (
                 <LinhaPendencia
@@ -267,38 +289,26 @@ export function AgendaEspecialista({
           </section>
         )}
 
-        <section aria-label="Próximas sessões">
-          <h2 className="text-base font-semibold">Próximas sessões</h2>
-          {grupos.length === 0 ? (
-            <p className="mt-2.5 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground sm:px-5">
-              Nenhuma sessão marcada.
-            </p>
-          ) : (
+        {restantes.length > 0 && (
+          <section aria-label="Próximas sessões">
+            <h2 className="text-lg font-semibold tracking-tight">Depois</h2>
             <div className="mt-2.5 space-y-4">
-              {grupos.map((g) => (
+              {restantes.map((g) => (
                 <div key={g.dia}>
-                  <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    {g.rotulo}
-                  </h3>
+                  <h3 className="mb-1.5 text-sm text-muted-foreground">{g.rotulo}</h3>
                   <ul className="space-y-2">
                     {g.itens.map((s, i) => (
-                      <LinhaSessao
-                        key={s.e.id}
-                        s={s}
-                        passos={passos}
-                        hojeIso={hojeIso}
-                        indice={i}
-                      />
+                      <LinhaSessao key={s.e.id} s={s} passos={passos} hojeIso={hojeIso} indice={i} />
                     ))}
                   </ul>
                 </div>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section aria-label="Suas trilhas">
-          <h2 className="text-base font-semibold">Suas trilhas</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Suas trilhas</h2>
           <div className="mt-2.5 grid grid-cols-1 gap-3 lg:grid-cols-2">
             {recortes.map((r, i) => (
               <CardTrilha key={r.dupla.id} r={r} indice={i} />
@@ -312,11 +322,6 @@ export function AgendaEspecialista({
   );
 }
 
-const ICONE_PENDENCIA = {
-  registro: ClockCounterClockwise,
-  prazo: HourglassMedium,
-} as const;
-
 /** Linha de pendência — mesma grade de 3 colunas das linhas da agenda do
  *  mentor (trilho w-18 + conteúdo + ação à direita). `destaque` = só a 1ª
  *  pendência carrega o CTA lima; as demais saem em outline. */
@@ -329,19 +334,11 @@ function LinhaPendencia({
   indice: number;
   destaque: boolean;
 }) {
-  const Icone = ICONE_PENDENCIA[p.tipo];
   return (
     <div
-      className="animate-enter flex flex-wrap items-start gap-x-3 gap-y-2.5 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/[0.07] px-4 py-3 sm:flex-nowrap sm:px-5"
+      className="animate-enter flex flex-wrap items-center gap-x-3 gap-y-2.5 border-t border-border/60 pt-3 sm:flex-nowrap"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
-      <div className="w-18 shrink-0 pt-0.5 text-center">
-        <Icone
-          size={20}
-          aria-hidden
-          className="inline text-[var(--warn-text)]"
-        />
-      </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold leading-snug">{p.titulo}</p>
         {p.detalhe && (
@@ -350,6 +347,20 @@ function LinhaPendencia({
           </p>
         )}
       </div>
+      {p.registrar && p.rotuloAcao && (
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0 sm:self-center">
+          <LinkRegistrar
+            {...p.registrar}
+            prefetch={false}
+            className={buttonVariants({
+              variant: destaque ? "default" : "outline",
+              size: "sm",
+            })}
+          >
+            {p.rotuloAcao}
+          </LinkRegistrar>
+        </div>
+      )}
       {p.href && p.rotuloAcao && (
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0 sm:self-center">
           <Link
@@ -377,11 +388,14 @@ function LinhaSessao({
   passos,
   hojeIso,
   indice,
+  quando,
 }: {
   s: Sessao;
   passos: PassoGuia[];
   hojeIso: string;
   indice: number;
+  /** presente = é o próximo compromisso: dia e hora viram a resposta da tela */
+  quando?: string;
 }) {
   const { e, dupla } = s;
   const inicioMs = new Date(e.data_hora!).getTime();
@@ -401,8 +415,13 @@ function LinhaSessao({
       className="animate-enter"
       style={{ "--i": Math.min(indice, 10) } as CSSProperties}
     >
-      <article className="rounded-xl border bg-card px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-2.5 sm:flex-nowrap sm:gap-x-4">
+      <article className={cn(!quando && "rounded-xl border bg-card px-4 py-3 sm:px-5")}>
+        <div className={cn("flex flex-wrap items-start gap-x-3 gap-y-2.5 sm:gap-x-4", quando ? "flex-col" : "sm:flex-nowrap")}>
+          {quando ? (
+            <p className="text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
+              {quando} às {fmtHora.format(new Date(inicioMs))}
+            </p>
+          ) : (
           <div className="w-18 shrink-0 pt-0.5 text-center">
             <span className="block text-sm font-semibold tabular-nums">
               {fmtHora.format(new Date(inicioMs))}
@@ -411,7 +430,8 @@ function LinhaSessao({
               até {fmtHora.format(new Date(fimMs))}
             </span>
           </div>
-          <div className="min-w-0 flex-1">
+          )}
+          <div className={cn("min-w-0", !quando && "flex-1")}>
             <p className="text-xs font-medium text-muted-foreground">
               Trilha · sessão {passo} de {TRILHA_LEN.especialista}
             </p>
@@ -432,7 +452,7 @@ function LinhaSessao({
             )}
           </div>
           {dupla.status === "ativa" && (
-            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0 sm:self-center">
+            <div className={cn("flex w-full flex-wrap items-center gap-2", quando ? "justify-start" : "justify-end sm:w-auto sm:shrink-0 sm:self-center")}>
               {ehHoje && link ? (
                 <a
                   href={link}
@@ -573,7 +593,7 @@ function CardTrilha({ r, indice }: { r: RecorteDupla; indice: number }) {
         <Link
           href={`/duplas/${d.id}`}
           prefetch={false}
-          className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+          className="inline-flex min-h-11 items-center rounded-sm text-sm text-foreground underline hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
         >
           Abrir trilha ›
         </Link>

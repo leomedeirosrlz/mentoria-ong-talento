@@ -120,7 +120,6 @@ describe("regularização total — copy dos consumidores", () => {
         eventos={CICLO_16}
         cronogramas={[mkCronograma({ id: CRON_T1 })]}
         hoje="2025-10-22"
-        semanaId="ev-1"
         diaInicial="2025-10-14"
         janelaInicial="mes"
         duplas={[dupla]}
@@ -128,11 +127,10 @@ describe("regularização total — copy dos consumidores", () => {
       />
     );
 
-    expect(html).toContain("regularizado por resumo");
-    expect(html).not.toContain("1º encontro previsto para esta semana, pendente");
-    expect(html).toContain("1º encontro previsto para esta semana, regularizado por resumo");
-    expect(html).not.toContain("2º encontro · agendado, 14/10 às 12:00");
-    expect(html).toContain("2º encontro · regularizado por resumo");
-    expect(html).not.toContain("Remarcar encontro");
+    expect(html).toContain("Regularizado por resumo");
+    expect(html).toContain("1 encontro: 19:00 Jovem, regularizado por resumo");
+    expect(html).not.toContain("Falta registrar");
+    expect(html).not.toContain(">Remarcar<");
+    expect(html).not.toContain("Registrar encontro");
   });
 });

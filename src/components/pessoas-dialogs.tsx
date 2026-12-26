@@ -107,6 +107,7 @@ export function PessoasMaisAcoes({
 }) {
   const [importarOpen, setImportarOpen] = useState(false);
   const [termosOpen, setTermosOpen] = useState(false);
+  const [mentoradoOpen, setMentoradoOpen] = useState(false);
   return (
     <>
       <DropdownMenu>
@@ -118,6 +119,9 @@ export function PessoasMaisAcoes({
           }
         />
         <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem onClick={() => setMentoradoOpen(true)}>
+            <Plus /> Novo mentorado
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setImportarOpen(true)}>
             <FileArrowUp /> Importar CSV
           </DropdownMenuItem>
@@ -135,6 +139,7 @@ export function PessoasMaisAcoes({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <NovoMentoradoDialog open={mentoradoOpen} onOpenChange={setMentoradoOpen} />
       <ImportarCsvDialog open={importarOpen} onOpenChange={setImportarOpen} />
       <EnviarTermosDialog
         {...termos}
@@ -400,8 +405,18 @@ export function NovaPessoaDialog() {
   );
 }
 
-export function NovoMentoradoDialog() {
-  const [open, setOpen] = useState(false);
+/** Sem props, traz o próprio botão; com `open`, quem chama abre (menu). */
+export function NovoMentoradoDialog({
+  open: aberto,
+  onOpenChange,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+} = {}) {
+  const [openInterno, setOpenInterno] = useState(false);
+  const controlado = aberto !== undefined;
+  const open = controlado ? aberto : openInterno;
+  const setOpen = (o: boolean) => (controlado ? onOpenChange?.(o) : setOpenInterno(o));
   const [sujo, setSujo] = useState(false);
   const [interesses, setInteresses] = useState<string[]>([]);
   const [disponibilidade, setDisponibilidade] = useState<Disponibilidade | null>(null);
@@ -562,14 +577,14 @@ export function NovoMentoradoDialog() {
       onOpenChange={(o) => {
         setOpen(o);
         setSujo(false);
-        if (o) {
+        if (!o) {
           setInteresses([]);
           setDisponibilidade(null);
           setCidade("");
           setUf("");
         }
       }}
-      trigger={<Button size="sm" variant="outline"><Plus size={16} /> Novo mentorado</Button>}
+      trigger={controlado ? undefined : <Button size="sm" variant="outline"><Plus size={16} /> Novo mentorado</Button>}
       titulo="Cadastrar mentorado"
       size="2xl"
       confirmarFechar={sujo && !pending}

@@ -46,7 +46,7 @@ export const ORDEM_ROTULO: Record<OrdemCol, Record<"1" | "-1", string>> = {
 const nomeExib = (p: { nome: string; nome_social?: string | null }) =>
   p.nome_social ?? p.nome;
 
-/** O A→Z da coluna desempata na ordem de leitura do lockup: mentor, depois
+/** O desempate segue a ordem de leitura do lockup: mentor, depois
  *  mentorado — "Ana e Bruno" vem antes de "Ana e Carla". */
 const porNomeDupla = (a: Dupla, b: Dupla) =>
   comparaNome(nomeExib(a.mentor), nomeExib(b.mentor)) ||
@@ -106,5 +106,7 @@ export const comparadorDe = (
         return na === 0 && nb === 0 ? porNomeDupla(a, b) : na === 0 ? 1 : -1;
       return (na - nb) * dir || porNomeDupla(a, b);
     };
-  return (a: Dupla, b: Dupla) => porNomeDupla(a, b) * dir;
+  // o A→Z pedido segue o nome que a linha mostra em destaque: o do jovem
+  return (a: Dupla, b: Dupla) =>
+    (comparaNome(nomeExib(a.mentorado), nomeExib(b.mentorado)) || porNomeDupla(a, b)) * dir;
 };

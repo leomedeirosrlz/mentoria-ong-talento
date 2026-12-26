@@ -12,9 +12,12 @@ import {
   Funnel,
   Lifebuoy,
   MagnifyingGlass,
+  UploadSimple,
   UsersThree,
+  X,
 } from "@phosphor-icons/react";
 import {
+  AVALIACAO_LABEL,
   comparaNome,
   diffDias,
   eventoDaSemana,
@@ -41,9 +44,11 @@ import {
   SITUACAO_DUPLA_LABEL,
 } from "@/lib/dupla-desfecho";
 import { gravarTurmaFocoClient } from "@/lib/turma-contexto";
+import { paraAcompanhar } from "@/lib/agenda-coordenacao";
+import { motivoDaFila } from "@/lib/fila-coordenacao";
+import { LinkRegistrar } from "@/components/registro-link";
 import { trackProduto } from "@/components/produto-telemetry";
 import { turmaDaDupla, turmaLonga } from "@/lib/turma";
-import { rotuloDiaAgenda } from "@/lib/agenda-minha";
 import { acaoWhatsAppDupla, encontroPendente } from "@/lib/acao-lembrete";
 import type { Interacao } from "@/lib/interacoes";
 import type {
@@ -69,15 +74,20 @@ import { avatarPublicUrl } from "@/lib/avatar";
 import { DuplaNomes } from "@/components/dupla-nomes";
 import { DuplaLinha, GRID_DUPLA_LG, type TomSituacao } from "@/components/dupla-linha";
 import { DuplaLinhaMenu } from "@/components/dupla-linha-menu";
-import { SaudePrograma } from "@/components/saude-programa";
-import { AvaliacaoBadge } from "@/components/semaforo";
+import { ComoCalculamos, SaudePrograma } from "@/components/saude-programa";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { FormSurface } from "@/components/form-surface";
 import { FiltrosButton } from "@/components/ui/filtros-button";
 import { OVERLINE } from "@/components/ui/filtro-opcoes";
-import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
+import { filterChipCls } from "@/components/ui/filter-chip";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -204,9 +214,18 @@ function recenciaUltimo(d: Dupla, hojeStr: string): string | null {
 /** O motivo da linha, em uma linha: os critérios acesos na ordem de
  *  prioridade. Fora da régua não há critério: pausada diz a jornada
  *  congelada, concluída e encerrada não cobram nada aqui. */
-function motivoDaDupla(d: Dupla, saude: Saude): string | null {
+function motivoDaDupla(
+  d: Dupla,
+  saude: Saude,
+  eventos: CicloEvento[]
+): string | null {
   if (d.status === "pausada") return "Jornada congelada, sem cobrança";
   if (d.status !== "ativa") return null;
+  // quem está na fila diz aqui o mesmo motivo do Início e da Agenda
+  if (saude.semaforo !== "ok") {
+    const item = paraAcompanhar([d], eventos, {})[0];
+    if (item) return motivoDaFila(d, item.saude, item);
+  }
   if (saude.sinais.length === 0) return null;
   return saude.sinais
     .map(
@@ -254,12 +273,15 @@ function LinhaDupla({
   menu,
   dimEncerradas,
   marca,
+  mostrarNota,
   i,
 }: {
   d: Dupla;
   saude: Saude;
   eventos: CicloEvento[];
   mostrarSupervisor: boolean;
+  /** a lista está ordenada por nota: ela aparece na linha */
+  mostrarNota?: boolean;
   /** ação WhatsApp sempre visível — "Lembrar" onde há pendência apontável
    *  em dupla ativa, "Chamar" nas demais (o DuplaWaAcao resolve o resto). */
   wa: React.ReactNode;
@@ -281,7 +303,13 @@ function LinhaDupla({
   const encontroDoReg = ultimoReg
     ? d.encontros.find((e) => e.registro?.id === ultimoReg.id)
     : null;
-  const meta = [
+  const nota = ultimoReg?.avaliacao
+    ? `Nota do mentor: ${(AVALIACAO_LABEL[ultimoReg.avaliacao] ?? ultimoReg.avaliacao).toLowerCase()}${
+        encontroDoReg ? ` no ${encontroDoReg.numero}º encontro` : ""
+      }`
+    : null;
+  // turma e auxiliar não decidem nada na lista: ficam no title dos nomes
+  const dica = [
     ehEsp ? "Trilha de especialista" : null,
     d.turma ? turmaLonga(d.turma) : null,
     mostrarSupervisor
@@ -289,6 +317,7 @@ function LinhaDupla({
         ? `auxiliar executivo ${d.supervisor.nome_social ?? d.supervisor.nome}`
         : "sem auxiliar executivo"
       : null,
+    nota,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -312,8 +341,9 @@ function LinhaDupla({
           ? { detalhe: APOIO_ORIGEM_LABEL[saude.apoio.origem ?? "mentor"] }
           : null
       }
-      meta={meta || null}
-      motivo={motivoDaDupla(d, saude)}
+      dica={dica}
+      meta={mostrarNota ? (nota ?? "Sem nota do mentor") : null}
+      motivo={motivoDaDupla(d, saude, eventos)}
       progresso={{
         total,
         realizados,
@@ -321,27 +351,6 @@ function LinhaDupla({
         esperado: !ehEsp && d.status === "ativa" ? saude.esperado : null,
         legenda,
       }}
-      nota={
-        ultimoReg?.avaliacao ? (
-          <>
-            <AvaliacaoBadge avaliacao={ultimoReg.avaliacao} />
-            <span
-              className="whitespace-nowrap text-xs leading-tight text-muted-foreground"
-              title={
-                encontroDoReg
-                  ? `Nota do mentor no ${encontroDoReg.numero}º encontro`
-                  : "Nota do mentor"
-              }
-            >
-              {encontroDoReg ? `${encontroDoReg.numero}º enc.` : "nota do mentor"}
-            </span>
-          </>
-        ) : (
-          <span className="text-xs text-muted-foreground" title="Sem nota do mentor">
-            Sem nota
-          </span>
-        )
-      }
       acao={wa}
       menu={menu}
       fichaHref={`/duplas/${d.id}`}
@@ -539,18 +548,20 @@ function CabecalhoColunas({
         ordem={ordem}
         onCiclar={onCiclar}
       />
-      <span aria-hidden>Motivo</span>
+      <span className="flex items-center justify-between gap-2">
+        <span aria-hidden>Motivo</span>
+        <ColunaOrdenavel
+          col="nota"
+          rotulo="Nota"
+          dica="nota do mentor"
+          ordem={ordem}
+          onCiclar={onCiclar}
+        />
+      </span>
       <ColunaOrdenavel
         col="encontros"
         rotulo="Encontros"
         dica="quantidade de encontros"
-        ordem={ordem}
-        onCiclar={onCiclar}
-      />
-      <ColunaOrdenavel
-        col="nota"
-        rotulo="Nota"
-        dica="nota do mentor"
         ordem={ordem}
         onCiclar={onCiclar}
       />
@@ -647,6 +658,137 @@ function CatChip({
         {n}
       </span>
     </button>
+  );
+}
+
+// ---------- peças das visões de equipe ----------
+
+function Busca({
+  refBusca,
+  valor,
+  onMudar,
+}: {
+  refBusca: React.Ref<HTMLInputElement>;
+  valor: string;
+  onMudar: (v: string) => void;
+}) {
+  return (
+    <div className="relative min-w-0 flex-1 sm:max-w-sm">
+      <MagnifyingGlass
+        aria-hidden
+        size={16}
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        ref={refBusca}
+        type="search"
+        aria-label="Buscar dupla"
+        placeholder="Buscar nome"
+        value={valor}
+        onChange={(e) => onMudar(e.target.value)}
+        className="pl-9 md:pointer-fine:pl-9"
+      />
+    </div>
+  );
+}
+
+/** O ⋯ da página: planilhas e a fila de pareamento, que não são o que se
+ *  procura na lista. O dialog fica fora do popup pra sobreviver ao menu. */
+function MaisOpcoes() {
+  const [importar, setImportar] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label="Mais opções"
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-11 px-0")}
+        >
+          <DotsThree weight="bold" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem render={<Link href="/pessoas#aguardando-par" />}>
+            <UsersThree aria-hidden />
+            Aguardando par
+          </DropdownMenuItem>
+          <DropdownMenuItem aria-haspopup="dialog" onClick={() => setImportar(true)}>
+            <UploadSimple aria-hidden />
+            Importar CSV
+          </DropdownMenuItem>
+          <DropdownMenuItem render={<a href="/api/export" />}>
+            <DownloadSimple aria-hidden />
+            Exportar
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {importar && (
+        <ImportarCsvDialog tipoInicial="duplas" open onOpenChange={setImportar} />
+      )}
+    </>
+  );
+}
+
+type FiltroAtivo = { rotulo: string; tirar: () => void };
+
+function FiltrosAtivos({ itens }: { itens: FiltroAtivo[] }) {
+  if (itens.length === 0) return null;
+  return (
+    <ul aria-label="Filtros ligados" className="mt-3 flex flex-wrap gap-2">
+      {itens.map((f) => (
+        <li key={f.rotulo}>
+          <button
+            type="button"
+            onClick={f.tirar}
+            aria-label={`Tirar filtro ${f.rotulo}`}
+            className={filterChipCls(true)}
+          >
+            {f.rotulo}
+            <X size={12} weight="bold" aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Quantas duplas e em que ordem. Fechadas cedo não inflam o número
+ *  principal. A ordem é afordância: tocar cicla (o cabeçalho de coluna só
+ *  existe na grade larga, e a nota só ordena por aqui). */
+function ContagemDaLista({
+  exibidas,
+  soEncerradas,
+  ordem,
+  onCiclar,
+  prefixo = "",
+}: {
+  exibidas: Dupla[];
+  soEncerradas: boolean;
+  ordem: OrdemDupla | null;
+  onCiclar: () => void;
+  prefixo?: string;
+}) {
+  const nEnc = exibidas.filter(ehEncerradaCedo).length;
+  const n = soEncerradas ? nEnc : exibidas.length - nEnc;
+  const um = soEncerradas ? "encerrada" : "dupla";
+  return (
+    <div className="mb-2 mt-2 flex items-center justify-between gap-2">
+    <p className="text-xs text-muted-foreground">
+      {n} {n === 1 ? um : `${um}s`}
+      {!soEncerradas && nEnc > 0 && ` · ${nEnc} ${nEnc === 1 ? "encerrada" : "encerradas"}`}
+      {" · "}
+      {prefixo}
+      <button
+        type="button"
+        onClick={onCiclar}
+        title="Ordenar a lista"
+        className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
+      >
+        {ordem
+          ? `por ${ORDEM_ROTULO[ordem.col][String(ordem.dir) as "1" | "-1"]}`
+          : "apoio pedido e risco primeiro"}
+      </button>
+    </p>
+      <ComoCalculamos />
+    </div>
   );
 }
 
@@ -877,7 +1019,6 @@ export function DuplasLista({
         cronogramas={cronogramas}
         eventos={eventos}
         hoje={hoje}
-        hojeStr={hojeStr}
         saudePorId={saudePorId}
         meuNome={meuNome}
         nudges={nudges}
@@ -1161,9 +1302,6 @@ function VisaoCoordenacao({
   const supShow =
     supervisores.length + (temSemSup ? 1 : 0) >= 2 || supSelEf !== "todas";
   const mentorShow = mentores.length > 1 || mentorSelEf != null;
-  const temSecundarios = supShow || mentorShow;
-  const ativosSec =
-    (supSelEf !== "todas" ? 1 : 0) + (mentorSelEf != null ? 1 : 0);
   const draftAtivos =
     (draftSup !== "todas" ? 1 : 0) + (draftMentor !== "todos" ? 1 : 0);
 
@@ -1185,6 +1323,9 @@ function VisaoCoordenacao({
   // compartilhado de @/lib/duplas-ordem, o mesmo da coluna "Situação"
   const porPrioridade = (a: Dupla, b: Dupla) =>
     pesoFila(a, saudePorId.get(a.id)!) - pesoFila(b, saudePorId.get(b.id)!) ||
+    // entre as que pediram apoio, a mais grave vem antes
+    ORDEM_SEMAFORO[saudePorId.get(a.id)!.semaforo] -
+      ORDEM_SEMAFORO[saudePorId.get(b.id)!.semaforo] ||
     comparaNome(a.mentor.nome, b.mentor.nome) ||
     comparaNome(a.mentorado.nome, b.mentorado.nome);
 
@@ -1326,6 +1467,7 @@ function VisaoCoordenacao({
         menu={menuDa(d)}
         dimEncerradas={filtro === "todas"}
         marca={qt || undefined}
+        mostrarNota={ordem?.col === "nota"}
         i={i}
       />
     );
@@ -1334,176 +1476,66 @@ function VisaoCoordenacao({
   const contagem = (id: FiltroCat) =>
     recorte.filter((d) => chipBate(id, d, saudePorId.get(d.id)!)).length;
 
+  // o que está recortando a lista, sempre à vista: a turma vem do cookie e a
+  // situação da URL, então pode haver filtro que ninguém tocou nesta tela
+  const ativos: FiltroAtivo[] = [];
+  if (filtro !== "todas")
+    ativos.push({
+      rotulo: CATS.find((c) => c.id === filtro)!.nome,
+      tirar: () => setFiltro("todas"),
+    });
+  if (turmaSel)
+    ativos.push({ rotulo: turmaLonga(turmaSel), tirar: () => escolherTurma(null) });
+  if (supSelEf !== "todas")
+    ativos.push({
+      rotulo:
+        supSelEf === "nenhum"
+          ? "Sem supervisor"
+          : (supervisores.find((s) => s.id === supSelEf)?.nome ?? "Supervisão"),
+      tirar: () => setSupSel("todas"),
+    });
+  if (mentorSelEf)
+    ativos.push({
+      rotulo: `Mentor ${mentores.find((m) => m.id === mentorSelEf)?.nome ?? ""}`,
+      tirar: () => setMentorSel(null),
+    });
+
   return (
     <>
-      {/* page-head: título + contexto à esquerda; busca e ações à direita */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Duplas</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            hoje, {rotuloDiaAgenda(hojeStr).toLowerCase()}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          <div className="relative min-w-0 max-sm:w-full sm:max-w-xs sm:flex-none">
-            <MagnifyingGlass
-              aria-hidden
-              size={16}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              ref={refBusca}
-              type="search"
-              aria-label="Buscar dupla"
-              placeholder="Buscar dupla ou pessoa…"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-          {/* no celular: a busca e a ação principal ocupam a linha, e o que
-              é de planilha divide a última */}
-          <div className="max-sm:w-full sm:order-last">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">Duplas</h1>
+        <div className="flex items-center gap-2">
+          <MaisOpcoes />
+          <div className="w-36 shrink-0 sm:w-auto">
             <NovaDuplaDialog />
           </div>
-          <div className="contents max-sm:*:flex-1">
-            <ImportarCsvDialog tipoInicial="duplas" />
-          </div>
-          <a
-            href="/api/export"
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:flex-1")}
-          >
-            <DownloadSimple />
-            Exportar
-          </a>
         </div>
       </header>
 
-      {/* entrada da fila de pareamento (REALIZA-446): quem espera par não
-          é dupla ainda, então não aparece na lista — a fila mora em
-          /pessoas e daqui a coord salta direto pro card, que abre com
-          gente esperando */}
-      <Link
-        href="/pessoas#aguardando-par"
-        className="group mt-4 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--brand-lime)]/15 text-foreground">
-          <UsersThree aria-hidden size={16} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Aguardando par</span>
-          <span className="block text-xs text-muted-foreground">
-            Jovens e mentores esperando pareamento. A fila e o Parear
-            ficam em Pessoas.
-          </span>
-        </span>
-        <CaretRight
-          aria-hidden
-          size={15}
-          className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+      <div className="mt-3 flex items-center gap-2">
+        <Busca refBusca={refBusca} valor={busca} onMudar={setBusca} />
+        {lista.length > 0 && (
+          <FiltrosButton
+            ativos={ativos.length}
+            onClick={() => {
+              setDraftSup(supSelEf);
+              setDraftMentor(mentorSelEf ?? "todos");
+              setPainelAberto(true);
+            }}
+          />
+        )}
+      </div>
+
+      {/* o placar é o filtro: tocar num número recorta a lista */}
+      {lista.length > 0 && (
+        <SaudePrograma
+          className="mt-3"
+          saude={saude}
+          semOutras
+          comoCalculamos={false}
+          ativo={filtro}
+          onRecorte={(id) => setFiltro((f) => (f === id ? "todas" : id))}
         />
-      </Link>
-
-      {/* situação do programa (ou do recorte): o mesmo resumo da agenda —
-          aqui a fatia não navega, ativa o chip equivalente da própria página */}
-      {lista.length > 0 && (
-        <div className="mt-5 rounded-xl border border-border bg-card p-4">
-          <SaudePrograma saude={saude} nivel="h2" onRecorte={setFiltro} />
-        </div>
-      )}
-
-      {/* chips por situação com contador; a régua de cada uma está no
-          "Como calculamos" do resumo. Clicar de novo desfaz o filtro. */}
-      {lista.length > 0 && (
-        <FilterChipRow
-          className="-mx-4 mt-5 px-4 sm:mx-0 sm:px-0"
-          role="group"
-          aria-label="Filtrar por situação"
-        >
-          {CATS.map((c) => {
-            const n = contagem(c.id);
-            // chip com 0 resultado não filtra nada — esconde (o ativo
-            // fica pra não prender a pessoa num filtro sem saída)
-            if (c.id !== "todas" && n === 0 && filtro !== c.id) return null;
-            return (
-              <CatChip
-                key={c.id}
-                nome={c.nome}
-                dot={c.dot}
-                apoio={c.id === "apoio"}
-                n={n}
-                ativo={filtro === c.id}
-                onClick={() => setFiltro(filtro === c.id ? "todas" : c.id)}
-              />
-            );
-          })}
-        </FilterChipRow>
-      )}
-
-      {/* filtros: turma é primária e fica em chips; supervisão/mentor são
-          secundários e moram no painel "Filtros (n)" — desktop e mobile
-          usam o mesmo Dialog (o padrão de /registros) */}
-      {(turmas.length > 1 || temSecundarios) && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {turmas.length > 1 && (
-            <span className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
-              <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-                Turma
-              </span>
-              <FilterChipRow
-                className="flex-1 gap-1.5"
-                role="group"
-                aria-label="Filtrar por turma"
-              >
-              <button
-                type="button"
-                aria-pressed={turmaSel === null}
-                onClick={() => escolherTurma(null)}
-                className={filterChipCls(turmaSel === null)}
-              >
-                Todas
-              </button>
-              {turmas.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={turmaSel === t}
-                  onClick={() => escolherTurma(turmaSel === t ? null : t)}
-                  className={filterChipCls(turmaSel === t)}
-                  /* chip mostra o nome; o valor cru segue no estado/
-                     comparação e vai no title pra desambiguar colisões
-                     ("T1" vs "T1 · 2026/2027") */
-                  title={t}
-                >
-                  {turmaLonga(t)}
-                  <span
-                    className={cn(
-                      "text-[11px] tabular-nums",
-                      turmaSel === t ? "text-background/70" : "text-muted-foreground"
-                    )}
-                  >
-                    {
-                      lista.filter(
-                        (d) => turmaDaDupla(d, cronogramas) === t
-                      ).length
-                    }
-                  </span>
-                </button>
-              ))}
-              </FilterChipRow>
-            </span>
-          )}
-          {temSecundarios && (
-            <FiltrosButton
-              ativos={ativosSec}
-              onClick={() => {
-                setDraftSup(supSelEf);
-                setDraftMentor(mentorSelEf ?? "todos");
-                setPainelAberto(true);
-              }}
-            />
-          )}
-        </div>
       )}
 
       {/* superfície única por viewport (spec 022, US6): Sheet de rodapé
@@ -1540,6 +1572,73 @@ function VisaoCoordenacao({
         }
       >
           <div className="space-y-4">
+            <fieldset>
+              <legend className={OVERLINE}>Situação</legend>
+              {/* chip com 0 resultado não filtra nada: some (o ativo fica,
+                  pra não prender ninguém num filtro sem saída) */}
+              <div
+                className="mt-1.5 flex flex-wrap gap-2"
+                role="group"
+                aria-label="Filtrar por situação"
+              >
+                {CATS.map((c) => {
+                  const n = contagem(c.id);
+                  if (c.id !== "todas" && n === 0 && filtro !== c.id) return null;
+                  return (
+                    <CatChip
+                      key={c.id}
+                      nome={c.nome}
+                      dot={c.dot}
+                      apoio={c.id === "apoio"}
+                      n={n}
+                      ativo={filtro === c.id}
+                      onClick={() => setFiltro(filtro === c.id ? "todas" : c.id)}
+                    />
+                  );
+                })}
+              </div>
+            </fieldset>
+            {turmas.length > 1 && (
+              <fieldset>
+                <legend className={OVERLINE}>Turma</legend>
+                <div
+                  className="mt-1.5 flex flex-wrap gap-2"
+                  role="group"
+                  aria-label="Filtrar por turma"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={turmaSel === null}
+                    onClick={() => escolherTurma(null)}
+                    className={filterChipCls(turmaSel === null)}
+                  >
+                    Todas
+                  </button>
+                  {turmas.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      aria-pressed={turmaSel === t}
+                      onClick={() => escolherTurma(turmaSel === t ? null : t)}
+                      className={filterChipCls(turmaSel === t)}
+                      /* chip mostra o nome; o valor cru segue no estado e vai
+                         no title pra desambiguar colisões */
+                      title={t}
+                    >
+                      {turmaLonga(t)}
+                      <span
+                        className={cn(
+                          "text-[11px] tabular-nums",
+                          turmaSel === t ? "text-background/70" : "text-muted-foreground"
+                        )}
+                      >
+                        {lista.filter((d) => turmaDaDupla(d, cronogramas) === t).length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {supShow && (
               <fieldset>
                 <legend className={OVERLINE}>Supervisão</legend>
@@ -1605,54 +1704,14 @@ function VisaoCoordenacao({
           </div>
       </FormSurface>
 
-      {/* barra da lista: contagem viva + legenda dos dots. Fechadas cedo
-          não inflam o número principal — a mancha vai no sufixo discreto
-          como "encerradas" (desistência e fechamento formal no mesmo
-          balde; o desfecho distingue na linha) */}
-      <div className="mb-2 mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-[13px] text-muted-foreground">
-          {(() => {
-            const nEnc = exibidas.filter(ehEncerradaCedo).length;
-            const nPrincipais = exibidas.length - nEnc;
-            return filtro === "encerrada" ? (
-              <b className="font-semibold text-foreground">
-                {nEnc} {nEnc === 1 ? "encerrada" : "encerradas"}
-              </b>
-            ) : (
-              <>
-                <b className="font-semibold text-foreground">
-                  {nPrincipais} {nPrincipais === 1 ? "dupla" : "duplas"}
-                </b>
-                {nEnc > 0 && (
-                  <span className="text-xs">
-                    {` · ${nEnc} ${nEnc === 1 ? "encerrada" : "encerradas"}`}
-                  </span>
-                )}
-              </>
-            );
-          })()}{" "}
-          {/* a ordenação corrente é afordância — clicar cicla (o header da
-              coluna só existe na grade @4xl; aqui o controle serve também
-              no mobile). Subtil: pontilhado, não botão */}
-          ·{" "}
-          <button
-            type="button"
-            onClick={ciclarTodas}
-            title="Ordenar a lista"
-            className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
-          >
-            {ordem
-              ? `por ${ORDEM_ROTULO[ordem.col][String(ordem.dir) as "1" | "-1"]}`
-              : "por prioridade"}
-          </button>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          <span aria-hidden className="mx-1 inline-block size-2 rounded-full bg-[var(--role-mentorado)] align-[-1px] ring-1 ring-foreground/15" />
-          mentorado(a)
-          <span aria-hidden className="mx-1 ml-3 inline-block size-2 rounded-full bg-[var(--role-mentor)] align-[-1px] ring-1 ring-foreground/15" />
-          mentor(a)
-        </p>
-      </div>
+      <FiltrosAtivos itens={ativos} />
+
+      <ContagemDaLista
+        exibidas={exibidas}
+        soEncerradas={filtro === "encerrada"}
+        ordem={ordem}
+        onCiclar={ciclarTodas}
+      />
 
       {/* a lista densa */}
       {exibidas.length === 0 ? (
@@ -1741,7 +1800,6 @@ function VisaoSupervisor({
   cronogramas = [],
   eventos,
   hoje,
-  hojeStr,
   saudePorId,
   meuNome,
   nudges,
@@ -1753,7 +1811,6 @@ function VisaoSupervisor({
   cronogramas?: Cronograma[];
   eventos: CicloEvento[];
   hoje: Date;
-  hojeStr: string;
   saudePorId: Map<string, Saude>;
   /** primeiro nome de quem opera — assina o texto do Lembrar/Chamar */
   meuNome?: string;
@@ -1820,6 +1877,9 @@ function VisaoSupervisor({
   // a mesma da visão de coordenação e da coluna "Situação"
   const porPrioridade = (a: Dupla, b: Dupla) =>
     pesoFila(a, saudePorId.get(a.id)!) - pesoFila(b, saudePorId.get(b.id)!) ||
+    // entre as que pediram apoio, a mais grave vem antes
+    ORDEM_SEMAFORO[saudePorId.get(a.id)!.semaforo] -
+      ORDEM_SEMAFORO[saudePorId.get(b.id)!.semaforo] ||
     comparaNome(a.mentor.nome, b.mentor.nome) ||
     comparaNome(a.mentorado.nome, b.mentorado.nome);
 
@@ -1882,127 +1942,49 @@ function VisaoSupervisor({
     const chave = turmaDaDupla(d, cronogramas) || "Sem turma";
     grupos.set(chave, [...(grupos.get(chave) ?? []), d]);
   }
-  const gruposOrdenados = [...grupos.entries()].sort(([a], [b]) =>
-    a.localeCompare(b, "pt-BR")
+  // turma sem dupla ativa vai pro fim: quem abre a tela procura o que ainda pede ação
+  const encerrada = (ds: Dupla[]) => ds.every((d) => d.status !== "ativa");
+  const gruposOrdenados = [...grupos.entries()].sort(
+    ([a, da], [b, db]) =>
+      Number(encerrada(da)) - Number(encerrada(db)) ||
+      a.localeCompare(b, "pt-BR")
   );
-
-  const contagem = (id: FiltroCat) =>
-    lista.filter((d) => chipBate(id, d, saudePorId.get(d.id)!)).length;
 
   let i = 0;
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Duplas que você supervisiona
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            hoje, {rotuloDiaAgenda(hojeStr).toLowerCase()}
-          </p>
-        </div>
-        <div className="relative min-w-0 flex-1 sm:max-w-xs sm:flex-none">
-          <MagnifyingGlass
-            aria-hidden
-            size={16}
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={refBusca}
-            type="search"
-            aria-label="Buscar dupla"
-            placeholder="Buscar dupla…"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            className="pl-8"
-          />
-        </div>
-      </header>
+      <h1 className="text-xl font-semibold tracking-tight">
+        Duplas que você supervisiona
+      </h1>
+      <div className="mt-3 flex items-center gap-2">
+        <Busca refBusca={refBusca} valor={busca} onMudar={setBusca} />
+      </div>
 
       {lista.length > 0 && (
-        <div className="mt-5 rounded-xl border border-border bg-card p-4">
-          <SaudePrograma
-            saude={saudeDoRecorte(lista, eventos, hoje)}
-            nivel="h2"
-            onRecorte={setFiltro}
-          />
-        </div>
+        <SaudePrograma
+          className="mt-3"
+          saude={saudeDoRecorte(lista, eventos, hoje)}
+          comoCalculamos={false}
+          ativo={filtro}
+          onRecorte={(id) => setFiltro((f) => (f === id ? "todas" : id))}
+        />
       )}
 
-      {/* chips só enquanto houver recorte ativo — a visão default do
-          supervisor não tem linha de filtro; "Todas" (ou clicar de novo
-          no chip ativo) devolve a lista inteira e esconde a linha */}
-      {filtro !== "todas" && (
-        <FilterChipRow
-          className="-mx-4 mt-5 px-4 sm:mx-0 sm:px-0"
-          role="group"
-          aria-label="Filtrar por situação"
-        >
-          {CATS.map((c) => {
-            const n = contagem(c.id);
-            // idem coordenação: chip com 0 resultado não filtra nada (o
-            // ativo fica pra não prender a pessoa num filtro sem saída)
-            if (c.id !== "todas" && n === 0 && filtro !== c.id) return null;
-            return (
-              <CatChip
-                key={c.id}
-                nome={c.nome}
-                dot={c.dot}
-                apoio={c.id === "apoio"}
-                n={n}
-                ativo={filtro === c.id}
-                onClick={() => setFiltro(filtro === c.id ? "todas" : c.id)}
-              />
-            );
-          })}
-        </FilterChipRow>
-      )}
+      <FiltrosAtivos
+        itens={
+          filtro === "todas"
+            ? []
+            : [{ rotulo: CATS.find((c) => c.id === filtro)!.nome, tirar: () => setFiltro("todas") }]
+        }
+      />
 
-      {/* fechadas cedo fora do número principal (mesma régua da
-          coordenação — "encerradas" cobre desistência e fechamento) */}
-      <div className="mb-2 mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-[13px] text-muted-foreground">
-          {(() => {
-            const nEnc = exibidas.filter(ehEncerradaCedo).length;
-            const nPrincipais = exibidas.length - nEnc;
-            return filtro === "encerrada" ? (
-              <b className="font-semibold text-foreground">
-                {nEnc} {nEnc === 1 ? "encerrada" : "encerradas"}
-              </b>
-            ) : (
-              <>
-                <b className="font-semibold text-foreground">
-                  {nPrincipais} {nPrincipais === 1 ? "dupla" : "duplas"}
-                </b>
-                {nEnc > 0 && (
-                  <span className="text-xs">
-                    {` · ${nEnc} ${nEnc === 1 ? "encerrada" : "encerradas"}`}
-                  </span>
-                )}
-              </>
-            );
-          })()}{" "}
-          · agrupadas por turma,{" "}
-          {/* dentro de cada turma, a ordenação corrente — clicar cicla
-              (mesmo controle do header da coluna; serve no mobile) */}
-          <button
-            type="button"
-            onClick={ciclarTodas}
-            title="Ordenar a lista"
-            className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
-          >
-            {ordem
-              ? `por ${ORDEM_ROTULO[ordem.col][String(ordem.dir) as "1" | "-1"]}`
-              : "por prioridade"}
-          </button>
-        </p>
-        <p className="text-xs text-muted-foreground">
-          <span aria-hidden className="mx-1 inline-block size-2 rounded-full bg-[var(--role-mentorado)] align-[-1px] ring-1 ring-foreground/15" />
-          mentorado(a)
-          <span aria-hidden className="mx-1 ml-3 inline-block size-2 rounded-full bg-[var(--role-mentor)] align-[-1px] ring-1 ring-foreground/15" />
-          mentor(a)
-        </p>
-      </div>
+      <ContagemDaLista
+        exibidas={exibidas}
+        soEncerradas={filtro === "encerrada"}
+        ordem={ordem}
+        onCiclar={ciclarTodas}
+        prefixo="agrupadas por turma, "
+      />
 
       {exibidas.length === 0 ? (
         <EstadoVazio
@@ -2081,6 +2063,7 @@ function VisaoSupervisor({
                               />
                             }
                             marca={qt || undefined}
+                            mostrarNota={ordem?.col === "nota"}
                             i={i++}
                           />
                         );
@@ -2273,8 +2256,9 @@ function VisaoMentor({
 
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   {pendente && (
-                    <Link
-                      href={`/duplas/${d.id}#registrar-${pendente.id}`}
+                    <LinkRegistrar
+                      duplaId={d.id}
+                      encontroId={pendente.id}
                       prefetch={false}
                       className={cn(
                         buttonVariants({ size: "lg" }),
@@ -2282,7 +2266,7 @@ function VisaoMentor({
                       )}
                     >
                       Registrar {pendente.numero}º encontro
-                    </Link>
+                    </LinkRegistrar>
                   )}
                   {/* decorativo: o link que cobre o card é quem abre */}
                   <span

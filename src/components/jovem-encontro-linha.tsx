@@ -1,9 +1,5 @@
-import {
-  CalendarBlank,
-  CheckCircle,
-  XCircle,
-} from "@phosphor-icons/react/dist/ssr";
-import { Badge } from "@/components/ui/badge";
+import { CaretDown, VideoCamera } from "@phosphor-icons/react/dist/ssr";
+import { buttonVariants } from "@/components/ui/button";
 import {
   VerAvaliacaoButton,
   type AvaliacaoFeita,
@@ -11,25 +7,22 @@ import {
 import { EncontroLinhaAcoes } from "@/components/jovem-encontro-acoes-menu";
 import type { SeletorSugestoes } from "@/components/seletor-dia-hora";
 import { Estrelas } from "@/components/estrelas";
-import { formatDiaHora, maxEncontros } from "@/lib/ciclo";
+import {
+  formatDiaHora,
+  formatDiaSemanaHora,
+  linkSeguro,
+  maxEncontros,
+  podeEntrarAgora,
+} from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { cn } from "@/lib/utils";
 
 const STATUS = {
-  agendado: { rotulo: "Agendado", cls: "border-border text-muted-foreground" },
-  remarcado: {
-    rotulo: "Remarcado",
-    cls: "border-[var(--warn)]/50 text-[var(--warn-text)]",
-  },
-  realizado: {
-    rotulo: "Aconteceu",
-    cls: "border-[var(--ok)]/50 text-[var(--ok-text)]",
-  },
-  nao_aconteceu: {
-    rotulo: "Não aconteceu",
-    cls: "border-border text-muted-foreground",
-  },
-  cancelado: { rotulo: "Cancelado", cls: "border-border text-muted-foreground" },
+  agendado: { rotulo: "Agendado", cls: "text-muted-foreground" },
+  remarcado: { rotulo: "Remarcado", cls: "text-[var(--warn-text)]" },
+  realizado: { rotulo: "Aconteceu", cls: "text-[var(--ok-text)]" },
+  nao_aconteceu: { rotulo: "Não aconteceu", cls: "text-muted-foreground" },
+  cancelado: { rotulo: "Cancelado", cls: "text-muted-foreground" },
 } as const;
 
 /** Uma linha da agenda do jovem — status + o gesto honesto pra cada fase:
@@ -51,6 +44,7 @@ export function EncontroLinha({
   temMedia,
   adiantado = false,
   sugestoes = null,
+  destaque = false,
 }: {
   e: JovemEncontro;
   futuro?: boolean;
@@ -89,6 +83,8 @@ export function EncontroLinha({
   /** Pacote do motor — vai pro remarcar do DPP (chips de dia/hora). Só a
    *  dupla DPP ativa tem pacote; as demais linhas recebem null. */
   sugestoes?: SeletorSugestoes | null;
+  /** O próximo encontro da agenda: dia e hora respondem a tela. */
+  destaque?: boolean;
 }) {
   const st = STATUS[e.status];
   const quando = e.status === "realizado" && e.realizado_em ? e.realizado_em : e.data_hora;
@@ -99,66 +95,54 @@ export function EncontroLinha({
     (e.status === "agendado" || e.status === "remarcado") &&
     e.data_hora != null &&
     new Date(e.data_hora).getTime() <= agora;
+  // o próximo encontro mostra a chamada como botão; fora do destaque ela é
+  // item do ⋯, e dentro da janela o próprio EncontroLinhaAcoes mostra "Entrar"
+  const chamada =
+    destaque && !podeEntrarAgora(e.data_hora, agora) ? linkSeguro(e.link) : null;
   // no passo final o jovem não confirma: sem esta linha sobraria só o ⋯
   const esperaRegistro =
     passadoSemDesfecho &&
     duplaAtiva &&
     e.numero >= maxEncontros(trilha === "especialista" ? "especialista" : "dpp");
   const status =
-    e.status === "realizado" ? null : passadoSemDesfecho && !duplaAtiva ? (
-      <Badge
-        variant="outline"
-        className="border-[var(--warn)]/50 text-[var(--warn-text)]"
-      >
-        Aconteceu?
-      </Badge>
+    passadoSemDesfecho && !duplaAtiva ? (
+      <span className="text-[var(--warn-text)]">Aconteceu?</span>
     ) : passadoSemDesfecho ? null : (
-      <Badge variant="outline" className={st.cls}>
-        {st.rotulo}
-      </Badge>
+      <span className={st.cls}>{st.rotulo}</span>
     );
 
   return (
     <div
       id={`encontro-${e.id}`}
-      className="relative flex scroll-mt-24 flex-wrap items-start gap-x-3 gap-y-1.5 py-2.5 ps-4 pe-20 sm:ps-5 sm:pe-5"
+      className={cn(
+        "relative flex scroll-mt-24 flex-wrap items-start gap-x-3 gap-y-1.5 ps-4 sm:ps-5 sm:pe-5",
+        destaque ? "bg-[var(--destaque-suave)] py-4 pe-4" : "py-3 pe-20"
+      )}
     >
-      <span
-        aria-hidden
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-full",
-          e.status === "realizado"
-            ? "bg-[var(--ok)]/15 text-[var(--ok-text)]"
-            : e.status === "nao_aconteceu" || e.status === "cancelado"
-              ? "bg-muted text-muted-foreground"
-              : "bg-[var(--role-mentorado)]/25 text-foreground"
-        )}
-      >
-        {e.status === "realizado" ? (
-          <CheckCircle size={16} aria-hidden />
-        ) : e.status === "nao_aconteceu" || e.status === "cancelado" ? (
-          <XCircle size={16} aria-hidden />
-        ) : (
-          <CalendarBlank size={16} aria-hidden />
-        )}
-      </span>
       <div className="min-w-0 flex-1 basis-48">
-        <p className="text-sm font-medium">
+        <p
+          className={cn(
+            "font-semibold first-letter:uppercase",
+            destaque
+              ? "text-[1.75rem] leading-tight tracking-tight text-balance sm:text-[2rem]"
+              : "text-sm"
+          )}
+        >
+          {!quando
+            ? "Data a combinar"
+            : destaque
+              ? formatDiaSemanaHora(quando)
+              : formatDiaHora(quando)}
+        </p>
+        <p className={cn("text-sm", destaque ? "mt-1.5" : "mt-0.5")}>
           {rotulo}
           {adiantado && trilha !== "especialista" && (
-            <span className="ms-1.5 text-xs font-normal text-muted-foreground">
+            <span className="ms-1.5 text-xs text-muted-foreground">
               · adiantado
             </span>
           )}
         </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {quando ? formatDiaHora(quando) : "data a combinar"}
-        </p>
-        {e.motivo_reagendamento && (
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Por que mudou: {e.motivo_reagendamento}
-          </p>
-        )}
+        {status && <p className="mt-0.5 text-xs">{status}</p>}
         {nota && (
           <p className="mt-0.5 text-xs text-muted-foreground">{nota}</p>
         )}
@@ -169,13 +153,45 @@ export function EncontroLinha({
               : "Quem confirma o último encontro é seu mentor, no registro."}
           </p>
         )}
-        {status && <div className="mt-1 flex">{status}</div>}
+        {e.motivo_reagendamento && (
+          <details className="group/motivo text-xs text-muted-foreground">
+            <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-md underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
+              Por que mudou
+              <CaretDown
+                size={12}
+                aria-hidden
+                className="transition-transform group-open/motivo:rotate-180"
+              />
+            </summary>
+            <p className="pb-1">{e.motivo_reagendamento}</p>
+          </details>
+        )}
       </div>
       {/* no celular o ⋯ fica ancorado no canto superior direito do card,
           ao lado das estrelas da avaliação (mesma leitura do ⋯ do card de
           dupla); em sm+ a fileira volta pro fim da linha, alinhada ao
           texto */}
-      <div className="absolute right-3 top-2 flex items-center gap-1 sm:static sm:order-none sm:ml-auto sm:gap-2">
+      <div
+        className={cn(
+          "flex items-center gap-1 sm:static sm:order-none sm:ml-auto sm:gap-2",
+          destaque ? "w-full sm:w-auto" : "absolute right-3 top-2"
+        )}
+      >
+        {chamada && (
+          <a
+            href={chamada}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(
+              buttonVariants({ size: "lg" }),
+              "h-12 flex-1 sm:flex-none md:pointer-fine:h-10"
+            )}
+          >
+            <VideoCamera size={18} aria-hidden />
+            Abrir a chamada
+            <span className="sr-only"> (abre em nova aba)</span>
+          </a>
+        )}
         {aval && (
           <VerAvaliacaoButton
             quiet

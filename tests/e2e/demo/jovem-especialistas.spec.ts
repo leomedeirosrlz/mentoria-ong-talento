@@ -61,10 +61,11 @@ test.describe("mentorado — home, página e ciclo de vida", () => {
     await expect(
       sugestoes.getByText("Ricardo Tavares sugeriu um especialista pra você")
     ).toBeVisible();
+    await expect(sugestoes.getByText(/Marcos/).first()).toBeVisible();
+    await sugestoes.getByRole("button", { name: "Ver detalhes" }).click();
     await expect(sugestoes.getByText(/Pensando em:/)).toBeVisible();
-    await expect(sugestoes.getByText(/Marcos/)).toBeVisible();
     await expect(
-      sugestoes.getByRole("button", { name: "Quero seguir" })
+      sugestoes.getByRole("button", { name: "Aceitar", exact: true })
     ).toBeVisible();
     await expect(
       sugestoes.getByRole("button", { name: "Agora não" })
@@ -104,7 +105,7 @@ test.describe("mentorado — home, página e ciclo de vida", () => {
     // o mesmo catálogo dentro do dialog de confirmação (023: a escolha é
     // por card, não Select) — o sugerido vem selecionado e o resumo é o
     // card completo, com link à ficha
-    await sugestoes.getByRole("button", { name: "Quero seguir" }).click();
+    await sugestoes.getByRole("button", { name: "Aceitar", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("link", { name: "Abrir perfil de Marcos Vinícius" })
@@ -163,6 +164,7 @@ test.describe("mentorado — home, página e ciclo de vida", () => {
     // prévia ficam à vista. O ciclo de vida, a linha do tempo das sessões
     // e o feed completo moram no <details> "Ver trilha completa" (fechado
     // por padrão) — abre os dois antes de conferir o recolhível.
+    await trilhas.getByRole("button", { name: /^Trilhas encerradas/ }).click();
     await expect(trilhas.getByRole("progressbar")).toHaveCount(2);
     // exact: uma devolutiva da Helena traz "Próximo passo —" no corpo —
     // getByText casa texto dentro do <details> fechado também

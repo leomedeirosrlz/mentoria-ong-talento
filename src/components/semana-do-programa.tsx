@@ -207,7 +207,7 @@ export function SemanaDoPrograma({
 }) {
   return (
     <section aria-label={ariaLabel}>
-      <h2 className="text-base font-semibold">{titulo}</h2>
+      <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>
       {itens.length === 0 ? (
         <p className="mt-3 rounded-xl border border-dashed px-4 py-3 text-sm text-muted-foreground">
           Nada marcado na semana do programa.

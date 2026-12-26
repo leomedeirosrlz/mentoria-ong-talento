@@ -52,6 +52,7 @@ export default async function JovemPdm() {
           doc={pdm}
           mentoradoNome={me.nome_social || me.nome}
           podeEditar
+          enxuto
           instrumentosOrigem={instrumentosOrigemPdm(jornada?.instrumentos ?? [])}
         />
       ) : (

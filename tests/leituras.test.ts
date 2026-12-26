@@ -228,7 +228,7 @@ describe("leituraSaude", () => {
       ),
     ];
     const achados = leituraSaude(t);
-    const piora = achados.find((a) => a.titulo.includes("alta"));
+    const piora = achados.find((a) => a.titulo.startsWith("Piorou"));
     expect(piora?.tom).toBe("atencao");
     expect(piora?.metrica).toContain("3.0");
     expect(piora?.metrica).toContain("1.0");

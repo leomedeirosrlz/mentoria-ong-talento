@@ -35,6 +35,7 @@ import {
   SENTINEL_VAZIO,
 } from "@/components/campos-pessoais";
 import { FormSurface } from "@/components/form-surface";
+import { useEditarPelaLinha } from "@/components/pessoa-dados";
 import { WizardPassos, type PassoWizard } from "@/components/ui/etapa";
 import { formatWhatsApp, foraDoPrograma } from "@/lib/ciclo";
 import { cn, maskWhatsApp } from "@/lib/utils";
@@ -110,6 +111,8 @@ export function MentoradoActions({
     setUf(mentorado.uf ?? "");
     setEditOpen(true);
   }
+
+  useEditarPelaLinha(mentorado.id, abrirEdicao);
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

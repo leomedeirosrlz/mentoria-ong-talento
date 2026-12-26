@@ -73,6 +73,7 @@ import { FormSurface } from "@/components/form-surface";
 import { Input } from "@/components/ui/input";
 import { EspecialistaCatalogoCard } from "@/components/especialista-catalogo-card";
 import { SecaoPessoas } from "@/components/secao-pessoas";
+import { Mais } from "@/components/ui/mais";
 
 const ehMentor = (p: Profile) =>
   temPapel(p, "mentor_dpp") || temPapel(p, "mentor_especialista");
@@ -91,7 +92,7 @@ const alvoProfile = (p: Profile): AlvoPessoa => ({
 // chunk de quem visita /pessoas como mentor/supervisor (SSR mantido)
 const FilaEspera = dynamic(
   () => import("@/components/fila-espera").then((m) => m.FilaEspera),
-  { loading: () => <Skeleton className="h-64 w-full" /> }
+  { loading: () => <Skeleton className="h-[3.75rem] w-full" /> }
 );
 
 /** Status de assinatura de uma pessoa, montado na page a partir do resumo:
@@ -252,36 +253,44 @@ function formatarWhatsApp(wa: string): string {
 // badges que ele substitui (termo/docs via a mesma régua dos detalhes,
 // acesso via a view profiles_acesso da 0192). Só a coordenação vê.
 
-/** Estilo do chip de status — o primário é o badge cheio da régua; os
- *  secundários (pendências que coexistem) vêm esmaecidos. */
-const STATUS_CHIP_CLS: Record<StatusPessoa, string> = {
-  inativo: "border-[var(--danger)]/50 text-[var(--danger-text)]",
-  convidado: "text-muted-foreground",
-  nao_acessou: "border-[var(--warn)]/60 text-[var(--warn-text)]",
-  termo_pendente: "border-[var(--warn)]/60 text-[var(--warn-text)]",
-  docs_pendentes: "border-[var(--warn)]/60 text-[var(--warn-text)]",
-  ativo: "border-[var(--ok)]/50 text-[var(--ok-text,var(--ok))]",
+/** Estados que pedem ação de quem coordena. "ativo" e "convidado" não
+ *  pedem nada e moram em Detalhes. */
+const PEDE_ACAO: Partial<Record<StatusPessoa, string>> = {
+  inativo: "text-[var(--danger-text)]",
+  nao_acessou: "text-[var(--warn-text)]",
+  termo_pendente: "text-[var(--warn-text)]",
+  docs_pendentes: "text-[var(--warn-text)]",
 };
 
-function StatusChips({ status }: { status: StatusPessoas }) {
+function StatusLinha({ status }: { status: StatusPessoas }) {
+  const itens = [status.primario, ...status.secundarios].filter(
+    (s) => PEDE_ACAO[s]
+  );
+  if (itens.length === 0) return null;
   return (
-    <>
-      <Badge
-        variant="outline"
-        className={cn("text-xs shrink-0", STATUS_CHIP_CLS[status.primario])}
-      >
-        {STATUS_PESSOA_LABEL[status.primario]}
-      </Badge>
-      {status.secundarios.map((s) => (
-        <Badge
-          key={s}
-          variant="outline"
-          className={cn("text-[11px] shrink-0", STATUS_CHIP_CLS[s])}
-        >
+    <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs">
+      {itens.map((s) => (
+        <span key={s} className={PEDE_ACAO[s]}>
           {STATUS_PESSOA_LABEL[s]}
-        </Badge>
+        </span>
       ))}
-    </>
+    </span>
+  );
+}
+
+/** Situação da conta, dentro de Detalhes. */
+function ItemSituacao({
+  status,
+  semConvite,
+}: {
+  status: StatusPessoas;
+  semConvite: boolean;
+}) {
+  return (
+    <ItemDetalhe icone={UserPlus}>
+      Situação: <span>{STATUS_PESSOA_LABEL[status.primario]}</span>
+      {semConvite && " · não convidado"}
+    </ItemDetalhe>
   );
 }
 
@@ -1084,10 +1093,11 @@ export function PessoasListas({
     if (souCoord && agrupar === "turma") sp.set("agrupar", "turma");
     else sp.delete("agrupar");
     const qs = sp.toString();
+    // o hash fica: a fila (chunk que chega depois) abre por ele
     window.history.replaceState(
       null,
       "",
-      qs ? `?${qs}` : window.location.pathname
+      (qs ? `?${qs}` : window.location.pathname) + window.location.hash
     );
   }, [
     busca,
@@ -1107,26 +1117,26 @@ export function PessoasListas({
           fora da coordenação as facetas do diretório são pills próprias
           (categoria e tema) na gramática da casa — pro coord pills de
           turma + o modal de filtros */}
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           {/* role=search: o campo de busca fica dentro do landmark que
               leitor de tela anuncia */}
-          <div className="relative w-full sm:max-w-sm" role="search">
+          <div className="relative min-w-0 flex-1 basis-60 sm:max-w-xl" role="search">
             <MagnifyingGlass
               aria-hidden
               size={16}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
               ref={refBusca}
               type="search"
               aria-label="Buscar pessoa"
               placeholder={
-                souCoord ? "Buscar por nome ou e-mail" : "Buscar por nome"
+                "Buscar pessoa"
               }
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              className="pl-8"
+              className="h-12 pl-10 md:pointer-fine:h-12 md:pointer-fine:text-base"
             />
           </div>
           {souCoord && (
@@ -1134,13 +1144,15 @@ export function PessoasListas({
           )}
           {/* a contagem re-anuncia quando a faceta muda — antes só mudava
               o texto e leitor de tela não percebia */}
+          {/* sempre montado: leitor de tela só anuncia o que muda dentro */}
           <span
             role="status"
             aria-live="polite"
-            className="text-xs text-muted-foreground tabular-nums"
+            className="text-xs text-muted-foreground tabular-nums empty:hidden"
           >
-            {exibidos} de {totalSecao}{" "}
-            {totalSecao === 1 ? "pessoa" : "pessoas"}
+            {filtrando
+              ? `${exibidos} de ${totalSecao} ${totalSecao === 1 ? "pessoa" : "pessoas"}`
+              : ""}
           </span>
           {filtrando && (
             <Button
@@ -1269,6 +1281,12 @@ export function PessoasListas({
             desmarca; o universo é o que as linhas já carregam (areas de
             mentor, interesses dos demais e dos jovens) */}
         {!souCoord && areasInfo.length > 0 && (
+          <Mais
+            rotulo="Filtrar por assunto"
+            resumo={areaSelEf}
+            aberto={areaSelEf != null}
+            className="text-muted-foreground"
+          >
           <FilterChipRow
             role="group"
             aria-label="Filtrar por área"
@@ -1296,6 +1314,7 @@ export function PessoasListas({
               </button>
             ))}
           </FilterChipRow>
+          </Mais>
         )}
       </div>
 
@@ -1621,7 +1640,6 @@ export function PessoasListas({
                   key={p.id}
                   p={p}
                   indice={i}
-                  emInativos
                   temHistorico={temQualquerDupla.has(p.id)}
                   podeExcluir={!p.user_id && !temQualquerDupla.has(p.id)}
                   mentorProfile={mentorProfiles[p.id]}
@@ -1916,9 +1934,8 @@ function DetalhesRegiao({
 
 /** Linha de pessoa — pra coordenação: avatar, nome e contexto essencial,
  *  com vagas/pendências do mentor na região "Detalhes" colapsável. Pros
- *  demais papéis é uma linha de diretório: papel como badge estático e
- *  cargo/empresa (ou cidade/UF) + áreas/interesses no lugar do contato —
- *  o suficiente pra "ter ideia do perfil do colega". */
+ *  demais papéis é uma linha de diretório: nome e cargo/empresa (ou
+ *  cidade/UF); o resto mora na ficha. */
 function PessoaRow({
   p,
   indice,
@@ -1932,7 +1949,6 @@ function PessoaRow({
   papeisTurma,
   souCoord,
   marca,
-  emInativos = false,
 }: {
   p: Profile;
   indice: number;
@@ -1955,9 +1971,6 @@ function PessoaRow({
   souCoord: boolean;
   /** busca ativa — marca os trechos casados no nome e no meta */
   marca?: string;
-  /** Na seção "Inativos" o badge "inativa" seria redundante em cada linha —
-   *  e as pendências operacionais (termo, não-entrou) não se aplicam mais. */
-  emInativos?: boolean;
 }) {
   // mentor sem linha em mentor_profiles vale capacidade 1 (mesma regra do
   // createDupla) — por trilha (0073/WP6b: o híbrido tem as duas pools)
@@ -1996,13 +2009,10 @@ function PessoaRow({
       ? (p.voluntario !== false && !mp?.termo_ok) || !mp?.formacao_ok
       : !termoOk || !p.user_id);
   // diretório: subtítulo de contexto profissional (cargo · empresa, senão
-  // cidade · UF) + chips do que a pessoa oferece/curte — áreas pra mentor,
-  // interesses pro resto; tudo coluna pública do grant (0026/0034)
+  // cidade · UF); áreas e interesses ficam na ficha
   const subtitulo =
     [p.cargo, p.empresa].filter(Boolean).join(" · ") ||
     [p.cidade, p.uf].filter(Boolean).join(" · ");
-  const chipsPerfil = mentor ? (p.areas ?? []) : (p.interesses ?? []);
-  const CHIPS_MAX = 4;
   // meta sob o nome (coord): mentor lê a ocupação de cada pool na linha
   // ("DPP 1/2 · sem vaga"), equipe lê contexto, pré-cadastro lê e-mail
   const metaCoord = mentor
@@ -2055,7 +2065,7 @@ function PessoaRow({
           href={`/pessoas/${p.id}`}
           prefetch={false}
           aria-label={`Abrir perfil de ${p.nome_social ?? p.nome}`}
-          className="group -my-1 flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group -my-1 flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Avatar
             nome={p.nome_social ?? p.nome}
@@ -2064,7 +2074,7 @@ function PessoaRow({
             size={40}
           />
           <span className="min-w-0">
-            <span className="block text-sm font-medium underline-offset-4 transition-colors group-hover:underline">
+            <span className="block text-sm font-semibold underline-offset-4 transition-colors group-hover:underline">
               {marca ? (
                 <HighlightText
                   texto={p.nome_social ?? p.nome}
@@ -2078,7 +2088,7 @@ function PessoaRow({
               {/* badge de papel saiu da linha: os grupos já separam por
                   papel e o meta carrega a trilha ("DPP 1/2 · Esp 0/1") —
                   o espaço vai pro contexto/bio da pessoa */}
-              <span className="truncate">
+              <span className="line-clamp-2 sm:line-clamp-1">
                 {souCoord ? (
                   <>
                     {marca ? (
@@ -2086,11 +2096,7 @@ function PessoaRow({
                     ) : (
                       metaCoord
                     )}
-                    {semVagaDpp && (
-                      <span className="text-[var(--warn-text)]">
-                        {" · sem vaga"}
-                      </span>
-                    )}
+                    {semVagaDpp && " · sem vaga"}
                   </>
                 ) : marca ? (
                   <HighlightText
@@ -2105,24 +2111,7 @@ function PessoaRow({
                 )}
               </span>
             </span>
-            {!souCoord && chipsPerfil.length > 0 && (
-              <span className="mt-1 flex flex-wrap gap-1">
-                {chipsPerfil.slice(0, CHIPS_MAX).map((c) => (
-                  <Badge
-                    key={c}
-                    variant="outline"
-                    className="bg-muted font-normal text-muted-foreground"
-                  >
-                    {c}
-                  </Badge>
-                ))}
-                {chipsPerfil.length > CHIPS_MAX && (
-                  <span className="self-center text-[11px] text-muted-foreground">
-                    +{chipsPerfil.length - CHIPS_MAX}
-                  </span>
-                )}
-              </span>
-            )}
+            {status && <StatusLinha status={status} />}
           </span>
         </Link>
         {/* papéis contextuais da turma (modo turma): o que a pessoa faz
@@ -2136,37 +2125,6 @@ function PessoaRow({
             {PAPEL_TURMA_LABEL[pp]}
           </Badge>
         ))}
-        {/* status operacional (REALIZA-39): primário + pendências
-            secundárias no vocabulário fechado — substitui os badges
-            soltos de antes. "não convidado" fica como dica de ação: quem
-            nem conta tem não cabe no vocabulário (cai em "ativo" com as
-            pendências dela) mas é o alvo natural do convite em lote */}
-        {status && <StatusChips status={status} />}
-        {souCoord && status && p.ativo && !p.user_id && !p.onboarded_em && (
-          <Badge variant="outline" className="text-xs shrink-0">
-            não convidado
-          </Badge>
-        )}
-        {/* sem status (diretório não-coord): sem badge de papel à direita
-            — a seção já nomeia o grupo e o subtítulo vale mais */}
-        {!status && souCoord && !p.ativo && !emInativos && (
-          <Badge variant="outline" className="text-xs shrink-0 border-[var(--danger)]/50 text-[var(--danger-text)]">
-            inativa
-          </Badge>
-        )}
-        {!status && souCoord && p.ativo && !p.onboarded_em && (
-          <Badge variant="outline" className="text-xs shrink-0">
-            {p.user_id ? "convite enviado" : "não convidado"}
-          </Badge>
-        )}
-        {!status && souCoord && p.ativo && !termoOk && (
-          <Badge
-            variant="outline"
-            className="text-xs shrink-0 border-[var(--warn)]/60 text-[var(--warn-text)]"
-          >
-            termo pendente
-          </Badge>
-        )}
         {/* capacidade X/Y e e-mail saíram da linha — ocupação vai no meta,
             contato e pendências em "Detalhes" (rodada out/2026) */}
         {/* a troca de papel mora no ⋮ ("Alterar papel" — ação rara, não é
@@ -2174,7 +2132,7 @@ function PessoaRow({
             select vira respiro pro meta. Detalhes + ⋮ num cluster só pra
             quebrarem juntos — badge extra empurrava o ⋮ órfão pra linha 2 */}
         {souCoord && (
-          <div className="flex w-full items-center justify-end gap-2 sm:ml-auto sm:w-auto">
+          <div className="ml-auto flex items-center gap-1">
             <DetalhesTrigger temPendencia={temPendencia} />
             <PessoaActions
               pessoa={p}
@@ -2269,6 +2227,12 @@ function PessoaRow({
               })()}
             </ItemDetalhe>
           )}
+          {status && (
+            <ItemSituacao
+              status={status}
+              semConvite={p.ativo && !p.user_id && !p.onboarded_em}
+            />
+          )}
           {/* termo só aparece pra quem é voluntário — não-voluntário não
               tem o documento a assinar, mostrar "pendente" seria ruído */}
           {p.voluntario !== false &&
@@ -2326,6 +2290,12 @@ function PessoaRow({
           pré-cadastro): pendências + contato — mesma gramática do mentor */}
       {souCoord && !mentor && (
         <DetalhesRegiao id={detalhesId} nome={p.nome_social ?? p.nome}>
+          {status && (
+            <ItemSituacao
+              status={status}
+              semConvite={p.ativo && !p.user_id && !p.onboarded_em}
+            />
+          )}
           {p.voluntario !== false &&
             !papelEhMentorado &&
             (termoOk ? (
@@ -2441,6 +2411,7 @@ function MentoradoRow({
     ...new Set(devidos.flatMap((s) => faltantes?.[s] ?? [])),
   ];
   const temDocs =
+    Boolean(status && !fora) ||
     temPendencia ||
     Object.keys(docs.assinado).length > 0 ||
     docs.pendente.length > 0 ||
@@ -2463,7 +2434,7 @@ function MentoradoRow({
           href={`/pessoas/${m.id}`}
           prefetch={false}
           aria-label={`Abrir perfil de ${m.nome_social ?? m.nome}`}
-          className="group -my-1 flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group -my-1 flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Avatar
             nome={m.nome_social ?? m.nome}
@@ -2472,7 +2443,7 @@ function MentoradoRow({
             size={40}
           />
           <span className="min-w-0">
-            <span className="flex items-center gap-1.5 text-sm font-medium">
+            <span className="flex items-center gap-1.5 text-sm font-semibold">
               <span
                 className={cn(
                   "underline-offset-4 transition-colors group-hover:underline",
@@ -2489,9 +2460,10 @@ function MentoradoRow({
                 )}
               </span>
             </span>
-            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">
               {marca ? <HighlightText texto={metaLinha} query={marca} /> : metaLinha}
             </span>
+            {status && !fora && <StatusLinha status={status} />}
           </span>
         </Link>
         {/* situação do programa (0077) — pra todo papel que alcança a ficha:
@@ -2519,16 +2491,6 @@ function MentoradoRow({
             {PAPEL_TURMA_LABEL[pp]}
           </Badge>
         ))}
-        {/* status operacional (REALIZA-39): docs/vínculo/acesso no
-            vocabulário fechado — quem saiu segue com a badge de situação
-            acima (Desistente/Concluiu informam mais que "inativo"). "não
-            convidado" fica como dica de ação junto aos chips */}
-        {status && !fora && <StatusChips status={status} />}
-        {souCoord && status && !fora && !m.profile_id && m.email && (
-          <Badge variant="outline" className="text-xs shrink-0">
-            não convidado
-          </Badge>
-        )}
         {/* fallback sem o mapa de status (defensivo — hoje toda linha
             coord passa status): mantém os badges antigos */}
         {!status && souCoord && !fora && !docOk && (
@@ -2577,6 +2539,12 @@ function MentoradoRow({
       </div>
       {souCoord && temDocs && (
         <DetalhesRegiao id={detalhesId} nome={m.nome_social ?? m.nome}>
+          {status && !fora && (
+            <ItemSituacao
+              status={status}
+              semConvite={!m.profile_id && Boolean(m.email)}
+            />
+          )}
           {/* whatsapp saiu do meta (rodada out/2026) — contato fica aqui */}
           {m.whatsapp && (
             <ItemDetalhe icone={WhatsappLogo}>

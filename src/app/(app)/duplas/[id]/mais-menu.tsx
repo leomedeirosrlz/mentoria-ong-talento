@@ -1,9 +1,9 @@
 "use client";
 
-// Ações secundárias + overflow "⋯" do header da ficha (REALIZA-157,
-// revisto na onda 1125b): a primária mora fora, até duas ações de rotina
-// ficam visíveis aqui e o resto entra no menu — rotina antes, gestão depois
-// do separador. Cada item continua sendo só o gatilho controlado do dialog
+// Overflow "⋯ Mais" do header da ficha (REALIZA-157, 042): o cabeçalho tem
+// um botão só — a primária mora fora e todo o resto entra no menu, rotina
+// antes e gestão depois do separador. Sem primária, a primeira ação de rotina
+// assume o botão. Cada item continua sendo só o gatilho controlado do dialog
 // certo. A composição anterior (Dialog.Trigger render={Menu.Item}) era o
 // defeito: o item híbrido não preenchia a largura do popup e obrigava o
 // Portal keepMounted hand-rolled pra não desmontar o dialog junto do menu.
@@ -16,6 +16,7 @@
 // Estado de pedido de especialista NÃO entra aqui como item desabilitado:
 // ele mora num lugar só, o card "Pedidos em aberto" (review #9).
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowsLeftRight,
@@ -62,15 +63,6 @@ type DialogId =
   | "encerrar"
   | "remanejar";
 
-/** Ações de rotina que podem sair do menu e ficar visíveis na barra. */
-export type AcaoSecundariaDupla =
-  | "agendar"
-  | "remarcar"
-  | "apoio"
-  | "form"
-  | "solicitar"
-  | "sugerir";
-
 // ícones do Mais: tamanho e cor explícitos — é o que alinha o texto do item
 // com o da linha (REALIZA-157); sem o size-4 o svg herdava o tamanho do texto
 const ICONE = "size-4 shrink-0 text-muted-foreground";
@@ -89,7 +81,7 @@ export function DuplaMaisMenu({
   editar,
   encerrar,
   remanejar,
-  secundarias = [],
+  atalhos = [],
   primarioPresente = true,
 }: {
   duplaId: string;
@@ -102,6 +94,8 @@ export function DuplaMaisMenu({
     piso?: string;
     jovemNome?: string;
     item: string;
+    /** com um já marcado, adiantar outro não vira o botão do cabeçalho */
+    semDestaque?: boolean;
   } | null;
   /** "Remarcar Nº · data" (DPP) ou "Remarcar sessão" (trilha esp) — mesma
    *  dialog de agendar, já com a row atual. */
@@ -138,10 +132,9 @@ export function DuplaMaisMenu({
   encerrar?: boolean;
   /** "Remanejar" — troca um lado da dupla viva (coordenação). */
   remanejar?: Dupla | null;
-  /** Até duas ações de rotina visíveis antes do ⋯, na ordem recebida. */
-  secundarias?: readonly AcaoSecundariaDupla[];
-  /** Sem primária no cabeçalho, a primeira secundária assume o peso visual
-   *  de decisão pra barra não virar um ⋯ solto. */
+  /** Destinos que são outra página (regularizar o período). */
+  atalhos?: { href: string; rotulo: string }[];
+  /** Sem primária no cabeçalho, a primeira rotina vira o botão. */
   primarioPresente?: boolean;
 }) {
   const [aberto, setAberto] = useState<DialogId | null>(null);
@@ -207,20 +200,29 @@ export function DuplaMaisMenu({
     rotulo: string;
     grupo: "rotina" | "gestao";
   }[];
-  const porId = new Map(acoes.map((a) => [a.id, a]));
-  const visiveis = secundarias
-    .map((id) => porId.get(id))
-    .filter((a): a is NonNullable<typeof a> => a != null)
-    .slice(0, 2);
-  const idsVisiveis = new Set(visiveis.map((a) => a.id));
-  const sobra = acoes.filter((a) => !idsVisiveis.has(a.id));
-  // um item só não justifica menu: vira o próprio botão
-  if (sobra.length === 1) visiveis.push(sobra[0]);
-  const noMenu = sobra.length === 1 ? [] : sobra;
+  // pedir apoio, remarcar e adiantar outro nunca são o botão verde: não são o
+  // passo esperado
+  const destaque = primarioPresente
+    ? undefined
+    : acoes.find(
+        (a) =>
+          a.grupo === "rotina" &&
+          a.id !== "apoio" &&
+          a.id !== "remarcar" &&
+          !(a.id === "agendar" && agendar?.semDestaque)
+      );
+  const noMenu = acoes.filter((a) => a !== destaque);
   const rotina = noMenu.filter((a) => a.grupo === "rotina");
   const gestao = noMenu.filter((a) => a.grupo === "gestao");
-  const temMenu = rotina.length + gestao.length > 0;
-  if (visiveis.length === 0 && !temMenu) return null;
+  const temMenu = noMenu.length + atalhos.length > 0;
+  if (!destaque && !temMenu) return null;
+  // o guia da Liza aponta pelo data-guia: dentro do menu, o alvo é o "Mais"
+  const guia = [
+    noMenu.some((a) => a.id === "apoio") && "dupla-apoio",
+    noMenu.some((a) => a.id === "agendar") && !agendar?.atual && "agendar",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const itemMenu = ({ id, Icone, rotulo }: (typeof acoes)[number]) => (
     <DropdownMenuItem
@@ -235,32 +237,23 @@ export function DuplaMaisMenu({
 
   return (
     <>
-      {visiveis.map(({ id, Icone, rotulo }, i) => (
+      {destaque && (
         <Button
-          key={id}
           type="button"
-          // pedir apoio nunca é o botão verde: não é o passo esperado
-          variant={!primarioPresente && i === 0 && id !== "apoio" ? "default" : "outline"}
-          size="sm"
+          size="lg"
           aria-haspopup="dialog"
-          data-guia={
-            id === "apoio"
-              ? "dupla-apoio"
-              : id === "agendar" && !agendar?.atual
-                ? "agendar"
-                : undefined
-          }
-          onClick={() => setAberto(id)}
+          data-guia={destaque.id === "agendar" && !agendar?.atual ? "agendar" : undefined}
+          onClick={() => setAberto(destaque.id)}
+          className="max-sm:h-auto max-sm:min-h-11 max-sm:grow max-sm:whitespace-normal"
         >
-          <Icone aria-hidden />
-          {rotulo}
+          {destaque.rotulo}
         </Button>
-      ))}
+      )}
       {temMenu && (
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="outline" size="sm" aria-label="Mais ações da dupla">
+              <Button variant="outline" size="lg" aria-label="Mais ações da dupla" data-guia={guia || undefined}>
                 <DotsThree weight="bold" aria-hidden className="size-4" />
                 Mais
               </Button>
@@ -272,6 +265,11 @@ export function DuplaMaisMenu({
             {rotina.map(itemMenu)}
             {rotina.length > 0 && gestao.length > 0 && <DropdownMenuSeparator />}
             {gestao.map(itemMenu)}
+            {atalhos.map((a) => (
+              <DropdownMenuItem key={a.href} render={<Link href={a.href} />}>
+                {a.rotulo}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

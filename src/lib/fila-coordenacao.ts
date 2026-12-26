@@ -2,7 +2,10 @@
 // quê, qual a ação, em que ordem e o que já foi feito. Pura: a tela só desenha.
 // A situação da dupla continua sendo a de `saudadeDaDupla`; aqui nada a muda.
 
-import { paraAcompanhar } from "@/lib/agenda-coordenacao";
+import {
+  paraAcompanhar,
+  type ItemParaAcompanhar,
+} from "@/lib/agenda-coordenacao";
 import {
   DIFICULDADE_LABEL,
   formatDiaMes,
@@ -71,6 +74,8 @@ export function memoriaDoContato(i: Interacao | undefined): string | null {
   return `${oQue} em ${diaMes(i.created_at)}${quem ? ` por ${quem}` : ""}`;
 }
 
+export const APOIO_SEM_DONO = "Ninguém assumiu";
+
 /** O chamado de apoio que a linha abre. Sem chamado encontrado não se afirma
  *  nada sobre quem assumiu. Havendo mais de um, o sem dono vem primeiro. */
 export function apoioDaDupla(
@@ -84,7 +89,7 @@ export function apoioDaDupla(
   return {
     href: `/chamados?c=${chamado.id}`,
     dono: !chamado.atribuido_a
-      ? "Ninguém assumiu"
+      ? APOIO_SEM_DONO
       : nome
         ? `Com ${nome}`
         : "Alguém da equipe assumiu",
@@ -118,6 +123,23 @@ export function motivoDoRegistro(d: Dupla, saude: DuplaSaude): string | null {
         : "em uma sessão"
       : `no ${encontro?.numero}º encontro${data ? `, em ${data}` : ""}`;
   return `Avaliação baixa e ${qual} ${onde}`;
+}
+
+/** O motivo da dupla, o principal primeiro. É o mesmo no Início, em Duplas e na
+ *  Agenda: o risco que vem do registro e depois o que a pôs na fila. */
+export function motivoDaFila(
+  d: Dupla,
+  saude: DuplaSaude,
+  item: ItemParaAcompanhar | undefined
+): string {
+  const registro = motivoDoRegistro(d, saude);
+  const sinalRegistro = saude.sinais.find(
+    (s) => s.tipo === "avaliacao_baixa_dificuldade"
+  )?.texto;
+  const partes = item ? item.contextoPartes : registro ? [] : [saude.motivo];
+  return [registro, ...partes.filter((p) => p !== sinalRegistro)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** A ficha mostra o cartão do plano em dia? Só os passos já vencidos contam:
@@ -204,18 +226,7 @@ export function montarFila({
           ? { tipo: "lembrar", caso: casoDoLembrete(item.motivos), bloqueadoAte }
           : { tipo: "ficha" };
 
-    const registro = motivoDoRegistro(d, saude);
-    const sinalRegistro = saude.sinais.find(
-      (s) => s.tipo === "avaliacao_baixa_dificuldade"
-    )?.texto;
-    const partes = item
-      ? item.contextoPartes
-      : registro
-        ? []
-        : [saude.motivo];
-    const motivo = [registro, ...partes.filter((p) => p !== sinalRegistro)]
-      .filter(Boolean)
-      .join(" · ");
+    const motivo = motivoDaFila(d, saude, item);
 
     const plano = planoDaDupla(d, eventos, hoje);
     const intervencao = d.intervencoes
@@ -257,11 +268,12 @@ export function montarFila({
         avisos,
         link,
       },
-      // dentro do nível: pedido sem dono, quem nunca foi lembrado, o lembrete
+      // dentro do nível: pedido sem dono, risco antes de atenção, quem nunca foi lembrado, o lembrete
       // mais antigo (vale mesmo depois das 48h), o plano mais urgente e então a ordem da agenda
       ordem: [
         rank,
         apoio && !apoio.semDono ? 1 : 0,
+        saude.semaforo === "risco" ? 0 : 1,
         nudges[d.id] ? new Date(nudges[d.id].created_at).getTime() : 0,
         plano?.motivo.rank ?? Number.MAX_SAFE_INTEGER,
         ordemFila.get(d.id) ?? Number.MAX_SAFE_INTEGER,

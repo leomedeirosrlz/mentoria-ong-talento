@@ -54,16 +54,15 @@ test.describe("agenda demo do supervisor — Por turma / Consolidada (WP5)", () 
     ).toBeVisible();
     const saude = page.locator('section[aria-label="Situação das duplas"]');
     await expect(saude).toBeVisible();
+    // o placar traz o que pede atenção; risco/atenção/dia drifta com o
+    // relógio, o apoio do Caio (pedido do jovem) não
     await expect(
-      saude.getByText("6 em andamento", { exact: true })
+      saude.getByRole("link", { name: /1 apoio aberto/ })
     ).toBeVisible();
-    // a barra nomeia o split inteiro — risco/atenção/dia drifta com o
-    // relógio; o denominador (6) e o apoio do Caio (pedido do jovem) não
-    await expect(saude.getByRole("img")).toHaveAttribute(
-      "aria-label",
-      /6 em andamento: \d+ em risco, \d+ em atenção, \d+ em dia\. 0 pausadas, 2 concluídas, \d+ encerradas?\. 1 com apoio aberto\./
-    );
-    await expect(saude.getByText(/com apoio aberto/)).toBeVisible();
+    // o que está fora da régua fica a um toque
+    await saude.getByRole("button", { name: "Outras situações" }).click();
+    await expect(saude.getByText("6 em andamento", { exact: true })).toBeVisible();
+    await expect(saude.getByText("2 concluídas", { exact: true })).toBeVisible();
 
     // as abas do auxiliar: "Por turma" é o default, "Consolidada" vive em
     // ?aba=consolidada — links com role=tab, como no resto da agenda
@@ -249,7 +248,6 @@ test.describe("agenda demo do supervisor — Por turma / Consolidada (WP5)", () 
     await expect(
       abas.getByRole("tab", { name: "Consolidada" })
     ).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText(/Uma só lista, em ordem de data/)).toBeVisible();
 
     // dias viram sections nomeadas — "Hoje · …", "Amanhã · …" ou o dia da
     // semana por extenso; sempre há itens (a_agendar + supervisão + oficial)

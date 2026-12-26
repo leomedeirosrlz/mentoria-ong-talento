@@ -8,13 +8,11 @@
 // banco na 1ª abertura (a linha não pagava um fetch por card), e
 // editar/remanejar/encerrar leem status e trilha da própria dupla.
 //
-// O trigger replica o ⋯ decorativo que substitui (outline sm, "Ações" a
-// partir do md) e o wrapper no DuplaLinha o põe em z-20, acima do link
+// O wrapper no DuplaLinha põe o trigger em z-20, acima do link
 // esticado: o clique abre o menu, nunca navega. Os dialogs ficam fora do
 // popup, controlados por estado — mesmo padrão do "Mais" da ficha
 // (REALIZA-157): fechar o menu não os desmonta e o foco volta pro ⋯.
-// Sem nenhum item o componente rende nada — o caller cai no ⋯ decorativo
-// do DuplaLinha quando passa o menu como null/undefined.
+// Sem nenhum item o componente rende nada.
 
 import { useState } from "react";
 import {
@@ -23,9 +21,11 @@ import {
   FlagCheckered,
   PaperPlaneTilt,
   PencilSimple,
+  WhatsappLogo,
 } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import type { Dupla } from "@/lib/types";
+import { waChatLink } from "@/lib/ciclo";
 import { createClient } from "@/lib/supabase/client";
 import type { FormularioSistema } from "@/lib/forms/schema";
 import {
@@ -57,6 +57,7 @@ export function DuplaLinhaMenu({
   formulario = false,
   remanejar = false,
   encerrar = false,
+  contato,
 }: {
   dupla: Dupla;
   /** "Editar dupla" — a edição completa da coordenação (o mesmo dialog
@@ -70,6 +71,9 @@ export function DuplaLinhaMenu({
   /** "Encerrar trilha" — o caller decide (trilha de especialista ainda
    *  aberta); o dialog trava motivo e devolutiva */
   encerrar?: boolean;
+  /** "Chamar Ana no WhatsApp": a conversa direta, sem texto pronto. Sem número o
+   *  item não aparece. */
+  contato?: { nome: string; whatsapp: string | null };
 }) {
   const [aberto, setAberto] = useState<DialogId | null>(null);
   const [forms, setForms] = useState<FormularioOpcao[] | null>(null);
@@ -115,9 +119,13 @@ export function DuplaLinhaMenu({
     }
   }
 
-  // caller sem ações sobrando (ex.: supervisor) não abre menu — o ⋯
-  // decorativo do DuplaLinha mantém o visual da casa
-  if (!editar && !temForm && !temRemanejar && !encerrar) return null;
+  // mesmo redirect dos outros botões: registra o contato, fora do cap de 48h
+  const wa = waChatLink(contato?.whatsapp);
+  const hrefWa = wa
+    ? `/api/nudge?d=${encodeURIComponent(dupla.id)}&to=${encodeURIComponent(wa)}&t=contato`
+    : null;
+
+  if (!hrefWa && !editar && !temForm && !temRemanejar && !encerrar) return null;
 
   return (
     <>
@@ -126,15 +134,22 @@ export function DuplaLinhaMenu({
           aria-label="Ações da dupla"
           className={cn(
             buttonVariants({ variant: "outline", size: "sm" }),
-            "w-11 shrink-0 px-0 text-muted-foreground md:w-auto md:px-2.5"
+            "min-h-11 w-11 shrink-0 px-0 text-muted-foreground md:pointer-fine:min-h-8"
           )}
         >
-          <span className="hidden whitespace-nowrap md:inline">Ações</span>
           <DotsThree weight="bold" aria-hidden />
         </DropdownMenuTrigger>
         {/* w-56: o popup é mais largo que o trigger — a âncora ficaria
             apertada pros labels de ação (mesma norma do Mais da ficha) */}
         <DropdownMenuContent align="end" className="w-56">
+          {hrefWa && (
+            <DropdownMenuItem
+              render={<a href={hrefWa} target="_blank" rel="noopener noreferrer" />}
+            >
+              <WhatsappLogo aria-hidden className={ICONE} />
+              Chamar {contato?.nome.split(" ")[0]} no WhatsApp
+            </DropdownMenuItem>
+          )}
           {editar && (
             <DropdownMenuItem
               aria-haspopup="dialog"

@@ -13,7 +13,7 @@ test.describe("matriz de disponibilidade (REALIZA-163)", () => {
     await entrarNaDemo(page, "mentorado");
     await page.goto("/jovem/perfil");
     await page
-      .getByRole("button", { name: "Editar sua disponibilidade" })
+      .getByRole("button", { name: /^Disponibilidade / })
       .click();
     await expect(
       page

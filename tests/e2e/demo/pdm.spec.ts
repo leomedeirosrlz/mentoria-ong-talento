@@ -171,6 +171,16 @@ test.describe("demo — PDM vivo (REALIZA-181)", () => {
       })
     ).toBeVisible();
 
+    // só a meta da vez nasce aberta; as outras abrem no toque
+    await expect(
+      secao.getByText("Montar o currículo com a Luana da ONG")
+    ).toHaveCount(0);
+    await secao
+      .getByRole("button", {
+        name: /Ver \d submetas de “Conseguir um jovem aprendiz/,
+      })
+      .click();
+
     // a co-autoria é transparente pros dois lados (US13): ela vê a edição
     // do mentor na submeta e a própria mão na Declaração de Visão
     await expect(

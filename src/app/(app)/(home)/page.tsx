@@ -221,7 +221,8 @@ export default async function HomePage({
               foco={{ turma: foco.turma, origem: foco.origem }}
             />
           }
-          contextoTurma={
+          contextoTurma={<FaixaTurmaFoco foco={foco.turma} />}
+          turmas={
             foco.turma || hubTurmas.length > 1 ? (
               <TurmaHub
                 turmas={hubTurmas}
