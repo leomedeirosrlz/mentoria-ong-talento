@@ -155,7 +155,14 @@ export function AvaliacaoPendenteDialog({
             router.refresh();
           }}
         />
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-2">
+          {/* esta pode já ter sido respondida pelo link: o erro não pode
+              segurar as outras */}
+          {onProxima && (
+            <Button variant="ghost" size="sm" onClick={onProxima}>
+              Pular esta
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
             Agora não
           </Button>
