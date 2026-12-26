@@ -4,7 +4,6 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CircleNotch, Paperclip, Trash } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
-import { createClient } from "@/lib/supabase/client";
 import { formatDiaMes, formatTamanho } from "@/lib/ciclo";
 import type { RegistroAnexo } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -49,6 +48,7 @@ export async function enviarAnexo(
   file: File
 ): Promise<{ row: RegistroAnexo } | { error: string }> {
   try {
+    const { createClient } = await import("@/lib/supabase/client");
     const supabase = createClient();
     // foto de câmera desce comprimida (WebP ~200 KB); PDF e imagem pequena
     // passam intactos — a row guarda nome/tamanho/mime do que subiu de fato
@@ -155,7 +155,9 @@ export function AnexosRegistro({
   }
 
   async function removerAnexo(a: RegistroAnexo): Promise<{ error?: string; ok?: boolean }> {
-    const supabase = createClient();
+    const modulo = await import("@/lib/supabase/client").catch(() => null);
+    if (!modulo) return { error: "Sem conexão. Tente de novo." };
+    const supabase = modulo.createClient();
     // objeto primeiro: a policy de DELETE do storage exige a row de metadados
     const { error: storageError } = await supabase.storage.from(BUCKET).remove([a.path]);
     if (storageError) return { error: "Não foi possível remover o arquivo." };

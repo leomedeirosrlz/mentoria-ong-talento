@@ -257,7 +257,11 @@ export function EncontroLinhaAcoes({
           sugestoes={sugestoes}
           trigger={
             aVista === "remarcar" ? (
-              <Button variant={vencido ? "ghost" : "outline"} size="sm">
+              <Button
+                variant={vencido ? "ghost" : "outline"}
+                size="sm"
+                data-guia={agendadoFuturo ? "jovem-opcoes" : undefined}
+              >
                 <CalendarDots size={15} aria-hidden />
                 Remarcar encontro
               </Button>
@@ -316,14 +320,26 @@ export function EncontroLinhaAcoes({
           onOpenChange={aVista === "nao" ? undefined : aoMudar("nao")}
         />
       )}
-      <AcoesMenu
-        itens={itens}
-        label={
-          esp
-            ? `Ações da sessão de ${formatDiaMes(e.data_hora ?? e.realizado_em)}`
-            : `Ações: ${e.numero}º encontro`
-        }
-      />
+      {itens.length > 0 && (
+        // âncora do guia: só onde há o que remarcar adiante
+        <span
+          className="inline-flex"
+          data-guia={
+            agendadoFuturo && itens.some((i) => i.id === "remarcar")
+              ? "jovem-opcoes"
+              : undefined
+          }
+        >
+          <AcoesMenu
+            itens={itens}
+            label={
+              esp
+                ? `Ações da sessão de ${formatDiaMes(e.data_hora ?? e.realizado_em)}`
+                : `Ações: ${e.numero}º encontro`
+            }
+          />
+        </span>
+      )}
     </>
   );
 }

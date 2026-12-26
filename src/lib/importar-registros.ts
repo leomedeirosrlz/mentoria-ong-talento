@@ -343,7 +343,7 @@ export function mapProximoPasso(v: string): {
     return { proximo_passo: "continuar", detalhe: null };
   if (/reforcar|reforco|revisar|repetir/.test(t))
     return { proximo_passo: "reforcar", detalhe: null };
-  if (/feedback|devolutiva/.test(t))
+  if (/feedback|devolutiva|novo retorno/.test(t))
     return { proximo_passo: "novo_feedback", detalhe: null };
   if (/de perto|mais proximo|monitor|seguir de perto|acompanhar/.test(t))
     return { proximo_passo: "acompanhar_de_perto", detalhe: null };

@@ -10,7 +10,7 @@ import {
   encontrosComRegularizacao,
   eventosDoCronograma,
   formatDate,
-  formatDateTime,
+  formatDiaSemanaHora,
   jornadaDaDupla,
   linkSeguro,
   numerosRegularizadosDaDupla,
@@ -672,7 +672,7 @@ export async function MentorHome({
                         {rotuloDe(agendado)} agendad{ehEsp ? "a" : "o"}
                       </p>
                       <p className="text-sm text-muted-foreground mt-0.5">
-                        {formatDateTime(agendado.data_hora)}
+                        {formatDiaSemanaHora(agendado.data_hora)}
                       </p>
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                         {/* na hora do encontro o link da chamada é a ação nº1 —

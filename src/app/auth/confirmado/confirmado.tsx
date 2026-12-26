@@ -47,8 +47,7 @@ export function Confirmado({ next }: { next: string }) {
           </svg>
           <p className="mt-4 font-semibold">E-mail confirmado</p>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            Já pode voltar pra aba onde você pediu o link: esta aqui fecha
-            sozinha.
+            Volte para onde você pediu o link. Já pode fechar esta aba.
           </p>
         </div>
         {temSessao && (

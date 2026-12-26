@@ -150,7 +150,7 @@ export function JovemParaFazer({
         listaPendencias.find(temBotao))?.id ?? null;
 
   return (
-    <section aria-labelledby={id} className="space-y-3">
+    <section data-guia="jovem-fazer" aria-labelledby={id} className="space-y-3">
       <h2 id={id} className="font-semibold">
         {titulo}
       </h2>

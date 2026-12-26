@@ -24,6 +24,7 @@ import {
 } from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { Button } from "@/components/ui/button";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { elementoReal } from "@/lib/elemento-lazy";
@@ -193,6 +194,7 @@ export function JovemAgendarDialog({
           setAviso(res.error);
           return;
         }
+        marcarAcaoFeita("jovem-agendar");
         toast.success(atual ? `${n}º encontro remarcado.` : `${n}º encontro agendado.`);
         mudaOpen(false);
         router.refresh();
@@ -216,7 +218,11 @@ export function JovemAgendarDialog({
       : cloneElement(
           elementoReal(
             trigger ?? (
-              <Button variant={atual ? "outline" : "default"} size="sm">
+              <Button
+                variant={atual ? "outline" : "default"}
+                size="sm"
+                data-guia={atual ? undefined : "jovem-agendar"}
+              >
                 <CalendarPlus size={16} />
                 {atual ? "Remarcar encontro" : "Agendar encontro"}
               </Button>
@@ -271,6 +277,7 @@ export function JovemAgendarDialog({
         onAviso={setAviso}
         onMudanca={mudaSel}
         onConfirmar={confirmar}
+        topo={<DicaLiza guia="jovem-agendar" />}
       >
         {/* o campo abre vazio no vencido — a linha devolve a data
             original e pede a nova */}

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PencilSimple } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
-import { createClient } from "@/lib/supabase/client";
 import { deleteDupla, updateDupla } from "@/lib/actions";
 import type { Dupla, DuplaStatus } from "@/lib/types";
 import { FormSurface } from "@/components/form-surface";
@@ -131,10 +130,12 @@ export function EditarDuplaDialog({
 
   useEffect(() => {
     if (!open) return;
-    const supabase = createClient();
     let cancelado = false;
     (async () => {
       try {
+        // sob demanda: o cliente só desce quando alguém abre o diálogo
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
         const [perfis, ments, ds, mps, crons] = await Promise.all([
           supabase
             .from("profiles")

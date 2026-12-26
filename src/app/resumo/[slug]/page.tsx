@@ -26,6 +26,7 @@ import type {
 import { formatDateTime } from "@/lib/ciclo";
 import { montaDesfechoCard, parseDesfechoAgregado } from "@/lib/desfecho";
 import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 // Relatório público por link (167 + 170): o gate não é mais uma constante
 // nem um recorte na query — relatorio_link_info devolve o shell (existe/
@@ -76,6 +77,7 @@ function Indisponivel({
     <div className="flex min-h-[100dvh] flex-col">
       <main className="grid flex-1 place-items-center px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="max-w-sm text-center">
+          <Logo className="mx-auto mb-6" />
           <h1 className="text-lg font-semibold">Resumo indisponível</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {detalhe ??
@@ -131,6 +133,7 @@ export default async function ResumoPage({
       <div className="flex min-h-[100dvh] flex-col">
         <main className="grid flex-1 place-items-center px-4 py-8 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
           <div className="w-full max-w-md">
+            <CabecalhoPublico />
             <ResumoSenhaForm slug={slug} />
           </div>
         </main>
@@ -170,6 +173,7 @@ export default async function ResumoPage({
           <div className="flex min-h-[100dvh] flex-col">
             <main className="grid flex-1 place-items-center px-4 py-8 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
               <div className="w-full max-w-md">
+                <CabecalhoPublico />
                 <ResumoSenhaForm slug={slug} />
               </div>
             </main>

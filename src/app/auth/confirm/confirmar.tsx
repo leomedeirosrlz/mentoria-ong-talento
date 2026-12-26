@@ -9,6 +9,7 @@ import { limparCookiesDemo } from "@/lib/demo/shared";
 import { erroOauthDeExchange } from "@/lib/login-erros";
 import { gravarUltimoMetodoClient } from "@/lib/ultimo-metodo";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/logo";
 
 // /auth/confirm sem ?h=: o link não prova que foi pedido nesta aba, então o
 // token só é consumido depois do gesto explícito — um GET que já plantasse a
@@ -111,6 +112,7 @@ export function ConfirmarAqui({
     return (
       <div className="min-h-[100dvh] grid place-items-center bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="max-w-xs text-center">
+          <Logo className="mx-auto mb-6" />
           <div
             role="alert"
             className="mx-auto grid size-10 place-items-center rounded-full bg-destructive/10 text-destructive"
@@ -119,7 +121,8 @@ export function ConfirmarAqui({
           </div>
           <p className="mt-4 font-semibold">Link inválido ou expirado</p>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            Peça um novo link pra entrar.
+            Peça um novo link pra entrar. Se precisar de ajuda, escreva para
+            mentoria@realiza.vc.
           </p>
           <Button
             type="button"
@@ -136,6 +139,7 @@ export function ConfirmarAqui({
   return (
     <div className="min-h-[100dvh] grid place-items-center bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
       <div className="max-w-xs text-center">
+          <Logo className="mx-auto mb-6" />
         <div className="mx-auto grid size-10 place-items-center rounded-full bg-muted text-foreground">
           <SignIn size={20} weight="bold" aria-hidden="true" />
         </div>

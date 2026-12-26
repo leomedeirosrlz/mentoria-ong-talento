@@ -7,6 +7,7 @@ import {
   podarDadosDoRecorteMentor,
   podarMomentosDoRecorteMentor,
 } from "./retrospectiva-edicao";
+import { textoDoProximoPasso } from "./retrospectiva";
 import type { RetroMomento } from "./retrospectiva-momentos";
 
 const registros = (
@@ -70,6 +71,19 @@ describe("recorte do mentor", () => {
         },
       ],
     });
+  });
+
+  it("rótulo antigo e novo do retorno não viram citação do mentor", () => {
+    for (const texto of ["Realizar novo feedback", "Dar um novo retorno"]) {
+      expect(
+        podarMomentosDoRecorteMentor([
+          registros([{ rotulo: "Próximo passo", texto }]),
+        ]),
+      ).toEqual([]);
+    }
+    expect(textoDoProximoPasso({ proximo_passo: "novo_feedback" })).toBe(
+      "Dar um novo retorno",
+    );
   });
 
   it("o resumo revisado atravessa como está", () => {

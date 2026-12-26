@@ -1,5 +1,5 @@
 import { Check } from "@phosphor-icons/react/dist/ssr";
-import { formatDateTime, formatDiaHora, passoEsp } from "@/lib/ciclo";
+import { formatDiaHora, passoEsp } from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { cn } from "@/lib/utils";
 
@@ -131,12 +131,7 @@ export function JovemTrilhaStepper({
               </span>
               {encontro?.data_hora && estado !== "futuro" && (
                 <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground sm:text-[11px]">
-                  <span className="sm:hidden">
-                    {formatDateTime(encontro.data_hora)}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {formatDiaHora(encontro.data_hora)}
-                  </span>
+                  {formatDiaHora(encontro.data_hora)}
                   {(estado === "furou" || estado === "a_confirmar") &&
                     ` · ${SR_ESTADO[estado]}`}
                 </span>

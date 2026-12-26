@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { ehRedirectDeServerAction } from "@/lib/redirect-acao";
-import { createClient } from "@/lib/supabase/client";
 import { remanejarDupla } from "@/lib/actions";
 import {
   foraDoPrograma,
@@ -121,10 +120,12 @@ export function RemanejarDuplaDialog({
 
   useEffect(() => {
     if (!open) return;
-    const supabase = createClient();
     let cancelado = false;
     (async () => {
       try {
+        // sob demanda: o cliente só desce quando alguém abre o diálogo
+        const { createClient } = await import("@/lib/supabase/client");
+        const supabase = createClient();
         const [perfis, ments, ds, mps] = await Promise.all([
           supabase
             .from("profiles")

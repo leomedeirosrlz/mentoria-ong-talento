@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { toast } from "@/lib/toast";
 import { CircleNotch, Signature } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
@@ -129,6 +130,32 @@ export function DadosCivisFields({
   );
 }
 
+/** A action devolve só a frase: daqui sai o campo de que ela fala. A validação
+ *  continua toda no servidor. */
+const CAMPOS_DO_ERRO: [RegExp, string[]][] = [
+  [/nome civil/i, ["nome_civil"]],
+  [/\bRG\b/, ["rg"]],
+  [/CPF/, ["cpf"]],
+  [/nascimento/i, ["data_nascimento"]],
+  [/nome completo/i, ["assinatura_texto"]],
+  [/parentesco/i, ["parentesco"]],
+  [/endereço/i, ["cep", "logradouro", "numero", "bairro", "cidade", "uf"]],
+  [/\bUF\b/, ["uf"]],
+  [/CEP/, ["cep"]],
+];
+
+function campoDoErro(
+  form: HTMLFormElement | null,
+  msg: string
+): HTMLInputElement | null {
+  const nomes = CAMPOS_DO_ERRO.find(([re]) => re.test(msg))?.[1];
+  if (!form || !nomes) return null;
+  const campos = nomes
+    .map((n) => form.querySelector<HTMLInputElement>(`input[name="${n}"]`))
+    .filter((el) => el != null);
+  return campos.find((el) => !el.value.trim()) ?? campos[0] ?? null;
+}
+
 /** Form de assinatura — o preview do documento fica por conta da página;
  *  aqui são os dados civis, o aceite e o nome digitado. `acao` é a server
  *  action (assinarTermo logado / assinarComToken por link). */
@@ -173,6 +200,7 @@ export function AssinaturaForm({
 }) {
   const [pending, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
+  const [campoErrado, setCampoErrado] = useState<HTMLInputElement | null>(null);
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -223,15 +251,26 @@ export function AssinaturaForm({
     });
   }
 
+  function marcar(el: HTMLInputElement | null) {
+    campoErrado?.removeAttribute("aria-invalid");
+    campoErrado?.removeAttribute("aria-describedby");
+    el?.setAttribute("aria-invalid", "true");
+    el?.setAttribute("aria-describedby", "assinatura-erro");
+    el?.focus();
+    setCampoErrado(el);
+  }
+
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     start(async () => {
       setErro(null);
+      marcar(null);
       try {
         const res = await acao(fd);
         if (res?.error) {
           setErro(res.error);
+          marcar(campoDoErro(formRef.current, res.error));
           return;
         }
         toast.success("Documento assinado.");
@@ -250,7 +289,13 @@ export function AssinaturaForm({
       ref={formRef}
       id={id}
       onSubmit={onSubmit}
-      onChange={() => onMudanca?.(retrato())}
+      onChange={(e) => {
+        if ((e.target as Element) === campoErrado) {
+          marcar(null);
+          setErro(null);
+        }
+        onMudanca?.(retrato());
+      }}
       // autofill do browser/gerenciador não dispara change — foco/blur
       // reemitem o retrato e o documento vivo interpola (REALIZA-503)
       onFocusCapture={() => onMudanca?.(retrato())}
@@ -320,11 +365,22 @@ export function AssinaturaForm({
         />
       </div>
 
-      {erro && (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {erro}
-        </p>
-      )}
+      {erro &&
+        (() => {
+          const aviso = (
+            <p
+              id="assinatura-erro"
+              role="alert"
+              className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {erro}
+            </p>
+          );
+          // logo abaixo do campo de que fala; sem campo, aqui no pé
+          return campoErrado?.parentElement
+            ? createPortal(aviso, campoErrado.parentElement)
+            : aviso;
+        })()}
 
       {/* w-full no mobile como todo CTA público — no desktop volta ao
           tamanho natural alinhado à esquerda do form. `semBotao`: no

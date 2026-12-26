@@ -82,6 +82,7 @@ import { SugerirEspecialistaDialog } from "@/components/sugerir-especialista-dia
 import { TrilhaPrazoBadge } from "@/components/trilha-prazo-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { encontrosPrevistos } from "@/lib/proximo-encontro";
 
 export type AgendaPorMentoradoProps = {
   duplas: Dupla[];
@@ -284,18 +285,7 @@ function CardMentorado({
   const cobertos = cobertosDaDupla(encontrosOperacionais);
   // agendado/remarcado futuro — saude.proximo só cobre 'agendado'; o
   // remarcado é a mesma intenção viva nos buckets do domínio
-  const proximo =
-    encontrosOperacionais
-      .filter(
-        (e) =>
-          (e.status === "agendado" || e.status === "remarcado") &&
-          e.data_hora != null &&
-          new Date(e.data_hora) >= agora
-      )
-      .sort(
-        (a, b) =>
-          new Date(a.data_hora!).getTime() - new Date(b.data_hora!).getTime()
-      )[0] ?? null;
+  const proximo = encontrosPrevistos(encontrosOperacionais, agora)[0] ?? null;
   const regularizadosCount = jornada.nos.filter(
     (n) => n.estado === "regularizado_anistia"
   ).length;

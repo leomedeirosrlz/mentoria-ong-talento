@@ -2,6 +2,7 @@ import { diffDias, toDateStr, TRILHA_LEN } from "./ciclo";
 import { prazoTrilhaEspecialista } from "./encerramento";
 import { efetivoDe } from "./jovem-especialista";
 import type { Dupla, Encontro, SolicitacaoEspecialista } from "./types";
+import { encontrosPrevistos } from "@/lib/proximo-encontro";
 
 /** Painel read-only da coordenação sobre trilhas de especialista (WP6 item
  *  8): KPIs, lista de trilhas e alertas de pedido parado no mural. A ação
@@ -81,17 +82,7 @@ export function painelTrilhasCoord({
         (e) => e.status === "realizado"
       ).length;
       // a próxima sessão marcada — remarcado vale junto (tem data nova)
-      const proxima = d.encontros
-        .filter(
-          (e) =>
-            (e.status === "agendado" || e.status === "remarcado") &&
-            e.data_hora != null &&
-            new Date(e.data_hora).getTime() > agoraMs
-        )
-        .sort(
-          (a, b) =>
-            new Date(a.data_hora!).getTime() - new Date(b.data_hora!).getTime()
-        )[0];
+      const proxima = encontrosPrevistos(d.encontros, new Date(agoraMs))[0];
       return {
         duplaId: d.id,
         jovemNome: d.mentorado?.nome_social || d.mentorado?.nome || "Jovem",

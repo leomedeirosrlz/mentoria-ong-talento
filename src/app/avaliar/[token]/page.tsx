@@ -17,7 +17,7 @@ import { sharedOg } from "@/lib/og";
 import { SiteFooter } from "@/components/site-footer";
 import { EstadoCard } from "@/components/estado-card";
 import { AvaliarTokenFlow } from "@/components/avaliar-token-flow";
-import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
@@ -98,12 +98,7 @@ export default async function AvaliarTokenPage({
           em telas baixas — centraliza só quando há espaço */}
       <main className="flex flex-1 flex-col px-4 py-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="m-auto w-full max-w-xl">
-          <header className="mb-6">
-            <Logo size="lg" />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Programa de Mentoria Social
-            </p>
-          </header>
+          <CabecalhoPublico />
 
           {res?.kind === "erro" ? (
             <EstadoCard
@@ -123,8 +118,8 @@ export default async function AvaliarTokenPage({
               acao={{ href: MAILTO, label: "Pedir um novo link" }}
             >
               <p>
-                Este link não existe ou foi digitado errado. Se você recebeu
-                da equipe Realiza.vc, peça um novo.
+                Este link não abriu. Ele pode ter vindo incompleto ou ter sido
+                trocado por outro. Peça um novo a quem te mandou.
               </p>
             </EstadoCard>
           ) : info.identidade === "outra_pessoa" ? (

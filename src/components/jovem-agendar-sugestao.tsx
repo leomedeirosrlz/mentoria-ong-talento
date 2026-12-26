@@ -15,6 +15,7 @@ import { ocupadoEmChoque, rotuloOrigem } from "@/lib/sugestoes-encontro";
 import type { SugestoesEncontro } from "@/lib/sugestoes-encontro-server";
 import { Button } from "@/components/ui/button";
 import { FadeTroca } from "@/components/ui/etapa";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import {
   SeletorDiaHora,
   ddmm,
@@ -116,6 +117,7 @@ export function JovemAgendarSugestao({
         toast.error(r.error);
         return;
       }
+      marcarAcaoFeita("jovem-agendar");
       setAberto(false);
       setMarcado({ numero: num, data, hora });
       toast.success(`${num}º encontro agendado.`);
@@ -180,6 +182,7 @@ export function JovemAgendarSugestao({
           className="space-y-5"
         >
           <div
+            data-guia="jovem-proximo"
             data-slot="proximo-encontro-card"
             className="rounded-xl border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] p-4 sm:p-6"
           >
@@ -222,6 +225,7 @@ export function JovemAgendarSugestao({
                 {pending ? "Marcando…" : `Marcar para ${dow} ${dataCurta} às ${principal.hora}`}
               </Button>
               <Button
+                data-guia="jovem-outro-dia"
                 variant="ghost"
                 onClick={() => {
                   setAviso(null);
@@ -260,6 +264,7 @@ export function JovemAgendarSugestao({
             aviso={aviso}
             onAviso={setAviso}
             onConfirmar={marcar}
+            topo={<DicaLiza guia="jovem-agendar" />}
           />
         </section>
       )}

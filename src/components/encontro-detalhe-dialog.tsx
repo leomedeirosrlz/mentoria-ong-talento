@@ -26,7 +26,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   encontroAncoraDaCobertura,
   formatDate,
-  formatDateTime,
+  formatDiaHora,
   formatDiaMes,
   linkSeguro,
   registroTardio,
@@ -137,7 +137,7 @@ export function EncontroDetalheDialog({
     encontro.status === "realizado" && !divergiu
       ? `realizado ${formatDate(encontro.realizado_em ?? encontro.data_hora)}`
       : encontro.data_hora
-        ? `agendado ${formatDateTime(encontro.data_hora)}`
+        ? `agendado ${formatDiaHora(encontro.data_hora)}`
         : null,
     divergiu &&
       `realizado em ${formatDate(encontro.realizado_em)}`,

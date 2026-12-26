@@ -65,9 +65,8 @@ export default function GlobalError({
               color: cor.suave,
             }}
           >
-            A página não carregou. Tente de novo. Se continuar, saia e entre
-            de novo — é o que resolve sessão vencida depois de uma
-            atualização.
+            A página não abriu. Toque em “Tentar de novo”. Se você tem conta e
+            continuar assim, saia e entre de novo.
           </p>
           <button
             type="button"
@@ -75,6 +74,7 @@ export default function GlobalError({
             style={{
               marginTop: 16,
               width: "100%",
+              minHeight: 44,
               padding: "10px 16px",
               borderRadius: 999,
               border: "none",
@@ -92,6 +92,7 @@ export default function GlobalError({
             style={{
               display: "block",
               marginTop: 8,
+              minHeight: 44,
               width: "100%",
               padding: "10px 16px",
               borderRadius: 999,
@@ -112,7 +113,7 @@ export default function GlobalError({
               color: cor.suave,
             }}
           >
-            Se o problema persistir, fale com a equipe do Realiza.vc.
+            Se não resolver, escreva para mentoria@realiza.vc.
           </p>
         </div>
       </body>

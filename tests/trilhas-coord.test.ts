@@ -111,6 +111,19 @@ describe("painelTrilhasCoord — linhas de trilha", () => {
     expect(trilhas[0].proximaSessao).toBe(dth("2026-10-15").toISOString());
   });
 
+  it("a sessão que começou há 1h continua sendo a próxima", () => {
+    const inicio = new Date(HOJE.getTime() - 3600 * 1000).toISOString();
+    const d = trilhaEsp({
+      encontros: [mkEncontro(1, { status: "agendado", data_hora: inicio })],
+    });
+    const { trilhas } = painelTrilhasCoord({
+      duplas: [d],
+      solicitacoes: [],
+      hoje: HOJE,
+    });
+    expect(trilhas[0].proximaSessao).toBe(inicio);
+  });
+
   it("nomes vêm do nome de uso (nome_social) quando existe", () => {
     const d = trilhaEsp({
       mentor: mkProfile({

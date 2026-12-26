@@ -202,6 +202,7 @@ describe("enums", () => {
   it("próximo passo: demais opções e texto livre", () => {
     expect(mapProximoPasso("Reforçar o conteúdo/atividade").proximo_passo).toBe("reforcar");
     expect(mapProximoPasso("Realizar novo feedback").proximo_passo).toBe("novo_feedback");
+    expect(mapProximoPasso("Dar um novo retorno").proximo_passo).toBe("novo_feedback");
     expect(mapProximoPasso("Fazer um acompanhamento mais próximo").proximo_passo).toBe("acompanhar_de_perto");
     expect(mapProximoPasso("Conversar individualmente com o mentorado").proximo_passo).toBe("conversa_individual");
     const livre = mapProximoPasso("Levar ao psicólogo da ONG na próxima semana");

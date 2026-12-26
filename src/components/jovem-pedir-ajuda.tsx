@@ -80,6 +80,7 @@ export function PedirAjudaLinha({
           trigger={
             <button
               type="button"
+              data-guia="jovem-ajuda"
               className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <HandHeart size={18} className="shrink-0 text-muted-foreground" aria-hidden />
@@ -103,6 +104,7 @@ export function PedirAjudaLinha({
           <PedirAjudaDialog
             trigger={
               <Button
+                data-guia="jovem-ajuda"
                 variant="ghost"
                 className="min-h-11 shrink-0 gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground"
               >
