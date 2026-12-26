@@ -15,10 +15,20 @@ function resumoLinha(f: FunilInstrumento, janelaDias: number): string {
     const verbo = f.respondidos === 1 ? "resposta recebida" : "respostas recebidas";
     return `${FMT_INT.format(f.respondidos)} ${verbo} no período`;
   }
-  const pct = f.emitidos > 0 ? Math.round((f.respondidos / f.emitidos) * 100) : 0;
-  const verbo = f.respondidos === 1 ? "respondeu" : "responderam";
-  return `${FMT_INT.format(f.respondidos)} de ${FMT_INT.format(f.emitidos)} ${verbo} (${pct}%) em até ${janelaDias} dias`;
+  const base = f.maduros ?? f.emitidos;
+  const noPrazo = f.maduros_no_prazo ?? f.respondidos;
+  const criados = `${FMT_INT.format(f.emitidos)} ${f.emitidos === 1 ? "criado" : "criados"}`;
+  if (base === 0) return `${criados}, ainda no prazo de ${janelaDias} dias`;
+  const pct = Math.round((noPrazo / base) * 100);
+  return `${criados} · ${FMT_INT.format(noPrazo)} de ${FMT_INT.format(base)} com prazo encerrado ${noPrazo === 1 ? "teve" : "tiveram"} resposta em até ${janelaDias} dias (${pct}%)`;
 }
+
+const nomeDaLinha = (f: FunilInstrumento) =>
+  f.publico
+    ? `${f.instrumento} · ${f.publico}`
+    : f.poucas_pessoas
+      ? `${f.instrumento} · poucas pessoas`
+      : f.instrumento;
 
 /** Funil emitido → respondido por instrumento, em barras da casa.
  *
@@ -63,7 +73,7 @@ export function FunilEtapas({
   if (linhas.length === 0 || maxEmit === 0) {
     return (
       <p className={cn("text-sm text-muted-foreground", className)}>
-        Nenhum instrumento emitido no período.
+        Nenhum link criado no período.
       </p>
     );
   }
@@ -72,10 +82,10 @@ export function FunilEtapas({
     <div className={cn(animate && "animate-enter", className)} style={animate ? ({ "--i": i } as CSSProperties) : undefined}>
       <ul className="space-y-4">
         {linhas.map((f, idx) => (
-          <li key={f.instrumento}>
+          <li key={nomeDaLinha(f)}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-sm font-medium">
-                {f.instrumento}
+                {nomeDaLinha(f)}
                 {f.campanha && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
                     campanha aberta
@@ -85,7 +95,7 @@ export function FunilEtapas({
               {/* ml-auto: quando o nome quebra linha (campanha traz a tag
                   ao lado), o resumo continua à direita como as demais */}
               <p className="ml-auto text-xs tabular-nums text-muted-foreground">
-                {f.emitidos > 0 ? resumoLinha(f, janelaDias) : "nenhum emitido"}
+                {f.emitidos > 0 ? resumoLinha(f, janelaDias) : "nenhum criado"}
               </p>
             </div>
             {f.emitidos > 0 && (
@@ -102,28 +112,28 @@ export function FunilEtapas({
                   segmentos={[
                     {
                       valor: f.respondidos,
-                      rotulo: "responderam",
+                      rotulo: "responderam no prazo",
                       cls: "bg-[var(--ok)]",
                     },
                     // respondeu, mas depois da janela — meia vitória
                     {
                       valor: f.tardios,
-                      rotulo: "responderam após o prazo",
+                      rotulo: "responderam depois",
                       cls: "bg-[var(--ok)]/50",
                     },
                     {
                       valor: f.expirados,
-                      rotulo: "expiraram sem responder",
+                      rotulo: "sem resposta",
                       cls: "bg-muted-foreground/40",
                     },
                     // pendente ainda pode virar — neutro nomeado, não ausência
-                    { valor: f.pendentes, rotulo: "aguardando resposta" },
+                    { valor: f.pendentes, rotulo: "ainda no prazo" },
                   ]}
                   denominador={f.emitidos}
                   altura="lg"
                   animate={animate}
                   i={idx}
-                  ariaLabel={`${f.instrumento}: ${resumoLinha(f, janelaDias)}${f.tardios > 0 ? `; ${FMT_INT.format(f.tardios)} responderam após o prazo` : ""}; ${FMT_INT.format(f.expirados)} expiraram sem responder; ${FMT_INT.format(f.pendentes)} aguardando`}
+                  ariaLabel={`${nomeDaLinha(f)}: ${resumoLinha(f, janelaDias)}${f.tardios > 0 ? `; ${FMT_INT.format(f.tardios)} responderam depois` : ""}; ${FMT_INT.format(f.expirados)} sem resposta; ${FMT_INT.format(f.pendentes)} ainda no prazo`}
                 />
               </div>
             )}
@@ -134,15 +144,15 @@ export function FunilEtapas({
       <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <span aria-hidden className="size-2 rounded-full bg-[var(--ok)]" />
-          responderam
+          responderam no prazo
         </span>
         <span className="inline-flex items-center gap-1">
           <span aria-hidden className="size-2 rounded-full bg-[var(--ok)]/50" />
-          responderam após o prazo
+          responderam depois
         </span>
         <span className="inline-flex items-center gap-1">
           <span aria-hidden className="size-2 rounded-full bg-muted-foreground/40" />
-          expiraram sem responder
+          sem resposta
         </span>
         <span className="inline-flex items-center gap-1">
           {/* hatch em 8px vira borrão — o swatch retangular (mesmo padrão
@@ -151,7 +161,7 @@ export function FunilEtapas({
             aria-hidden
             className={cn("h-2 w-4 rounded-sm ring-1 ring-inset ring-border", SEGMENTO_NEUTRO)}
           />
-          aguardando resposta
+          ainda no prazo
         </span>
       </p>
       <details className="group mt-2 text-xs text-muted-foreground">
@@ -169,11 +179,11 @@ export function FunilEtapas({
             <thead>
               <tr className="text-muted-foreground">
                 <th scope="col" className="sticky left-0 z-10 border-r border-border/60 bg-card py-1 pr-3 font-medium">instrumento</th>
-                <th scope="col" className="py-1 px-2 text-right font-medium">emitidos</th>
-                <th scope="col" className="py-1 px-2 text-right font-medium">responderam</th>
-                <th scope="col" className="py-1 px-2 text-right font-medium">após prazo</th>
-                <th scope="col" className="py-1 px-2 text-right font-medium">expiraram</th>
-                <th scope="col" className="py-1 text-right font-medium">aguardando</th>
+                <th scope="col" className="py-1 px-2 text-right font-medium">criados</th>
+                <th scope="col" className="py-1 px-2 text-right font-medium">no prazo</th>
+                <th scope="col" className="py-1 px-2 text-right font-medium">depois</th>
+                <th scope="col" className="py-1 px-2 text-right font-medium">sem resposta</th>
+                <th scope="col" className="py-1 text-right font-medium">ainda no prazo</th>
               </tr>
             </thead>
             {/* border-separate ignora borda em tr — as divisórias de
@@ -181,9 +191,9 @@ export function FunilEtapas({
                 modelo separado pra borda/bg acompanharem) */}
             <tbody className="[&_td]:border-t [&_td]:border-border/50">
               {linhas.map((f) => (
-                <tr key={f.instrumento}>
+                <tr key={nomeDaLinha(f)}>
                   <td className="sticky left-0 z-10 border-r border-border/60 bg-card py-1 pr-3">
-                    {f.instrumento}
+                    {nomeDaLinha(f)}
                     {f.campanha && " (campanha)"}
                   </td>
                   <td className="py-1 px-2 text-right font-medium text-foreground">
@@ -191,9 +201,6 @@ export function FunilEtapas({
                   </td>
                   <td className="py-1 px-2 text-right font-medium text-foreground">
                     {FMT_INT.format(f.respondidos)}
-                    {!f.campanha &&
-                      f.emitidos > 0 &&
-                      ` (${Math.round((f.respondidos / f.emitidos) * 100)}%)`}
                   </td>
                   <td className="py-1 px-2 text-right font-medium text-foreground">
                     {FMT_INT.format(f.tardios)}

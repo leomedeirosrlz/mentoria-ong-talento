@@ -12,7 +12,9 @@ import {
   registroTemConteudo,
   toDateStr,
   type DuplaSaude,
+  diasAtrasoRegistro,
 } from "@/lib/ciclo";
+import { mediana } from "@/lib/metricas-registro";
 import {
   saudeRecorteDeItens,
   type SaudeRecorte,
@@ -70,6 +72,9 @@ export type ResumoAderencia = {
   registrosPendentes: number;
   /** média ponderada do atraso de registro (dias) — null sem registro */
   atrasoMedioRegistro: number | null;
+  /** dias entre encontro e registro, no ciclo inteiro das duplas do recorte,
+   *  sem os retroativos (que têm mediana própria) */
+  demoraRegistro: DemoraRegistro;
   /** remarcações somadas de todas as duplas do recorte */
   remarcacoes: number;
   /** duplas ativas com sinal ou pedido de apoio — ordenadas por urgência */
@@ -79,6 +84,38 @@ export type ResumoAderencia = {
   /** todos os itens na ordem do recorte — a prévia do CSV lê daqui */
   itens: ItemAderencia[];
 };
+
+export type DemoraRegistro = {
+  mediana: number | null;
+  registros: number;
+  /** encontros de origem externa: registrados depois de acontecer */
+  retroativos: number;
+  medianaRetroativos: number | null;
+  /** false quando a leitura não trouxe a origem do encontro */
+  separaRetroativos: boolean;
+};
+
+function demoraRegistro(duplas: Dupla[]): DemoraRegistro {
+  const comuns: number[] = [];
+  const retro: number[] = [];
+  let separa = false;
+  for (const e of duplas.flatMap((d) => d.encontros)) {
+    if (e.origem) separa = true;
+    // sem data do encontro não há o que medir
+    if (!registroTemConteudo(e.registro) || !(e.realizado_em ?? e.data_hora))
+      continue;
+    (e.origem === "externo" ? retro : comuns).push(
+      diasAtrasoRegistro(e.registro!, e)
+    );
+  }
+  return {
+    mediana: mediana(comuns),
+    registros: comuns.length,
+    retroativos: retro.length,
+    medianaRetroativos: mediana(retro),
+    separaRetroativos: separa,
+  };
+}
 
 export function resumoAderencia(
   duplas: Dupla[],
@@ -205,6 +242,7 @@ export function resumoAderencia(
     atrasDoCalendario: atrasCal,
     registrosPendentes: pendReg,
     atrasoMedioRegistro: atrasoN ? atrasoSoma / atrasoN : null,
+    demoraRegistro: demoraRegistro(duplas),
     remarcacoes: remarc,
     fila,
     demais,

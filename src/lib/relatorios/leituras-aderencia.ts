@@ -54,11 +54,17 @@ export function leituraAderencia(r: ResumoAderencia): Achado[] {
     });
   }
 
-  if (r.atrasoMedioRegistro != null && r.atrasoMedioRegistro > 3) {
+  const demora = r.demoraRegistro;
+  if (demora.mediana != null && demora.mediana > 3) {
+    const dias = Math.ceil(demora.mediana);
+    const retro =
+      demora.retroativos > 0
+        ? `; à parte, ${demora.retroativos} ${plural(demora.retroativos, "registro retroativo", "registros retroativos")}`
+        : "";
     out.push({
       tom: "info",
-      titulo: `Registro chega com ${r.atrasoMedioRegistro.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} dias de atraso médio`,
-      metrica: `média de ${r.atrasoMedioRegistro.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} dias por registro`,
+      titulo: `Metade dos registros sai em até ${dias} dias depois do encontro`,
+      metrica: `${demora.registros} registros${demora.separaRetroativos ? " sem os retroativos" : ", retroativos incluídos"}, no ciclo inteiro das duplas do recorte${retro}`,
       porque:
         "registro tardio distorce a leitura da semana: o painel atrasa junto",
       intervencao:

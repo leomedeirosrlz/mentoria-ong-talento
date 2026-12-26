@@ -4,8 +4,15 @@
 // a régua ativa da seção.
 
 import type { LinhaCoorte, ResumoAdocao, CelulaMatriz, Janela } from "@/lib/adocao";
-import { SUPERFICIES, PAPEIS_ADOCAO, deltaPct } from "@/lib/adocao";
-import type { FunilInstrumento } from "./adocao";
+import {
+  SUPERFICIES,
+  PAPEIS_ADOCAO,
+  SEM_ANTERIOR,
+  deltaPct,
+  projetaResumo,
+  retencaoSemana1,
+} from "@/lib/adocao";
+import { FUNIL_JANELA_DIAS, taxaResposta, type FunilInstrumento } from "./adocao";
 import { ordenaAchados, nadaADeclarar, type Achado } from "./leituras";
 
 const plural = (n: number, um: string, muitos: string) =>
@@ -42,10 +49,24 @@ export function leituraAdocao({
 
   const out: Achado[] = [];
   const porGestos = medida === "gestos";
+  const seguro = projetaResumo(resumo);
+  const poucas = !porGestos && seguro.poucas_pessoas;
   const atual = porGestos ? resumo.gestos : resumo.ativas;
-  const antes = porGestos ? resumo.gestos_prev : resumo.ativas_prev;
+  const antes = porGestos ? resumo.gestos_prev : seguro.ativas_prev;
   const sujeito = porGestos ? "ações" : plural(atual, "pessoa ativa", "pessoas ativas");
-  const delta = deltaPct(atual, antes);
+  const quantos = poucas ? "poucas pessoas ativas" : `${atual} ${sujeito}`;
+  const delta = poucas ? null : deltaPct(atual, antes);
+
+  if ((porGestos ? resumo.gestos_prev : resumo.ativas_prev) == null) {
+    out.push({
+      tom: "info",
+      titulo: SEM_ANTERIOR,
+      metrica: `${quantos} nos últimos ${janela} dias`,
+      porque:
+        "a coleta não cobre os dias anteriores, então não dá para dizer se o uso subiu ou caiu",
+      intervencao: "não compare nem calcule crescimento por enquanto",
+    });
+  }
 
   if (delta != null && delta <= -0.2) {
     out.push({
@@ -97,42 +118,34 @@ export function leituraAdocao({
     });
   }
 
-  const emitidos = funil
-    .filter((f) => !f.campanha)
-    .reduce((s, f) => s + f.emitidos, 0);
-  const respondidos = funil
-    .filter((f) => !f.campanha)
-    .reduce((s, f) => s + f.respondidos, 0);
-  if (emitidos >= 5 && respondidos / emitidos < 0.5) {
+  const resposta = taxaResposta(funil);
+  if (resposta.base >= 5 && resposta.pct! < 50) {
+    const tardios = funil
+      .filter((f) => !f.campanha)
+      .reduce((soma, f) => soma + f.tardios, 0);
     out.push({
       tom: "atencao",
-      titulo: `Taxa de resposta dos instrumentos em ${Math.round((respondidos / emitidos) * 100)}%`,
-      metrica: `${respondidos} de ${emitidos} instrumentos respondidos`,
+      titulo: `Taxa de resposta no prazo em ${resposta.pct}%`,
+      metrica: `${resposta.no_prazo} de ${resposta.base} links com prazo encerrado tiveram resposta em até ${FUNIL_JANELA_DIAS} dias${tardios > 0 ? `; ${tardios} ${plural(tardios, "resposta chegou", "respostas chegaram")} depois` : ""}`,
       porque:
-        "menos da metade dos links enviados é respondida",
+        "menos da metade responde no prazo; link criado não quer dizer link enviado",
       intervencao:
-        "veja qual formulário mais espera resposta e envie de novo explicando para que serve",
+        "confira se o link chegou a quem responde e envie explicando para que serve",
     });
   }
 
-  const w1 = coorte.filter((c) => c.semana === 1 && c.total > 0);
-  if (w1.length >= 2) {
-    const retencao =
-      w1.reduce((s, c) => s + c.ativas / c.total, 0) / w1.length;
-    if (retencao < 0.5) {
-      out.push({
-        tom: "atencao",
-        titulo: `Só ${Math.round(retencao * 100)}% volta na semana seguinte`,
-        metrica: `média da segunda semana em ${w1.length} ${plural(w1.length, "grupo de entrada", "grupos de entrada")}`,
-        porque:
-          "quem não volta na semana seguinte dificilmente cria o hábito",
-        intervencao:
-          "acompanhe de perto a primeira semana de quem chega",
-      });
-    }
+  const semana1 = retencaoSemana1(coorte);
+  if (semana1 && semana1.grupos >= 2 && semana1.media < 0.5) {
+    out.push({
+      tom: "atencao",
+      titulo: `Só ${Math.round(semana1.media * 100)}% volta na semana seguinte`,
+      metrica: `média da segunda semana em ${semana1.grupos} grupos de entrada`,
+      porque: "quem não volta na semana seguinte dificilmente cria o hábito",
+      intervencao: "acompanhe de perto a primeira semana de quem chega",
+    });
   }
 
   return ordenaAchados(
-    out.length ? out : nadaADeclarar(`${atual} ${sujeito} no período`)
+    out.length ? out : nadaADeclarar(`${quantos} no período`)
   );
 }

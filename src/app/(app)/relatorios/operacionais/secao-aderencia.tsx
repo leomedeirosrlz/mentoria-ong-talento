@@ -157,13 +157,13 @@ export function SecaoAderencia({
                   titulo="Duplas ativas com registro pendente ou agendamento vencido sem registro"
                 />
                 <Stat
-                  rotulo="demora média"
+                  rotulo="metade sai em até"
                   valor={
-                    resumo.atrasoMedioRegistro != null
-                      ? `${resumo.atrasoMedioRegistro.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}d`
+                    resumo.demoraRegistro.mediana != null
+                      ? `${Math.ceil(resumo.demoraRegistro.mediana)}d`
                       : "—"
                   }
-                  titulo="Em média, quantos dias passam entre o encontro e o registro"
+                  titulo="Metade dos registros sai em até este número de dias depois do encontro"
                 />
                 <Stat
                   rotulo="remarcações"
@@ -171,6 +171,17 @@ export function SecaoAderencia({
                   titulo="Quantas vezes encontros mudaram de data"
                 />
               </dl>
+              {resumo.demoraRegistro.mediana != null && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  A demora conta o ciclo inteiro das duplas deste recorte.
+                  {resumo.demoraRegistro.retroativos > 0 &&
+                    ` Fora da conta: ${resumo.demoraRegistro.retroativos} ${
+                      resumo.demoraRegistro.retroativos === 1
+                        ? "registro retroativo"
+                        : "registros retroativos"
+                    }.`}
+                </p>
+              )}
             </div>
           </div>
 

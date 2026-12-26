@@ -78,8 +78,6 @@ import type {
 import {
   getCombinadoIa,
   getEncontroJovemIa,
-  getAdocaoResumoIa,
-  getAdocaoSuperficiesIa,
   getAgendaPeriodoIa,
   getCapacidadeInsumos,
   getChamadoIa,
@@ -121,9 +119,20 @@ import {
   dadosAdocaoMatriz,
   dadosAdocaoResumo,
   dadosAdocaoSerieDia,
+  dadosAdocaoSuperficies,
+  dadosAtivasPorPapel,
   dadosFunilInstrumentos,
+  dadosTarefas,
+  dadosVerTocar,
   FUNIL_JANELA_DIAS,
 } from "@/lib/relatorios/adocao";
+import {
+  comoLerAdocao,
+  contarVivas,
+  projetaPessoas,
+  projetaResumo,
+  projetaSuperficies,
+} from "@/lib/adocao";
 import {
   MENSAGEM_TEMPLATE_SLUGS,
   mensagemTemplateTexto,
@@ -1160,6 +1169,12 @@ export const IA_TOOLS = {
         gerado_em: new Date().toISOString(),
         janela_dias: janela,
         escopo: coordenacao ? "programa" : "duplas do seu escopo",
+        periodos: {
+          "Aderência":
+            "situação de hoje; demora do registro e remarcações somam o ciclo inteiro e não seguem `dias`",
+          "Saúde": `últimos ${janela} dias`,
+          "Adoção": `últimos ${janela} dias`,
+        },
         secoes,
         indisponiveis,
         total: achados.length,
@@ -2131,7 +2146,11 @@ export const IA_TOOLS = {
         desde,
         papel ?? null
       );
-      return { janela_dias: janela, papel: papel ?? "todos", serie };
+      return {
+        janela_dias: janela,
+        papel: papel ?? "todos",
+        serie: projetaPessoas(serie),
+      };
     },
   },
 
@@ -2153,7 +2172,11 @@ export const IA_TOOLS = {
         top ?? 8,
         papel ?? null
       );
-      return { janela_dias: janela, papel: papel ?? "todos", caminhos };
+      return {
+        janela_dias: janela,
+        papel: papel ?? "todos",
+        caminhos: projetaPessoas(caminhos),
+      };
     },
   },
 
@@ -2173,7 +2196,7 @@ export const IA_TOOLS = {
   adocao_funil: {
     nome: "adocao_funil",
     descricao:
-      "Funil dos instrumentos na janela (avaliações + formulários): emitidos → respondidos com janela de conversão de 14 dias declarada, mais tardios (responderam depois do prazo), expirados e pendentes nomeados; linhas `campanha` são links multi-uso de divulgação sem denominador observável. Escopo programa — não recorta por papel. Use pra 'respondem os formulários?', 'taxa da avaliação de encontro', 'o link de intake converte?'.",
+      "Funil dos instrumentos na janela (avaliações + formulários): por instrumento e por quem deve responder (publico). emitidos = links criados, não necessariamente enviados; respondidos = no prazo de 14 dias; tardios = responderam depois; expirados = sem resposta com o prazo encerrado; pendentes = ainda no prazo. A taxa é maduros_no_prazo / maduros. poucas_pessoas = não separar por quem responde; linhas `campanha` são links multi-uso de divulgação sem denominador observável. Escopo programa — não recorta por papel. Use pra 'respondem os formulários?', 'taxa da avaliação de encontro', 'o link de intake converte?'.",
     schema: adocaoJanelaArgs,
     roles: ["coordenacao"],
     run: async ({ dias }: z.infer<typeof adocaoJanelaArgs>, ctx) => {
@@ -2191,27 +2214,32 @@ export const IA_TOOLS = {
   adocao_por_superficie: {
     nome: "adocao_por_superficie",
     descricao:
-      "Adoção do produto por superfície (analytics interno — gestos coletados pelo beacon e server-side): as áreas do app (duplas, ficha_dupla, agenda, materiais, formularios…) ordenadas por gestos na janela, cada uma com pessoas únicas, total de gestos, os papéis que usaram e o último gesto. Devolve também os KPIs da janela — pessoas ativas, gestos e superfícies vivas, comparados à janela anterior equivalente (respeitam o recorte `papel` quando informado). Use pra 'o que mais usam?', 'adoção por superfície', 'a área X é usada?', 'mentor usa o quê?'.",
+      "Uso do app por tela na janela (abrir, tocar, rolar e ficar contam como gesto; gesto não é tarefa): cada tela com gestos, pessoas (null com poucas_pessoas quando são menos de 3), papéis e último uso. Traz também o que foi concluído no programa (tarefas_concluidas: encontros, registros, avaliações e combinados), telas abertas e toques (ver_tocar), pessoas por papel e os KPIs da janela. Só existe variação quando ativas_prev e gestos_prev não são null. Siga como_ler. Use pra 'o que mais usam?', 'a área X é usada?', 'o que foi feito no período?'.",
     schema: adocaoArgs,
     roles: ["coordenacao"],
-    run: async (
-      { dias, papel }: z.infer<typeof adocaoArgs>,
-      ctx
-    ) => {
+    run: async ({ dias, papel }: z.infer<typeof adocaoArgs>, ctx) => {
       const janela = dias ?? 30;
-      const desde = new Date(
-        Date.now() - janela * 86400_000
-      ).toISOString();
-      const [superficies, resumo] = await Promise.all([
-        getAdocaoSuperficiesIa(ctx.supabase, desde, papel ?? null),
-        getAdocaoResumoIa(ctx.supabase, desde, papel ?? null),
-      ]);
+      const desde = new Date(Date.now() - janela * 86400_000);
+      const p = papel ?? null;
+      const [linhas, resumo, ativas_por_papel, tarefas, ver_tocar] =
+        await Promise.all([
+          dadosAdocaoSuperficies(ctx.supabase, desde, p),
+          dadosAdocaoResumo(ctx.supabase, desde, p),
+          dadosAtivasPorPapel(ctx.supabase, desde),
+          dadosTarefas(ctx.supabase, desde),
+          dadosVerTocar(ctx.supabase, desde, p),
+        ]);
+      const superficies = projetaSuperficies(linhas);
       return {
         janela_dias: janela,
         papel: papel ?? "todos",
-        resumo,
+        resumo: { ...projetaResumo(resumo), sups_vivas: contarVivas(linhas) },
+        ativas_por_papel,
+        tarefas_concluidas: tarefas,
+        ver_tocar,
         total_superficies: superficies.length,
         superficies,
+        como_ler: comoLerAdocao(resumo),
       };
     },
   },

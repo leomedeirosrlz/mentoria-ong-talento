@@ -11,6 +11,10 @@ import {
   ROTULO_PAPEL,
   ROTULO_SUPERFICIE,
   SUPERFICIES,
+  MINIMO_PESSOAS,
+  SEM_ANTERIOR,
+  periodoCoberto,
+  projetaResumo,
   coorteParaGrade,
   deltaPct,
   heatmapCliques,
@@ -53,6 +57,12 @@ import {
   dadosFunilInstrumentos,
   dadosFunilInstrumentosDemo,
   dadosNomesPerfis,
+  dadosTarefas,
+  dadosTarefasDemo,
+  dadosVerTocar,
+  taxaResposta,
+  type TarefasConcluidas,
+  type VerTocar,
   type CruAdocao,
   type FunilInstrumento,
 } from "@/lib/relatorios/adocao";
@@ -145,6 +155,8 @@ export async function SecaoAdocao({
   let cru: CruAdocao;
   let cruGuia: CruAdocao;
   let nomes = new Map<string, string>();
+  let tarefas: TarefasConcluidas;
+  let verTocar: VerTocar;
 
   if (d) {
     resumo = dadosAdocaoResumoDemo(d, janela, papel);
@@ -159,9 +171,16 @@ export async function SecaoAdocao({
     cru = dadosEventosRicosDemo(d, janela, papel);
     cruGuia = dadosEventosGuiaDemo(d, janela, papel);
     nomes = cru.nomes ?? nomes;
+    tarefas = dadosTarefasDemo(d, janela);
+    const soma = (acoes: string[]) =>
+      cru.eventos.filter((e) => acoes.includes(e.acao)).length;
+    verTocar = {
+      telas_abertas: soma(["pageview"]),
+      toques: soma(["clique", "busca", "sort", "dialog"]),
+    };
   } else {
     const guia = dadosEventosGuia(supabase!, desde, papel);
-    [resumo, celulas, serie, linhasSup, linhasCoorte, caminhos, funil, recentes, cru, cruGuia] =
+    [resumo, celulas, serie, linhasSup, linhasCoorte, caminhos, funil, recentes, cru, cruGuia, tarefas, verTocar] =
       await Promise.all([
         dadosAdocaoResumo(supabase!, desde, papel),
         dadosAdocaoMatriz(supabase!, desde, null),
@@ -173,6 +192,8 @@ export async function SecaoAdocao({
         dadosAdocaoRecentes(supabase!, MAX_RECENTES),
         dadosEventosRicos(supabase!, desde, papel),
         guia,
+        dadosTarefas(supabase!, desde),
+        dadosVerTocar(supabase!, desde, papel),
       ]);
     // nomes do drill: uma ida a mais, só pros ids que de fato aparecem
     const ids = pessoasAtivas(cru.eventos, undefined, TOP_PESSOAS).map(
@@ -206,23 +227,54 @@ export async function SecaoAdocao({
     (s) => s.rotulo
   );
 
-  // o KPI divide por instrumento com denominador real — campanhas
-  // (multi_uso) somam emitidos=respondidos e inflariam os dois lados
-  // igualmente: o % delas não informa nada e puxa a taxa pra 100%
-  const emitidos = funil
-    .filter((f) => !f.campanha)
-    .reduce((s, f) => s + f.emitidos, 0);
-  const respondidos = funil
-    .filter((f) => !f.campanha)
-    .reduce((s, f) => s + f.respondidos, 0);
+  // taxa só sobre links que já tiveram o prazo inteiro; campanha não tem
+  // denominador e fica fora
+  const resposta = taxaResposta(funil);
+  const temLinks = funil.some((f) => !f.campanha && f.emitidos > 0);
+
+  const itensTarefa = [
+    ["Encontros realizados", tarefas.encontros_realizados],
+    ["Registros entregues", tarefas.registros_entregues],
+    ["Avaliações respondidas", tarefas.avaliacoes_respondidas],
+    ["Combinados concluídos", tarefas.combinados_concluidos],
+  ] as const;
+  const seguro = projetaResumo(resumo);
+  const secaoTarefas = (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-base font-semibold">O que foi feito</h2>
+        <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+          Tarefas concluídas nos últimos {janela} dias, no programa inteiro.
+        </p>
+      </div>
+      <div className={CARD}>
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {itensTarefa.map(([rotulo, n]) => (
+            <div key={rotulo} className="flex flex-col-reverse justify-end">
+              <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+              <dd className="text-2xl font-semibold tabular-nums">
+                {FMT_INT.format(n)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Abrir e tocar não é concluir. No mesmo período
+          {papel ? `, só ${ROTULO_PAPEL.get(papel) ?? papel},` : ""} foram{" "}
+          {FMT_INT.format(verTocar.telas_abertas)} telas abertas e{" "}
+          {FMT_INT.format(verTocar.toques)} toques.
+        </p>
+      </div>
+    </section>
+  );
 
   const secaoInstrumentos = (
     <section className="min-w-0 space-y-3">
       <div>
         <h2 className="text-base font-semibold">Instrumentos</h2>
         <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-          Emitidos no período e o destino de cada um: resposta em até{" "}
-          {FUNIL_JANELA_DIAS} dias, expirado ou aguardando.
+          Links criados no período, por quem deve responder. Criado não quer
+          dizer enviado. O prazo da taxa é de {FUNIL_JANELA_DIAS} dias.
         </p>
       </div>
       <div className={CARD}>
@@ -297,8 +349,9 @@ export async function SecaoAdocao({
               </p>
             </div>
           </section>
+          {secaoTarefas}
           {secaoGuia}
-          {emitidos > 0 && secaoInstrumentos}
+          {temLinks && secaoInstrumentos}
           {recentes.length > 0 && secaoRecentes}
         </div>
       </div>
@@ -415,12 +468,25 @@ export async function SecaoAdocao({
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <MetricTile
               rotulo="Pessoas ativas"
-              valor={FMT_INT.format(resumo.ativas)}
-              delta={deltaPct(resumo.ativas, resumo.ativas_prev)}
+              valor={
+                seguro.ativas == null ? "poucas" : FMT_INT.format(seguro.ativas)
+              }
+              delta={
+                seguro.ativas == null
+                  ? null
+                  : deltaPct(seguro.ativas, seguro.ativas_prev)
+              }
               deltaRotulo={`vs. os ${janela} dias anteriores`}
               deltaBom="sobe"
+              deltaVazio={
+                seguro.poucas_pessoas
+                  ? "menos de 3 pessoas neste recorte"
+                  : resumo.ativas_prev == null
+                    ? SEM_ANTERIOR
+                    : undefined
+              }
               destaque
-              spark={sparkAtivas}
+              spark={seguro.poucas_pessoas ? undefined : sparkAtivas}
               animate
               i={0}
               className={cn(CARD, "col-span-2 lg:col-span-1")}
@@ -435,6 +501,9 @@ export async function SecaoAdocao({
               delta={deltaPct(resumo.gestos, resumo.gestos_prev)}
               deltaRotulo={`vs. os ${janela} dias anteriores`}
               deltaBom="neutro"
+              deltaVazio={
+                resumo.gestos_prev == null ? SEM_ANTERIOR : undefined
+              }
               nota={`${FMT_INT.format(resumo.gestos)} ações no período`}
               animate
               i={1}
@@ -445,7 +514,7 @@ export async function SecaoAdocao({
               valor={`${vivas} de ${SUPERFICIES.length}`}
               delta={null}
               deltaRotulo=""
-              deltaVazio="sem dado do período anterior"
+              deltaVazio={`nos últimos ${janela} dias`}
               nota={notaVivas}
               animate
               i={2}
@@ -453,18 +522,20 @@ export async function SecaoAdocao({
             />
             <MetricTile
               rotulo="Taxa de resposta"
-              valor={
-                emitidos > 0
-                  ? `${Math.round((respondidos / emitidos) * 100)}%`
-                  : "—"
-              }
+              valor={resposta.pct != null ? `${resposta.pct}%` : "—"}
               delta={null}
               deltaRotulo=""
-              deltaVazio="sem dado do período anterior"
+              deltaVazio={
+                resposta.base > 0
+                  ? `no prazo de ${FUNIL_JANELA_DIAS} dias`
+                  : "ainda sem prazo encerrado"
+              }
               nota={
-                emitidos > 0
-                  ? `${FMT_INT.format(respondidos)} de ${FMT_INT.format(emitidos)} respondidos em até ${FUNIL_JANELA_DIAS} dias${papel ? " · todos os papéis" : ""}`
-                  : "sem instrumentos no período"
+                resposta.base > 0
+                  ? `${FMT_INT.format(resposta.no_prazo)} de ${FMT_INT.format(resposta.base)} com prazo encerrado${papel ? " · todos os papéis" : ""}`
+                  : temLinks
+                    ? "links criados ainda dentro do prazo"
+                    : "nenhum link criado no período"
               }
               animate
               i={3}
@@ -472,6 +543,8 @@ export async function SecaoAdocao({
             />
           </div>
         </section>
+
+        {secaoTarefas}
 
         {secaoGuia}
 
@@ -495,6 +568,7 @@ export async function SecaoAdocao({
               }
               contexto={`nos últimos ${janela} dias`}
               papelAtivo={papel}
+              minimo={MINIMO_PESSOAS}
               animate
               i={4}
             />
@@ -511,7 +585,7 @@ export async function SecaoAdocao({
             <div>
               <h2 className="text-base font-semibold">Ações por dia</h2>
               <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                Tudo o que as pessoas fizeram no app, dia a dia
+                Telas abertas, toques e tempo na tela, dia a dia
                 {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
               </p>
             </div>
@@ -601,8 +675,9 @@ export async function SecaoAdocao({
           <div>
             <h2 className="text-base font-semibold">Telas</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Quanto cada tela foi usada, por quem e quando pela última vez,
-              nos últimos {janela} dias
+              Quanto cada tela foi usada, por quem e quando pela última vez.
+              Liza soma abrir a conversa, o painel de uso e o que ela faz.
+              Vale para os últimos {janela} dias
               {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
             </p>
           </div>
@@ -616,6 +691,11 @@ export async function SecaoAdocao({
               linhas={linhasSup}
               janela={janela}
               agora={agora}
+              comparavel={periodoCoberto(
+                resumo.coletando_desde,
+                desde,
+                new Date(agora)
+              )}
             />
           </div>
         </section>

@@ -25,9 +25,11 @@ const LIMIAR_TINTA = 0.6;
 function Numero({
   valor,
   intensidade,
+  texto,
 }: {
   valor: number;
   intensidade: number;
+  texto: string;
 }) {
   if (valor <= 0) {
     // o zero fica visível mas quieto — a célula existe (buraco honesto),
@@ -39,7 +41,7 @@ function Numero({
       className="text-sm font-medium tabular-nums"
       style={intensidade >= LIMIAR_TINTA ? { color: "var(--brand-ink)" } : undefined}
     >
-      {FMT_INT.format(valor)}
+      {texto}
     </span>
   );
 }
@@ -76,6 +78,7 @@ export function MapaCalor({
   medidaRotulo,
   onCelula,
   contexto,
+  minimo = 0,
   animate = false,
   i = 0,
   className,
@@ -91,6 +94,9 @@ export function MapaCalor({
   onCelula?: (superficie: string, papel: string) => void;
   /** janela/escopo declarado pra compor o caption — "nos últimos 30 dias" */
   contexto?: string;
+  /** contagem de pessoas abaixo disto sai como "<N": o número exato
+   *  apontaria para alguém */
+  minimo?: number;
   /** entrada animada uma vez (fade+rise) — reduced-motion zera */
   animate?: boolean;
   /** índice do stagger na página (alimenta --i) */
@@ -98,6 +104,20 @@ export function MapaCalor({
   className?: string;
 }) {
   const inten = intensidades(grade);
+  const pequeno = (n: number) => medida === "pessoas" && n > 0 && n < minimo;
+  const numero = (n: number) =>
+    pequeno(n) ? `<${minimo}` : FMT_INT.format(n);
+  // total que soma uma célula escondida devolveria o número por subtração
+  const temEscondida = (linha: string | null, coluna: string | null) =>
+    [...grade.celulas].some(
+      ([l, cols]) =>
+        (linha == null || l === linha) &&
+        [...cols].some(
+          ([c, v]) => (coluna == null || c === coluna) && pequeno(v)
+        )
+    );
+  const total = (n: number, linha: string | null, coluna: string | null) =>
+    temEscondida(linha, coluna) ? "–" : numero(n);
   const totalGeral = grade.linhas.reduce((s, l) => s + l.total, 0);
   const top = grade.linhas.find((l) => l.total > 0);
   const unidade = (n: number) =>
@@ -121,12 +141,12 @@ export function MapaCalor({
 
   const conteudo = (linha: (typeof grade.linhas)[number], papel: string) => {
     const valor = grade.celulas.get(linha.id)?.get(papel) ?? 0;
-    const iCel = inten.get(linha.id)?.get(papel) ?? 0;
+    const iCel = pequeno(valor) ? 0 : (inten.get(linha.id)?.get(papel) ?? 0);
     const estilo: CSSProperties | undefined =
       valor > 0 ? { background: PREENCHIMENTO(iCel) } : undefined;
     const rotuloCelula = `${linha.rotulo}, ${
       grade.colunas.find((c) => c.id === papel)?.rotulo ?? papel
-    }: ${valor} ${unidade(valor)}`;
+    }: ${pequeno(valor) ? "poucas pessoas" : `${valor} ${unidade(valor)}`}`;
     const cls =
       "block w-full rounded-[5px] px-1.5 py-1 text-center text-xs tabular-nums";
     return onCelula ? (
@@ -140,7 +160,7 @@ export function MapaCalor({
         style={estilo}
         onClick={() => onCelula(linha.id, papel)}
       >
-        <Numero valor={valor} intensidade={iCel} />
+        <Numero valor={valor} intensidade={iCel} texto={numero(valor)} />
       </ButtonPrimitive>
     ) : (
       <span
@@ -153,16 +173,18 @@ export function MapaCalor({
         style={estilo}
         title={rotuloCelula}
       >
-        <Numero valor={valor} intensidade={iCel} />
+        <Numero valor={valor} intensidade={iCel} texto={numero(valor)} />
       </span>
     );
   };
 
   const caption =
-    `${FMT_INT.format(totalGeral)} ${medidaRotulo} por tela e papel` +
+    (temEscondida(null, null)
+      ? `${medidaRotulo} por tela e papel`
+      : `${FMT_INT.format(totalGeral)} ${medidaRotulo} por tela e papel`) +
     `${contexto ? ` ${contexto}` : ""}.` +
-    (top
-      ? ` Tela mais usada: ${top.rotulo} com ${FMT_INT.format(top.total)} ${unidade(top.total)}.`
+    (top && !temEscondida(top.id, null)
+      ? ` Tela mais usada: ${top.rotulo} com ${numero(top.total)} ${unidade(top.total)}.`
       : "");
 
   return (
@@ -199,7 +221,7 @@ export function MapaCalor({
                 >
                   <span className="block text-xs text-muted-foreground">{c.rotulo}</span>
                   <span className="block text-[10px] tabular-nums text-muted-foreground">
-                    {FMT_INT.format(c.total)}
+                    {total(c.total, null, c.id)}
                   </span>
                 </th>
               ))}
@@ -238,7 +260,7 @@ export function MapaCalor({
                       parada && "font-medium text-muted-foreground/60"
                     )}
                   >
-                    {FMT_INT.format(l.total)}
+                    {total(l.total, l.id, null)}
                   </td>
                 </tr>
               );
@@ -257,11 +279,11 @@ export function MapaCalor({
                   key={c.id}
                   className="border-t-2 border-border px-0.5 py-1.5 text-center text-xs font-semibold tabular-nums"
                 >
-                  {FMT_INT.format(c.total)}
+                  {total(c.total, null, c.id)}
                 </td>
               ))}
               <td className="border-t-2 border-border py-1.5 pl-2 text-right text-xs font-semibold tabular-nums">
-                {FMT_INT.format(totalGeral)}
+                {total(totalGeral, null, null)}
               </td>
             </tr>
           </tfoot>

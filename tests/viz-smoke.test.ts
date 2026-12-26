@@ -131,11 +131,11 @@ describe("viz kit — aba Adoção (REALIZA-417)", () => {
         ],
       })
     );
-    expect(html).toContain("61 de 96 responderam (64%) em até 14 dias");
+    expect(html).toContain("96 criados · 61 de 96 com prazo encerrado tiveram resposta em até 14 dias (64%)");
     expect(html).toContain('role="img"');
     expect(html).toContain("width:50%"); // 48/96 = metade do topo
     expect(html).toContain("ver dados em tabela");
-    expect(html).toContain("aguardando resposta");
+    expect(html).toContain("ainda no prazo");
   });
 
   it("CoorteGrade renderiza triângulo sem célula futura", () => {

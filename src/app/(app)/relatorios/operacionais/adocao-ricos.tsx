@@ -17,6 +17,7 @@ import {
   type PessoaAtiva,
   type ProfundidadeSup,
   type TempoTela,
+  poucasPessoas,
 } from "@/lib/adocao";
 import { ROTULO_ACAO } from "@/lib/adocao";
 
@@ -183,7 +184,7 @@ export function PaineisRicos({
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
             Onde o dedo ou o mouse mais cai {contexto}
             {painel
-              ? `: ${FMT_INT.format(painel.toques)} toques de ${FMT_INT.format(painel.pessoas)} ${painel.pessoas === 1 ? "pessoa" : "pessoas"} em ${painel.rotulo}.`
+              ? `: ${FMT_INT.format(painel.toques)} toques de ${poucasPessoas(painel.pessoas) ? "poucas pessoas" : `${FMT_INT.format(painel.pessoas)} pessoas`} em ${painel.rotulo}.`
               : "."}
           </p>
         </div>

@@ -31,7 +31,19 @@ const rodar = (
     coletarEvento: (ev) => eventos.push(ev),
   });
 
+// as leituras diretas de tabela (guia e contagens) devolvem uma cadeia
+// thenable com contagem fixa
+function comTabelas(supabase: SupabaseClient): SupabaseClient {
+  const fim = Promise.resolve({ data: [], count: 0, error: null });
+  const cadeia: object = new Proxy(
+    {},
+    { get: (_o, k) => (k === "then" ? fim.then.bind(fim) : () => cadeia) }
+  );
+  return Object.assign(supabase, { from: () => cadeia });
+}
+
 const RESUMO = {
+  coletando_desde: "2020-01-01T00:00:00Z",
   ativas: 12,
   ativas_prev: 10,
   gestos: 340,
@@ -80,9 +92,11 @@ describe("adocao_por_superficie — dados", () => {
     const chamadas: ChamadaRpc[] = [];
     const r = await rodar(
       {},
-      supaRpc(
-        { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
-        chamadas
+      comTabelas(
+        supaRpc(
+          { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
+          chamadas
+        )
       )
     );
     expect(r.ok).toBe(true);
@@ -96,7 +110,7 @@ describe("adocao_por_superficie — dados", () => {
     };
     expect(d.janela_dias).toBe(30);
     expect(d.papel).toBe("todos");
-    expect(d.resumo).toEqual(RESUMO);
+    expect(d.resumo).toMatchObject({ ativas: 12, ativas_prev: 10 });
     expect(d.total_superficies).toBe(2);
     expect(d.superficies.map((s) => s.superficie)).toEqual([
       "duplas",
@@ -116,21 +130,43 @@ describe("adocao_por_superficie — dados", () => {
     const chamadas: ChamadaRpc[] = [];
     const r = await rodar(
       { dias: 7, papel: "mentor_dpp" },
-      supaRpc(
-        { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
-        chamadas
+      comTabelas(
+        supaRpc(
+          { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
+          chamadas
+        )
       )
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const d = r.dados as { janela_dias: number; resumo: unknown };
     expect(d.janela_dias).toBe(7);
-    expect(d.resumo).toEqual(RESUMO);
+    expect(d.resumo).toMatchObject({ ativas: 12, ativas_prev: 10 });
     // a RPC recebe p_papel — resumo e lista falam do mesmo recorte
     const lista = chamadas.find((c) => c.fn === "adocao_superficies");
     const resumo = chamadas.find((c) => c.fn === "adocao_resumo");
     expect(lista?.params.p_papel).toBe("mentor_dpp");
     expect(resumo?.params.p_papel).toBe("mentor_dpp");
+  });
+
+  it("sem período anterior completo não manda número para comparar", async () => {
+    const r = await rodar(
+      {},
+      comTabelas(
+        supaRpc({
+          adocao_superficies: SUPERFICIES,
+          adocao_resumo: {
+            ...RESUMO,
+            coletando_desde: new Date().toISOString(),
+          },
+        })
+      )
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = r.dados as { resumo: unknown; como_ler: string[] };
+    expect(d.resumo).toMatchObject({ ativas_prev: null, gestos_prev: null });
+    expect(d.como_ler[0]).toContain("Não calcule variação");
   });
 });
 
