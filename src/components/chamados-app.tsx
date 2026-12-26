@@ -34,7 +34,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
+import { filterChipCls } from "@/components/ui/filter-chip";
 import { NovoChamadoDialog } from "@/components/novo-chamado-dialog";
 import { ChamadoDetalhe } from "@/components/chamado-detalhe";
 import {
@@ -268,7 +268,7 @@ export function ChamadosApp({
                   <legend className="text-xs font-medium text-muted-foreground">
                     Categoria
                   </legend>
-                  <FilterChipRow className="mt-2 gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {(["todas", ...categoriasPresentes] as const).map((v) => (
                       <Button
                         key={v}
@@ -280,7 +280,7 @@ export function ChamadosApp({
                         {v === "todas" ? "Todas" : CHAMADO_CATEGORIA_LABEL[v]}
                       </Button>
                     ))}
-                  </FilterChipRow>
+                  </div>
                 </fieldset>
               )}
               <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm md:pointer-fine:min-h-8">

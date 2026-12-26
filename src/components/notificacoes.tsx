@@ -416,7 +416,7 @@ export function NotificacoesBell({
               const Icone = ICONE[n.tipo] ?? Bell;
               const lida = !!n.lida_em;
               return (
-                <li key={n.id} className={cn(!lida && "bg-muted/40", lida && "opacity-65")}>
+                <li key={n.id} className={cn(!lida && "bg-muted/40")}>
                   {/* coluna: link/botão (ícone+título+tempo) em cima e o corpo
                       fora dele embaixo — expandir é gesto próprio, nunca
                       navega nem marca lida (027 FR-008/009) */}
@@ -431,14 +431,14 @@ export function NotificacoesBell({
                           : hrefInterno;
                       const conteudo = (
                         <>
-                          <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                          <span className={cn("mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground", lida && "opacity-65")}>
                             <Icone size={14} aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="sr-only">{lida ? "Lida. " : "Não lida. "}</span>
                             {/* título em 2 linhas + horário na linha própria —
                                 o par truncate+shrink-0 comia títulos longos */}
-                            <span className={cn("line-clamp-2 text-sm leading-snug", !lida && "font-medium")}>
+                            <span className={cn("line-clamp-2 text-sm leading-snug", lida ? "text-muted-foreground" : "font-medium")}>
                               {n.titulo}
                             </span>
                             <span className="mt-0.5 block text-xs text-muted-foreground sm:text-[11px]">

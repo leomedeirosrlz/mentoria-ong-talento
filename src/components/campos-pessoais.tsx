@@ -515,7 +515,7 @@ export function CampoDisponibilidade({
                     onKeyDown={setas(di, pi)}
                     onFocus={() => setFoco(idx)}
                     className={cn(
-                      "flex h-12 w-full flex-col items-center justify-center rounded-md border text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-10",
+                      "relative flex h-12 w-full items-center justify-center rounded-md border text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:h-10",
                       ativo
                         ? "border-primary bg-primary/25 text-foreground"
                         : "border-border bg-card text-muted-foreground hover:bg-muted"
@@ -524,12 +524,12 @@ export function CampoDisponibilidade({
                     <span aria-hidden className="leading-tight sm:sr-only">
                       {DIAS_SEMANA_CURTOS[d]}
                     </span>
-                    {/* o espaço do check é reservado: marcar não mexe no texto */}
+                    {/* no canto, fora do fluxo: marcar não mexe no texto */}
                     <Check
-                      size={13}
+                      size={12}
                       weight="bold"
                       aria-hidden
-                      className={ativo ? undefined : "invisible"}
+                      className={cn("absolute top-1 right-1 sm:static", !ativo && "invisible")}
                     />
                   </button>
                 </span>
