@@ -30,6 +30,14 @@ const HREF_PADRAO = {
   agendar: "/",
   apoio: "/",
   horarios: "/perfil#horarios",
+  "jovem-inicio": "/jovem",
+  "jovem-agenda": "/jovem/agenda",
+  "jovem-agendar": "/jovem/agenda",
+  "jovem-avaliar": "/jovem",
+  "jovem-ajuda": "/jovem",
+  "equipe-inicio": "/",
+  "equipe-dupla": "/",
+  "equipe-apoio": "/",
 } as const;
 
 type PropsMeMostra = {
