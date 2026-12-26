@@ -1013,6 +1013,22 @@ export async function getEncaminhamentosIa(
   return (data ?? []) as unknown as EncaminhamentoIa[];
 }
 
+/** Só o que a síntese conta: o texto do combinado não entra na consulta. */
+export const getPlacarCombinadosIa = cache(
+  async (
+    supabase: SupabaseClient,
+    duplaId: string
+  ): Promise<Pick<Encaminhamento, "status" | "prazo">[]> => {
+    const { data, error } = await supabase
+      .from("encaminhamentos")
+      .select("status, prazo")
+      .eq("dupla_id", duplaId)
+      .limit(100);
+    if (error) throw error;
+    return (data ?? []) as Pick<Encaminhamento, "status" | "prazo">[];
+  }
+);
+
 // ---------- instrumentos da dupla (RPC homônima, 0080) ----------
 
 /** Respostas dos 4 instrumentos oficiais da dupla — a RPC security definer

@@ -638,7 +638,7 @@ describe("executarTool — allowlist", () => {
   it("registros_da_dupla devolve só os campos estruturados", async () => {
     const linhaSuja = {
       id: "r-1",
-      atividades: ["revisão do plano"],
+      atividades: ["Atividade prática"],
       avaliacao: "boa",
       dificuldade: "nenhuma",
       precisa_apoio: false,
@@ -677,7 +677,7 @@ describe("executarTool — allowlist", () => {
       encontro_numero: 5,
       avaliacao: "boa",
       dificuldade: "nenhuma",
-      atividades: ["revisão do plano"],
+      atividades: ["Atividade prática"],
       precisa_apoio: false,
       proximo_passo: "combinado",
     });
