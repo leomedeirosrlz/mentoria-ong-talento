@@ -38,3 +38,27 @@ export function momentoDoMentor(
       semRegistro && semRegistro.id !== proximo?.id ? semRegistro : null,
   };
 }
+
+/** De qual encontro é o botão principal do cabeçalho da ficha: o que ele já
+ *  oferece não se repete na aba Agora, e o que ele deixou de fora aparece lá. */
+export function acaoDoCabecalho({
+  doMentor,
+  momento,
+  semRegistro,
+  vaiAgendar,
+  chamadaHoje,
+}: {
+  /** mentor da dupla, com a dupla ativa: só ele tem esse botão */
+  doMentor: boolean;
+  momento: ReturnType<typeof momentoDoMentor>;
+  semRegistro: Encontro | null | undefined;
+  vaiAgendar: boolean;
+  chamadaHoje: Encontro | null;
+}): { chamadaDe: string | null; registroDe: string | null } {
+  const nada = { chamadaDe: null, registroDe: null };
+  if (!doMentor) return nada;
+  if (momento.chamada) return { ...nada, chamadaDe: momento.proximo?.id ?? null };
+  if (semRegistro) return { ...nada, registroDe: semRegistro.id };
+  if (vaiAgendar) return nada;
+  return { ...nada, chamadaDe: chamadaHoje?.id ?? null };
+}

@@ -104,7 +104,7 @@ import { EncaminhamentosList } from "@/components/encaminhamentos-list";
 import { NaoAconteceuButton } from "@/components/nao-aconteceu-button";
 import { NudgeButton } from "@/components/nudge-button";
 import { InstrumentoEsperando, ProximoMarcado } from "@/components/ficha-agora";
-import { momentoDoMentor } from "@/lib/mentor-proximo";
+import { acaoDoCabecalho, momentoDoMentor } from "@/lib/mentor-proximo";
 import { CopiarChamada } from "@/components/copiar-chamada";
 import { WhatsAppRapido, type DestinoWA } from "@/components/whatsapp-rapido";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
@@ -896,6 +896,13 @@ export default async function DuplaPage({
   // a mesma régua do Início: a chamada que está na hora vem antes do registro
   // de outro encontro
   const momento = momentoDoMentor(encontrosOperacionais, pendenteRegistro, agora);
+  const noCabecalho = acaoDoCabecalho({
+    doMentor: souMentor && dupla.status === "ativa",
+    momento,
+    semRegistro: pendenteRegistro,
+    vaiAgendar: precisaAgendar && !ehEsp,
+    chamadaHoje,
+  });
 
   const guiaDaPrimaria = !souMentor
     ? undefined
@@ -1010,12 +1017,9 @@ export default async function DuplaPage({
   // corta só entre frases: nada do guia se perde
   const [conducaoInicio, ...conducaoResto] =
     guiaAtual?.conduzir.split(/(?<=[.!?]”?)\s+(?=\p{Lu}|“)/u) ?? [];
-  // a chamada já aparece como primária no cabeçalho quando é de hoje: a
-  // aba Agora não repete o mesmo botão
   const chamadaAtual = linkSeguro(encontroAtual?.link);
-  const chamadaNoCabecalho = momento.chamada
-    ? momento.proximo?.id === encontroAtual?.id
-    : !!chamadaHoje && chamadaHoje.id === encontroAtual?.id && !pendenteRegistro;
+  const chamadaNoCabecalho =
+    !!encontroAtual && noCabecalho.chamadaDe === encontroAtual.id;
 
   // pedidos em aberto — tudo que espera resposta de alguém nesta ficha
   const apoioAberto = souMentor ? saude.pediuApoio : saude.apoio.aberto;
@@ -1373,29 +1377,30 @@ export default async function DuplaPage({
         esp: ehEsp,
         com: primeiroNomeMentorado,
       })}, ${formatDiaSemanaHora(outroMarcado.data_hora)}`}
-      // o cabeçalho já traz este link quando a chamada é a ação dele
       link={
-        souMentor &&
-        (momento.chamada ||
-          (!pendenteRegistro && !precisaAgendar && chamadaHoje?.id === outroMarcado.id))
+        noCabecalho.chamadaDe === outroMarcado.id
           ? null
           : linkSeguro(outroMarcado.link)
       }
       naJanela={momento.chamada != null}
       souMentor={souMentor}
       registrarHref={
-        souMentor && momento.comecou && dupla.status === "ativa"
+        souMentor &&
+        momento.comecou &&
+        dupla.status === "ativa" &&
+        noCabecalho.registroDe !== outroMarcado.id
           ? `/duplas/${dupla.id}/registrar/${outroMarcado.id}`
           : null
       }
     />
   );
-  // o cabeçalho já tem o botão de registrar este mesmo encontro
   const registrarNoCabecalho =
-    souMentor &&
-    dupla.status === "ativa" &&
-    !momento.chamada &&
-    pendenteRegistro?.id === encontroAtual?.id;
+    !!encontroAtual && noCabecalho.registroDe === encontroAtual.id;
+  // com a chamada no cabeçalho, o registro que falta não pode sumir da ficha
+  const registroQueSobrou =
+    noCabecalho.chamadaDe && momento.registroAntigo?.id !== encontroAtual?.id
+      ? momento.registroAntigo
+      : null;
   // começou e o cabeçalho ainda é da chamada: quem terminou antes registra aqui
   const registrarEmAndamento =
     souMentor &&
@@ -1623,6 +1628,19 @@ export default async function DuplaPage({
           </p>
         )}
         {!momento.chamada && outroMarcadoBloco}
+        {registroQueSobrou && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {ehEsp
+              ? "Também falta o registro de uma sessão anterior. "
+              : `Também falta o registro do ${registroQueSobrou.numero}º encontro. `}
+            <Link
+              href={`/duplas/${dupla.id}/registrar/${registroQueSobrou.id}`}
+              className="inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
+            >
+              {ehEsp ? "Registrar sessão" : `Registrar ${registroQueSobrou.numero}º encontro`}
+            </Link>
+          </p>
+        )}
         {!ehEsp && (dupla.status === "ativa" || dupla.status === "pausada") && (
           <InstrumentoEsperando
             duplaId={dupla.id}
