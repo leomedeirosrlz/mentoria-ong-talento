@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/actions-plano", () => ({ combinarPlano: vi.fn() }));
 
-import { CardConfirmacao, CardHorarios, PedirParaLiza } from "@/components/assistente-cards";
+import { ultimaConfirmacao, CardConfirmacao, CardHorarios, PedirParaLiza } from "@/components/assistente-cards";
 import type { UiConfirmacao, UiHorarios } from "@/lib/ia/ui";
 import { assentar, botao, clicar, montar } from "./dom";
 
@@ -80,6 +80,7 @@ describe("CardConfirmacao", () => {
       args: { encontro_id: "e1" },
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+    expect(ultimaConfirmacao()).toBeGreaterThan(0);
     expect(alvo.textContent).toContain("Pronto");
     expect(alvo.textContent).not.toContain("demonstração");
   });

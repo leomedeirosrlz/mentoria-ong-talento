@@ -48,7 +48,11 @@ import {
   RespostaMd,
 } from "@/components/assistente-md";
 import { CHIP_LIZA, Sugestoes } from "@/components/assistente-blocos";
-import { PedirParaLiza, UiCard } from "@/components/assistente-cards";
+import {
+  PedirParaLiza,
+  UiCard,
+  ultimaConfirmacao,
+} from "@/components/assistente-cards";
 import { LizaDormindo } from "@/components/liza/liza-dormindo";
 import { T } from "@/components/motion";
 import Link from "next/link";
@@ -932,6 +936,7 @@ export function AssistenteConversa({
     const envio = montarEnvioChat(base);
     let statusHttp = 0;
     try {
+      const confirmou = ultimaConfirmacao();
       const res = await fetch("/api/ia/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -944,6 +949,7 @@ export function AssistenteConversa({
           // messages — nunca entra no prompt; a rota a registra em
           // ia_eventos pra distinguir sugestão de digitado (FR-014)
           ...(origem ? { origem } : {}),
+          ...(confirmou ? { confirmou } : {}),
         }),
         signal: ctrl.signal,
       });

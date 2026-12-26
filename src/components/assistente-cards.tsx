@@ -270,6 +270,18 @@ const SELO: Partial<Record<UiKind, Icon>> = {
 };
 const AssuntoCtx = createContext<UiKind | null>(null);
 
+const CHAVE_CONFIRMOU = "realiza-liza-confirmou";
+/** Quando a última ação foi confirmada nesta aba. Vai junto da pergunta
+ *  seguinte: o servidor guarda leituras por instantes, e a resposta depois de
+ *  um "Feito" não pode sair do que foi lido antes dele. */
+export function ultimaConfirmacao(): number | null {
+  try {
+    return Number(sessionStorage.getItem(CHAVE_CONFIRMOU)) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Continua a conversa a partir de um toque no cartão: manda a frase como se
  *  a pessoa tivesse escrito. Sem provedor (galeria, teste) o cartão mostra o
  *  mesmo conteúdo sem virar botão. */
@@ -2886,6 +2898,11 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
             : null
         );
         setEstado("feito");
+        try {
+          sessionStorage.setItem(CHAVE_CONFIRMOU, String(Date.now()));
+        } catch {
+          // sem armazenamento, a leitura guardada vence sozinha em instantes
+        }
         // a tela atrás da conversa ainda mostra o estado de antes
         router.refresh();
       } else {

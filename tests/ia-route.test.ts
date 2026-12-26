@@ -740,6 +740,31 @@ describe("stream SSE", () => {
     });
   });
 
+  it("depois de uma ação confirmada, a leitura guardada antes não vale", async () => {
+    m.executarTool.mockResolvedValue({ ok: true, dados: {} });
+    m.chamarModeloStream
+      .mockResolvedValueOnce({
+        ok: true,
+        content: "",
+        toolCalls: [
+          {
+            id: "call_1",
+            type: "function",
+            function: { name: "resumo_semana", arguments: "{}" },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ ok: true, content: "ok", toolCalls: [] });
+    await lerStream(
+      await POST(
+        req({ messages: [{ role: "user", content: "oi" }], confirmou: 1700 })
+      )
+    );
+    expect(m.executarTool.mock.calls.at(-1)?.at(-1)).toMatchObject({
+      dedupKey: "prof-1@1700",
+    });
+  });
+
   it("papeis vazio cai no papel do profile", async () => {
     m.contextoELimiteIa.mockResolvedValue({
       ...CTX_OK,
