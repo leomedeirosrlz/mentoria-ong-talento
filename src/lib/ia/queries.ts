@@ -16,6 +16,7 @@
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  EncontroStatus,
   AppRole,
   AvaliacaoEncontro,
   CicloEvento,
@@ -762,7 +763,7 @@ export const getJovemDuplaIa = cache(
     dupla: JovemDuplaIa;
     encontros: {
       numero: number;
-      status: string;
+      status: EncontroStatus;
       data_hora: string | null;
       realizado_em: string | null;
       link: string | null;
@@ -787,7 +788,7 @@ export const getJovemDuplaIa = cache(
       dupla: data as unknown as JovemDuplaIa,
       encontros: (encontros ?? []) as {
         numero: number;
-        status: string;
+        status: EncontroStatus;
         data_hora: string | null;
         realizado_em: string | null;
         link: string | null;

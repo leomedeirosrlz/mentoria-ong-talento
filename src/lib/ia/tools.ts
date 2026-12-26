@@ -143,6 +143,7 @@ import {
   marcarNaoAconteceuCore,
   salvarLinkEncontroCore,
 } from "@/lib/escritas-dupla";
+import { encontrosPrevistos } from "@/lib/proximo-encontro";
 import { ALCANCE_HORARIOS, cruzarHorarios, lerGradesDaDupla } from "@/lib/horarios-em-comum";
 import { getIaConfig } from "./config";
 import { CacheTtl } from "./cache";
@@ -498,6 +499,54 @@ async function rpcEscreve(
   if (d && typeof d === "object" && typeof d.error === "string")
     throw new ErroTool(d.error);
   return data ?? { ok: true };
+}
+
+/** A RPC do passo grava a data sem olhar a agenda; a tela confere antes, e
+ *  pela conversa a regra é a mesma: um encontro por hora, nesta dupla e nas
+ *  outras do jovem. */
+async function exigirHorarioLivre(
+  ctx: ContextoIa,
+  a: { plano_id: string; numero: number; data_hora: string }
+): Promise<void> {
+  const inicio = Date.parse(a.data_hora);
+  const plano = await getPlanoDuplaIa(ctx.supabase, a.plano_id).catch(
+    () => null
+  );
+  // data torta ou plano que não é da pessoa: quem recusa é a RPC, que sabe
+  // dizer o motivo
+  if (!plano || !Number.isFinite(inicio)) return;
+  const [dupla, outras] = await Promise.all([
+    ctx.supabase
+      .from("encontros")
+      .select("numero, data_hora")
+      .eq("dupla_id", plano.dupla_id)
+      .in("status", ["agendado", "remarcado"])
+      .neq("numero", a.numero),
+    ctx.supabase.rpc("conflito_encontro", {
+      p_dupla: plano.dupla_id,
+      p_data_hora: new Date(inicio).toISOString(),
+    }),
+  ]);
+  if (dupla.error || outras.error) {
+    throw new ErroTool("Não consegui conferir a agenda. Tente de novo.");
+  }
+  const choque = (
+    (dupla.data ?? []) as { numero: number; data_hora: string | null }[]
+  ).find(
+    (e) =>
+      e.data_hora &&
+      Math.abs(Date.parse(e.data_hora) - inicio) < 60 * 60_000
+  );
+  if (choque) {
+    throw new ErroTool(
+      `Nesse horário já está o ${choque.numero}º encontro (${formatDiaHora(choque.data_hora!)}). Escolha outra data ou horário.`
+    );
+  }
+  if (Array.isArray(outras.data) && outras.data.length) {
+    throw new ErroTool(
+      "Já existe outro encontro marcado nesse horário. Escolha outra data ou horário."
+    );
+  }
 }
 
 /** O "eu" que os cores de escrita (lib/escritas) esperam — resolve pelas
@@ -1129,9 +1178,7 @@ export const IA_TOOLS = {
         if (!r) return null;
         // o jovem é o outro lado da própria dupla — "Você" como no
         // projetor minha_dupla; sem ele o card voltava a "a definir"
-        const prox = r.encontros.find(
-          (e) => e.status === "agendado" || e.status === "remarcado"
-        );
+        const prox = encontrosPrevistos(r.encontros, new Date())[0];
         // especialista-trilha labels the adult 'especialista' in
         // jovem_contatos (0076) — the "mentor" figure for the jovem is
         // whichever adult the dupla has, not the literal papel
@@ -1691,6 +1738,7 @@ export const IA_TOOLS = {
       a: { plano_id: string; numero: number; data_hora: string; link?: string; motivo?: string },
       ctx
     ) => {
+      await exigirHorarioLivre(ctx, a);
       const res = await rpcEscreve(ctx, "plano_aplicar_passo", {
         p_plano: a.plano_id,
         p_numero: a.numero,
