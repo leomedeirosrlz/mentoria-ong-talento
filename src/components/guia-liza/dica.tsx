@@ -82,7 +82,7 @@ export function DicaLiza({
         type="button"
         variant="outline"
         size="lg"
-        className="min-h-11 bg-background md:pointer-fine:min-h-9"
+        className="min-h-11 md:pointer-fine:min-h-9"
         onClick={(e) => {
           // o botão some consigo: o foco fica no formulário, não no nada
           e.currentTarget

@@ -15,7 +15,7 @@ export function FiltrosButton({
   return (
     <Button
       type="button"
-      variant="default"
+      variant="outline"
       onClick={onClick}
       aria-label={
         ativos > 0

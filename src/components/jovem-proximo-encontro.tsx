@@ -160,7 +160,6 @@ export function ProximoEncontro({
                   variant: acaoPrincipal ? "default" : "outline",
                   size: "lg",
                 }),
-                !acaoPrincipal && "bg-background",
                 "h-12 w-full sm:w-auto md:pointer-fine:h-10"
               )}
             >
@@ -184,7 +183,6 @@ export function ProximoEncontro({
                   variant: acaoPrincipal ? "default" : "outline",
                   size: "lg",
                 }),
-                !acaoPrincipal && "bg-background",
                 "h-12 w-full sm:w-auto md:pointer-fine:h-10"
               )}
             >
@@ -204,8 +202,7 @@ export function ProximoEncontro({
                   size="lg"
                   data-telemetry-alvo="jovem-cta-proximo:sem_link_urgente"
                   className={cn(
-                    !acaoPrincipal && "bg-background",
-                    "h-12 w-full sm:w-auto md:pointer-fine:h-10"
+                        "h-12 w-full sm:w-auto md:pointer-fine:h-10"
                   )}
                 >
                   <LinkSimple size={18} aria-hidden />
@@ -219,7 +216,7 @@ export function ProximoEncontro({
               data-telemetry-alvo="jovem-cta-proximo:agenda"
               className={cn(
                 buttonVariants({ variant: "outline", size: "lg" }),
-                "h-12 w-full bg-background sm:w-auto md:pointer-fine:h-10"
+                "h-12 w-full sm:w-auto md:pointer-fine:h-10"
               )}
             >
               Ver na agenda

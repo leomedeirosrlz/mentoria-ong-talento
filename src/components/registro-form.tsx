@@ -37,6 +37,7 @@ import type {
   RegistroAnexo,
   Trilha,
 } from "@/lib/types";
+import { ESCOLHA_IRMA } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import {
   ACCEPT_ANEXO,
@@ -73,8 +74,7 @@ const DIFICULDADE_OPCOES = [
 
 /** Chip de escolha única sobre um radio `sr-only` — o `relative` no label
  *  prende o input ali, senão o foco rolaria pra outro ponto da página. */
-const CHIP =
-  "inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 py-2.5 text-sm font-medium transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring md:min-h-9 md:py-1.5";
+const CHIP = ESCOLHA_IRMA;
 
 const RESPONSAVEL_OPCOES: Record<string, string> = {
   mentorado: "Mentorado",

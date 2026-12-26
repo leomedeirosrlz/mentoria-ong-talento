@@ -70,12 +70,11 @@ const OPCOES_JOVEM: {
  *  lê como alarme já ligado. */
 function chipCls(ativo: boolean, urgente: boolean) {
   return cn(
-    "h-auto min-h-11 gap-1.5 rounded-full px-3 font-medium sm:min-h-8",
-    ativo
-      ? urgente
-        ? "border-destructive bg-destructive text-white hover:bg-destructive hover:text-white"
-        : "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background"
-      : "text-muted-foreground"
+    "h-auto min-h-11 gap-1.5 rounded-full px-4 font-medium md:pointer-fine:h-auto md:pointer-fine:min-h-9 md:pointer-fine:rounded-full",
+    ativo &&
+      (urgente
+        ? "bg-destructive text-white shadow-none hover:bg-destructive hover:text-white hover:shadow-none"
+        : "bg-foreground text-background shadow-[var(--tecla-tinta)] hover:bg-foreground hover:text-background hover:shadow-[var(--tecla-tinta)]")
   );
 }
 

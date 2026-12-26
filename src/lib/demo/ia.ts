@@ -34,6 +34,7 @@ import { uiDaTool, type UiBloco } from "@/lib/ia/ui";
 import { leituraAderencia } from "@/lib/relatorios/leituras-aderencia";
 import { resumoAderencia } from "@/lib/relatorios/operacional";
 import { PERGUNTAS } from "@/lib/ajuda/conteudo";
+import { assuntoDelicado } from "@/lib/liza-humor";
 import { normaliza } from "@/lib/utils";
 import { demoRole } from "./mode";
 import { EXEMPLO_PASSOS_REGULARIZACAO } from "@/components/campanha/shared/fixtures";
@@ -230,6 +231,20 @@ export async function responderDemoIa(
   ) as unknown as DuplaIa[];
   const eventos = demoCicloEventos();
 
+  // assunto delicado vem antes de qualquer cartão: "ele quer desistir da
+  // dupla" não é pedido de ficha
+  if (assuntoDelicado(pergunta)) {
+    return role === "mentorado"
+      ? {
+          content: `Sinto muito que você esteja passando por isso, e que bom que você contou. Você não precisa resolver sozinho(a): quem acompanha você no programa pode ajudar.\n\n[Pedir ajuda agora](/jovem/ajuda)\n\nSe houver risco imediato, ligue **188** (CVV, 24 horas, de graça) ou **192** (SAMU).`,
+          ui: [],
+        }
+      : {
+          content: `Obrigada por trazer isso. Agora o mais importante é a pessoa não ficar sozinha com o problema:\n\n1. **Escute sem julgar** e sem prometer solução.\n2. **Avise a equipe hoje**, mesmo na dúvida: o apoio é dela, não só seu.\n3. **Combine quando vocês se falam de novo.**\n\n[Pedir apoio à equipe](/chamados)\n\nSe houver risco imediato, ligue **188** (CVV, 24 horas, de graça) ou **192** (SAMU).${sugestoes(["Escreva uma mensagem de acolhimento"])}`,
+          ui: [],
+        };
+  }
+
   // templates do cap. 14 (REALIZA-388): mesmo desenho da rota real — sem
   // a dupla nomeada no pedido a escolha vem primeiro; com ela, o rascunho
   // sai com os dados demo da dupla (nomes e números de exemplo). O gatilho
@@ -388,7 +403,7 @@ export async function responderDemoIa(
   // em vez do plano emprestado
   if (
     role !== "mentorado" &&
-    /ficar em dia|atrasad|recupera|adiant|plano d[ae] recupera|plano pra ficar/.test(p)
+    /fi(?:car|ca|co|camos) em dia|atrasad|recupera|adiant|plano d[ae] recupera|plano pra ficar/.test(p)
   ) {
     // mesmo payload da tool plano_em_dia (src/lib/ia/tools.ts): grade,
     // recessos pendentes e o rascunho do combinado saem dos mesmos dados

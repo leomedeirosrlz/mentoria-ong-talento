@@ -1340,7 +1340,7 @@ function VisaoCoordenacao({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          <div className="relative min-w-0 flex-1 sm:max-w-xs sm:flex-none">
+          <div className="relative min-w-0 max-sm:w-full sm:max-w-xs sm:flex-none">
             <MagnifyingGlass
               aria-hidden
               size={16}
@@ -1355,11 +1355,17 @@ function VisaoCoordenacao({
               className="pl-8"
             />
           </div>
-          <ImportarCsvDialog tipoInicial="duplas" />
-          <NovaDuplaDialog />
+          {/* no celular: a busca e a ação principal ocupam a linha, e o que
+              é de planilha divide a última */}
+          <div className="max-sm:w-full sm:order-last">
+            <NovaDuplaDialog />
+          </div>
+          <div className="contents max-sm:*:flex-1">
+            <ImportarCsvDialog tipoInicial="duplas" />
+          </div>
           <a
             href="/api/export"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:flex-1")}
           >
             <DownloadSimple />
             Exportar

@@ -10,24 +10,39 @@
 // quadrado, sempre com rótulo. Dupla em dia é neutra; apoio é pill à
 // parte, nunca fatia. Entrada: .animate-enter com --i curto (≤300ms).
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, use, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   BookOpenText,
+  CalendarBlank,
   CaretDown,
   CaretRight,
+  ChartBar,
+  ChartPieSlice,
   CheckCircle,
   Clock,
+  Compass,
+  HandHeart,
+  Handshake,
+  HourglassMedium,
   Lifebuoy,
+  ListChecks,
+  NotePencil,
+  Path,
+  SealQuestion,
+  Student,
+  UsersThree,
   WarningCircle,
   WhatsappLogo,
+  type Icon,
 } from "@phosphor-icons/react";
 import type {
   UiAgenda,
   UiAgregado,
   UiBloco,
+  UiKind,
   UiCapacidade,
   UiChamados,
   UiCombinados,
@@ -202,7 +217,7 @@ function Pill({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-semibold leading-none",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-[0.3125rem] text-xs font-semibold leading-none",
         PILL[tom]
       )}
     >
@@ -221,6 +236,31 @@ const PillApoio = () => (
   </Pill>
 );
 
+/** Selo do assunto no canto do cartão: numa conversa com várias respostas é
+ *  ele que diz do que se trata antes de ler o título. Neutro de propósito,
+ *  porque cor aqui é reservada à situação. */
+const SELO: Partial<Record<UiKind, Icon>> = {
+  saude: ChartPieSlice,
+  duplas: Handshake,
+  agenda: CalendarBlank,
+  registros: NotePencil,
+  fila: HourglassMedium,
+  capacidade: UsersThree,
+  pessoas: UsersThree,
+  agregado: ChartBar,
+  chamados: Lifebuoy,
+  instrumentos: Compass,
+  fontes: BookOpenText,
+  combinados: ListChecks,
+  jornada: Path,
+  pedidos: Student,
+  plano: Path,
+  plano_jovem: Path,
+  regularizacao: HandHeart,
+  confirmacao: SealQuestion,
+};
+const AssuntoCtx = createContext<UiKind | null>(null);
+
 /** Moldura de todo card: o container que as @-variants leem, título h3
  *  (o card vive dentro da resposta, abaixo do h2 da tela) e rodapé de
  *  navegação opcional. */
@@ -232,63 +272,61 @@ function Cartao({
   children,
 }: {
   titulo: ReactNode;
-  /** rótulo de contexto acima do título (cards de ação); com ele a meta
-   *  sobe pra linha do eyebrow e o título ganha a linha inteira */
+  /** rótulo de contexto acima do título (cards de ação) */
   eyebrow?: ReactNode;
   meta?: ReactNode;
   rodape?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
-  const metaEl =
-    meta != null ? (
-      <div className="text-xs text-muted-foreground tabular-nums">{meta}</div>
-    ) : null;
+  const assunto = use(AssuntoCtx);
+  const Selo = assunto ? SELO[assunto] : undefined;
   return (
     <section
       aria-labelledby={id}
-      className="@container animate-enter min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-border)]"
+      className="@container animate-enter min-w-0 overflow-hidden rounded-[1.125rem] bg-card shadow-[var(--shadow-border)]"
     >
-      {eyebrow != null ? (
-        <header className="px-3 pt-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p className={EYEBROW}>{eyebrow}</p>
-            {metaEl}
-          </div>
-          <h3 id={id} className="mt-0.5 min-w-0 text-sm font-semibold leading-snug">
+      <header className="flex items-start gap-3 px-3.5 pt-3.5">
+        {Selo && (
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-muted text-foreground shadow-[var(--trilho)]"
+          >
+            <Selo size={18} weight="duotone" />
+          </span>
+        )}
+        <div className={cn("flex min-w-0 flex-1 flex-col justify-center", Selo && "min-h-9")}>
+          {eyebrow != null && <p className={EYEBROW}>{eyebrow}</p>}
+          <h3 id={id} className="min-w-0 text-[0.9375rem] font-semibold leading-snug text-balance">
             {titulo}
           </h3>
-        </header>
-      ) : (
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-2.5">
-          <h3 id={id} className="min-w-0 text-sm font-semibold leading-snug">
-            {titulo}
-          </h3>
-          {metaEl}
-        </header>
-      )}
-      <div className="px-3 pt-2 pb-3">{children}</div>
+          {meta != null && (
+            <div className="text-xs text-muted-foreground tabular-nums">{meta}</div>
+          )}
+        </div>
+      </header>
+      <div className="px-3.5 pt-3 pb-3.5">{children}</div>
       {rodape}
     </section>
   );
 }
 
-/** Rodapé com o atalho pra tela de origem — clicar fecha o painel (o pai
- *  cuida), então é Link puro. */
+/** Rodapé com o atalho pra tela de origem: a faixa inteira é o alvo do
+ *  toque. Clicar fecha o painel (o pai cuida), então é Link puro. */
 function Rodape({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <div className="border-t border-border/60 px-1.5 py-1">
-      <Link
-        href={href}
-        className={cn(
-          "inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-xs font-semibold transition-colors hover:bg-muted md:min-h-8",
-          FOCO
-        )}
-      >
-        {children}
-        <CaretRight size={12} weight="bold" aria-hidden />
-      </Link>
-    </div>
+    <Link
+      href={href}
+      className="group/rodape flex min-h-11 items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-3.5 text-[0.8125rem] font-semibold transition-colors outline-none hover:bg-muted active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      {children}
+      <CaretRight
+        size={14}
+        weight="bold"
+        aria-hidden
+        className="shrink-0 text-muted-foreground transition-transform duration-150 ease-snappy group-hover/rodape:translate-x-0.5"
+      />
+    </Link>
   );
 }
 
@@ -398,7 +436,15 @@ type Rotas = ReturnType<typeof rotas>;
 
 /** Um bloco → o card dele. `jovem` troca as rotas pras do mentorado; sem
  *  ele, a ficha sem situação (só o jovem recebe assim) já se identifica. */
-export function UiCard({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
+export function UiCard(props: { bloco: UiBloco; jovem?: boolean }) {
+  return (
+    <AssuntoCtx value={props.bloco.kind}>
+      <CartaoDoBloco {...props} />
+    </AssuntoCtx>
+  );
+}
+
+function CartaoDoBloco({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
   const ehJovem =
     jovem ?? (bloco.kind === "dupla" && bloco.semaforo === undefined);
   const r = rotas(ehJovem);
@@ -461,7 +507,7 @@ export function CardSaude({ b }: { b: UiSaude }) {
       meta={
         <Link
           href={rotaDuplas({ recorte: "andamento" })}
-          className={cn("rounded-sm underline-offset-2 hover:underline", FOCO)}
+          className={cn("-my-3 inline-block rounded-sm py-3 underline-offset-2 hover:underline", FOCO)}
         >
           <b className="font-semibold text-foreground">{c.em_andamento}</b> em
           andamento
@@ -491,10 +537,12 @@ export function CardSaude({ b }: { b: UiSaude }) {
           ariaLabel={`${c.em_andamento} em andamento: ${c.risco} em risco, ${c.atencao} em atenção, ${c.em_dia} em dia. ${c.apoio} com apoio aberto.`}
         />
       )}
-      <ul className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <Contagem n={c.risco} rotulo="em risco" dot="bg-[var(--danger)]" texto="text-[var(--danger-text)]" href={rotaDuplas({ recorte: "risco" })} />
-        <Contagem n={c.atencao} rotulo="em atenção" dot="bg-[var(--warn)]" texto="text-[var(--warn-text)]" href={rotaDuplas({ recorte: "atencao" })} />
-        <Contagem n={c.em_dia} rotulo="em dia" dot="bg-[var(--ok)]" texto="text-[var(--ok-text)]" />
+      <ul className="mt-3 grid grid-cols-3 gap-2">
+        <Numero n={c.risco} rotulo="em risco" ponto="bg-[var(--danger)]" texto="text-[var(--danger-text)]" href={rotaDuplas({ recorte: "risco" })} />
+        <Numero n={c.atencao} rotulo="atenção" ponto="bg-[var(--warn)]" texto="text-[var(--warn-text)]" href={rotaDuplas({ recorte: "atencao" })} />
+        <Numero n={c.em_dia} rotulo="em dia" ponto="bg-[var(--ok)]" texto="text-[var(--ok-text)]" />
+      </ul>
+      <ul className="mt-1.5 flex flex-wrap items-center gap-x-4 text-[0.8125rem] empty:hidden">
         {c.pausadas > 0 && (
           <Contagem
             n={c.pausadas}
@@ -528,12 +576,12 @@ export function CardSaude({ b }: { b: UiSaude }) {
             <Link
               href={rotaDuplas({ recorte: "apoio" })}
               className={cn(
-                "inline-flex min-h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition-colors hover:brightness-95",
-                PILL.info,
+                "inline-flex min-h-11 items-center gap-1 text-[0.8125rem] font-semibold underline-offset-2 hover:underline md:pointer-fine:min-h-8",
+                "rounded-sm text-[var(--info-text)]",
                 FOCO
               )}
             >
-              <Lifebuoy size={13} aria-hidden />
+              <Lifebuoy size={14} aria-hidden />
               <span className="tabular-nums">{c.apoio}</span> com apoio aberto
             </Link>
           </li>
@@ -555,6 +603,51 @@ export function CardSaude({ b }: { b: UiSaude }) {
         )}
       </div>
     </Cartao>
+  );
+}
+
+/** Número de situação em bloco: na conversa ele é a resposta, então ganha
+ *  tamanho de resposta e a área de toque do bloco inteiro. */
+function Numero({
+  n,
+  rotulo,
+  ponto,
+  texto,
+  href,
+}: {
+  n: number;
+  rotulo: string;
+  ponto: string;
+  texto: string;
+  href?: string;
+}) {
+  const corpo = (
+    <>
+      <b className={cn("text-xl leading-none font-semibold tabular-nums", n > 0 ? texto : "text-muted-foreground")}>{n}</b>{" "}
+      <span className="mt-1.5 flex items-center gap-1 text-xs leading-none text-muted-foreground">
+        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", ponto)} />
+        {rotulo}
+      </span>
+    </>
+  );
+  const bloco = "flex min-h-15 flex-col justify-center rounded-[0.75rem] px-2.5 py-2";
+  return (
+    <li>
+      {href && n > 0 ? (
+        <Link
+          href={href}
+          className={cn(
+            bloco,
+            "bg-(--tecla-fundo) shadow-[var(--tecla)] transition-[box-shadow,translate] duration-100 ease-snappy hover:shadow-[var(--tecla-hover)] active:translate-y-[2px] active:shadow-[var(--tecla-apertada)]",
+            FOCO
+          )}
+        >
+          {corpo}
+        </Link>
+      ) : (
+        <div className={cn(bloco, "bg-muted/50")}>{corpo}</div>
+      )}
+    </li>
   );
 }
 
@@ -581,7 +674,7 @@ function Contagem({
     <li className="inline-flex items-center gap-1.5">
       <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", dot)} />
       {href && n > 0 ? (
-        <Link href={href} className={cn("rounded-sm underline-offset-2 hover:underline", FOCO)}>
+        <Link href={href} className={cn("inline-flex min-h-11 items-center gap-1 rounded-sm underline-offset-2 hover:underline md:pointer-fine:min-h-8", FOCO)}>
           {corpo}
         </Link>
       ) : (
@@ -600,27 +693,26 @@ function DestaqueLinha({ d, i }: { d: UiDuplaMini; i: number }) {
   return (
     <li
       style={passo(i)}
-      className="animate-enter relative rounded-lg border border-border/70 p-2.5 transition-colors hover:bg-muted/50"
+      className="animate-enter relative rounded-[0.875rem] bg-(--tecla-fundo) p-3 shadow-[var(--tecla)] transition-[box-shadow,translate] duration-100 ease-snappy hover:shadow-[var(--tecla-hover)] active:translate-y-[2px] active:shadow-[var(--tecla-apertada)]"
     >
       <Link
         href={rotaDupla(d.id)}
         aria-label={`Ver ficha da dupla de ${primeiroNome(d.mentorado)}`}
-        className={cn("absolute inset-0 z-10 rounded-lg", FOCO)}
+        className={cn("absolute inset-0 z-10 rounded-[0.875rem]", FOCO)}
       />
       <div className="flex flex-wrap items-center gap-1.5">
         <Pill tom={sit.tom}>{sit.rotulo}</Pill>
         {d.apoio && <PillApoio />}
         {/* decorativo: quem navega é o link esticado */}
         <span aria-hidden className="ml-auto inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground">
-          Ver ficha
-          <CaretRight size={11} weight="bold" />
+          <CaretRight size={14} weight="bold" />
         </span>
       </div>
       <p className="mt-1.5 text-sm font-semibold leading-snug">
         <DuplaNomes mentor={d.mentor ?? "Mentor a definir"} mentorado={d.mentorado ?? "Mentorado a definir"} />
       </p>
       {d.motivo && (
-        <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug" title={d.motivo}>
+        <p className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug" title={d.motivo}>
           {d.motivo}
         </p>
       )}
@@ -835,13 +927,13 @@ export function CardDupla({
           {b.apoio && <PillApoio />}
         </div>
       )}
-      {b.motivo && <p className="mt-1.5 text-[13px] leading-snug">{b.motivo}</p>}
+      {b.motivo && <p className="mt-1.5 text-[0.8125rem] leading-snug">{b.motivo}</p>}
 
       <EncontrosDupla b={b} tom={sit.tom} jovem={jovem} />
 
       {/* próximo passo da jornada: amarelo de destaque, nunca alerta */}
       {b.proximo && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-2.5 py-2 text-sm text-foreground">
+        <div className="mt-3 flex items-start gap-2 rounded-[0.75rem] border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-3 py-2.5 text-sm text-foreground">
           <Clock size={16} aria-hidden className="mt-0.5 shrink-0" />
           <p className="min-w-0">
             <span className="block font-semibold">Próximo: encontro {b.proximo.numero}</span>
@@ -1262,12 +1354,12 @@ function CaminhoPlano({
                     <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums">
                       {valida(g.data) ? diaSemanaCurto(g.data) : "Sem data"}
                       {g.passos.length > 1 && (
-                        <span className="rounded-full bg-[var(--destaque)]/25 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                        <span className="rounded-full bg-[var(--destaque)]/25 px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
                           Com encontros juntos
                         </span>
                       )}
                       {g.passos.some((p) => p.acao === "travado") && (
-                        <span className="text-[10px] font-semibold text-[var(--ok-text)]">
+                        <span className="text-[11px] font-semibold text-[var(--ok-text)]">
                           já marcado
                         </span>
                       )}
@@ -1456,8 +1548,8 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
           {melhor ? (
             <>
               <p className="text-sm font-semibold leading-snug">
-                Com {melhor.rotulo}, em dia{" "}
-                {quandoTexto(melhor.data!, agora)}.
+                {melhor.rotulo.charAt(0).toUpperCase() + melhor.rotulo.slice(1)}: em dia{" "}
+                {quandoTexto(melhor.data!, agora).replace(/\.$/, "")}.
               </p>
               {b.data_projetada && valida(b.data_projetada) && (
                 <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -2035,11 +2127,11 @@ export function CardCapacidade({ b }: { b: UiCapacidade }) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Link
                   href={rotaPessoa(m.id)}
-                  className={cn("rounded-sm text-sm font-medium underline-offset-2 hover:underline", FOCO)}
+                  className={cn("-my-3 rounded-sm py-3 text-sm font-medium underline-offset-2 hover:underline", FOCO)}
                 >
                   {m.nome}
                 </Link>
-                <span className="rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold leading-none text-muted-foreground">
+                <span className="rounded-full border border-border px-1.5 py-0.5 text-[11px] font-semibold leading-none text-muted-foreground">
                   {TRILHA_LABEL[m.trilha]}
                 </span>
                 <span className="ml-auto inline-flex items-center gap-1.5 text-xs">
@@ -2364,7 +2456,7 @@ function FonteItem({
             style={{ overflow: "clip" }}
           >
             <div className="border-t border-border/60 px-2.5 py-2">
-              <blockquote className="text-[13px] leading-relaxed">“{f.trecho}”</blockquote>
+              <blockquote className="text-[0.8125rem] leading-relaxed">“{f.trecho}”</blockquote>
               {meta.href && (
                 <Link
                   href={meta.href}

@@ -760,8 +760,7 @@ function pessoaLinha(p: {
   };
 }
 
-const BOTAO_ACAO =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted md:pointer-fine:min-h-8 md:px-2.5 md:text-xs";
+const BOTAO_ACAO = buttonVariants({ variant: "outline", size: "sm" });
 
 /** Versão curta do motivo — usada na linha "Em risco" do resumo copiável. */
 function motivoCurto(s: DuplaSaude): string {

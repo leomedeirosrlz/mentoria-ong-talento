@@ -26,6 +26,7 @@ import {
   type SugestaoData,
 } from "@/lib/sugestoes-encontro";
 import type { Disponibilidade } from "@/lib/types";
+import { escolha } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,13 +109,8 @@ export type SeletorSugestoes = {
   janela: { inicio: string; fim: string } | null;
 };
 
-const chipBase =
-  "inline-flex min-h-11 flex-col items-center justify-center rounded-xl border px-3 py-1.5 text-sm leading-tight transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-const chipAtivo = "border-foreground bg-foreground text-background";
-const chipLivre =
-  "border-border bg-transparent hover:bg-accent aria-checked:hover:bg-foreground";
 const chipChoque =
-  "border-dashed border-border text-muted-foreground opacity-80";
+  "border border-dashed border-border bg-transparent text-muted-foreground shadow-none hover:shadow-none";
 
 /** Grupo de chips como radiogroup — roving tabindex + setas trocam a
  *  seleção; chip em choque segue navegável (o motivo se descobre) mas não
@@ -143,7 +139,7 @@ function ChipRadio({
       aria-label={label}
       tabIndex={checked ? 0 : -1}
       onClick={choque ? undefined : onSelect}
-      className={cn(chipBase, checked ? chipAtivo : chipLivre, choque && chipChoque)}
+      className={cn(escolha(checked), "flex-col gap-0.5 md:pointer-fine:min-h-11", choque && chipChoque)}
     >
       {children}
     </button>

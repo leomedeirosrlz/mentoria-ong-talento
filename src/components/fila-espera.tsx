@@ -501,7 +501,7 @@ export function FilaEspera({
             <div
               role="group"
               aria-label="Modo do card"
-              className="flex shrink-0 rounded-lg border border-border p-0.5"
+              className="flex shrink-0 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
             >
               {(["fila", "parear"] as const).map((m) => (
                 <Button
@@ -511,9 +511,9 @@ export function FilaEspera({
                   aria-pressed={modo === m}
                   onClick={() => setModo(m)}
                   className={cn(
-                    "h-auto min-h-11 rounded-md px-3 py-1.5 text-sm md:h-auto md:pointer-fine:min-h-8",
+                    "h-auto min-h-11 rounded-[0.625rem] px-3 py-1.5 text-sm md:h-auto md:pointer-fine:min-h-8",
                     modo === m
-                      ? "bg-foreground text-background hover:bg-foreground hover:text-background"
+                      ? "bg-(--tecla-fundo) font-semibold text-foreground shadow-[var(--tecla)] hover:bg-(--tecla-fundo)"
                       : "text-muted-foreground"
                   )}
                 >

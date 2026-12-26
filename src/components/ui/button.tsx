@@ -22,7 +22,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: `bg-primary bg-(image:--tecla-lima-fundo) font-semibold text-primary-foreground shadow-[var(--tecla-lima)] hover:brightness-[1.03] active:not-aria-[haspopup]:shadow-[var(--tecla-lima-apertada)] ${AFUNDA} ${SEM_RELEVO}`,
+        default: `bg-primary text-primary-foreground bg-(image:--tecla-lima-fundo) font-semibold shadow-[var(--tecla-lima)] hover:brightness-[1.03] active:not-aria-[haspopup]:shadow-[var(--tecla-lima-apertada)] ${AFUNDA} ${SEM_RELEVO}`,
         outline: `bg-(--tecla-fundo) text-foreground shadow-[var(--tecla)] hover:shadow-[var(--tecla-hover)] active:not-aria-[haspopup]:shadow-[var(--tecla-apertada)] aria-expanded:bg-accent aria-expanded:shadow-[var(--tecla-apertada)] ${AFUNDA} ${SEM_RELEVO}`,
         ghost:
           "text-foreground hover:bg-foreground/[0.07] active:not-aria-[haspopup]:scale-[0.97] active:bg-foreground/[0.11] aria-expanded:bg-foreground/[0.09] disabled:opacity-45 aria-disabled:opacity-45",

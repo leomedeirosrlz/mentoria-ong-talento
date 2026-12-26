@@ -289,7 +289,7 @@ function Cabecalho({
         <p className="text-[0.9375rem] leading-tight font-semibold">Liza</p>
         {/* a linha conta o que ela está fazendo; parada, diz do que entende */}
         <p className="truncate text-xs text-muted-foreground">
-          {FAZENDO[estado] ?? (jovem ? "Sua mentoria" : "Assistente do programa")}
+          {FAZENDO[estado] ?? (jovem ? "Sua mentoria" : "Pronta para ajudar")}
         </p>
       </div>
       {onHistorico && (

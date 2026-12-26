@@ -42,6 +42,7 @@ import { diaCurto, listaEncontros } from "@/lib/plano-combinado";
 import { toast } from "@/lib/toast";
 import type { LadoPlano } from "@/lib/plano-servico";
 import type { Disponibilidade, DuplaPlanoEscopo } from "@/lib/types";
+import { ESCOLHA_ROTULO } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import { CampoDisponibilidade } from "@/components/campos-pessoais";
 import { Button } from "@/components/ui/button";
@@ -96,12 +97,7 @@ function OpcaoPilula({
 }) {
   return (
     <label
-      className={cn(
-        "flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-center text-sm font-medium transition-colors",
-        "border-border bg-card hover:bg-muted",
-        "has-checked:border-foreground has-checked:bg-foreground has-checked:text-background",
-        "has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-      )}
+      className={ESCOLHA_ROTULO}
     >
       <input
         type="radio"

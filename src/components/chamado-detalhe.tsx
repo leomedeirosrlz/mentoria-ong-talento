@@ -1171,9 +1171,9 @@ function ChamadoComposer({
               setConsulta(null);
             }}
             className={cn(
-              "h-auto min-h-11 min-w-0 rounded-md px-3 md:pointer-fine:min-h-7",
+              "h-auto min-h-11 min-w-0 rounded-[0.625rem] px-3 md:pointer-fine:min-h-7",
               modo === v
-                ? "bg-foreground text-background hover:bg-foreground hover:text-background"
+                ? "bg-(--tecla-fundo) font-semibold text-foreground shadow-[var(--tecla)] hover:bg-(--tecla-fundo)"
                 : "text-muted-foreground"
             )}
           >

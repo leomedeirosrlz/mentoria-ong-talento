@@ -21,7 +21,7 @@ import type { CicloEvento, Dupla } from "./types";
 
 export type CenarioPlano = {
   id: string;
-  /** Rótulo curto pro humano ("fusão em pares · recesso: seguir"). */
+  /** Rótulo curto pro humano ("juntando 2 encontros · seguindo no recesso"). */
   rotulo: string;
   viavel: boolean;
   estado: PlanoAplicavel["estado"] | "nao_aplicavel";
@@ -288,7 +288,7 @@ export function simularCenariosPlano(
     },
     {
       id: "recesso_segue",
-      rotulo: "recesso: seguir encontros",
+      rotulo: "seguindo no recesso",
       dupla: comDecisaoRecesso(input.dupla, recesso, false),
       decisaoRecesso: "segue",
     },

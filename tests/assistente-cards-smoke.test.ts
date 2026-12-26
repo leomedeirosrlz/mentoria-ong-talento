@@ -339,7 +339,7 @@ describe("UiCard: plano com caminho viável (1126)", () => {
 
   it("abre pelo caminho que fecha em vez da coordenação", () => {
     const out = html(bloco());
-    expect(out).toContain("recesso: seguir · fusão em pares");
+    expect(out).toContain("Recesso: seguir · fusão em pares");
     expect(out).toContain("Encontros no recesso");
     expect(out).toContain("Também fecha:");
     expect(out).not.toContain("Conversa com a coordenação");

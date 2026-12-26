@@ -850,7 +850,7 @@ export default async function JovemAgenda() {
                       </div>
                     ) : (
                       <details className="group/slots">
-                        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
+                        <summary className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
                           <span>Ver horários {esp.deQuem}</span>
                           <CaretDown
                             aria-hidden

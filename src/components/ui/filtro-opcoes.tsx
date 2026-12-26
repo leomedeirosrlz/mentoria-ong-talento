@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "@phosphor-icons/react";
+import { ESCOLHA_ROTULO, escolha } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 
@@ -29,9 +30,7 @@ export function OpcaoPilula({
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-2.5 text-sm transition-colors sm:min-h-9",
-        "hover:bg-muted has-checked:border-foreground has-checked:bg-foreground has-checked:font-medium has-checked:text-background",
-        "has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background",
+        ESCOLHA_ROTULO,
         className
       )}
     >

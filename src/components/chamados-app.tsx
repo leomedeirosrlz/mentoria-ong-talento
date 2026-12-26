@@ -330,9 +330,9 @@ export function ChamadosApp({
               onClick={() => setAba(v)}
               onKeyDown={(e) => teclaAba(e, i)}
               className={cn(
-                "h-auto min-h-11 flex-1 gap-1.5 rounded-md px-2 md:pointer-fine:min-h-8",
+                "h-auto min-h-11 flex-1 gap-1.5 rounded-[0.625rem] px-2 md:pointer-fine:min-h-8",
                 aba === v
-                  ? "bg-foreground text-background hover:bg-foreground hover:text-background"
+                  ? "bg-(--tecla-fundo) font-semibold text-foreground shadow-[var(--tecla)] hover:bg-(--tecla-fundo)"
                   : "text-muted-foreground"
               )}
             >
@@ -340,7 +340,7 @@ export function ChamadosApp({
               <span
                 className={cn(
                   "text-xs tabular-nums",
-                  aba === v ? "text-background/70" : "text-muted-foreground"
+                  aba === v ? "text-foreground/70" : "text-muted-foreground"
                 )}
               >
                 {contAba[v]}

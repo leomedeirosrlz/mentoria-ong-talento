@@ -1824,7 +1824,7 @@ export function AssistenteConversa({
           className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-popover to-transparent"
         />
         {/* "ir ao fim": o scroll para de seguir quando o usuário sobe —
-            a pill devolve pro fundo com um toque (msg nova não rouba a
+            o botão desce até o fim com um toque (msg nova não rouba a
             posição de quem está lendo) */}
         <AnimatePresence>
           {longeDoFim && (
@@ -1833,19 +1833,19 @@ export function AssistenteConversa({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.96, transition: T.micro }}
               transition={T.enter}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2"
+              className="absolute right-3 bottom-2"
             >
               <Button
                 variant="outline"
-                size="sm"
+                size="icon"
+                aria-label="Descer até o fim da resposta"
                 onClick={() => {
                   const el = logRef.current;
                   el?.scrollTo({ top: el.scrollHeight, behavior: semAnimacao() ? "auto" : "smooth" });
                 }}
-                className="h-auto gap-1.5 rounded-full bg-card px-3 py-1.5 text-[11px] font-medium text-muted-foreground shadow-[var(--shadow-overlay)] hover:text-foreground"
+                className="rounded-full md:pointer-fine:rounded-full"
               >
-                <ArrowDown size={12} aria-hidden />
-                Ver recentes
+                <ArrowDown aria-hidden />
               </Button>
             </motion.div>
           )}
