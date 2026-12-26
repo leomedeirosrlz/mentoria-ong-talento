@@ -165,6 +165,79 @@ const confirmacaoDemo = (tool: string, resumo: string): UiBloco => ({
 const nomeDe = (x: { nome: string; nome_social: string | null } | null | undefined) =>
   x?.nome_social ?? x?.nome ?? null;
 
+const NAO_ACONTECEU_RE =
+  /n[aã]o (aconteceu|rolou|apareceu|veio|teve encontro)|faltou/;
+const PEDE_COMBINADO_RE =
+  /(anota|cria|adiciona|registra|combina)\w*\b.*(combinado|que (?:el[ea]|[ao]) |vai )|^\s*(novo )?combinado\b.*:/;
+const PEDE_HORARIOS_RE =
+  /hor[aá]rios? .*(bat|comum|livre|jovem)|quando (d[aá]|posso|podemos).*(marcar|encontr)|que dia .*(?<!\p{L})(marcar|encontrar|bate|d[aá] (?:pra|para)|livre|pode)(?!\p{L})|(?:quando|que horas) .*(?<!\p{L})(pode|livre)(?!\p{L})/u;
+// "a marca" e "minha agenda" são nome, não pedido; "desmarca" é o contrário
+const PEDE_AGENDA_RE =
+  /(?<!\p{L})(?:(?<!(?<!\p{L})(?:a|na|da|minha|sua|nossa) )(?:re)?(?:marca|agenda)|(?:re)?(?:marcar|marque|agendar|agende))(?!\p{L})/u;
+const DIA_RE =
+  /\d{1,2}\/\d{1,2}|(?<!\p{L})(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|hoje|amanh[aã])(?!\p{L})/u;
+// o dia vem colado: "pode me mostrar a agenda de quinta" não é disponibilidade
+const PODE_NO_DIA_RE =
+  /(?<!\p{L})(pode|consegue|(?:t[aá]|est[aá]) livre) (?:(?:na|no) )?(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)/u;
+
+/** A data pedida (YYYY-MM-DD): dd/mm, hoje, amanhã ou o próximo dia da
+ *  semana com esse nome. */
+function diaPedido(p: string, hoje: string): string | null {
+  const somar = (n: number) =>
+    toDateStr(new Date(Date.parse(`${hoje}T12:00:00-03:00`) + n * 86_400_000));
+  const numerica = p.match(/(\d{1,2})\/(\d{1,2})/);
+  if (numerica) {
+    const [d, m] = [numerica[1].padStart(2, "0"), numerica[2].padStart(2, "0")];
+    const ano = Number(hoje.slice(0, 4));
+    // 05/01 pedido em dezembro é do ano que vem
+    const data = `${`${ano}-${m}-${d}` < hoje ? ano + 1 : ano}-${m}-${d}`;
+    return Number.isNaN(Date.parse(data)) ? null : data;
+  }
+  const semAcento = normaliza(p);
+  if (/\bdepois de amanha\b/.test(semAcento)) return somar(2);
+  if (/\bamanha\b/.test(semAcento)) return somar(1);
+  if (/\bhoje\b/.test(semAcento)) return hoje;
+  const nomes = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+  const alvo = nomes.findIndex((n) => new RegExp(`\\b${n}\\b`).test(semAcento));
+  if (alvo < 0) return null;
+  for (let i = 1; i <= 7; i++) {
+    const data = somar(i);
+    if (new Date(`${data}T12:00:00Z`).getUTCDay() === alvo) return data;
+  }
+  return null;
+}
+
+/** "19h", "19h30", "14:30" e "às 19" → HH:mm. */
+function horaPedida(p: string): string | null {
+  const m =
+    p.match(/(?<![\d/])(\d{1,2})\s*(?:h|:)\s*(\d{2})?/) ??
+    p.match(/(?<!\p{L})[àa]s (\d{1,2})(?![\d/])/u) ??
+    p.match(/(?<![\d/])(\d{1,2})(?= d[ae] (?:manh[aã]|tarde|noite))/);
+  if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return null;
+  // "7 da noite" é 19h
+  const h = Number(m[1]);
+  const hora = h < 12 && /d[ae] (tarde|noite)/.test(p) ? h + 12 : h;
+  return `${String(hora).padStart(2, "0")}:${m[2] ?? "00"}`;
+}
+
+/** O que foi combinado, sem o comando em volta. Vazio quando a frase só pede
+ *  pra criar. */
+function textoDoCombinado(pergunta: string): string {
+  // a escolha da dupla devolve a frase com "(Nome)" no fim
+  const frase = pergunta.replace(/\s*\([^)]*\)\s*$/, "");
+  const achado =
+    // o espaço depois dos dois-pontos separa do horário "19:30"
+    frase.match(/combinado[^:]{0,40}:\s+(.+)$/i) ??
+    frase.match(/(?<!\p{L})que\s+(.+)$/iu) ??
+    frase.match(
+      /combinado(?:\s+(?:pr[ao]|para\s+[ao]|d[ao]|com(?:\s+[ao])?)\s+\p{L}+)?[\s,]+(?!(?:pr[ao]|para|d[ao]|com)(?!\p{L}))(.+)$/iu
+    );
+  return (achado?.[1] ?? "")
+    .replace(/^de\s+/i, "")
+    .replace(/[.!?]+$/, "")
+    .trim();
+}
+
 /** Pedidos em que a pessoa manda a Liza FAZER ou preparar algo da dupla. Vem
  *  antes dos blocos de consulta: "marca que não aconteceu" tem a palavra
  *  encontro, mas não é pedido de agenda. */
@@ -176,29 +249,38 @@ function acaoDaDuplaDemo(
 ): RespostaDemo | null {
   const p = pergunta.toLowerCase();
   const ehMentor = role === "mentor_dpp";
+  const ehMentorDeAlguem = ehMentor || role === "mentor_especialista";
   // a ordem importa: "marca que o encontro de quinta não aconteceu" também
   // casa com agendar, e "o jovem não veio" também fala de encontro
   const intencao =
-    /n[aã]o (aconteceu|rolou|apareceu|veio)|faltou/.test(p)
+    ehMentorDeAlguem && NAO_ACONTECEU_RE.test(p)
       ? "nao_aconteceu"
       : /s[ií]ntese|sintetiz|evolu[ií]|resum\w* (?:d?os )?encontros|prepar\w* (?:pr[ao]|o) (?:pr[oó]ximo )?encontro/.test(p)
         ? "sintese"
-        : ehMentor && /(anota|cria|adiciona|registra|combina)\w*\b.*(combinado|que (?:el[ea]|[ao]) |vai )/.test(p)
+        : ehMentorDeAlguem && PEDE_COMBINADO_RE.test(p)
           ? "combinado"
-          : ehMentor && /hor[aá]rios? .*(bat|comum|livre|jovem)|quando (d[aá]|posso|podemos).*(marcar|encontr)|que dia/.test(p)
+          : ehMentor && PEDE_HORARIOS_RE.test(p)
             ? "horarios"
-            : ehMentor && /(marca|marcar|agenda|agendar)\b.*(\d{1,2}\/\d{1,2}|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)/.test(p)
+            : ehMentor && PEDE_AGENDA_RE.test(p) && DIA_RE.test(p)
               ? "agendar"
-              : null;
+              : ehMentor && PODE_NO_DIA_RE.test(p)
+                ? "horarios"
+                : null;
   if (!intencao) return null;
 
+  // o jovem pode ter dupla nas duas trilhas, com o mesmo nome: vale a DPP, e a
+  // especialista só quando não há outra (lá horário sai da sessão)
   const dpp = duplas.filter((d) => d.trilha !== "especialista");
-  const alvo = resolverDuplaNomeada(pergunta, dpp) ?? (dpp.length === 1 ? dpp[0] : null);
+  const opcoes =
+    dpp.length || intencao === "horarios" || intencao === "agendar" ? dpp : duplas;
+  if (!opcoes.length) return null;
+  const alvo =
+    resolverDuplaNomeada(pergunta, opcoes) ?? (opcoes.length === 1 ? opcoes[0] : null);
   if (!alvo) {
     return {
       content: `De qual dupla?\n\n\`\`\`escolha\n${JSON.stringify({
         pergunta: "Qual dupla?",
-        opcoes: dpp.slice(0, 5).map((d) => {
+        opcoes: opcoes.slice(0, 5).map((d) => {
           const nome = nomeDe(d.mentorado) ?? "Dupla";
           return {
             rotulo: nome,
@@ -288,8 +370,19 @@ function acaoDaDuplaDemo(
   }
 
   if (intencao === "agendar") {
-    const data = p.match(/(\d{1,2})\/(\d{1,2})/);
-    const hora = p.match(/\b(\d{1,2})\s*(?:h|:00)/);
+    const dia = diaPedido(p, toDateStr(agora));
+    const hora = horaPedida(p);
+    // remarcar muda o encontro que está marcado, não abre o seguinte
+    const marcado = /remar[cq]/.test(p)
+      ? alvo.encontros
+          .filter(
+            (e) =>
+              (e.status === "agendado" || e.status === "remarcado") &&
+              e.data_hora != null &&
+              e.data_hora >= agora.toISOString()
+          )
+          .sort((a, b) => String(a.data_hora).localeCompare(String(b.data_hora)))[0]
+      : undefined;
     const proximo =
       Math.max(
         0,
@@ -297,8 +390,13 @@ function acaoDaDuplaDemo(
           .filter((e) => e.status !== "cancelado")
           .map((e) => e.numero)
       ) + 1;
-    if (!hora || !data) {
-      const horas = /manh[aã]/.test(p) ? [9, 10, 11] : /tarde/.test(p) ? [14, 15, 16] : [18, 19, 20];
+    if (!hora || !dia) {
+      // "amanhã" não é período da manhã
+      const horas = /(?<!\p{L})manh[aã](?!\p{L})/u.test(p)
+        ? [9, 10, 11]
+        : /tarde/.test(p)
+          ? [14, 15, 16]
+          : [18, 19, 20];
       return {
         content: `Que horas fica melhor?\n\n\`\`\`escolha\n${JSON.stringify({
           pergunta: "Que horas?",
@@ -310,19 +408,16 @@ function acaoDaDuplaDemo(
         ui: [],
       };
     }
-    const [dia, mes] = [data[1].padStart(2, "0"), data[2].padStart(2, "0")];
-    const hoje = toDateStr(agora);
-    const anoAtual = Number(hoje.slice(0, 4));
-    // 05/01 pedido em dezembro é do ano que vem
-    const ano = `${anoAtual}-${mes}-${dia}` < hoje ? anoAtual + 1 : anoAtual;
-    const iso = `${ano}-${mes}-${dia}T${hora[1].padStart(2, "0")}:00:00-03:00`;
-    const semana = DIAS_SEMANA_LABELS[diaSemanaDe(`${ano}-${mes}-${dia}`)].toLowerCase();
+    const iso = `${dia}T${hora}:00-03:00`;
+    const semana = DIAS_SEMANA_LABELS[diaSemanaDe(dia)].toLowerCase();
     return {
       content: `Confira e confirme no cartão. ${curto} recebe o aviso na hora.`,
       ui: [
         confirmacaoDemo(
           "agendar_encontro",
-          `Agendar o ${proximo}º encontro com ${jovem} em ${semana}, ${formatDiaHora(iso)}`
+          marcado
+            ? `Remarcar o ${marcado.numero}º encontro com ${jovem} pra ${semana}, ${formatDiaHora(iso)}`
+            : `Agendar o ${proximo}º encontro com ${jovem} em ${semana}, ${formatDiaHora(iso)}`
         ),
       ],
     };
@@ -354,11 +449,13 @@ function acaoDaDuplaDemo(
     };
   }
 
-  const texto = pergunta
-    .replace(/^.*?\b(?:combinado(?: pr[ao] \w+)?:?|que)\s+/i, "")
-    .replace(/\s*\([^)]*\)\s*$/, "")
-    .replace(/[.!?]+$/, "")
-    .trim();
+  const texto = textoDoCombinado(pergunta);
+  if (!texto) {
+    return {
+      content: `O que ficou combinado com ${curto}? Escreva assim: "anota o combinado de ${curto}: refazer o currículo".`,
+      ui: [],
+    };
+  }
   const feitos = alvo.encontros.filter((e) => e.status === "realizado");
   const numero = Math.max(1, ...feitos.map((e) => e.numero));
   return {
@@ -386,7 +483,8 @@ function resolverDuplaNomeada(
   const pn = normaliza(pergunta);
   const nomeia = (nome: string | null | undefined) => {
     const n = primeiroNome(nome);
-    return n.length > 1 && pn.includes(n);
+    // palavra inteira: "Ana" não está em "semana"
+    return n.length > 1 && new RegExp(`(?<![a-z0-9])${n}(?![a-z0-9])`).test(pn);
   };
   return (
     duplas.find((d) => nomeia(d.mentorado?.nome_social ?? d.mentorado?.nome)) ??

@@ -265,3 +265,175 @@ describe("responderDemoIa — ficar em dia (026/FR-016)", () => {
     expect(r!.ui).toEqual([]);
   });
 });
+
+describe("responderDemoIa — pedidos de ação da dupla", () => {
+  const resumos = (ui: UiBloco[]) =>
+    ui.flatMap((b) => (b.kind === "confirmacao" ? [`${b.tool}: ${b.resumo}`] : []));
+  const kinds = async (frase: string) => (await responderDemoIa(frase))?.ui.map((b) => b.kind) ?? [];
+  const opcoes = (content: string) =>
+    (blocoJson(content, "escolha").opcoes as { valor: string }[]).map((o) => o.valor);
+
+  it.each([
+    "marca que o encontro de quinta do Matheus não aconteceu",
+    "o Matheus nao veio",
+    "o Matheus faltou",
+    "o encontro com o Matheus não rolou",
+  ])("'%s' vira prévia de não aconteceu, nunca de agendamento", async (frase) => {
+    const r = await responderDemoIa(frase);
+    expect(resumos(r!.ui)).toEqual([
+      expect.stringMatching(/^marcar_nao_aconteceu: .*3º encontro com Matheus.*não aconteceu$/),
+    ]);
+  });
+
+  it("sem nome, pergunta a dupla e a opção escolhida chega na mesma ação", async () => {
+    const r = await responderDemoIa("marca que o encontro de quinta não aconteceu");
+    expect(r!.ui).toEqual([]);
+    const matheus = opcoes(r!.content).find((v) => v.includes("Matheus"))!;
+    expect(resumos((await responderDemoIa(matheus))!.ui)[0]).toMatch(/^marcar_nao_aconteceu/);
+  });
+
+  it.each([
+    "que horários batem com a Bia?",
+    "que horarios batem com a Bia",
+    "quando posso marcar com a Bia?",
+    "quando a Bia pode?",
+    "a Bia pode quinta à noite?",
+    "que dia posso marcar com a Bia?",
+  ])("'%s' mostra o cartão de horários", async (frase) => {
+    expect(await kinds(frase)).toEqual(["horarios"]);
+  });
+
+  it("horários sem nome pergunta de qual dupla", async () => {
+    const r = await responderDemoIa("que horários batem com meu jovem?");
+    expect(opcoes(r!.content)).toHaveLength(2);
+    expect(await kinds(opcoes(r!.content)[0])).toEqual(["horarios"]);
+  });
+
+  it.each([
+    "faz uma síntese dos encontros da Bia",
+    "faz uma sintese dos encontros da bia",
+    "resume os encontros com a Bia",
+    "como a mentoria da Bia evoluiu?",
+  ])("'%s' mostra o cartão de síntese", async (frase) => {
+    expect(await kinds(frase)).toEqual(["sintese"]);
+  });
+
+  it.each([
+    "anota o combinado da Bia: refazer o currículo até sexta",
+    "anota um combinado com a Bia: refazer o currículo até sexta",
+    "combinado para a Bia: refazer o currículo até sexta",
+    "anota o combinado: refazer o currículo até sexta (Bia)",
+  ])("'%s' guarda só o que foi combinado", async (frase) => {
+    const r = await responderDemoIa(frase);
+    expect(resumos(r!.ui)).toEqual([
+      expect.stringContaining('"Refazer o currículo até sexta"'),
+    ]);
+  });
+
+  it("horário dentro do combinado não corta o texto", async () => {
+    const r = await responderDemoIa("anota o combinado com a Bia de estudar às 19:30");
+    expect(resumos(r!.ui)).toEqual([expect.stringContaining('"Estudar às 19:30"')]);
+  });
+
+  it("'marca quinta à tarde' vai até a prévia: dupla, depois hora", async () => {
+    const dupla = opcoes((await responderDemoIa("marca quinta à tarde"))!.content).find(
+      (v) => v.includes("Matheus")
+    )!;
+    const hora = opcoes((await responderDemoIa(dupla))!.content)[1];
+    expect(resumos((await responderDemoIa(hora))!.ui)).toEqual([
+      expect.stringMatching(/^agendar_encontro: .*Matheus.*10\/12 às 15:00$/),
+    ]);
+  });
+
+  it("remarcar muda o encontro marcado em vez de abrir o seguinte", async () => {
+    const novo = await responderDemoIa("marca com a Bia quinta às 19h");
+    const re = await responderDemoIa("remarca o encontro da Bia pra quinta às 19h");
+    expect(resumos(re!.ui)[0]).toMatch(/Remarcar o \dº encontro com Bia/);
+    const numero = (r: typeof re) => Number(resumos(r!.ui)[0].match(/(\d+)º/)![1]);
+    expect(numero(re)).toBeLessThan(numero(novo));
+  });
+
+  it("o auxiliar não vê o mesmo jovem duas vezes na escolha", async () => {
+    demo.role = "supervisor";
+    const r = await responderDemoIa("faz uma síntese dos encontros");
+    const valores = opcoes(r!.content);
+    expect(new Set(valores).size).toBe(valores.length);
+  });
+
+  it("pedir pra criar sem dizer o quê pergunta, não inventa texto", async () => {
+    const r = await responderDemoIa("cria um combinado pra Bia");
+    expect(r!.ui).toEqual([]);
+    expect(r!.content).toContain("O que ficou combinado");
+  });
+
+  it("dia sem hora pergunta a hora, e a resposta fecha o agendamento", async () => {
+    const r = await responderDemoIa("marca quinta à tarde com a Bia");
+    expect(r!.ui).toEqual([]);
+    const [primeira] = opcoes(r!.content);
+    expect(primeira).toContain("às 14h");
+    expect(resumos((await responderDemoIa(primeira))!.ui)).toEqual([
+      expect.stringMatching(/^agendar_encontro: .*quinta, 10\/12 às 14:00$/),
+    ]);
+  });
+
+  it.each([
+    ["marca com a Bia 10/12 às 19h30", "10/12 às 19:30"],
+    ["agenda a Bia 10/12 14:30", "10/12 às 14:30"],
+    ["vamos marcar com a Bia sexta às 19", "11/12 às 19:00"],
+    ["marca com a Bia amanhã às 19h", "07/12 às 19:00"],
+    ["me ajuda a marcar com a Bia quinta às 19h", "10/12 às 19:00"],
+    ["marca com a Bia quinta às 7 da noite", "10/12 às 19:00"],
+    ["marca com a Bia quinta 3 da tarde", "10/12 às 15:00"],
+    ["marca com a Bia depois de amanhã às 19h", "08/12 às 19:00"],
+    // o que o toque no cartão de horários escreve
+    ["Quero marcar com Bia quinta, 10/12, à tarde, às 15h", "10/12 às 15:00"],
+  ])("'%s' agenda em %s", async (frase, quando) => {
+    const r = await responderDemoIa(frase);
+    expect(resumos(r!.ui)).toEqual([expect.stringContaining(quando)]);
+  });
+
+  it.each([
+    "desmarca o encontro de quinta da Bia",
+    "como está minha agenda de quinta?",
+    "pode me mostrar a agenda de quinta?",
+    "que dia é o próximo encontro da Bia?",
+    "a marca do curso é na quinta",
+  ])("'%s' não vira pedido de ação", async (frase) => {
+    const r = await responderDemoIa(frase);
+    expect(resumos(r?.ui ?? [])).toEqual([]);
+    expect(r?.ui.some((b) => b.kind === "horarios") ?? false).toBe(false);
+    expect(r?.content ?? "").not.toMatch(/Que horas|De qual dupla|cartão/);
+  });
+
+  it("nome dentro de outra palavra não escolhe a dupla", async () => {
+    // "Bia" está em "Fobia"
+    const r = await responderDemoIa("faz uma síntese dos encontros sobre fobia");
+    expect(r!.content).toContain("De qual dupla?");
+  });
+
+  it.each(["coordenacao", "supervisor", "mentorado"])(
+    "%s não recebe ação de mentor",
+    async (role) => {
+      demo.role = role;
+      for (const frase of [
+        "o Matheus não veio",
+        "marca com a Bia 10/12 às 19h",
+        "anota o combinado da Bia: refazer o currículo",
+        "que horários batem com a Bia?",
+      ]) {
+        const r = await responderDemoIa(frase);
+        expect(resumos(r?.ui ?? []), frase).toEqual([]);
+        expect(r?.ui.some((b) => b.kind === "horarios") ?? false, frase).toBe(false);
+      }
+    }
+  );
+
+  it("especialista nunca recebe pergunta de dupla sem opção", async () => {
+    demo.role = "mentor_especialista";
+    for (const frase of ["faz uma síntese dos encontros", "o jovem não veio"]) {
+      const r = await responderDemoIa(frase);
+      if (r?.content.includes("```escolha")) expect(opcoes(r.content).length).toBeGreaterThan(0);
+      expect(r).not.toBeNull();
+    }
+  });
+});
