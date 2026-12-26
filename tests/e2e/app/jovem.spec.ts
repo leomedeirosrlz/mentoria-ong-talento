@@ -440,12 +440,13 @@ test.describe("mentorado — shell /jovem", () => {
         )
         .first()
     ).toBeVisible();
-    // a recorrente: a fixture deixa o enc. 16 realizado sem a estrela; a
-    // nota é pedida no topo (ou já está em "Suas avaliações", se um spec
-    // paralelo avaliou)
+    // o topo pede uma coisa por vez: o instrumento aberto vem antes da nota
+    // do enc. 16; sem nenhum dos dois (um spec paralelo avaliou), o caminho
+    // é o histórico
     await expect(
       page
         .getByRole("heading", { name: /^(Falta a sua nota|Faltam \d+ notas suas)$/ })
+        .or(page.getByRole("link", { name: "Responder", exact: true }))
         .or(page.getByRole("button", { name: /Suas avaliações/ }))
         .first()
     ).toBeVisible();
