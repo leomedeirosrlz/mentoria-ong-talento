@@ -546,7 +546,7 @@ function ComoCalcula() {
       >
         <Info size={18} aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-4">
+      <PopoverContent align="end" tabIndex={0} className="w-[min(22rem,calc(100vw-2rem))] p-4">
         <p className="text-sm font-semibold">Como calculamos as datas</p>
         <dl className="mt-3 grid gap-3 text-sm">
           {REGRAS.map((r) => (

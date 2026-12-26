@@ -97,20 +97,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    // passo 2 — o tour das telas reais: os itens são botões que trocam o
-    // print (a grade vem logo depois); o voltar volta a existir
-    await expect(
-      page.getByRole("heading", { name: "O que você pode fazer aqui" })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Voltar um passo" })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /Sua página inicial/ })
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Continuar" }).click();
-
-    // passo 3 — a grade semanal (seg–dom × manhã/tarde/noite): marca e
+    // passo 2 — a grade semanal (seg–dom × manhã/tarde/noite): marca e
     // segue — o "Continuar" aqui grava pela RPC do jovem
     await expect(
       page.getByRole("heading", { name: "Quando dá pra você?" })
@@ -120,7 +107,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
       .click();
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    // passo 4 — o termo autoemitido no login (436): a assinatura entra no
+    // passo 3 — o termo autoemitido no login (436): a assinatura entra no
     // wizard quando há pendência; "Assinar depois" adia sem esconder a
     // pendência (o fechamento lembra dela e a home carrega o card)
     await expect(
@@ -128,7 +115,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Assinar depois" }).click();
 
-    // passo 5 — contato: WhatsApp da ficha formatado + o toggle do opt-in
+    // passo 4 — contato: WhatsApp da ficha formatado + o toggle do opt-in
     // (mesma semântica do card Privacidade do perfil)
     await expect(
       page.getByRole("heading", { name: "Seu contato tá certo?" })
@@ -176,11 +163,6 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     await page.waitForURL((u) => u.pathname === "/jovem", { timeout: 15_000 });
 
     // pula a grade — permitido, mas a pendência não é silenciosa
-    await page.getByRole("button", { name: "Continuar" }).click();
-    // o tour das telas fica entre as boas-vindas e a grade
-    await expect(
-      page.getByRole("heading", { name: "O que você pode fazer aqui" })
-    ).toBeVisible();
     await page.getByRole("button", { name: "Continuar" }).click();
     await expect(
       page.getByRole("heading", { name: "Quando dá pra você?" })

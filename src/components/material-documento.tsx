@@ -69,12 +69,8 @@ export function DocumentoHero({
       <h1 className="mt-3 text-xl font-semibold tracking-tight text-balance text-white sm:text-2xl">
         {titulo}
       </h1>
-      <div
-        aria-hidden
-        className="mt-4 h-[3px] w-14 rounded-full bg-gradient-to-r from-[var(--brand-lime)] to-[var(--info)]"
-      />
       {destaque ? (
-        <p className="mt-3 border-l-[3px] border-[var(--brand-lime)] pl-3 text-sm text-zinc-300">
+        <p className="mt-3 text-sm text-zinc-300">
           {destaque}
         </p>
       ) : null}
@@ -171,10 +167,10 @@ export const TOM_DOC: Record<
 > = {
   lima: {
     banda: "bg-[var(--brand-lime)]/16",
-    forte: "text-[var(--ring)]",
+    forte: "text-[var(--lime-text)]",
     barra: "bg-[var(--brand-lime)]",
     chip: "bg-[var(--brand-lime)] text-[var(--brand-ink)]",
-    dot: "border-[var(--ring)]/45 bg-[var(--brand-lime)]/15 text-[var(--ring)]",
+    dot: "border-[var(--ring)]/45 bg-[var(--brand-lime)]/15 text-[var(--lime-text)]",
     trilho: "bg-[var(--ring)]/35",
   },
   destaque: {
@@ -187,15 +183,15 @@ export const TOM_DOC: Record<
   },
   info: {
     banda: "bg-[var(--info)]/12",
-    forte: "text-[var(--info)]",
+    forte: "text-[var(--info-text)]",
     barra: "bg-[var(--info)]",
     chip: "bg-[var(--info)] text-[var(--status-foreground)]",
-    dot: "border-[var(--info)]/45 bg-[var(--info-bg)] text-[var(--info)]",
+    dot: "border-[var(--info)]/45 bg-[var(--info-bg)] text-[var(--info-text)]",
     trilho: "bg-[var(--info-border)]",
   },
 };
 
-// tone → border+background+icon (the app's status tokens cover the guide's
+// tone → background+icon (the app's status tokens cover the guide's
 // 4 tones: info teal, warn amber, tip lime/pale green, note italic gray).
 // Tints sit a step above the pale -bg tokens so the boxes read colored.
 const CALLOUT_TOM: Record<
@@ -203,29 +199,29 @@ const CALLOUT_TOM: Record<
   { box: string; Icone: typeof Info; iconeCls: string }
 > = {
   info: {
-    box: "border-[var(--info)] bg-[var(--info)]/12",
+    box: "bg-[var(--info)]/12",
     Icone: Info,
     iconeCls: "text-[var(--info)]",
   },
   warn: {
-    box: "border-[var(--warn)] bg-[var(--warn)]/12",
+    box: "bg-[var(--warn)]/12",
     Icone: Warning,
     iconeCls: "text-[var(--warn)]",
   },
   tip: {
-    box: "border-[var(--brand-lime)] bg-[var(--brand-lime)]/20",
+    box: "bg-[var(--brand-lime)]/20",
     Icone: Lightbulb,
-    iconeCls: "text-[var(--ring)]",
+    iconeCls: "text-[var(--lime-text)]",
   },
   note: {
-    box: "border-[var(--pausa-border)] bg-muted italic text-muted-foreground",
+    box: "bg-muted italic text-muted-foreground",
     Icone: ChatCenteredDots,
     iconeCls: "text-[var(--pausa-text)]",
   },
 };
 
-/** The guide's encounter card — thick lime side bar (amber on the 16th,
- *  the closing), "Nº ENCONTRO" eyebrow, title, body and the footer with
+/** The guide's encounter card — "Nº ENCONTRO" eyebrow (amber on the 16th,
+ *  the closing), title, body and the footer with
  *  the Tarefa / Passo a passo slots (link to the native route). */
 function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
   const encerramento = b.numero === "16";
@@ -234,7 +230,7 @@ function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
       <span
         className={cn(
           "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em]",
-          encerramento ? "text-[var(--warn-text)]" : "text-[var(--ring)]"
+          encerramento ? "text-[var(--warn-text)]" : "text-[var(--lime-text)]"
         )}
       >
         <CalendarCheck size={13} aria-hidden />
@@ -247,10 +243,7 @@ function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
   );
   return (
     <article
-      className={cn(
-        "border-l-4 py-1 pl-3.5 sm:rounded-xl sm:border-l-[6px] sm:bg-card sm:px-5 sm:py-4 sm:shadow-[var(--shadow-border)]",
-        encerramento ? "border-[var(--destaque)]" : "border-[var(--brand-lime)]"
-      )}
+      className="border-t border-border pt-4 sm:rounded-xl sm:border-t-0 sm:bg-card sm:px-5 sm:py-4 sm:shadow-[var(--shadow-border)]"
     >
       {b.anchor ? (
         <h3 id={b.anchor} className="group scroll-mt-20 md:scroll-mt-8">
@@ -346,14 +339,14 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
   switch (b.kind) {
     case "subtitulo":
       // cabeçalhos dos documentos gerados (roteiro do plano): a mesma
-      // gramática dos h2/h3 do corpus — nivel 2 com a régua lime, nivel
+      // gramática dos h2/h3 do corpus — nivel 2 com a régua neutra, nivel
       // 3 só negrito (o h1 fica no hero do documento)
       return b.nivel === 3 ? (
         <h4 className="pt-1 text-[15px] font-semibold tracking-tight sm:text-base">
           {b.texto}
         </h4>
       ) : (
-        <h3 className="border-b-2 border-[var(--brand-lime)] pb-2 pt-2 text-lg font-semibold tracking-tight sm:text-xl">
+        <h3 className="border-b border-border pb-2 pt-2 text-lg font-semibold tracking-tight sm:text-xl">
           {b.texto}
         </h3>
       );
@@ -364,7 +357,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
           <EnvelopeSimple
             size={16}
             aria-hidden
-            className="shrink-0 text-[var(--ring)]"
+            className="shrink-0 text-[var(--lime-text)]"
           />
           <span>
             <b className="font-semibold">Assunto:</b> {b.texto}
@@ -376,7 +369,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
       return (
         <div
           className={cn(
-            "flex gap-2.5 rounded-r-lg rounded-l-sm border-l-4 px-3 py-2.5 text-sm leading-relaxed sm:rounded-r-xl sm:rounded-l-md sm:px-4 sm:py-3 print:shadow-none",
+            "flex gap-2.5 rounded-lg px-3 py-2.5 text-sm leading-relaxed sm:rounded-xl sm:px-4 sm:py-3 print:shadow-none",
             box
           )}
         >
@@ -393,12 +386,12 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
       return <NumeroCard b={b} tom={tom} />;
     case "quote":
       return (
-        <blockquote className="border-l-4 border-[var(--brand-lime)] py-1.5 pl-3.5 sm:pl-4 print:shadow-none">
+        <blockquote className="rounded-lg bg-muted/50 px-3.5 py-3 sm:rounded-xl sm:px-4">
           <Quotes
             size={18}
             weight="fill"
             aria-hidden
-            className="mb-1 text-[var(--ring)]"
+            className="mb-1 text-[var(--lime-text)]"
           />
           <p
             className="text-sm italic leading-relaxed"
@@ -452,7 +445,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
             // lime markers — the signature of the guide's lists
             b.ordenada === false
               ? "list-disc marker:text-[var(--brand-lime)]"
-              : "list-decimal marker:font-semibold marker:text-[var(--ring)]"
+              : "list-decimal marker:font-semibold marker:text-[var(--lime-text)]"
           )}
         >
           {b.itens.map((it, j) => (
@@ -463,7 +456,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
     }
     case "pergunta":
       return (
-        <p className="rounded-r-lg border-l-[3px] border-[var(--brand-lime)] bg-[var(--ok-bg)]/70 px-3 py-2 text-sm sm:px-4 sm:py-2.5">
+        <p className="rounded-lg bg-[var(--ok-bg)]/70 px-3 py-2 text-sm sm:px-4 sm:py-2.5">
           {b.texto}
         </p>
       );
@@ -485,8 +478,8 @@ function DocItemView({ item, tom }: { item: DocItem; tom: DocTom }) {
   return <DocBlocoView b={item} tom={tom} />;
 }
 
-/** The message templates of cap. 14 as an e-mail: gray card with the lime
- *  side bar, "Assunto:" as the header line (envelope icon + bold) and the
+/** The message templates of cap. 14 as an e-mail: gray card,
+ *  "Assunto:" as the header line (envelope icon + bold) and the
  *  message body below — reads like a real message, ready to copy. */
 function EmailCard({
   assunto,
@@ -498,12 +491,12 @@ function EmailCard({
   tom: DocTom;
 }) {
   return (
-    <div className="border-l-4 border-[var(--brand-lime)] pl-3.5 sm:overflow-hidden sm:rounded-xl sm:bg-muted/40 sm:pl-0 sm:shadow-[var(--shadow-border)] print:shadow-none">
+    <div className="max-sm:border-y max-sm:border-border max-sm:py-2.5 sm:overflow-hidden sm:rounded-xl sm:bg-muted/40 sm:shadow-[var(--shadow-border)] print:shadow-none">
       <p className="flex items-start gap-2 border-b border-border/60 pb-2.5 pt-0.5 text-sm sm:items-center sm:px-4 sm:py-2.5">
         <EnvelopeSimple
           size={16}
           aria-hidden
-          className="shrink-0 text-[var(--ring)]"
+          className="shrink-0 text-[var(--lime-text)]"
         />
         <span className="min-w-0">
           <b className="font-semibold">Assunto:</b>{" "}

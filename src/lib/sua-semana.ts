@@ -136,7 +136,7 @@ export function quemCombinou(input: {
   return nome ?? "a equipe";
 }
 
-// ---------- "O que precisa de você" (staff) ----------
+// ---------- "Planos e recessos" (staff) ----------
 
 /** Dias civis até a data (negativo = já passou) — âncora de meio-dia UTC. */
 function diasAte(iso: string, hoje: string): number {
@@ -319,7 +319,7 @@ export function recessoSemDecisao(input: {
   ).length;
 }
 
-/** Uma linha da fila "O que precisa de você". */
+/** Uma linha da fila "Planos e recessos". */
 export type ItemPrecisaDeVoce = {
   duplaId: string;
   /** "Carlos × Caio" — primeiro nome dos dois. */

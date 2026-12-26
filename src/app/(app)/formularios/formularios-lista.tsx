@@ -89,7 +89,7 @@ export function FormulariosLista({
                 <span
                   className={cn(
                     "text-[11px] tabular-nums",
-                    ativo ? "text-background/70" : "text-muted-foreground/70"
+                    ativo ? "text-background/80" : "text-muted-foreground"
                   )}
                 >
                   {n}
@@ -153,7 +153,7 @@ export function FormulariosLista({
                 className={cn(
                   "group block rounded-xl bg-card px-4 py-3.5 shadow-[var(--shadow-border)] transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:shadow-[var(--shadow-border-hover)] sm:px-5",
                   // encerrado é histórico — sai do foco visual sem sumir
-                  !f.ativo && "opacity-60"
+                  !f.ativo && "bg-muted/60 shadow-none saturate-50"
                 )}
               >
                 <div className="flex items-start justify-between gap-3">

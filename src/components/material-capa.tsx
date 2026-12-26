@@ -27,7 +27,6 @@ const EXT_IMG = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 // pr-9 reserva o canto do chip ⋯ que flutua right-2 top-2 sobre a capa
 const KICKER = "pr-9 text-[10px] font-semibold uppercase tracking-[0.14em]";
 const TITULO = "line-clamp-2 text-sm font-semibold leading-snug";
-const BARRA = "mt-1.5 block h-[3px] w-8 rounded-full";
 
 export function CapaMaterial({ m, Icone }: { m: Material; Icone: Icon }) {
   const ehDoc = m.path?.startsWith("doc:") ?? false;
@@ -78,7 +77,6 @@ export function CapaMaterial({ m, Icone }: { m: Material; Icone: Icon }) {
         <p className={cn(KICKER, "text-[var(--ic)]")}>instrumento oficial</p>
         <div>
           <p className={TITULO}>{m.titulo}</p>
-          <span aria-hidden className={cn(BARRA, "bg-[var(--ic)]")} />
         </div>
       </div>
     );
@@ -103,13 +101,6 @@ export function CapaMaterial({ m, Icone }: { m: Material; Icone: Icon }) {
         </p>
         <div>
           <p className={cn(TITULO, "text-zinc-100")}>{m.titulo}</p>
-          <span
-            aria-hidden
-            className={cn(
-              BARRA,
-              "bg-gradient-to-r from-[var(--brand-lime)] to-[var(--info)]"
-            )}
-          />
         </div>
       </div>
     );
@@ -131,7 +122,6 @@ export function CapaMaterial({ m, Icone }: { m: Material; Icone: Icon }) {
       <p className={cn(KICKER, "truncate text-muted-foreground")}>{host}</p>
       <div>
         <p className={TITULO}>{m.titulo}</p>
-        <span aria-hidden className={cn(BARRA, "bg-muted-foreground/30")} />
       </div>
     </div>
   );

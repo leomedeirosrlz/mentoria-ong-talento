@@ -259,7 +259,10 @@ function rotuloCurtoDoPasso(titulo: string, custom?: string): string {
   const primeira = limpo.split(/\s+/)[0] ?? limpo;
   if (primeira.toLowerCase() === "onde") return "Origem";
   if (primeira.toLowerCase() === "ficha") return "Mentor";
-  if (primeira.toLowerCase() === "responsável") return "Responsável";
+  // no celular estas não cabem sob a bolinha e saíam cortadas; o nome
+  // completo está logo abaixo, em "Passo N de M"
+  if (primeira.toLowerCase() === "identificação") return "Dados";
+  if (primeira.toLowerCase() === "disponibilidade") return "Horários";
   return primeira;
 }
 
@@ -495,9 +498,9 @@ export function WizardPassos({
                   aria-invalid={temErro || undefined}
                   aria-label={`Etapa ${i + 1} de ${passos.length}: ${p.titulo}${temErro ? ", contém campo obrigatório" : ""}`}
                   title={p.titulo}
-                  // alvo mínimo >=44px em largura e altura; slot fixo de 68px
+                  // alvo mínimo >=44px em largura e altura; slot fixo de 76px
                   // no mobile impede colisão de rótulos em wizards com 6-7 passos
-                  className="group flex min-h-11 w-[68px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-auto sm:min-w-14"
+                  className="group flex min-h-11 w-[76px] shrink-0 flex-col items-center gap-1 rounded-lg px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 sm:w-auto sm:min-w-14"
                 >
                   <span
                     className={cn(
@@ -526,7 +529,7 @@ export function WizardPassos({
                   <span
                     aria-hidden
                     className={cn(
-                      "max-w-[64px] truncate text-[11px] leading-tight",
+                      "max-w-[72px] truncate text-[11px] leading-tight",
                       temErro
                         ? "font-semibold text-[var(--danger-text)]"
                         : atual

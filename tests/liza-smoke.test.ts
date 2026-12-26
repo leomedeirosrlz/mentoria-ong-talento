@@ -15,9 +15,12 @@ const ESTADOS: LizaEstado[] = [
   "parado",
   "atento",
   "aberto",
+  "ouvindo",
   "consultando",
   "escrevendo",
+  "falando",
   "pronto",
+  "acolhendo",
   "erro",
   "sonolento",
 ];
@@ -54,7 +57,7 @@ describe("liza — contrato dos conceitos", () => {
       Math.max(
         ...[...html.matchAll(/M -([\d.]+) 0C/g)].map((m) => Number(m[1]))
       );
-    expect(rxOlho(fab)).toBeCloseTo(15.5);
+    expect(rxOlho(fab)).toBeCloseTo(15);
     expect(rxOlho(grande)).toBeCloseTo(rxOlho(fab));
   });
 });

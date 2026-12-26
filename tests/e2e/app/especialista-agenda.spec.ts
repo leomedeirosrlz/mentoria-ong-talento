@@ -79,12 +79,11 @@ function proximaDataDow(dow: number, hhmm = "19:00"): string {
 /** "dd/mm" do chip de slot ("terça 14/10 às 19:00") a partir de ISO date. */
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** O texto da data que a linha de encontro mostra ("20 de out. de 2026,
- *  19:00") — o mês abreviado varia, o resto é estável. Ancora pela data (e
- *  não pelo "Nº encontro") porque um spec paralelo pode ter encontro DPP
- *  com o mesmo nº na lista do jovem. */
+/** O texto da data que a linha de encontro mostra ("20/10 às 19:00").
+ *  Ancora pela data (e não pelo "Nº encontro") porque um spec paralelo pode
+ *  ter encontro DPP com o mesmo nº na lista do jovem. */
 const regexDataHora = (iso: string, hhmm: string) =>
-  new RegExp(`${iso.slice(8, 10)} de \\S+ de ${iso.slice(0, 4)}, ${hhmm}`);
+  new RegExp(`${ddmm(iso)} às ${hhmm}`);
 
 /** Filhos da 0071 primeiro — avaliacoes_encontro e avaliacao_links têm FK
  *  NO ACTION pra encontros; apagar o pai antes dá 409. */

@@ -64,7 +64,7 @@ export function AvaliarTokenFlow({
         <EstadoCard icon={CheckCircle} titulo="Avaliação já registrada" ok>
           <p>
             Você já contou como foi este encontro. Obrigado. Suas respostas
-            ficam entre você e a equipe da Realiza.vc.
+            ficam entre você e a equipe da Realiza.vc. Pode fechar esta página.
           </p>
         </EstadoCard>
       ) : chave === "erro" ? (
@@ -111,7 +111,7 @@ export function AvaliarTokenFlow({
                   <span className="font-medium text-foreground">
                     1 minuto · só a nota é obrigatória.
                   </span>{" "}
-                  {privacidadeAvaliacao(trilha)}
+                  {privacidadeAvaliacao(trilha, temMedia)}
                 </h3>
               </div>
             </div>

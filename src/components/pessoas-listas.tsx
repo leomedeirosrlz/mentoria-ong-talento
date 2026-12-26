@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
   Briefcase,
@@ -44,6 +45,7 @@ import {
 import { turmaLonga, turmaAno } from "@/lib/turma";
 import { cn, normaliza } from "@/lib/utils";
 import { fuzzyMatch } from "@/lib/fuzzy";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import { HighlightText } from "@/components/highlight-text";
 import {
   comparaNome,
@@ -87,8 +89,9 @@ const alvoProfile = (p: Profile): AlvoPessoa => ({
 
 // o card da fila só existe pra coordenação — quase 1k linhas fora do
 // chunk de quem visita /pessoas como mentor/supervisor (SSR mantido)
-const FilaEspera = dynamic(() =>
-  import("@/components/fila-espera").then((m) => m.FilaEspera)
+const FilaEspera = dynamic(
+  () => import("@/components/fila-espera").then((m) => m.FilaEspera),
+  { loading: () => <Skeleton className="h-64 w-full" /> }
 );
 
 /** Status de assinatura de uma pessoa, montado na page a partir do resumo:
@@ -252,7 +255,7 @@ function formatarWhatsApp(wa: string): string {
 /** Estilo do chip de status — o primário é o badge cheio da régua; os
  *  secundários (pendências que coexistem) vêm esmaecidos. */
 const STATUS_CHIP_CLS: Record<StatusPessoa, string> = {
-  inativo: "border-[var(--danger)]/50 text-[var(--danger)]",
+  inativo: "border-[var(--danger)]/50 text-[var(--danger-text)]",
   convidado: "text-muted-foreground",
   nao_acessou: "border-[var(--warn)]/60 text-[var(--warn-text)]",
   termo_pendente: "border-[var(--warn)]/60 text-[var(--warn-text)]",
@@ -273,7 +276,7 @@ function StatusChips({ status }: { status: StatusPessoas }) {
         <Badge
           key={s}
           variant="outline"
-          className={cn("text-[11px] shrink-0 opacity-80", STATUS_CHIP_CLS[s])}
+          className={cn("text-[11px] shrink-0", STATUS_CHIP_CLS[s])}
         >
           {STATUS_PESSOA_LABEL[s]}
         </Badge>
@@ -461,6 +464,8 @@ export function PessoasListas({
   });
   const emDupla = useMemo(() => new Set(comDupla), [comDupla]);
   const temQualquerDupla = useMemo(() => new Set(comQualquerDupla), [comQualquerDupla]);
+
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
 
   // debounce da busca por nome (300ms) — REALIZA-318
   useEffect(() => {
@@ -1113,6 +1118,7 @@ export function PessoasListas({
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              ref={refBusca}
               type="search"
               aria-label="Buscar pessoa"
               placeholder={
@@ -1560,7 +1566,7 @@ export function PessoasListas({
             className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden"
           >
             {/* levemente apagado — arquivo, não fila de trabalho */}
-            <div className="grid grid-cols-1 items-start gap-2 opacity-80 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-2 saturate-50 sm:grid-cols-2">
               {foraExibidos.map((m, i) => (
                 <MentoradoRow
                   key={m.id}
@@ -1609,7 +1615,7 @@ export function PessoasListas({
             keepMounted
             className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden"
           >
-            <div className="grid grid-cols-1 items-start gap-2 opacity-80 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-2 saturate-50 sm:grid-cols-2">
               {inativasExibidas.map((p, i) => (
                 <PessoaRow
                   key={p.id}
@@ -2144,7 +2150,7 @@ function PessoaRow({
         {/* sem status (diretório não-coord): sem badge de papel à direita
             — a seção já nomeia o grupo e o subtítulo vale mais */}
         {!status && souCoord && !p.ativo && !emInativos && (
-          <Badge variant="outline" className="text-xs shrink-0 border-[var(--danger)]/50 text-[var(--danger)]">
+          <Badge variant="outline" className="text-xs shrink-0 border-[var(--danger)]/50 text-[var(--danger-text)]">
             inativa
           </Badge>
         )}

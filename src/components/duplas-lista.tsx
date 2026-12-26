@@ -54,6 +54,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { fuzzyMatch } from "@/lib/fuzzy";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import {
   comparadorDe,
   escreveOrdem,
@@ -87,11 +88,14 @@ import {
 } from "@/components/ui/select";
 
 // dialogs da coordenação — atrás de clique, viram chunk sob demanda
-const NovaDuplaDialog = dynamic(() =>
-  import("@/components/nova-dupla-dialog").then((m) => m.NovaDuplaDialog)
+// (o `loading` guarda o lugar do botão e impede que a lista inteira suma)
+const NovaDuplaDialog = dynamic(
+  () => import("@/components/nova-dupla-dialog").then((m) => m.NovaDuplaDialog),
+  { loading: () => <span aria-hidden className="block h-9 w-28 max-sm:h-11 max-sm:w-full" /> }
 );
-const ImportarCsvDialog = dynamic(() =>
-  import("@/components/importar-csv-dialog").then((m) => m.ImportarCsvDialog)
+const ImportarCsvDialog = dynamic(
+  () => import("@/components/importar-csv-dialog").then((m) => m.ImportarCsvDialog),
+  { loading: () => <span aria-hidden className="block h-9 w-28 max-sm:h-11" /> }
 );
 
 type Saude = ReturnType<typeof saudadeDaDupla>;
@@ -343,7 +347,7 @@ function LinhaDupla({
       fichaHref={`/duplas/${d.id}`}
       fichaNome={(d.mentorado.nome_social ?? d.mentorado.nome).split(" ")[0]}
       marca={marca}
-      className={dimEncerradas && ehEncerradaCedo(d) ? "opacity-60" : undefined}
+      className={dimEncerradas && ehEncerradaCedo(d) ? "bg-muted/60 shadow-none saturate-50" : undefined}
     />
   );
 }
@@ -1001,6 +1005,7 @@ function VisaoCoordenacao({
   // de volta neles e refresh compartilha): `q`/`sup`/`mentor` nascem do
   // search; `recorte` nasce do inicial validado pela page
   const [busca, setBusca] = useState(() => sp.get("q") ?? "");
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [filtro, setFiltro] = useState<FiltroCat>(recorteInicial ?? "todas");
   const [turmaSel, setTurmaSel] = useState<string | null>(turmaInicial);
   const [supSel, setSupSel] = useState<string>(() => sp.get("sup") ?? "todas");
@@ -1340,13 +1345,14 @@ function VisaoCoordenacao({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-          <div className="relative min-w-0 flex-1 sm:max-w-xs sm:flex-none">
+          <div className="relative min-w-0 max-sm:w-full sm:max-w-xs sm:flex-none">
             <MagnifyingGlass
               aria-hidden
               size={16}
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              ref={refBusca}
               type="search"
               aria-label="Buscar dupla"
               placeholder="Buscar dupla ou pessoa…"
@@ -1355,11 +1361,17 @@ function VisaoCoordenacao({
               className="pl-8"
             />
           </div>
-          <ImportarCsvDialog tipoInicial="duplas" />
-          <NovaDuplaDialog />
+          {/* no celular: a busca e a ação principal ocupam a linha, e o que
+              é de planilha divide a última */}
+          <div className="max-sm:w-full sm:order-last">
+            <NovaDuplaDialog />
+          </div>
+          <div className="contents max-sm:*:flex-1">
+            <ImportarCsvDialog tipoInicial="duplas" />
+          </div>
           <a
             href="/api/export"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-sm:flex-1")}
           >
             <DownloadSimple />
             Exportar
@@ -1758,6 +1770,7 @@ function VisaoSupervisor({
   // busca e recorte vivem na URL (mesma regra da visão de coordenação — a
   // ficha preserva e o voltar aterrissa de volta neles)
   const [busca, setBusca] = useState(() => sp.get("q") ?? "");
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [filtro, setFiltro] = useState<FiltroCat>(recorteInicial ?? "todas");
   // a coluna "Dupla" ciclável — mesmo ?ordem= da visão de coordenação
   const [ordem, setOrdem] = useState<OrdemDupla | null>(() =>
@@ -1895,6 +1908,7 @@ function VisaoSupervisor({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <Input
+            ref={refBusca}
             type="search"
             aria-label="Buscar dupla"
             placeholder="Buscar dupla…"
@@ -1968,7 +1982,7 @@ function VisaoSupervisor({
               </>
             );
           })()}{" "}
-          · agrupadas por turma{" "}
+          · agrupadas por turma,{" "}
           {/* dentro de cada turma, a ordenação corrente — clicar cicla
               (mesmo controle do header da coluna; serve no mobile) */}
           <button
@@ -1977,7 +1991,6 @@ function VisaoSupervisor({
             title="Ordenar a lista"
             className="inline-flex min-h-11 -my-2.5 cursor-pointer items-center rounded-sm underline decoration-dotted decoration-muted-foreground/50 underline-offset-2 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0 md:pointer-fine:my-0"
           >
-            <span aria-hidden>· </span>
             {ordem
               ? `por ${ORDEM_ROTULO[ordem.col][String(ordem.dir) as "1" | "-1"]}`
               : "por prioridade"}

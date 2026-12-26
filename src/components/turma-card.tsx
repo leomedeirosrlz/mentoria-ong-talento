@@ -400,11 +400,6 @@ export function TurmaBanner({
         </p>
       )}
       <EmblemaDial turma={c.turma} tinta={tinta} />
-      <span
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[3px]"
-        style={{ background: tinta.tt }}
-      />
     </div>
   );
 }
@@ -569,7 +564,7 @@ export function TurmaCard({
                 </span>
               )}
               {proxEvento && (
-                <small className="mt-0.5 block text-muted-foreground/80">
+                <small className="mt-0.5 block text-foreground/75">
                   {proxEvento.titulo} ·{" "}
                   {quandoEncontro(proxEvento.data, hojeStr)} (evento
                   oficial)

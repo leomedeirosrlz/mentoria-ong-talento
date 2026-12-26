@@ -304,7 +304,7 @@ function ComoCalculamos() {
         {/* no celular só o ícone: o texto empurrava o título pra duas linhas */}
         <span className="max-sm:sr-only">Como calculamos</span>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-4">
+      <PopoverContent align="end" tabIndex={0} className="w-[min(22rem,calc(100vw-2rem))] p-4">
         <p className="text-sm font-semibold">Como calculamos</p>
         <dl className="mt-3 grid gap-3 text-sm">
           {REGRAS.map((r) => (

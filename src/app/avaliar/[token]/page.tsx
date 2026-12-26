@@ -17,7 +17,7 @@ import { sharedOg } from "@/lib/og";
 import { SiteFooter } from "@/components/site-footer";
 import { EstadoCard } from "@/components/estado-card";
 import { AvaliarTokenFlow } from "@/components/avaliar-token-flow";
-import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
@@ -81,6 +81,9 @@ export default async function AvaliarTokenPage({
   // data+dia do encontro pra contextualizar — "terça-feira, 14/10 às 19:00"
   const quando =
     info?.encontro?.realizado_em ?? info?.encontro?.data_hora ?? null;
+  // link vencido não vence a avaliação de quem está logado: a página dele
+  // continua recebendo. "ok" vem da RPC: a sessão é a da dupla do link
+  const logadoDono = me?.role === "mentorado" && info?.identidade === "ok";
   // mesma régua do /f/<token>: destino interno só depois de reconhecer a
   // sessão; anônimo fica com a copy honesta e sem botão morto.
   const destinoPosResposta = !me?.role
@@ -98,12 +101,7 @@ export default async function AvaliarTokenPage({
           em telas baixas — centraliza só quando há espaço */}
       <main className="flex flex-1 flex-col px-4 py-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="m-auto w-full max-w-xl">
-          <header className="mb-6">
-            <Logo size="lg" />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Programa de Mentoria Social
-            </p>
-          </header>
+          <CabecalhoPublico />
 
           {res?.kind === "erro" ? (
             <EstadoCard
@@ -123,8 +121,8 @@ export default async function AvaliarTokenPage({
               acao={{ href: MAILTO, label: "Pedir um novo link" }}
             >
               <p>
-                Este link não existe ou foi digitado errado. Se você recebeu
-                da equipe Realiza.vc, peça um novo.
+                Este link não abriu. Ele pode ter vindo incompleto ou ter sido
+                trocado por outro. Peça um novo a quem te mandou.
               </p>
             </EstadoCard>
           ) : info.identidade === "outra_pessoa" ? (
@@ -142,19 +140,25 @@ export default async function AvaliarTokenPage({
                 pela sua página quando entrar.
               </p>
             </EstadoCard>
-          ) : info.status === "expirado" ? (
+          ) : info.status === "expirado" &&
+            !(logadoDono && info.respondida) ? (
             <EstadoCard
               icon={Clock}
               titulo="Este link expirou"
-              acao={{ href: MAILTO, label: "Pedir um novo link" }}
+              acao={
+                logadoDono
+                  ? { href: "/jovem", label: "Avaliar pela minha página" }
+                  : { href: MAILTO, label: "Pedir um novo link" }
+              }
             >
               <p>
                 O prazo pra avaliar{" "}
                 {meta?.trilha === "especialista"
                   ? "esta sessão"
                   : "este encontro"}{" "}
-                terminou. Peça um novo link à equipe Realiza.vc. Sua
-                opinião continua valendo.
+                {logadoDono
+                  ? "por este link terminou. Você ainda pode avaliar pela sua página."
+                  : "terminou. Peça um novo link à equipe Realiza.vc. Sua opinião continua valendo."}
               </p>
             </EstadoCard>
           ) : (

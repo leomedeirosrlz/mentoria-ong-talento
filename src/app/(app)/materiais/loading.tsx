@@ -7,12 +7,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function Loading() {
   return (
     <div role="status" aria-label="Carregando" className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Skeleton className="h-8 w-32" />
-          <Skeleton className="mt-2 h-4 w-72 max-w-full" />
-        </div>
-        <Skeleton className="h-11 w-32 rounded-lg md:h-8" />
+      {/* sem botão no cabeçalho: ele só existe pra coordenação */}
+      <header>
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="mt-2 h-4 w-72 max-w-full" />
       </header>
 
       <div className="-mx-4 flex gap-2 border-b border-border/70 px-4 sm:mx-0 sm:px-0">

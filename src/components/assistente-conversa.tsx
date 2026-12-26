@@ -47,8 +47,12 @@ import {
   ehRica,
   RespostaMd,
 } from "@/components/assistente-md";
-import { Sugestoes } from "@/components/assistente-blocos";
-import { UiCard } from "@/components/assistente-cards";
+import { CHIP_LIZA, Sugestoes } from "@/components/assistente-blocos";
+import {
+  PedirParaLiza,
+  UiCard,
+  ultimaConfirmacao,
+} from "@/components/assistente-cards";
 import { LizaDormindo } from "@/components/liza/liza-dormindo";
 import { T } from "@/components/motion";
 import Link from "next/link";
@@ -57,6 +61,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { AppRole } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
+import { assuntoDelicado } from "@/lib/liza-humor";
 import { cn } from "@/lib/utils";
 import { novoUuid } from "@/lib/uuid";
 
@@ -91,8 +96,10 @@ type EnviarOpts = { origem?: "pill" };
 /** Estado que a bolha traduz em expressão do mascote. */
 export type EstadoConversa =
   | "parado"
+  | "ouvindo"
   | "consultando"
   | "escrevendo"
+  | "acolhendo"
   | "erro"
   | "sonolento";
 
@@ -316,7 +323,7 @@ function PillsSugestoes({
     <div
       role="group"
       aria-label="Perguntas sugeridas"
-      className="mt-5 flex max-w-80 flex-wrap gap-2"
+      className="mt-6 flex max-w-96 flex-col items-start gap-2.5"
     >
       {lote.map((p, i) => (
         <button
@@ -333,7 +340,7 @@ function PillsSugestoes({
             onEnviar(p.texto);
           }}
           style={{ "--i": i + 2 } as CSSProperties}
-          className="animate-enter min-h-9 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-[var(--shadow-border)] transition-[color,border-color,transform] duration-150 ease-snappy hover:border-foreground/25 hover:text-foreground active:scale-[0.97] disabled:opacity-50"
+          className={cn(CHIP_LIZA, "animate-enter")}
         >
           {p.texto}
         </button>
@@ -412,8 +419,8 @@ export function AssistenteConversa({
   // request_id whose "Valeu pelo retorno!" is still up (~2s, then just
   // the filled thumb remains)
   const [agradecimento, setAgradecimento] = useState<string | null>(null);
-  // espelho renderizável do pertoDoFim ref — a pill "ir ao fim" precisa de
-  // estado porque evento de scroll não dispara render por si só
+  // há resposta abaixo da dobra: a sentinela no fim do log avisa também
+  // quando o conteúdo cresce parado, que não dispara evento de scroll
   const [longeDoFim, setLongeDoFim] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const pertoDoFim = useRef(true);
@@ -465,12 +472,17 @@ export function AssistenteConversa({
   // provider cochila o rosto inteiro (REALIZA-363). Provider desligado
   // na configuração é o mesmo sono, sem precisar de uma falha primeiro
   const ultimaMsg = msgs[msgs.length - 1];
+  const delicado = assuntoDelicado(msgs.findLast((m) => m.role === "user")?.content);
   const estado: EstadoConversa = !configurado && !demo
     ? "sonolento"
     : pending
-    ? status || !ultimaMsg?.content
-      ? "consultando"
-      : "escrevendo"
+    ? delicado
+      ? "acolhendo"
+      : status || !ultimaMsg?.content
+        ? "consultando"
+        : "escrevendo"
+    : texto.trim()
+      ? "ouvindo"
     : ultimaMsg?.estado === "erro"
       ? ultimaMsg.dormindo && !ultimaMsg.demorou
         ? "sonolento"
@@ -535,11 +547,28 @@ export function AssistenteConversa({
     };
   }, []);
 
+  // acompanha a resposta sem perder o começo dela: a rolagem para quando a
+  // última pergunta chega ao topo, senão um cartão alto abria pela metade
   const rolarFim = (forca = false) => {
     const el = logRef.current;
-    if (el && (forca || pertoDoFim.current)) el.scrollTop = el.scrollHeight;
+    if (!el || !(forca || pertoDoFim.current)) return;
+    const pergunta = [...el.querySelectorAll<HTMLElement>("[data-pergunta]")].at(-1);
+    const fim = el.scrollHeight - el.clientHeight;
+    el.scrollTop = pergunta ? Math.min(fim, pergunta.offsetTop - 12) : fim;
   };
   useEffect(() => rolarFim(), [msgs, pending, status]);
+
+  const fimRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const fim = fimRef.current;
+    if (!fim) return;
+    const io = new IntersectionObserver(([e]) => setLongeDoFim(!e.isIntersecting), {
+      root: logRef.current,
+      rootMargin: "0px 0px 48px 0px",
+    });
+    io.observe(fim);
+    return () => io.disconnect();
+  }, [restaurada, msgs.length === 0]);
 
   // foco na abertura — com keepMounted a conversa monta fechada e o
   // autoFocus do textarea não dispara; o effect cobre false→true
@@ -907,6 +936,7 @@ export function AssistenteConversa({
     const envio = montarEnvioChat(base);
     let statusHttp = 0;
     try {
+      const confirmou = ultimaConfirmacao();
       const res = await fetch("/api/ia/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -919,6 +949,7 @@ export function AssistenteConversa({
           // messages — nunca entra no prompt; a rota a registra em
           // ia_eventos pra distinguir sugestão de digitado (FR-014)
           ...(origem ? { origem } : {}),
+          ...(confirmou ? { confirmou } : {}),
         }),
         signal: ctrl.signal,
       });
@@ -1303,18 +1334,12 @@ export function AssistenteConversa({
         transition={T.panel}
         className="flex min-h-0 flex-1 flex-col"
       >
-      {demo && (
-        <p className="mx-4 mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
-          Na demonstração, a Liza responde com dados de exemplo.
-        </p>
-      )}
-
       {/* empty state (REALIZA-289): mascote + saudação + sugestões da
           página — some na primeira mensagem e não volta. Mutuamente
           exclusivo com o transcript: os dois com flex-1 dividiam a altura
           e o conteúdo centralizado transbordava pra cima do header */}
       {restaurada && msgs.length === 0 ? (
-        <div className="scroll-fina flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-none px-6 py-8">
+        <div className="scroll-fina flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-none px-5 py-6">
           {/* a Liza senta no canto superior esquerdo — mascote de verdade,
               não ícone decorativo centralizado. O tamanho vem do slot
               medido (REALIZA-447): ~28% da largura do painel entre 64 e
@@ -1378,7 +1403,6 @@ export function AssistenteConversa({
             if (e.deltaY < 0) {
               usuarioSubiu.current = true;
               pertoDoFim.current = false;
-              setLongeDoFim(true);
             }
           }}
           onScroll={() => {
@@ -1399,7 +1423,6 @@ export function AssistenteConversa({
                 el.scrollHeight - el.scrollTop - el.clientHeight < 32
               )
                 pertoDoFim.current = true;
-              setLongeDoFim(!pertoDoFim.current);
             }
           }}
           role="log"
@@ -1430,6 +1453,7 @@ export function AssistenteConversa({
               return (
                 <div
                   key={i}
+                  data-pergunta=""
                   className="flex animate-in justify-end fade-in-0 slide-in-from-bottom-2 duration-200"
                 >
                   <div className="max-w-[85%]">
@@ -1463,7 +1487,9 @@ export function AssistenteConversa({
             const estadoAvatar: EstadoConversa | "aberto" | "pronto" =
               streaming
                 ? estado
-                : ultimaDaConversa && celebra
+                : ultimaDaConversa && delicado && m.estado !== "erro"
+                  ? "acolhendo"
+                  : ultimaDaConversa && celebra
                   ? "pronto"
                   : m.estado === "erro"
                     ? m.dormindo
@@ -1497,6 +1523,9 @@ export function AssistenteConversa({
             const corpo = (
               <>
                 {ui.length ? (
+                  <PedirParaLiza
+                    value={(t) => void enviar(t, { origem: "pill" })}
+                  >
                   <div className="space-y-2.5">
                     {ui.map((b) => (
                       // duas prévias de escrita podem coexistir na mesma
@@ -1510,6 +1539,7 @@ export function AssistenteConversa({
                       />
                     ))}
                   </div>
+                  </PedirParaLiza>
                 ) : null}
                 {esperando ? (
                   indicador
@@ -1796,6 +1826,7 @@ export function AssistenteConversa({
               </div>
             );
           })}
+          <div ref={fimRef} aria-hidden className="h-px" />
         </div>
         {/* fade do topo — emoldura o log rolado (sai do bg do painel) */}
         <div
@@ -1803,7 +1834,7 @@ export function AssistenteConversa({
           className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-popover to-transparent"
         />
         {/* "ir ao fim": o scroll para de seguir quando o usuário sobe —
-            a pill devolve pro fundo com um toque (msg nova não rouba a
+            o botão desce até o fim com um toque (msg nova não rouba a
             posição de quem está lendo) */}
         <AnimatePresence>
           {longeDoFim && (
@@ -1812,20 +1843,19 @@ export function AssistenteConversa({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.96, transition: T.micro }}
               transition={T.enter}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2"
+              className="absolute right-3 bottom-2"
             >
               <Button
                 variant="outline"
-                size="sm"
+                size="icon"
+                aria-label="Descer até o fim da resposta"
                 onClick={() => {
-                  pertoDoFim.current = true;
-                  setLongeDoFim(false);
-                  rolarFim(true);
+                  const el = logRef.current;
+                  el?.scrollTo({ top: el.scrollHeight, behavior: semAnimacao() ? "auto" : "smooth" });
                 }}
-                className="h-auto gap-1.5 rounded-full bg-card px-3 py-1.5 text-[11px] font-medium text-muted-foreground shadow-[var(--shadow-overlay)] hover:text-foreground"
+                className="rounded-full md:pointer-fine:rounded-full"
               >
-                <ArrowDown size={12} aria-hidden />
-                Ver recentes
+                <ArrowDown aria-hidden />
               </Button>
             </motion.div>
           )}
@@ -1835,7 +1865,7 @@ export function AssistenteConversa({
 
       {/* composer — pb com safe-area: no Sheet mobile o composer não cola
           na home indicator */}
-      <div className="space-y-2 border-t border-border/60 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
+      <div className="space-y-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
         {!configurado && !demo ? (
           // provider desligado = Liza dormindo (REALIZA-363), o mesmo
           // estado que uma falha de quota exibiria na conversa
@@ -1847,7 +1877,9 @@ export function AssistenteConversa({
                 e.preventDefault();
                 enviar(texto);
               }}
-              className="flex items-end gap-2"
+              // um campo só: o botão mora dentro dele, e o foco acende o
+              // conjunto em vez de um anel no meio da barra
+              className="flex items-end gap-1.5 rounded-[1.375rem] border border-input bg-card p-1.5 shadow-[var(--shadow-inset)] transition-[border-color,box-shadow] duration-150 ease-snappy focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25"
             >
               <Textarea
                 ref={inputRef}
@@ -1864,7 +1896,7 @@ export function AssistenteConversa({
                 placeholder="Pergunte à Liza…"
                 aria-label="Mensagem pra Liza"
                 rows={1}
-                className="max-h-32 min-h-11 flex-1 resize-none"
+                className="max-h-32 min-h-11 flex-1 resize-none border-0 bg-transparent px-3 py-2.5 shadow-none focus-visible:ring-0 md:pointer-fine:min-h-9 md:pointer-fine:py-2"
               />
               {/* enviar ↔ parar: o mesmo lugar troca de papel com crossfade
                   + giro curto do ícone (continuidade, não dois botões) */}
@@ -1875,7 +1907,7 @@ export function AssistenteConversa({
                 onClick={pending ? parar : undefined}
                 disabled={!pending && !texto.trim()}
                 aria-label={pending ? "Parar resposta" : "Enviar mensagem"}
-                className="relative overflow-hidden"
+                className="relative rounded-full md:pointer-fine:rounded-full"
               >
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.span
@@ -1892,8 +1924,10 @@ export function AssistenteConversa({
               </Button>
             </form>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground sm:text-[11px]">
-                A Liza é uma IA e pode errar. Confirme informações críticas.
+              <p className="w-full text-center text-[11px] text-muted-foreground">
+                {demo
+                  ? "Na demonstração, a Liza responde com dados de exemplo."
+                  : "A Liza é uma IA e pode errar. Confira o que for importante."}
               </p>
               {texto.length > 3600 && (
                 <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">

@@ -19,6 +19,7 @@ import type { Mentorado, MentorProfile, Profile } from "@/lib/types";
 import type { FilaItem } from "@/lib/fila";
 import { textoEspera, tetoMentor } from "@/lib/fila";
 import { comparaNome } from "@/lib/ciclo";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import { fuzzyMatch } from "@/lib/fuzzy";
 import {
   turmasDePessoa,
@@ -159,6 +160,7 @@ export function FilaEspera({
   // o mesmo filtro vale pra fila e pro Parear
   const [busca, setBusca] = useState("");
   const [buscaDebounced, setBuscaDebounced] = useState(busca);
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [turmaSel, setTurmaSel] = useState<string | null>(null);
 
   /** Atalho da linha da fila: entra no modo Parear com a pessoa já marcada. */
@@ -501,7 +503,7 @@ export function FilaEspera({
             <div
               role="group"
               aria-label="Modo do card"
-              className="flex shrink-0 rounded-lg border border-border p-0.5"
+              className="flex shrink-0 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
             >
               {(["fila", "parear"] as const).map((m) => (
                 <Button
@@ -511,9 +513,9 @@ export function FilaEspera({
                   aria-pressed={modo === m}
                   onClick={() => setModo(m)}
                   className={cn(
-                    "h-auto min-h-11 rounded-md px-3 py-1.5 text-sm md:h-auto md:pointer-fine:min-h-8",
+                    "h-auto min-h-11 rounded-[0.625rem] px-3 py-1.5 text-sm md:h-auto md:pointer-fine:min-h-8",
                     modo === m
-                      ? "bg-foreground text-background hover:bg-foreground hover:text-background"
+                      ? "bg-(--tecla-fundo) font-semibold text-foreground shadow-[var(--tecla)] hover:bg-(--tecla-fundo)"
                       : "text-muted-foreground"
                   )}
                 >
@@ -540,6 +542,7 @@ export function FilaEspera({
                     className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
                   />
                   <Input
+                    ref={refBusca}
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Buscar por nome"

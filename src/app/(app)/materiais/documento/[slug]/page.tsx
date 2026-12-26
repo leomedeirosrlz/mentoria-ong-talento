@@ -70,6 +70,9 @@ export default async function DocumentoPage({
       ? duplaParam
       : null;
   const corpus = await carregarDocCorpus(slug);
+  const voltar = duplaId
+    ? { href: `/duplas/${duplaId}`, rotulo: "Voltar para a dupla" }
+    : { href: "/materiais?aba=biblioteca", rotulo: "Materiais de apoio" };
 
   // CTA "Pedir pra Liza personalizar" (REALIZA-388): só nos templates de
   // mensagem e sob o MESMO gate da bolha no layout (demo ou IA_BOLHA=1 +
@@ -100,7 +103,7 @@ export default async function DocumentoPage({
         <RegistrarMaterialLido materialRef={`doc:${slug}`} />
         <CorpusDocumento
           doc={corpus}
-          voltar={{ href: "/materiais?aba=biblioteca", rotulo: "Materiais de apoio" }}
+          voltar={voltar}
           lizaPergunta={lizaPergunta}
           ponte={
             duplaId
@@ -138,7 +141,7 @@ export default async function DocumentoPage({
       <RegistrarMaterialLido materialRef={`doc:${slug}`} />
       <MaterialDocumento
         slug={slug}
-        voltar={{ href: "/materiais?aba=biblioteca", rotulo: "Materiais de apoio" }}
+        voltar={voltar}
         lizaPergunta={lizaPergunta}
       />
     </>

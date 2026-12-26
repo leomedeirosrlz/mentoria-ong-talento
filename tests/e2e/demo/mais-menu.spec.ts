@@ -129,7 +129,8 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     // (a sugestão), que vira botão em vez de um ⋯ com uma linha
     for (const nome of [
       "Pedir apoio",
-      /^Remarcar \d+º encontro$/,
+      // o 3º, que passou sem registro, tem o próprio "Remarcar" na aba Agora
+      "Remarcar 4º encontro",
       "Sugerir especialista pro jovem",
     ])
       await expect(

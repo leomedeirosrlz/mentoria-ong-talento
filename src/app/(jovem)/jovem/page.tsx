@@ -28,6 +28,7 @@ import {
   JovemParaFazer,
   type EncontroCtx,
 } from "@/components/jovem-para-fazer";
+import { GuiaAoChegar } from "@/components/guia-liza";
 import { ProximoEncontro } from "@/components/jovem-proximo-encontro";
 import { PedirAjudaLinha } from "@/components/jovem-pedir-ajuda";
 import { BannerCarousel, HomeDestaquesCadastro } from "@/components/destaques";
@@ -124,7 +125,7 @@ const PRIORIDADE = {
     tinte: "bg-[var(--danger)]/8",
     icone: Siren,
     texto: "Urgente",
-    cls: "border-[var(--danger)]/50 text-[var(--danger)]",
+    cls: "border-[var(--danger)]/50 text-[var(--danger-text)]",
   },
   importante: {
     tinte: "bg-[var(--warn)]/10",
@@ -466,6 +467,7 @@ export default async function JovemHome({
           encontros: encontros.filter((e) => e.dupla_id === duplaDppId),
           plano: planoJovem,
           duplaId: duplaDppId,
+          numero: numeroAgendar,
           agora,
           ocupados: ocupadosDoJovem(encontros, duplas),
         }).catch(() => null)
@@ -944,6 +946,15 @@ export default async function JovemHome({
 
   return (
     <div className="grid grid-cols-1 gap-5">
+      <GuiaAoChegar
+        guia="jovem-inicio"
+        fatos={{
+          encontrosRealizados: realizados.length,
+          encontrosMarcados: encontros.length,
+          avaliacoes: avaliacoes.length,
+          pedidos: meusChamados.itens.length,
+        }}
+      />
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">
           Olá, {primeiroNome}

@@ -13,7 +13,8 @@ export default function NotFound() {
         <Compass size={32} className="mx-auto text-muted-foreground" />
         <p className="mt-2 font-medium">Página não encontrada</p>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          O endereço que você tentou abrir não existe ou foi movido.
+          O endereço que você tentou abrir não existe ou foi movido. Se você
+          recebeu o link por mensagem, peça outro a quem te mandou.
         </p>
         <Link
           href="/"

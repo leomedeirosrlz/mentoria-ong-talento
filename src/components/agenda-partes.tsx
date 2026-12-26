@@ -159,8 +159,8 @@ export function lembreteDaDupla(
         ? "Lembrete: sessão por confirmar"
         : "Lembrete: marcar a sessão",
       corpo: pendEsp
-        ? `Oi ${mentorNome}, tudo bem? ${autoria(autorNome)}. A sessão de ${mentoradoNome} estava agendada e já passou. Rolou? Se rolou, dá pra registrar como foi; se não, vale remarcar.`
-        : `Oi ${mentorNome}! ${autoria(autorNome)}. Passando pra lembrar de marcar a próxima sessão de ${mentoradoNome} na trilha de especialista. Qualquer coisa me chama :)`,
+        ? `Oi ${mentorNome}, tudo bem? ${autoria(autorNome)}. A sessão de ${mentoradoNome} estava agendada e já passou. Aconteceu? Se sim, dá para registrar a sessão; se não, dá para remarcar.`
+        : `Oi ${mentorNome}! ${autoria(autorNome)}. Passando pra lembrar de marcar a próxima sessão de ${mentoradoNome} na trilha de especialista. Qualquer coisa me chama.`,
       href: pendEsp ? hrefRegistro(pendEsp.id) : undefined,
     };
   }

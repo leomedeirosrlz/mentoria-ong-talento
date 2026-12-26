@@ -27,7 +27,7 @@ export default function Loading() {
             <Skeleton className="h-9 w-36 shrink-0 rounded-lg max-md:hidden" />
           </div>
           {/* abas Sem dono · Meus · Todos */}
-          <div className="mb-3 flex gap-0.5 rounded-lg bg-muted p-0.5">
+          <div className="mb-3 flex gap-0.5 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}

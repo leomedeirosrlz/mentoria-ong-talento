@@ -31,7 +31,19 @@ const rodar = (
     coletarEvento: (ev) => eventos.push(ev),
   });
 
+// as leituras diretas de tabela (guia e contagens) devolvem uma cadeia
+// thenable com contagem fixa
+function comTabelas(supabase: SupabaseClient): SupabaseClient {
+  const fim = Promise.resolve({ data: [], count: 0, error: null });
+  const cadeia: object = new Proxy(
+    {},
+    { get: (_o, k) => (k === "then" ? fim.then.bind(fim) : () => cadeia) }
+  );
+  return Object.assign(supabase, { from: () => cadeia });
+}
+
 const RESUMO = {
+  coletando_desde: "2020-01-01T00:00:00Z",
   ativas: 12,
   ativas_prev: 10,
   gestos: 340,
@@ -80,9 +92,11 @@ describe("adocao_por_superficie — dados", () => {
     const chamadas: ChamadaRpc[] = [];
     const r = await rodar(
       {},
-      supaRpc(
-        { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
-        chamadas
+      comTabelas(
+        supaRpc(
+          { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
+          chamadas
+        )
       )
     );
     expect(r.ok).toBe(true);
@@ -96,7 +110,7 @@ describe("adocao_por_superficie — dados", () => {
     };
     expect(d.janela_dias).toBe(30);
     expect(d.papel).toBe("todos");
-    expect(d.resumo).toEqual(RESUMO);
+    expect(d.resumo).toMatchObject({ ativas: 12, ativas_prev: 10 });
     expect(d.total_superficies).toBe(2);
     expect(d.superficies.map((s) => s.superficie)).toEqual([
       "duplas",
@@ -116,21 +130,75 @@ describe("adocao_por_superficie — dados", () => {
     const chamadas: ChamadaRpc[] = [];
     const r = await rodar(
       { dias: 7, papel: "mentor_dpp" },
-      supaRpc(
-        { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
-        chamadas
+      comTabelas(
+        supaRpc(
+          { adocao_superficies: SUPERFICIES, adocao_resumo: RESUMO },
+          chamadas
+        )
       )
     );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const d = r.dados as { janela_dias: number; resumo: unknown };
     expect(d.janela_dias).toBe(7);
-    expect(d.resumo).toEqual(RESUMO);
+    expect(d.resumo).toMatchObject({ ativas: 12, ativas_prev: 10 });
     // a RPC recebe p_papel — resumo e lista falam do mesmo recorte
     const lista = chamadas.find((c) => c.fn === "adocao_superficies");
     const resumo = chamadas.find((c) => c.fn === "adocao_resumo");
     expect(lista?.params.p_papel).toBe("mentor_dpp");
     expect(resumo?.params.p_papel).toBe("mentor_dpp");
+  });
+
+  it("papel escondido na lista não volta com número pelo filtro", async () => {
+    // supervisor (2) fica sem número e a coordenação (4), a segunda menor,
+    // some junto: filtrar por ela não pode desfazer isso
+    const ativas: Record<string, number> = {
+      supervisor: 2,
+      coordenacao: 4,
+      mentor_dpp: 9,
+      mentorado: 20,
+      mentor_especialista: 6,
+    };
+    const supabase = comTabelas({
+      rpc: async (fn: string, params: Record<string, unknown>) => ({
+        data:
+          fn === "adocao_superficies"
+            ? SUPERFICIES
+            : { ...RESUMO, ativas: ativas[String(params.p_papel)] ?? 41 },
+        error: null,
+      }),
+    } as unknown as SupabaseClient);
+    const resumoDe = async (papel: string) => {
+      const r = await rodar({ papel }, supabase);
+      if (!r.ok) throw new Error(r.erro);
+      return (r.dados as { resumo: unknown }).resumo;
+    };
+    expect(await resumoDe("coordenacao")).toMatchObject({
+      ativas: null,
+      ativas_prev: null,
+      poucas_pessoas: true,
+    });
+    expect(await resumoDe("mentor_dpp")).toMatchObject({ ativas: 9 });
+  });
+
+  it("sem período anterior completo não manda número para comparar", async () => {
+    const r = await rodar(
+      {},
+      comTabelas(
+        supaRpc({
+          adocao_superficies: SUPERFICIES,
+          adocao_resumo: {
+            ...RESUMO,
+            coletando_desde: new Date().toISOString(),
+          },
+        })
+      )
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const d = r.dados as { resumo: unknown; como_ler: string[] };
+    expect(d.resumo).toMatchObject({ ativas_prev: null, gestos_prev: null });
+    expect(d.como_ler[0]).toContain("Não calcule variação");
   });
 });
 
@@ -150,12 +218,37 @@ const rodarTool = (
 describe("adocao_por_dia", () => {
   it("delega em adocao_serie_dia com janela e papel", async () => {
     const chamadas: ChamadaRpc[] = [];
+    const supabase = supaRpc(
+      {
+        adocao_serie_dia: [
+          { dia: "2026-11-15", papel: "mentorado", gestos: 4 },
+        ],
+      },
+      chamadas
+    );
+    // a série desconta o guia da Liza, lido direto da tabela
+    const guia = {
+      select: () => guia,
+      gte: () => guia,
+      order: () => guia,
+      range: () => guia,
+      eq: () => guia,
+      then: (ok: (v: unknown) => unknown) =>
+        Promise.resolve({
+          data: [
+            { papel: "mentorado", created_at: "2026-11-15T15:00:00Z" },
+          ],
+          error: null,
+        }).then(ok),
+    };
+    Object.assign(supabase, { from: () => guia });
     const r = await rodarTool(
       "adocao_por_dia",
       { dias: 7, papel: "mentorado" },
-      supaRpc({ adocao_serie_dia: [{ dia: "2026-11-15", gestos: 4 }] }, chamadas)
+      supabase
     );
     expect(r.ok).toBe(true);
+    expect(JSON.stringify(r)).toContain('"gestos":3');
     const c = chamadas.find((x) => x.fn === "adocao_serie_dia");
     expect(c?.params.p_papel).toBe("mentorado");
   });

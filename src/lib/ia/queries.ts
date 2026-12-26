@@ -16,6 +16,7 @@
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  EncontroStatus,
   AppRole,
   AvaliacaoEncontro,
   CicloEvento,
@@ -162,6 +163,9 @@ export const getDuplasVivasIa = cache(
  *  encontro, que o semáforo não lê. Sai da mesma constante do semáforo pra
  *  não divergir campo a campo. */
 export const IA_INSIGHTS_SELECT = IA_SAUDE_SELECT.replace(
+  "realizado_em, sessao_id,",
+  "realizado_em, sessao_id, origem,"
+).replace(
   "registro:registros(precisa_apoio, avaliacao, dificuldade, tema, reflexoes, observacoes, atividades, cobertura)",
   "registro:registros(precisa_apoio, avaliacao, dificuldade, tema, reflexoes, observacoes, atividades, cobertura, created_at)"
 ).replace(
@@ -287,7 +291,7 @@ export const getEncontroIa = cache(
     const { data, error } = await supabase
       .from("encontros")
       .select(
-        `numero,
+        `numero, data_hora, link,
          dupla:duplas!inner(
            id,
            mentor:profiles!duplas_mentor_id_fkey(nome, nome_social),
@@ -299,6 +303,8 @@ export const getEncontroIa = cache(
     if (error) throw error;
     return data as unknown as {
       numero: number;
+      data_hora: string | null;
+      link: string | null;
       dupla: {
         id: string;
         mentor: { nome: string; nome_social: string | null } | null;
@@ -352,7 +358,7 @@ export const getSolicitacaoMuralIa = cache(
     const { data, error } = await supabase
       .from("solicitacoes_mural")
       .select(
-        "id, mentorado_nome, mentorado_nome_social, especialista_nome, especialista_nome_social"
+        "id, mentorado_nome, mentorado_nome_social, especialista_nome, especialista_nome_social, especialista_desejado_nome, slot_proposto"
       )
       .eq("id", id)
       .maybeSingle();
@@ -363,6 +369,8 @@ export const getSolicitacaoMuralIa = cache(
       mentorado_nome_social: string | null;
       especialista_nome: string | null;
       especialista_nome_social: string | null;
+      especialista_desejado_nome?: string | null;
+      slot_proposto?: string | null;
     } | null;
   }
 );
@@ -378,6 +386,46 @@ export const getCombinadoJovemIa = cache(
       .maybeSingle();
     if (error) throw error;
     return (data ?? null) as { texto: string | null } | null;
+  }
+);
+
+/** Encontro sem o embed da dupla: o jovem lê `encontros` (0068) mas não a
+ *  tabela `duplas`, então o !inner do getEncontroIa volta vazio pra ele. */
+export const getEncontroJovemIa = cache(
+  async (supabase: SupabaseClient, id: string) => {
+    const { data, error } = await supabase
+      .from("encontros")
+      .select("numero, data_hora")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return (data ?? null) as { numero: number; data_hora: string | null } | null;
+  }
+);
+
+/** Combinado solto com a dupla nomeada — o resumo de confirmação cita o
+ *  texto e de quem é, nunca o id. */
+export const getCombinadoIa = cache(
+  async (supabase: SupabaseClient, id: string) => {
+    const { data, error } = await supabase
+      .from("encaminhamentos")
+      .select(
+        `descricao,
+         dupla:duplas!inner(
+           mentor:profiles!duplas_mentor_id_fkey(nome, nome_social),
+           mentorado:mentorados(nome, nome_social)
+         )`
+      )
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return data as unknown as {
+      descricao: string;
+      dupla: {
+        mentor: { nome: string; nome_social: string | null } | null;
+        mentorado: { nome: string; nome_social: string | null } | null;
+      };
+    } | null;
   }
 );
 
@@ -720,7 +768,7 @@ export const getJovemDuplaIa = cache(
     dupla: JovemDuplaIa;
     encontros: {
       numero: number;
-      status: string;
+      status: EncontroStatus;
       data_hora: string | null;
       realizado_em: string | null;
       link: string | null;
@@ -745,7 +793,7 @@ export const getJovemDuplaIa = cache(
       dupla: data as unknown as JovemDuplaIa,
       encontros: (encontros ?? []) as {
         numero: number;
-        status: string;
+        status: EncontroStatus;
         data_hora: string | null;
         realizado_em: string | null;
         link: string | null;
@@ -846,7 +894,7 @@ export const getAgendaPeriodoIa = cache(
     const { data, error } = await supabase
       .from("encontros")
       .select(
-        `numero, status, data_hora, realizado_em,
+        `id, numero, status, data_hora, realizado_em, link,
          dupla:duplas!inner(
            id,
            mentor:profiles!duplas_mentor_id_fkey(nome, nome_social),
@@ -859,6 +907,8 @@ export const getAgendaPeriodoIa = cache(
       .limit(200);
     if (error) throw error;
     return (data ?? []) as unknown as {
+      id: string;
+      link: string | null;
       numero: number;
       status: string;
       data_hora: string | null;
@@ -968,6 +1018,62 @@ export async function getEncaminhamentosIa(
   if (error) throw error;
   return (data ?? []) as unknown as EncaminhamentoIa[];
 }
+
+/** Agenda de UM mentor, com o que dá a duração de cada encontro. */
+export async function getAgendaDoMentorIa(
+  supabase: SupabaseClient,
+  mentorId: string,
+  desdeIso: string,
+  ateIso: string
+) {
+  const { data, error } = await supabase
+    .from("encontros")
+    .select(
+      "data_hora, status, duracao_min, sessao_id, dupla:duplas!inner(mentor_id)"
+    )
+    .eq("dupla.mentor_id", mentorId)
+    .gte("data_hora", desdeIso)
+    .lte("data_hora", ateIso)
+    .order("data_hora", { ascending: true })
+    .limit(200);
+  if (error) throw error;
+  return (data ?? []) as unknown as {
+    data_hora: string | null;
+    status: string;
+    duracao_min: number | null;
+    sessao_id: string | null;
+  }[];
+}
+
+/** Nome de um especialista como o jovem o vê no catálogo dele. */
+export async function getEspecialistaJovemIa(
+  supabase: SupabaseClient,
+  id: string
+) {
+  const { data, error } = await supabase
+    .from("jovem_especialistas")
+    .select("nome, nome_social")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data ?? null) as { nome: string; nome_social: string | null } | null;
+}
+
+/** Só o que a síntese conta: o texto do combinado não entra na consulta. */
+export const getPlacarCombinadosIa = cache(
+  async (
+    supabase: SupabaseClient,
+    duplaId: string
+  ): Promise<Pick<Encaminhamento, "status" | "prazo">[]> => {
+    const { data, error } = await supabase
+      .from("encaminhamentos")
+      .select("status, prazo")
+      .eq("dupla_id", duplaId)
+      .limit(100);
+    if (error) throw error;
+    return (data ?? []) as Pick<Encaminhamento, "status" | "prazo">[];
+  }
+);
 
 // ---------- instrumentos da dupla (RPC homônima, 0080) ----------
 
@@ -1465,56 +1571,4 @@ export async function getJovemRetroativoIa(supabase: SupabaseClient) {
         realizado_em: e.realizado_em,
       })),
   };
-}
-
-// ---------- adoção do produto (REALIZA-417, fase 2) ----------
-// As RPCs adocao_* (0198) devolvem o agregado na forma pronta — a tool
-// não refaz agregação em JS. Security invoker: a RLS de produto_eventos
-// já recorta (coordenação vê o programa todo; fora dela a tool nem abre).
-
-export type AdocaoResumoIa = {
-  ativas: number;
-  ativas_prev: number;
-  gestos: number;
-  gestos_prev: number;
-  sups_vivas: number;
-};
-
-export type AdocaoSuperficieIa = {
-  superficie: string;
-  gestos: number;
-  pessoas: number;
-  papeis: string[];
-  ultimo: string;
-};
-
-/** KPIs da régua da aba Adoção — janela × janela anterior equivalente. */
-export async function getAdocaoResumoIa(
-  supabase: SupabaseClient,
-  desdeIso: string,
-  papel: string | null = null
-): Promise<AdocaoResumoIa> {
-  const { data, error } = await supabase.rpc("adocao_resumo", {
-    p_desde: desdeIso,
-    p_papel: papel,
-  });
-  if (error) throw error;
-  return data as unknown as AdocaoResumoIa;
-}
-
-/** A lista de trabalho da aba Adoção — uma linha por superfície com
- *  pessoas únicas (distinct no SQL, não soma por papel — o híbrido não
- *  conta duas vezes), gestos, papéis que usaram e o último gesto.
- *  `papel` = recorte da régua (null = todos). */
-export async function getAdocaoSuperficiesIa(
-  supabase: SupabaseClient,
-  desdeIso: string,
-  papel: string | null
-): Promise<AdocaoSuperficieIa[]> {
-  const { data, error } = await supabase.rpc("adocao_superficies", {
-    p_desde: desdeIso,
-    p_papel: papel,
-  });
-  if (error) throw error;
-  return (data ?? []) as AdocaoSuperficieIa[];
 }

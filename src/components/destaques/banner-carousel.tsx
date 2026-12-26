@@ -12,7 +12,6 @@ import {
   type ReactNode,
 } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
-import dynamic from "next/dynamic";
 import {
   animate,
   motion,
@@ -23,6 +22,7 @@ import {
 } from "motion/react";
 import { CartaoDestaque } from "@/components/destaques/cartao-destaque";
 import { Button } from "@/components/ui/button";
+import { BannerRetrospectiva } from "./banner-retrospectiva";
 import type {
   DestaqueAcaoId,
   DestaqueCardItem,
@@ -31,10 +31,6 @@ import type {
 } from "@/lib/destaques";
 import { eixoDaFolha, useFolhear } from "@/lib/use-folhear";
 import { cn } from "@/lib/utils";
-
-const BannerRetrospectiva = dynamic(() =>
-  import("./banner-retrospectiva").then(modulo => modulo.BannerRetrospectiva)
-);
 
 const NUDGE_STORAGE_KEY = "realiza:destaques-nudge-v1";
 const NUDGE_ATRASO_MS = 1200;

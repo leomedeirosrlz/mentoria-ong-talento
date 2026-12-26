@@ -1278,7 +1278,7 @@ function MockTipo({ tipo }: { tipo: FormularioCampoTipo }) {
         <Input type="date" disabled className="max-w-48" />
       )}
       {tipo === "escala_1_5" && (
-        <div className="grid max-w-sm grid-cols-5 gap-1 rounded-xl bg-muted p-1">
+        <div className="grid max-w-sm grid-cols-5 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
           {[1, 2, 3, 4, 5].map((n) => (
             <span
               key={n}
@@ -1290,7 +1290,7 @@ function MockTipo({ tipo }: { tipo: FormularioCampoTipo }) {
         </div>
       )}
       {tipo === "escala_1_10" && (
-        <div className="grid max-w-xl grid-cols-5 gap-1 rounded-xl bg-muted p-1 sm:grid-cols-10">
+        <div className="grid max-w-xl grid-cols-5 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)] sm:grid-cols-10">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
             <span
               key={n}
@@ -1308,7 +1308,7 @@ function MockTipo({ tipo }: { tipo: FormularioCampoTipo }) {
         </span>
       )}
       {tipo === "sim_nao" && (
-        <div className="grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        <div className="grid max-w-sm grid-cols-2 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
           {["Sim", "Não"].map((l) => (
             <span
               key={l}

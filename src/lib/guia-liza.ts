@@ -9,6 +9,14 @@ export const GUIA_IDS = [
   "registrar",
   "apoio",
   "horarios",
+  "jovem-inicio",
+  "jovem-agenda",
+  "jovem-agendar",
+  "jovem-avaliar",
+  "jovem-ajuda",
+  "equipe-inicio",
+  "equipe-dupla",
+  "equipe-apoio",
 ] as const;
 export type GuiaId = (typeof GUIA_IDS)[number];
 
@@ -25,6 +33,10 @@ export type FatosGuia = {
   /** pedidos de apoio que a pessoa já abriu */
   pedidos?: number;
   horariosAbertos?: number;
+  /** avaliações de encontro que o jovem já enviou */
+  avaliacoes?: number;
+  /** qual painel de equipe está aberto: o auxiliar só vê as duplas dele */
+  papel?: "coordenacao" | "supervisor";
 };
 
 export type Parada = {
@@ -45,9 +57,28 @@ export type Guia = {
   /** Só nas falas: aponta o botão que abre o formulário, quando a pessoa
    *  pede o guia ("Me mostra") fora dele. */
   porta?: { parada: Parada; semAlvo: string };
+  /** guia de página pedido sem nenhum alvo na tela */
+  semAlvo?: string;
 };
 
 const jovem = (f: FatosGuia) => f.jovem?.trim() || "o jovem";
+const auxiliar = (f: FatosGuia) => f.papel === "supervisor";
+
+// uma ou outra: a barra lateral é do desktop, o Menu é do celular
+const PARADAS_AJUDA: Parada[] = [
+  {
+    chave: "ajuda",
+    alvos: ["nav-ajuda"],
+    texto: () => "Quer ver isto de novo? Toque em Ajuda.",
+    avanca: "botao",
+  },
+  {
+    chave: "menu",
+    alvos: ["nav-menu"],
+    texto: () => "Quer ver isto de novo? Toque em Menu e depois em Ajuda.",
+    avanca: "botao",
+  },
+];
 
 export const GUIAS: Record<GuiaId, Guia> = {
   inicio: {
@@ -84,19 +115,7 @@ export const GUIAS: Record<GuiaId, Guia> = {
           "Precisou de ajuda? Peça apoio por aqui. A coordenação é avisada e a resposta aparece nesta página.",
         avanca: "botao",
       },
-      // uma ou outra: a barra lateral é do desktop, o Menu é do celular
-      {
-        chave: "ajuda",
-        alvos: ["nav-ajuda"],
-        texto: () => "Quer ver isto de novo? Toque em Ajuda.",
-        avanca: "botao",
-      },
-      {
-        chave: "menu",
-        alvos: ["nav-menu"],
-        texto: () => "Quer ver isto de novo? Toque em Menu e depois em Ajuda.",
-        avanca: "botao",
-      },
+      ...PARADAS_AJUDA,
     ],
   },
   dupla: {
@@ -225,7 +244,207 @@ export const GUIAS: Record<GuiaId, Guia> = {
       },
     ],
   },
+  "jovem-inicio": {
+    id: "jovem-inicio",
+    formato: "pagina",
+    paradas: [
+      {
+        chave: "proximo",
+        alvos: ["jovem-proximo"],
+        texto: () =>
+          "Oi, eu sou a Liza. Neste quadro fica o seu próximo encontro. Vale olhar sempre que entrar.",
+        avanca: "botao",
+      },
+      {
+        chave: "sem-dupla",
+        alvos: ["jovem-sem-dupla"],
+        texto: () =>
+          "Oi, eu sou a Liza. Quando a sua dupla estiver formada, o próximo encontro aparece aqui.",
+        avanca: "botao",
+      },
+      {
+        chave: "fazer",
+        alvos: ["jovem-fazer"],
+        texto: () =>
+          "Aqui aparece o que espera por você, como avaliar um encontro ou dizer se ele aconteceu.",
+        avanca: "botao",
+      },
+      {
+        chave: "apoio",
+        alvos: ["jovem-ajuda"],
+        texto: () =>
+          "Precisou de ajuda? Peça por aqui. A equipe do programa recebe e seu mentor não vê.",
+        avanca: "botao",
+      },
+      ...PARADAS_AJUDA,
+    ],
+  },
+  "jovem-agenda": {
+    id: "jovem-agenda",
+    formato: "pagina",
+    paradas: [
+      {
+        chave: "marcar",
+        // nunca o botão que marca direto a data sugerida
+        alvos: ["jovem-outro-dia", "jovem-agendar"],
+        texto: () =>
+          "Aqui você marca o próximo encontro. Combinem antes: seu mentor recebe o aviso da marcação.",
+        avanca: "botao",
+      },
+      {
+        chave: "remarcar",
+        alvos: ["jovem-opcoes"],
+        texto: () =>
+          "Não dá nesse horário? Use Remarcar encontro, no botão ou nos três pontos. Seu mentor é avisado.",
+        avanca: "botao",
+      },
+      {
+        chave: "fazer",
+        alvos: ["jovem-fazer"],
+        texto: () =>
+          "O que ainda espera a sua resposta fica aqui, como dizer se um encontro aconteceu.",
+        avanca: "botao",
+      },
+    ],
+  },
+  "jovem-agendar": {
+    id: "jovem-agendar",
+    formato: "fala",
+    paradas: [
+      {
+        chave: "1",
+        alvos: [],
+        texto: () =>
+          "Escolha o dia e a hora que dão para você. Nada é salvo antes de confirmar, e seu mentor é avisado.",
+        avanca: "botao",
+      },
+    ],
+    porta: {
+      // nunca o botão que marca direto a data sugerida
+      parada: {
+        chave: "porta",
+        alvos: ["jovem-outro-dia", "jovem-agendar"],
+        texto: () =>
+          "Toque neste botão para escolher o dia e a hora. Nada é salvo antes de você confirmar.",
+        avanca: "toque",
+      },
+      semAlvo:
+        "Não há encontro novo para marcar aqui. Para mudar um já marcado, use Remarcar encontro na Agenda.",
+    },
+  },
+  "jovem-avaliar": {
+    id: "jovem-avaliar",
+    formato: "fala",
+    paradas: [
+      {
+        chave: "1",
+        alvos: [],
+        texto: () =>
+          "Conte como foi de verdade, não tem resposta errada. Quem vai ler está escrito aqui em cima.",
+        avanca: "botao",
+      },
+    ],
+    porta: {
+      parada: {
+        chave: "porta",
+        alvos: ["jovem-avaliar"],
+        texto: () =>
+          "Toque em Avaliar para contar como foi o encontro. Nada é enviado antes de você confirmar.",
+        avanca: "toque",
+      },
+      semAlvo:
+        "Não achei o botão Avaliar nesta tela. Quando houver o que avaliar, ele fica em Para fazer agora.",
+    },
+  },
+  "jovem-ajuda": {
+    id: "jovem-ajuda",
+    formato: "fala",
+    paradas: [
+      {
+        chave: "1",
+        alvos: [],
+        texto: () =>
+          "Conte do seu jeito o que aconteceu. A equipe é avisada e responde em até 1 dia útil. Seu mentor não vê.",
+        avanca: "botao",
+      },
+    ],
+    porta: {
+      parada: {
+        chave: "porta",
+        alvos: ["jovem-ajuda"],
+        texto: () =>
+          "Toque aqui para pedir ajuda à equipe. Nada é enviado antes de você confirmar.",
+        avanca: "toque",
+      },
+      semAlvo: "Volte ao Início para pedir ajuda. Lá eu mostro.",
+    },
+  },
+  "equipe-inicio": {
+    id: "equipe-inicio",
+    formato: "pagina",
+    paradas: [
+      {
+        chave: "precisa",
+        alvos: ["equipe-precisa"],
+        texto: (f) =>
+          auxiliar(f)
+            ? "Oi, eu sou a Liza. Aqui estão as suas duplas que precisam de atenção hoje, a mais urgente primeiro."
+            : "Oi, eu sou a Liza. Aqui estão as duplas e os pedidos que precisam de você hoje, o mais urgente primeiro.",
+        avanca: "botao",
+      },
+      {
+        chave: "vazio",
+        alvos: ["equipe-vazio"],
+        texto: (f) =>
+          auxiliar(f)
+            ? "Oi, eu sou a Liza. Quando a coordenação passar duplas para você, elas aparecem aqui."
+            : "Oi, eu sou a Liza. Quando houver duplas, quem precisar de você aparece nesta página.",
+        avanca: "botao",
+      },
+      {
+        chave: "ficha",
+        alvos: ["equipe-dupla"],
+        texto: () =>
+          "Toque numa dupla para abrir a ficha, com os encontros e o que já foi registrado.",
+        avanca: "botao",
+      },
+      ...PARADAS_AJUDA,
+    ],
+  },
+  "equipe-dupla": {
+    id: "equipe-dupla",
+    formato: "pagina",
+    paradas: [
+      {
+        chave: "ficha",
+        alvos: ["equipe-dupla"],
+        texto: () => "Toque na dupla para abrir a ficha dela.",
+        avanca: "toque",
+      },
+    ],
+    semAlvo:
+      "Nenhuma dupla está na lista de hoje. Em Duplas, no menu, você abre qualquer ficha.",
+  },
+  "equipe-apoio": {
+    id: "equipe-apoio",
+    formato: "pagina",
+    paradas: [
+      {
+        chave: "apoio",
+        alvos: ["equipe-apoio"],
+        // o compositor do chamado abre em "Nota interna"
+        texto: () =>
+          "Toque aqui e abra o pedido. Antes de escrever, escolha Responder a: a Nota interna só a equipe lê.",
+        avanca: "toque",
+      },
+    ],
+    semAlvo:
+      "Nenhuma dupla da lista está com apoio pedido agora. Todos os pedidos ficam em Chamados, no menu.",
+  },
 };
+
+/** O guia de chegada de cada papel: o que o fim do wizard deixa pendente. */
+export const ehGuiaInicio = (g: string) => g === "inicio" || g.endsWith("-inicio");
 
 // ---------- memória ----------
 
@@ -282,7 +501,23 @@ export const chaveVisto = (guia: GuiaId, parada?: string) =>
 function aindaNaoFez(guia: GuiaId, f: FatosGuia, m: MemoriaGuia): boolean {
   switch (guia) {
     case "inicio":
+    case "jovem-inicio":
       return m.pendente || f.encontrosRealizados === 0;
+    // nada no painel diz se ESTA pessoa da equipe já fez algo: só quem
+    // acabou o primeiro acesso
+    case "equipe-inicio":
+      return m.pendente;
+    case "equipe-dupla":
+    case "equipe-apoio":
+      return false;
+    case "jovem-agenda":
+      return f.encontrosRealizados === 0;
+    case "jovem-agendar":
+      return f.encontrosMarcados === 0;
+    case "jovem-avaliar":
+      return f.avaliacoes === 0;
+    case "jovem-ajuda":
+      return f.pedidos === 0;
     case "dupla":
       return f.encontrosRealizados !== undefined && f.encontrosRealizados <= 1;
     case "agendar":
@@ -312,7 +547,7 @@ export function guiaParaAbrir({
   memoria: MemoriaGuia;
   demo: boolean;
 }): Guia | null {
-  if (demo && !(guia === "inicio" && memoria.pendente)) return null;
+  if (demo && !(ehGuiaInicio(guia) && memoria.pendente)) return null;
   if (memoria.feitos.includes(guia)) return null;
   if (memoria.vistos.includes(chaveVisto(guia, parada))) return null;
   return aindaNaoFez(guia, fatos, memoria) ? GUIAS[guia] : null;
@@ -343,4 +578,86 @@ export function hrefComGuia(href: string, guia: GuiaId): string {
   const params = new URLSearchParams(query);
   params.set("guia", guia);
   return `${caminho}?${params.toString()}${hash ? `#${hash}` : ""}`;
+}
+
+// ---------- medição ----------
+
+export type EventoGuia = "abriu" | "passo" | "concluiu" | "pulou";
+export type OrigemGuia = "auto" | "pedido";
+/** O que vai pro registro de uso. Só isto: nada que identifique alguém. */
+export type MetaGuia = {
+  guia: GuiaId;
+  ev: EventoGuia;
+  /** chave da parada */
+  passo: string;
+  /** posição a partir de 1 */
+  n: number;
+  de: number;
+  origem: OrigemGuia;
+};
+
+export function metaGuia({
+  guia,
+  ev,
+  passos,
+  passo,
+  origem,
+}: {
+  guia: GuiaId;
+  ev: EventoGuia;
+  /** chaves das paradas desta abertura, na ordem */
+  passos: readonly string[];
+  passo: string;
+  origem: OrigemGuia;
+}): MetaGuia {
+  return {
+    guia,
+    ev,
+    passo,
+    n: passos.indexOf(passo) + 1,
+    de: passos.length,
+    origem,
+  };
+}
+
+export type RastroGuia = {
+  /** a parada apareceu: "abriu" na primeira, "passo" nas seguintes */
+  chegar: (passo: string) => void;
+  concluir: () => void;
+  pular: () => void;
+};
+
+/** A vida de uma abertura: um só "abriu", cada parada uma vez, um só fim. */
+export function criarRastroGuia({
+  guia,
+  passos,
+  origem,
+  emitir,
+}: {
+  guia: GuiaId;
+  passos: readonly string[];
+  origem: OrigemGuia;
+  emitir: (meta: MetaGuia) => void;
+}): RastroGuia {
+  let atual: string | null = null;
+  let acabou = false;
+  const emite = (ev: EventoGuia, passo: string) =>
+    emitir(metaGuia({ guia, ev, passos, passo, origem }));
+  const fim = (ev: "concluiu" | "pulou") => {
+    if (acabou || atual === null) return;
+    acabou = true;
+    emite(ev, atual);
+  };
+  return {
+    chegar(passo) {
+      const i = passos.indexOf(passo);
+      if (acabou || i < 0 || (atual !== null && i <= passos.indexOf(atual)))
+        return;
+      const ev = atual === null ? "abriu" : "passo";
+      atual = passo;
+      emite(ev, passo);
+    },
+    concluir: () => fim("concluiu"),
+    pular: () => fim("pulou"),
+  };
 }

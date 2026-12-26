@@ -9,7 +9,9 @@ const LIME = "#a0c644"; // --brand-lime hsl(78 56% 53%)
 const LIME_CLARO = "#b8d85f";
 const AMARELO = "#ffd531"; // ponto do logo — --role-mentorado
 const FUNDO = "#f5f5f6";
-const MUTED = "#9a9aa3";
+// texto secundário sobre branco precisa de 4,5:1; o claro fica só no rodapé ink
+const MUTED = "#62626b";
+const MUTED_NO_INK = "#b4b4bc";
 const BORDA = "#ececef";
 const CARD_SUAVE = "#fafafa";
 const DANGER = "#c8321f";
@@ -33,6 +35,23 @@ export function esc(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+/** Primeiro nome, ou "" quando o cadastro está sem nome. */
+function primeiro(nome: string | null | undefined): string {
+  return (nome ?? "").trim().split(/\s+/)[0] ?? "";
+}
+
+function p(html: string): string {
+  return `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">${html}</p>`;
+}
+
+function oi(nome: string | null | undefined): string {
+  const n = primeiro(nome);
+  return p(n ? `Oi, ${esc(n)}!` : "Oi!");
+}
+
+const QUEM_SOMOS =
+  "Quem escreve é o Instituto Realiza.vc, que organiza o Programa de Mentoria Social.";
 
 function paragrafos(texto: string): string {
   return texto
@@ -62,16 +81,14 @@ export function emailLayout({
 }: {
   titulo: string;
   conteudoHtml: string;
-  ctaLabel?: string;
-  ctaHref?: string;
+  ctaLabel: string;
+  ctaHref: string;
   tagline?: string;
-  preheader?: string;
+  /** prévia da caixa de entrada: sem nome completo nem conteúdo de relato */
+  preheader: string;
   rodapeExtra?: string;
 }): string {
-  const ctaRender =
-    ctaLabel && ctaHref
-      ? `<div style="text-align:center;margin:30px 0 8px;"><a href="${esc(ctaHref)}" target="_blank" style="display:inline-block;background:${LIME};color:${INK};text-decoration:none;font-weight:600;padding:15px 34px;border-radius:999px;font-size:15px;letter-spacing:0.2px;box-shadow:0 2px 6px rgba(50,50,50,0.16);">${esc(ctaLabel)}</a></div>`
-      : "";
+  const ctaRender = `<div style="text-align:center;margin:30px 0 8px;"><a href="${esc(ctaHref)}" target="_blank" style="display:inline-block;background:${LIME};color:${INK};text-decoration:none;font-family:${FONT};font-weight:600;padding:15px 34px;border-radius:999px;font-size:16px;letter-spacing:0.2px;box-shadow:0 2px 6px rgba(50,50,50,0.16);">${esc(ctaLabel)}</a></div>`;
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -95,11 +112,7 @@ export function emailLayout({
 </style>
 </head>
 <body style="margin:0;padding:0;background:${FUNDO};font-family:${FONT};color:${INK};-webkit-text-size-adjust:100%;">
-${
-  preheader
-    ? `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${esc(preheader)}</div>`
-    : ""
-}
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${esc(preheader)}${"&#847;&zwnj;&nbsp;".repeat(80)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${FUNDO}" style="background:${FUNDO};">
 <tr><td align="center" style="padding:32px 12px 0;">
   <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid ${BORDA};box-shadow:0 4px 24px rgba(0,0,0,0.06);">
@@ -124,15 +137,16 @@ ${
     </tr>
     <tr><td style="height:3px;line-height:3px;font-size:1px;background-color:${LIME};background-image:linear-gradient(90deg,${LIME} 0%,${LIME_CLARO} 100%);">&nbsp;</td></tr>
     <tr>
-      <td class="email-body" style="padding:28px 36px;font-size:15px;line-height:1.6;color:${INK};">
-        <h1 style="margin:0 0 16px;font-size:22px;line-height:1.35;font-weight:700;color:${INK};">${esc(titulo)}</h1>
+      <td class="email-body" style="padding:28px 36px;font-family:${FONT};font-size:15px;line-height:1.6;color:${INK};">
+        <h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:1.35;font-weight:700;color:${INK};">${esc(titulo)}</h1>
         ${conteudoHtml}
         ${ctaRender}
       </td>
     </tr>
     <tr><td class="email-extra" style="padding:0 36px 24px;font-size:14px;line-height:1.55;color:${INK};"><p style="margin:0;color:${MUTED};">Equipe Realiza.vc</p></td></tr>
-    <tr><td class="email-legal" bgcolor="${INK}" style="background:${INK};padding:20px 36px 24px;font-size:11px;line-height:1.6;color:${MUTED};text-align:center;">
-      Instituto Realiza.vc &middot; Mentoria Social &middot; <a href="${esc(SITE_URL)}" style="color:${MUTED};text-decoration:underline;">${esc(SITE_URL.replace(/^https?:\/\//, ""))}</a>
+    <tr><td class="email-legal" bgcolor="${INK}" style="background:${INK};padding:20px 36px 24px;font-size:11px;line-height:1.6;color:${MUTED_NO_INK};text-align:center;">
+      Instituto Realiza.vc &middot; Mentoria Social &middot; <a href="${esc(SITE_URL)}" style="color:${MUTED_NO_INK};text-decoration:underline;">${esc(SITE_URL.replace(/^https?:\/\//, ""))}</a>
+      <br>Dúvidas? Escreva para <a href="mailto:mentoria@realiza.vc" style="color:${MUTED_NO_INK};text-decoration:underline;">mentoria@realiza.vc</a>.
       ${rodapeExtra ? `<br>${rodapeExtra}` : ""}
     </td></tr>
   </table>
@@ -178,12 +192,12 @@ export function emailAviso({
   return emailLayout({
     titulo,
     conteudoHtml: `${faixa}${paragrafos(corpo)}`,
-    ctaLabel: "Abrir avisos",
+    ctaLabel: "Ler o aviso",
     ctaHref: ctaHref ?? `${SITE_URL}/#avisos`,
     tagline: "Aviso da coordenação",
     preheader: `${tema ? `${tema.texto}: ` : ""}${titulo}: ${corpo.slice(0, 90)}`,
     rodapeExtra:
-      "Este aviso também está na plataforma, na aba inicial.",
+      "Este aviso também está no painel, na tela inicial.",
   });
 }
 
@@ -216,13 +230,13 @@ export function emailMaterial({
 </table>`;
   return emailLayout({
     titulo: `Novo material de apoio: ${titulo}`,
-    conteudoHtml: `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">Um novo material de apoio entrou na plataforma:</p>${card}`,
-    ctaLabel: "Abrir material",
+    conteudoHtml: `${p("Chegou um material de apoio novo. Abra quando puder:")}${card}`,
+    ctaLabel: "Abrir o material",
     ctaHref,
     tagline: "Materiais de apoio",
     preheader: `Novo material de apoio: ${titulo}${descricao ? `. ${descricao.slice(0, 80)}` : ""}`,
     rodapeExtra:
-      "O material fica disponível em Materiais de apoio, na plataforma. Este e-mail é só o aviso de que ele chegou.",
+      "O material também fica guardado em Materiais de apoio, no painel.",
   });
 }
 
@@ -241,21 +255,30 @@ export function emailDocumentoAssinatura({
   primeiroNome: string;
   link: string;
 }): string {
-  const saudacao = primeiroNome ? `Olá, ${primeiroNome}!` : "Olá!";
-  const objeto = nomePessoa
-    ? `O documento “${esc(docTitulo)}” de ${esc(nomePessoa)}`
-    : `Seu documento “${esc(docTitulo)}”`;
+  const nome = primeiro(primeiroNome);
+  const titulo = `“${esc(docTitulo)}”`;
   const conteudoHtml =
-    `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">${esc(saudacao)}</p>` +
-    `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">${objeto} está pronto pra assinatura eletrônica na Mentoria Social.</p>` +
-    `<p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:${INK};">Os dados já vêm preenchidos do cadastro: é só conferir, completar o que faltar e assinar com o nome completo. Leva cerca de 1 minuto.</p>`;
+    p(nome ? `Olá, ${esc(nome)}!` : "Olá!") +
+    p(
+      nomePessoa
+        ? `O documento ${titulo}, de ${esc(nomePessoa)}, está esperando a sua assinatura.`
+        : `O documento ${titulo} está esperando a sua assinatura.`
+    ) +
+    p(
+      `${QUEM_SOMOS} ${
+        nomePessoa
+          ? `Você recebeu este e-mail porque está no cadastro como responsável por ${esc(primeiro(nomePessoa))}.`
+          : "Você recebeu este e-mail porque participa do programa."
+      }`
+    ) +
+    p("Os dados já vêm preenchidos. Confira, complete o que faltar e assine com o nome completo. Leva cerca de 1 minuto.");
   return emailLayout({
-    titulo: docTitulo,
+    titulo: "Falta a sua assinatura",
     conteudoHtml,
     ctaLabel: "Ler e assinar o documento",
     ctaHref: link,
     tagline: "Documento para assinar",
-    preheader: `${docTitulo}: link pra assinar, leva ~1 minuto`,
+    preheader: "Leia e assine pelo celular ou computador. Leva cerca de 1 minuto.",
     rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é pessoal. Se ele expirar, peça um novo à coordenação.`,
   });
 }
@@ -268,13 +291,14 @@ export function emailSenhaAlterada({ email }: { email: string }): string {
     titulo: "Sua senha foi alterada",
     tagline: "Segurança da conta",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Olá! Esta é uma confirmação de que a senha da conta <strong>${esc(email)}</strong> no <strong>Mentoria Social</strong> acaba de ser alterada.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Se foi você quem fez essa alteração, pode ignorar este e-mail: está tudo certo.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Se <strong>não foi você</strong>, entre pelo link de e-mail, troque a senha no seu perfil e avise a coordenação.</p>`,
-    ctaLabel: "Acessar minha conta",
-    ctaHref: `${SITE_URL}/perfil`,
-    preheader:
-      "Sua senha na Mentoria Social foi alterada. Se não foi você, aja agora.",
+      p(`A senha da conta ${email ? `<strong>${esc(email)}</strong> ` : ""}na <strong>Mentoria Social</strong> acabou de ser alterada.`) +
+      p("Se foi você, está tudo certo. Não precisa fazer nada.") +
+      p("Se <strong>não foi você</strong>, entre pelo link enviado por e-mail, troque a senha no seu perfil e avise a coordenação."),
+    ctaLabel: "Entrar na minha conta",
+    // /login serve a qualquer papel; o perfil muda de endereço entre jovem e equipe
+    // quem já está logado passa direto pro next; /perfil manda o jovem pra casa dele
+    ctaHref: `${SITE_URL}/login?next=%2Fperfil${email ? `&e=${encodeURIComponent(email)}` : ""}`,
+    preheader: "Se não foi você, entre na conta e troque a senha agora.",
     rodapeExtra:
       "Você está recebendo este e-mail porque a senha da sua conta no Instituto Realiza.vc foi alterada.",
   });
@@ -294,12 +318,13 @@ export function emailEmailAlterado({
     titulo: "Seu e-mail de acesso mudou",
     tagline: "Segurança da conta",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Olá! O e-mail de acesso da sua conta na <strong>Mentoria Social</strong> mudou de <strong>${esc(antigo)}</strong> para <strong>${esc(novo)}</strong>.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Se foi você quem fez essa alteração, pode ignorar este e-mail: está tudo certo.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Se <strong>não foi você</strong>, sua conta pode estar em risco. Fale com a coordenação agora.</p>`,
-    ctaLabel: "Acessar a Mentoria Social",
-    ctaHref: SITE_URL,
-    preheader: `Seu acesso mudou de ${antigo} para ${novo}. Se não foi você, fale com a coordenação.`,
+      p(`O e-mail de acesso da sua conta na <strong>Mentoria Social</strong> mudou de <strong>${esc(antigo)}</strong> para <strong>${esc(novo)}</strong>.`) +
+      p("Se foi você, está tudo certo. Não precisa fazer nada.") +
+      p("Se <strong>não foi você</strong>, sua conta pode estar em risco. Escreva para a coordenação agora."),
+    // quem recebe já não entra por este endereço: o caminho é falar com a equipe
+    ctaLabel: "Escrever para a coordenação",
+    ctaHref: "mailto:mentoria@realiza.vc",
+    preheader: "Se não foi você, escreva para a coordenação agora.",
     rodapeExtra:
       "Você está recebendo este e-mail porque o endereço de acesso da sua conta no Instituto Realiza.vc foi alterado.",
   });
@@ -335,20 +360,22 @@ export function emailApoioJovem({
   const estrelasTxt =
     "★".repeat(estrelas) + "☆".repeat(Math.max(0, 5 - estrelas));
   return emailLayout({
-    titulo: "Um jovem pediu ajuda",
+    titulo: "Um pedido de ajuda espera resposta",
     tagline: "Canal de segurança",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};"><strong>${esc(jovemNome)}</strong> avaliou o encontro ${encontroNumero} e marcou <strong>“preciso de ajuda”</strong>.</p>` +
+      p(`<strong>${esc(jovemNome || "Uma pessoa mentorada")}</strong> avaliou ${encontroNumero > 0 ? `o ${encontroNumero}º encontro` : "um encontro"} e marcou <strong>“preciso de ajuda”</strong>. Responda em até <strong>1 dia útil</strong>.`) +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;background:${DANGER_BG};border-radius:10px;"><tr><td style="padding:14px 16px;font-size:15px;line-height:1.55;color:${INK};">` +
       `<span style="font-size:17px;letter-spacing:1px;color:${DANGER};">${estrelasTxt}</span>` +
       (comentario
         ? `<p style="margin:8px 0 0;font-size:14px;line-height:1.55;color:${INK};">“${esc(comentario)}”</p>`
         : "") +
       `</td></tr></table>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Combinado do programa: <strong>responder em 1 dia útil</strong>. ${chamadoNumero ? `O chamado <strong>${esc(chamadoNumero)}</strong> já está na fila` : "A ficha da dupla tem a avaliação completa"} e o botão pra marcar o pedido como atendido.</p>`,
-    ctaLabel: chamadoHref ? "Abrir chamado" : "Abrir ficha da dupla",
+      p(chamadoHref
+        ? `O chamado ${chamadoNumero ? `<strong>${esc(chamadoNumero)}</strong> ` : ""}já está na fila. Depois de falar com a pessoa, marque o pedido como atendido.`
+        : "A página da dupla mostra a avaliação completa. Depois de falar com a pessoa, marque o pedido como atendido."),
+    ctaLabel: chamadoHref ? "Responder o pedido" : "Abrir dupla",
     ctaHref: chamadoHref ?? `${SITE_URL}/duplas/${duplaId}`,
-    preheader: `${jovemNome} marcou "preciso de ajuda" na avaliação do encontro ${encontroNumero}.`,
+    preheader: "Responda em até 1 dia útil.",
     rodapeExtra:
       "Você está recebendo este e-mail porque acompanha a coordenação ou a supervisão do programa.",
   });
@@ -372,14 +399,26 @@ export function emailInstrumentoJovem({
     titulo: instrumento,
     tagline: "Instrumento da jornada",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Oi${primeiroNome ? `, ${esc(primeiroNome)}` : ""}!</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Chegou a sua vez de responder <strong>${esc(instrumento)}</strong>: um exercício da sua jornada de mentoria.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">É só seu: responda no seu tempo, direto pelo botão abaixo. Não precisa de senha nem de cadastro.</p>`,
-    ctaLabel: "Responder agora",
+      oi(primeiroNome) +
+      p(`Chegou a sua vez de responder <strong>${esc(instrumento)}</strong>, um exercício da sua mentoria.`) +
+      p(`Responda no seu tempo pelo botão abaixo. Não precisa de senha nem de cadastro. ${QUEM_SOMOS}`),
+    ctaLabel: "Responder o exercício",
     ctaHref: link,
-    preheader: `${instrumento}: seu link chegou. Responda no seu tempo, sem senha.`,
+    preheader: "Responda no seu tempo, sem senha.",
     rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é pessoal e só seu.`,
   });
+}
+
+/** Botão do repasse: abre o WhatsApp com a mensagem pronta, pra o mentor
+ *  escolher o contato em vez de abrir o formulário que não é dele. */
+function hrefRepasse(jovemNome: string, assunto: string, link: string): string {
+  const n = primeiro(jovemNome);
+  const texto = `Oi${n ? ` ${n}` : ""}! Chegou a sua vez de responder ${assunto}, do Programa de Mentoria Social. É sem senha: ${link}`;
+  return `https://wa.me/?text=${encodeURIComponent(texto)}`;
+}
+
+function rodapeRepasse(link: string): string {
+  return `Se preferir outro caminho, copie este endereço e envie:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é pessoal de quem vai responder.`;
 }
 
 /** Mesma entrega por repasse (decisão da issue): jovem sem e-mail
@@ -396,19 +435,18 @@ export function emailInstrumentoRepasseMentor({
   instrumento: string;
   link: string;
 }): string {
-  const primeiroMentor = mentorNome.trim().split(/\s+/)[0] ?? "";
-  const primeiroJovem = jovemNome.trim().split(/\s+/)[0] ?? "";
+  const alvo = primeiro(jovemNome);
   return emailLayout({
-    titulo: instrumento,
+    titulo: alvo ? `Repasse este link para ${alvo}` : "Repasse este link",
     tagline: "Instrumento da jornada",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Oi${primeiroMentor ? `, ${esc(primeiroMentor)}` : ""}!</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};"><strong>${esc(jovemNome)}</strong> não tem e-mail cadastrado, então o link de <strong>${esc(instrumento)}</strong> veio pra você.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Repasse pra ${esc(primeiroJovem) || "a jovem"}: o exercício faz parte da jornada de mentoria e a resposta é dela. O link abre direto, sem senha.</p>`,
-    ctaLabel: "Abrir o link",
-    ctaHref: link,
-    preheader: `${instrumento}: o link de ${jovemNome} veio pra você repassar.`,
-    rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é da jornada de ${esc(jovemNome)}.`,
+      oi(mentorNome) +
+      p(`<strong>${esc(jovemNome || "A pessoa que você acompanha")}</strong> está sem e-mail no cadastro, então o link de <strong>${esc(instrumento)}</strong> veio para você.`) +
+      p("Envie pelo WhatsApp. Quem responde é a pessoa, não você. O link abre direto, sem senha."),
+    ctaLabel: "Repassar pelo WhatsApp",
+    ctaHref: hrefRepasse(jovemNome, instrumento, link),
+    preheader: "Falta só você enviar o link pelo WhatsApp.",
+    rodapeExtra: rodapeRepasse(link),
   });
 }
 
@@ -423,18 +461,17 @@ export function emailDesfechoJovem({
   primeiroNome: string;
   link: string;
 }): string {
-  const instrumento = "Depois da mentoria";
   return emailLayout({
-    titulo: instrumento,
-    tagline: "Programa de Mentoria",
+    titulo: "Conte como você está",
+    tagline: "Depois da mentoria",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Oi${primeiroNome ? `, ${esc(primeiroNome)}` : ""}!</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Faz um tempo que a sua mentoria terminou e a gente quer saber: <strong>como você está?</strong> Estudando, trabalhando, empreendendo?</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">São 2 perguntinhas rápidas. Sua resposta ajuda o Instituto a medir se a mentoria funciona e a prestar contas a quem apoia o programa; a gente só publica números juntos, nunca a sua resposta sozinha.</p>`,
-    ctaLabel: "Responder agora",
+      oi(primeiroNome) +
+      p("Faz um tempo que a sua mentoria terminou e queremos saber: <strong>como você está?</strong> Estudando, trabalhando, empreendendo?") +
+      p(`São 2 perguntas rápidas, sem senha. ${QUEM_SOMOS}`) +
+      p("A resposta ajuda o Instituto a saber se a mentoria funciona e a prestar contas a quem apoia o programa. Só publicamos números somados, nunca a sua resposta sozinha."),
+    ctaLabel: "Contar como estou",
     ctaHref: link,
-    preheader:
-      "Como você está depois da mentoria? 2 perguntinhas, sem senha.",
+    preheader: "São 2 perguntas rápidas, sem senha.",
     rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é pessoal e só seu.`,
   });
 }
@@ -451,19 +488,18 @@ export function emailDesfechoRepasseMentor({
   jovemNome: string;
   link: string;
 }): string {
-  const primeiroMentor = mentorNome.trim().split(/\s+/)[0] ?? "";
-  const primeiroJovem = jovemNome.trim().split(/\s+/)[0] ?? "";
+  const alvo = primeiro(jovemNome);
   return emailLayout({
-    titulo: "Depois da mentoria",
-    tagline: "Programa de Mentoria",
+    titulo: alvo ? `Repasse este link para ${alvo}` : "Repasse este link",
+    tagline: "Depois da mentoria",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Oi${primeiroMentor ? `, ${esc(primeiroMentor)}` : ""}!</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};"><strong>${esc(jovemNome)}</strong> não tem e-mail cadastrado, então o link do questionário <strong>Depois da mentoria</strong> veio pra você.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Repasse pra ${esc(primeiroJovem) || "a jovem"}: são 2 perguntinhas sobre como ela está depois da jornada, e a resposta é dela. O link abre direto, sem senha.</p>`,
-    ctaLabel: "Abrir o link",
-    ctaHref: link,
-    preheader: `Depois da mentoria: o link de ${jovemNome} veio pra você repassar.`,
-    rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é de ${esc(jovemNome)}.`,
+      oi(mentorNome) +
+      p(`<strong>${esc(jovemNome || "A pessoa que você acompanhou")}</strong> está sem e-mail no cadastro, então o link do questionário <strong>Depois da mentoria</strong> veio para você.`) +
+      p("Envie pelo WhatsApp. São 2 perguntas sobre a vida depois da mentoria, e quem responde é a pessoa, não você."),
+    ctaLabel: "Repassar pelo WhatsApp",
+    ctaHref: hrefRepasse(jovemNome, "2 perguntas sobre como você está", link),
+    preheader: "Falta só você enviar o link pelo WhatsApp.",
+    rodapeExtra: rodapeRepasse(link),
   });
 }
 
@@ -504,8 +540,8 @@ export function emailConviteAcesso({
     tagline: jovem ? "Sua jornada de mentoria" : "Boas-vindas",
     conteudoHtml:
       `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Oi${primeiroNome ? `, ${esc(primeiroNome)}` : ""}!</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">A coordenação preparou o seu acesso à <strong>Mentoria Social</strong>, a plataforma do programa de mentoria.</p>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">O link abaixo é só seu: ele abre a conta de <strong>${esc(nome)}</strong>, ${esc(papel)}, no e-mail ${esc(email)}.</p>` +
+      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">A coordenação do Instituto Realiza.vc preparou o seu acesso à <strong>Mentoria Social</strong>, o painel do programa de mentoria.</p>` +
+      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">O link abaixo é só seu: ele abre ${nome ? `a conta de <strong>${esc(nome)}</strong>` : "a sua conta"}${papel ? `, ${esc(papel)},` : ""} no e-mail ${esc(email)}.</p>` +
       `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">${
         jovem
           ? "Por lá você acompanha a sua jornada: os encontros, os instrumentos e a sua turma."
@@ -517,7 +553,7 @@ export function emailConviteAcesso({
     preheader: jovem
       ? "Sua jornada de mentoria começou: primeiro acesso em cerca de 1 minuto."
       : "Sua conta na Mentoria Social está pronta: primeiro acesso em cerca de 1 minuto.",
-    rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é pessoal e vale por cerca de 1 hora. Se expirar, peça um novo em <a href="${esc(loginUrl)}" style="color:${MUTED};text-decoration:underline;">${esc(loginUrl)}</a>.`,
+    rodapeExtra: `Se o botão não abrir, copie este endereço no navegador:<br><span style="word-break:break-all;">${esc(link)}</span><br>Este link é pessoal e vale por cerca de 1 hora. Se expirar, peça um novo em <a href="${esc(loginUrl)}" style="color:${MUTED_NO_INK};text-decoration:underline;">${esc(loginUrl)}</a>.`,
   });
 }
 
@@ -538,16 +574,19 @@ export function emailChamadoUrgencia({
   autorNome: string;
   href: string;
 }): string {
+  const urgente = categoria === "urgencia";
+  const chamado = numero ? `o chamado ${esc(numero)}` : "um chamado";
   return emailLayout({
-    titulo: `Chamado ${esc(numero)} precisa de resposta`,
-    tagline: categoria === "urgencia" ? "Chamado urgente" : "Novo chamado",
+    titulo: numero ? `Responda o chamado ${numero}` : "Responda um chamado novo",
+    tagline: urgente ? "Chamado urgente" : "Novo chamado",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};"><strong>${esc(autorNome)}</strong> abriu o chamado <strong>${esc(numero)}</strong>${categoria === "urgencia" ? ' marcado como <strong>urgente</strong>' : ""}.</p>` +
-      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;background:${categoria === "urgencia" ? DANGER_BG : CARD_SUAVE};border-radius:10px;"><tr><td style="padding:14px 16px;font-size:15px;line-height:1.55;color:${INK};">“${esc(assunto)}”</td></tr></table>` +
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Combinado do programa: <strong>responder em 1 dia útil</strong>. A fila de chamados tem a conversa completa.</p>`,
-    ctaLabel: "Abrir a fila de chamados",
+      p(`<strong>${esc(autorNome || "Uma pessoa do programa")}</strong> abriu ${chamado}${urgente ? " marcado como <strong>urgente</strong>" : ""}. Responda em até <strong>1 dia útil</strong>.`) +
+      (assunto
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;background:${urgente ? DANGER_BG : CARD_SUAVE};border-radius:10px;"><tr><td style="padding:14px 16px;font-size:15px;line-height:1.55;color:${INK};">“${esc(assunto)}”</td></tr></table>`
+        : ""),
+    ctaLabel: "Responder o chamado",
     ctaHref: href,
-    preheader: `${autorNome} abriu o chamado ${numero}: ${assunto}`,
+    preheader: "Responda em até 1 dia útil.",
     rodapeExtra:
       "Você está recebendo este e-mail porque faz parte da coordenação ou supervisão do programa.",
   });
@@ -582,14 +621,15 @@ export function emailChamadoAtualizacao({
 }): string {
   const pedido = rotuloPedidoAutor(papel);
   return emailLayout({
-    titulo: `Atualização no seu ${pedido}`,
-    tagline: "Chamados · Mentoria Social",
+    titulo: `Resposta no seu ${pedido}`,
+    tagline: "Mentoria Social",
     conteudoHtml:
-      `<p style="margin:0 0 14px;font-size:15px;line-height:1.55;color:${INK};">Oi${autorNome ? `, ${esc(autorNome.split(" ")[0])}` : ""}! A equipe respondeu no seu ${pedido}:</p>` +
+      oi(autorNome) +
+      p(`A equipe respondeu o seu ${pedido}. Leia e, se precisar, escreva de volta:`) +
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;background:${CARD_SUAVE};border-radius:10px;"><tr><td style="padding:14px 16px;font-size:15px;line-height:1.55;color:${INK};">${paragrafos(texto)}</td></tr></table>`,
-    ctaLabel: "Ver a conversa",
+    ctaLabel: "Ver a resposta",
     ctaHref: href,
-    preheader: `A equipe respondeu no seu ${pedido}.`,
+    preheader: `A equipe respondeu o seu ${pedido}.`,
     rodapeExtra: `Você está recebendo este e-mail porque abriu um ${pedido} na Mentoria Social.`,
   });
 }
@@ -627,7 +667,7 @@ export function emailRetrospectivaPronta({
   papel: "jovem" | "mentor";
   href: string;
 }): string {
-  const nome = primeiroNome.trim();
+  const nome = primeiro(primeiroNome);
   const capitulos = RETROSPECTIVA_CAPITULOS[papel];
   const barras = capitulos
     .map(

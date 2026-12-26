@@ -572,12 +572,20 @@ test.describe("mentorado — agenda livre (REALIZA-110)", () => {
       name: "Corrigir data",
     });
     // o gesto mora no card "Precisa de você" ("Já aconteceu"), não na linha
+    // confirmar abre a avaliação na hora: o diálogo cobre a linha até fechar
+    const avaliar = page.getByRole("dialog");
     await agirComConfirma(
-      () =>
-        page
-          .getByRole("button", { name: "Já aconteceu" })
-          .first()
-          .click({ timeout: 5_000 }),
+      async () => {
+        if (!(await avaliar.isVisible())) {
+          await page
+            .getByRole("button", { name: "Já aconteceu" })
+            .first()
+            .click({ timeout: 5_000 });
+        }
+        await avaliar
+          .getByRole("button", { name: "Agora não" })
+          .click({ timeout: 5_000 });
+      },
       () => corrigir.isVisible()
     );
 
@@ -1266,7 +1274,14 @@ test.describe("mentorado — retroativo (REALIZA-437 / migration 0207)", () => {
         body: { p_tool: tool, p_args: args, p_resumo: `e2e ${tool}` },
       });
       expect(res.status).toBe(200);
-      return (await res.json()) as string;
+      const provisoria = (await res.json()) as string;
+      // a rota só executa a prévia que confere: o primeiro POST devolve a
+      // prévia com o texto real do servidor
+      const conferida = (await (
+        await postConf({ confirmacao_id: provisoria, tool, args })
+      ).json()) as { previa?: { confirmacao_id: string } };
+      expect(conferida.previa?.confirmacao_id).toBeTruthy();
+      return conferida.previa!.confirmacao_id;
     };
 
     // primeiro passo elegível real — o mesmo recorte da tool
@@ -1387,9 +1402,10 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     const inlineAgendar = page.getByRole("button", {
       name: /^Agendar \d+º encontro$/,
     });
+    const mais = page.getByRole("button", { name: "Mais ações da dupla" });
+    await expect(inlineAgendar.or(mais).first()).toBeVisible();
     let item = inlineAgendar.first();
     if (!(await inlineAgendar.count())) {
-      const mais = page.getByRole("button", { name: "Mais ações da dupla" });
       await mais.click();
       item = page
         .locator('[data-slot="dropdown-menu-content"]')

@@ -36,9 +36,11 @@ export function Logo({
         preload
         className={cn("w-auto dark:hidden", TAMANHO[size].img, className)}
       />
-      {/* aria-hidden: o alt do img já nomeia a marca nos dois temas */}
+      {/* com o img em display:none o alt dele não conta: no escuro quem
+          nomeia a marca (e o link em volta) é este */}
       <span
-        aria-hidden
+        role="img"
+        aria-label="Realiza.vc"
         className={cn(
           "hidden font-black italic leading-none tracking-tight dark:inline-block",
           TAMANHO[size].texto,

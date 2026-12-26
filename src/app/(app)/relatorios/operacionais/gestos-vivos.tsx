@@ -9,6 +9,7 @@ import {
   ROTULO_ACAO,
   ROTULO_PAPEL,
   ROTULO_SUPERFICIE,
+  SUPERFICIE_GUIA,
   type EventoRecente,
 } from "@/lib/adocao";
 
@@ -57,6 +58,7 @@ export function GestosVivos({ inicial }: { inicial: EventoRecente[] }) {
             created_at?: string;
           };
           if (!r.superficie || !r.acao) return;
+          if (r.superficie === SUPERFICIE_GUIA) return;
           setEventos((atual) =>
             [
               {
@@ -114,7 +116,7 @@ export function GestosVivos({ inicial }: { inicial: EventoRecente[] }) {
       ))}
       {eventos.length === 0 && (
         <li className="py-2 text-xs text-muted-foreground">
-          Nenhum gesto coletado ainda. A coleta começou agora.
+          Nada aconteceu ainda. As ações aparecem aqui conforme o uso.
         </li>
       )}
     </ul>

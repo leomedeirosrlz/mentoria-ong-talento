@@ -168,7 +168,7 @@ export function InstrumentoFlow({
               </div>
               <Badge
                 variant="outline"
-                className="mt-3 border-[var(--brand-lime)]/60 bg-[var(--brand-lime)]/10"
+                className="mt-3 border-transparent bg-[var(--brand-lime)]/15"
               >
                 Instrumento oficial · {SISTEMA_LABEL[sistema]}
               </Badge>

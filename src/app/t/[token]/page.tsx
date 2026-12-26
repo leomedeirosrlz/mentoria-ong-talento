@@ -13,7 +13,7 @@ import { sharedOg } from "@/lib/og";
 import { SiteFooter } from "@/components/site-footer";
 import { EstadoCard } from "@/components/estado-card";
 import { TerceiroPublico } from "./terceiro-publico";
-import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 const TITULO = "Avaliação por terceiros";
@@ -49,12 +49,7 @@ export default async function TerceiroTokenPage({
     <div className="flex min-h-[100dvh] flex-col">
       <main className="flex flex-1 flex-col px-4 py-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="m-auto w-full max-w-xl">
-          <header className="mb-6">
-            <Logo size="lg" />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Programa de Mentoria Social
-            </p>
-          </header>
+          <CabecalhoPublico />
 
           {res?.kind === "erro" ? (
             <EstadoCard
@@ -77,8 +72,8 @@ export default async function TerceiroTokenPage({
               }}
             >
               <p>
-                Este link não existe ou foi cancelado. Se você recebeu de um
-                mentor da Realiza.vc, peça um novo pra ele.
+                Este link não abriu. Ele pode ter vindo incompleto ou ter sido
+                trocado por outro. Peça um novo a quem te mandou.
               </p>
             </EstadoCard>
           ) : info.status === "respondido" ? (
@@ -88,7 +83,7 @@ export default async function TerceiroTokenPage({
                 <span className="font-medium text-foreground">
                   {primeiroNome(info.alvo.jovem_nome)}
                 </span>
-                . Obrigado por contribuir com a jornada dela!
+                . Sua resposta chegou, pode fechar esta página.
               </p>
             </EstadoCard>
           ) : info.status === "expirado" ? (

@@ -194,7 +194,7 @@ export function PassoRecursos({
                   aria-hidden
                   className={cn(
                     "ml-auto shrink-0 transition-colors",
-                    aceso ? "text-foreground" : "text-muted-foreground/70"
+                    aceso ? "text-foreground" : "text-muted-foreground"
                   )}
                 />
               )}

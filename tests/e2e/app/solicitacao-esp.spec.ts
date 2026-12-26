@@ -266,6 +266,9 @@ test.describe("solicitação de especialista v2 — fluxo staff (REALIZA-112)", 
     const dialog = page.getByRole("dialog");
     await agirComConfirma(
       async () => {
+        // a barra chega por streaming: sem esperar, o count dá 0 e o teste
+        // fica preso num ⋯ que não existe quando tudo cabe em linha
+        await expect(inline.or(mais).first()).toBeVisible();
         if (await inline.count()) await inline.first().click();
         else {
           await mais.click();

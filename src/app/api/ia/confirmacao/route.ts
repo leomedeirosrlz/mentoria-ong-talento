@@ -64,5 +64,5 @@ export async function POST(req: Request) {
   // status de infra (401/404/400) ficam pros gates acima
   return r.ok
     ? NextResponse.json({ ok: true, dados: r.dados })
-    : NextResponse.json({ ok: false, erro: r.erro });
+    : NextResponse.json({ ok: false, erro: r.erro, previa: r.previa });
 }

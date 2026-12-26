@@ -132,7 +132,7 @@ describe("msgsContato texto livre — voz do remetente", () => {
     expect(m.mentor).toContain("Aqui é a equipe do Realiza.vc.");
   });
 
-  it("mentor remetente: o jovem lê 'seu mentor', nunca 'da equipe'", () => {
+  it("mentor remetente: o jovem lê 'da sua mentoria', nunca 'da equipe'", () => {
     const m = msgsContato(
       { ...ctx, eu: "André Lima", remetente: "mentor" },
       {
@@ -141,14 +141,22 @@ describe("msgsContato texto livre — voz do remetente", () => {
       }
     );
     expect(m.mentorado).toBe(
-      "Oi Ana, tudo bem? Aqui é André, seu mentor. Passando pra ver como você está. Os encontros seguem abertos pra gente marcar."
+      "Oi Ana, tudo bem? Aqui é André, da sua mentoria no Realiza.vc. Passando pra ver como você está. Os encontros seguem abertos pra gente marcar."
     );
     expect(m.mentorado).not.toContain("da equipe");
   });
 
-  it("mentor remetente sem nome próprio: fallback 'seu mentor'", () => {
+  it("mentor remetente sem nome próprio: fallback sem gênero", () => {
     const m = msgsContato({ ...ctx, eu: undefined, remetente: "mentor" });
-    expect(m.mentorado).toContain("Aqui é seu mentor.");
+    expect(m.mentorado).toContain("Escrevo pela sua mentoria no Realiza.vc.");
+  });
+
+  it("sem nome das pontas a frase continua inteira", () => {
+    const m = msgsContato({ mentorNome: "", mentoradoNome: "" });
+    for (const txt of [m.mentor, m.mentorado]) {
+      expect(txt).toMatch(/^Oi, tudo bem\?/);
+      expect(txt).not.toMatch(/ com [.,]| {2}|undefined|null/);
+    }
   });
 });
 
@@ -166,7 +174,7 @@ describe("msgLinkWhatsApp — voz do remetente", () => {
       "https://x.test",
       "André Lima"
     );
-    expect(m).toContain("Aqui é André, seu mentor.");
+    expect(m).toContain("Aqui é André, da sua mentoria no Realiza.vc.");
     expect(m).not.toContain("A equipe");
   });
 });
@@ -263,7 +271,7 @@ describe("deep-link do nudge Lembrar", () => {
     });
     const l = lembreteDaDupla(d, "limbo", [], "Joana", HOJE);
     expect(l.href).toBe("/duplas/d1#registrar-e-7");
-    expect(l.corpo).toContain("Rolou?");
+    expect(l.corpo).toContain("Aconteceu?");
     expect(l.corpo).toContain("Joana, da equipe");
   });
 
@@ -344,9 +352,18 @@ describe("nome social nas mensagens — a regra nome_social || nome", () => {
 });
 
 describe("msgApresentacaoJovem — apresentação única do jovem", () => {
-  it("adulto e equipe: mentorado(a) do programa", () => {
+  it("adulto e equipe: do programa, sem marcar gênero", () => {
     expect(msgApresentacaoJovem("Ana")).toBe(
-      "Olá! Sou Ana, mentorado(a) do programa Realiza.vc."
+      "Olá! Sou Ana, do Programa de Mentoria do Realiza.vc."
+    );
+  });
+
+  it("sem nome a frase continua inteira", () => {
+    expect(msgApresentacaoJovem(" ")).toBe(
+      "Olá! Sou do Programa de Mentoria do Realiza.vc."
+    );
+    expect(msgApresentacaoJovem("", true)).toBe(
+      "Olá! Sou da sua turma no programa Realiza.vc."
     );
   });
 

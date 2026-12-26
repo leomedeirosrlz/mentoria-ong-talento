@@ -49,7 +49,7 @@ export function msgLinkWhatsApp(
   const url = urlPublica(token, origem);
   if (remetenteMentorNome !== undefined) {
     const m = primeiroNome(remetenteMentorNome);
-    return `Olá${p ? `, ${p}` : ""}! ${m ? `Aqui é ${m}, seu mentor. ` : "Aqui é seu mentor. "}Pode responder "${formularioTitulo}" por aqui, leva poucos minutos: ${url}`;
+    return `Olá${p ? `, ${p}` : ""}! ${m ? `Aqui é ${m}, da sua mentoria no Realiza.vc. ` : "Aqui é da sua mentoria no Realiza.vc. "}Pode responder "${formularioTitulo}" por aqui, leva poucos minutos: ${url}`;
   }
   return `Olá${p ? `, ${p}` : ""}! A equipe Realiza.vc te convida pra responder "${formularioTitulo}". Leva poucos minutos: ${url}`;
 }

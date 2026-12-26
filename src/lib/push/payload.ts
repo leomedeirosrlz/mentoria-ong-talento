@@ -11,8 +11,9 @@ export type PushPayload = {
   tag: string;
 };
 
-export const TITULO_MAX = 120;
-export const CORPO_MAX = 240;
+// o que cabe numa tela bloqueada sem ser cortado pelo sistema
+export const TITULO_MAX = 65;
+export const CORPO_MAX = 160;
 
 function cortar(texto: string, max: number): string {
   const limpo = texto.replace(/\s+/g, " ").trim();
@@ -26,17 +27,72 @@ export function urlInternaPush(href: string | null | undefined): string {
   return /^\/(?![/\\])/.test(href) ? href : "/";
 }
 
-/** Notificação in-app (mesmas colunas do insert em `notificacoes`) → payload. */
-export function montarPayloadPush(n: {
+type NotificacaoPush = {
   id?: string | null;
   tipo: string;
   titulo: string;
   corpo?: string | null;
   href?: string | null;
-}): PushPayload {
+};
+
+// A tela bloqueada é vista por quem estiver perto: o push diz só o que
+// aconteceu e o que fazer. Nomes e detalhes ficam no sino, depois de abrir.
+const TEXTO_PUSH: Record<string, [titulo: string, corpo: string]> = {
+  pedido_apoio: ["Pedido de apoio", "Toque para ver e responder."],
+  apoio_jovem: ["Pedido de ajuda", "Responda em até 1 dia útil."],
+  apoio_resolvido: ["Pedido atendido", "Toque para ver."],
+  encontro_marcado: ["Encontro agendado", "Toque para ver o dia e a hora."],
+  encontro_alterado: ["Um encontro mudou", "Toque para ver o dia e a hora."],
+  encontro_desfeito: ["Encontro desmarcado", "Toque para ver."],
+  avaliacao_pendente: ["Falta a sua avaliação", "Toque para contar como foi."],
+  formulario_respondido: ["Resposta nova", "Chegou a resposta de um formulário."],
+  terceiro_respondeu: ["Resposta nova", "Chegou uma avaliação de pessoa indicada."],
+  demanda_especialista: ["Novo pedido de sessão", "Toque para ver e responder."],
+  solicitacao_registrada: ["Pedido de especialista", "Há uma novidade. Toque para ver."],
+  solicitacao_triagem: ["Pedido de especialista", "Um pedido espera triagem."],
+  solicitacao_recusada: ["Pedido de especialista", "O pedido não foi aceito. Toque para ver."],
+  solicitacao_cancelada: ["Pedido de especialista", "Há uma novidade. Toque para ver."],
+  solicitacao_proposta: ["Nova proposta de horário", "Toque para ver e responder."],
+  especialista_aceitou: ["Sessão com especialista confirmada", "Toque para ver o dia e a hora."],
+  sugestao_especialista: ["Sugestão de especialista", "Toque para ver e confirmar."],
+  devolutiva_especialista: ["Nova devolutiva", "Toque para ler."],
+  trilha_encerrada: ["Mentoria com especialista encerrada", "Toque para ver."],
+  trilha_prazo: ["Prazo da mentoria com especialista", "Toque para ver o que falta."],
+  trilha_prazo_coord: ["Prazo de especialista vencido", "Toque para agendar o encerramento."],
+  chamado_aberto: ["Chamado novo", "Toque para ver e responder."],
+  chamado_reaberto: ["Chamado reaberto", "Toque para ver e responder."],
+  chamado_atribuido: ["Um chamado é seu", "Toque para ver e responder."],
+  chamado_mencao: ["Marcaram você num chamado", "Toque para ver."],
+  chamado_resposta_autor: ["Resposta em um chamado", "Toque para ver e responder."],
+  chamado_atualizacao: ["Novidade no seu pedido", "Toque para ver a resposta."],
+  chamado_resolvido: ["Seu pedido foi resolvido", "Toque para ver a resposta."],
+  plano_proposto: ["Plano para ficar em dia", "Toque para ver as datas."],
+  plano_aceito: ["Plano para ficar em dia valendo", "Toque para ver as datas."],
+  plano_contestado: ["Plano para ficar em dia", "O plano precisa de ajuste. Toque para ver."],
+  plano_lembrete: ["Plano para ficar em dia", "Toque para ver a próxima data."],
+  plano_intervencao: ["Sugestão da Liza", "Toque para ver."],
+};
+
+function textoPush(n: NotificacaoPush): [string, string] {
+  // aviso geral e ciclo de vida da dupla têm título sem nome de ninguém
+  if (n.tipo === "comunicado") return [n.titulo, n.corpo ?? ""];
+  if (n.tipo === "dupla_formada" || n.tipo === "dupla_reta_final") {
+    return [n.titulo, "Toque para ver os detalhes."];
+  }
+  if (n.tipo === "lembrete") {
+    return n.href?.includes("#registrar-")
+      ? ["Falta registrar um encontro", "Toque para contar como foi."]
+      : ["Você tem um lembrete", "Toque para ver."];
+  }
+  return TEXTO_PUSH[n.tipo] ?? ["Aviso novo", "Toque para ver no painel."];
+}
+
+/** Notificação in-app (mesmas colunas do insert em `notificacoes`) → payload. */
+export function montarPayloadPush(n: NotificacaoPush): PushPayload {
+  const [titulo, corpo] = textoPush(n);
   return {
-    title: cortar(n.titulo, TITULO_MAX) || "Realiza.vc",
-    body: n.corpo ? cortar(n.corpo, CORPO_MAX) : "",
+    title: cortar(titulo, TITULO_MAX) || "Realiza.vc",
+    body: cortar(corpo, CORPO_MAX),
     url: urlInternaPush(n.href),
     tag: n.id ? `notif-${n.id}` : `notif-${n.tipo}`,
   };

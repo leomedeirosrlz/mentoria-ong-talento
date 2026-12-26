@@ -48,7 +48,7 @@ export function DuplaNomes({
             a mesma meia-tinta que o banner já usa no overline/meta */}
         <span
           className={
-            onDark ? "font-normal text-white/50" : "font-normal text-muted-foreground"
+            onDark ? "font-normal text-white/70" : "font-normal text-muted-foreground"
           }
         >
           e

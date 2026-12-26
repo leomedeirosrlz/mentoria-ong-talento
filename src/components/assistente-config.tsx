@@ -41,7 +41,7 @@ import {
   DEMO_IA_SAUDE,
   demoIaConfig,
 } from "@/lib/demo/ia-eventos";
-import { TokensMcp } from "@/components/tokens-mcp";
+import { ConectarIa } from "@/components/conectar-ia";
 import { cn } from "@/lib/utils";
 
 type Tier = "rapido" | "balanceado" | "forte";
@@ -484,7 +484,7 @@ export function AssistenteConfig({
                     {/* esforço granular por tier — o par certo é
                         rápido+baixo, forte+alto */}
                     <div
-                      className="grid grid-cols-3 gap-1 rounded-md bg-muted p-0.5"
+                      className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
                       role="group"
                       aria-label={`Esforço do tier ${t.rotulo}`}
                     >
@@ -497,7 +497,7 @@ export function AssistenteConfig({
                           className={cn(
                             "h-6 rounded px-1.5 text-[11px] transition-colors duration-150",
                             cfg.esforco[t.chave] === e.chave
-                              ? "bg-popover font-medium shadow-sm hover:bg-popover"
+                              ? "bg-(--tecla-fundo) font-medium shadow-[var(--tecla)] hover:bg-popover"
                               : "text-muted-foreground hover:text-foreground hover:bg-transparent"
                           )}
                         >
@@ -639,7 +639,7 @@ export function AssistenteConfig({
                   {marcaDeSalvo("plano:plano")}
                 </div>
                 <div
-                  className="grid grid-cols-3 gap-1 rounded-md bg-muted p-0.5"
+                  className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
                   role="group"
                   aria-label="Assinatura do opencode"
                 >
@@ -656,7 +656,7 @@ export function AssistenteConfig({
                       className={cn(
                         "h-7 rounded px-1.5 text-xs transition-colors duration-150",
                         cfg.plano.plano === p.chave
-                          ? "bg-popover font-medium shadow-sm hover:bg-popover"
+                          ? "bg-(--tecla-fundo) font-medium shadow-[var(--tecla)] hover:bg-popover"
                           : "text-muted-foreground hover:bg-transparent hover:text-foreground"
                       )}
                     >
@@ -748,20 +748,24 @@ export function AssistenteConfig({
               })()}
             </section>
 
-            {!demo && (
-              <section className="space-y-2 border-t border-border pt-4">
-                <div>
-                  <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    IA externa (MCP)
-                  </h3>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Token pra conectar Claude, Cursor ou outro cliente MCP.
-                    Carrega o seu papel; quem tem acesso revoga aqui.
-                  </p>
-                </div>
-                <TokensMcp textos={{ gerar: "Gerar novo token" }} />
-              </section>
-            )}
+            <section className="space-y-3 border-t border-border pt-4">
+              <div>
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Realiza no ChatGPT e no Claude
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Peça por lá o que você pede pra Liza. A IA vê só o que o seu
+                  papel vê.
+                </p>
+              </div>
+              <ConectarIa
+                exemplos={[
+                  "Quais duplas precisam de atenção esta semana?",
+                  "Faz uma síntese dos encontros desta dupla",
+                ]}
+                textosToken={{ gerar: "Gerar novo token" }}
+              />
+            </section>
           </>
         )}
       </div>

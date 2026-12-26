@@ -9,6 +9,10 @@ import { MARCOS_ROLAGEM } from "@/lib/produto-eventos";
 import {
   PAPEIS_ADOCAO,
   SUPERFICIES,
+  SUPERFICIE_GUIA,
+  anteriorCompleta,
+  poucasPessoas,
+  projetaPapeis,
   type Caminho,
   type CelulaMatriz,
   type DiaSerie,
@@ -20,7 +24,9 @@ import {
   type ResumoAdocao,
 } from "@/lib/adocao";
 import type { DemoData } from "@/lib/demo/data";
+import { registroTemConteudo } from "@/lib/ciclo";
 import type { ClasseDispositivo } from "@/lib/dispositivo";
+import { GUIAS, GUIA_IDS } from "@/lib/guia-liza";
 
 type Supa = SupabaseClient;
 
@@ -36,7 +42,43 @@ export async function dadosAdocaoResumo(
     p_papel: papel,
   });
   if (error) throw error;
-  return data as ResumoAdocao;
+  const resumo = data as ResumoAdocao;
+  // a RPC conta o guia da Liza como uso; o desconto sai daqui. Se a
+  // exclusão for para o SQL, este bloco precisa sair junto
+  const agora = new Date();
+  const antes = new Date(2 * desde.getTime() - agora.getTime());
+  const completa = anteriorCompleta(resumo.coletando_desde, desde, agora);
+  const [atual, anterior] = await Promise.all([
+    contaEventosGuia(supabase, desde, agora, papel),
+    completa ? contaEventosGuia(supabase, antes, desde, papel) : 0,
+  ]);
+  return {
+    ...resumo,
+    ativas_prev: completa ? resumo.ativas_prev : null,
+    gestos: Math.max(0, resumo.gestos - atual),
+    gestos_prev:
+      completa && resumo.gestos_prev != null
+        ? Math.max(0, resumo.gestos_prev - anterior)
+        : null,
+  };
+}
+
+async function contaEventosGuia(
+  supabase: Supa,
+  desde: Date,
+  ate: Date,
+  papel: string | null
+): Promise<number> {
+  let q = supabase
+    .from("produto_eventos")
+    .select("id", { count: "exact", head: true })
+    .eq("superficie", SUPERFICIE_GUIA)
+    .gte("created_at", desde.toISOString())
+    .lt("created_at", ate.toISOString());
+  if (papel) q = q.eq("papel", papel);
+  const { count, error } = await q;
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function dadosAdocaoMatriz(
@@ -49,20 +91,48 @@ export async function dadosAdocaoMatriz(
     p_papel: papel,
   });
   if (error) throw error;
-  return (data ?? []) as CelulaMatriz[];
+  return ((data ?? []) as CelulaMatriz[]).filter(
+    (c) => c.superficie !== SUPERFICIE_GUIA
+  );
 }
 
 export async function dadosAdocaoSerieDia(
   supabase: Supa,
   desde: Date,
-  papel: string | null
+  papel: string | null,
+  /** quem já lê o guia passa a leitura, pra não repetir a ida ao banco */
+  guia: Promise<CruAdocao> = dadosEventosGuia(supabase, desde, papel)
 ): Promise<DiaSerie[]> {
   const { data, error } = await supabase.rpc("adocao_serie_dia", {
     p_desde: desde.toISOString(),
     p_papel: papel,
   });
   if (error) throw error;
-  return (data ?? []) as DiaSerie[];
+  const serie = (data ?? []) as DiaSerie[];
+  // a série não traz superfície: desconta o guia por dia (São Paulo) e papel
+  return descontaGuiaDaSerie(serie, (await guia).eventos);
+}
+
+const FMT_DIA_SP = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+});
+
+/** `pessoas` fica como veio: quem vê o guia está numa tela e já conta. */
+export function descontaGuiaDaSerie(
+  serie: DiaSerie[],
+  guia: EventoCru[]
+): DiaSerie[] {
+  const por = new Map<string, number>();
+  for (const e of guia) {
+    const k = `${FMT_DIA_SP.format(new Date(e.created_at))}|${e.papel}`;
+    por.set(k, (por.get(k) ?? 0) + 1);
+  }
+  return serie
+    .map((s) => ({
+      ...s,
+      gestos: s.gestos - (por.get(`${s.dia}|${s.papel}`) ?? 0),
+    }))
+    .filter((s) => s.gestos > 0);
 }
 
 export async function dadosAdocaoSuperficies(
@@ -75,7 +145,9 @@ export async function dadosAdocaoSuperficies(
     p_papel: papel,
   });
   if (error) throw error;
-  return (data ?? []) as LinhaSuperficie[];
+  return ((data ?? []) as LinhaSuperficie[]).filter(
+    (l) => l.superficie !== SUPERFICIE_GUIA
+  );
 }
 
 export async function dadosAdocaoCoorte(
@@ -109,10 +181,13 @@ export async function dadosAdocaoRecentes(
   limite = 30
 ): Promise<EventoRecente[]> {
   const { data, error } = await supabase.rpc("adocao_recentes", {
-    p_limite: limite,
+    // pede folga (teto da RPC é 100) porque o guia é filtrado aqui
+    p_limite: Math.min(100, limite * 4),
   });
   if (error) throw error;
-  return (data ?? []) as EventoRecente[];
+  return ((data ?? []) as EventoRecente[])
+    .filter((e) => e.superficie !== SUPERFICIE_GUIA)
+    .slice(0, limite);
 }
 
 // ---------- cru paginado pros painéis ricos (REALIZA-454) ----------
@@ -135,10 +210,29 @@ export type CruAdocao = {
   nomes?: Map<string, string>;
 };
 
-export async function dadosEventosRicos(
+export function dadosEventosRicos(
   supabase: Supa,
   desde: Date,
   papel: string | null
+): Promise<CruAdocao> {
+  return lerCru(supabase, desde, papel, false);
+}
+
+/** Só os eventos do guia da Liza, lidos à parte: o cru geral pode vir
+ *  truncado e cortaria o guia junto. */
+export function dadosEventosGuia(
+  supabase: Supa,
+  desde: Date,
+  papel: string | null
+): Promise<CruAdocao> {
+  return lerCru(supabase, desde, papel, true);
+}
+
+async function lerCru(
+  supabase: Supa,
+  desde: Date,
+  papel: string | null,
+  soGuia: boolean
 ): Promise<CruAdocao> {
   const out: EventoCru[] = [];
   for (let i = 0; i < TETO_CRU; i += PAGINA_CRU) {
@@ -147,7 +241,13 @@ export async function dadosEventosRicos(
       .select("profile_id, papel, superficie, acao, meta, created_at")
       .gte("created_at", desde.toISOString())
       .order("created_at", { ascending: false })
+      // o lote grava vários eventos no mesmo instante: sem o desempate a
+      // paginação repete ou pula linha
+      .order("id", { ascending: false })
       .range(i, i + PAGINA_CRU - 1);
+    q = soGuia
+      ? q.eq("superficie", SUPERFICIE_GUIA)
+      : q.neq("superficie", SUPERFICIE_GUIA);
     if (papel) q = q.eq("papel", papel);
     const { data, error } = await q;
     if (error) throw error;
@@ -224,16 +324,132 @@ export const FUNIL_JANELA_DIAS = 14;
 
 export type FunilInstrumento = {
   instrumento: string;
+  /** quem deve responder; null = sem separar (poucas pessoas ou campanha) */
+  publico?: string | null;
+  /** links criados no período (criado não quer dizer enviado) */
   emitidos: number;
+  /** respondidos dentro do prazo de conversão */
   respondidos: number;
-  /** respondeu depois da janela de conversão — nomeado, não é pendente. */
+  /** respondidos depois do prazo de conversão */
   tardios: number;
+  /** sem resposta e o prazo já passou */
   expirados: number;
+  /** sem resposta, mas ainda dentro do prazo */
   pendentes: number;
+  /** links que já tiveram o prazo inteiro: o denominador da taxa */
+  maduros?: number;
+  maduros_no_prazo?: number;
+  poucas_pessoas?: boolean;
   /** campanha multi_uso: sem denominador observável (link aberto de
    *  divulgação — emitidos=respondidos por construção, % não informa). */
   campanha?: boolean;
 };
+
+/** Taxa de resposta no prazo, só sobre quem já teve o prazo inteiro: um
+ *  link criado ontem não é falta de resposta. */
+export function taxaResposta(funil: FunilInstrumento[]): {
+  base: number;
+  no_prazo: number;
+  pct: number | null;
+} {
+  let base = 0;
+  let noPrazo = 0;
+  for (const f of funil) {
+    if (f.campanha) continue;
+    base += f.maduros ?? f.emitidos;
+    noPrazo += f.maduros_no_prazo ?? f.respondidos;
+  }
+  return {
+    base,
+    no_prazo: noPrazo,
+    pct: base > 0 ? Math.round((noPrazo / base) * 100) : null,
+  };
+}
+
+type Contagem = Required<
+  Pick<
+    FunilInstrumento,
+    | "emitidos"
+    | "respondidos"
+    | "tardios"
+    | "expirados"
+    | "pendentes"
+    | "maduros"
+    | "maduros_no_prazo"
+  >
+>;
+
+const contagemVazia = (): Contagem => ({
+  emitidos: 0,
+  respondidos: 0,
+  tardios: 0,
+  expirados: 0,
+  pendentes: 0,
+  maduros: 0,
+  maduros_no_prazo: 0,
+});
+
+function contaLink(
+  c: Contagem,
+  link: { criado: string; respondido: string | null; expirado: boolean },
+  agora: number
+) {
+  const prazo = FUNIL_JANELA_DIAS * 86400000;
+  const criado = new Date(link.criado).getTime();
+  // link que já venceu teve o prazo que ia ter, respondido ou não
+  const maduro = agora - criado >= prazo || link.expirado;
+  c.emitidos++;
+  if (link.respondido != null) {
+    const noPrazo = new Date(link.respondido).getTime() - criado <= prazo;
+    if (noPrazo) c.respondidos++;
+    else c.tardios++;
+    if (maduro) {
+      c.maduros++;
+      if (noPrazo) c.maduros_no_prazo++;
+    }
+  } else if (maduro) {
+    c.expirados++;
+    c.maduros++;
+  } else c.pendentes++;
+}
+
+type Grupos = Map<
+  string,
+  { pessoas: Set<string>; contagem: Contagem; publico: string }
+>;
+
+/** Separa por quem responde só quando todo grupo tem gente suficiente. */
+function linhasDoInstrumento(
+  instrumento: string,
+  grupos: Grupos
+): FunilInstrumento[] {
+  const lista = [...grupos.values()];
+  const pequeno = lista.some((g) => poucasPessoas(g.pessoas.size));
+  if (!pequeno)
+    return lista.map((g) => ({
+      instrumento,
+      publico: g.publico,
+      ...g.contagem,
+    }));
+  const soma = contagemVazia();
+  for (const g of lista)
+    for (const k of Object.keys(soma) as (keyof Contagem)[])
+      soma[k] += g.contagem[k];
+  return [{ instrumento, publico: null, poucas_pessoas: true, ...soma }];
+}
+
+const PUBLICO_POR_PAPEL: Record<string, string> = {
+  mentor_dpp: "Mentor",
+  mentor_especialista: "Mentor",
+  coordenacao: "Equipe",
+  supervisor: "Equipe",
+  mentorado: "Jovem",
+};
+
+/** O embed do PostgREST vem objeto ou array conforme a leitura. */
+function um<T>(v: T | T[] | null | undefined): T | null {
+  return (Array.isArray(v) ? v[0] : v) ?? null;
+}
 
 export async function dadosFunilInstrumentos(
   supabase: Supa,
@@ -250,8 +466,9 @@ export async function dadosFunilInstrumentos(
     supabase
       .from("formulario_links")
       .select(
-        `usado_em, expira_em, created_at,
-         formularios(titulo), resposta:formulario_respostas(respondido_em)`
+        `usado_em, expira_em, created_at, dest_mentorado_id, dest_profile_id,
+         destinatario:profiles!formulario_links_dest_profile_id_fkey(role),
+         formularios(titulo)`
       )
       .eq("multi_uso", false)
       .gte("created_at", iso),
@@ -284,75 +501,275 @@ export async function dadosFunilInstrumentos(
     respPorLink.set(r.link_id, (respPorLink.get(r.link_id) ?? 0) + 1);
 
   const agora = Date.now();
-  const janelaMs = FUNIL_JANELA_DIAS * 86400000;
+  const vencido = (iso: string | null) =>
+    iso != null && new Date(iso).getTime() < agora;
+  const tituloDe = (l: unknown): string =>
+    um(
+      (l as { formularios?: { titulo?: string } | { titulo?: string }[] | null })
+        .formularios
+    )?.titulo ?? "Formulário";
 
-  const acc = new Map<string, FunilInstrumento>();
-  const slot = (nome: string) => {
-    const s = acc.get(nome) ?? {
-      instrumento: nome,
-      emitidos: 0,
-      respondidos: 0,
-      tardios: 0,
-      expirados: 0,
-      pendentes: 0,
+  // a avaliação é sempre do jovem: não há o que separar
+  const avaliacao = contagemVazia();
+  for (const l of aRes.data ?? [])
+    contaLink(
+      avaliacao,
+      {
+        criado: l.created_at,
+        respondido: l.status === "respondido" ? l.respondido_em : null,
+        expirado: l.status === "expirado" || vencido(l.expira_em),
+      },
+      agora
+    );
+
+  const porTitulo = new Map<string, Grupos>();
+  (fRes.data ?? []).forEach((l, i) => {
+    const link = l as typeof l & {
+      dest_mentorado_id?: string | null;
+      dest_profile_id?: string | null;
+      destinatario?: { role?: string } | { role?: string }[] | null;
     };
-    acc.set(nome, s);
-    return s;
-  };
+    const publico = link.dest_mentorado_id
+      ? "Jovem"
+      : link.dest_profile_id
+        ? (PUBLICO_POR_PAPEL[um(link.destinatario)?.role ?? ""] ??
+          "Mentor ou equipe")
+        : "Sem destinatário";
+    const titulo = tituloDe(l);
+    const grupos: Grupos = porTitulo.get(titulo) ?? new Map();
+    porTitulo.set(titulo, grupos);
+    const g = grupos.get(publico) ?? {
+      publico,
+      pessoas: new Set<string>(),
+      contagem: contagemVazia(),
+    };
+    grupos.set(publico, g);
+    // link sem destinatário não aponta para ninguém: conta como um cada
+    g.pessoas.add(
+      link.dest_mentorado_id ??
+        link.dest_profile_id ??
+        (publico === "Sem destinatário" ? `link-${i}` : publico)
+    );
+    contaLink(
+      g.contagem,
+      {
+        criado: l.created_at,
+        respondido: l.usado_em,
+        expirado: vencido(l.expira_em),
+      },
+      agora
+    );
+  });
 
-  for (const l of aRes.data ?? []) {
-    const s = slot("Avaliação do encontro");
-    s.emitidos++;
-    const resp =
-      l.status === "respondido" && l.respondido_em != null
-        ? new Date(l.respondido_em).getTime() - new Date(l.created_at).getTime()
-        : null;
-    if (resp != null && resp <= janelaMs) s.respondidos++;
-    else if (resp != null) s.tardios++;
-    else if (
-      l.status === "expirado" ||
-      (l.expira_em && new Date(l.expira_em).getTime() < agora)
-    )
-      s.expirados++;
-    else s.pendentes++;
-  }
-  // o embed formularios(titulo) vem objeto ou array conforme a leitura
-  // do PostgREST — os dois formatos resolvem igual
-  const tituloDe = (l: unknown): string => {
-    const emb = (
-      l as {
-        formularios?: { titulo?: string } | { titulo?: string }[] | null;
-      }
-    ).formularios;
-    return (Array.isArray(emb) ? emb[0]?.titulo : emb?.titulo) ?? "Formulário";
-  };
+  const out: FunilInstrumento[] = [];
+  if (avaliacao.emitidos > 0)
+    out.push({
+      instrumento: "Avaliação do encontro",
+      publico: "Jovem",
+      ...avaliacao,
+    });
+  for (const [titulo, grupos] of porTitulo)
+    out.push(...linhasDoInstrumento(titulo, grupos));
 
+  // campanha (origem='intake'): 1 link, N respostas anônimas e nunca
+  // carimba usado_em (0115) — contar pelo link deixaria o intake
+  // "pendente" pra sempre. Cada resposta na janela é um instrumento
+  // respondido; não há pool de pendentes observável em divulgação.
+  const campanhas = new Map<string, number>();
   for (const l of cRes.data ?? []) {
-    // campanha (origem='intake'): 1 link, N respostas anônimas e nunca
-    // carimba usado_em (0115) — contar pelo link deixaria o intake
-    // "pendente" pra sempre. Cada resposta na janela é um instrumento
-    // respondido; não há pool de pendentes observável em divulgação.
     const n = respPorLink.get(l.id) ?? 0;
-    if (n === 0) continue;
-    const s = slot(tituloDe(l));
-    s.campanha = true;
-    s.emitidos += n;
-    s.respondidos += n;
+    if (n > 0) campanhas.set(tituloDe(l), (campanhas.get(tituloDe(l)) ?? 0) + n);
   }
-  for (const l of fRes.data ?? []) {
-    const s = slot(tituloDe(l));
-    s.emitidos++;
-    const resp =
-      l.usado_em != null
-        ? new Date(l.usado_em).getTime() - new Date(l.created_at).getTime()
-        : null;
-    if (resp != null && resp <= janelaMs) s.respondidos++;
-    else if (resp != null) s.tardios++;
-    else if (l.expira_em && new Date(l.expira_em).getTime() < agora)
-      s.expirados++;
-    else s.pendentes++;
+  for (const [instrumento, n] of campanhas)
+    out.push({
+      instrumento,
+      ...contagemVazia(),
+      campanha: true,
+      emitidos: n,
+      respondidos: n,
+    });
+  return out.sort((a, b) => b.emitidos - a.emitidos);
+}
+
+// ---------- o que foi feito (tabelas do programa, não o uso do app) ----------
+
+export type TarefasConcluidas = {
+  encontros_realizados: number;
+  registros_entregues: number;
+  avaliacoes_respondidas: number;
+  combinados_concluidos: number;
+};
+
+async function todasAsLinhas<T>(
+  pagina: (
+    de: number,
+    ate: number
+  ) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; ; i += PAGINA_CRU) {
+    const { data, error } = await pagina(i, i + PAGINA_CRU - 1);
+    if (error) throw error;
+    const linhas = (data ?? []) as T[];
+    out.push(...linhas);
+    if (linhas.length < PAGINA_CRU) return out;
   }
-  return [...acc.values()].sort((a, b) => b.emitidos - a.emitidos);
+}
+
+/** Dupla → a primeira da cadeia de remanejos. O remanejo copia encontros,
+ *  registros e avaliações com a data original e deixa os antigos no lugar:
+ *  sem voltar à origem, o mesmo encontro conta duas vezes. */
+export function origemDasDuplas(
+  duplas: { id: string; remanejada_de?: string | null }[]
+): (id: string) => string {
+  const pai = new Map(duplas.map((d) => [d.id, d.remanejada_de]));
+  return (id) => {
+    const vistas = new Set([id]);
+    let atual = id;
+    for (let p = pai.get(atual); p && !vistas.has(p); p = pai.get(p)) {
+      vistas.add(p);
+      atual = p;
+    }
+    return atual;
+  };
+}
+
+type FeitoCru = { duplaId: string; numero: number; quando: string };
+
+/** Quantos fatos distintos, sem repetir a cópia do remanejo. */
+export function contaSemCopia(
+  fatos: FeitoCru[],
+  origem: (id: string) => string
+): number {
+  return new Set(
+    fatos.map(
+      (f) => `${origem(f.duplaId)}|${f.numero}|${new Date(f.quando).getTime()}`
+    )
+  ).size;
+}
+
+export async function dadosTarefas(
+  supabase: Supa,
+  desde: Date
+): Promise<TarefasConcluidas> {
+  const inicio = desde.toISOString();
+  type Encontro = { dupla_id: string; numero: number };
+  const [duplas, encontros, registros, avaliacoes, combinados] =
+    await Promise.all([
+      todasAsLinhas<{ id: string; remanejada_de: string | null }>((de, ate) =>
+        supabase
+          .from("duplas")
+          .select("id, remanejada_de")
+          .order("id")
+          .range(de, ate)
+      ),
+      todasAsLinhas<Encontro & { realizado_em: string }>((de, ate) =>
+        supabase
+          .from("encontros")
+          .select("dupla_id, numero, realizado_em")
+          .eq("status", "realizado")
+          .gte("realizado_em", inicio)
+          .order("id")
+          .range(de, ate)
+      ),
+      todasAsLinhas<
+        Parameters<typeof registroTemConteudo>[0] & {
+          created_at: string;
+          encontro: Encontro;
+        }
+      >((de, ate) =>
+        supabase
+          .from("registros")
+          .select(
+            "tema, reflexoes, observacoes, atividades, created_at, encontro:encontros!inner(dupla_id, numero)"
+          )
+          .gte("created_at", inicio)
+          .order("id")
+          .range(de, ate)
+      ),
+      todasAsLinhas<{ created_at: string; encontro: Encontro }>((de, ate) =>
+        supabase
+          .from("avaliacoes_encontro")
+          .select("created_at, encontro:encontros!inner(dupla_id, numero)")
+          .gte("created_at", inicio)
+          .order("id")
+          .range(de, ate)
+      ),
+      supabase
+        .from("encaminhamentos")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "feito")
+        .gte("feito_em", inicio),
+    ]);
+  if (combinados.error) throw combinados.error;
+
+  const origem = origemDasDuplas(duplas);
+  const doEncontro = (l: { created_at: string; encontro: Encontro }) => ({
+    duplaId: l.encontro.dupla_id,
+    numero: l.encontro.numero,
+    quando: l.created_at,
+  });
+  return {
+    encontros_realizados: contaSemCopia(
+      encontros.map((e) => ({
+        duplaId: e.dupla_id,
+        numero: e.numero,
+        quando: e.realizado_em,
+      })),
+      origem
+    ),
+    // só conta registro com algo escrito (mesma régua do resto do app)
+    registros_entregues: contaSemCopia(
+      registros.filter(registroTemConteudo).map(doEncontro),
+      origem
+    ),
+    avaliacoes_respondidas: contaSemCopia(avaliacoes.map(doEncontro), origem),
+    combinados_concluidos: combinados.count ?? 0,
+  };
+}
+
+export type VerTocar = { telas_abertas: number; toques: number };
+
+export async function dadosVerTocar(
+  supabase: Supa,
+  desde: Date,
+  papel: string | null = null
+): Promise<VerTocar> {
+  const conta = async (acoes: string[]) => {
+    let q = supabase
+      .from("produto_eventos")
+      .select("id", { count: "exact", head: true })
+      .neq("superficie", SUPERFICIE_GUIA)
+      .in("acao", acoes)
+      .gte("created_at", desde.toISOString());
+    if (papel) q = q.eq("papel", papel);
+    const { count, error } = await q;
+    if (error) throw error;
+    return count ?? 0;
+  };
+  const [telas, toques] = await Promise.all([
+    conta(["pageview"]),
+    conta(["clique", "busca", "sort", "dialog"]),
+  ]);
+  return { telas_abertas: telas, toques };
+}
+
+/** Pessoas distintas por papel no período; poucas pessoas saem sem número. */
+export async function dadosAtivasPorPapel(supabase: Supa, desde: Date) {
+  const papeis = PAPEIS_ADOCAO.filter((p) => p.id !== "desconhecido");
+  return projetaPapeis(
+    await Promise.all(
+      papeis.map(async (p) => {
+        const { data, error } = await supabase.rpc("adocao_resumo", {
+          p_desde: desde.toISOString(),
+          p_papel: p.id,
+        });
+        if (error) throw error;
+        const n = (data as { ativas?: number } | null)?.ativas ?? 0;
+        return { papel: p.id, pessoas: n };
+      })
+    )
+  );
 }
 
 // =====================================================================
@@ -403,7 +820,6 @@ const PESO_SUP: Record<string, Record<string, number>> = {
   chamados: { coordenacao: 0.5, supervisor: 0.15 },
   turmas: { coordenacao: 0.7 },
   ia: { coordenacao: 0.65, mentor_dpp: 0.3 },
-  assistente: { coordenacao: 0.25, mentor_dpp: 0.1 },
   perfil: { todos: 0.25 },
   ajuda: { todos: 0.2 },
   assinar: { coordenacao: 0.45, mentor_dpp: 0.3 },
@@ -464,15 +880,22 @@ export function dadosAdocaoResumoDemo(
   const gestos = matriz.reduce((s, c) => s + c.gestos, 0);
   const vivas = new Set(matriz.map((c) => c.superficie)).size;
   const fatorPrev = 0.82 + semeado("prev") * 0.2;
+  // 200 dias de coleta: a demo mostra a comparação em 7 e 30 dias e, em
+  // 90, o aviso de período incompleto (o cru só vive 90 dias)
+  const agora = new Date();
+  const coletando = new Date(agora.getTime() - 200 * 86400000).toISOString();
+  const completa = anteriorCompleta(
+    coletando,
+    new Date(agora.getTime() - janela * 86400000),
+    agora
+  );
   return {
     ativas: ativasTotal,
-    ativas_prev: Math.round(ativasTotal * fatorPrev),
+    ativas_prev: completa ? Math.round(ativasTotal * fatorPrev) : null,
     gestos,
-    gestos_prev: Math.round(gestos * fatorPrev),
+    gestos_prev: completa ? Math.round(gestos * fatorPrev) : null,
     sups_vivas: vivas,
-    coletando_desde: new Date(
-      Date.now() - 14 * 86400000
-    ).toISOString(),
+    coletando_desde: coletando,
   };
 }
 
@@ -681,51 +1104,121 @@ export function dadosAdocaoRecentesDemo(janela: number): EventoRecente[] {
 }
 
 export function dadosFunilInstrumentosDemo(): FunilInstrumento[] {
+  const linha = (
+    instrumento: string,
+    publico: string | null,
+    [respondidos, tardios, expirados, pendentes]: number[]
+  ): FunilInstrumento => {
+    const emitidos = respondidos! + tardios! + expirados! + pendentes!;
+    return {
+      instrumento,
+      publico,
+      emitidos,
+      respondidos: respondidos!,
+      tardios: tardios!,
+      expirados: expirados!,
+      pendentes: pendentes!,
+      maduros: emitidos - pendentes!,
+      maduros_no_prazo: respondidos!,
+    };
+  };
   return [
+    linha("Avaliação do encontro", "Jovem", [61, 8, 15, 12]),
+    linha("Intake do mentor", "Mentor", [14, 3, 1, 0]),
     {
-      instrumento: "Avaliação do encontro",
-      emitidos: 96,
-      respondidos: 61,
-      tardios: 8,
-      expirados: 15,
-      pendentes: 12,
-    },
-    {
-      instrumento: "Intake do mentor",
-      emitidos: 18,
-      respondidos: 14,
-      tardios: 3,
-      expirados: 1,
-      pendentes: 0,
-    },
-    {
-      instrumento: "Intake da comunidade (campanha)",
-      emitidos: 23,
-      respondidos: 23,
-      tardios: 0,
-      expirados: 0,
-      pendentes: 0,
+      ...linha("Intake da comunidade (campanha)", null, [23, 0, 0, 0]),
       campanha: true,
     },
-    {
-      instrumento: "Roda de conversa (presença)",
-      emitidos: 12,
-      respondidos: 7,
-      tardios: 1,
-      expirados: 2,
-      pendentes: 2,
-    },
-    {
-      // instrumento fraco de propósito — o funil só conta história se
-      // houver contraste: este converte 1 em 5 e expira quase tudo
-      instrumento: "Guia de bolso (pulse)",
-      emitidos: 24,
-      respondidos: 5,
-      tardios: 2,
-      expirados: 14,
-      pendentes: 3,
-    },
+    linha("Roda de conversa (presença)", "Mentor", [7, 1, 2, 2]),
+    // instrumento fraco de propósito — o funil só conta história se houver
+    // contraste: este converte 1 em 5
+    linha("Guia de bolso (pulse)", "Jovem", [5, 2, 14, 3]),
   ];
+}
+
+export function dadosTarefasDemo(
+  d: DemoData,
+  janela: number
+): TarefasConcluidas {
+  const desde = Date.now() - janela * 86400000;
+  const recente = (iso: string | null | undefined) =>
+    !!iso && Date.parse(iso) >= desde && Date.parse(iso) <= Date.now();
+  const encontros = d.duplas.flatMap((x) => x.encontros);
+  return {
+    encontros_realizados: encontros.filter(
+      (e) => e.status === "realizado" && recente(e.realizado_em ?? e.data_hora)
+    ).length,
+    registros_entregues: encontros.filter(
+      (e) =>
+        registroTemConteudo(e.registro) && recente(e.registro?.created_at)
+    ).length,
+    avaliacoes_respondidas: d.avaliacoes.filter((a) => recente(a.created_at))
+      .length,
+    combinados_concluidos: d.duplas
+      .flatMap((x) => x.encaminhamentos)
+      .filter((c) => c.status === "feito" && recente(c.feito_em)).length,
+  };
+}
+
+/** Exemplo do guia da Liza pra demo, na mesma forma do evento real. Fica
+ *  fora da matriz e do cru demo, que medem uso das telas. */
+export function dadosEventosGuiaDemo(
+  d: DemoData,
+  janela: number,
+  papel: string | null
+): CruAdocao {
+  const eventos: EventoCru[] = [];
+  const agora = Date.now();
+  const porPapel = (r: string) =>
+    d.profiles.filter((p) => p.role === r).map((p) => ({ id: p.id, papel: r }));
+  const mentores = porPapel("mentor_dpp");
+  const equipe = porPapel("coordenacao");
+  const jovens = d.mentorados.map((m) => ({
+    id: m.profile_id ?? m.id,
+    papel: "mentorado",
+  }));
+  for (const guia of GUIA_IDS) {
+    const paradas = GUIAS[guia].paradas.filter(
+      (p) => !["vazio", "menu", "sem-dupla"].includes(p.chave)
+    );
+    const publico = guia.startsWith("jovem-")
+      ? jovens
+      : guia.startsWith("equipe-")
+        ? equipe
+        : mentores;
+    for (const m of publico) {
+      if (papel && m.papel !== papel) continue;
+      const chave = `${guia}:${m.id}`;
+      if (semeado(`guia:${chave}`) > 0.35 + janela / 180) continue;
+      const fim = semeado(`fim:${chave}`);
+      const concluiu = fim > 0.4;
+      const ate = concluiu
+        ? paradas.length
+        : 1 + Math.floor((fim / 0.4) * (paradas.length - 1));
+      const t0 = agora - semeado(`t:${chave}`) * janela * 86400000;
+      const origem = semeado(`o:${chave}`) < 0.75 ? "auto" : "pedido";
+      const emite = (ev: string, i: number) =>
+        eventos.push({
+          profile_id: m.id,
+          papel: m.papel,
+          superficie: SUPERFICIE_GUIA,
+          acao: "dialog",
+          meta: {
+            guia,
+            ev,
+            passo: paradas[i]!.chave,
+            n: i + 1,
+            de: paradas.length,
+            origem,
+          },
+          created_at: new Date(t0 + eventos.length).toISOString(),
+        });
+      emite("abriu", 0);
+      for (let i = 1; i < ate; i++) emite("passo", i);
+      if (concluiu) emite("concluiu", ate - 1);
+    }
+  }
+  return { eventos, truncado: false };
 }
 
 /** Cru demo do export (fase B): a matriz agregada vira linhas de

@@ -126,6 +126,10 @@ const Body = z
     // histórico nem no prompt — e sai no args do evento 'resposta' pra
     // ia_eventos distinguir sugestão clicada de texto digitado
     origem: z.literal("pill").optional(),
+    // instante da última ação confirmada na aba: troca a chave da memória
+    // curta de leituras. A confirmação roda noutra rota, às vezes noutra
+    // instância, e limpar o cache de lá não alcança o daqui
+    confirmou: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -281,6 +285,9 @@ export async function POST(req: Request) {
   // sessão estável por usuário — o provider Go exige pra rotear/cachear;
   // profile_id é pseudônimo e não revela nada além do que a sessão já diz
   const sessao = ctx.profileId;
+  const dedupKey = body.data.confirmou
+    ? `${sessao}@${body.data.confirmou}`
+    : sessao;
   // teto por rodada — o orçamento do stream (STREAM_BUDGET_MS) capa
   // esse valor a cada iteração, então na prática o que manda é o que
   // ainda falta pro prazo
@@ -700,7 +707,7 @@ export async function POST(req: Request) {
                 requestId,
                 // dedup por sessão: mesma tool+args na conversa serve o
                 // resultado guardado (90s) em vez de re-rodar a query
-                { coletarEvento, dedupKey: sessao }
+                { coletarEvento, dedupKey }
               ),
               new Promise<never>((_, rej) => {
                 timerPrazo = setTimeout(() => rej(new Error("prazo")), restanteTc);
@@ -749,6 +756,7 @@ export async function POST(req: Request) {
                     tool: pend.tool,
                     args: pend.args ?? {},
                     resumo: pend.resumo,
+                    textos: pend.textos,
                     expira_em_minutos: pend.expira_em_minutos,
                     // correlaciona o evento da execução com o da prévia —
                     // o endpoint repassa no dispatch

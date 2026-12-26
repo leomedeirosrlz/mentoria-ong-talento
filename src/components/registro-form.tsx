@@ -16,7 +16,7 @@ import { toast } from "@/lib/toast";
 import { salvarRegistro } from "@/lib/actions";
 import { abrirAncoraRegistro } from "@/lib/ancora-registro";
 import { demoAtivoClient } from "@/lib/demo/shared";
-import { createClient } from "@/lib/supabase/client";
+import { faltaConteudoRegistro } from "@/lib/registro-minimo";
 import {
   atualizarTentativa,
   concluirTentativa,
@@ -37,6 +37,7 @@ import type {
   RegistroAnexo,
   Trilha,
 } from "@/lib/types";
+import { ESCOLHA_IRMA } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import {
   ACCEPT_ANEXO,
@@ -73,8 +74,7 @@ const DIFICULDADE_OPCOES = [
 
 /** Chip de escolha única sobre um radio `sr-only` — o `relative` no label
  *  prende o input ali, senão o foco rolaria pra outro ponto da página. */
-const CHIP =
-  "inline-flex min-h-11 items-center rounded-lg border border-border px-3.5 py-2.5 text-sm font-medium transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring md:min-h-9 md:py-1.5";
+const CHIP = ESCOLHA_IRMA;
 
 const RESPONSAVEL_OPCOES: Record<string, string> = {
   mentorado: "Mentorado",
@@ -262,6 +262,8 @@ export function RegistroForm({
   // avaliacao é o único obrigatório não-textual — erro inline pt-BR em vez do
   // balão nativo do browser (que nem indica qual campo faltou)
   const [erroAvaliacao, setErroAvaliacao] = useState(false);
+  // régua mínima de conteúdo: o erro mora ao lado das atividades
+  const [erroConteudo, setErroConteudo] = useState<string | null>(null);
   // wizard de 3 etapas pelo kit (ui/etapa): slide direcional + foco no
   // heading novo pós-commit — as etapas seguem montadas sob `hidden`
   const { etapa, direcao, irPara, tituloEtapaRef } =
@@ -435,15 +437,15 @@ export function RegistroForm({
   // direto na dupla, uma vez. Sem ela a linha de privacidade fica neutra
   useEffect(() => {
     if (trilhaForm != null || demo) return;
-    const supabase = createClient();
-    supabase
-      .from("duplas")
-      .select("trilha")
-      .eq("id", duplaId)
-      .single()
+    import("@/lib/supabase/client")
+      .then(({ createClient }) =>
+        createClient().from("duplas").select("trilha").eq("id", duplaId).single()
+      )
       .then(({ data }) => {
         if (data?.trilha) setTrilhaForm(data.trilha as Trilha);
-      });
+      })
+      // sem rede, a linha de privacidade segue neutra
+      .catch(() => {});
   }, [trilhaForm, demo, duplaId]);
 
   // ---------- rascunho local ----------
@@ -638,6 +640,7 @@ export function RegistroForm({
     setConcluirIds(new Set());
     setCobertosSel(new Set((sessaoGrupo ?? []).map((g) => g.numero)));
     setErroAvaliacao(false);
+    setErroConteudo(null);
     setRestored(null);
   }
 
@@ -657,6 +660,16 @@ export function RegistroForm({
     // Enter/submit fora da etapa 1 devolve o mentor pra lá — na própria
     // etapa 1 o mesmo irPara resolve o pendente na hora, sem navegar
     irPara(0, focarAvaliacao);
+  }
+
+  function focarConteudo() {
+    const grupo = formRef.current?.querySelector<HTMLElement>(
+      "[data-campo='atividades']"
+    );
+    grupo
+      ?.querySelector<HTMLElement>("[role='checkbox']")
+      ?.focus({ preventScroll: true });
+    grupo?.scrollIntoView?.({ block: "center" });
   }
 
   function avancar() {
@@ -702,6 +715,12 @@ export function RegistroForm({
     [...concluirIds]
       .filter((id) => pendentes.has(id))
       .forEach((id) => fd.append("concluir_encaminhamento", id));
+    const falta = faltaConteudoRegistro(fd);
+    setErroConteudo(falta);
+    if (falta) {
+      irPara(1, focarConteudo);
+      return;
+    }
     // a sessão já cobriu esses nºs no salvarRegistro — a fila do "registrar
     // também" pula os cobertos e oferece o primeiro pendente de verdade
     const cobertosForm = new Set(
@@ -713,6 +732,11 @@ export function RegistroForm({
       // duração da sessão até o gesto de salvar — o round-trip da action
       // não conta como tempo de preenchimento
       const duracaoMs = Math.max(0, Date.now() - inicioMs.current);
+      // adianta o download sem segurar o salvar: sem ele o registro grava
+      // do mesmo jeito, só os anexos ficam pra depois
+      const clienteP = registro
+        ? null
+        : import("@/lib/supabase/client").catch(() => null);
       try {
         const res = await salvarRegistro(fd);
         if (res?.error) toast.error(res.error);
@@ -759,11 +783,17 @@ export function RegistroForm({
             // fica adiado pro fechamento — se rodasse agora, hosts como o
             // detalhe do dia desmontariam este form (a linha some com o
             // "sem registro") no meio do upload
-            const { data: reg } = await createClient()
-              .from("registros")
-              .select("id, created_by")
-              .eq("id", res?.registroId ?? "")
-              .maybeSingle();
+            const modulo = await clienteP;
+            const reg = modulo
+              ? (
+                  await modulo
+                    .createClient()
+                    .from("registros")
+                    .select("id, created_by")
+                    .eq("id", res?.registroId ?? "")
+                    .maybeSingle()
+                ).data
+              : null;
             // fecha a sessão de preenchimento mesmo sem a row à mão — a
             // duração vale mais que o link pro registro
             concluirTentativa(tentativaId.current, reg?.id ?? null, duracaoMs);
@@ -801,6 +831,11 @@ export function RegistroForm({
             } else {
               // sem a row à mão não dá pra montar o uploader — cai no fluxo
               // antigo; evidências seguem acessíveis na ficha da dupla
+              if (arquivos.length > 0) {
+                toast.warning("Registro salvo, mas os arquivos não subiram.", {
+                  description: "Anexe de novo pela ficha da dupla.",
+                });
+              }
               onSaved?.();
               router.refresh();
             }
@@ -882,7 +917,14 @@ export function RegistroForm({
     <form
       ref={formRef}
       onSubmit={submit}
-      onChange={scheduleSave}
+      onChange={(e) => {
+        scheduleSave();
+        // preencheu o que faltava: o aviso sai sem esperar o próximo Salvar
+        if (!erroConteudo) return;
+        const fd = new FormData(e.currentTarget);
+        if (registro) fd.append("combinados_completos", "1");
+        setErroConteudo(faltaConteudoRegistro(fd));
+      }}
       // a página tem outro <form> no shell (a Liza) — o e2e escopa por aqui
       data-testid="registro-form"
       className={cn(
@@ -999,7 +1041,7 @@ export function RegistroForm({
               <p
                 id={`avaliacao-erro-${encontroId}`}
                 role="alert"
-                className="text-sm font-medium text-[var(--danger)]"
+                className="text-sm font-medium text-[var(--danger-text)]"
               >
                 Diga se aconteceu como planejado pra continuar.
               </p>
@@ -1095,13 +1137,33 @@ export function RegistroForm({
               )}
             </>
           )}
-          <fieldset className="min-w-0 space-y-2">
+          <fieldset
+            data-campo="atividades"
+            className="min-w-0 space-y-2"
+            aria-describedby={`atividades-regra-${encontroId}`}
+          >
             <legend className="text-sm font-medium">
               {sessao
                 ? "O que foi realizado nesta sessão"
                 : "O que foi realizado neste encontro"}
             </legend>
-            <p className="text-xs text-muted-foreground">Pode marcar mais de uma.</p>
+            {erroConteudo ? (
+              <p
+                id={`atividades-regra-${encontroId}`}
+                role="alert"
+                className="text-sm font-medium text-[var(--danger-text)]"
+              >
+                {erroConteudo}
+              </p>
+            ) : (
+              <p
+                id={`atividades-regra-${encontroId}`}
+                className="text-xs text-muted-foreground"
+              >
+                Marque uma ou mais. Sem atividade, escreva uma reflexão ou
+                observação.
+              </p>
+            )}
             <div className="grid gap-x-4 sm:grid-cols-2 md:gap-y-2">
               {ATIVIDADES_ENCONTRO.map((a) => (
                 <label key={a} className="flex min-h-11 items-center gap-2 text-sm cursor-pointer md:min-h-0">

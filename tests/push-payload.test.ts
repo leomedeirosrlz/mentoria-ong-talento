@@ -13,7 +13,7 @@ const P256 = "B" + "A".repeat(86); // 87 chars base64url = 65 bytes
 const AUTH = "A".repeat(22); // 16 bytes
 
 describe("montarPayloadPush — notificação in-app → payload do push", () => {
-  it("leva título, corpo, url interna e tag pelo id", () => {
+  it("texto curto pelo tipo, url interna e tag pelo id", () => {
     expect(
       montarPayloadPush({
         id: "n-1",
@@ -24,7 +24,7 @@ describe("montarPayloadPush — notificação in-app → payload do push", () =>
       })
     ).toEqual({
       title: "Nova dupla formada",
-      body: "Você foi pareado com Ana.",
+      body: "Toque para ver os detalhes.",
       url: "/duplas/abc",
       tag: "notif-n-1",
     });
@@ -39,8 +39,8 @@ describe("montarPayloadPush — notificação in-app → payload do push", () =>
     });
   });
 
-  it("corta título e corpo longos (limite de ~4 KB do provedor)", () => {
-    const p = montarPayloadPush({ tipo: "x", titulo: "a".repeat(500), corpo: "b ".repeat(800) });
+  it("corta título e corpo longos (tela bloqueada)", () => {
+    const p = montarPayloadPush({ tipo: "comunicado", titulo: "a".repeat(500), corpo: "b ".repeat(800) });
     expect(p.title.length).toBeLessThanOrEqual(TITULO_MAX);
     expect(p.title.endsWith("…")).toBe(true);
     expect(p.body.length).toBeLessThanOrEqual(CORPO_MAX);
@@ -48,7 +48,15 @@ describe("montarPayloadPush — notificação in-app → payload do push", () =>
   });
 
   it("título vazio vira o nome do app", () => {
-    expect(montarPayloadPush({ tipo: "x", titulo: "   " }).title).toBe("Realiza.vc");
+    expect(montarPayloadPush({ tipo: "comunicado", titulo: "   " }).title).toBe("Realiza.vc");
+  });
+
+  it("fora do aviso geral, o texto gravado não vai para a tela bloqueada", () => {
+    for (const tipo of ["lembrete", "apoio_jovem", "chamado_aberto", "tipo_novo"]) {
+      const p = montarPayloadPush({ tipo, titulo: "Texto livre", corpo: "Detalhe livre" });
+      expect(`${p.title} ${p.body}`).not.toMatch(/livre|undefined|null/);
+      expect(p.body).not.toBe("");
+    }
   });
 });
 

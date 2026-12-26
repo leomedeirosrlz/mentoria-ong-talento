@@ -9,7 +9,8 @@ export function MetricasRegistroCard({
 }: {
   metricas: MetricasRegistro;
 }) {
-  const { total, pctConcluidas, medianaMs, pctMobile } = metricas;
+  const { total, pctConcluidas, medianaMs, pctMobile, passoOndeParam } =
+    metricas;
   if (total === 0) return null;
   return (
     <section
@@ -52,6 +53,15 @@ export function MetricasRegistroCard({
           </>
         )}
       </p>
+      {passoOndeParam != null && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Quem não chega a salvar costuma parar no passo{" "}
+          <b className="font-semibold text-foreground tabular-nums">
+            {passoOndeParam}
+          </b>{" "}
+          de 3.
+        </p>
+      )}
     </section>
   );
 }

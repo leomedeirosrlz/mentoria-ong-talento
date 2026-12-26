@@ -262,7 +262,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     );
     const link = linkComTexto(comChamada.alvo, "Abrir a chamada");
     expect(link.className).not.toContain("bg-primary");
-    expect(link.className).toContain("border-border");
+    expect(link.className).toContain("bg-(--tecla-fundo)");
     comChamada.desmontar();
 
     const comSugestao = montar(
@@ -298,7 +298,7 @@ describe("ProximoEncontro — link externo da chamada", () => {
     );
     expect(btnMarcar).toBeDefined();
     expect(btnMarcar?.className).not.toContain("bg-primary");
-    expect(btnMarcar?.className).toContain("border-border");
+    expect(btnMarcar?.className).toContain("bg-(--tecla-fundo)");
     comSugestao.desmontar();
   });
 

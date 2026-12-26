@@ -32,7 +32,7 @@ export default function Loading() {
       </header>
 
       {/* abas: pills dentro de uma faixa de fundo muted */}
-      <div className="flex items-center gap-1 overflow-hidden rounded-lg bg-muted p-1">
+      <div className="flex items-center gap-1 overflow-hidden rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
         <Skeleton className="h-11 w-20 shrink-0 rounded-md md:h-8" />
         <Skeleton className="h-11 w-24 shrink-0 rounded-md md:h-8" />
         <Skeleton className="h-11 w-28 shrink-0 rounded-md md:h-8" />

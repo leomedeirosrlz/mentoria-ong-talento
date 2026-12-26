@@ -412,7 +412,7 @@ export function EncontroRow({
               : feito
                 ? "bg-[var(--brand-lime)] text-[var(--brand-ink)]"
                 : naoAconteceu
-                  ? "bg-muted text-muted-foreground/60 line-through"
+                  ? "bg-muted text-muted-foreground line-through"
                   : marcado
                     ? "bg-[var(--brand-lime)]/20 text-foreground ring-1 ring-[var(--brand-lime)]/60"
                     : "bg-muted text-muted-foreground"
@@ -447,7 +447,7 @@ export function EncontroRow({
                 </Badge>
               )}
               {reg?.precisa_apoio && !souCoord && (
-                <Badge variant="outline" className="border-[var(--danger)] text-[var(--danger)]">
+                <Badge variant="outline" className="border-[var(--danger)] text-[var(--danger-text)]">
                   <HandHeart size={13} /> apoio solicitado
                 </Badge>
               )}
@@ -687,7 +687,7 @@ export function EncontroRow({
                       <HandHeart
                         size={13}
                         aria-label="Apoio solicitado"
-                        className="shrink-0 text-[var(--danger)]"
+                        className="shrink-0 text-[var(--danger-text)]"
                       />
                     )}
                     {reg.avaliacao && <AvaliacaoBadge avaliacao={reg.avaliacao} />}

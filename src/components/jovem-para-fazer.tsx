@@ -32,6 +32,7 @@ import {
   AvaliarPendenteButton,
   type AvaliacaoPendente,
 } from "@/components/jovem-avaliacoes";
+import { abrirAvaliacaoEncadeada } from "@/components/jovem-avaliacao-encadeada";
 import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
 import {
   AconteceuJovem,
@@ -150,7 +151,7 @@ export function JovemParaFazer({
         listaPendencias.find(temBotao))?.id ?? null;
 
   return (
-    <section aria-labelledby={id} className="space-y-3">
+    <section data-guia="jovem-fazer" aria-labelledby={id} className="space-y-3">
       <h2 id={id} className="font-semibold">
         {titulo}
       </h2>
@@ -210,6 +211,11 @@ export function JovemParaFazer({
   );
 }
 
+/** Mesmo corte da RPC (0121): pelo nº da row, o último do ciclo é do mentor. */
+function ehPassoFinal(e: JovemEncontro, esp: boolean): boolean {
+  return e.numero >= maxEncontros(esp ? "especialista" : "dpp");
+}
+
 function pendenciaTemBotao(
   p: PendenciaJovem,
   encontros: Record<string, EncontroCtx>,
@@ -241,6 +247,19 @@ function PendenciaItem({
   mediaPorDupla?: ReadonlyMap<string, boolean>;
 }) {
   const { Icone, cls } = ICONE[p.tipo];
+  // no passo final o "Já aconteceu" não existe: perguntar sem oferecer o
+  // "sim" deixaria o jovem sem saída, então a linha diz quem confirma
+  const ctx =
+    p.tipo === "encontro_sem_desfecho" && p.acao.alvoId
+      ? encontros[p.acao.alvoId]
+      : undefined;
+  const espera = ctx?.ativa && ehPassoFinal(ctx.e, ctx.esp) ? ctx : null;
+  const titulo = espera ? (p.tituloSemPergunta ?? p.titulo) : p.titulo;
+  const contexto = espera
+    ? `Quem confirma ${espera.esp ? "esta sessão" : "o último encontro"} é ${
+        p.comQuem ?? (espera.esp ? "seu especialista" : "seu mentor")
+      }, no registro.`
+    : p.contexto;
   const acoes = acoesPendencia({
     p,
     emDestaque,
@@ -262,9 +281,9 @@ function PendenciaItem({
         <Icone size={16} />
       </span>
       <div className="min-w-0 flex-1 basis-44">
-        <p className="text-sm font-medium">{p.titulo}</p>
-        {p.contexto && (
-          <p className="mt-0.5 text-xs text-muted-foreground">{p.contexto}</p>
+        <p className="text-sm font-medium">{titulo}</p>
+        {contexto && (
+          <p className="mt-0.5 text-xs text-muted-foreground">{contexto}</p>
         )}
       </div>
       {acoes && (
@@ -308,7 +327,16 @@ function acoesPendencia({
       // sem a row ou com a dupla parada não há gesto honesto a oferecer —
       // as RPCs (0072/0121) recusariam na hora
       if (!ctx?.ativa) return null;
-      return <PendenciaEncontroAcoes e={ctx.e} esp={ctx.esp} cheio={cheio} />;
+      return (
+        <PendenciaEncontroAcoes
+          e={ctx.e}
+          esp={ctx.esp}
+          cheio={cheio}
+          primeiroNome={primeiroNome}
+          // dupla fora do mapa = zero respostas, sem média pra prometer
+          temMedia={mediaPorDupla?.get(ctx.e.dupla_id) ?? false}
+        />
+      );
     }
 
     case "registro_retroativo":
@@ -365,17 +393,44 @@ function acoesPendencia({
     case "avaliacao": {
       const alvo = pendentes.find((a) => a.encontroId === p.acao.alvoId);
       if (!alvo) return null;
+      // dupla conhecida fora do mapa = zero respostas → sem lote,
+      // a copy não promete média; sem duplaId o default otimista vale
+      const temMedia = (a: AvaliacaoPendente) =>
+        a.duplaId ? (mediaPorDupla?.get(a.duplaId) ?? false) : true;
+      const proximas = pendentes
+        .filter((a) => a.encontroId !== alvo.encontroId)
+        .sort(
+          (a, b) =>
+            Date.parse(b.realizado_em ?? "") - Date.parse(a.realizado_em ?? "")
+        )
+        .map((a) => ({ pendente: a, temMedia: temMedia(a) }));
+      if (proximas.length === 0) {
+        return (
+          <AvaliarPendenteButton
+            pendente={alvo}
+            primeiroNome={primeiroNome}
+            variant={cheio}
+            temMedia={temMedia(alvo)}
+          />
+        );
+      }
       return (
-        <AvaliarPendenteButton
-          pendente={alvo}
-          primeiroNome={primeiroNome}
+        <Button
+          data-guia="jovem-avaliar"
           variant={cheio}
-          temMedia={
-            // dupla conhecida fora do mapa = zero respostas → sem lote,
-            // a copy não promete média; sem duplaId o default otimista vale
-            alvo.duplaId ? (mediaPorDupla?.get(alvo.duplaId) ?? false) : undefined
+          size="sm"
+          onClick={() =>
+            abrirAvaliacaoEncadeada({
+              pendente: alvo,
+              temMedia: temMedia(alvo),
+              primeiroNome,
+              proximas,
+            })
           }
-        />
+        >
+          <Star size={15} aria-hidden />
+          {p.acao.rotulo}
+        </Button>
       );
     }
 
@@ -415,15 +470,19 @@ function PendenciaEncontroAcoes({
   e,
   esp,
   cheio,
+  primeiroNome,
+  temMedia,
 }: {
   e: JovemEncontro;
   /** trilha de especialista — remarcar por aqui é DPP-only. */
   esp: boolean;
   /** destaque do motor (só o 1º item) — a única variante preenchida. */
   cheio: "default" | "outline";
+  primeiroNome: string;
+  temMedia: boolean;
 }) {
   const [dialog, setDialog] = useState<"remarcar" | "nao" | null>(null);
-  const encerramento = e.numero >= maxEncontros(esp ? "especialista" : "dpp");
+  const encerramento = ehPassoFinal(e, esp);
   const temAconteceu = !encerramento;
   const temRemarcar = !esp;
 
@@ -450,7 +509,14 @@ function PendenciaEncontroAcoes({
   return (
     <>
       {temAconteceu ? (
-        <AconteceuJovem encontroId={e.id} sessao={esp} variant={cheio} />
+        <AconteceuJovem
+          encontro={e}
+          sessao={esp}
+          variant={cheio}
+          rotulo={esp ? undefined : `${e.numero}º encontro`}
+          primeiroNome={primeiroNome}
+          temMedia={temMedia}
+        />
       ) : (
         <JovemAgendarDialog
           duplaId={e.dupla_id}

@@ -280,7 +280,7 @@ export const DIFICULDADE_LABEL: Record<Dificuldade, string> = {
 export const PROXIMO_PASSO_LABEL: Record<string, string> = {
   continuar: "Continuar o acompanhamento normalmente",
   reforcar: "Reforçar o conteúdo/atividade",
-  novo_feedback: "Realizar novo feedback",
+  novo_feedback: "Dar um novo retorno",
   acompanhar_de_perto: "Fazer um acompanhamento mais próximo",
   conversa_individual: "Conversar individualmente com o mentorado",
   outro: "Outro",

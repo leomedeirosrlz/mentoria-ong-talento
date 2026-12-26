@@ -113,7 +113,9 @@ describe("montarDigestSemanal", () => {
         { data: [{ id: "cron-t1", nome: "Ciclo T1", turma: "T1" }] },
       ],
       assinaturas: [{ count: 2 }],
-      profiles: [{ data: [{ id: "p-coord" }] }],
+      profiles: [
+        { data: [{ id: "p-coord", profile_papeis: [{ papel: "coordenacao" }] }] },
+      ],
       profiles_contato: [{ data: [{ id: "p-coord", email: "c@x.com" }] }],
     });
 
@@ -132,7 +134,7 @@ describe("montarDigestSemanal", () => {
     expect(msg.html).not.toContain("Silva Souza");
     expect(msg.html).not.toContain("reflexoes");
     expect(msg.html).not.toContain("observacoes");
-    expect(msg.html).toContain("/relatorios");
+    expect(msg.html).toContain("/relatorios/operacionais");
     expect(r.nRisco).toBe(1);
     // sem config na fila → padrão: audiência é a coordenação, sem extra
     expect(r.audiencia).toEqual(["coordenacao"]);
@@ -152,11 +154,20 @@ describe("montarDigestSemanal", () => {
       ciclo_eventos: [{ data: [] }, { data: [] }],
       cronogramas: [{ data: [] }],
       assinaturas: [{ count: 0 }],
-      profiles: [{ data: [{ id: "p-coord" }] }, { data: [{ id: "p-avulso" }] }],
+      profiles: [
+        {
+          data: [
+            { id: "p-coord", profile_papeis: [{ papel: "coordenacao" }] },
+            { id: "p-sup", profile_papeis: [{ papel: "supervisor" }] },
+          ],
+        },
+        { data: [{ id: "p-avulso", profile_papeis: [] }] },
+      ],
       profiles_contato: [
         {
           data: [
             { id: "p-coord", email: "c@x.com" },
+            { id: "p-sup", email: "sup@realiza.vc" },
             { id: "p-avulso", email: "avulsa@realiza.vc" },
           ],
         },
@@ -169,8 +180,16 @@ describe("montarDigestSemanal", () => {
       "avulsa@realiza.vc",
       "c@x.com",
       "externo@parceiro.org",
+      "sup@realiza.vc",
     ]);
     expect(r.audiencia).toEqual(["coordenacao", "supervisor", "lista_direta"]);
+    // o panorama só abre pra coordenação; os demais vão pra lista de duplas
+    const botao = (to: string) =>
+      r.mensagens.find((m) => m.to === to)!.html.match(/<a href="([^"]+)" target="_blank"/)![1];
+    expect(botao("c@x.com")).toMatch(/\/relatorios\/operacionais$/);
+    expect(botao("sup@realiza.vc")).toMatch(/\/duplas$/);
+    expect(botao("avulsa@realiza.vc")).toMatch(/\/duplas$/);
+    expect(botao("externo@parceiro.org")).toMatch(/\/duplas$/);
   });
 
   it("seções desligadas não entram no corpo", async () => {

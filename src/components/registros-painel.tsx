@@ -435,7 +435,7 @@ export function RegistrosPainel({
             </div>
           </div>
           {(pct != null || totSemana > 0) && (
-            <div className="text-right">
+            <div className="sm:text-right">
               <b className="block text-3xl font-extrabold leading-none tracking-tight tabular-nums">
                 {pct != null ? (
                   <NumeroVivo valor={pct} formato={(v) => `${Math.round(v)}%`} />
@@ -807,7 +807,7 @@ export function RegistrosPainel({
               />
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right">
             <b className="block text-3xl font-extrabold leading-none tracking-tight tabular-nums">
               {modoLinha === "individual" ? (
                 <NumeroVivo valor={todasEstrelas.length} />

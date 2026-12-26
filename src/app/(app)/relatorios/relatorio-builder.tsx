@@ -7,7 +7,6 @@ import { RelatorioLinksMenu } from "@/components/relatorio-links-menu";
 import { salvarCampoRelatorio } from "@/lib/actions";
 import {
   catalogoDe,
-  montarLinhas,
   textoCelula,
   type AlvoRelatorio,
   type DuplaFonte,
@@ -17,6 +16,12 @@ import {
   type RelatorioConfig,
   type RelatorioLinkItem,
 } from "@/lib/relatorio";
+import {
+  FILTROS_PAPEL,
+  linhasPorPapel,
+  type FiltroPapel,
+  type PessoaEquipe,
+} from "@/lib/relatorios/filtro-papel";
 import { turmaCurta } from "@/lib/turma";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -63,6 +68,8 @@ export function RelatorioBuilder({
   templates,
   links,
   turmaInicial,
+  equipe,
+  papelInicial,
 }: {
   turmas: string[];
   /** deep-link ?turma= — já validada contra `turmas` pela página. */
@@ -78,6 +85,9 @@ export function RelatorioBuilder({
   templates: { slug: string; titulo: string }[];
   // painel "Compartilhar" (201) — os links publicados, do server via página
   links: RelatorioLinkItem[];
+  equipe: PessoaEquipe[];
+  /** deep-link ?papel= — já validado pela página */
+  papelInicial: FiltroPapel | null;
 }) {
   // turma inicial = deep-link ?turma= quando válido, senão a mais recente
   // com dados (a página ordena desc); sem nenhuma, cai em "todas"
@@ -85,6 +95,7 @@ export function RelatorioBuilder({
     turmaInicial ?? turmas[0] ?? "todas"
   );
   const [gran, setGran] = useState<GranularidadeRelatorio>("pessoas");
+  const [papel, setPapel] = useState<FiltroPapel | null>(papelInicial);
   const [colunas, setColunas] = useState<string[]>(() => catalogoDe("pessoas").map((c) => c.id));
   // colunas em transição animada — "entrando" monta com fade+slide (a marca
   // cai depois da animação), "saindo" segue na grade até o fade-out terminar
@@ -133,9 +144,22 @@ export function RelatorioBuilder({
         : inscricoes.filter((i) => i.turma === turma),
     [inscricoes, turma]
   );
+  // filtro na URL sem ida ao servidor: recarregar ou mandar o endereço
+  // devolve a mesma visão
+  const naUrl = (chave: string, valor: string | null) => {
+    const url = new URL(window.location.href);
+    if (valor) url.searchParams.set(chave, valor);
+    else url.searchParams.delete(chave);
+    window.history.replaceState(null, "", url);
+  };
+  const trocarPapel = (p: FiltroPapel | null) => {
+    setPapel(p);
+    naUrl("papel", p);
+  };
+
   // ~60 linhas — reordenar/montar direto no render é ínfimo. paraApp traz os
   // metadados internos (__alvos/__links) que o resumo público nunca recebe.
-  const linhas = montarLinhas(cfg, duplas, profsMap, mentsMap, {
+  const linhas = linhasPorPapel(papel, cfg, duplas, profsMap, mentsMap, equipe, {
     cronogramas,
     paraApp: true,
     fila,
@@ -158,6 +182,7 @@ export function RelatorioBuilder({
 
   const trocarGran = (g: GranularidadeRelatorio) => {
     // transições em curso pertencem ao catálogo antigo — zeram junto
+    if (g === "duplas") trocarPapel(null);
     for (const t of colTimers.current.values()) clearTimeout(t);
     colTimers.current.clear();
     setSaindo(new Set());
@@ -269,7 +294,10 @@ export function RelatorioBuilder({
                 key={t}
                 type="button"
                 aria-pressed={turma === t}
-                onClick={() => setTurma(t)}
+                onClick={() => {
+                  setTurma(t);
+                  naUrl("turma", t);
+                }}
                 className={filterChipCls(turma === t)}
                 title={t !== "todas" ? t : undefined}
               >
@@ -295,6 +323,45 @@ export function RelatorioBuilder({
             ))}
           </FilterChipRow>
         </div>
+
+        {gran === "pessoas" && (
+          <div>
+            <div role="group" aria-labelledby="flt-papel" className="flex items-center gap-1.5">
+              <GrupoLabel id="flt-papel">Papel</GrupoLabel>
+              <FilterChipRow className="flex-1 gap-1.5">
+                {FILTROS_PAPEL.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={papel === f.id}
+                    onClick={() => trocarPapel(papel === f.id ? null : f.id)}
+                    className={filterChipCls(papel === f.id)}
+                  >
+                    {f.rotulo}
+                  </button>
+                ))}
+                {papel && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => trocarPapel(null)}
+                    className="min-h-11 shrink-0 sm:min-h-0"
+                  >
+                    Limpar
+                  </Button>
+                )}
+              </FilterChipRow>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+              {linhas.length} {linhas.length === 1 ? "linha" : "linhas"}
+              {!papel && " na tabela padrão, sem a equipe."}
+              {(papel === "coordenacao" || papel === "todos") &&
+                ". A coordenação aparece em qualquer turma."}
+              {papel === "mentor_especialista" &&
+                ". Especialista sem dupla aparece em qualquer turma."}
+            </p>
+          </div>
+        )}
 
         <div role="group" aria-labelledby="flt-colunas" className="flex items-center gap-1.5">
           <GrupoLabel id="flt-colunas">Colunas</GrupoLabel>
@@ -332,7 +399,7 @@ export function RelatorioBuilder({
             size="sm"
             onClick={() =>
               csvDownload(
-                `relatorio-${turma.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${gran}.csv`,
+                `relatorio-${turma.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${gran}${papel ? `-${papel.replace("_", "-")}` : ""}.csv`,
                 colVisiveis.map((c) => c.label),
                 linhas.map((l) => colVisiveis.map((c) => textoCelula(l, c.id)))
               )
@@ -343,13 +410,21 @@ export function RelatorioBuilder({
           {/* Compartilhar (201): criar link do recorte atual + gerir os
               existentes (copiar/redefinir/revogar/acessos) — era o card
               permanente acima do builder, agora mora aqui na toolbar */}
-          <RelatorioLinksMenu
-            links={links}
-            turmas={turmas}
-            cronogramas={cronogramas}
-            templates={templates}
-            configInicial={configInicialLink}
-          />
+          {/* o link público não conhece o filtro de papel: publicaria
+              outra lista que não a da tela */}
+          {papel ? (
+            <p className="text-xs text-muted-foreground">
+              Para compartilhar por link, limpe o filtro de papel.
+            </p>
+          ) : (
+            <RelatorioLinksMenu
+              links={links}
+              turmas={turmas}
+              cronogramas={cronogramas}
+              templates={templates}
+              configInicial={configInicialLink}
+            />
+          )}
           {/* modo edição: toggle no padrão chip de filtro, jogado pra direita
               como o "Ordenar" de /pessoas — separa "o que a grade mostra" de
               "o que ela deixa mexer". Ligado vira "Concluir edição" (chip
@@ -381,10 +456,10 @@ export function RelatorioBuilder({
       {/* canvas livre */}
       <div className="-mx-4 border-y border-border bg-card/40 px-4 py-3 sm:-mx-6 sm:px-6">
         <RelatorioCanvas
-          key={`${turma}-${gran}`}
+          key={`${turma}-${gran}-${papel}`}
           colunas={colVisiveis}
           linhas={linhas}
-          storageKey={`${turma}-${gran}`}
+          storageKey={`${turma}-${gran}${papel ? `-${papel}` : ""}`}
           editavel={editando}
           colunasEntrando={entrando}
           colunasSaindo={saindo}

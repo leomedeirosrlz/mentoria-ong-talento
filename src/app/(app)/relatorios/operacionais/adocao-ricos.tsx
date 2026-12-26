@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cn } from "@/lib/utils";
 import { filterChipCls } from "@/components/ui/filter-chip";
+import { fundoLima, textoSobreLima } from "@/components/viz/celula-lima";
 import {
   Select,
   SelectContent,
@@ -17,6 +18,7 @@ import {
   type PessoaAtiva,
   type ProfundidadeSup,
   type TempoTela,
+  poucasPessoas,
 } from "@/lib/adocao";
 import { ROTULO_ACAO } from "@/lib/adocao";
 
@@ -43,8 +45,7 @@ const FMT_HORA = new Intl.DateTimeFormat("pt-BR", {
 // mesma rampa do MapaCalor (viz/mapa-calor.tsx): 10% piso pra presença
 // mínima, sqrt pra separar o miolo — duplicada aqui porque a constante
 // é privada do viz e os dois componentes precisam ler igual
-const PREENCHIMENTO = (i: number) =>
-  `color-mix(in oklab, var(--brand-lime) ${Math.round(10 + Math.sqrt(Math.min(1, Math.max(0, i))) * 85)}%, var(--card))`;
+const PREENCHIMENTO = (i: number) => fundoLima(Math.sqrt(Math.max(0, i)));
 
 export type HeatmapPainel = {
   superficie: string;
@@ -62,8 +63,7 @@ function EstadoAcumulando({ texto }: { texto: string }) {
     <p className="text-sm text-muted-foreground">
       {texto}{" "}
       <span className="text-muted-foreground/80">
-        O gesto que alimenta este painel chegou agora: ele enche conforme
-        o uso.
+        Os números aparecem aqui conforme as pessoas usam o app.
       </span>
     </p>
   );
@@ -107,18 +107,11 @@ function GradeToques({ painel }: { painel: HeatmapPainel }) {
                       key={fx}
                       title={`${fx * 10}–${fx * 10 + 10}% da largura, ${fy * 10}–${fy * 10 + 10}% da altura: ${v} ${v === 1 ? "toque" : "toques"}`}
                       aria-label={`${v} ${v === 1 ? "toque" : "toques"}`}
-                      className="h-7 w-[10%] rounded-[4px] text-center align-middle text-[10px] font-medium tabular-nums"
-                      style={
-                        v > 0
-                          ? {
-                              background: PREENCHIMENTO(i),
-                              color:
-                                i >= 0.6
-                                  ? "var(--brand-ink)"
-                                  : "var(--foreground)",
-                            }
-                          : undefined
-                      }
+                      className={cn(
+                        "h-7 w-[10%] rounded-[4px] text-center align-middle text-[10px] font-medium tabular-nums",
+                        v > 0 && textoSobreLima(Math.sqrt(i))
+                      )}
+                      style={v > 0 ? { background: PREENCHIMENTO(i) } : undefined}
                     >
                       {v > 0 ? v : ""}
                     </td>
@@ -182,9 +175,9 @@ export function PaineisRicos({
         <div>
           <h3 className="text-sm font-semibold">Onde tocam</h3>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            Toques por região da tela {contexto}
+            Onde o dedo ou o mouse mais cai {contexto}
             {painel
-              ? `: ${FMT_INT.format(painel.toques)} toques de ${FMT_INT.format(painel.pessoas)} ${painel.pessoas === 1 ? "pessoa" : "pessoas"} em ${painel.rotulo}.`
+              ? `: ${FMT_INT.format(painel.toques)} toques de ${poucasPessoas(painel.pessoas) ? "poucas pessoas" : `${FMT_INT.format(painel.pessoas)} pessoas`} em ${painel.rotulo}.`
               : "."}
           </p>
         </div>
@@ -219,12 +212,13 @@ export function PaineisRicos({
         <div>
           <h3 className="text-sm font-semibold">Quanto tempo fica</h3>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            Duração das estadias por superfície {contexto}. Uma estadia é
-            uma visita contínua. A mediana aguenta a aba esquecida aberta.
+            Quanto dura uma visita a cada tela {contexto}. Metade das
+            visitas dura até o tempo mostrado. Tela importante com tempo
+            muito curto pode estar confusa.
           </p>
         </div>
         {tempos.length === 0 ? (
-          <EstadoAcumulando texto="Nenhuma estadia medida neste período." />
+          <EstadoAcumulando texto="Nenhuma visita medida neste período." />
         ) : (
           <div
             role="region"
@@ -234,25 +228,25 @@ export function PaineisRicos({
           >
             <table className="w-full min-w-[480px]">
               <caption className="sr-only">
-                Tempo de permanência por superfície {contexto}: mediana,
-                faixa típica e número de estadias.
+                Quanto tempo dura a visita a cada tela {contexto}: o tempo
+                do meio, o intervalo mais comum e quantas visitas.
               </caption>
               <thead>
                 <tr className="border-b border-border/60 text-left text-xs font-medium text-muted-foreground">
                   <th scope="col" className="py-1.5 pr-3">
-                    superfície
+                    tela
                   </th>
                   <th scope="col" className="w-2/5 py-1.5 pr-3">
                     tempo típico
                   </th>
                   <th scope="col" className="py-1.5 pr-3 text-right">
-                    mediana
+                    metade dura até
                   </th>
                   <th scope="col" className="py-1.5 pr-3 text-right">
-                    faixa típica
+                    mais comum
                   </th>
                   <th scope="col" className="py-1.5 text-right">
-                    estadias
+                    visitas
                   </th>
                 </tr>
               </thead>
@@ -269,7 +263,7 @@ export function PaineisRicos({
                       <div
                         className="h-2 rounded-sm"
                         role="img"
-                        aria-label={`mediana ${fmtDuracao(t.mediana_ms)}`}
+                        aria-label={`metade das visitas dura até ${fmtDuracao(t.mediana_ms)}`}
                         style={{
                           width: `${Math.max(4, (t.mediana_ms / (maxMediana || 1)) * 100)}%`,
                           background: PREENCHIMENTO(0.75),
@@ -298,13 +292,13 @@ export function PaineisRicos({
         <div>
           <h3 className="text-sm font-semibold">Até onde lê</h3>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            % das visitas em páginas roláveis que alcançou cada marca
-            {contexto}. Página que cabe na tela não entra: o denominador
-            são só visitas onde existia fim pra alcançar.
+            De cada 100 visitas, quantas desceram até cada ponto da página{" "}
+            {contexto}. Só entram páginas maiores que a tela. Se quase
+            ninguém chega ao fim, suba o que é importante.
           </p>
         </div>
         {profundidades.length === 0 ? (
-          <EstadoAcumulando texto="Nenhuma visita em página rolável neste período." />
+          <EstadoAcumulando texto="Nenhuma visita a página comprida neste período." />
         ) : (
           <div
             role="region"
@@ -315,12 +309,12 @@ export function PaineisRicos({
             <table className="w-full min-w-[480px]">
               <caption className="sr-only">
                 Porcentagem de visitas que alcançou cada profundidade da
-                página, por superfície {contexto}.
+                página, por tela {contexto}.
               </caption>
               <thead>
                 <tr className="border-b border-border/60 text-xs font-medium text-muted-foreground">
                   <th scope="col" className="py-1.5 pr-3 text-left">
-                    superfície
+                    tela
                   </th>
                   {[25, 50, 75, 100].map((m) => (
                     <th
@@ -351,17 +345,14 @@ export function PaineisRicos({
                       return (
                         <td key={m} className="p-0.5">
                           <span
-                            className="block rounded-[5px] px-1.5 py-1 text-center text-xs tabular-nums"
+                            className={cn(
+                              "block rounded-[5px] px-1.5 py-1 text-center text-xs tabular-nums",
+                              frac > 0 && textoSobreLima(Math.sqrt(frac))
+                            )}
                             title={`${pct}% das ${FMT_INT.format(p.visitas)} visitas alcançou ${m}% da página`}
                             style={
                               frac > 0
-                                ? {
-                                    background: PREENCHIMENTO(frac),
-                                    color:
-                                      frac >= 0.6
-                                        ? "var(--brand-ink)"
-                                        : "var(--foreground)",
-                                  }
+                                ? { background: PREENCHIMENTO(frac) }
                                 : undefined
                             }
                           >
@@ -386,8 +377,8 @@ export function PaineisRicos({
         <div>
           <h3 className="text-sm font-semibold">A jornada de uma pessoa</h3>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            Os gestos de uma pessoa em ordem {contexto}. Escolha entre as
-            mais ativas do período.
+            O que uma pessoa fez, na ordem, {contexto}. Use para entender
+            onde ela travou. A lista traz quem mais usou no período.
           </p>
         </div>
         {pessoas.length === 0 ? (
@@ -409,14 +400,14 @@ export function PaineisRicos({
                 {pessoas.map((p) => (
                   <SelectItem key={p.profile_id} value={p.profile_id}>
                     {p.nome ?? p.profile_id.slice(0, 8)} ·{" "}
-                    {FMT_INT.format(p.gestos)} gestos
+                    {FMT_INT.format(p.gestos)} ações
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
               {pessoa
-                ? `${FMT_INT.format(pessoa.gestos)} gestos ${contexto}${pessoa.papel !== "desconhecido" ? ` · ${pessoa.papel}` : ""}`
+                ? `${FMT_INT.format(pessoa.gestos)} ações ${contexto}${pessoa.papel !== "desconhecido" ? ` · ${pessoa.papel}` : ""}`
                 : ""}
             </p>
             <ol className="max-h-96 space-y-1 overflow-y-auto scroll-fina">
@@ -446,8 +437,8 @@ export function PaineisRicos({
 
       {truncado && (
         <p className="text-xs text-muted-foreground">
-          Volume alto no período: estes painéis leem os gestos mais
-          recentes: a cauda antiga ficou de fora.
+          Há muito uso neste período: estes quadros mostram só o mais
+          recente.
         </p>
       )}
     </div>

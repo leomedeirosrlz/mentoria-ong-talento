@@ -2,11 +2,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SiteFooter } from "@/components/site-footer";
 import { Logo } from "@/components/logo";
 
-// Espelho de /resumo/[slug] (público, fora do shell): logo + título do
-// recorte e a grade do relatório na faixa border-y — mesma anatomia do
-// canvas real (gutter de nº + colunas de largura fixa).
-const COLS = ["w-44", "w-40", "w-36", "w-44", "w-28"];
-
+// /resumo/[slug] abre em senha, aviso ou relatório: o esqueleto não promete
+// nenhum dos três.
 export default function Loading() {
   return (
     <div
@@ -14,44 +11,13 @@ export default function Loading() {
       aria-label="Carregando"
       className="flex min-h-[100dvh] flex-col"
     >
-      <main className="flex flex-1 flex-col px-4 py-8 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-        <div className="w-full">
-          <header className="mx-auto max-w-6xl">
-            <Logo size="lg" />
-            <Skeleton className="mt-1.5 h-3 w-44" />
-          </header>
-
-          <div className="mx-auto mt-6 max-w-6xl">
-            <Skeleton className="h-7 w-64 max-w-full" />
-            <Skeleton className="mt-1 h-4 w-96 max-w-full" />
-            <Skeleton className="mt-1 h-4 w-72 max-w-full" />
-          </div>
-
-          <div className="mt-5 border-y border-border bg-card/40 py-3 sm:-mx-4 sm:px-4">
-            <div className="mx-auto max-w-6xl overflow-hidden">
-              <div className="flex bg-muted">
-                <div className="w-10 shrink-0 px-2 py-1.5" />
-                {COLS.map((c, i) => (
-                  <div key={i} className={`${c} shrink-0 px-2.5 py-1.5`}>
-                    <Skeleton className="h-3.5 w-3/5" />
-                  </div>
-                ))}
-              </div>
-              {Array.from({ length: 9 }, (_, i) => (
-                <div key={i} className="flex border-t border-border/60">
-                  <div className="w-10 shrink-0 px-2 py-1.5">
-                    <Skeleton className="mx-auto h-3.5 w-4" />
-                  </div>
-                  {COLS.map((c, j) => (
-                    <div key={j} className={`${c} shrink-0 px-2.5 py-1.5`}>
-                      <Skeleton
-                        className={`h-3.5 ${j % 2 === 0 ? "w-3/4" : "w-1/2"}`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
+      <main className="grid flex-1 place-items-center px-4 py-8 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+        <div className="w-full max-w-md">
+          <Logo size="lg" />
+          <div className="mt-6 rounded-xl bg-card p-6 shadow-[var(--shadow-border)]">
+            <Skeleton className="h-5 w-3/5" />
+            <Skeleton className="mt-3 h-4 w-full" />
+            <Skeleton className="mt-2 h-11 w-full rounded-lg" />
           </div>
         </div>
       </main>

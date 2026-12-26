@@ -47,6 +47,7 @@ import { LizaFala, LizaRotulo } from "@/components/liza/liza-fala";
 import { useGuiaAberto } from "@/components/guia-liza/loja";
 import type { LizaEstado } from "@/components/liza/tipos";
 import { useMomento } from "@/components/liza/use-olhar";
+import { useRecolherAoDescer } from "@/components/liza/use-recolher";
 import {
   Popover,
   PopoverContent,
@@ -248,6 +249,16 @@ function subscribeDesktop(cb: () => void) {
   return () => mq.removeEventListener("change", cb);
 }
 
+const FAZENDO: Partial<Record<LizaEstado, string>> = {
+  ouvindo: "Lendo com você…",
+  consultando: "Procurando…",
+  escrevendo: "Escrevendo…",
+  falando: "Escrevendo…",
+  acolhendo: "Com você",
+  erro: "Não consegui responder",
+  sonolento: "Dormindo",
+};
+
 function Cabecalho({
   onFechar,
   onNovaConversa,
@@ -271,20 +282,15 @@ function Cabecalho({
   jovem?: boolean;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2.5 border-b border-border px-4 py-3">
-      <span className="grid size-8 shrink-0 place-items-center">
-        <LizaBlob tamanho={34} estado={estado} />
+    <div className="flex shrink-0 items-center gap-1 border-b border-border/70 py-2 pr-2 pl-4">
+      <span className="grid size-9 shrink-0 place-items-center">
+        <LizaBlob tamanho={38} estado={estado} />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-sm font-semibold">
-          Assistente
-          <span
-            aria-hidden
-            className="size-1.5 rounded-full bg-[var(--ok-text)]"
-          />
-        </p>
-        <p className="text-xs text-muted-foreground sm:text-[11px]">
-          {jovem ? "Sua mentoria e os guias" : "Operação e guias do programa"}
+      <div className="ml-1.5 min-w-0 flex-1">
+        <p className="text-[0.9375rem] leading-tight font-semibold">Liza</p>
+        {/* a linha conta o que ela está fazendo; parada, diz do que entende */}
+        <p className="truncate text-xs text-muted-foreground">
+          {FAZENDO[estado] ?? (jovem ? "Sua mentoria" : "Pronta para ajudar")}
         </p>
       </div>
       {onHistorico && (
@@ -433,6 +439,7 @@ export function AssistenteBolha({
   const pagina = usePathname();
   // o guia na tela (038) é a Liza falando: aqui ela fica quieta
   const guiaAberto = useGuiaAberto();
+  const recolher = useRecolherAoDescer(!desktop);
   const [fala, setFala] = useState<FalaLiza | null>(null);
   const [falandoBoca, setFalandoBoca] = useState(false);
   const [pausada, setPausada] = useState(false);
@@ -887,6 +894,9 @@ export function AssistenteBolha({
       ? "Abrir assistente, a Liza respondeu"
       : "Abrir assistente";
 
+  // resposta esperando ou foco no botão: ela fica, é a pessoa que decide
+  const recolhido = recolher && !aberto && !aviso && !atento && !guiaAberto;
+
   if (desktop) {
     return (
       <Popover open={aberto} onOpenChange={mudar}>
@@ -958,8 +968,16 @@ export function AssistenteBolha({
 
   return (
     <>
-      {/* idem braço desktop — um pulinho só na chegada */}
-      <div className={`${FAB_POS} animate-fab-chega`}>
+      {/* o deslize mora num invólucro: o pulinho da chegada já usa o transform
+          do elemento de dentro */}
+      <div
+        className={cn(
+          FAB_POS,
+          "transition-[translate,opacity] duration-200 ease-snappy",
+          recolhido && "pointer-events-none translate-y-6 opacity-0"
+        )}
+      >
+      <div className="relative animate-fab-chega">
         <Button
           aria-label={rotuloFab}
           aria-expanded={aberto}
@@ -981,6 +999,7 @@ export function AssistenteBolha({
         {pontoAviso}
         {balao}
         {falaStatus}
+      </div>
       </div>
       <Sheet open={aberto} onOpenChange={mudar} voltarFecha={false}>
         <SheetContent

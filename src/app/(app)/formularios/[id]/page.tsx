@@ -148,7 +148,7 @@ export default async function FormularioPage({
             {f.sistema && (
               <Badge
                 variant="outline"
-                className="border-[var(--brand-lime)]/60 bg-[var(--brand-lime)]/10"
+                className="border-transparent bg-[var(--brand-lime)]/15"
               >
                 oficial · {SISTEMA_LABEL[f.sistema]}
               </Badge>

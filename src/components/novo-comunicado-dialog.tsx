@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { ESCOLHA_ROTULO } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 
 // mesma matriz de audiência dos materiais + 'equipe' (coord + auxiliares
@@ -157,11 +158,7 @@ export function NovoComunicadoDialog({
               {PRIORIDADE_OPCOES.map((p) => (
                 <label
                   key={p.valor}
-                  className={cn(
-                    "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-2.5 py-1.5 text-center text-sm transition-colors",
-                    "hover:bg-muted has-checked:border-foreground has-checked:bg-foreground has-checked:font-medium has-checked:text-background",
-                    "has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
-                  )}
+                  className={cn(ESCOLHA_ROTULO, "flex-col gap-0.5")}
                 >
                   <input
                     type="radio"

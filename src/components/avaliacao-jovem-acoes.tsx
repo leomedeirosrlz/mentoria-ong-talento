@@ -103,7 +103,7 @@ export function ResolverApoioJovemButton({
     <Button
       size="sm"
       variant="outline"
-      className="shrink-0 border-[var(--danger)]/50 text-[var(--danger)]"
+      className="shrink-0 border-[var(--danger)]/50 text-[var(--danger-text)]"
       disabled={pending}
       onClick={() =>
         start(async () => {

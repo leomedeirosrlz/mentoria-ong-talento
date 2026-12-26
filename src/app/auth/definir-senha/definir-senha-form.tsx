@@ -17,6 +17,10 @@ export function DefinirSenhaForm() {
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  // campo que errou; null = erro geral (rede, servidor)
+  const [campoErro, setCampoErro] = useState<"senha" | "confirmacao" | null>(
+    null
+  );
   const [loading, setLoading] = useState(false);
   // recovery = veio do link "esqueci a senha" (#type=recovery): muda o
   // título e some o "pular" — quem pediu reset quer a senha, não onboarding
@@ -84,16 +88,19 @@ export function DefinirSenhaForm() {
     e.preventDefault();
     if (senha.length < 8) {
       setErro("A senha precisa de pelo menos 8 caracteres.");
+      setCampoErro("senha");
       document.getElementById("senha")?.focus();
       return;
     }
     if (senha !== confirmacao) {
       setErro("As duas senhas estão diferentes. Digite de novo.");
+      setCampoErro("confirmacao");
       document.getElementById("confirmacao")?.focus();
       return;
     }
     setLoading(true);
     setErro(null);
+    setCampoErro(null);
     try {
       // a sessão pode ter envelhecido com o form aberto — revalida antes de
       // gravar a credencial
@@ -198,7 +205,10 @@ export function DefinirSenhaForm() {
                   minLength={8}
                   autoFocus
                   autoComplete="new-password"
-                  aria-describedby="senha-hint"
+                  aria-describedby={
+                    campoErro === "senha" ? "senha-hint senha-erro" : "senha-hint"
+                  }
+                  aria-invalid={campoErro === "senha" || undefined}
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                 />
@@ -206,6 +216,11 @@ export function DefinirSenhaForm() {
                   Pelo menos 8 caracteres, com letras e números. Entrar pelo
                   link de e-mail continua funcionando.
                 </p>
+                {campoErro === "senha" && (
+                  <p id="senha-erro" role="alert" className="text-sm text-destructive">
+                    {erro}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="confirmacao">Confirmar senha</Label>
@@ -214,12 +229,21 @@ export function DefinirSenhaForm() {
                   required
                   minLength={8}
                   autoComplete="new-password"
+                  aria-describedby={
+                    campoErro === "confirmacao" ? "senha-erro" : undefined
+                  }
+                  aria-invalid={campoErro === "confirmacao" || undefined}
                   value={confirmacao}
                   onChange={(e) => setConfirmacao(e.target.value)}
                 />
+                {campoErro === "confirmacao" && (
+                  <p id="senha-erro" role="alert" className="text-sm text-destructive">
+                    {erro}
+                  </p>
+                )}
               </div>
 
-              {erro && (
+              {erro && !campoErro && (
                 <p role="alert" className="text-sm text-destructive">
                   {erro}
                 </p>

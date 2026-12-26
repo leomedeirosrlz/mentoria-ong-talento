@@ -27,14 +27,14 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/jovem-avaliacoes", () => ({
   AvaliarPendenteButton: ({ variant = "default" }: { variant?: "default" | "outline" }) => (
-    <button type="button" data-variant={variant} className={variant === "default" ? "bg-primary" : "border-border"}>
+    <button type="button" data-variant={variant} className={variant === "default" ? "bg-primary" : "bg-(--tecla-fundo)"}>
       Avaliar
     </button>
   ),
 }));
 vi.mock("@/components/jovem-encontro-acoes", () => ({
   AconteceuJovem: ({ variant = "default" }: { variant?: "default" | "outline" }) => (
-    <button type="button" data-variant={variant} className={variant === "default" ? "bg-primary" : "border-border"}>
+    <button type="button" data-variant={variant} className={variant === "default" ? "bg-primary" : "bg-(--tecla-fundo)"}>
       Já aconteceu
     </button>
   ),
@@ -249,7 +249,7 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
 
     const assinar = m.alvo.querySelector('a[href="/assinar/tok1"]')!;
     expect(assinar.className).not.toContain("bg-primary");
-    expect(assinar.className).toContain("border-border");
+    expect(assinar.className).toContain("bg-(--tecla-fundo)");
   });
 
   it("sessão em <=24h + pendência crítica -> ProximoEncontro segura o filled e item vira outline", () => {
@@ -327,7 +327,7 @@ describe("Primeira dobra — exatamente 1 botão filled entre ProximoEncontro e 
 
     const chamada = m.alvo.querySelector('a[href^="https://meet.google.com"]')!;
     expect(chamada.className).not.toContain("bg-primary");
-    expect(chamada.className).toContain("border-border");
+    expect(chamada.className).toContain("bg-(--tecla-fundo)");
   });
 
   it("sessão em >24h + apenas pendência não crítica -> ProximoEncontro segura o filled e item fica outline", () => {

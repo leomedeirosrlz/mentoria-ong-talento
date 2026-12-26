@@ -38,7 +38,7 @@ export function TemaToggle({ tema }: { tema: Tema }) {
     <div
       role="radiogroup"
       aria-label="Aparência"
-      className="inline-flex shrink-0 items-center rounded-full bg-muted p-0.5"
+      className="inline-flex shrink-0 items-center rounded-full bg-muted p-0.5 shadow-[var(--trilho)]"
     >
       {OPCOES.map(({ valor, label, Icone }) => {
         const ativo = atual === valor;

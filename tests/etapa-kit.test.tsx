@@ -426,7 +426,11 @@ describe("WizardPassos — validação", () => {
       />
     );
     const circulos = [...alvo.querySelectorAll("button[aria-label^='Etapa']")];
-    expect(circulos[0].textContent).toContain("Identificação");
+    // sob a bolinha vai o nome que cabe no celular; o completo fica no
+    // rótulo acessível e no título do passo
+    expect(circulos[0].textContent).toBe("Dados");
+    expect(circulos[0].getAttribute("aria-label")).toContain("Identificação");
+    expect(alvo.querySelector("h3")?.textContent).toContain("Identificação");
     expect(circulos[1].textContent).toContain("Documentos");
     const nome = alvo.querySelector("input[name=nome]") as HTMLInputElement;
     act(() => digitar(nome, "Maria"));

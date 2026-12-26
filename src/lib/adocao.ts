@@ -21,14 +21,30 @@ export const SUPERFICIES: { id: string; rotulo: string }[] = [
   { id: "formularios", rotulo: "Formulários" },
   { id: "pessoas", rotulo: "Pessoas" },
   { id: "chamados", rotulo: "Chamados" },
+  // a mesma superfície recebe a abertura da bolha, o painel /ia e as ações
+  // que a Liza faz no servidor
   { id: "ia", rotulo: "Liza" },
-  { id: "assistente", rotulo: "Assistente" },
   { id: "perfil", rotulo: "Perfil" },
   { id: "ajuda", rotulo: "Ajuda" },
   { id: "assinar", rotulo: "Assinatura" },
 ];
 
-export const ROTULO_SUPERFICIE = new Map(SUPERFICIES.map((s) => [s.id, s.rotulo]));
+/** O guia da Liza grava como superfície própria, mas não é uma tela: tem
+ *  rótulo e fica fora do denominador e das contagens de uso (bloco próprio). */
+export const SUPERFICIE_GUIA = "guia_liza";
+
+/** Telas de temporada: têm nome na tabela e no mapa, mas não entram no
+ *  denominador, senão contariam como paradas fora da época. */
+export const SUPERFICIES_SAZONAIS: { id: string; rotulo: string }[] = [
+  { id: "campanha", rotulo: "Campanha" },
+  { id: "retrospectivas", rotulo: "Retrospectivas" },
+  { id: "minha-retrospectiva", rotulo: "Minha retrospectiva" },
+];
+
+export const ROTULO_SUPERFICIE = new Map([
+  ...[...SUPERFICIES, ...SUPERFICIES_SAZONAIS].map((s) => [s.id, s.rotulo] as const),
+  [SUPERFICIE_GUIA, "Guia da Liza"] as const,
+]);
 
 /** Destino de cada superfície na tabela da aba — a linha inteira vira
  *  atalho pra área que o gesto mediu. Espelho das rotas de app/(app);
@@ -49,10 +65,11 @@ export const ROTA_SUPERFICIE: Record<string, string> = {
   pessoas: "/pessoas",
   chamados: "/chamados",
   ia: "/ia",
-  assistente: "/assistente",
   perfil: "/perfil",
   ajuda: "/ajuda",
   assinar: "/assinar",
+  campanha: "/campanha",
+  retrospectivas: "/retrospectivas",
 };
 
 /** Papel gravado no evento = app_role + 'desconhecido' (fallback do RPC
@@ -72,9 +89,10 @@ export const ROTULO_PAPEL = new Map(PAPEIS_ADOCAO.map((p) => [p.id, p.rotulo]));
 
 export type ResumoAdocao = {
   ativas: number;
-  ativas_prev: number;
+  /** null = o período anterior não tem dados completos */
+  ativas_prev: number | null;
   gestos: number;
-  gestos_prev: number;
+  gestos_prev: number | null;
   sups_vivas: number;
   /** min(created_at) da tabela — âncora do estado "acumulando". */
   coletando_desde?: string | null;
@@ -155,9 +173,144 @@ export type LinhaEventoExport = {
 
 /** Delta honesto da régua: null quando a janela anterior era zero
  *  (÷0 não vira "∞%" nem 0%). Retorna fração — 0.12 = "+12%". */
-export function deltaPct(atual: number, prev: number): number | null {
-  if (prev <= 0) return null;
+export function deltaPct(atual: number, prev: number | null): number | null {
+  if (prev == null || prev <= 0) return null;
   return (atual - prev) / prev;
+}
+
+// ---------- o que dá pra comparar ----------
+
+/** Prazo de vida do evento cru (o job de retenção apaga o que passa). */
+export const RETENCAO_DIAS = 90;
+
+export const SEM_ANTERIOR =
+  "Ainda não há período anterior completo para comparar";
+
+const DIA_MS = 86400_000;
+
+/** Há coleta desde `inicio`? Falso quando ela começou depois ou quando o
+ *  cru daquela época já foi apagado. A folga de um dia cobre o primeiro
+ *  evento que sobra depois da limpeza. */
+export function periodoCoberto(
+  coletandoDesde: string | null | undefined,
+  inicio: Date,
+  agora = new Date()
+): boolean {
+  if (!coletandoDesde) return false;
+  if (inicio.getTime() < agora.getTime() - RETENCAO_DIAS * DIA_MS - 1000)
+    return false;
+  return Date.parse(coletandoDesde) <= inicio.getTime() + DIA_MS;
+}
+
+/** O período anterior, do mesmo tamanho de [desde, agora], está inteiro? */
+export function anteriorCompleta(
+  coletandoDesde: string | null | undefined,
+  desde: Date,
+  agora = new Date()
+): boolean {
+  const inicio = new Date(2 * desde.getTime() - agora.getTime());
+  return periodoCoberto(coletandoDesde, inicio, agora);
+}
+
+/** Retenção média da segunda semana, só de grupos cuja segunda semana já
+ *  terminou. */
+export function retencaoSemana1(
+  coorte: LinhaCoorte[],
+  agora = new Date()
+): { grupos: number; media: number } | null {
+  const fechadas = coorte.filter(
+    (c) =>
+      c.semana === 1 &&
+      c.total > 0 &&
+      Date.parse(`${c.coorte}T00:00:00-03:00`) + 14 * DIA_MS <= agora.getTime()
+  );
+  if (fechadas.length === 0) return null;
+  const soma = fechadas.reduce((s, c) => s + c.ativas / c.total, 0);
+  return { grupos: fechadas.length, media: soma / fechadas.length };
+}
+
+// ---------- grupos pequenos ----------
+
+/** Abaixo disso o número por grupo aponta para alguém. */
+export const MINIMO_PESSOAS = 3;
+
+export const poucasPessoas = (n: number) => n > 0 && n < MINIMO_PESSOAS;
+
+/** Linhas de tela como saem para fora do app: sem a série diária e sem o
+ *  número exato quando são poucas pessoas. */
+export function projetaSuperficies(linhas: LinhaSuperficie[]) {
+  return linhas.map(({ pessoas, ...l }) => ({
+    ...l,
+    // a série diária é desenho de tela
+    tendencia: undefined,
+    pessoas: poucasPessoas(pessoas) ? null : pessoas,
+    poucas_pessoas: poucasPessoas(pessoas),
+  }));
+}
+
+const ocultaPoucas = (n: number) => (poucasPessoas(n) ? null : n);
+
+/** O resumo para exibir ou mandar para fora: com recorte de papel (ou num
+ *  programa quase vazio) o total de pessoas também aponta para alguém. */
+export function projetaResumo(resumo: ResumoAdocao) {
+  const poucas = poucasPessoas(resumo.ativas);
+  return {
+    ...resumo,
+    ativas: ocultaPoucas(resumo.ativas),
+    ativas_prev:
+      poucas || resumo.ativas_prev == null
+        ? null
+        : ocultaPoucas(resumo.ativas_prev),
+    poucas_pessoas: poucas,
+  };
+}
+
+/** Série diária e caminhos: mesma regra, linha a linha. */
+export function projetaPessoas<T extends { pessoas: number }>(linhas: T[]) {
+  return linhas.map((l) => ({
+    ...l,
+    pessoas: ocultaPoucas(l.pessoas),
+    poucas_pessoas: poucasPessoas(l.pessoas),
+  }));
+}
+
+/** Pessoas por papel. Com um papel só escondido, o total o entregaria por
+ *  subtração: o segundo menor é escondido junto. */
+export function projetaPapeis(linhas: { papel: string; pessoas: number }[]) {
+  const escondidos = new Set(
+    linhas.filter((l) => poucasPessoas(l.pessoas)).map((l) => l.papel)
+  );
+  if (escondidos.size === 1) {
+    const segundo = linhas
+      .filter((l) => l.pessoas > 0 && !escondidos.has(l.papel))
+      .sort((a, b) => a.pessoas - b.pessoas)[0];
+    if (segundo) escondidos.add(segundo.papel);
+  }
+  return linhas.map((l) => ({
+    papel: l.papel,
+    pessoas: escondidos.has(l.papel) ? null : l.pessoas,
+    poucas_pessoas: poucasPessoas(l.pessoas),
+  }));
+}
+
+/** Quantas das telas vigiadas tiveram uso (mesmo denominador da aba). */
+export function contarVivas(linhas: { superficie: string }[]): number {
+  const usadas = new Set(linhas.map((l) => l.superficie));
+  return SUPERFICIES.filter((s) => usadas.has(s.id)).length;
+}
+
+/** Avisos que acompanham os números de uso para quem lê fora da tela. */
+export function comoLerAdocao(resumo: ResumoAdocao): string[] {
+  return [
+    ...(resumo.ativas_prev == null
+      ? [`${SEM_ANTERIOR}. Não calcule variação nem crescimento.`]
+      : []),
+    "Ver e tocar não é fazer. O que foi feito está em tarefas_concluidas, do programa inteiro.",
+    "A tela 'ia' (Liza) soma abrir a conversa, o painel de uso da coordenação e ações que ela faz.",
+    "A conta de pessoas inclui a equipe do programa.",
+    "poucas_pessoas: menos de 3 pessoas usaram. O número não é informado e não representa adoção ampla.",
+    "O jovem usa telas próprias, somadas em 'jovem'. O mentor registra dentro da ficha da dupla, não em 'registros'.",
+  ];
 }
 
 /** Janela da aba em dias — os chips 7/30/90 validados (valor estranho
@@ -203,7 +356,7 @@ export function matrizParaGrade(
   const totCol = new Map<string, number>();
   for (const c of celulas) {
     const v = valor(c);
-    if (v <= 0) continue;
+    if (v <= 0 || c.superficie === SUPERFICIE_GUIA) continue;
     const linha = porLinha.get(c.superficie) ?? new Map<string, number>();
     linha.set(c.papel, (linha.get(c.papel) ?? 0) + v);
     porLinha.set(c.superficie, linha);
@@ -216,15 +369,14 @@ export function matrizParaGrade(
   // desconhecidas no fim
   const comEvento = SUPERFICIES.filter((s) => totLinha.has(s.id));
   const paradas = SUPERFICIES.filter((s) => !totLinha.has(s.id));
-  const desconhecidas = [...totLinha.keys()]
-    .filter((id) => !ROTULO_SUPERFICIE.has(id))
-    .sort();
+  const canonicas = new Set(SUPERFICIES.map((s) => s.id));
+  const extras = [...totLinha.keys()].filter((id) => !canonicas.has(id)).sort();
   const linhas = [
     ...[...comEvento].sort(
       (a, b) => (totLinha.get(b.id) ?? 0) - (totLinha.get(a.id) ?? 0)
     ),
     ...paradas,
-    ...desconhecidas.map((id) => ({ id, rotulo: id })),
+    ...extras.map((id) => ({ id, rotulo: ROTULO_SUPERFICIE.get(id) ?? id })),
   ].map((s) => ({
     id: s.id,
     rotulo: s.rotulo,

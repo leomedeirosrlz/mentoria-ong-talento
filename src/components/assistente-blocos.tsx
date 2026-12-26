@@ -94,6 +94,11 @@ async function copiarTexto(t: string): Promise<boolean> {
  *  com a resposta ainda em stream ficam desabilitados (não dá pra mandar
  *  pergunta nova no meio). Raio de 1rem: pílula em uma linha, cantos
  *  suaves quando o texto quebra no estreito. */
+/** Frase que a pessoa toca para mandar à Liza: pílula em relevo, a mesma na
+ *  abertura da conversa e no fim da resposta. */
+export const CHIP_LIZA =
+  "inline-flex h-auto min-h-11 max-w-full shrink items-center justify-start gap-2 rounded-[1.375rem] bg-(--tecla-fundo) px-4 py-2 text-left text-[0.8125rem] leading-snug font-medium whitespace-normal text-foreground shadow-[var(--tecla)] transition-[box-shadow,translate] duration-100 ease-snappy outline-none hover:shadow-[var(--tecla-hover)] active:translate-y-[2px] active:shadow-[var(--tecla-apertada)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring disabled:opacity-50 md:pointer-fine:h-auto md:pointer-fine:min-h-9 md:pointer-fine:rounded-[1.125rem] md:pointer-fine:px-3.5 md:pointer-fine:py-1.5";
+
 export function Sugestoes({
   itens,
   onEnviar,
@@ -108,7 +113,7 @@ export function Sugestoes({
     <div
       role="group"
       aria-label="Sugestões para continuar"
-      className="flex flex-wrap gap-1.5"
+      className="flex flex-wrap gap-2"
     >
       {itens.map((t, i) => (
         <Button
@@ -118,7 +123,7 @@ export function Sugestoes({
           disabled={desabilitado}
           onClick={() => onEnviar(t)}
           style={stagger(i + 1)}
-          className="animate-enter group/sug h-auto min-h-10 max-w-full justify-start gap-1.5 rounded-[1rem] bg-card py-1.5 pr-3 pl-2.5 text-left text-xs font-normal whitespace-normal text-muted-foreground shadow-[var(--shadow-border)] hover:border-foreground/25 hover:bg-card md:h-auto md:min-h-8"
+          className={cn(CHIP_LIZA, "animate-enter group/sug")}
         >
           <ArrowBendDownRight
             size={13}
@@ -193,12 +198,11 @@ export function Escolha({
               }}
               style={stagger(i + 1)}
               className={cn(
-                "animate-enter h-auto min-h-10 justify-start gap-2 px-3 py-1.5 text-left font-normal whitespace-normal md:h-auto md:min-h-8",
+                "animate-enter h-auto min-h-11 justify-start gap-2 px-3.5 py-2 text-left font-normal whitespace-normal md:h-auto md:pointer-fine:h-auto md:pointer-fine:min-h-9",
                 sel
-                  ? "border-primary bg-primary/10 font-medium text-foreground disabled:opacity-100"
-                  : fechada
-                    ? "border-border/60 bg-transparent text-muted-foreground disabled:opacity-60"
-                    : "bg-card shadow-[var(--shadow-border)] hover:border-foreground/25 hover:bg-card"
+                  ? "bg-foreground font-medium text-background shadow-[var(--tecla-tinta)] disabled:opacity-100"
+                  : fechada &&
+                      "bg-transparent text-muted-foreground shadow-none disabled:opacity-60"
               )}
             >
               {sel && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   CheckCircle,
   CircleNotch,
@@ -80,15 +80,52 @@ export function AvaliacaoEncontroForm({
   const [erroEstrelas, setErroEstrelas] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // só no link público: nota e comentário sobrevivem a um reload. O pedido de
+  // ajuda fica de fora, não deve ficar guardado no aparelho
+  const chaveRascunho = token ? `rascunho:/avaliar/${token}` : null;
+  useEffect(() => {
+    if (!chaveRascunho) return;
+    const t = setTimeout(() => {
+      try {
+        const r = JSON.parse(localStorage.getItem(chaveRascunho) ?? "null") as {
+          estrelas?: number;
+          comentario?: string;
+        } | null;
+        if (r?.estrelas) setEstrelas((atual) => atual || r.estrelas!);
+        const el = formRef.current?.elements.namedItem("comentario");
+        if (r?.comentario && el instanceof HTMLTextAreaElement && !el.value)
+          el.value = r.comentario;
+      } catch {
+        // storage indisponível: o form segue vazio
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [chaveRascunho]);
+
+  function guardar(nota: number) {
+    if (!chaveRascunho) return;
+    const el = formRef.current?.elements.namedItem("comentario");
+    const comentario = el instanceof HTMLTextAreaElement ? el.value : "";
+    try {
+      localStorage.setItem(
+        chaveRascunho,
+        JSON.stringify({ estrelas: nota, comentario })
+      );
+    } catch {
+      // conveniência, não requisito
+    }
+  }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     if (!estrelas) {
       setErroEstrelas("Escolha de 1 a 5 estrelas.");
-      e.currentTarget
-        .querySelector('[data-campo="estrelas"]')
-        ?.scrollIntoView({ block: "center" });
+      const campo = e.currentTarget.querySelector('[data-campo="estrelas"]');
+      campo?.scrollIntoView({ block: "center" });
+      campo?.querySelector("input")?.focus({ preventScroll: true });
       return;
     }
     setErroEstrelas(null);
@@ -110,6 +147,13 @@ export function AvaliacaoEncontroForm({
         if (r.error) {
           setErro(r.error);
           return;
+        }
+        if (chaveRascunho) {
+          try {
+            localStorage.removeItem(chaveRascunho);
+          } catch {
+            // a resposta já foi pro servidor
+          }
         }
         setPedidoAjuda(!!r.pedirApoio);
         setEnviado(true);
@@ -151,7 +195,7 @@ export function AvaliacaoEncontroForm({
           </h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             {pedidoAjuda
-              ? `Obrigado${primeiroNome ? `, ${primeiroNome}` : ""} por contar. A coordenação foi avisada na hora e fala com você. O combinado do programa é responder em 1 dia útil.`
+              ? `Obrigado${primeiroNome ? `, ${primeiroNome}` : ""} por contar. A coordenação foi avisada na hora e fala com você. O combinado do programa é responder em 1 dia útil.${token && !destinoPosResposta ? " Pode fechar esta página." : ""}`
               : `Obrigado${primeiroNome ? `, ${primeiroNome}` : ""}. ${privacidadeAvaliacao(trilha, temMedia)}${destinoPosResposta ? "" : " Pode fechar esta página."}`}
           </p>
           <CtaPosResposta destino={destinoPosResposta} />
@@ -185,7 +229,13 @@ export function AvaliacaoEncontroForm({
             </div>
           )}
 
-          <form onSubmit={onSubmit} noValidate className="space-y-3">
+          <form
+            ref={formRef}
+            onSubmit={onSubmit}
+            onChange={() => guardar(estrelas)}
+            noValidate
+            className="space-y-3"
+          >
             {/* estrelas — radios de verdade (teclado/leitor) com o visual
                 de estrela; o estado controlado pinta o preenchimento */}
             <fieldset
@@ -220,6 +270,7 @@ export function AvaliacaoEncontroForm({
                       checked={estrelas === n}
                       onChange={() => {
                         setEstrelas(n);
+                        guardar(n);
                         setErroEstrelas(null);
                       }}
                       className="sr-only"
@@ -295,7 +346,7 @@ export function AvaliacaoEncontroForm({
                 </span>
               </legend>
               <div className="clear-both pt-1.5">
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+                <div className="grid grid-cols-3 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
                 {AVANCEI_AVALIACAO.map((o) => (
                   <label
                     key={o.value}
@@ -366,6 +417,11 @@ export function AvaliacaoEncontroForm({
                 maxLength={COMENTARIO_MAX}
                 placeholder="Pode escrever do jeito que quiser. Só a equipe lê."
               />
+              {token && (
+                <p className="text-xs text-muted-foreground">
+                  A nota e este texto ficam salvos neste aparelho até o envio.
+                </p>
+              )}
             </div>
 
             {/* toggle de visibilidade do mentor — SÓ na trilha DPP: lá a

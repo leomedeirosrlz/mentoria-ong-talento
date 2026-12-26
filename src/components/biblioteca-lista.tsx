@@ -16,6 +16,7 @@ import { sistemaDoDoc } from "@/lib/como-conduzir";
 import type { Material } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { fuzzyMatch } from "@/lib/fuzzy";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import { Badge } from "@/components/ui/badge";
 import { useDesktop } from "@/lib/use-desktop";
 import { Button } from "@/components/ui/button";
@@ -313,6 +314,7 @@ export function BibliotecaLista({
   const desktop = useDesktop();
   const abertaDeInicio = desktop || !recolhidaNoCelular;
   const [busca, setBusca] = useState("");
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [view] = useViewBiblioteca("staff");
   const baseId = useId();
   // seções colapsáveis (528): o estado mora AQUI, fora da subárvore
@@ -368,6 +370,7 @@ export function BibliotecaLista({
                 className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
               />
               <Input
+                ref={refBusca}
                 type="search"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}

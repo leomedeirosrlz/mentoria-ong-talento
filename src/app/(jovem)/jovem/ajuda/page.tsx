@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AjudaAbas } from "@/app/(app)/ajuda/ajuda-abas-tabs";
+import { AjudaMeMostra } from "@/app/(app)/ajuda/ajuda-me-mostra";
 import { AjudaComoFunciona } from "@/app/(app)/ajuda/ajuda-como-funciona";
 import { AjudaPerguntas } from "@/app/(app)/ajuda/ajuda-perguntas";
 import { parseAbaAjuda } from "@/app/(app)/ajuda/ajuda-abas";
@@ -37,7 +38,10 @@ export default async function JovemAjudaPage({
       />
       <AjudaAbas ativa={ativa} base="/jovem/ajuda">
         {ativa === "perguntas" ? (
-          <AjudaPerguntas perguntas={perguntasPara(papeis, PERGUNTAS)} />
+          <div className="space-y-6">
+            <AjudaMeMostra papeis={papeis} />
+            <AjudaPerguntas perguntas={perguntasPara(papeis, PERGUNTAS)} />
+          </div>
         ) : (
           <AjudaComoFunciona
             secoes={secoesPara(papeis, COMO_FUNCIONA)}

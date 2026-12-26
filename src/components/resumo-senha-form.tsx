@@ -21,14 +21,23 @@ export function ResumoSenhaForm({ slug }: { slug: string }) {
 
   function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const senha = new FormData(e.currentTarget).get("senha");
-    if (typeof senha !== "string" || !senha.trim()) {
+    const campo = e.currentTarget.elements.namedItem("senha") as HTMLInputElement;
+    const senha = campo.value;
+    if (!senha.trim()) {
       setErro("Digite a senha recebida da coordenação.");
+      campo.focus();
       return;
     }
     setErro(null);
     startTransition(async () => {
-      const r = await desbloquearResumo(slug, senha.trim());
+      let r: Awaited<ReturnType<typeof desbloquearResumo>>;
+      try {
+        r = await desbloquearResumo(slug, senha.trim());
+      } catch {
+        setErro("Sem conexão. Confira a internet e tente de novo.");
+        campo.focus();
+        return;
+      }
       if (r.ok) {
         // o refresh re-renderiza a rota com o cookie e mostra o relatório
         // (o form nunca recebe os dados) — o painel "abrindo" segura a
@@ -38,6 +47,7 @@ export function ResumoSenhaForm({ slug }: { slug: string }) {
         return;
       }
       setErro(r.erro);
+      campo.focus();
     });
   }
 
@@ -66,10 +76,10 @@ export function ResumoSenhaForm({ slug }: { slug: string }) {
           </div>
           <h1 className="mt-4 text-lg font-semibold">Relatório protegido</h1>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-            Este resumo é compartilhado com uma senha. Digite a senha que a
+            Este resumo do Programa de Mentoria é compartilhado com uma senha. Digite a senha que a
             coordenação enviou junto com o link.
           </p>
-          <form onSubmit={enviar} className="mx-auto mt-5 max-w-xs space-y-3 text-left">
+          <form onSubmit={enviar} noValidate className="mx-auto mt-5 max-w-xs space-y-3 text-left">
             <div className="space-y-1.5">
               <Label htmlFor="resumo-senha">Senha do relatório</Label>
               <PasswordInput
@@ -79,11 +89,13 @@ export function ResumoSenhaForm({ slug }: { slug: string }) {
                 autoFocus
                 required
                 placeholder="xxxx-xxxx"
+                autoCapitalize="none"
                 aria-invalid={!!erro}
+                aria-describedby={erro ? "resumo-senha-erro" : undefined}
               />
             </div>
             {erro && (
-              <p role="alert" className="text-sm text-destructive">
+              <p id="resumo-senha-erro" role="alert" className="text-sm text-destructive">
                 {erro}
               </p>
             )}

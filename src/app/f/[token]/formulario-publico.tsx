@@ -135,6 +135,9 @@ function FormularioGenerico({
   // condicionais (o gatilho pode ser qualquer campo já respondido)
   const [atuais, setAtuais] = useState<Record<string, RespostaValor>>({});
   const formRef = useRef<HTMLFormElement>(null);
+  // texto do "Outro" vindo do rascunho: o input só monta depois que a
+  // escolha volta, então entra como valor inicial dele
+  const [outros, setOutros] = useState<Record<string, string>>({});
   // progresso/validação/coleta ignoram rótulos de estrutura ('secao', 0080):
   // a numeração que a pessoa vê é só de perguntas de verdade. Ainda por
   // cima, a pergunta condicional fora da condição nem entra na conta.
@@ -203,10 +206,13 @@ function FormularioGenerico({
     }
     if (chaveRascunho && form) {
       try {
-        const coletado = coleta(new FormData(form)).respostas;
         localStorage.setItem(
           chaveRascunho,
-          JSON.stringify({ ...coletado, ...extras, etapa: etapaAtiva })
+          JSON.stringify({
+            ...rascunhoDe(new FormData(form)),
+            ...extras,
+            etapa: etapaAtiva,
+          })
         );
       } catch {
         // quota/storage desligado — o rascunho é conveniência, não requisito
@@ -257,6 +263,17 @@ function FormularioGenerico({
     falhas: Set<string>;
   } {
     return coletaRespostas(camposPerguntas(campos), leDeFormData(fd));
+  }
+
+  /** O que vai pro rascunho: as respostas, mais o que a coleta deixa de fora
+   *  (e-mail ou telefone pela metade, texto do "Outro"). */
+  function rascunhoDe(fd: FormData): Record<string, RespostaValor> {
+    const { respostas, falhas } = coleta(fd);
+    for (const id of falhas) respostas[id] = String(fd.get(id) ?? "");
+    for (const [nome, v] of fd)
+      if (nome.endsWith("__outro") && typeof v === "string" && v)
+        respostas[nome] = v;
+    return respostas;
   }
 
   /** Espelho client-side das regras do servidor — validaRespostas sobre
@@ -313,13 +330,13 @@ function FormularioGenerico({
             for (const inp of form.querySelectorAll<HTMLInputElement>(
               `input[name="${nome(c.id)}"]`
             )) {
-              inp.checked = v.includes(inp.value);
+              inp.checked ||= v.includes(inp.value);
             }
           } else if (c.tipo === "checkbox") {
             const inp = form.querySelector<HTMLInputElement>(
               `input[name="${nome(c.id)}"]`
             );
-            if (inp) inp.checked = v === true;
+            if (inp) inp.checked ||= v === true;
           } else if (
             c.tipo === "sim_nao" ||
             c.tipo === "escala_1_5" ||
@@ -328,15 +345,24 @@ function FormularioGenerico({
             const inp = form.querySelector<HTMLInputElement>(
               `input[name="${nome(c.id)}"][value="${nome(String(v))}"]`
             );
-            if (inp) inp.checked = true;
+            if (inp && !form.querySelector(`input[name="${nome(c.id)}"]:checked`))
+              inp.checked = true;
           } else {
             const inp = form.querySelector<
               HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
             >(`[name="${nome(c.id)}"]`);
-            if (inp) inp.value = String(v);
+            if (inp && !inp.value) inp.value = String(v);
           }
         }
         setExtras(extrasRest);
+        setOutros(
+          Object.fromEntries(
+            Object.entries(rascunho).filter(
+              (e): e is [string, string] =>
+                e[0].endsWith("__outro") && typeof e[1] === "string"
+            )
+          )
+        );
         const fd = new FormData(form);
         const coletado = coleta(fd).respostas;
         setAtuais({ ...coletado, ...extrasRest });
@@ -364,7 +390,11 @@ function FormularioGenerico({
         // onde a pessoa parou (a troca de seção também grava, no efeito)
         localStorage.setItem(
           chaveRascunho,
-          JSON.stringify({ ...coletado, ...extras, etapa: etapaAtiva })
+          JSON.stringify({
+            ...rascunhoDe(fd),
+            ...extras,
+            etapa: etapaAtiva,
+          })
         );
       } catch {
         // quota/storage desligado — o rascunho é conveniência, não requisito
@@ -559,6 +589,7 @@ function FormularioGenerico({
         preview={preview}
         valor={extras[c.id]}
         atual={atuais[c.id]}
+        outroInicial={outros[`${c.id}__outro`]}
         onValor={setExtra}
       />
     );
@@ -647,7 +678,7 @@ function FormularioGenerico({
               </h1>
               <p className="mt-1 text-xs text-muted-foreground">
                 {total} {total === 1 ? "pergunta" : "perguntas"} · leva ~
-                {minutos} min
+                {minutos} min · enviado pelo Programa de Mentoria
               </p>
               {sistema && (
                 <Badge
@@ -912,7 +943,15 @@ function ErroCampo({ id, msg }: { id: string; msg: string | undefined }) {
 /** Input do "Outro" — aparece quando a escolha é a opção livre; o texto
  *  viaja em `${campo.id}__outro` e o submit compõe "Outro: <texto>"
  *  (mesmo formato que a RPC saneia). */
-function CampoOutro({ campo, ativo }: { campo: FormularioCampo; ativo: boolean }) {
+function CampoOutro({
+  campo,
+  ativo,
+  inicial,
+}: {
+  campo: FormularioCampo;
+  ativo: boolean;
+  inicial?: string;
+}) {
   if (!campo.permite_outro || !ativo) return null;
   return (
     <div className="mt-2">
@@ -920,6 +959,7 @@ function CampoOutro({ campo, ativo }: { campo: FormularioCampo; ativo: boolean }
           "Outro: <1-120>"; a validação client marca o mesmo campo */}
       <Input
         name={`${campo.id}__outro`}
+        defaultValue={inicial}
         placeholder="Qual?"
         maxLength={120}
         required
@@ -938,6 +978,7 @@ function CampoRenderer({
   preview = false,
   valor,
   atual,
+  outroInicial,
   onValor,
 }: {
   campo: FormularioCampo;
@@ -951,6 +992,7 @@ function CampoRenderer({
   valor?: RespostaValor;
   /** resposta atual do próprio campo — decide se o input "Outro" aparece */
   atual?: RespostaValor;
+  outroInicial?: string;
   onValor?: (id: string, v: RespostaValor | null) => void;
 }) {
   const id = `f-${campo.id}`;
@@ -1101,7 +1143,11 @@ function CampoRenderer({
             />
           </div>
           {/* escolheu "Outro" → input livre; o submit compõe "Outro: <texto>" */}
-          <CampoOutro campo={campo} ativo={atual === "Outro"} />
+          <CampoOutro
+            campo={campo}
+            ativo={atual === "Outro"}
+            inicial={outroInicial}
+          />
           <ErroCampo id={erroId} msg={erro} />
         </div>
       );
@@ -1112,7 +1158,7 @@ function CampoRenderer({
           <legend className="float-left mb-1.5 w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="clear-both grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div className="clear-both grid grid-cols-2 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
             {(
               [
                 { v: "sim", l: "Sim" },
@@ -1121,7 +1167,7 @@ function CampoRenderer({
             ).map((o) => (
               <label
                 key={o.v}
-                className="flex h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-medium text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @xl:h-10"
+                className="flex h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-medium text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-[var(--tecla-pilula)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @xl:h-10"
               >
                 <input
                   type="radio"
@@ -1144,11 +1190,11 @@ function CampoRenderer({
           <legend className="float-left mb-1.5 w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="clear-both grid grid-cols-5 gap-1 rounded-xl bg-muted p-1">
+          <div className="clear-both grid grid-cols-5 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]">
             {[1, 2, 3, 4, 5].map((num) => (
               <label
                 key={num}
-                className="flex h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold tabular-nums text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @xl:h-10"
+                className="flex h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold tabular-nums text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-[var(--tecla-pilula)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @xl:h-10"
               >
                 <input
                   type="radio"
@@ -1176,11 +1222,11 @@ function CampoRenderer({
           <legend className="float-left mb-1.5 w-full">
             <RotuloPergunta campo={campo} n={n} />
           </legend>
-          <div className="clear-both grid grid-cols-5 gap-1 rounded-xl bg-muted p-1 @xl:grid-cols-10">
+          <div className="clear-both grid grid-cols-5 gap-1 rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)] @xl:grid-cols-10">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((num) => (
               <label
                 key={num}
-                className="flex h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold tabular-nums text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-sm has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @xl:h-10"
+                className="flex h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold tabular-nums text-muted-foreground transition-colors select-none has-checked:bg-primary has-checked:text-primary-foreground has-checked:shadow-[var(--tecla-pilula)] has-focus-visible:ring-3 has-focus-visible:ring-ring/50 @xl:h-10"
               >
                 <input
                   type="radio"
@@ -1234,6 +1280,7 @@ function CampoRenderer({
           <CampoOutro
             campo={campo}
             ativo={Array.isArray(atual) && atual.includes("Outro")}
+            inicial={outroInicial}
           />
           <ErroCampo id={erroId} msg={erro} />
         </fieldset>

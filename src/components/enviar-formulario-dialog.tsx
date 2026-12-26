@@ -292,7 +292,7 @@ export function EnviarFormularioDialog({
                         {f.sistema && (
                           <Badge
                             variant="outline"
-                            className="ml-1.5 border-[var(--brand-lime)]/60 bg-[var(--brand-lime)]/10"
+                            className="ml-1.5 border-transparent bg-[var(--brand-lime)]/15"
                           >
                             oficial · {SISTEMA_LABEL[f.sistema]}
                           </Badge>

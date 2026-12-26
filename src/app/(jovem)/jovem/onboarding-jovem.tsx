@@ -12,11 +12,7 @@ import {
   EnvelopeSimple,
   HandHeart,
   Handshake,
-  House,
-  ListChecks,
   Signature,
-  Star,
-  UserCircle,
   WhatsappLogo,
   type Icon,
 } from "@phosphor-icons/react";
@@ -38,11 +34,7 @@ import { formatWhatsApp } from "@/lib/ciclo";
 import type { DadosCivis, Disponibilidade, JovemPerfil, Profile } from "@/lib/types";
 import { Logo } from "@/components/logo";
 import { LizaOnboarding } from "@/components/liza/liza-onboarding";
-import {
-  PassoRecursos,
-  type RecursoTour,
-} from "@/components/onboarding-recursos";
-import { cn } from "@/lib/utils";
+import { deixarInicioPendente } from "@/components/guia-liza";
 
 type Promessa = { icon: Icon; texto: string };
 
@@ -66,65 +58,13 @@ const PROMESSA: Promessa[] = [
   },
 ];
 
-/** O tour do passo "O que você pode fazer aqui" (REALIZA-426) — as seis
- *  superfícies do lado do jovem, cada uma com o print da tela real em
- *  public/onboarding (mesma mecânica do passo de recursos do wizard de
- *  staff; os arquivos saem do scripts/capturar-onboarding.mjs, papel
- *  mentorado). */
-const TOUR: RecursoTour[] = [
-  {
-    icon: House,
-    texto:
-      "Sua página inicial: o próximo encontro, sua jornada e o que fazer agora.",
-    img: "mentorado-home",
-    alt: "Página inicial do mentorado com o próximo encontro, a jornada e o que fazer agora",
-  },
-  {
-    icon: CalendarCheck,
-    texto:
-      "Sua agenda de encontros com o mentor: confirmar ou pedir pra trocar dia e hora.",
-    img: "mentorado-agenda",
-    alt: "Agenda do mentorado com os próximos encontros e o histórico",
-  },
-  {
-    icon: Star,
-    texto:
-      "Avaliar como foi cada encontro: sua nota e seu comentário chegam pra equipe.",
-    img: "mentorado-avaliacoes",
-    alt: "A seção Suas avaliações da home do mentorado",
-  },
-  {
-    icon: ListChecks,
-    texto:
-      "Seus combinados: as tarefas entre um encontro e outro, pra marcar o que já fez.",
-    img: "mentorado-combinados",
-    alt: "A seção Meus combinados da home do mentorado",
-  },
-  {
-    icon: HandHeart,
-    texto:
-      "Pedir ajuda quando precisar: a equipe recebe na hora e responde por aqui.",
-    img: "mentorado-ajuda",
-    alt: "A seção Meus pedidos de ajuda da home do mentorado",
-  },
-  {
-    icon: UserCircle,
-    texto:
-      "Seu perfil: sua foto, seus horários e o que você escolhe compartilhar.",
-    img: "mentorado-perfil",
-    alt: "Perfil do mentorado com foto, dados, disponibilidade e privacidade",
-  },
-];
-
-const PASSO_TOUR = 1;
-const PASSO_GRADE = 2;
+const PASSO_GRADE = 1;
 /** O passo do termo tem form próprio (AssinaturaForm): o primário do rodapé
  *  fixo submete via `form` mesmo estando fora dele (REALIZA-497). */
 const TERMO_FORM_ID = "ob-termo-form";
 
-/** Wizard de primeiro acesso do mentorado (REALIZA-114; tour e Liza na
- *  REALIZA-426): boas-vindas com a Liza e a promessa do programa, o tour
- *  das telas reais, a grade de disponibilidade (o insumo que o cruzamento
+/** Wizard de primeiro acesso do mentorado (REALIZA-114; Liza na
+ *  REALIZA-426): boas-vindas com a Liza e a promessa do programa, a grade de disponibilidade (o insumo que o cruzamento
  *  da agenda precisa — sem ela o mentor vê "nenhum horário em comum" em
  *  tudo), o termo de participação quando há um pendente (mesmo desenho do
  *  passo de termo do OnboardingFlow: documento, dados civis,
@@ -134,7 +74,8 @@ const TERMO_FORM_ID = "ob-termo-form";
  *  pendência vira lembrete permanente na home até a grade existir. Mesma
  *  gramática visual do OnboardingFlow de staff (header fixo +
  *  progressbar, balão por passo com a Liza abrindo e fechando a jornada,
- *  footer fixo). */
+ *  footer fixo). Não há tour: as telas quem ensina é o guia da Liza, no
+ *  app de verdade (spec 038). */
 export function OnboardingJovem({
   me,
   perfil,
@@ -167,7 +108,7 @@ export function OnboardingJovem({
   // termo montava o corpo de contato com os botões mortos do termo
   const [termoIni] = useState(() => termo ?? null);
   const temTermo = termoIni != null;
-  const total = temTermo ? 5 : 4;
+  const total = temTermo ? 4 : 3;
   // wizard pelo kit (ui/etapa) — mesmo clamp derivado do staff: o total
   // pode encolher quando o layout reentrega termo=null, e o índice lido
   // não pode passar do último. A direção alimenta o slide da Etapa; o
@@ -254,6 +195,10 @@ export function OnboardingJovem({
           toast.error(res.error);
           return;
         }
+        // o wizard cobre qualquer rota; o jovem começa pelo início, onde o
+        // guia da Liza mostra o caminho
+        deixarInicioPendente(me.id, demo != null);
+        router.replace("/jovem");
         // o layout relê getMe — onboarded_em setado devolve o shell do app
         router.refresh();
       } catch {
@@ -267,8 +212,6 @@ export function OnboardingJovem({
     switch (step) {
       case 0:
         return `Boas-vindas ao Realiza.vc, ${primeiroNome}!`;
-      case PASSO_TOUR:
-        return "O que você pode fazer aqui";
       case PASSO_GRADE:
         return "Quando dá pra você?";
       default:
@@ -282,9 +225,7 @@ export function OnboardingJovem({
     }
     switch (step) {
       case 0:
-        return "O Programa de Mentoria Social te conecta com um mentor pra caminhar junto: encontros, planos e o que você quiser construir. Em poucos passos a gente te mostra tudo e você entra.";
-      case PASSO_TOUR:
-        return "O essencial do app no seu dia a dia. Toque num item pra ver a tela onde ele acontece.";
+        return "O Programa de Mentoria Social te conecta com um mentor pra caminhar junto: encontros, planos e o que você quiser construir. São poucos passos e você entra.";
       case PASSO_GRADE:
         return "Marque os dias e períodos em que costuma ter tempo livre. A agenda cruza a sua grade com a do seu mentor pra achar horários em comum.";
       default:
@@ -355,14 +296,6 @@ export function OnboardingJovem({
               className="mt-2 flex min-h-11 w-full items-center justify-center text-xs text-muted-foreground underline transition-colors hover:text-foreground"
             />
           </div>
-        );
-      case PASSO_TOUR:
-        return (
-          <PassoRecursos
-            recursos={TOUR}
-            acento="var(--role-mentorado)"
-            acentoTexto="var(--destaque-foreground)"
-          />
         );
       case PASSO_GRADE:
         return perfil ? (
@@ -440,7 +373,7 @@ export function OnboardingJovem({
 
   return (
     // clip: o slide da Etapa passa 8px da borda e o celular alargava a
-    // página (e o header); clip não quebra o sticky do tour
+    // página (e o header); clip não vira contêiner de rolagem como o hidden
     <div className="min-h-[100dvh] overflow-x-clip bg-background">
       {/* header fixo: voltar circular + progresso + contador (+ pill demo);
           pt safe-area tira o header de sob o notch em standalone */}
@@ -505,23 +438,13 @@ export function OnboardingJovem({
         </div>
       </header>
 
-      {/* coluna central — pb/pt compensam header e footer fixos. O passo do
-          tour com telas reais respira em desktop (balão apertado deixava o
-          print ilegível); os demais passos ficam na coluna estreita de
-          conversa. pt soma o safe-area-top porque o header cresce com o
+      {/* coluna central — pb/pt compensam header e footer fixos. pt soma o safe-area-top porque o header cresce com o
           notch (57px + inset) e 80px fixos deixariam o topo do conteúdo
           embaixo dele em retrato; pl/pr idem pros lados. Mobile ancora no
           topo (justify-center deixava espaço morto sob o header e o balão
           pulava de altura a cada passo) — o centro vertical volta a partir
           de sm, mesmo desenho do OnboardingFlow de staff */}
-      <main
-        className={cn(
-          "mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col pb-32 pt-[calc(5rem+env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:justify-center sm:px-6",
-          // sem transition-[max-width]: spec 028 — a largura muda seca
-          // junto do slide da etapa (max-width em transição é layout por frame)
-          step === PASSO_TOUR && "sm:max-w-6xl"
-        )}
-      >
+      <main className="mx-auto flex min-h-[100dvh] w-full max-w-xl flex-col pb-32 pt-[calc(5rem+env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:justify-center sm:px-6">
         <Logo size="sm" className="mb-6 self-start" />
         {/* remount por passo é deliberado (FormData por passo) — a Etapa
             com key mantém o remount e traz o slide direcional */}

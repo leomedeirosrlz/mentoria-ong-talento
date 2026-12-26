@@ -68,7 +68,7 @@ export function CombinadoCheck({
             <span
               className={cn(
                 vencido
-                  ? "font-medium text-[var(--danger)]"
+                  ? "font-medium text-[var(--danger-text)]"
                   : "text-muted-foreground"
               )}
             >

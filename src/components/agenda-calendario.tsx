@@ -3647,14 +3647,7 @@ export function AgendaCalendario({
                             <span className="viz-hatch absolute inset-x-0 top-0" style={{ height: `${100 - pct}%` }} />
                           )}
                         </span>
-                        <span
-                          className={cn(
-                            "text-center text-[10px] font-medium tabular-nums",
-                            passouN
-                              ? "text-muted-foreground"
-                              : "text-muted-foreground/60"
-                          )}
-                        >
+                        <span className="text-center text-[10px] font-medium tabular-nums text-muted-foreground">
                           {e.numero}
                         </span>
                       </button>

@@ -20,6 +20,9 @@ import type { AppRole, SituacaoMentorado } from "@/lib/types";
 export type AtorEscrita = {
   id: string;
   role: AppRole | null;
+  /** papéis efetivos (0085) — quem é coordenação E mentor usa o gesto de
+   *  mentor mesmo com outro papel primário */
+  papeis?: AppRole[] | null;
 };
 
 export type ResultadoCore = { error: string; duplaId?: string } | { ok: true; valor?: string | null };
@@ -49,7 +52,8 @@ export type ParamsAgendarEncontro = {
   dupla_id: string;
   numero: number;
   data_hora: string;
-  link: string | null;
+  /** ausente mantém o link gravado; null tira */
+  link?: string | null;
   /** preset value from MOTIVOS_REAGENDAMENTO or "outro" (reschedules) */
   motivo?: string;
   motivo_outro?: string;
@@ -192,7 +196,7 @@ export async function agendarEncontroCore(
   // an edit that doesn't move the date must not overwrite the audited one
   const payload = {
     data_hora: quando.toISOString(),
-    link,
+    ...(link !== undefined ? { link } : {}),
     status: "agendado" as const,
     ...(motivoReagendamento ? { motivo_reagendamento: motivoReagendamento } : {}),
   };

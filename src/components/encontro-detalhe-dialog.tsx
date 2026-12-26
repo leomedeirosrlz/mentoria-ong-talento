@@ -26,7 +26,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   encontroAncoraDaCobertura,
   formatDate,
-  formatDateTime,
+  formatDiaHora,
   formatDiaMes,
   linkSeguro,
   registroTardio,
@@ -137,7 +137,7 @@ export function EncontroDetalheDialog({
     encontro.status === "realizado" && !divergiu
       ? `realizado ${formatDate(encontro.realizado_em ?? encontro.data_hora)}`
       : encontro.data_hora
-        ? `agendado ${formatDateTime(encontro.data_hora)}`
+        ? `agendado ${formatDiaHora(encontro.data_hora)}`
         : null,
     divergiu &&
       `realizado em ${formatDate(encontro.realizado_em)}`,
@@ -176,7 +176,7 @@ export function EncontroDetalheDialog({
             {reg?.precisa_apoio && (
               <Badge
                 variant="outline"
-                className="border-[var(--danger)]/60 text-[var(--danger)]"
+                className="border-[var(--danger)]/60 text-[var(--danger-text)]"
               >
                 apoio solicitado
               </Badge>
@@ -318,7 +318,7 @@ export function EncontroDetalheDialog({
                           {c.prazo ? ` · até ${formatDate(c.prazo)}` : ""}
                         </span>
                         {vencido && (
-                          <span className="text-xs font-medium text-[var(--danger)]">
+                          <span className="text-xs font-medium text-[var(--danger-text)]">
                             {" "}
                             (vencido)
                           </span>

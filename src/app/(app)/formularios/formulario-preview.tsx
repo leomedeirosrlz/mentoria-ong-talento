@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { Desktop, DeviceMobile, Eye } from "@phosphor-icons/react";
 import type { FormularioCampo, FormularioSistema } from "@/lib/forms/schema";
@@ -21,10 +22,12 @@ import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
 
 // o form público inteiro só é útil quando o dialog abre — chunk sob demanda
-const FormularioPublico = dynamic(() =>
-  import("@/app/f/[token]/formulario-publico").then(
-    (m) => m.FormularioPublico
-  )
+const FormularioPublico = dynamic(
+  () =>
+    import("@/app/f/[token]/formulario-publico").then(
+      (m) => m.FormularioPublico
+    ),
+  { loading: () => <Skeleton className="h-64 w-full" /> }
 );
 
 /** Pré-visualização do form público na ficha — o coord manda links pra
@@ -74,7 +77,7 @@ export function FormularioPreview({
             <div
               role="group"
               aria-label="Tamanho da tela da prévia"
-              className="flex shrink-0 rounded-full bg-muted p-0.5"
+              className="flex shrink-0 rounded-full bg-muted p-0.5 shadow-[var(--trilho)]"
             >
               {(
                 [

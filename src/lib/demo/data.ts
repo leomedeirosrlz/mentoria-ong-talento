@@ -2309,10 +2309,10 @@ function build(): DemoData {
 
   // d-ok · Ricardo × Ana Beatriz — a dupla saudável: 4 encontros no calendário
   // oficial com registro bom. O 5º oficial passou sem acontecer e o plano
-  // "ficar em dia" (abaixo) o remarcou pra quinta da semana que vem — o 6º
-  // segue na terça, então os dois fecham a semana dupla do combinado. O
-  // agendado futuro DPP fica sempre na mão da persona jovem (agenda livre:
-  // remarcar/desmarcar renderizam na /jovem)
+  // "ficar em dia" (abaixo) o remarcou pra quinta da semana que vem, e o 6º
+  // vem no sábado seguinte, na ordem dos números. O agendado futuro DPP fica
+  // sempre na mão da persona jovem (agenda livre: remarcar/desmarcar
+  // renderizam na /jovem)
   const encD1: Encontro[] = [
     comRegistro(
       realizado(uid(D.ok), 1, diaEncontro(1), { duracao: 75, origem: "externo" }),
@@ -2334,7 +2334,9 @@ function build(): DemoData {
       link: MEET,
       motivo: MOTIVO_PASSO_5,
     }),
-    agendado(uid(D.ok), 6, diaEncontro(6), { link: MEET }),
+    // sábado depois do 5º: na terça oficial ele ficava ANTES do 5º e a
+    // demo abria com um "adiantado" sem explicação
+    agendado(uid(D.ok), 6, addDias(diaEncontro(5), 11), { link: MEET }),
   ];
 
   // REALIZA-341: o 5º encontro andou três vezes — a Ana moveu pro sábado por
@@ -2432,7 +2434,7 @@ function build(): DemoData {
       },
       passos: [
         { numero: 5, titulo: "Primeiros resultados", data: ymd(addDias(diaEncontro(5), 9)), acao: "remarcar" },
-        { numero: 6, titulo: "Superando barreiras", data: addDias(HOJE, 9).toISOString().slice(0, 10), acao: "remarcar" },
+        { numero: 6, titulo: "Superando barreiras", data: ymd(addDias(diaEncontro(5), 10)), acao: "remarcar" },
       ],
     },
     versao: 1,
@@ -2675,7 +2677,7 @@ function build(): DemoData {
         contestado_motivo: null,
         contestado_em: null,
         // 520: expira em 3 dias — a proposta da equipe sem aceite é o
-        // motivo "proposta expirando" da fila "O que precisa de você"
+        // motivo "proposta expirando" da fila "Planos e recessos"
         expira_em: addDias(HOJE, 3).toISOString(),
         concluido_em: null,
         created_at: haDias(1, "10:20"),

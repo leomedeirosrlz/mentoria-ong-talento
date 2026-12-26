@@ -42,7 +42,7 @@ export function InstrumentosSistemaLista({
               href={`/formularios/${f.id}`}
               className={cn(
                 "group flex items-center gap-3 rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-border)] transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:shadow-[var(--shadow-border-hover)]",
-                !f.ativo && "opacity-60"
+                !f.ativo && "bg-muted/60 shadow-none saturate-50"
               )}
             >
               {ehInstrumentoChave(f.sistema) ? (

@@ -24,6 +24,7 @@ function tentativa(p: Partial<TentativaMetrica> = {}): TentativaMetrica {
 describe("agregarTentativas", () => {
   it("vazio → zeros e percentuais nulos (o card não renderiza)", () => {
     expect(agregarTentativas([])).toEqual({
+      passoOndeParam: null,
       total: 0,
       concluidas: 0,
       pctConcluidas: null,

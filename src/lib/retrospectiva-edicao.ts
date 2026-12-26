@@ -202,9 +202,11 @@ const ROTULOS_NOTAS_INTERNAS = new Set([
 
 const ATIVIDADES_DA_LISTA = new Set<string>(ATIVIDADES_ENCONTRO);
 
-const PROXIMO_PASSO_DA_LISTA = new Set<string>(
-  Object.values(PROXIMO_PASSO_LABEL),
-);
+const PROXIMO_PASSO_DA_LISTA = new Set<string>([
+  ...Object.values(PROXIMO_PASSO_LABEL),
+  // rótulo de antes: texto já salvo com ele continua sendo opção da lista
+  "Realizar novo feedback",
+]);
 
 /** "O que rolou" junta as opções marcadas no registro. As da lista fixa são
  *  rótulos do formulário, não palavras do mentor: só a atividade escrita à

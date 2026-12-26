@@ -7,7 +7,11 @@
 // ("na demonstração…") e as intenções cobertas são as que o dataset
 // responde; o resto cai na resposta enlatada do cliente (null).
 
-import { projetarFicha, projetarResumo } from "@/lib/ia/tools";
+import {
+  projetarFicha,
+  projetarResumo,
+  projetarSintese,
+} from "@/lib/ia/tools";
 import type { DuplaIa } from "@/lib/ia/queries";
 import {
   agregarPessoasBi,
@@ -22,7 +26,14 @@ import {
 } from "@/lib/plano-em-dia";
 import { exigenciasDoCenario, simularCenariosPlano } from "@/lib/plano-cenarios";
 import { montarDocCombinado } from "@/lib/plano-roteiros";
-import { gradeCombinada, toDateStr } from "@/lib/ciclo";
+import {
+  DIAS_SEMANA_LABELS,
+  diaSemanaDe,
+  formatDiaHora,
+  gradeCombinada,
+  toDateStr,
+} from "@/lib/ciclo";
+import { cruzarHorarios } from "@/lib/horarios-em-comum";
 import type {
   AppRole,
   Disponibilidade,
@@ -34,7 +45,10 @@ import { uiDaTool, type UiBloco } from "@/lib/ia/ui";
 import { leituraAderencia } from "@/lib/relatorios/leituras-aderencia";
 import { resumoAderencia } from "@/lib/relatorios/operacional";
 import { PERGUNTAS } from "@/lib/ajuda/conteudo";
+import { assuntoDelicado } from "@/lib/liza-humor";
 import { normaliza } from "@/lib/utils";
+import { novoUuid } from "@/lib/uuid";
+import { getDemoData } from "./data";
 import { demoRole } from "./mode";
 import { EXEMPLO_PASSOS_REGULARIZACAO } from "@/components/campanha/shared/fixtures";
 import { demoJovemJornada } from "./forms-data";
@@ -136,6 +150,340 @@ function uiAjuda(pergunta: string): UiBloco | null {
 
 // primeiro nome normalizado pra casar com o texto da pergunta — "Kauã" e
 // "kaua" viram a mesma chave; o length>1 nos callers evita inicial solta
+/** Cartão de confirmação igual ao da vida real, com o Confirmar simulado: o
+ *  visitante sente o gesto inteiro sem nada ser gravado. */
+const confirmacaoDemo = (
+  tool: string,
+  resumo: string,
+  textos?: { rotulo: string; texto: string }[]
+): UiBloco => ({
+  kind: "confirmacao",
+  confirmacao_id: novoUuid(),
+  tool,
+  args: {},
+  resumo,
+  textos,
+  expira_em_minutos: 10,
+  simulada: true,
+});
+
+const nomeDe = (x: { nome: string; nome_social: string | null } | null | undefined) =>
+  x?.nome_social ?? x?.nome ?? null;
+
+const NAO_ACONTECEU_RE =
+  /n[aã]o (aconteceu|rolou|apareceu|veio|teve encontro)|faltou/;
+const PEDE_COMBINADO_RE =
+  /(anota|cria|adiciona|registra|combina)\w*\b.*(combinado|que (?:el[ea]|[ao]) |vai )|^\s*(novo )?combinado\b.*:/;
+const PEDE_HORARIOS_RE =
+  /hor[aá]rios? .*(bat|comum|livre|jovem)|quando (d[aá]|posso|podemos).*(marcar|encontr)|que dia .*(?<!\p{L})(marcar|encontrar|bate|d[aá] (?:pra|para)|livre|pode)(?!\p{L})|(?:quando|que horas) .*(?<!\p{L})(pode|livre)(?!\p{L})/u;
+// "a marca" e "minha agenda" são nome, não pedido; "desmarca" é o contrário
+const PEDE_AGENDA_RE =
+  /(?<!\p{L})(?:(?<!(?<!\p{L})(?:a|na|da|minha|sua|nossa) )(?:re)?(?:marca|agenda)|(?:re)?(?:marcar|marque|agendar|agende))(?!\p{L})/u;
+const DIA_RE =
+  /\d{1,2}\/\d{1,2}|(?<!\p{L})(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|hoje|amanh[aã])(?!\p{L})/u;
+// o dia vem colado: "pode me mostrar a agenda de quinta" não é disponibilidade
+const PODE_NO_DIA_RE =
+  /(?<!\p{L})(pode|consegue|(?:t[aá]|est[aá]) livre) (?:(?:na|no) )?(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)/u;
+
+/** A data pedida (YYYY-MM-DD): dd/mm, hoje, amanhã ou o próximo dia da
+ *  semana com esse nome. */
+function diaPedido(p: string, hoje: string): string | null {
+  const somar = (n: number) =>
+    toDateStr(new Date(Date.parse(`${hoje}T12:00:00-03:00`) + n * 86_400_000));
+  const numerica = p.match(/(\d{1,2})\/(\d{1,2})/);
+  if (numerica) {
+    const [d, m] = [numerica[1].padStart(2, "0"), numerica[2].padStart(2, "0")];
+    const ano = Number(hoje.slice(0, 4));
+    // 05/01 pedido em dezembro é do ano que vem
+    const data = `${`${ano}-${m}-${d}` < hoje ? ano + 1 : ano}-${m}-${d}`;
+    return Number.isNaN(Date.parse(data)) ? null : data;
+  }
+  const semAcento = normaliza(p);
+  if (/\bdepois de amanha\b/.test(semAcento)) return somar(2);
+  if (/\bamanha\b/.test(semAcento)) return somar(1);
+  if (/\bhoje\b/.test(semAcento)) return hoje;
+  const nomes = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+  const alvo = nomes.findIndex((n) => new RegExp(`\\b${n}\\b`).test(semAcento));
+  if (alvo < 0) return null;
+  for (let i = 1; i <= 7; i++) {
+    const data = somar(i);
+    if (new Date(`${data}T12:00:00Z`).getUTCDay() === alvo) return data;
+  }
+  return null;
+}
+
+/** "19h", "19h30", "14:30" e "às 19" → HH:mm. */
+function horaPedida(p: string): string | null {
+  const m =
+    p.match(/(?<![\d/])(\d{1,2})\s*(?:h|:)\s*(\d{2})?/) ??
+    p.match(/(?<!\p{L})[àa]s (\d{1,2})(?![\d/])/u) ??
+    p.match(/(?<![\d/])(\d{1,2})(?= d[ae] (?:manh[aã]|tarde|noite))/);
+  if (!m || Number(m[1]) > 23 || Number(m[2] ?? 0) > 59) return null;
+  // "7 da noite" é 19h
+  const h = Number(m[1]);
+  const hora = h < 12 && /d[ae] (tarde|noite)/.test(p) ? h + 12 : h;
+  return `${String(hora).padStart(2, "0")}:${m[2] ?? "00"}`;
+}
+
+/** O que foi combinado, sem o comando em volta. Vazio quando a frase só pede
+ *  pra criar. */
+function textoDoCombinado(pergunta: string): string {
+  // a escolha da dupla devolve a frase com "(Nome)" no fim
+  const frase = pergunta.replace(/\s*\([^)]*\)\s*$/, "");
+  const achado =
+    // o espaço depois dos dois-pontos separa do horário "19:30"
+    frase.match(/combinado[^:]{0,40}:\s+(.+)$/i) ??
+    frase.match(/(?<!\p{L})que\s+(.+)$/iu) ??
+    frase.match(
+      /combinado(?:\s+(?:pr[ao]|para\s+[ao]|d[ao]|com(?:\s+[ao])?)\s+\p{L}+)?[\s,]+(?!(?:pr[ao]|para|d[ao]|com)(?!\p{L}))(.+)$/iu
+    );
+  return (achado?.[1] ?? "")
+    .replace(/^de\s+/i, "")
+    .replace(/[.!?]+$/, "")
+    .trim();
+}
+
+/** Pedidos em que a pessoa manda a Liza FAZER ou preparar algo da dupla. Vem
+ *  antes dos blocos de consulta: "marca que não aconteceu" tem a palavra
+ *  encontro, mas não é pedido de agenda. */
+function acaoDaDuplaDemo(
+  pergunta: string,
+  role: AppRole,
+  duplas: DuplaIa[],
+  eventos: ReturnType<typeof demoCicloEventos>
+): RespostaDemo | null {
+  const p = pergunta.toLowerCase();
+  const ehMentor = role === "mentor_dpp";
+  const ehMentorDeAlguem = ehMentor || role === "mentor_especialista";
+  // a ordem importa: "marca que o encontro de quinta não aconteceu" também
+  // casa com agendar, e "o jovem não veio" também fala de encontro
+  const intencao =
+    ehMentorDeAlguem && NAO_ACONTECEU_RE.test(p)
+      ? "nao_aconteceu"
+      : /s[ií]ntese|sintetiz|evolu[ií]|resum\w* (?:d?os )?encontros|prepar\w* (?:pr[ao]|o) (?:pr[oó]ximo )?encontro/.test(p)
+        ? "sintese"
+        : ehMentorDeAlguem && PEDE_COMBINADO_RE.test(p)
+          ? "combinado"
+          : ehMentor && PEDE_HORARIOS_RE.test(p)
+            ? "horarios"
+            : ehMentor && PEDE_AGENDA_RE.test(p) && DIA_RE.test(p)
+              ? "agendar"
+              : ehMentor && PODE_NO_DIA_RE.test(p)
+                ? "horarios"
+                : null;
+  if (!intencao) return null;
+
+  // o jovem pode ter dupla nas duas trilhas, com o mesmo nome: vale a DPP, e a
+  // especialista só quando não há outra (lá horário sai da sessão)
+  const dpp = duplas.filter((d) => d.trilha !== "especialista");
+  const opcoes =
+    dpp.length || intencao === "horarios" || intencao === "agendar" ? dpp : duplas;
+  if (!opcoes.length) return null;
+  const alvo =
+    resolverDuplaNomeada(pergunta, opcoes) ?? (opcoes.length === 1 ? opcoes[0] : null);
+  if (!alvo) {
+    return {
+      content: `\`\`\`escolha\n${JSON.stringify({
+        pergunta: "De qual dupla?",
+        opcoes: opcoes.slice(0, 5).map((d) => {
+          const nome = nomeDe(d.mentorado) ?? "Dupla";
+          return {
+            rotulo: nome,
+            detalhe: STAFF.includes(role) ? `com ${nomeDe(d.mentor)}` : d.turma,
+            valor: `${pergunta.replace(/[?.!]+$/, "")} (${nome})`,
+          };
+        }),
+      })}\n\`\`\``,
+      ui: [],
+    };
+  }
+  const jovem = nomeDe(alvo.mentorado) ?? "o jovem";
+  const curto = jovem.split(" ")[0];
+  const agora = new Date();
+
+  if (intencao === "sintese") {
+    const encs = alvo.encontros as unknown as Dupla["encontros"];
+    const registros = encs.flatMap((e) =>
+      e.registro
+        ? [
+            {
+              atividades: e.registro.atividades ?? [],
+              avaliacao: e.registro.avaliacao,
+              dificuldade: e.registro.dificuldade,
+              precisa_apoio: e.registro.precisa_apoio,
+              proximo_passo: e.registro.proximo_passo ?? null,
+              created_at: e.realizado_em ?? "",
+              encontro: {
+                numero: e.numero,
+                data_hora: e.data_hora,
+                realizado_em: e.realizado_em,
+              },
+            },
+          ]
+        : []
+    );
+    const combinados = (
+      (alvo as unknown as Dupla).encaminhamentos ?? []
+    ) as unknown as Parameters<typeof projetarSintese>[2];
+    const dados = projetarSintese(
+      projetarFicha(alvo, eventos),
+      registros as Parameters<typeof projetarSintese>[1],
+      combinados,
+      toDateStr(agora)
+    );
+    const ui = uiDaTool("sintese_encontros", dados);
+    const falta = dados.encontros.sem_registro;
+    const partes = [
+      `${curto} já fez ${dados.encontros.realizados} encontros${dados.pedidos_de_apoio ? ` e pediu apoio em ${dados.pedidos_de_apoio}` : ""}.`,
+      falta.length
+        ? `Falta o registro do ${falta.map((n) => `${n}º`).join(" e do ")}: com ele a síntese fica completa.`
+        : dados.combinados.pendentes
+          ? "Vale abrir a próxima conversa pelos combinados que seguem abertos."
+          : "Está tudo registrado.",
+      "O que você escreveu nos registros fica só na ficha.",
+    ];
+    return {
+      content: `${partes.join(" ")}${sugestoes(ehMentor ? [`Que horários batem com ${curto}?`, "Escreva um lembrete pra dupla"] : ["Resumo da semana"])}`,
+      ui: ui ? [ui] : [],
+    };
+  }
+
+  if (intencao === "horarios") {
+    const base = getDemoData();
+    const cheia = base.duplas.find((d) => d.id === alvo.id);
+    const r = cruzarHorarios({
+      mentor:
+        base.mentorProfiles.find((m) => m.profile_id === cheia?.mentor.id)
+          ?.disponibilidade ?? null,
+      jovem: cheia?.mentorado.disponibilidade ?? null,
+      agora,
+      dias: 7,
+      marcados: base.duplas
+        .filter((d) => d.mentor.id === cheia?.mentor.id)
+        .flatMap((d) => d.encontros),
+    });
+    const ui = uiDaTool("horarios_em_comum", {
+      dupla_id: alvo.id,
+      mentorado: jovem,
+      ...r,
+    });
+    return {
+      content: r.janelas.some((j) => !j.ocupada)
+        ? `Toque em um horário e eu preparo o encontro.${sugestoes(["Próximos encontros"])}`
+        : `Posso escrever a mensagem pra vocês combinarem.${sugestoes(["Próximos encontros"])}`,
+      ui: ui ? [ui] : [],
+    };
+  }
+
+  if (intencao === "agendar") {
+    const dia = diaPedido(p, toDateStr(agora));
+    const hora = horaPedida(p);
+    // remarcar muda o encontro que está marcado, não abre o seguinte
+    const marcado = /remar[cq]/.test(p)
+      ? alvo.encontros
+          .filter(
+            (e) =>
+              (e.status === "agendado" || e.status === "remarcado") &&
+              e.data_hora != null &&
+              e.data_hora >= agora.toISOString()
+          )
+          .sort((a, b) => String(a.data_hora).localeCompare(String(b.data_hora)))[0]
+      : undefined;
+    const proximo =
+      Math.max(
+        0,
+        ...alvo.encontros
+          .filter((e) => e.status !== "cancelado")
+          .map((e) => e.numero)
+      ) + 1;
+    if (!hora || !dia) {
+      // "amanhã" não é período da manhã
+      const horas = /(?<!\p{L})manh[aã](?!\p{L})/u.test(p)
+        ? [9, 10, 11]
+        : /tarde/.test(p)
+          ? [14, 15, 16]
+          : [18, 19, 20];
+      return {
+        content: `\`\`\`escolha\n${JSON.stringify({
+          pergunta: "Que horas fica melhor?",
+          opcoes: horas.map((h) => ({
+            rotulo: `${h}h`,
+            valor: `${pergunta.replace(/[?.!]+$/, "")}, às ${h}h`,
+          })),
+        })}\n\`\`\``,
+        ui: [],
+      };
+    }
+    const iso = `${dia}T${hora}:00-03:00`;
+    const linkMarcado = getDemoData()
+      .duplas.flatMap((d) => d.encontros)
+      .find((e) => e.id === marcado?.id)?.link;
+    const semana = DIAS_SEMANA_LABELS[diaSemanaDe(dia)].toLowerCase();
+    return {
+      content: `Confira e confirme no cartão. ${curto} recebe o aviso na hora.`,
+      ui: [
+        confirmacaoDemo(
+          "agendar_encontro",
+          marcado
+            ? `Remarcar o ${marcado.numero}º encontro com ${jovem}, de ${formatDiaHora(marcado.data_hora!)} para ${semana}, ${formatDiaHora(iso)}${linkMarcado ? `\nLink da chamada: continua o mesmo (${linkMarcado}).` : ""}`
+            : `Agendar o ${proximo}º encontro com ${jovem} em ${semana}, ${formatDiaHora(iso)}`
+        ),
+      ],
+    };
+  }
+
+  if (intencao === "nao_aconteceu") {
+    const vencido = alvo.encontros
+      .filter(
+        (e) =>
+          (e.status === "agendado" || e.status === "remarcado") &&
+          e.data_hora != null &&
+          e.data_hora < agora.toISOString()
+      )
+      .sort((a, b) => String(b.data_hora).localeCompare(String(a.data_hora)))[0];
+    if (!vencido) {
+      return {
+        content: `${curto} não tem encontro vencido esperando resposta: todos os que passaram já estão resolvidos.${sugestoes(["Próximos encontros"])}`,
+        ui: [],
+      };
+    }
+    return {
+      content: `Separei o encontro que passou. Depois de confirmar, posso procurar um novo horário.${sugestoes([`Que horários batem com ${curto}?`])}`,
+      ui: [
+        confirmacaoDemo(
+          "marcar_nao_aconteceu",
+          `Marcar que o ${vencido.numero}º encontro com ${jovem}, de ${formatDiaHora(vencido.data_hora!)}, não aconteceu`
+        ),
+      ],
+    };
+  }
+
+  const texto = textoDoCombinado(pergunta);
+  if (!texto) {
+    return {
+      content: `O que ficou combinado com ${curto}? Escreva assim: "anota o combinado de ${curto}: refazer o currículo".`,
+      ui: [],
+    };
+  }
+  const feitos = alvo.encontros.filter((e) => e.status === "realizado");
+  const numero = Math.max(1, ...feitos.map((e) => e.numero));
+  return {
+    content: `Confira se ficou como vocês combinaram. ${curto} vê na página de início.`,
+    ui: [
+      confirmacaoDemo(
+        "criar_combinado",
+        `Criar combinado pra ${jovem}, no ${numero}º encontro`,
+        [
+          {
+            rotulo: "Combinado",
+            texto: `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`,
+          },
+        ]
+      ),
+    ],
+  };
+}
+
 const primeiroNome = (nome: string | null | undefined) =>
   normaliza((nome ?? "").split(" ")[0]);
 
@@ -150,7 +498,8 @@ function resolverDuplaNomeada(
   const pn = normaliza(pergunta);
   const nomeia = (nome: string | null | undefined) => {
     const n = primeiroNome(nome);
-    return n.length > 1 && pn.includes(n);
+    // palavra inteira: "Ana" não está em "semana"
+    return n.length > 1 && new RegExp(`(?<![a-z0-9])${n}(?![a-z0-9])`).test(pn);
   };
   return (
     duplas.find((d) => nomeia(d.mentorado?.nome_social ?? d.mentorado?.nome)) ??
@@ -229,6 +578,25 @@ export async function responderDemoIa(
     ["ativa", "pausada"].includes(d.status)
   ) as unknown as DuplaIa[];
   const eventos = demoCicloEventos();
+
+  // assunto delicado vem antes de qualquer cartão: "ele quer desistir da
+  // dupla" não é pedido de ficha
+  if (assuntoDelicado(pergunta)) {
+    return role === "mentorado"
+      ? {
+          content: `Sinto muito que você esteja passando por isso, e que bom que você contou. Você não precisa resolver sozinho(a): quem acompanha você no programa pode ajudar.\n\n[Pedir ajuda agora](/jovem/ajuda)\n\nSe houver risco imediato, ligue **188** (CVV, 24 horas, de graça) ou **192** (SAMU).`,
+          ui: [],
+        }
+      : {
+          content: `Obrigada por trazer isso. Agora o mais importante é a pessoa não ficar sozinha com o problema:\n\n1. **Escute sem julgar** e sem prometer solução.\n2. **Avise a equipe hoje**, mesmo na dúvida: o apoio é dela, não só seu.\n3. **Combine quando vocês se falam de novo.**\n\n[Pedir apoio à equipe](/chamados)\n\nSe houver risco imediato, ligue **188** (CVV, 24 horas, de graça) ou **192** (SAMU).${sugestoes(["Escreva uma mensagem de acolhimento"])}`,
+          ui: [],
+        };
+  }
+
+  if (role !== "mentorado") {
+    const acao = acaoDaDuplaDemo(pergunta, role, duplas, eventos);
+    if (acao) return acao;
+  }
 
   // templates do cap. 14 (REALIZA-388): mesmo desenho da rota real — sem
   // a dupla nomeada no pedido a escolha vem primeiro; com ela, o rascunho
@@ -388,7 +756,7 @@ export async function responderDemoIa(
   // em vez do plano emprestado
   if (
     role !== "mentorado" &&
-    /ficar em dia|atrasad|recupera|adiant|plano d[ae] recupera|plano pra ficar/.test(p)
+    /fi(?:car|ca|co|camos) em dia|atrasad|recupera|adiant|plano d[ae] recupera|plano pra ficar/.test(p)
   ) {
     // mesmo payload da tool plano_em_dia (src/lib/ia/tools.ts): grade,
     // recessos pendentes e o rascunho do combinado saem dos mesmos dados

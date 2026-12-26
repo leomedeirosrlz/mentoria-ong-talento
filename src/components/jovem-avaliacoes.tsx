@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
@@ -24,6 +24,7 @@ import { privacidadeAvaliacao, privacidadeAvaliacoes } from "@/lib/avaliacao-pri
 import { listaEncontros } from "@/lib/plano-combinado";
 import { AvaliacaoEncontroForm } from "@/components/avaliacao-encontro-form";
 import { Estrelas } from "@/components/estrelas";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -78,6 +79,8 @@ export function AvaliacaoPendenteDialog({
   open,
   onOpenChange,
   erroSemConexao,
+  posicao,
+  onProxima,
 }: {
   pendente: AvaliacaoPendente;
   primeiroNome?: string | null;
@@ -87,14 +90,31 @@ export function AvaliacaoPendenteDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   erroSemConexao?: string;
+  /** "Avaliação 1 de 2" — só quando há sequência. */
+  posicao?: { atual: number; total: number };
+  /** Enviada esta, abre a seguinte em vez de fechar. */
+  onProxima?: () => void;
 }) {
   const router = useRouter();
+  const topo = useRef<HTMLDivElement>(null);
+  const passo = posicao?.atual ?? 1;
+  useEffect(() => {
+    // o envio acontece no fim do form: a próxima começa do topo
+    if (passo === 1) return;
+    topo.current?.scrollIntoView?.({ block: "start" });
+    topo.current?.focus({ preventScroll: true });
+  }, [passo]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* xl: 576px no desktop — largura de leitura pro form (010);
           confirmações curtas seguem nos tamanhos menores */}
       <DialogContent size="xl">
-        <DialogHeader>
+        <DialogHeader ref={topo} tabIndex={-1} className="outline-none">
+          {posicao && (
+            <p className="text-xs font-medium text-muted-foreground">
+              Avaliação {posicao.atual} de {posicao.total}
+            </p>
+          )}
           {/* data+dia primeiro: com várias pendentes na fila, é o que
               distingue qual encontro está sendo avaliado (REALIZA-524) */}
           <DialogTitle>
@@ -114,7 +134,9 @@ export function AvaliacaoPendenteDialog({
             )}
           </DialogDescription>
         </DialogHeader>
+        <DicaLiza guia="jovem-avaliar" />
         <AvaliacaoEncontroForm
+          key={pendente.encontroId}
           embutido
           encontroId={pendente.encontroId}
           trilha={pendente.trilha}
@@ -122,7 +144,9 @@ export function AvaliacaoPendenteDialog({
           primeiroNome={primeiroNome}
           erroSemConexao={erroSemConexao}
           onEnviado={({ pedirApoio }) => {
-            onOpenChange(false);
+            marcarAcaoFeita("jovem-avaliar");
+            if (onProxima) onProxima();
+            else onOpenChange(false);
             toast.success(
               pedirApoio
                 ? "Pedido enviado. A coordenação foi avisada e fala com você."
@@ -131,7 +155,14 @@ export function AvaliacaoPendenteDialog({
             router.refresh();
           }}
         />
-        <div className="flex justify-center">
+        <div className="flex flex-wrap justify-center gap-2">
+          {/* esta pode já ter sido respondida pelo link: o erro não pode
+              segurar as outras */}
+          {onProxima && (
+            <Button variant="ghost" size="sm" onClick={onProxima}>
+              Pular esta
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
             Agora não
           </Button>
@@ -162,7 +193,12 @@ export function AvaliarPendenteButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size={size} variant={variant} onClick={() => setOpen(true)}>
+      <Button
+        data-guia="jovem-avaliar"
+        size={size}
+        variant={variant}
+        onClick={() => setOpen(true)}
+      >
         <Star size={15} aria-hidden />
         Avaliar
       </Button>

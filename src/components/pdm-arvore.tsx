@@ -232,8 +232,7 @@ function NoPdm({
       <div
         className={cn(
           "group flex items-start gap-1 rounded-lg px-1.5 py-1.5 transition-colors sm:gap-1.5 sm:px-2 sm:py-2",
-          ehMeta ? "bg-muted/40" : "hover:bg-muted/40",
-          descartada && "opacity-60"
+          ehMeta ? "bg-muted/40" : "hover:bg-muted/40"
         )}
       >
         {/* status — o círculo é o gesto de "bati a meta": atingida ↔ ativa.

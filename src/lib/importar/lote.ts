@@ -7,6 +7,7 @@
 // args carregam metadados da chamada (tamanhos, contagens), nunca o
 // conteúdo do documento nem a resposta do modelo.
 
+import { novoUuid } from "@/lib/uuid";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventoIa } from "../ia/tools";
 
@@ -18,7 +19,7 @@ export const MAX_CHAMADAS_IA_LOTE = 30;
 
 /** Id do lote no client (dialog) — um por sessão de importação. */
 export function novoLoteId(): string {
-  return crypto.randomUUID();
+  return novoUuid();
 }
 
 /** Args do evento match_semantico — metadados da chamada, sem conteúdo:

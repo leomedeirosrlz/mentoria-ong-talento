@@ -15,7 +15,7 @@ Bug que revelou regra de domínio errada **vira spec** — não vale só patch.
 
 ## Nome, estado e retenção
 
-- Pasta `NNN-<slug>`: 3 dígitos sequenciais, kebab-case. **Próximo número livre: 039**
+- Pasta `NNN-<slug>`: 3 dígitos sequenciais, kebab-case. **Próximo número livre: 042**
 - Estado no `spec.md`: `Draft` → `Clarified` → `Approved` → `Delivered` | `Dropped`.
 - Spec `Delivered` **não é editada**. Mudança de rumo = próxima spec, citando a anterior. `Dropped` registra o motivo em uma linha.
 - O roteiro dos passos está em `.specify/README.md`; os templates, em `.specify/templates/`.
@@ -58,6 +58,9 @@ Bug que revelou regra de domínio errada **vira spec** — não vale só patch.
 | 034 | `retrospectiva-motor-de-destaques` | feature | Clarified | horas, assuntos que se abrem, apelido (com modelo opcional e revisado) e primeiro dia na edição agregada |
 | 037 | `deslop-fluxos-mentor` | mudança | Approved | pedido do Thiago (25/dez/2026) — fluxos do mentor, modais e formulários |
 | 038 | `guia-da-liza` | feature | Approved | pedido do Thiago (25/dez/2026) — guia na tela real no lugar das miniaturas do onboarding |
+| 039 | `relevo-e-expressao-da-liza` | mudança | Clarified | pedido do Thiago (26/dez/2026) — botões com relevo, celular e expressões da Liza |
+| 040 | `liza-faz-pela-pessoa` | feature | Approved | pedido do Thiago (26/dez/2026) — ações pela conversa e pelo MCP, com a permissão da pessoa |
+| 041 | `fechar-o-ciclo` | mudança | Approved | diagnóstico de uso (26/dez/2026) — avaliação, registro, fila da equipe e medição |
 
 ## Fronteiras já mapeadas, ainda sem spec
 

@@ -104,6 +104,24 @@ describe("validação sem bolha nativa (R11)", () => {
   });
 });
 
+describe("erro no campo de que a action fala", () => {
+  it("marca, foca e põe a mensagem junto do CPF", async () => {
+    const acao = vi.fn(async () => ({
+      error: "CPF inválido. Confira os dígitos.",
+    }));
+    const { alvo } = montar(<AssinaturaForm modo="termo" acao={acao} />);
+
+    act(() => submeter(alvo.querySelector("form")!));
+    await assentar();
+
+    const cpf = alvo.querySelector<HTMLInputElement>('[name="cpf"]')!;
+    expect(cpf.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(cpf);
+    expect(cpf.parentElement!.querySelector('[role="alert"]')).not.toBeNull();
+    expect(alvo.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  });
+});
+
 describe("autofill e o termo vivo (R12)", () => {
   it("valor escrito sem evento + blur reemite o retrato", () => {
     const onMudanca = vi.fn();

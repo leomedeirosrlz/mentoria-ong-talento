@@ -22,6 +22,8 @@ const COORD_EMAIL = process.env.E2E_COORD_EMAIL ?? "e2e-coord@realiza.test";
 const SENHA = process.env.E2E_MENTOR_PASSWORD ?? "";
 const COORD_SENHA = process.env.E2E_COORD_PASSWORD ?? SENHA;
 
+const TITULO = "Realiza no ChatGPT e no Claude";
+
 test.describe("tokens MCP (emissão self-service)", () => {
   test.skip(!appEnvOk(), "spec app — precisa das envs E2E_*");
 
@@ -36,13 +38,15 @@ test.describe("tokens MCP (emissão self-service)", () => {
     await page.goto("/perfil");
 
     const secao = page.locator("section", {
-      has: page.getByRole("heading", { name: "Conectar IA externa" }),
+      has: page.getByRole("heading", { name: TITULO }),
     });
     await expect(secao).toBeVisible();
-    // endpoint + prompt de conexão no lugar (o miolo compartilhado)
-    await expect(secao.getByText(/POST .*\/api\/mcp/)).toBeVisible();
+    // o caminho principal é o endereço + entrar com a conta; o token fica
+    // recolhido, pra quem usa outro programa
+    await expect(secao.getByText(/^https?:\/\/.*\/api\/mcp$/)).toBeVisible();
+    await secao.getByRole("button", { name: /Conecte com um token/ }).click();
 
-    await secao.getByLabel("Rótulo").fill(ROTULO);
+    await secao.getByLabel("Nome do programa").fill(ROTULO);
     await secao.getByRole("button", { name: "Gerar token" }).click();
 
     // cru exibido uma vez — o formato é o da UI (rlz_mcp_ + 48 hex)
@@ -59,7 +63,7 @@ test.describe("tokens MCP (emissão self-service)", () => {
     page,
   }) => {
     // decisão de produto (REALIZA-429): mentorado não emite PAT MCP —
-    // a seção "Conectar IA externa" saiu do /jovem/perfil de vez
+    // a seção de conexão com IA saiu do /jovem/perfil de vez
     await loginComSenha(page, JOVEM_EMAIL, SENHA);
     await page.goto("/jovem/perfil");
 
@@ -68,7 +72,7 @@ test.describe("tokens MCP (emissão self-service)", () => {
       page.getByRole("heading", { name: "Seus dados" })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Conectar IA externa" })
+      page.getByRole("heading", { name: TITULO })
     ).toHaveCount(0);
   });
 
@@ -87,7 +91,8 @@ test.describe("tokens MCP (emissão self-service)", () => {
       .getByRole("button", { name: "Ajustes do assistente" })
       .click();
 
-    await expect(page.getByText("IA externa (MCP)")).toBeVisible();
+    await expect(page.getByRole("heading", { name: TITULO })).toBeVisible();
+    await page.getByRole("button", { name: /Conecte com um token/ }).click();
     await expect(
       page.getByRole("button", { name: "Gerar novo token" })
     ).toBeVisible();

@@ -30,11 +30,15 @@ export async function declararRecesso(
     return { error: "Não consegui salvar a decisão agora." };
   }
   const r = data as { ok?: boolean; error?: string } | null;
-  if (r?.error) return { error: r.error };
+  if (r?.error)
+    return { error: r.error.charAt(0).toUpperCase() + r.error.slice(1) };
   revalidatePath(`/duplas/${duplaId}`);
   // a decisão também mora na agenda do jovem — o recorte do
   // jovem_recessos/jovem_plano precisa revalidar junto
   revalidatePath("/jovem");
   revalidatePath("/jovem/agenda");
+  // as homes e a agenda do mentor projetam o plano com a mesma decisão
+  revalidatePath("/");
+  revalidatePath("/agenda");
   return { ok: true };
 }

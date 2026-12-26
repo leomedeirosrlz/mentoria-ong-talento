@@ -1410,7 +1410,9 @@ export const getMetricasRegistro = cache(
     const desde = new Date(Date.now() - 30 * 86400e3).toISOString();
     const { data, error } = await supabase
       .from("registro_tentativas")
-      .select("origem, dispositivo, duracao_ms, concluido")
+      .select(
+        "origem, dispositivo, duracao_ms, concluido, profile_id, dupla_id, encontro_id, etapas, inicio, ultima_atividade, encontro:encontros!registro_tentativas_encontro_id_fkey(registro:registros!registros_encontro_id_fkey(id))"
+      )
       .gte("inicio", desde);
     if (error) {
       console.error("getMetricasRegistro:", error);

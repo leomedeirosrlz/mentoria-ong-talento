@@ -16,14 +16,6 @@ import { cn } from "@/lib/utils";
 // de estado (filtro etc.) fica fora da faixa).
 // ============================================================
 
-/** Acento superior do card por tipo — a cor mora na borda de 3px, o
- *  corpo segue neutro (badge carrega a cor, card não ganha tinta). */
-const ACENTO: Record<TipoItemPrograma, string> = {
-  encontro: "border-t-[var(--brand-lime)]",
-  formacao: "border-t-[var(--warn)]",
-  evento: "border-t-[var(--info)]",
-};
-
 const ROTULO_TIPO: Record<TipoItemPrograma, string> = {
   encontro: "Encontro",
   formacao: "Formação",
@@ -73,8 +65,7 @@ function CardPrograma({
   return (
     <li
       className={cn(
-        "flex w-[236px] shrink-0 snap-start flex-col rounded-xl border border-t-2 bg-card p-3.5",
-        ACENTO[item.tipoItem],
+        "flex w-[236px] shrink-0 snap-start flex-col rounded-xl border bg-card p-3.5",
         // convidado = agenda alheia: borda tracejada é o marcador visual
         // (a nota carrega o texto) — opacidade nunca, card é conteúdo
         item.convidado && "border-dashed"

@@ -26,6 +26,7 @@ import {
   type SugestaoData,
 } from "@/lib/sugestoes-encontro";
 import type { Disponibilidade } from "@/lib/types";
+import { escolha } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,19 +103,22 @@ export type SeletorSugestoes = {
   datas: SugestaoData[];
   perfil: PerfilEncontros;
   disponibilidade: Disponibilidade | null;
+  /** Ver `SugestoesEncontro.prontas`. */
+  prontas?: {
+    passos: Record<
+      number,
+      { data: string; hora: string; min: string; max: string | null } | null
+    >;
+    datas: Record<number, SugestaoData[]>;
+  } | null;
   ocupados: OcupadoRotulado[];
   duracaoMin: number;
   hoje: string;
   janela: { inicio: string; fim: string } | null;
 };
 
-const chipBase =
-  "inline-flex min-h-11 flex-col items-center justify-center rounded-xl border px-3 py-1.5 text-sm leading-tight transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
-const chipAtivo = "border-foreground bg-foreground text-background";
-const chipLivre =
-  "border-border bg-transparent hover:bg-accent aria-checked:hover:bg-foreground";
 const chipChoque =
-  "border-dashed border-border text-muted-foreground opacity-80";
+  "border border-dashed border-border bg-transparent text-muted-foreground shadow-none hover:shadow-none";
 
 /** Grupo de chips como radiogroup — roving tabindex + setas trocam a
  *  seleção; chip em choque segue navegável (o motivo se descobre) mas não
@@ -143,7 +147,7 @@ function ChipRadio({
       aria-label={label}
       tabIndex={checked ? 0 : -1}
       onClick={choque ? undefined : onSelect}
-      className={cn(chipBase, checked ? chipAtivo : chipLivre, choque && chipChoque)}
+      className={cn(escolha(checked), "flex-col gap-0.5 md:pointer-fine:min-h-11", choque && chipChoque)}
     >
       {children}
     </button>
@@ -436,6 +440,13 @@ export function SeletorDiaHora({
 
   const horaEfetiva =
     selHora === "outro" ? (outraHora || null) : selHora;
+
+  // horário que veio pronto e não é um dos chips: sem o campo aberto ele
+  // ficaria escolhido sem aparecer na tela
+  const horaForaDosChips =
+    !!diaEfetivo &&
+    selHora !== "outro" &&
+    !horarios.some((h) => h.hora === selHora);
 
   // dia livre pode não ter horário livre: o input "Outro horário" já abre
   const semHorarioLivre =
@@ -752,7 +763,7 @@ export function SeletorDiaHora({
               );
             })}
             <ChipRadio
-              checked={selHora === "outro"}
+              checked={selHora === "outro" || horaForaDosChips}
               onSelect={() => {
                 onAviso(null);
                 setSelHora("outro");
@@ -764,7 +775,10 @@ export function SeletorDiaHora({
             </ChipRadio>
           </div>
         )}
-        {(selHora === "outro" || semHorarioLivre || !temChipsHora) && (
+        {(selHora === "outro" ||
+          horaForaDosChips ||
+          semHorarioLivre ||
+          !temChipsHora) && (
           <div className={cn(temChipsHora && "mt-3 max-w-56")}>
             <Input
               ref={inputHoraRef}
@@ -780,7 +794,7 @@ export function SeletorDiaHora({
                 setOutraHora(e.target.value);
               }}
             />
-            {semHorarioLivre && selHora !== "outro" && (
+            {semHorarioLivre && selHora !== "outro" && !horaForaDosChips && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Os horários sugeridos estão ocupados. Escolha outro.
               </p>

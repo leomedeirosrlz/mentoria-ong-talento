@@ -135,6 +135,11 @@ function AcoesItem({
     }
   });
   const primaria = ORDEM_PRIMARIA.find((a) => acoesDisponiveis.includes(a)) ?? null;
+  // ainda não virou "realizado": a pergunta lembra que o registro vem depois
+  const rotuloRegistrar =
+    item.encontro && item.encontro.status !== "realizado"
+      ? "Já terminou? Registrar"
+      : "Registrar encontro";
   const podeEditarLink =
     item.encontro != null &&
     item.duplaId != null &&
@@ -147,7 +152,7 @@ function AcoesItem({
   if (acoesDisponiveis.includes("registrar") && primaria !== "registrar") {
     itensMenu.push({
       id: "registrar",
-      rotulo: "Registrar encontro",
+      rotulo: rotuloRegistrar,
       icone: <CheckCircle aria-hidden className={ICONE_MENU} />,
       onEscolher: () =>
         router.push(`/duplas/${item.duplaId}#registrar-${item.encontro!.id}`),
@@ -212,7 +217,7 @@ function AcoesItem({
               size: "sm",
             })}
           >
-            Registrar encontro
+            {rotuloRegistrar}
           </Link>
         )}
         {primaria === "agendar" && (
@@ -580,7 +585,11 @@ export function AgendaMinha({
     for (const s of secoes)
       for (const g of s.grupos)
         for (const i of g.itens)
-          if (i.acoes.includes("registrar") || i.acoes.includes("agendar"))
+          // com a chamada no ar o botão à vista é "Entrar", que não leva o lima
+          if (
+            !i.acoes.includes("entrar") &&
+            (i.acoes.includes("registrar") || i.acoes.includes("agendar"))
+          )
             return i.id;
     return null;
   }, [secoes]);

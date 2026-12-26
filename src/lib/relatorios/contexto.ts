@@ -19,8 +19,11 @@ import {
   SUPERFICIES,
   PAPEIS_ADOCAO,
   ROTULO_PAPEL,
+  SEM_ANTERIOR,
+  retencaoSemana1,
+  projetaResumo,
 } from "@/lib/adocao";
-import type { FunilInstrumento } from "./adocao";
+import { taxaResposta, type FunilInstrumento } from "./adocao";
 import type { ResumoAderencia, ResumoEncerramento } from "./operacional";
 import type {
   ItemAssinatura,
@@ -108,9 +111,9 @@ export function recorteTexto(r: RecorteLiza): string {
   if (r.turma) partes.push(r.turma);
   if (r.cronogramaId) partes.push("cronograma do recorte");
   if (r.aba === "adocao") {
-    if (r.janela) partes.push(`janela de ${r.janela} dias`);
+    if (r.janela) partes.push(`últimos ${r.janela} dias`);
     if (r.papel) partes.push(ROTULO_PAPEL.get(r.papel) ?? r.papel);
-    if (r.medida === "gestos") partes.push("por gestos");
+    if (r.medida === "gestos") partes.push("contando ações");
   }
   return partes.join(" · ");
 }
@@ -332,30 +335,30 @@ export function contextoAdocao({
   const semUso = PAPEIS_ADOCAO.filter(
     (p) => p.id !== "desconhecido" && !celulas.some((c) => c.papel === p.id && (c.pessoas > 0 || c.gestos > 0))
   ).map((p) => p.rotulo);
-  const emitidos = funil.filter((f) => !f.campanha).reduce((s, f) => s + f.emitidos, 0);
-  const respondidos = funil.filter((f) => !f.campanha).reduce((s, f) => s + f.respondidos, 0);
-  // retenção média da semana 1 das coortes com total observável
-  const w1 = coorte.filter((c) => c.semana === 1 && c.total > 0);
-  const retencaoW1 = w1.length
-    ? Math.round((w1.reduce((s, c) => s + c.ativas / c.total, 0) / w1.length) * 100)
-    : null;
+  const resposta = taxaResposta(funil);
+  const seguro = projetaResumo(resumo);
+  // só grupos cuja segunda semana já terminou
+  const semana1 = retencaoSemana1(coorte);
   return {
     janela_dias: janela,
     papel_recorte: papel ? (ROTULO_PAPEL.get(papel) ?? papel) : "todos",
     medida,
-    pessoas_ativas: resumo.ativas,
-    pessoas_ativas_janela_anterior: resumo.ativas_prev,
+    pessoas_ativas: seguro.ativas ?? "poucas pessoas",
+    pessoas_ativas_janela_anterior: seguro.ativas_prev,
     gestos: resumo.gestos,
     gestos_janela_anterior: resumo.gestos_prev,
+    ...(resumo.ativas_prev == null
+      ? { comparacao: `${SEM_ANTERIOR}. Não calcule variação.` }
+      : {}),
     superficies_vivas: usadas.size,
     superficies_paradas: SUPERFICIES.filter((s) => !usadas.has(s.id)).map((s) => s.rotulo),
     papeis_sem_uso: semUso,
     instrumentos: {
-      emitidos,
-      respondidos,
-      taxa_resposta_pct: emitidos ? Math.round((respondidos / emitidos) * 100) : null,
+      links_com_prazo_encerrado: resposta.base,
+      respondidos_no_prazo: resposta.no_prazo,
+      taxa_resposta_pct: resposta.pct,
     },
-    retencao_semana1_pct: retencaoW1,
+    retencao_semana1_pct: semana1 ? Math.round(semana1.media * 100) : null,
   };
 }
 

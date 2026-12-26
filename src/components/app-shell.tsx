@@ -144,7 +144,7 @@ function NavLista({
                     layoutId={pill}
                     transition={T.pill}
                     aria-hidden
-                    className="absolute inset-0 -z-10 rounded-lg bg-[var(--brand-lime)]"
+                    className="absolute inset-0 -z-10 rounded-[0.75rem] bg-[var(--brand-lime)] bg-(image:--tecla-lima-fundo) shadow-[var(--tecla-pilula)]"
                   />
                 )}
                 <item.icon size={18} weight={ativo ? "fill" : "regular"} aria-hidden className="relative" />
@@ -379,7 +379,7 @@ export function AppShell({
                 href={item.href}
                 aria-current={ativo ? "page" : undefined}
                 className={cn(
-                  "group relative flex flex-1 flex-col items-center gap-1 whitespace-nowrap py-2.5 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                  "group relative flex flex-1 flex-col items-center gap-1.5 whitespace-nowrap py-2.5 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
                   ativo ? "font-semibold text-sidebar-foreground" : "font-medium text-sidebar-foreground/75 active:text-sidebar-foreground"
                 )}
               >
@@ -390,7 +390,7 @@ export function AppShell({
                     layoutId="nav-bottom"
                     transition={T.pill}
                     aria-hidden
-                    className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--brand-lime)]"
+                    className="absolute top-1.5 h-7 w-14 rounded-full bg-[var(--brand-lime)] bg-(image:--tecla-lima-fundo) shadow-[var(--tecla-pilula)]"
                   />
                 )}
                 {/* press tactile no ícone — o scale do Button (0.96) adaptado
@@ -400,7 +400,7 @@ export function AppShell({
                   size={20}
                   weight={ativo ? "fill" : "regular"}
                   aria-hidden
-                  className="transition-transform group-active:scale-90"
+                  className={cn("relative transition-transform group-active:scale-90", ativo && "text-[var(--brand-ink)]")}
                 />
                 {item.curto}
               </Link>
@@ -416,7 +416,7 @@ export function AppShell({
                 chamadosForaDaBarra ? `${chamadosSemDono} chamados na fila` : null,
               ].filter(Boolean).join(", ")}
               className={cn(
-                "group relative flex flex-1 flex-col items-center gap-1 whitespace-nowrap py-2.5 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+                "group relative flex flex-1 flex-col items-center gap-1.5 whitespace-nowrap py-2.5 text-xs transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
                 menuAtivo ? "font-semibold text-sidebar-foreground" : "font-medium text-sidebar-foreground/75 active:text-sidebar-foreground"
               )}
             >
@@ -427,7 +427,7 @@ export function AppShell({
                   layoutId="nav-bottom"
                   transition={T.pill}
                   aria-hidden
-                  className="absolute top-0 h-0.5 w-8 rounded-full bg-[var(--brand-lime)]"
+                  className="absolute top-1.5 h-7 w-14 rounded-full bg-[var(--brand-lime)] bg-(image:--tecla-lima-fundo) shadow-[var(--tecla-pilula)]"
                 />
               )}
               <span className="relative">
@@ -435,7 +435,7 @@ export function AppShell({
                   size={20}
                   weight={menuAtivo ? "bold" : "regular"}
                   aria-hidden
-                  className="transition-transform group-active:scale-90"
+                  className={cn("relative transition-transform group-active:scale-90", menuAtivo && "text-[var(--brand-ink)]")}
                 />
                 {chamadosForaDaBarra && (
                   <span

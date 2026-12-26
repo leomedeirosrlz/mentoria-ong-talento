@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { ESCOLHA_ROTULO } from "@/components/ui/escolha";
 import { cn } from "@/lib/utils";
 import { AudienciasPicker } from "@/components/audiencias-picker";
 import type { Audiencia } from "@/lib/materiais";
@@ -35,11 +36,7 @@ const BUCKET = "materiais";
 // pílula de escolha exclusiva (arquivo × link): radio nativo sr-only dentro
 // do label — setas do teclado e leitor de tela de graça. Ativo = pill
 // escuro, mesmo idioma de OpcaoPilula em registros-filtros
-const PILULA_CLS = cn(
-  "flex min-h-11 cursor-pointer items-center justify-center rounded-lg border px-2.5 text-sm transition-colors sm:min-h-9",
-  "hover:bg-muted has-checked:border-foreground has-checked:bg-foreground has-checked:font-medium has-checked:text-background",
-  "has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
-);
+const PILULA_CLS = ESCOLHA_ROTULO;
 // allowlist explícita — image/* admitiria SVG (conteúdo ativo) e HEIC (não renderiza)
 const TIPOS_ACEITOS = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
 const ACCEPT = TIPOS_ACEITOS.join(",");

@@ -61,6 +61,24 @@ test.describe("demo — rota de registro (REALIZA-473)", () => {
     );
     await form.getByRole("button", { name: "Salvar registro" }).click();
 
+    // sem atividade nem texto o Salvar volta ao que falta, sem ir ao servidor
+    await expect(
+      form.getByRole("heading", { name: /Passo 2 de 3/ })
+    ).toBeVisible();
+    await expect(form.getByRole("alert")).toContainText(/ao menos uma atividade/i);
+    await expect(page.getByText(DEMO_MSG)).toHaveCount(0);
+    await form
+      .locator('[data-campo="atividades"]')
+      .getByRole("checkbox")
+      .first()
+      .click();
+    await expect(form.getByRole("alert")).toHaveCount(0);
+    await agirComConfirma(
+      () => form.getByRole("button", { name: "Avançar" }).click(),
+      () => form.getByRole("heading", { name: /Passo 3 de 3/ }).isVisible()
+    );
+    await form.getByRole("button", { name: "Salvar registro" }).click();
+
     // AC-473.9: mesmo fluxo, sem escrita — o aviso é o retorno da action
     await expect(page.getByText(DEMO_MSG)).toBeVisible({ timeout: 15_000 });
 

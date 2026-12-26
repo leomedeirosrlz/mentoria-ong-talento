@@ -40,6 +40,17 @@ Contexto e decisões em `docs/planos/dores-ux-2026-10/` (README + `_convencoes-e
 - **Form denso nunca em modal pequeno:** form com 3+ campos ou select com 8+ itens não usa `DialogContent` `md`/`sm` — abre em `FormSurface` (`src/components/form-surface.tsx`), que resolve a superfície única por viewport: Dialog `lg`+ no desktop e Sheet de rodapé no celular, com a ação presa no pé (`footer` sticky; o `<form>` fica no corpo e o submit associa via `form={id}`). `md`/`sm` ficam pra confirmação, campo único ou escolha curta. Guardada por `tests/form-surface-convencao.test.ts`.
 - **Header de card de dupla navega:** o cabeçalho/banner de um card de dupla é sempre um stretched link pra `/duplas/[id]` (`Link` `absolute inset-0` + `aria-label` nomeando o destino) — nunca texto morto. O stretch cobre só o bloco de identidade (header), não o corpo com CTAs; ações que convivem no mesmo bloco sobem com `relative` e o affordance visível ("Abrir dupla", chevron) pode ficar como redundância clicável. Precedentes: `duplas-lista.tsx`, `instrumentos-programa.tsx`, `mentor-home.tsx`.
 
+## Botões e escolhas em relevo (rodada dez/2026)
+
+O toque precisa ser óbvio para quem quase não usa tecnologia: tudo que aperta parece uma tecla, tudo que só informa fica plano. As receitas moram em `globals.css` (`--tecla*`, `--trilho`) e já têm versão clara e escura. Não reescreva sombra na mão.
+
+- **Botão:** use `Button`/`buttonVariants`. Lima em relevo é a ação que fecha a tela (uma por tela); `outline` é a tecla neutra, em `bg-(--tecla-fundo)`. Nunca passe `bg-background` ou `bg-card` por `className` num botão: apaga o relevo e ele volta a parecer texto.
+- **Escolher entre poucas opções:** `escolha(ativo)`, `ESCOLHA_ROTULO` ou `ESCOLHA_IRMA`, de `src/components/ui/escolha.ts`. Solta é tecla; escolhida fica tinta e afundada. Lima não marca escolha.
+- **Alternar uma vista (abas, filtro de duas ou três posições):** trilho `bg-muted` com `shadow-[var(--trilho)]` e a opção ativa em `bg-(--tecla-fundo)` com `shadow-[var(--tecla)]`; quando o trilho é a navegação principal da tela, a ativa é lima com `--tecla-pilula`.
+- **Aperto:** desce 2px (`active:translate-y-[2px]`) e troca para `--tecla-apertada`. Só isso; nada cresce nem brilha.
+- **Alvo:** 44px no toque; `md:pointer-fine:` pode reduzir para 36px no mouse.
+- **Cartão da Liza:** o selo do assunto sai do mapa por `kind` em `assistente-cards.tsx`. Cartão novo entra no mapa, responde ao container (`@sm:`) e continua a conversa por `PedirParaLiza`, sem abrir outra tela.
+
 ## Movimento
 
 A gramática é uma só (spec 028; o kit mora em `src/components/ui/etapa.tsx`) — cada idioma tem uma camada, e animar na camada errada é bug de design:

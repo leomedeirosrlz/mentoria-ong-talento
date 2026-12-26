@@ -67,7 +67,7 @@ export function AbasAgenda({
       data-rubber-x=""
       ref={ref}
       style={maskStyle}
-      className="flex w-fit max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex w-fit max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {abas.map((aba, i) => {
         const selecionada = aba.id === ativa;
@@ -89,12 +89,12 @@ export function AbasAgenda({
             className={cn(
               "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background md:pointer-fine:min-h-8 sm:px-3",
               selecionada && neutra
-                ? "bg-card font-semibold text-foreground shadow-sm"
+                ? "bg-(--tecla-fundo) font-semibold text-foreground shadow-[var(--tecla)]"
                 : selecionada
                   ? // lima da marca = item ativo (mesma régua da nav): tinta
                   // sobre o preenchimento passa de 5:1, não é só um degrau
                   // de branco sobre o muted (que ficava em ~1.2:1)
-                    "bg-[var(--brand-lime)] font-semibold text-[var(--brand-ink)] shadow-sm"
+                    "bg-[var(--brand-lime)] font-semibold text-[var(--brand-ink)] shadow-[var(--tecla-pilula)]"
                   : "text-muted-foreground hover:bg-card/70 hover:text-foreground"
             )}
           >

@@ -489,7 +489,7 @@ export function ImportarRegistrosDialog() {
             <ul className="mt-1 space-y-0.5 text-xs">
               {diffs.map((d, j) => (
                 <li key={j} title={`${d.label}: ${d.de}`} className="leading-snug">
-                  <span className="break-all text-muted-foreground/70 line-through decoration-muted-foreground/40">
+                  <span className="break-all text-muted-foreground line-through decoration-muted-foreground/40">
                     {curto(d.de, 44) || "(vazio)"}
                   </span>
                   {" → "}

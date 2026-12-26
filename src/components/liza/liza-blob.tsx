@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { motion, useTransform, type MotionValue, type Transition } from "motion/react";
 import { cn } from "@/lib/utils";
 import { useMedida } from "@/lib/use-medida";
+import { Olho } from "./liza-olho";
+import { POSE_SORRINDO, poseDe, poseDoHumor, type Humor, type Pose } from "./liza-pose";
 import type { LizaEstado, LizaProps } from "./tipos";
 import {
   EASE,
@@ -18,7 +20,6 @@ import {
   usePiscar,
   useReduzido,
   useTagarelar,
-  type Ponto,
 } from "./use-olhar";
 
 /** Conceito B — "Blob". Um disco lima cheio de vida no canto da tela:
@@ -31,80 +32,9 @@ import {
  *  coadjuvante — os olhos falam primeiro. */
 
 const TINTA = "var(--brand-ink)";
-const LIMA = "var(--brand-lime)";
 
-/** silhueta de disco: círculo limpo ocupando o viewBox todo (mesmo r=50
- *  do conceito Disco). A expressão segue do Blob, só o recorte mudou */
+/** silhueta de disco: círculo limpo ocupando o viewBox todo */
 const CORPO = "M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z";
-
-/** teste: esconde a boquinha no `parado` pra comparar só com olhos —
- *  false = some no parado; true = normal */
-const BOCA_NO_PARADO = true;
-
-type Boca = "sorriso" | "o" | "aberta" | "reta" | "onda" | "triste" | "falando";
-
-type Pose = {
-  alvo: Ponto | null;
-  sx: number;
-  sy: number;
-  palpebra: number;
-  forma: "oval" | "arco" | "aperto" | "fenda";
-  boca: Boca;
-  /** escala e deslocamento do "o"/sorriso (bico pensativo vai pro lado) */
-  bocaEscala: number;
-  bocaX: number;
-  /** sobrancelha por lado: "aflita" (canto interno pra cima — erro,
-      cético) e "brava" (canto interno pra baixo — emburrada, cético) */
-  sobrancelhaEsq: boolean;
-  sobrancelhaDir: boolean;
-  bravaEsq: boolean;
-  bravaDir: boolean;
-  /** curvatura do topo só do olho direito — o "hmm" de quem está
-      pensando é a pálpebra descendo, não o olho inteiro diminuindo */
-  topoDir: number;
-  /** intensidade das bochechas rosadas (0–0.8) — fofura de mascote */
-  bochecha: number;
-  /** segundo reflexo nos olhos — o brilho de "deu certo" */
-  brilhoExtra: boolean;
-  /** curvatura do topo do olho — 1 = redondo; <1 e a linha do topo desce
-      em curva (pálpebra molenga, não tampa reta) */
-  olhoTopo: number;
-  /** curvatura da parte de baixo — <1 e a base curva pra dentro do olho */
-  olhoBaixo: number;
-  /** inclinação do olho em graus, espelhada por lado — positivo derruba
-      o canto EXTERNO (sono, dengoso); negativo derruba o interno e vira
-      a fenda de bravo, não de sono */
-  olhoTilt: number;
-  corpo: { sx: number; sy: number; rotate: number };
-};
-
-const BASE: Pose = {
-  alvo: null,
-  sx: 1,
-  sy: 1,
-  palpebra: -0.35,
-  forma: "oval",
-  boca: "sorriso",
-  // neutro: curvinha pequena — quem expressa são os olhos
-  bocaEscala: 0.85,
-  bocaX: 0,
-  sobrancelhaEsq: false,
-  sobrancelhaDir: false,
-  bravaEsq: false,
-  bravaDir: false,
-  topoDir: 1,
-  bochecha: 0,
-  brilhoExtra: false,
-  olhoTopo: 1,
-  olhoBaixo: 1,
-  olhoTilt: 0,
-  corpo: { sx: 1, sy: 1, rotate: 0 },
-};
-
-/** Humor de bichinho — camada interna, por cima do `estado` externo. Não é
- *  botão: a criatura reage a ser encarada e cutucada. Só vale enquanto ela
- *  está de boa (parada/atenta); qualquer estado de trabalho sobrescreve. */
-type Humor = "neutro" | "timida" | "cochilo" | "irritado" | "tonto";
 
 function useBichinho(ativo: boolean) {
   const [humor, setHumor] = useState<Humor>("neutro");
@@ -204,85 +134,6 @@ function useBichinho(ativo: boolean) {
   };
 
   return { humor: ativo ? humor : "neutro", entrar, sair, tocar };
-}
-
-function poseDe(estado: LizaEstado, momento: boolean, detalhe: boolean): Pose {
-  switch (estado) {
-    case "atento":
-      // escuta: a atenção vem do corpo inclinado para quem fala e do olhar
-      // subindo pro título, não do olho maior. sx/sy ficam em 1 (o grupo do
-      // olho tem 31% da largura do rosto; escalá-lo lia como susto). A
-      // pálpebra desce um tico — foco, não espanto — e o sorriso é discreto.
-      return {
-        ...BASE,
-        alvo: { x: 0.2, y: -0.25 },
-        sx: 1,
-        sy: 1,
-        palpebra: -0.3,
-        olhoTopo: 1,
-        olhoBaixo: 0.95,
-        bocaEscala: 0.9,
-        corpo: { sx: 1, sy: 1, rotate: 5 },
-      };
-    case "aberto":
-      return momento
-        ? { ...BASE, alvo: { x: 0, y: -0.2 }, forma: "arco", boca: "aberta" }
-        // acenou, acomodou: solta o olhar pra acompanhar quem está com ela
-        : BASE;
-    case "consultando":
-      // 🤨: o arco do olho esquerdo SOBE extra (côncavo, olho arregala —
-      // sobrancelha levantada) e a pálpebra do direito desce (convexo)
-      return {
-        ...BASE,
-        alvo: { x: 0.6, y: -0.8 },
-        palpebra: 0.05,
-        boca: "o",
-        bocaEscala: 0.72,
-        bocaX: 2.6,
-        olhoTopo: 1.25,
-        topoDir: 0.6,
-        // a base do olho sobe um tico: o "apertar" de quem está pensando
-        olhoBaixo: 0.85,
-      };
-    case "escrevendo":
-      // concentração: pálpebra a meio caminho e a base subindo — olhar de
-      // quem lê com atenção, não de sono
-      return { ...BASE, alvo: { x: 0, y: 0.3 }, sy: 0.86, palpebra: 0.12, olhoBaixo: 0.8, boca: "reta" };
-    case "falando":
-      // tagarelando: olhar em quem ouve, boca trabalhando — e a base do
-      // olho curva pra dentro, aquela expressão de "tô contando coisa"
-      return { ...BASE, alvo: { x: 0, y: 0.15 }, boca: "falando", olhoBaixo: 0.65, olhoTopo: 0.95 };
-    case "pronto":
-      return momento
-        ? { ...BASE, alvo: { x: 0, y: -0.15 }, sx: 1.14, sy: 1.14, boca: "aberta", brilhoExtra: true }
-        : BASE;
-    case "erro":
-      // "ops" curto (boquinha em o) e assenta num chateado contido —
-      // empatia, não drama
-      return {
-        ...BASE,
-        alvo: { x: -0.1, y: 0.3 },
-        sx: 0.88,
-        sy: 0.88,
-        boca: momento ? "o" : "triste",
-        bocaEscala: momento ? 0.8 : 1,
-        sobrancelhaEsq: detalhe,
-        sobrancelhaDir: detalhe,
-        // empatia: os cantos externos caem e a pálpebra baixa um pouco —
-        // o "poxa" está no olho, a boca só confirma
-        palpebra: 0.1,
-        olhoTilt: 5,
-        olhoTopo: 0.9,
-        bochecha: 0,
-        corpo: { sx: 1.015, sy: 0.97, rotate: -5 },
-      };
-    case "sonolento":
-      // olho fechado é uma linha curva de pontas redondas (a ︶ de sono),
-      // pendendo nos cantos externos — a fenda preenchida lia como brava
-      return { ...BASE, alvo: { x: 0, y: 0.4 }, forma: "fenda", boca: "o", bocaEscala: 0.6, olhoTilt: 6 };
-    default:
-      return BASE;
-  }
 }
 
 type Alvo = Record<string, number | number[]>;
@@ -455,19 +306,7 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
     !estatico && (efetivo === "parado" || efetivo === "atento" || (efetivo === "aberto" && !momento)),
   );
 
-  // tonto = olhos apertados > < e boquinha ondulada; emburrada = vira o
-  // rosto de lado, sobrancelha franzida e bico — sem mudar de cor (vermelho
-  // é a cor de risco da interface) e sem efeito por cima
-  const pose: Pose =
-    humor === "tonto"
-      ? { ...BASE, alvo: { x: 0, y: 0 }, forma: "aperto" as const, boca: "onda", corpo: { sx: 1, sy: 0.97, rotate: -3 } }
-      : humor === "irritado"
-        ? { ...BASE, alvo: { x: -0.8, y: 0.1 }, palpebra: 0.22, olhoBaixo: 0.75, boca: "o", bocaEscala: 0.55, bocaX: -1.5, bravaEsq: detalhe, bravaDir: detalhe, olhoTilt: -3, corpo: { sx: 1.04, sy: 0.95, rotate: -3 } }
-        : (humor === "timida" || sorrindo)
-          ? { ...BASE, forma: "arco" as const, boca: "sorriso", bochecha: 0.8, corpo: { sx: 1.03, sy: 0.95, rotate: 0 } }
-          : humor === "cochilo"
-            ? { ...BASE, alvo: { x: 0, y: 0.35 }, forma: "fenda" as const, boca: "o", bocaEscala: 0.6, olhoTilt: 6, corpo: { sx: 1, sy: 0.96, rotate: -2 } }
-            : poseDe(efetivo, momento, detalhe);
+  const pose: Pose = poseDoHumor(humor) ?? (sorrindo ? POSE_SORRINDO : poseDe(efetivo, momento));
 
   const olhar = useOlhar(ref, {
     seguir: seguirCursor,
@@ -494,11 +333,11 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
   // área do rosto. O espaçamento entre os olhos (2·dx-2·rx = 11) é o mesmo
   // de antes da mudança (~2,4px no avatar de 22px) — os olhos crescem pra
   // margem, não um contra o outro, e não encostam nem no mini.
-  const olhoDims = { rx: 15.5, ry: 18.5, cy: 48.5, dx: 21 };
+  const olhoDims = { rx: 15, ry: 18, cy: 49, dx: 20.5 };
   // cílios em todas as escalas: no mini o par continua, mas mais grosso e
   // mais afastado — as mesmas duas hastes do grande fundiriam num borrão
   // nos avatares da conversa (22/24) e no header (34)
-  const ciliosMini = tamanho < 40;
+  const mini = tamanho < 40;
   // o olho inteiro viaja no rosto (raio) e o reflexo faz um contra-movimento
   // (hx) — o clássico de mascote; a boca anda ~metade: o rosto "vira" em 3D
   const raio = detalhe ? { x: 8, y: 6 } : { x: 5.5, y: 4.5 };
@@ -511,6 +350,28 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
   const hx = useTransform(olhar.x, (v) => v * -1.2);
 
   const transicao: Transition = reduzido ? REDUZIDA : efetivo === "atento" || humor !== "neutro" ? MOLA_RAPIDA : MOLA;
+
+  const olhos = (parte: "globo" | "cilios") =>
+    ([-1, 1] as const).map((lado) => (
+      <Olho
+        key={lado}
+        parte={parte}
+        lado={lado}
+        cx={50 + lado * olhoDims.dx}
+        cy={olhoDims.cy}
+        rx={olhoDims.rx}
+        ry={olhoDims.ry}
+        pose={pose}
+        ox={ox}
+        oy={oy}
+        hx={hx}
+        abertura={abertura}
+        transicao={transicao}
+        detalhe={detalhe}
+        mini={mini}
+        irisId={`${clipId}-iris`}
+      />
+    ));
 
   const { corpo, corpoT } = movimentoDoCorpo({
     efetivo,
@@ -552,6 +413,20 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
         <clipPath id={clipId}>
           <path d={CORPO} />
         </clipPath>
+        {/* volume: luz de cima e um tom mais fundo só na base. Pouco de
+            propósito, pra seguir sendo o lima da marca */}
+        <radialGradient id={`${clipId}-corpo`} cx="38%" cy="16%" r="96%">
+          <stop offset="0" style={{ stopColor: "color-mix(in oklch, var(--brand-lime), white 22%)" }} />
+          <stop offset="0.42" style={{ stopColor: "var(--brand-lime)" }} />
+          <stop offset="0.76" style={{ stopColor: "color-mix(in oklch, var(--brand-lime), black 4%)" }} />
+          <stop offset="1" style={{ stopColor: "color-mix(in oklch, var(--brand-lime), black 13%)" }} />
+        </radialGradient>
+        <radialGradient id={`${clipId}-iris`} cx="50%" cy="96%" r="80%">
+          <stop offset="0" style={{ stopColor: "var(--brand-amarelo)" }} />
+          <stop offset="0.34" style={{ stopColor: "var(--brand-amarelo)" }} stopOpacity={0.74} />
+          <stop offset="0.72" style={{ stopColor: "var(--brand-amarelo)" }} stopOpacity={0.16} />
+          <stop offset="1" style={{ stopColor: "var(--brand-amarelo)" }} stopOpacity={0} />
+        </radialGradient>
       </defs>
 
       <motion.g style={{ rotate: tomba, transformBox: "view-box", transformOrigin: "50px 100px" }}>
@@ -561,46 +436,30 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
           transition={corpoT}
           style={{ transformBox: "view-box", transformOrigin: "50px 100px" }}
         >
-          <g fill={LIMA}>
-            <path d={CORPO} />
-            <g clipPath={`url(#${clipId})`}>
-              {([-1, 1] as const).map((lado) => (
-                <Olho
-                  key={lado}
-                  lado={lado}
-                  cx={50 + lado * olhoDims.dx}
-                  cy={olhoDims.cy}
-                  rx={olhoDims.rx}
-                  ry={olhoDims.ry}
-                  pose={pose}
-                  ox={ox}
-                  oy={oy}
-                  hx={hx}
-                  abertura={abertura}
-                  transicao={transicao}
-                  detalhe={detalhe}
-                  ciliosMini={ciliosMini}
-                />
-              ))}
-              {/* bochechas rosadas sob os cantos externos dos olhos */}
-              {([-1, 1] as const).map((lado) => (
-                <motion.ellipse
-                  key={`bochecha-${lado}`}
-                  cx={50 + lado * (olhoDims.dx + 7.5)}
-                  cy={olhoDims.cy + olhoDims.ry + 4.5}
-                  rx={detalhe ? 4.4 : 5.2}
-                  ry={detalhe ? 2.4 : 2.8}
-                  fill="hsl(4 72% 62%)"
-                  initial={false}
-                  animate={{ opacity: pose.bochecha }}
-                  transition={{ opacity: { duration: 0.3, ease: EASE }, default: transicao }}
-                />
-              ))}
-            {detalhe && (efetivo !== "parado" || BOCA_NO_PARADO) && (
+          <g>
+            <path d={CORPO} fill={`url(#${clipId}-corpo)`} />
+            {([-1, 1] as const).map((lado) => (
+              <motion.ellipse
+                key={`bochecha-${lado}`}
+                cx={50 + lado * 31.5}
+                cy={70.5}
+                rx={mini ? 6.2 : 6.6}
+                ry={mini ? 3.6 : 3.7}
+                fill="hsl(12 84% 68%)"
+                initial={false}
+                animate={{ opacity: pose.bochecha }}
+                transition={{ opacity: { duration: 0.3, ease: EASE } }}
+              />
+            ))}
+            {/* globos recortados pelo rosto; os cílios vêm depois, por cima
+                e sem recorte, pra ponta passar da silhueta quando ela vira */}
+            <g clipPath={`url(#${clipId})`}>{olhos("globo")}</g>
+            {olhos("cilios")}
+            {detalhe && (
               <motion.g style={{ x: bx, y: by }}>
-                <g transform="translate(50 63)">
+                <g transform="translate(50 67.5)">
                   <BocaForma ativa={pose.boca === "sorriso"} transicao={transicao} escala={pose.bocaEscala}>
-                    <path d="M-4.2 -1.2Q0 2.8 4.2 -1.2" fill="none" stroke={TINTA} strokeWidth={2.6} strokeLinecap="round" />
+                    <path d="M-4.8 -1.4Q0 3.4 4.8 -1.4" fill="none" stroke={TINTA} strokeWidth={2.6} strokeLinecap="round" />
                   </BocaForma>
                   <BocaForma
                     ativa={pose.boca === "o"}
@@ -611,7 +470,8 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
                     <ellipse cx={0} cy={0.4} rx={2.5} ry={2.3} fill={TINTA} />
                   </BocaForma>
                   <BocaForma ativa={pose.boca === "aberta"} transicao={transicao}>
-                    <path d="M-5.6 -1.6Q0 -2.4 5.6 -1.6Q5.2 5.6 0 5.8Q-5.2 5.6 -5.6 -1.6Z" fill={TINTA} />
+                    <path d="M-6.6 -2Q0 -3 6.6 -2Q6.2 6.2 0 6.4Q-6.2 6.2 -6.6 -2Z" fill={TINTA} />
+                    <path d="M-3.5 4.2Q0 1.4 3.5 4.2Q2 5.7 0 5.7Q-2 5.7 -3.5 4.2Z" fill="hsl(12 84% 68%)" />
                   </BocaForma>
                   <BocaForma ativa={pose.boca === "falando"} transicao={transicao}>
                     {/* tagarela: a boquinha abre e fecha em sílabas —
@@ -644,7 +504,6 @@ function BlobSvg({ estado, tamanho, seguirCursor = true, estatico = false, sorri
                 </g>
               </motion.g>
             )}
-          </g>
           </g>
 
           {/* "zZ" do sono: dois zetas subindo alternados acima da
@@ -736,256 +595,6 @@ function BocaForma({
       transition={{ default: transicao, opacity: FADE }}
     >
       {children}
-    </motion.g>
-  );
-}
-
-/** o olho não é uma elipse fixa: duas cúbicas (topo/base) deixam cada
- *  expressão morfar o formato — base entrando na tagarelice, topo caindo
- *  em curva no sono. Cúbica, não quadrática: a
- *  tangente nas laterais é vertical, então as pontas ficam redondas
- *  (a versão com Q saía em cúspide e lia como losango). A estrutura do
- *  path é sempre a mesma pra transição interpolar os números */
-const olhoPath = (rx: number, ry: number, topo: number, baixo: number) =>
-  `M ${-rx} 0C${-rx} ${-ry * 1.333 * topo} ${rx} ${-ry * 1.333 * topo} ${rx} 0C${rx} ${ry * 1.333 * baixo} ${-rx} ${ry * 1.333 * baixo} ${-rx} 0Z`;
-
-function Olho({
-  lado,
-  cx,
-  cy,
-  rx,
-  ry,
-  pose,
-  ox,
-  oy,
-  hx,
-  abertura,
-  transicao,
-  detalhe,
-  ciliosMini,
-}: {
-  lado: -1 | 1;
-  cx: number;
-  cy: number;
-  rx: number;
-  ry: number;
-  pose: Pose;
-  ox: MotionValue<number>;
-  oy: MotionValue<number>;
-  hx: MotionValue<number>;
-  abertura: MotionValue<number>;
-  transicao: Transition;
-  detalhe: boolean;
-  ciliosMini: boolean;
-}) {
-  const oval = pose.forma === "oval";
-  const arco = pose.forma === "arco";
-  const aperto = pose.forma === "aperto";
-  const fenda = pose.forma === "fenda";
-  const h = ry * 2;
-  // assimetria por lado: cético (🤨) tem sobrancelhas em direções
-  // opostas e a pálpebra de cima descendo só num olho
-  const topo = lado === 1 ? pose.topoDir : pose.olhoTopo;
-  const sobrancelha = lado === -1 ? pose.sobrancelhaEsq : pose.sobrancelhaDir;
-  const brava = lado === -1 ? pose.bravaEsq : pose.bravaDir;
-
-  // cílios: dois traços curtos no canto externo superior, na raiz do
-  // contorno do olho (pontos da cúbica do topo em t≈0,85 e t≈0,75). Quando a
-  // pálpebra desce além da raiz, eles montam na borda dela — é a pálpebra
-  // que carrega os cílios. Seguem a escala do oval à mão (o grupo de escala
-  // do olho ancora no centro do próprio desenho, não no deles)
-  const palp = detalhe ? pose.palpebra : -1;
-  const borda = (fator: number) => -fator * ry + 2 * ry * palp;
-  const r1x = lado * 0.88 * rx * pose.sx;
-  const r1y = Math.max(-0.51 * ry * topo * pose.sy, borda(0.86));
-  const r2x = lado * (ciliosMini ? 0.55 : 0.69) * rx * pose.sx;
-  const r2y = Math.max(-0.75 * ry * topo * pose.sy, borda(0.85));
-  const cilio1 = `M${r1x} ${r1y}q${lado * 1.5} ${-1.5} ${lado * 3.8} ${-1.3}`;
-  const cilio2 = `M${r2x} ${r2y}q${lado * 1.1} ${-1.8} ${lado * 2.8} ${-2.4}`;
-  // na piscada eles somem junto (o olho achata em ~120ms; um traço
-  // flutuando sem olho embaixo leria como sujeira)
-  const ciliosVisiveis = useTransform(abertura, (v) =>
-    Math.min(1, Math.max(0, (v - 0.35) / 0.5)),
-  );
-
-  return (
-    <motion.g style={{ x: ox, y: oy }}>
-      <g transform={`translate(${cx} ${cy})`}>
-        {/* inclinação da expressão: o canto interno pende no sono e na
-            raiva — fill-box ancora o giro no próprio olho */}
-        <motion.g
-          initial={false}
-          animate={{ rotate: lado * pose.olhoTilt }}
-          transition={transicao}
-          style={{ transformBox: "fill-box", transformOrigin: "center" }}
-        >
-        <motion.g
-          initial={false}
-          animate={{ scaleX: oval ? pose.sx : 0.8, scaleY: oval ? pose.sy : 0.25, opacity: oval ? 1 : 0 }}
-          transition={{ default: transicao, opacity: FADE }}
-        >
-          <motion.g style={{ scaleY: abertura, transformOrigin: "50% 60%" }}>
-            <motion.path
-              initial={false}
-              animate={{ d: olhoPath(rx, ry, topo, pose.olhoBaixo) }}
-              transition={transicao}
-              fill={TINTA}
-            />
-            {/* brilho em TODOS os tamanhos — o olho fica vivo até no mini.
-                pálpebra baixa: o brilho encolhe e desce pra continuar
-                dentro da tinta (pálpebra muito baixa → some) */}
-            <motion.g
-              style={{ x: hx, transformBox: "fill-box", transformOrigin: "center" }}
-              initial={false}
-              animate={{
-                opacity: pose.forma === "oval" && topo >= 0.35 ? 1 : 0,
-                y: topo < 0.75 ? ry * 0.15 : 0,
-                scale: topo < 0.75 ? 0.82 : 1,
-              }}
-              transition={{ opacity: FADE, default: transicao }}
-            >
-              <circle cx={rx * 0.34} cy={-ry * 0.4} r={rx * 0.36} fill="#fff" />
-              <motion.circle
-                cx={-rx * 0.3}
-                cy={ry * 0.32}
-                r={rx * 0.2}
-                fill="#fff"
-                initial={false}
-                animate={{ opacity: pose.brilhoExtra ? 0.9 : 0 }}
-                transition={FADE}
-              />
-            </motion.g>
-          </motion.g>
-        </motion.g>
-
-        {detalhe && (
-          <motion.g
-            initial={false}
-            animate={{ y: pose.palpebra * h }}
-            transition={transicao}
-            style={{ transformOrigin: "50% 100%" }}
-          >
-            {/* a pálpebra herda o fill do grupo do corpo; a borda é curva
-                (desce no meio), não um corte reto — ao baixar ela abraça o
-                olho como pálpebra de verdade */}
-            <path
-              d={`M${-rx * 2} ${-ry - 16}H${rx * 2}V${-ry}Q0 ${-ry * 0.65} ${-rx * 2} ${-ry}Z`}
-            />
-          </motion.g>
-        )}
-
-      {/* cílios: o par no detalhe; nas escalas pequenas um traço só mais
-          grosso (o segundo lia como borrão) */}
-      <motion.g
-        initial={false}
-        animate={{ opacity: oval ? 1 : 0 }}
-        transition={{ opacity: FADE }}
-      >
-        <motion.g style={{ opacity: ciliosVisiveis }}>
-          <motion.path
-            initial={false}
-            animate={{ d: cilio1 }}
-            transition={transicao}
-            fill="none"
-            stroke={TINTA}
-            strokeWidth={ciliosMini ? 2.5 : 1.9}
-            strokeLinecap="round"
-          />
-          <motion.path
-            initial={false}
-            animate={{ d: cilio2 }}
-            transition={transicao}
-            fill="none"
-            stroke={TINTA}
-            strokeWidth={ciliosMini ? 2.2 : 1.7}
-            strokeLinecap="round"
-          />
-        </motion.g>
-      </motion.g>
-
-      {/* sobrancelha aflita: canto interno pra cima (só no erro) */}
-      {detalhe && (
-        <motion.g
-          initial={false}
-          animate={{ opacity: sobrancelha ? 1 : 0, y: sobrancelha ? 0 : 2 }}
-          transition={{ default: transicao, opacity: FADE }}
-        >
-          <path
-            d={`M${lado * 5} ${-ry - 3}L${-lado * 4.2} ${-ry - 6.4}`}
-            fill="none"
-            stroke={TINTA}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-          />
-        </motion.g>
-      )}
-
-      {/* sobrancelha brava: canto interno pra baixo (irritado de bichinho) */}
-      {detalhe && (
-        <motion.g
-          initial={false}
-          animate={{ opacity: brava ? 1 : 0, y: brava ? 0 : -2 }}
-          transition={{ default: transicao, opacity: FADE }}
-        >
-          <path
-            d={`M${lado * 5} ${-ry - 6.8}L${-lado * 4.2} ${-ry - 3}`}
-            fill="none"
-            stroke={TINTA}
-            strokeWidth={2.4}
-            strokeLinecap="round"
-          />
-        </motion.g>
-      )}
-
-      {/* felicidade: olho vira um arco ^ */}
-      <motion.g
-        initial={false}
-        animate={{ opacity: arco ? 1 : 0, y: arco ? 0 : 3, scale: arco ? 1 : 0.8 }}
-        transition={{ default: transicao, opacity: FADE }}
-      >
-        <path
-          d={`M${-rx * 1.2} ${ry * 0.15}Q0 ${-ry * 0.95} ${rx * 1.2} ${ry * 0.15}`}
-          fill="none"
-          stroke={TINTA}
-          strokeWidth={detalhe ? 4.4 : 6}
-          strokeLinecap="round"
-        />
-      </motion.g>
-
-      {/* tonto: olhos apertados > < apontando pro nariz — o "ai" de quem
-          levou um susto, lê em qualquer tamanho e não gira sem parar */}
-      <motion.g
-        initial={false}
-        animate={{ opacity: aperto ? 1 : 0, scaleX: aperto ? 1 : 0.6 }}
-        transition={{ default: transicao, opacity: FADE }}
-      >
-        <path
-          d={`M${lado * rx * 0.75} ${-ry * 0.5}L${-lado * rx * 0.55} 0L${lado * rx * 0.75} ${ry * 0.5}`}
-          fill="none"
-          stroke={TINTA}
-          strokeWidth={detalhe ? 4 : 5.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </motion.g>
-
-      {/* sono: olho fechado = uma curva de pontas arredondadas que pende
-          suavemente pro meio — preenchido lia como raiva, linha lê sono */}
-      <motion.g
-        initial={false}
-        animate={{ opacity: fenda ? 1 : 0, y: fenda ? 0 : 3 }}
-        transition={{ default: transicao, opacity: FADE }}
-      >
-        <path
-          d={`M${-rx * 0.8} ${ry * 0.1}Q0 ${ry * 0.85} ${rx * 0.8} ${ry * 0.1}`}
-          fill="none"
-          stroke={TINTA}
-          strokeWidth={detalhe ? 4.4 : 5.8}
-          strokeLinecap="round"
-        />
-      </motion.g>
-        </motion.g>
-      </g>
     </motion.g>
   );
 }

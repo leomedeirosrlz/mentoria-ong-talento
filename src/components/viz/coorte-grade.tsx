@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { GradeCoorte } from "@/lib/adocao";
 import { cn } from "@/lib/utils";
+import { fundoLima, textoSobreLima } from "./celula-lima";
 
 /* Mesma família sequencial do MapaCalor (--brand-lime sobre --card): a
  * gramática do kit é uma cor por pergunta, e "quanto fica" aqui é a mesma
@@ -11,12 +12,7 @@ import { cn } from "@/lib/utils";
  * janelas e coortes entre si. O clamp é defesa de render: pct>1 (dado
  * impossível que ainda chegou) gerava color-mix inválido e a célula
  * ficava nua — quem corrige o número exibido é a camada de dados. */
-const PREENCHIMENTO = (pct: number) =>
-  `color-mix(in oklab, var(--brand-lime) ${Math.round(10 + Math.min(1, Math.max(0, pct)) * 85)}%, var(--card))`;
-
-/* Acima do limiar o número vira tinta da marca (fill já é majoritariamente
- * lima nos dois temas — o par ink-sobre-lima é o do botão primary). */
-const LIMIAR_TINTA = 0.6;
+const PREENCHIMENTO = fundoLima;
 
 const PCT_TXT = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -51,7 +47,7 @@ export function CoorteGrade({
   if (grade.linhas.length === 0 || grade.semanas <= 0) {
     return (
       <p className={cn("text-sm text-muted-foreground", className)}>
-        Ainda não há coortes suficientes pra medir retorno.
+        Ainda é cedo para saber quem volta.
       </p>
     );
   }
@@ -65,15 +61,15 @@ export function CoorteGrade({
     >
       <div
         role="region"
-        aria-label="Grade de retenção por coorte. Role horizontalmente"
+        aria-label="Quem voltou, por semana de entrada. Role horizontalmente"
         tabIndex={0}
         className="scroll-fina overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <table className="w-full border-separate border-spacing-0">
           <caption className="sr-only">
-            Retenção semanal por coorte: para cada semana de entrada, a % de
-            pessoas ativas nas semanas seguintes sobre o total da coorte.
-            Células ausentes são semanas que ainda não chegaram.
+            Para cada semana de entrada, quantas das pessoas que começaram
+            voltaram nas semanas seguintes, em %. Espaços vazios são semanas
+            que ainda não chegaram.
           </caption>
           <thead>
             <tr>
@@ -81,7 +77,7 @@ export function CoorteGrade({
                 scope="col"
                 className="sticky left-0 z-10 border-r border-border/60 bg-card py-1 pr-2 text-left text-xs font-medium text-muted-foreground"
               >
-                coorte
+                começaram em
               </th>
               {semanas.map((s) => (
                 <th
@@ -124,17 +120,13 @@ export function CoorteGrade({
                             // fica e o overflow-x-auto resolve
                             "block rounded-[5px] px-1 py-1 text-xs tabular-nums sm:text-[11px]",
                             "transition-shadow group-hover/cel:ring-1 group-hover/cel:ring-inset group-hover/cel:ring-foreground/25",
-                            pct > 0 ? "font-semibold" : "text-muted-foreground/60"
+                            pct > 0
+                              ? cn("font-semibold", textoSobreLima(pct))
+                              : "text-muted-foreground/60"
                           )}
                           style={
                             pct > 0
-                              ? {
-                                  background: PREENCHIMENTO(pct),
-                                  color:
-                                    pct >= LIMIAR_TINTA
-                                      ? "var(--brand-ink)"
-                                      : undefined,
-                                }
+                              ? { background: PREENCHIMENTO(pct) }
                               : undefined
                           }
                         >
@@ -165,8 +157,8 @@ export function CoorteGrade({
         mais
       </p>
       <p className="mt-2 text-xs text-muted-foreground">
-        % de pessoas de cada coorte ativas na semana; colunas vazias são
-        semanas que ainda não chegaram.
+        De quem começou em cada semana, quantos voltaram depois. Espaços
+        vazios são semanas que ainda não chegaram.
       </p>
     </div>
   );

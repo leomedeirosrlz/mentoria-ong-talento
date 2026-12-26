@@ -74,7 +74,7 @@ export function SuaSemanaPlano({
     mentor && f.cta === "Confirmar data" && proximoPasso
       ? jaMarcado
         ? `Ele já está marcado, mas o plano sugere ${diaCurto(proximoPasso.data)}. Se confirmar essa data, o encontro muda de dia.`
-        : `Falta a data do ${proximoPasso.numero}º encontro no plano. Sugestão: ${diaCurto(proximoPasso.data)}.`
+        : `Falta confirmar a data do ${proximoPasso.numero}º encontro no plano. Sugestão: ${diaCurto(proximoPasso.data)}.`
       : f.texto;
   const mostraConfirmar =
     f.cta !== "Ver e responder" &&
@@ -168,7 +168,7 @@ export function SuaSemanaPlano({
                   size: "lg",
                 }),
                 "group",
-                faixa && "flex-1 bg-card sm:flex-none"
+                faixa && "flex-1 sm:flex-none"
               )}
             >
               Ver o plano

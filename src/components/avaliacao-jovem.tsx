@@ -48,7 +48,7 @@ export function AvaliacaoJovemResumo({
       {avaliacao.pedir_apoio ? (
         <Badge
           variant="outline"
-          className="shrink-0 border-[var(--danger)] text-[var(--danger)]"
+          className="shrink-0 border-[var(--danger)] text-[var(--danger-text)]"
         >
           <HandHeart size={12} data-icon="inline-start" aria-hidden />
           pediu ajuda
@@ -374,7 +374,7 @@ export function VozDoJovemCard({
             </p>
           )}
           {pedidoAjuda && (
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--danger)]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--danger-text)]">
               <HandHeart size={13} aria-hidden />
               Pedido de ajuda em aberto: o atendimento é da coordenação.
             </p>

@@ -10,6 +10,8 @@ import {
   ROTA_SUPERFICIE,
   ROTULO_PAPEL,
   ROTULO_SUPERFICIE,
+  SEM_ANTERIOR,
+  poucasPessoas,
   type LinhaSuperficie,
 } from "@/lib/adocao";
 
@@ -89,12 +91,16 @@ export function TabelaSuperficies({
   linhas,
   janela,
   agora,
+  comparavel,
 }: {
   linhas: LinhaSuperficie[];
   janela: number;
   /** relógio da seção — o "há N min" e os slots da tendência compartilham
    *  o mesmo agora do resto do painel */
   agora: number;
+  /** a coleta cobre o período inteiro? Sem isso a seta comparava a metade
+   *  recente com dias em que nada era registrado */
+  comparavel: boolean;
 }) {
   const [ord, setOrd] = useState<Ordem>({ col: "gestos", dir: -1 });
 
@@ -143,7 +149,7 @@ export function TabelaSuperficies({
         series={[
           {
             valores,
-            rotulo: `gestos por dia em ${nome}`,
+            rotulo: `ações por dia em ${nome}`,
           },
         ]}
         min={0}
@@ -151,7 +157,7 @@ export function TabelaSuperficies({
         eixo={false}
         altura={28}
         compacto
-        ariaLabel={`tendência diária de gestos em ${nome}: ${valores
+        ariaLabel={`ações por dia em ${nome}: ${valores
           .map((v) => v ?? 0)
           .join(", ")}`}
       />
@@ -185,7 +191,7 @@ export function TabelaSuperficies({
     <>
       <div
         role="region"
-        aria-label="Uso por superfície. Role horizontalmente"
+        aria-label="Uso de cada tela. Role horizontalmente"
         tabIndex={0}
         className="scroll-fina overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -193,7 +199,7 @@ export function TabelaSuperficies({
           <thead>
             <tr className="text-xs text-muted-foreground">
               <th scope="col" className="py-1 pr-3 font-medium">
-                superfície
+                tela
               </th>
               <th
                 scope="col"
@@ -206,7 +212,7 @@ export function TabelaSuperficies({
                 }
                 className="px-2 py-1 text-right font-medium"
               >
-                {cabecalho("gestos", "gestos", "gestos no período")}
+                {cabecalho("gestos", "ações", "ações no período")}
               </th>
               <th
                 scope="col"
@@ -219,13 +225,13 @@ export function TabelaSuperficies({
                 }
                 className="px-2 py-1 text-right font-medium"
               >
-                {cabecalho("pessoas", "pessoas", "pessoas únicas")}
+                {cabecalho("pessoas", "pessoas", "pessoas diferentes")}
               </th>
               <th scope="col" className="px-2 py-1 font-medium">
                 papéis
               </th>
               <th scope="col" className="px-2 py-1 text-right font-medium">
-                tendência
+                dia a dia
               </th>
               <th
                 scope="col"
@@ -260,7 +266,9 @@ export function TabelaSuperficies({
                     {FMT_INT.format(l.gestos)}
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">
-                    {FMT_INT.format(l.pessoas)}
+                    {poucasPessoas(l.pessoas)
+                      ? "poucas"
+                      : FMT_INT.format(l.pessoas)}
                   </td>
                   <td className="px-2 py-1.5">
                     <span className="flex flex-wrap gap-1">
@@ -280,7 +288,9 @@ export function TabelaSuperficies({
                     {valores && (
                       <div className="flex items-center justify-end gap-2">
                         <div className="w-20">{spark(l, valores)}</div>
-                        <BadgeTendencia delta={deltaTendencia(valores)} />
+                        <BadgeTendencia
+                          delta={comparavel ? deltaTendencia(valores) : null}
+                        />
                       </div>
                     )}
                   </td>
@@ -293,6 +303,10 @@ export function TabelaSuperficies({
           </tbody>
         </table>
       </div>
+
+      {!comparavel && (
+        <p className="mt-2 text-xs text-muted-foreground">{SEM_ANTERIOR}.</p>
+      )}
 
       {/* mobile: a tabela vira lista — nome (link), gestos·pessoas e a
           meta "N papéis · há N dias" à esquerda; spark+badge à direita.
@@ -315,9 +329,10 @@ export function TabelaSuperficies({
                 )}
                 <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   {FMT_INT.format(l.gestos)}{" "}
-                  {l.gestos === 1 ? "gesto" : "gestos"} ·{" "}
-                  {FMT_INT.format(l.pessoas)}{" "}
-                  {l.pessoas === 1 ? "pessoa" : "pessoas"}
+                  {l.gestos === 1 ? "ação" : "ações"} ·{" "}
+                  {poucasPessoas(l.pessoas)
+                    ? "poucas pessoas"
+                    : `${FMT_INT.format(l.pessoas)} pessoas`}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {l.papeis.length}{" "}
@@ -329,7 +344,9 @@ export function TabelaSuperficies({
                 <div className="w-20 shrink-0">
                   {spark(l, valores)}
                   <div className="mt-0.5 text-right">
-                    <BadgeTendencia delta={deltaTendencia(valores)} />
+                    <BadgeTendencia
+                    delta={comparavel ? deltaTendencia(valores) : null}
+                  />
                   </div>
                 </div>
               )}
@@ -340,7 +357,7 @@ export function TabelaSuperficies({
 
       {linhas.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          Nenhuma superfície com uso neste recorte.
+          Nenhuma tela foi usada com esses filtros.
         </p>
       )}
     </>

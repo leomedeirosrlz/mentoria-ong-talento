@@ -346,7 +346,7 @@ export function PdmDupla({
       </div>
 
       {/* ---------- Declaração de Visão ---------- */}
-      <div className="mt-4 rounded-xl border border-[var(--brand-lime)]/40 bg-[var(--brand-lime)]/8 p-3.5 sm:p-4">
+      <div className="mt-4 rounded-xl bg-[var(--brand-lime)]/12 p-3.5 sm:p-4">
         <p className="text-sm font-semibold">Declaração de Visão</p>
         {doc.visao ? (
           <>

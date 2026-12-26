@@ -43,9 +43,8 @@ export function CartaoErro({
         <WarningCircle size={32} className="mx-auto text-muted-foreground" />
         <p className="mt-2 font-medium">Algo deu errado</p>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Ocorreu um erro inesperado ao carregar esta página. Tente de novo.
-          Se continuar, saia e entre de novo — é o que resolve sessão
-          vencida. Se o problema persistir, fale com{" "}
+          A página não abriu. Toque em “Tentar de novo”. Se você tem conta e
+          continuar assim, saia e entre de novo. Se não resolver, fale com{" "}
           {tom === "equipe" ? "a equipe do Realiza.vc" : "a coordenação"}.
         </p>
         <div className="mt-4 flex flex-col items-stretch gap-2">

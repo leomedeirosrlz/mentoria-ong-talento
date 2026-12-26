@@ -67,6 +67,7 @@ import {
   type OcupadoRotulado,
 } from "@/lib/sugestoes-encontro";
 import { cn, ERRO_JA_ACEITA } from "@/lib/utils";
+import { ESCOLHA_IRMA } from "@/components/ui/escolha";
 
 /** "19:00" da grade do especialista — derivado do formatDiaHora pra ficar
  *  no fuso do programa (os helpers de ciclo.ts todos usam America/Sao_Paulo;
@@ -259,10 +260,9 @@ export function ContraPropostaForm({
                           : undefined
                     }
                     className={cn(
-                      "inline-flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-lg border border-input bg-card px-2 text-sm font-semibold tabular-nums transition-colors",
-                      "peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-hover:bg-muted peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50",
-                      compat &&
-                        "border-[var(--warn)]/70 bg-[var(--role-mentorado)]/15"
+                      ESCOLHA_IRMA,
+                      "min-w-14 px-2 tabular-nums",
+                      compat && "bg-[var(--destaque-suave)]"
                     )}
                   >
                     {horaCurta(sl)}

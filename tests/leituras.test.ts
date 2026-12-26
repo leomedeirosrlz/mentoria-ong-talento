@@ -312,7 +312,7 @@ describe("leituraAdocao", () => {
       resumo: { ...resumo, gestos: 70, gestos_prev: 100 },
     });
     const queda = a.find((x) => x.titulo.includes("caiu"));
-    expect(queda?.metrica).toContain("70 gestos");
+    expect(queda?.metrica).toContain("70 ações");
   });
 });
 

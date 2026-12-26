@@ -43,21 +43,29 @@ export function EnderecoCivilFields({
     cidade: e?.cidade ?? "",
     uf: e?.uf ?? "",
   });
+  const naBusca = useRef(end);
   const busca = useBuscaCep({
     cepInicial: e?.cep,
+    onBusca: () => {
+      naBusca.current = end;
+    },
     onEndereco: (endereco) => {
       // Uma busca em voo pode terminar depois do toggle pro exterior — ela
       // nunca deve reescrever o endereço internacional nem alimentar os
       // campos BR simples do hospedeiro.
       if (exterior) return;
-      setEnd((atual) => ({
-        ...atual,
-        logradouro: endereco.logradouro,
-        bairro: endereco.bairro,
-        ...(compacto
-          ? {}
-          : { cidade: endereco.cidade, uf: endereco.uf }),
-      }));
+      const antes = naBusca.current;
+      setEnd((atual) => {
+        // campo mexido depois que a busca saiu é da pessoa, não do ViaCEP
+        const vale = (k: "logradouro" | "bairro" | "cidade" | "uf") =>
+          atual[k] === antes[k] ? endereco[k] : atual[k];
+        return {
+          ...atual,
+          logradouro: vale("logradouro"),
+          bairro: vale("bairro"),
+          ...(compacto ? {} : { cidade: vale("cidade"), uf: vale("uf") }),
+        };
+      });
       onEndereco?.(endereco);
     },
   });

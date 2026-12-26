@@ -34,7 +34,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
+import { filterChipCls } from "@/components/ui/filter-chip";
 import { NovoChamadoDialog } from "@/components/novo-chamado-dialog";
 import { ChamadoDetalhe } from "@/components/chamado-detalhe";
 import {
@@ -268,7 +268,7 @@ export function ChamadosApp({
                   <legend className="text-xs font-medium text-muted-foreground">
                     Categoria
                   </legend>
-                  <FilterChipRow className="mt-2 gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {(["todas", ...categoriasPresentes] as const).map((v) => (
                       <Button
                         key={v}
@@ -280,7 +280,7 @@ export function ChamadosApp({
                         {v === "todas" ? "Todas" : CHAMADO_CATEGORIA_LABEL[v]}
                       </Button>
                     ))}
-                  </FilterChipRow>
+                  </div>
                 </fieldset>
               )}
               <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm md:pointer-fine:min-h-8">
@@ -318,7 +318,7 @@ export function ChamadosApp({
         <div
           role="tablist"
           aria-label="Recorte da fila"
-          className="mb-3 flex rounded-lg bg-muted p-0.5"
+          className="mb-3 flex rounded-[0.875rem] bg-muted p-1 shadow-[var(--trilho)]"
         >
           {ABAS.map(({ v, rotulo }, i) => (
             <Button
@@ -330,9 +330,9 @@ export function ChamadosApp({
               onClick={() => setAba(v)}
               onKeyDown={(e) => teclaAba(e, i)}
               className={cn(
-                "h-auto min-h-11 flex-1 gap-1.5 rounded-md px-2 md:pointer-fine:min-h-8",
+                "h-auto min-h-11 flex-1 gap-1.5 rounded-[0.625rem] px-2 md:pointer-fine:min-h-8",
                 aba === v
-                  ? "bg-foreground text-background hover:bg-foreground hover:text-background"
+                  ? "bg-(--tecla-fundo) font-semibold text-foreground shadow-[var(--tecla)] hover:bg-(--tecla-fundo)"
                   : "text-muted-foreground"
               )}
             >
@@ -340,7 +340,7 @@ export function ChamadosApp({
               <span
                 className={cn(
                   "text-xs tabular-nums",
-                  aba === v ? "text-background/70" : "text-muted-foreground"
+                  aba === v ? "text-foreground/70" : "text-muted-foreground"
                 )}
               >
                 {contAba[v]}

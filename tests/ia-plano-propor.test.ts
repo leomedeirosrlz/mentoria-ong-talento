@@ -4,6 +4,7 @@
 // O run usa contextoPlanoCom/getCicloEventosPlano, que leem pelo client
 // de serviço — mockado aqui pras fixtures não tocarem rede.
 
+import { ecoarPrevia } from "./ecoar-previa";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -181,18 +182,20 @@ const RPC_ALHEIO = {
 
 type PapelPropor = "coordenacao" | "supervisor" | "mentor_dpp" | "mentorado";
 
-const propor = (
+const propor = async (
   supabase: SupabaseClient,
   papeis: PapelPropor[],
   args: Record<string, unknown> = {}
-) =>
-  executarTool(
+) => {
+  await ecoarPrevia(supabase, "plano_propor", { dupla_id: DUPLA_ID, ...args });
+  return executarTool(
     "plano_propor",
     { dupla_id: DUPLA_ID, confirmacao_id: "cid-1", ...args },
     supabase,
     "chat",
     papeis
   );
+};
 
 const prever = (
   supabase: SupabaseClient,

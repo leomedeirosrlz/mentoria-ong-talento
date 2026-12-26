@@ -14,7 +14,7 @@ export function ResolverApoioButton({ registroId, duplaId }: { registroId: strin
     <Button
       size="sm"
       variant="outline"
-      className="border-[var(--danger)]/50 text-[var(--danger)] shrink-0"
+      className="border-[var(--danger)]/50 text-[var(--danger-text)] shrink-0"
       disabled={pending}
       onClick={() =>
         start(async () => {

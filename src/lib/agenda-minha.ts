@@ -515,6 +515,14 @@ function itensDaDupla(
     if (d.status === "ativa") {
       if (e.status === "agendado" || e.status === "remarcado") {
         if (link && acontecendo) acoes.push("entrar");
+        // começou, já dá pra registrar (o servidor aceita desde o início)
+        if (
+          inicio != null &&
+          inicio <= agoraMs &&
+          !e.regularizado &&
+          !encontroTemConteudo(e, cobertos)
+        )
+          acoes.push("registrar");
         // remarcar segue disponível em qualquer agendado futuro — o mesmo
         // AgendarEncontroDialog da ficha/agenda semanal, não um fluxo novo
         acoes.push("remarcar");

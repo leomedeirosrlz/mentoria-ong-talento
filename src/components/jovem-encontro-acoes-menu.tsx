@@ -59,6 +59,8 @@ export function EncontroLinhaAcoes({
   meId = null,
   futuro = false,
   sugestoes = null,
+  rotulo,
+  temMedia,
 }: {
   e: JovemEncontro;
   /** ms do render da página — o "futuro" do gesto é o da listagem; a RPC
@@ -79,6 +81,9 @@ export function EncontroLinhaAcoes({
   /** Pacote do motor de sugestões — o remarcar do DPP ganha chips de
    *  dia/hora quando vem. */
   sugestoes?: SeletorSugestoes | null;
+  /** Vão pro diálogo de avaliação que o "Já aconteceu" abre. */
+  rotulo?: string;
+  temMedia?: boolean;
 }) {
   const [dialog, setDialog] = useState<DialogId | null>(null);
 
@@ -238,7 +243,13 @@ export function EncontroLinhaAcoes({
         </a>
       )}
       {aVista === "aconteceu" && (
-        <AconteceuJovem encontroId={e.id} sessao={esp} variant="outline" />
+        <AconteceuJovem
+          encontro={e}
+          sessao={esp}
+          variant="outline"
+          rotulo={rotulo}
+          temMedia={temMedia}
+        />
       )}
       {tem.editarLink && (
         <EditarLinkDialog
@@ -257,7 +268,11 @@ export function EncontroLinhaAcoes({
           sugestoes={sugestoes}
           trigger={
             aVista === "remarcar" ? (
-              <Button variant={vencido ? "ghost" : "outline"} size="sm">
+              <Button
+                variant={vencido ? "ghost" : "outline"}
+                size="sm"
+                data-guia={agendadoFuturo ? "jovem-opcoes" : undefined}
+              >
                 <CalendarDots size={15} aria-hidden />
                 Remarcar encontro
               </Button>
@@ -316,14 +331,26 @@ export function EncontroLinhaAcoes({
           onOpenChange={aVista === "nao" ? undefined : aoMudar("nao")}
         />
       )}
-      <AcoesMenu
-        itens={itens}
-        label={
-          esp
-            ? `Ações da sessão de ${formatDiaMes(e.data_hora ?? e.realizado_em)}`
-            : `Ações: ${e.numero}º encontro`
-        }
-      />
+      {itens.length > 0 && (
+        // âncora do guia: só onde há o que remarcar adiante
+        <span
+          className="inline-flex"
+          data-guia={
+            agendadoFuturo && itens.some((i) => i.id === "remarcar")
+              ? "jovem-opcoes"
+              : undefined
+          }
+        >
+          <AcoesMenu
+            itens={itens}
+            label={
+              esp
+                ? `Ações da sessão de ${formatDiaMes(e.data_hora ?? e.realizado_em)}`
+                : `Ações: ${e.numero}º encontro`
+            }
+          />
+        </span>
+      )}
     </>
   );
 }

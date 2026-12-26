@@ -22,7 +22,7 @@ export function SiteFooter({
     return (
       <footer
         className={cn(
-          "border-t-2 border-[var(--brand-lime)] bg-[var(--brand-ink)]",
+          "bg-[var(--brand-ink)]",
           className
         )}
       >
@@ -36,7 +36,7 @@ export function SiteFooter({
               <span className="text-[var(--role-mentorado)]">.</span>
               <span className="text-[var(--brand-lime)]">VC</span>
             </span>
-            <span className="text-xs not-italic text-white/50">
+            <span className="text-xs not-italic text-white/70">
               Programa de Mentoria Social
             </span>
           </p>

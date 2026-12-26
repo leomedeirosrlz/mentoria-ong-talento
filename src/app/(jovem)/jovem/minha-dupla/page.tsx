@@ -29,6 +29,7 @@ import {
 } from "@/lib/queries-jovem";
 import { turmaLonga } from "@/lib/turma";
 import type { EncontroStatus } from "@/lib/types";
+import { encontrosPrevistos } from "@/lib/proximo-encontro";
 
 export const metadata: Metadata = { title: "Minha dupla" };
 
@@ -117,14 +118,7 @@ export default async function MinhaDuplaPage() {
   };
 
   const futurosIds = new Set(
-    encontrosDaDupla
-      .filter(
-        (e) =>
-          (e.status === "agendado" || e.status === "remarcado") &&
-          e.data_hora &&
-          new Date(e.data_hora).getTime() >= agora
-      )
-      .map((e) => e.id)
+    encontrosPrevistos(encontrosDaDupla, new Date(agora)).map((e) => e.id)
   );
   const proximos = encontrosDaDupla.filter((e) => futurosIds.has(e.id)).slice(0, 3);
   // tudo que não é futuro é histórico — inclusive o "estava marcado e
@@ -141,7 +135,7 @@ export default async function MinhaDuplaPage() {
     (e) =>
       (e.status === "agendado" || e.status === "remarcado") &&
       e.data_hora &&
-      new Date(e.data_hora).getTime() < agora
+      !futurosIds.has(e.id)
   );
   const pdm = duplaPdm?.id ? await getPdmResumo(duplaPdm.id).catch(() => null) : null;
   const nomeJovem = me.nome_social || me.nome;

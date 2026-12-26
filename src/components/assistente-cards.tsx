@@ -10,24 +10,42 @@
 // quadrado, sempre com rótulo. Dupla em dia é neutra; apoio é pill à
 // parte, nunca fatia. Entrada: .animate-enter com --i curto (≤300ms).
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, use, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   BookOpenText,
+  CalendarBlank,
+  CalendarCheck,
   CaretDown,
   CaretRight,
+  ChartBar,
+  ChartPieSlice,
   CheckCircle,
   Clock,
+  Compass,
+  HandHeart,
+  Handshake,
+  HourglassMedium,
   Lifebuoy,
+  ListChecks,
+  ListMagnifyingGlass,
+  NotePencil,
+  Path,
+  SealQuestion,
+  Student,
+  UsersThree,
   WarningCircle,
   WhatsappLogo,
+  type Icon,
 } from "@phosphor-icons/react";
 import type {
   UiAgenda,
   UiAgregado,
   UiBloco,
+  UiKind,
   UiCapacidade,
   UiChamados,
   UiCombinados,
@@ -44,15 +62,19 @@ import type {
   UiFontes,
   UiInstrumentos,
   UiPessoas,
+  UiHorarios,
   UiRegistros,
   UiSaude,
+  UiSintese,
 } from "@/lib/ia/ui";
 import { metaFonte } from "@/lib/ia/fontes";
 import {
   AVALIACAO_LABEL,
   CHAMADO_CATEGORIA_LABEL,
   CHAMADO_STATUS_LABEL,
+  DIAS_SEMANA_LABELS,
   DIFICULDADE_LABEL,
+  PERIODOS_LABELS,
   PROXIMO_PASSO_LABEL,
   TRILHA_LABEL,
   formatDate,
@@ -202,7 +224,7 @@ function Pill({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-1 text-[11px] font-semibold leading-none",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-[0.3125rem] text-xs font-semibold leading-none",
         PILL[tom]
       )}
     >
@@ -221,6 +243,52 @@ const PillApoio = () => (
   </Pill>
 );
 
+/** Selo do assunto no canto do cartão: numa conversa com várias respostas é
+ *  ele que diz do que se trata antes de ler o título. Neutro de propósito,
+ *  porque cor aqui é reservada à situação. */
+const SELO: Partial<Record<UiKind, Icon>> = {
+  saude: ChartPieSlice,
+  duplas: Handshake,
+  agenda: CalendarBlank,
+  registros: NotePencil,
+  fila: HourglassMedium,
+  capacidade: UsersThree,
+  pessoas: UsersThree,
+  agregado: ChartBar,
+  chamados: Lifebuoy,
+  instrumentos: Compass,
+  fontes: BookOpenText,
+  combinados: ListChecks,
+  jornada: Path,
+  pedidos: Student,
+  plano: Path,
+  plano_jovem: Path,
+  regularizacao: HandHeart,
+  confirmacao: SealQuestion,
+  horarios: CalendarCheck,
+  sintese: ListMagnifyingGlass,
+};
+const AssuntoCtx = createContext<UiKind | null>(null);
+
+const CHAVE_CONFIRMOU = "realiza-liza-confirmou";
+/** Quando a última ação foi confirmada nesta aba. Vai junto da pergunta
+ *  seguinte: o servidor guarda leituras por instantes, e a resposta depois de
+ *  um "Feito" não pode sair do que foi lido antes dele. */
+export function ultimaConfirmacao(): number | null {
+  try {
+    return Number(sessionStorage.getItem(CHAVE_CONFIRMOU)) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Continua a conversa a partir de um toque no cartão: manda a frase como se
+ *  a pessoa tivesse escrito. Sem provedor (galeria, teste) o cartão mostra o
+ *  mesmo conteúdo sem virar botão. */
+export const PedirParaLiza = createContext<((texto: string) => void) | null>(
+  null
+);
+
 /** Moldura de todo card: o container que as @-variants leem, título h3
  *  (o card vive dentro da resposta, abaixo do h2 da tela) e rodapé de
  *  navegação opcional. */
@@ -232,63 +300,61 @@ function Cartao({
   children,
 }: {
   titulo: ReactNode;
-  /** rótulo de contexto acima do título (cards de ação); com ele a meta
-   *  sobe pra linha do eyebrow e o título ganha a linha inteira */
+  /** rótulo de contexto acima do título (cards de ação) */
   eyebrow?: ReactNode;
   meta?: ReactNode;
   rodape?: ReactNode;
   children: ReactNode;
 }) {
   const id = useId();
-  const metaEl =
-    meta != null ? (
-      <div className="text-xs text-muted-foreground tabular-nums">{meta}</div>
-    ) : null;
+  const assunto = use(AssuntoCtx);
+  const Selo = assunto ? SELO[assunto] : undefined;
   return (
     <section
       aria-labelledby={id}
-      className="@container animate-enter min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card shadow-[var(--shadow-border)]"
+      className="@container animate-enter min-w-0 overflow-hidden rounded-[1.125rem] bg-card shadow-[var(--shadow-border)]"
     >
-      {eyebrow != null ? (
-        <header className="px-3 pt-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p className={EYEBROW}>{eyebrow}</p>
-            {metaEl}
-          </div>
-          <h3 id={id} className="mt-0.5 min-w-0 text-sm font-semibold leading-snug">
+      <header className="flex items-start gap-3 px-3.5 pt-3.5">
+        {Selo && (
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-muted text-foreground shadow-[var(--trilho)]"
+          >
+            <Selo size={18} weight="duotone" />
+          </span>
+        )}
+        <div className={cn("flex min-w-0 flex-1 flex-col justify-center", Selo && "min-h-9")}>
+          {eyebrow != null && <p className={EYEBROW}>{eyebrow}</p>}
+          <h3 id={id} className="min-w-0 text-[0.9375rem] font-semibold leading-snug text-balance">
             {titulo}
           </h3>
-        </header>
-      ) : (
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pt-2.5">
-          <h3 id={id} className="min-w-0 text-sm font-semibold leading-snug">
-            {titulo}
-          </h3>
-          {metaEl}
-        </header>
-      )}
-      <div className="px-3 pt-2 pb-3">{children}</div>
+          {meta != null && (
+            <div className="text-xs text-muted-foreground tabular-nums">{meta}</div>
+          )}
+        </div>
+      </header>
+      <div className="px-3.5 pt-3 pb-3.5">{children}</div>
       {rodape}
     </section>
   );
 }
 
-/** Rodapé com o atalho pra tela de origem — clicar fecha o painel (o pai
- *  cuida), então é Link puro. */
+/** Rodapé com o atalho pra tela de origem: a faixa inteira é o alvo do
+ *  toque. Clicar fecha o painel (o pai cuida), então é Link puro. */
 function Rodape({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <div className="border-t border-border/60 px-1.5 py-1">
-      <Link
-        href={href}
-        className={cn(
-          "inline-flex min-h-11 items-center gap-1 rounded-md px-1.5 text-xs font-semibold transition-colors hover:bg-muted md:min-h-8",
-          FOCO
-        )}
-      >
-        {children}
-        <CaretRight size={12} weight="bold" aria-hidden />
-      </Link>
-    </div>
+    <Link
+      href={href}
+      className="group/rodape flex min-h-11 items-center justify-between gap-2 border-t border-border/60 bg-muted/40 px-3.5 text-[0.8125rem] font-semibold transition-colors outline-none hover:bg-muted active:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      {children}
+      <CaretRight
+        size={14}
+        weight="bold"
+        aria-hidden
+        className="shrink-0 text-muted-foreground transition-transform duration-150 ease-snappy group-hover/rodape:translate-x-0.5"
+      />
+    </Link>
   );
 }
 
@@ -398,7 +464,15 @@ type Rotas = ReturnType<typeof rotas>;
 
 /** Um bloco → o card dele. `jovem` troca as rotas pras do mentorado; sem
  *  ele, a ficha sem situação (só o jovem recebe assim) já se identifica. */
-export function UiCard({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
+export function UiCard(props: { bloco: UiBloco; jovem?: boolean }) {
+  return (
+    <AssuntoCtx value={props.bloco.kind}>
+      <CartaoDoBloco {...props} />
+    </AssuntoCtx>
+  );
+}
+
+function CartaoDoBloco({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
   const ehJovem =
     jovem ?? (bloco.kind === "dupla" && bloco.semaforo === undefined);
   const r = rotas(ehJovem);
@@ -442,6 +516,10 @@ export function UiCard({ bloco, jovem }: { bloco: UiBloco; jovem?: boolean }) {
       return ehJovem ? null : <CardRegularizacao b={bloco} />;
     case "confirmacao":
       return <CardConfirmacao b={bloco} />;
+    case "horarios":
+      return <CardHorarios b={bloco} />;
+    case "sintese":
+      return <CardSintese b={bloco} r={r} />;
   }
 }
 
@@ -461,7 +539,7 @@ export function CardSaude({ b }: { b: UiSaude }) {
       meta={
         <Link
           href={rotaDuplas({ recorte: "andamento" })}
-          className={cn("rounded-sm underline-offset-2 hover:underline", FOCO)}
+          className={cn("-my-3 inline-block rounded-sm py-3 underline-offset-2 hover:underline", FOCO)}
         >
           <b className="font-semibold text-foreground">{c.em_andamento}</b> em
           andamento
@@ -491,10 +569,12 @@ export function CardSaude({ b }: { b: UiSaude }) {
           ariaLabel={`${c.em_andamento} em andamento: ${c.risco} em risco, ${c.atencao} em atenção, ${c.em_dia} em dia. ${c.apoio} com apoio aberto.`}
         />
       )}
-      <ul className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <Contagem n={c.risco} rotulo="em risco" dot="bg-[var(--danger)]" texto="text-[var(--danger-text)]" href={rotaDuplas({ recorte: "risco" })} />
-        <Contagem n={c.atencao} rotulo="em atenção" dot="bg-[var(--warn)]" texto="text-[var(--warn-text)]" href={rotaDuplas({ recorte: "atencao" })} />
-        <Contagem n={c.em_dia} rotulo="em dia" dot="bg-[var(--ok)]" texto="text-[var(--ok-text)]" />
+      <ul className="mt-3 grid grid-cols-3 gap-2">
+        <Numero n={c.risco} rotulo="em risco" ponto="bg-[var(--danger)]" texto="text-[var(--danger-text)]" href={rotaDuplas({ recorte: "risco" })} />
+        <Numero n={c.atencao} rotulo="atenção" ponto="bg-[var(--warn)]" texto="text-[var(--warn-text)]" href={rotaDuplas({ recorte: "atencao" })} />
+        <Numero n={c.em_dia} rotulo="em dia" ponto="bg-[var(--ok)]" texto="text-[var(--ok-text)]" />
+      </ul>
+      <ul className="mt-1.5 flex flex-wrap items-center gap-x-4 text-[0.8125rem] empty:hidden">
         {c.pausadas > 0 && (
           <Contagem
             n={c.pausadas}
@@ -528,12 +608,12 @@ export function CardSaude({ b }: { b: UiSaude }) {
             <Link
               href={rotaDuplas({ recorte: "apoio" })}
               className={cn(
-                "inline-flex min-h-7 items-center gap-1 rounded-full border px-2 text-xs font-semibold transition-colors hover:brightness-95",
-                PILL.info,
+                "inline-flex min-h-11 items-center gap-1 text-[0.8125rem] font-semibold underline-offset-2 hover:underline md:pointer-fine:min-h-8",
+                "rounded-sm text-[var(--info-text)]",
                 FOCO
               )}
             >
-              <Lifebuoy size={13} aria-hidden />
+              <Lifebuoy size={14} aria-hidden />
               <span className="tabular-nums">{c.apoio}</span> com apoio aberto
             </Link>
           </li>
@@ -555,6 +635,51 @@ export function CardSaude({ b }: { b: UiSaude }) {
         )}
       </div>
     </Cartao>
+  );
+}
+
+/** Número de situação em bloco: na conversa ele é a resposta, então ganha
+ *  tamanho de resposta e a área de toque do bloco inteiro. */
+function Numero({
+  n,
+  rotulo,
+  ponto,
+  texto,
+  href,
+}: {
+  n: number;
+  rotulo: string;
+  ponto: string;
+  texto: string;
+  href?: string;
+}) {
+  const corpo = (
+    <>
+      <b className={cn("text-xl leading-none font-semibold tabular-nums", n > 0 ? texto : "text-muted-foreground")}>{n}</b>{" "}
+      <span className="mt-1.5 flex items-center gap-1 text-xs leading-none text-muted-foreground">
+        <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", ponto)} />
+        {rotulo}
+      </span>
+    </>
+  );
+  const bloco = "flex min-h-15 flex-col justify-center rounded-[0.75rem] px-2.5 py-2";
+  return (
+    <li>
+      {href && n > 0 ? (
+        <Link
+          href={href}
+          className={cn(
+            bloco,
+            "bg-(--tecla-fundo) shadow-[var(--tecla)] transition-[box-shadow,translate] duration-100 ease-snappy hover:shadow-[var(--tecla-hover)] active:translate-y-[2px] active:shadow-[var(--tecla-apertada)]",
+            FOCO
+          )}
+        >
+          {corpo}
+        </Link>
+      ) : (
+        <div className={cn(bloco, "bg-muted/50")}>{corpo}</div>
+      )}
+    </li>
   );
 }
 
@@ -581,7 +706,7 @@ function Contagem({
     <li className="inline-flex items-center gap-1.5">
       <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", dot)} />
       {href && n > 0 ? (
-        <Link href={href} className={cn("rounded-sm underline-offset-2 hover:underline", FOCO)}>
+        <Link href={href} className={cn("inline-flex min-h-11 items-center gap-1 rounded-sm underline-offset-2 hover:underline md:pointer-fine:min-h-8", FOCO)}>
           {corpo}
         </Link>
       ) : (
@@ -600,27 +725,26 @@ function DestaqueLinha({ d, i }: { d: UiDuplaMini; i: number }) {
   return (
     <li
       style={passo(i)}
-      className="animate-enter relative rounded-lg border border-border/70 p-2.5 transition-colors hover:bg-muted/50"
+      className="animate-enter relative rounded-[0.875rem] bg-(--tecla-fundo) p-3 shadow-[var(--tecla)] transition-[box-shadow,translate] duration-100 ease-snappy hover:shadow-[var(--tecla-hover)] active:translate-y-[2px] active:shadow-[var(--tecla-apertada)]"
     >
       <Link
         href={rotaDupla(d.id)}
         aria-label={`Ver ficha da dupla de ${primeiroNome(d.mentorado)}`}
-        className={cn("absolute inset-0 z-10 rounded-lg", FOCO)}
+        className={cn("absolute inset-0 z-10 rounded-[0.875rem]", FOCO)}
       />
       <div className="flex flex-wrap items-center gap-1.5">
         <Pill tom={sit.tom}>{sit.rotulo}</Pill>
         {d.apoio && <PillApoio />}
         {/* decorativo: quem navega é o link esticado */}
         <span aria-hidden className="ml-auto inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground">
-          Ver ficha
-          <CaretRight size={11} weight="bold" />
+          <CaretRight size={14} weight="bold" />
         </span>
       </div>
       <p className="mt-1.5 text-sm font-semibold leading-snug">
         <DuplaNomes mentor={d.mentor ?? "Mentor a definir"} mentorado={d.mentorado ?? "Mentorado a definir"} />
       </p>
       {d.motivo && (
-        <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug" title={d.motivo}>
+        <p className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug" title={d.motivo}>
           {d.motivo}
         </p>
       )}
@@ -835,13 +959,13 @@ export function CardDupla({
           {b.apoio && <PillApoio />}
         </div>
       )}
-      {b.motivo && <p className="mt-1.5 text-[13px] leading-snug">{b.motivo}</p>}
+      {b.motivo && <p className="mt-1.5 text-[0.8125rem] leading-snug">{b.motivo}</p>}
 
       <EncontrosDupla b={b} tom={sit.tom} jovem={jovem} />
 
       {/* próximo passo da jornada: amarelo de destaque, nunca alerta */}
       {b.proximo && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-2.5 py-2 text-sm text-foreground">
+        <div className="mt-3 flex items-start gap-2 rounded-[0.75rem] border border-[var(--destaque-borda)] bg-[var(--destaque-suave)] px-3 py-2.5 text-sm text-foreground">
           <Clock size={16} aria-hidden className="mt-0.5 shrink-0" />
           <p className="min-w-0">
             <span className="block font-semibold">Próximo: encontro {b.proximo.numero}</span>
@@ -1262,12 +1386,12 @@ function CaminhoPlano({
                     <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums">
                       {valida(g.data) ? diaSemanaCurto(g.data) : "Sem data"}
                       {g.passos.length > 1 && (
-                        <span className="rounded-full bg-[var(--destaque)]/25 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                        <span className="rounded-full bg-[var(--destaque)]/25 px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
                           Com encontros juntos
                         </span>
                       )}
                       {g.passos.some((p) => p.acao === "travado") && (
-                        <span className="text-[10px] font-semibold text-[var(--ok-text)]">
+                        <span className="text-[11px] font-semibold text-[var(--ok-text)]">
                           já marcado
                         </span>
                       )}
@@ -1456,8 +1580,8 @@ export function CardPlano({ b, r = rotas(false) }: { b: UiPlano; r?: Rotas }) {
           {melhor ? (
             <>
               <p className="text-sm font-semibold leading-snug">
-                Com {melhor.rotulo}, em dia{" "}
-                {quandoTexto(melhor.data!, agora)}.
+                {melhor.rotulo.charAt(0).toUpperCase() + melhor.rotulo.slice(1)}: em dia{" "}
+                {quandoTexto(melhor.data!, agora).replace(/\.$/, "")}.
               </p>
               {b.data_projetada && valida(b.data_projetada) && (
                 <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -1905,6 +2029,192 @@ export function CardRegistros({ b, r = rotas(false) }: { b: UiRegistros; r?: Rot
   );
 }
 
+// ---------- horários em comum ----------
+
+/** O que falta quando não há horário: cada motivo tem uma saída diferente,
+ *  então nenhum deles vira "sem horários" genérico. */
+function semHorario(b: UiHorarios, jovem: string): { texto: string; pedir?: string; acao?: string } {
+  switch (b.situacao) {
+    case "falta_jovem":
+      return {
+        texto: `${jovem} ainda não marcou os horários livres.`,
+        pedir: `Escreva uma mensagem pedindo pra ${jovem} marcar os horários livres`,
+        acao: `Pedir pra ${jovem} marcar`,
+      };
+    case "falta_mentor":
+      return {
+        texto: "Falta você marcar os seus horários livres.",
+        pedir: "Quero marcar meus horários livres",
+        acao: "Marcar os meus",
+      };
+    case "faltam_os_dois":
+      return {
+        texto: `Nem você nem ${jovem} marcaram os horários livres ainda.`,
+        pedir: "Quero marcar meus horários livres",
+        acao: "Começar pelos meus",
+      };
+    case "sem_intersecao":
+      return {
+        texto: `Os horários de vocês não se cruzam na semana. Vale combinar um dia direto com ${jovem}.`,
+        pedir: `Escreva uma mensagem pra ${jovem} combinando um horário`,
+        acao: "Escrever pra combinar",
+      };
+    default:
+      return { texto: `Nenhum horário em comum nos próximos ${b.dias} dias.` };
+  }
+}
+
+export function CardHorarios({ b }: { b: UiHorarios }) {
+  const pedir = use(PedirParaLiza);
+  const agora = useAgora();
+  const jovem = (b.mentorado ?? "").split(" ")[0] || "o jovem";
+  const vazio = b.janelas.length ? null : semHorario(b, jovem);
+  const dias: { data: string; itens: UiHorarios["janelas"] }[] = [];
+  for (const j of b.janelas) {
+    const g = dias.at(-1);
+    if (g?.data === j.data) g.itens.push(j);
+    else dias.push({ data: j.data, itens: [j] });
+  }
+  return (
+    <Cartao
+      titulo={`Horários que batem com ${jovem}`}
+      meta={b.janelas.length ? `próximos ${b.dias} dias` : undefined}
+    >
+      {vazio ? (
+        <>
+          <p className="text-sm leading-snug">{vazio.texto}</p>
+          {pedir && vazio.pedir && (
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => pedir(vazio.pedir!)}>
+              {vazio.acao}
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <ul className="space-y-3">
+            {dias.map((g, i) => {
+              // meio-dia: a data é de calendário e não pode voltar um dia no fuso
+              const iso = `${g.data}T12:00:00-03:00`;
+              return (
+                <li key={g.data} style={passo(i + 1)} className="animate-enter">
+                  <p className={EYEBROW}>{rotuloDia(iso, agora)}</p>
+                  <ul className="mt-1.5 flex flex-wrap gap-2">
+                    {g.itens.map((j) => {
+                      const periodo = PERIODOS_LABELS[j.periodo];
+                      return (
+                        <li key={j.periodo}>
+                          {pedir && !j.ocupada ? (
+                            <Button
+                              variant="outline"
+                              aria-label={`Marcar com ${jovem} ${DIAS_SEMANA_LABELS[j.dia].toLowerCase()}, ${diaMesCurto(iso)}, ${periodo.toLowerCase()}`}
+                              onClick={() =>
+                                pedir(
+                                  `Quero marcar com ${jovem} ${DIAS_SEMANA_LABELS[j.dia].toLowerCase()}, ${j.data.slice(8, 10)}/${j.data.slice(5, 7)}, ${j.periodo === "manha" ? "de manhã" : j.periodo === "tarde" ? "à tarde" : "à noite"}`
+                                )
+                              }
+                            >
+                              {periodo}
+                            </Button>
+                          ) : (
+                            <span className="inline-flex min-h-11 items-center gap-1.5 rounded-[0.875rem] bg-muted px-3.5 text-sm text-muted-foreground md:pointer-fine:min-h-9">
+                              {periodo}
+                              {j.ocupada && <span className="text-xs">· você já tem encontro</span>}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Manhã é das 8h às 12h, tarde das 12h às 18h e noite das 18h às 22h.
+          </p>
+        </>
+      )}
+    </Cartao>
+  );
+}
+
+// ---------- síntese dos encontros ----------
+
+const TINTA_AVALIACAO: Record<string, string> = {
+  excelente: "bg-[var(--ok)]",
+  boa: "bg-[var(--brand-lime)]",
+  regular: "bg-[var(--warn)]",
+  baixa: "bg-[var(--danger)]",
+};
+
+export function CardSintese({ b, r = rotas(false) }: { b: UiSintese; r?: Rotas }) {
+  const apoio = b.linha.filter((l) => l.precisa_apoio).length;
+  const c = b.combinados;
+  return (
+    <Cartao
+      titulo={<DuplaNomes mentor={b.mentor ?? "Mentor"} mentorado={b.mentorado ?? "Mentorado"} />}
+      eyebrow="Síntese dos encontros"
+      rodape={<Rodape href={r.encontros(b.dupla_id)}>Ler os registros na ficha</Rodape>}
+    >
+      <dl className="grid grid-cols-3 gap-2">
+        {[
+          { rotulo: "encontros feitos", valor: String(b.realizados) },
+          { rotulo: c.pendentes === 1 ? "combinado aberto" : "combinados abertos", valor: String(c.pendentes) },
+          { rotulo: apoio === 1 ? "pedido de apoio" : "pedidos de apoio", valor: String(apoio) },
+        ].map((x) => (
+          <div key={x.rotulo} className="flex min-w-0 flex-col-reverse justify-end rounded-[0.75rem] bg-muted px-2.5 py-2">
+            <dt className="mt-1 text-xs leading-tight text-muted-foreground">{x.rotulo}</dt>
+            <dd className="text-xl leading-none font-semibold tabular-nums">{x.valor}</dd>
+          </div>
+        ))}
+      </dl>
+      {b.linha.length ? (
+        <>
+          <p className={cn(EYEBROW, "mt-4")}>Como cada encontro foi avaliado</p>
+          <ol className="mt-2 space-y-1.5">
+            {b.linha.map((l, i) => {
+              const dif = l.dificuldade && l.dificuldade !== "nenhuma" ? l.dificuldade : null;
+              return (
+                <li key={l.numero} style={passo(i + 1)} className="animate-enter flex items-baseline gap-2 text-sm">
+                  <span
+                    aria-hidden
+                    className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", (l.avaliacao && TINTA_AVALIACAO[l.avaliacao]) || "bg-border")}
+                  />
+                  <span className="shrink-0 font-medium tabular-nums">{l.numero}º</span>
+                  <span className="min-w-0 flex-1">
+                    {l.avaliacao ? AVALIACAO_LABEL[l.avaliacao] : "Sem avaliação"}
+                    {dif && <span className="text-muted-foreground"> · {DIFICULDADE_LABEL[dif].toLowerCase()}</span>}
+                    {l.precisa_apoio && <span className="text-muted-foreground"> · pediu apoio</span>}
+                  </span>
+                  {valida(l.realizado_em) && (
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{diaMesCurto(l.realizado_em!)}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <Vazio>Nenhum registro entregue ainda</Vazio>
+      )}
+      {(b.repete || c.vencidos > 0) && (
+        <ul className="mt-3 space-y-1 border-t border-border/60 pt-3 text-sm">
+          {b.repete && (
+            <li>
+              <b className="font-semibold">{DIFICULDADE_LABEL[b.repete.dificuldade]}</b> apareceu em {b.repete.vezes} encontros.
+            </li>
+          )}
+          {c.vencidos > 0 && (
+            <li>
+              {c.vencidos === 1 ? "1 combinado passou" : `${c.vencidos} combinados passaram`} do prazo.
+            </li>
+          )}
+        </ul>
+      )}
+    </Cartao>
+  );
+}
+
 // ---------- fila ----------
 
 function LinhaPessoa({
@@ -2035,11 +2345,11 @@ export function CardCapacidade({ b }: { b: UiCapacidade }) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Link
                   href={rotaPessoa(m.id)}
-                  className={cn("rounded-sm text-sm font-medium underline-offset-2 hover:underline", FOCO)}
+                  className={cn("-my-3 rounded-sm py-3 text-sm font-medium underline-offset-2 hover:underline", FOCO)}
                 >
                   {m.nome}
                 </Link>
-                <span className="rounded-full border border-border px-1.5 py-0.5 text-[10px] font-semibold leading-none text-muted-foreground">
+                <span className="rounded-full border border-border px-1.5 py-0.5 text-[11px] font-semibold leading-none text-muted-foreground">
                   {TRILHA_LABEL[m.trilha]}
                 </span>
                 <span className="ml-auto inline-flex items-center gap-1.5 text-xs">
@@ -2364,7 +2674,7 @@ function FonteItem({
             style={{ overflow: "clip" }}
           >
             <div className="border-t border-border/60 px-2.5 py-2">
-              <blockquote className="text-[13px] leading-relaxed">“{f.trecho}”</blockquote>
+              <blockquote className="text-[0.8125rem] leading-relaxed">“{f.trecho}”</blockquote>
               {meta.href && (
                 <Link
                   href={meta.href}
@@ -2514,7 +2824,9 @@ type DocFeito = {
   mentor: { nome: string | null; whatsapp: string | null } | null;
 };
 
-export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
+export function CardConfirmacao({ b: proposta }: { b: UiConfirmacao }) {
+  // a prévia é trocada quando o servidor acusa que os dados mudaram
+  const [b, setB] = useState(proposta);
   type Estado =
     | "pendente"
     | "enviando"
@@ -2527,9 +2839,12 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
   const [url, setUrl] = useState<string | null>(null);
   const [doc, setDoc] = useState<DocFeito | null>(null);
   const origem = useOrigem();
+  const router = useRouter();
   // o prazo visual espelha o do banco (a linha tem expira_em) — vencer
   // aqui poupa um clique fadado a falhar no servidor
-  const [expiraEm] = useState(() => Date.now() + b.expira_em_minutos * 60_000);
+  const [expiraEm, setExpiraEm] = useState(
+    () => Date.now() + b.expira_em_minutos * 60_000
+  );
   useEffect(() => {
     if (estado !== "pendente") return;
     const t = setTimeout(
@@ -2540,6 +2855,10 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
   }, [estado, expiraEm]);
 
   async function confirmar() {
+    if (b.simulada) {
+      setEstado("feito");
+      return;
+    }
     setEstado("enviando");
     setDetalhe(null);
     try {
@@ -2557,6 +2876,14 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
         | {
             ok?: boolean;
             erro?: string;
+            previa?: Pick<
+              UiConfirmacao,
+              | "confirmacao_id"
+              | "args"
+              | "resumo"
+              | "textos"
+              | "expira_em_minutos"
+            >;
             dados?: ({ url?: string | null } & Partial<DocFeito>) | null;
           }
         | null;
@@ -2583,6 +2910,19 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
             : null
         );
         setEstado("feito");
+        try {
+          sessionStorage.setItem(CHAVE_CONFIRMOU, String(Date.now()));
+        } catch {
+          // sem armazenamento, a leitura guardada vence sozinha em instantes
+        }
+        // a tela atrás da conversa ainda mostra o estado de antes
+        router.refresh();
+      } else if (j.previa) {
+        const nova = j.previa;
+        setB((antes) => ({ ...antes, textos: undefined, ...nova }));
+        setExpiraEm(Date.now() + nova.expira_em_minutos * 60_000);
+        setDetalhe(j.erro ?? null);
+        setEstado("pendente");
       } else {
         // o servidor é quem sabe: recusa de domínio consumiu a prévia e
         // inválida/expirada/usada já não prestava — as duas encerram o card
@@ -2597,20 +2937,46 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
 
   return (
     <Cartao
-      titulo="Confirmação pendente"
+      titulo={
+        estado === "feito"
+          ? "Pronto"
+          : estado === "pendente" || estado === "enviando"
+            ? "Posso fazer isso?"
+            : "Não foi feito"
+      }
       meta={
         estado === "pendente" || estado === "enviando"
-          ? `expira em ${b.expira_em_minutos} min`
+          ? `vale por ${b.expira_em_minutos} min`
           : undefined
       }
     >
-      <p className="text-sm leading-snug">{b.resumo}</p>
+      <p className="text-sm leading-snug whitespace-pre-line [overflow-wrap:anywhere]">
+        {b.resumo}
+      </p>
+      {b.textos?.map((t, i) => (
+        <div key={i} className="mt-2.5">
+          <p className={EYEBROW}>{t.rotulo}</p>
+          <div
+            role="region"
+            aria-label={t.rotulo}
+            tabIndex={0}
+            className={cn(
+              "mt-1 max-h-40 overflow-y-auto rounded-[0.75rem] bg-muted px-3 py-2 text-sm leading-snug whitespace-pre-wrap [overflow-wrap:anywhere]",
+              FOCO
+            )}
+          >
+            {t.texto}
+          </div>
+        </div>
+      ))}
       {estado === "feito" && doc ? (
         <BlocoDocFeito doc={doc} origem={origem} />
       ) : estado === "feito" ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-[var(--ok-text)]">
           <CheckCircle size={16} aria-hidden className="shrink-0" />
-          Feito.
+          {b.simulada
+            ? "Feito. Na demonstração nada é gravado."
+            : "Feito."}
           {url && (
             <a
               href={url}
@@ -2641,26 +3007,28 @@ export function CardConfirmacao({ b }: { b: UiConfirmacao }) {
         </p>
       ) : (
         <>
-          <div className="mt-2.5 flex items-center gap-2">
+          {detalhe && (
+            <p role="alert" className="mt-3 text-sm text-[var(--danger-text)]">
+              {detalhe}
+            </p>
+          )}
+          <div className="mt-3.5 flex items-center gap-2">
             <Button
-              size="sm"
               onClick={confirmar}
               disabled={estado === "enviando"}
+              className="flex-1 @sm:flex-none"
             >
-              {estado === "enviando" ? "Confirmando…" : "Confirmar"}
+              {estado === "enviando" ? "Fazendo…" : "Pode fazer"}
             </Button>
             <Button
-              size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setEstado("cancelado")}
               disabled={estado === "enviando"}
+              className="flex-1 @sm:flex-none"
             >
-              Cancelar
+              Agora não
             </Button>
           </div>
-          {detalhe && (
-            <p className="mt-2 text-xs text-[var(--danger-text)]">{detalhe}</p>
-          )}
         </>
       )}
     </Cartao>

@@ -22,6 +22,7 @@ import { sharedOg } from "@/lib/og";
 import { SITE_URL } from "@/lib/email";
 import type { DadosCivis } from "@/lib/types";
 import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 const DESCRICAO_ASSINATURA =
   "Assinatura eletrônica de documento do Programa de Mentoria Social · Realiza.vc.";
@@ -104,6 +105,20 @@ function EstadoLink({
   );
 }
 
+/** Saída dos links que não assinam mais. */
+function FalarComEquipe() {
+  return (
+    <p className="mt-4">
+      <a
+        href="mailto:mentoria@realiza.vc?subject=Link%20de%20assinatura"
+        className={buttonVariants({ variant: "outline", size: "sm" })}
+      >
+        Escrever para a equipe
+      </a>
+    </p>
+  );
+}
+
 export default async function AssinarTokenPage({
   params,
 }: {
@@ -117,10 +132,11 @@ export default async function AssinarTokenPage({
     return (
       <EstadoLink icon={LinkBreak} titulo="Link inválido" demo={demo}>
         <p>
-          Este link de assinatura não é válido. Ele pode ter sido copiado
-          incompleto ou substituído por um mais recente. Peça um novo link à
+          Este link de assinatura não abriu. Ele pode ter vindo incompleto ou
+          ter sido trocado por um mais recente. Peça um novo link à
           coordenação do programa.
         </p>
+        <FalarComEquipe />
       </EstadoLink>
     );
   }
@@ -131,7 +147,8 @@ export default async function AssinarTokenPage({
         <p>
           Este documento já foi assinado
           {info.assinado_em ? ` em ${formatDateTime(info.assinado_em)}` : ""}.
-          Guarde a via em PDF para seus registros.
+          Guarde a via em PDF para seus registros. Depois disso, pode fechar
+          esta página.
         </p>
         <p className="mt-4">
           <a
@@ -157,6 +174,7 @@ export default async function AssinarTokenPage({
           mais ser assinado por este link. Se você acha que isso é um engano,
           fale com a coordenação.
         </p>
+        <FalarComEquipe />
       </EstadoLink>
     );
   }
@@ -168,6 +186,7 @@ export default async function AssinarTokenPage({
           O prazo deste link de assinatura terminou. Peça um novo link à
           coordenação do programa; a assinatura leva poucos minutos.
         </p>
+        <FalarComEquipe />
       </EstadoLink>
     );
   }
@@ -240,7 +259,7 @@ export default async function AssinarTokenPage({
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       <main className="mx-auto w-full max-w-2xl flex-1 py-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
-        <Logo />
+        <CabecalhoPublico />
 
         {demo && <AvisoDemo className="mt-6" />}
 
@@ -280,6 +299,10 @@ export default async function AssinarTokenPage({
             </>
           )}
         </p>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          Quem pede é o Realiza.vc. Leva poucos minutos e, ao terminar, a via
+          em PDF fica disponível neste mesmo link.
+        </p>
         {/* índice da tarefa — mesmo passo a passo da página logada: cada
             âncora aponta pra seção que resolve aquele passo */}
         <nav aria-label="Etapas da assinatura" className="mt-4">
@@ -287,7 +310,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#termo"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 1 · Leia o documento
               </a>
@@ -295,7 +318,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#dados"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {ehVoluntario ? "2 · Confira seus dados" : "2 · Confira os dados"}
               </a>
@@ -303,7 +326,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#assinar"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 3 · Assine
               </a>

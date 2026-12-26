@@ -245,7 +245,7 @@ describe("convidarAcesso — jovem (mentorado)", () => {
 
     expect(res).toEqual({ ok: true, email: "bia@exemplo.org" });
     const msg = m.enviarEmailsIndividuais.mock.calls[0][0].mensagens[0];
-    expect(msg.subject).toBe("Sua jornada de mentoria começou");
+    expect(msg.subject).toBe("Confirme a sua entrada na mentoria");
     expect(msg.html).toContain("Bia"); // sauda o nome social
     // nome_social wins on "whose account it is"; the youth role is
     // mentorado (papelLabel)

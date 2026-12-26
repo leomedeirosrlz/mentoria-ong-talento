@@ -21,14 +21,12 @@ import {
   resumoCombinado,
   rotuloSessao,
   sessoesDoEscopo,
-  sugestaoPasso,
+  sugestoesDosPassos,
   type PlanoCombinado,
-  type SugestaoPasso,
 } from "@/lib/plano-combinado";
 import { DURACAO_SESSAO_MIN } from "@/lib/plano-em-dia.data";
 import {
   ocupadoEmChoque,
-  ocupadoReservaSugestao,
   partesSP,
   type OcupadoRotulado,
 } from "@/lib/sugestoes-encontro";
@@ -87,7 +85,6 @@ export function PlanoAcordosCard({
   realizados = [],
   recessos = [],
   sugestoes,
-  reservaHero,
   combinadoHref,
   whatsappHref,
   agruparSecundarias = false,
@@ -117,9 +114,6 @@ export function PlanoAcordosCard({
   /** Pacote do motor (perfil/grade/ocupados) — alimenta a sugestão da
    *  linha e os chips do "Outra data". Sem ele, date+time de step 900. */
   sugestoes?: SeletorSugestoes | null;
-  /** Sugestão exposta no cartão "Agendar encontro" — enquanto visível,
-   *  reserva o instante pros passos do plano (menos pro próprio nº). */
-  reservaHero?: { numero: number; data: string; hora: string } | null;
   /** Rota do documento do combinado (020) — "Ler o combinado" no card */
   combinadoHref?: string;
   /** deep link wa.me com template dinâmico (518) — sem provider */
@@ -290,15 +284,10 @@ export function PlanoAcordosCard({
         usa: decisaoLocal[r.cicloEventoId]!,
       }));
     iniciar(async () => {
-      const r =
-        acao === "aceitar" && decisoes.length > 0 && duplaId
-          ? await responderPlanoComRecesso(
-              plano.id,
-              acao,
-              decisoes,
-              duplaId
-            )
-          : await responderPlano(plano.id, acao, undefined, duplaId);
+      const r = await (acao === "aceitar" && decisoes.length > 0 && duplaId
+        ? responderPlanoComRecesso(plano.id, acao, decisoes, duplaId)
+        : responderPlano(plano.id, acao, undefined, duplaId)
+      ).catch(semRede);
       if ("error" in r) {
         setErro(r.error);
         return;
@@ -310,7 +299,7 @@ export function PlanoAcordosCard({
         toast.success(
           acao === "aceitar"
             ? "Plano aceito."
-            : "Plano encerrado. A equipe foi avisada."
+            : `Plano encerrado. ${nomeOutro} recebe um aviso.`
         );
       router.refresh();
     });
@@ -342,12 +331,6 @@ export function PlanoAcordosCard({
       new Date(`${data}T${hora}:00-03:00`),
       [
         ...ocupadosRotulados,
-        ...ocupadoReservaSugestao(
-          reservaHero,
-          numeros.includes(reservaHero?.numero ?? -1)
-            ? reservaHero?.numero
-            : null
-        ),
         ...ocupadosSugs(numeros),
       ],
       duracaoMin ?? 60
@@ -373,9 +356,11 @@ export function PlanoAcordosCard({
         undefined,
         undefined,
         duplaId
-      );
+      ).catch(semRede);
       if ("error" in r) {
         setErroPasso({ numero, texto: r.error });
+        // a recusa costuma ser tela velha: traz o que está na agenda
+        router.refresh();
         return;
       }
       setMarcados((m) => ({ ...m, [numero]: { data, hora } }));
@@ -403,9 +388,10 @@ export function PlanoAcordosCard({
         undefined,
         undefined,
         duplaId
-      );
+      ).catch(semRede);
       if ("error" in r) {
         setErroPasso({ numero: numeros[0], texto: r.error });
+        router.refresh();
         return;
       }
       setMarcados((m) => {
@@ -433,44 +419,32 @@ export function PlanoAcordosCard({
     ...(plano.passos ?? []).map((p) => p.data_nova),
     ...Object.values(marcados).map((m) => `${m.data}T${m.hora}:00-03:00`),
   ];
-  // dedup entre pendentes: percorridos na ordem da lista, cada sugestão
-  // entregue entra como ocupada pro seguinte — dois passos com a mesma
-  // data combinada (o clamp os iguala no min) não propõem o mesmo instante
-  const sugs = new Map<number, SugestaoPasso | null>();
-  {
-    const sugeridos: string[] = [];
-    for (const p of plano.escopo?.passos ?? []) {
-      if (aplicados.has(p.numero) || marcados[p.numero]) {
-        sugs.set(p.numero, null);
-        continue;
-      }
-      const g = grupoPorNumero.get(p.numero);
-      const sessao = grupoLivre(g);
-      // o grupo é um instante só: a âncora carrega a sugestão de 2h, os
-      // outros membros esperam por ela (sem CTA nem horário próprio)
-      if (sessao && g[0] !== p.numero) {
-        sugs.set(p.numero, null);
-        continue;
-      }
-      const sug = sugestaoPasso({
-        dataPasso: p.data,
+  const jaConfirmados = new Set([
+    ...aplicados.keys(),
+    ...Object.keys(marcados).map(Number),
+  ]);
+  // o jovem recebe a conta pronta do servidor; recalcular aqui, sem as
+  // grades, daria horário diferente do que o mentor vê
+  const prontas = sugestoes?.prontas;
+  const sugs = prontas
+    ? new Map(
+        (plano.escopo?.passos ?? []).map((p) => [
+          p.numero,
+          jaConfirmados.has(p.numero)
+            ? null
+            : (prontas.passos[p.numero] ?? null),
+        ])
+      )
+    : sugestoesDosPassos({
+        passos: plano.escopo?.passos ?? [],
+        marcados: jaConfirmados,
         hoje,
         janela,
         perfil: sugestoes?.perfil,
         disponibilidade: sugestoes?.disponibilidade,
-        ocupados: [
-          ...ocupadosBase,
-          ...ocupadoReservaSugestao(reservaHero, p.numero).map((o) => o.inicio),
-          ...sugeridos,
-        ],
-        duracaoMin: sessao
-          ? (p.duracao_min ?? DURACAO_SESSAO_MIN)
-          : sugestoes?.duracaoMin,
+        ocupados: ocupadosBase,
+        duracaoMin: sugestoes?.duracaoMin,
       });
-      sugs.set(p.numero, sug);
-      if (sug) sugeridos.push(`${sug.data}T${sug.hora}:00-03:00`);
-    }
-  }
   // os mesmos instantes pro choque do seletor, já com o rótulo do chip
   const ocupadosRotulados: OcupadoRotulado[] = [
     ...(sugestoes?.ocupados ?? []),
@@ -886,6 +860,12 @@ export function PlanoAcordosCard({
           </div>
         )}
 
+      {pendente && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Enviando...
+        </p>
+      )}
+
       {erro && (
         <p role="alert" className="text-sm text-destructive">
           {erro}
@@ -959,8 +939,8 @@ export function PlanoAcordosCard({
             <DialogTitle>Encerrar este plano?</DialogTitle>
           </DialogHeader>
           <DialogDescription className="leading-relaxed">
-            O plano deixa de valer e a equipe é avisada. Depois, um plano
-            novo pode nascer da conversa de vocês.
+            O plano deixa de valer e {nomeOutro} recebe um aviso. Depois,
+            vocês podem combinar um plano novo.
           </DialogDescription>
           <DialogFooter>
             <Button
@@ -1007,21 +987,22 @@ export function PlanoAcordosCard({
             duracaoMin: seletor.grupo
               ? (passoSeletor.duracao_min ?? DURACAO_SESSAO_MIN)
               : sugestoes.duracaoMin,
-            datas: datasDoPasso({
-              dataPasso: passoSeletor.data,
-              hoje,
-              janela,
-              ritmo: plano.escopo?.ritmo,
-              perfil: sugestoes.perfil,
-              disponibilidade: sugestoes.disponibilidade,
-              ocupados: ocupadosBase,
-              duracaoMin: seletor.grupo
-                ? (passoSeletor.duracao_min ?? DURACAO_SESSAO_MIN)
-                : sugestoes.duracaoMin,
-            }),
+            datas: prontas
+              ? (prontas.datas[passoSeletor.numero] ?? [])
+              : datasDoPasso({
+                  dataPasso: passoSeletor.data,
+                  hoje,
+                  janela,
+                  ritmo: plano.escopo?.ritmo,
+                  perfil: sugestoes.perfil,
+                  disponibilidade: sugestoes.disponibilidade,
+                  ocupados: ocupadosBase,
+                  duracaoMin: seletor.grupo
+                    ? (passoSeletor.duracao_min ?? DURACAO_SESSAO_MIN)
+                    : sugestoes.duracaoMin,
+                }),
             ocupados: [
               ...ocupadosRotulados,
-              ...ocupadoReservaSugestao(reservaHero, passoSeletor.numero),
               ...ocupadosSugs(seletor.grupo ?? [passoSeletor.numero]),
             ],
             janela,
@@ -1041,6 +1022,11 @@ export function PlanoAcordosCard({
     </div>
   );
 }
+
+/** A action não lança, mas a chamada dela sim quando a internet cai. */
+const semRede = () => ({
+  error: "Não consegui enviar. Confira a internet e toque de novo.",
+});
 
 /** "2h" / "1h30" / "45min" — a duração da sessão combinada na linha e na
  *  descrição do seletor. */

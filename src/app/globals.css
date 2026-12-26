@@ -22,6 +22,8 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  /* como texto, o vermelho cheio não fecha 4,5:1 sobre tinta nem no escuro */
+  --text-color-destructive: var(--danger-text);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -79,8 +81,11 @@
      card branco (WCAG 1.4.11 pede 3:1 pra fronteira de controle) */
   --input: hsl(75 8% 54%);
   --ring: hsl(78 58% 38%);
+  /* lima como TEXTO: o anel fica em ~3:1, bom pra contorno e não pra ler */
+  --lime-text: hsl(78 62% 27%);
   --brand-lime: hsl(78 54% 52%);
   --brand-ink: hsl(0 0% 20%);
+  --brand-amarelo: hsl(48 100% 60%);
   /* status: o fill (ponto, segmento, ícone) fica ≥3:1 no branco; o -text é a
      cor de texto (≥4,5:1 sobre o próprio -bg); -bg e -border são o pill. O
      estado é sempre dito por um rótulo de texto, nunca só pela cor */
@@ -184,6 +189,49 @@
   --chart-3: hsl(48 92% 50%);
   --chart-4: hsl(304 36% 35%);
   --chart-5: hsl(180 45% 34%);
+  /* relevo: o que tem borda grossa embaixo afunda ao tocar; o que é plano
+     não é botão. Três camadas: luz no topo, contorno e a aresta de baixo.
+     --*-apertada some com a aresta (o botão desce os mesmos px) */
+  --tecla-lima-fundo: linear-gradient(to bottom, color-mix(in oklch, var(--brand-lime), white 14%), var(--brand-lime) 62%);
+  --tecla-lima:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.5),
+    0 0 0 1px color-mix(in oklch, var(--brand-lime), black 20%),
+    0 3px 0 0 color-mix(in oklch, var(--brand-lime), black 30%),
+    0 6px 12px -4px hsl(78 40% 25% / 0.32);
+  --tecla-lima-apertada:
+    inset 0 2px 3px 0 hsl(78 60% 18% / 0.22),
+    0 0 0 1px color-mix(in oklch, var(--brand-lime), black 24%);
+  --tecla-fundo: var(--card);
+  --tecla:
+    inset 0 1px 0 0 hsl(0 0% 100%),
+    0 0 0 1px hsl(75 9% 79%),
+    0 2px 0 0 hsl(75 9% 74%),
+    0 4px 8px -3px hsl(75 20% 15% / 0.14);
+  --tecla-hover:
+    inset 0 1px 0 0 hsl(0 0% 100%),
+    0 0 0 1px color-mix(in oklch, var(--brand-lime), black 26%),
+    0 2px 0 0 color-mix(in oklch, var(--brand-lime), black 34%),
+    0 6px 12px -4px hsl(75 20% 15% / 0.18);
+  --tecla-apertada:
+    inset 0 2px 3px 0 hsl(75 20% 15% / 0.12),
+    0 0 0 1px hsl(75 9% 72%);
+  --tecla-perigo:
+    inset 0 1px 0 0 hsl(0 0% 100%),
+    0 0 0 1px var(--danger-border),
+    0 2px 0 0 color-mix(in oklch, var(--danger-border), black 12%),
+    0 4px 8px -3px hsl(0 50% 30% / 0.14);
+  --tecla-tinta:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.2),
+    0 0 0 1px hsl(0 0% 12%),
+    0 2px 0 0 hsl(0 0% 6%),
+    0 4px 8px -3px hsl(0 0% 0% / 0.3);
+
+  /* pílula da seção atual e trilho das abas: relevo raso, porque já estão
+     "apertadas" */
+  --tecla-pilula: inset 0 1px 0 0 hsl(0 0% 100% / 0.45), 0 0 0 1px color-mix(in oklch, var(--brand-lime), black 16%), 0 1px 0 0 color-mix(in oklch, var(--brand-lime), black 28%);
+  --tecla-pilula-amarela: inset 0 1px 0 0 hsl(0 0% 100% / 0.5), 0 0 0 1px color-mix(in oklch, var(--role-mentorado), black 14%), 0 1px 0 0 color-mix(in oklch, var(--role-mentorado), black 26%);
+  --trilho: inset 0 1px 2px 0 hsl(75 20% 15% / 0.12), inset 0 0 0 1px hsl(75 14% 20% / 0.06);
+
   --radius: 0.75rem;
   /* harmonia de raios dos banners da home e da trilha de marcos (BACKLOG dez/2026):
      --radius-banner unifica CartaoDestaque, BannerRetrospectiva e CardCampanha*;
@@ -248,6 +296,7 @@
   --input: hsl(75 8% 42%);
   /* anel de foco não pode sumir: lime clareado pra ~56% */
   --ring: hsl(78 50% 56%);
+  --lime-text: hsl(78 50% 62%);
 
   /* semáforo: base ~55-62% L (serve de fill e de texto solto ≥4,5:1 sobre
      card); -text ~72-76% L sobre o -bg virado tinta escura (~16% L);
@@ -321,6 +370,41 @@
   --viz-hatch-a: hsl(75 5% 26%);
   --viz-hatch-b: hsl(75 5% 34%);
 
+  --tecla-lima-fundo: linear-gradient(to bottom, color-mix(in oklch, var(--brand-lime), white 8%), color-mix(in oklch, var(--brand-lime), black 4%) 62%);
+  --tecla-lima:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.34),
+    0 0 0 1px color-mix(in oklch, var(--brand-lime), black 34%),
+    0 3px 0 0 color-mix(in oklch, var(--brand-lime), black 48%),
+    0 6px 12px -4px hsl(0 0% 0% / 0.6);
+  --tecla-lima-apertada:
+    inset 0 2px 3px 0 hsl(78 60% 10% / 0.4),
+    0 0 0 1px color-mix(in oklch, var(--brand-lime), black 34%);
+  --tecla-fundo: hsl(75 6% 19%);
+  --tecla:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.1),
+    0 0 0 1px hsl(75 6% 29%),
+    0 2px 0 0 hsl(75 8% 5%),
+    0 4px 8px -3px hsl(0 0% 0% / 0.5);
+  --tecla-hover:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.12),
+    0 0 0 1px color-mix(in oklch, var(--brand-lime), black 22%),
+    0 2px 0 0 hsl(75 8% 5%),
+    0 6px 12px -4px hsl(0 0% 0% / 0.55);
+  --tecla-apertada:
+    inset 0 2px 4px 0 hsl(0 0% 0% / 0.4),
+    0 0 0 1px hsl(75 6% 26%);
+  --tecla-perigo:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.08),
+    0 0 0 1px var(--danger-border),
+    0 2px 0 0 hsl(0 40% 8%),
+    0 4px 8px -3px hsl(0 0% 0% / 0.5);
+  --tecla-tinta:
+    inset 0 1px 0 0 hsl(0 0% 100%),
+    0 0 0 1px hsl(75 8% 70%),
+    0 2px 0 0 hsl(75 6% 46%),
+    0 4px 8px -3px hsl(0 0% 0% / 0.5);
+
+  --trilho: inset 0 1px 3px 0 hsl(0 0% 0% / 0.45), inset 0 0 0 1px hsl(0 0% 100% / 0.05);
   /* sombras: o ring preto 5-6% some no escuro → hairline branco sutil +
      drop preto denso; --shadow-inset afunda com sombra, não com luz */
   --shadow-border:
@@ -370,13 +454,13 @@
      Em @theme emite o token em :root e registra as utilities shadow-border /
      shadow-border-hover. Uso: shadow-[var(--shadow-border)] ou shadow-border. */
   --shadow-border:
-    0 0 0 1px hsl(0 0% 0% / 0.06),
-    0 1px 2px -1px hsl(0 0% 0% / 0.06),
-    0 4px 8px -2px hsl(0 0% 0% / 0.05);
+    0 0 0 1px hsl(75 14% 20% / 0.075),
+    0 1px 1px 0 hsl(75 20% 20% / 0.05),
+    0 8px 20px -12px hsl(75 24% 18% / 0.2);
   --shadow-border-hover:
-    0 0 0 1px hsl(0 0% 0% / 0.09),
-    0 1px 2px -1px hsl(0 0% 0% / 0.09),
-    0 4px 8px -2px hsl(0 0% 0% / 0.07);
+    0 0 0 1px hsl(75 14% 20% / 0.12),
+    0 2px 3px -1px hsl(75 20% 20% / 0.08),
+    0 14px 28px -14px hsl(75 24% 18% / 0.28);
   /* nível 2 — overlays transitórios (menus, popovers, selects, barras
      flutuantes). A 1ª camada já funciona como ring — dispensa ring-1. */
   --shadow-overlay:

@@ -40,7 +40,7 @@ describe("recorteKey — identidade canônica do recorte", () => {
   it("recorteTexto monta o rótulo humano", () => {
     expect(recorteTexto({ aba: "visao" })).toBe("Saúde");
     expect(recorteTexto({ aba: "adocao", janela: 30, papel: "mentor_dpp" })).toBe(
-      "Adoção · janela de 30 dias · Mentor DPP"
+      "Adoção · últimos 30 dias · Mentor DPP"
     );
   });
 });

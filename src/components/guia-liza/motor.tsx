@@ -8,13 +8,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { LizaBlob } from "@/components/liza/liza-blob";
 import { Button } from "@/components/ui/button";
-import { GUIAS, paradasPresentes, type Parada } from "@/lib/guia-liza";
+import {
+  GUIAS,
+  paradasPresentes,
+  type Parada,
+  type RastroGuia,
+} from "@/lib/guia-liza";
 import { toast } from "@/lib/toast";
 import {
+  acompanharPagina,
   contarFala,
   encerrarCandidato,
   lerEstado,
   marcarVisto,
+  novoRastro,
   registrarPaginaMostrada,
   useLoja,
   type Candidato,
@@ -99,7 +106,11 @@ function rolarAte(el: HTMLElement, alturaBalao: number) {
 }
 
 export function GuiaLiza({ candidato }: { candidato: Candidato }) {
-  const [paradas, setParadas] = useState<ParadaNaTela[] | null>(null);
+  const [pronto, setPronto] = useState<{
+    paradas: ParadaNaTela[];
+    /** null na porta: a fala que ela abre é que conta a abertura */
+    rastro: RastroGuia | null;
+  } | null>(null);
   const fechar = useCallback(
     () => encerrarCandidato(candidato.n),
     [candidato.n]
@@ -108,7 +119,7 @@ export function GuiaLiza({ candidato }: { candidato: Candidato }) {
   // espera a página assentar (stream, listas) antes de decidir o que há
   useEffect(() => {
     const { guia, forcado } = candidato;
-    const { formato, porta, paradas: doGuia } = GUIAS[guia];
+    const { formato, porta, paradas: doGuia, semAlvo } = GUIAS[guia];
     const lista = formato === "fala" ? (porta ? [porta.parada] : []) : doGuia;
     const inicio = performance.now();
     let antes = "";
@@ -128,30 +139,39 @@ export function GuiaLiza({ candidato }: { candidato: Candidato }) {
       if (formato === "fala" && lerEstado().falando > 0) return fechar();
       if (!presentes.length) {
         if (forcado)
-          toast.info(porta?.semAlvo ?? "Não há o que mostrar nesta tela agora.");
+          toast.info(
+            porta?.semAlvo ?? semAlvo ?? "Não há o que mostrar nesta tela agora."
+          );
         return fechar();
       }
       if (temModal()) return fechar();
+      let rastro: RastroGuia | null = null;
       if (formato === "pagina") {
         registrarPaginaMostrada();
         marcarVisto(guia);
+        rastro = novoRastro(
+          guia,
+          presentes.map((p) => p.chave),
+          forcado ? "pedido" : "auto"
+        );
+        acompanharPagina(candidato.n, rastro);
       }
-      setParadas(presentes);
+      setPronto({ paradas: presentes, rastro });
     };
     t = setTimeout(avaliar, 250);
     return () => clearTimeout(t);
   }, [candidato, fechar]);
 
-  return paradas ? (
-    <Passeio paradas={paradas} fechar={fechar} />
-  ) : null;
+  return pronto ? <Passeio {...pronto} fechar={fechar} /> : null;
 }
 
 function Passeio({
   paradas,
+  rastro,
   fechar,
 }: {
   paradas: ParadaNaTela[];
+  rastro: RastroGuia | null;
   fechar: () => void;
 }) {
   const fatos = useLoja().chegada?.fatos ?? {};
@@ -255,6 +275,8 @@ function Passeio({
     if (parada.avanca !== "toque") return;
     const ouvir = (e: MouseEvent) => {
       if (!acharAlvo(parada.alvo)?.contains(e.target as Node)) return;
+      // já: o que o toque abre (modal, outra rota) fecharia como "pulou"
+      if (!paradas.slice(indice + 1).length) rastro?.concluir();
       // depois do handler do próprio elemento
       setTimeout(() => {
         if (!avancar()) fechar();
@@ -262,13 +284,15 @@ function Passeio({
     };
     document.addEventListener("click", ouvir, true);
     return () => document.removeEventListener("click", ouvir, true);
-  }, [parada, avancar, fechar]);
+  }, [parada, paradas, indice, rastro, avancar, fechar]);
 
   // o foco vai pro balão a cada parada: é o que faz o leitor de tela ler
   const pronto = medida != null;
   useEffect(() => {
-    if (pronto) balao.current?.focus({ preventScroll: true });
-  }, [indice, pronto]);
+    if (!pronto) return;
+    balao.current?.focus({ preventScroll: true });
+    rastro?.chegar(paradas[indice].chave);
+  }, [indice, pronto, paradas, rastro]);
 
   const observarBalao = useCallback((el: HTMLDivElement | null) => {
     balao.current = el;
@@ -404,7 +428,9 @@ function Passeio({
                     size="lg"
                     className="min-h-11 min-w-28 px-5"
                     onClick={() => {
-                      if (ultima || !avancar()) sair();
+                      if (!ultima && avancar()) return;
+                      rastro?.concluir();
+                      sair();
                     }}
                   >
                     {ultima ? "Entendi" : "Próximo"}

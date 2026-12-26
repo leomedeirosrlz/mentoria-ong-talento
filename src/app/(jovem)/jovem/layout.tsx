@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AssistenteBolhaLazy } from "@/components/assistente-bolha-lazy";
 import { DemoBar } from "@/components/demo-bar";
+import { GuiaLizaHost } from "@/components/guia-liza/host";
 import { JovemShell } from "@/components/jovem-shell";
 import { TelaConta } from "@/components/telas-conta";
 import { getDemoData } from "@/lib/demo/data";
@@ -191,6 +192,7 @@ export default async function JovemLayout({
       <JovemAvaliacaoEncadeada />
       {demoFloat}
       <ProdutoTelemetry />
+      <GuiaLizaHost pessoa={me.id} demo={demo != null} />
     </JovemShell>
   );
 }

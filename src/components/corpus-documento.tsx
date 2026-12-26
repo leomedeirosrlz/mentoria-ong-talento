@@ -178,7 +178,7 @@ function TituloGrupo({
     <>
       {iconeTitulo(
         grupo.titulo,
-        cn("shrink-0", tom ? tom.forte : "text-[var(--ring)]")
+        cn("shrink-0", tom ? tom.forte : "text-[var(--lime-text)]")
       )}
       <a
         href={`#${grupo.anchor}`}
@@ -204,20 +204,16 @@ function TituloGrupo({
           <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
             {titulo}
           </span>
-          <span
-            aria-hidden
-            className={cn("mt-3 block h-[3px] w-12 rounded-full", tom.barra)}
-          />
         </div>
       </h2>
     );
   }
   return (
     <h2 id={grupo.anchor} className="group scroll-mt-20 md:scroll-mt-8">
-      <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ring)]">
+      <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ok-text)]">
         {rotulo}
       </span>
-      <span className="flex items-center gap-2.5 border-b-2 border-[var(--brand-lime)] pb-2 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+      <span className="flex items-center gap-2.5 border-b border-border pb-2 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
         {titulo}
       </span>
     </h2>
@@ -237,7 +233,7 @@ function TituloSub({
   return (
     <h3 id={s.anchor} className="group scroll-mt-20 md:scroll-mt-8">
       {eyebrow ? (
-        <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ring)]">
+        <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--lime-text)]">
           {eyebrow}
         </span>
       ) : null}
@@ -340,7 +336,7 @@ function SumarioItem({
           aria-hidden
           className={cn(
             "w-6 shrink-0 text-[11px] font-bold tabular-nums",
-            tom ? TOM_DOC[tom].forte : "text-[var(--ring)]"
+            tom ? TOM_DOC[tom].forte : "text-[var(--lime-text)]"
           )}
         >
           {String(num).padStart(2, "0")}

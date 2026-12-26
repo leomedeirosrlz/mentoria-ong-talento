@@ -202,10 +202,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       (r) => papeisIa.includes(r as AppRole)
     );
 
-  // guia na tela real (038): só os mentores têm conteúdo por enquanto
-  const ehMentor =
-    temPapel(me, "mentor_dpp") || temPapel(me, "mentor_especialista");
-
   return (
     <AppShell
       me={me}
@@ -232,9 +228,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         children,
         demoFloat,
         <ProdutoTelemetry key="telemetry" />,
-        ehMentor && (
-          <GuiaLizaHost key="guia" pessoa={me.id} demo={demo != null} />
-        ),
+        <GuiaLizaHost key="guia" pessoa={me.id} demo={demo != null} />,
       ])}
     </AppShell>
   );

@@ -230,7 +230,7 @@ describe("SuaSemanaPlano — CTA e pill por estado", () => {
     );
     const verPlano = alvo.querySelector('a[href="/duplas/d-1#plano-em-dia"]')!;
     expect(verPlano.className).not.toContain("bg-primary");
-    expect(verPlano.className).toContain("border-border");
+    expect(verPlano.className).toContain("bg-(--tecla-fundo)");
     desmontar();
   });
 

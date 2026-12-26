@@ -123,8 +123,8 @@ export function MentoradoSeletor({
               className={cn(
                 pillCls,
                 selecionada == null
-                  ? "bg-foreground text-background"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
+                  ? "bg-foreground text-background shadow-[var(--tecla-tinta)]"
+                  : "bg-(--tecla-fundo) text-foreground shadow-[var(--tecla)] hover:shadow-[var(--tecla-hover)]"
               )}
             >
               Todas
@@ -140,8 +140,8 @@ export function MentoradoSeletor({
               className={cn(
                 pillCls,
                 selecionada === f.id
-                  ? "bg-foreground text-background"
-                  : "bg-muted text-muted-foreground hover:text-foreground"
+                  ? "bg-foreground text-background shadow-[var(--tecla-tinta)]"
+                  : "bg-(--tecla-fundo) text-foreground shadow-[var(--tecla)] hover:shadow-[var(--tecla-hover)]"
               )}
             >
               {rotulo(f)}

@@ -108,7 +108,7 @@ export function RegistroDetalhe({
           {r.precisa_apoio && (
             <Badge
               variant="outline"
-              className="border-[var(--danger)]/60 text-xs text-[var(--danger)]"
+              className="border-[var(--danger)]/60 text-xs text-[var(--danger-text)]"
             >
               apoio solicitado
             </Badge>

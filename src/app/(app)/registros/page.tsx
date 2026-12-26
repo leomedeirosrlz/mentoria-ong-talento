@@ -567,7 +567,15 @@ export default async function RegistrosPage({
                     aria-current={ativo ? "page" : undefined}
                     className={pillCls(ativo)}
                   >
-                    {o.rotulo}
+                    {o.valor !== "ciclo" ? (
+                      // no celular as três opções cabem numa linha só
+                      <>
+                        <span className="max-sm:sr-only">Últimas </span>
+                        {o.rotulo.replace("Últimas ", "")}
+                      </>
+                    ) : (
+                      o.rotulo
+                    )}
                   </Link>
                 );
               })}
@@ -615,7 +623,7 @@ export default async function RegistrosPage({
                 href={`/registros?apoio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
                 scroll={false}
                 aria-current={filtros.apoio ? "true" : undefined}
-                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--danger)] underline underline-offset-4 transition-colors hover:text-[var(--danger)]/80"
+                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--danger-text)] underline underline-offset-4 transition-colors hover:text-[var(--danger)]/80"
               >
                 {alertas.apoio}{" "}
                 {alertas.apoio === 1 ? "apoio em aberto" : "apoios em aberto"}
