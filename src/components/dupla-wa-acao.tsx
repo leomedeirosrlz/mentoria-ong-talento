@@ -207,7 +207,9 @@ export function DuplaWaAcao({
         }
         className={cn(
           "w-11 shrink-0 px-0 md:w-auto md:px-3",
-          !waNudge && !nudge && "opacity-50"
+          // sem canal nenhum o botão ainda abre o texto pra copiar: perde cor
+          // e relevo, não legibilidade
+          !waNudge && !nudge && "border-dashed text-muted-foreground shadow-none"
         )}
       >
         {icone}

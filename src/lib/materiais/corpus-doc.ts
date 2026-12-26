@@ -571,7 +571,7 @@ export function refsDeEntradas(
 }
 
 const LINK_REF_CLS =
-  "font-medium text-[var(--ring)] underline decoration-[var(--ring)]/40 underline-offset-2 transition-colors hover:decoration-[var(--ring)]";
+  "font-medium text-[var(--lime-text)] underline decoration-[var(--ring)]/40 underline-offset-2 transition-colors hover:decoration-[var(--ring)]";
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

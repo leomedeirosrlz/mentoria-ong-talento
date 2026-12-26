@@ -48,7 +48,7 @@ export function AvaliacaoJovemResumo({
       {avaliacao.pedir_apoio ? (
         <Badge
           variant="outline"
-          className="shrink-0 border-[var(--danger)] text-[var(--danger)]"
+          className="shrink-0 border-[var(--danger)] text-[var(--danger-text)]"
         >
           <HandHeart size={12} data-icon="inline-start" aria-hidden />
           pediu ajuda

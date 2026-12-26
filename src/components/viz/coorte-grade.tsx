@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { GradeCoorte } from "@/lib/adocao";
 import { cn } from "@/lib/utils";
+import { fundoLima, textoSobreLima } from "./celula-lima";
 
 /* Mesma família sequencial do MapaCalor (--brand-lime sobre --card): a
  * gramática do kit é uma cor por pergunta, e "quanto fica" aqui é a mesma
@@ -11,15 +12,7 @@ import { cn } from "@/lib/utils";
  * janelas e coortes entre si. O clamp é defesa de render: pct>1 (dado
  * impossível que ainda chegou) gerava color-mix inválido e a célula
  * ficava nua — quem corrige o número exibido é a camada de dados. */
-const PREENCHIMENTO = (pct: number) =>
-  `color-mix(in oklab, var(--brand-lime) ${Math.round(10 + Math.min(1, Math.max(0, pct)) * 85)}%, var(--card))`;
-
-/* Acima do limiar o número vira tinta da marca (fill já é majoritariamente
- * lima nos dois temas — o par ink-sobre-lima é o do botão primary). */
-const LIMIAR_TINTA = 0.57;
-/** mais escura que a tinta da marca: no miolo da rampa, sobre o card escuro,
- *  ela não separava o número do fundo */
-const TINTA_CELULA = "color-mix(in oklab, var(--brand-ink), black 70%)";
+const PREENCHIMENTO = fundoLima;
 
 const PCT_TXT = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -127,17 +120,13 @@ export function CoorteGrade({
                             // fica e o overflow-x-auto resolve
                             "block rounded-[5px] px-1 py-1 text-xs tabular-nums sm:text-[11px]",
                             "transition-shadow group-hover/cel:ring-1 group-hover/cel:ring-inset group-hover/cel:ring-foreground/25",
-                            pct > 0 ? "font-semibold" : "text-muted-foreground/60"
+                            pct > 0
+                              ? cn("font-semibold", textoSobreLima(pct))
+                              : "text-muted-foreground/60"
                           )}
                           style={
                             pct > 0
-                              ? {
-                                  background: PREENCHIMENTO(pct),
-                                  color:
-                                    pct >= LIMIAR_TINTA
-                                      ? TINTA_CELULA
-                                      : undefined,
-                                }
+                              ? { background: PREENCHIMENTO(pct) }
                               : undefined
                           }
                         >

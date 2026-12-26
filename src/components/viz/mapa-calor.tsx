@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { intensidades, type GradeMatriz } from "@/lib/adocao";
 import { cn } from "@/lib/utils";
+import { fundoLima, textoSobreLima } from "./celula-lima";
 
 const FMT_INT = new Intl.NumberFormat("pt-BR");
 
@@ -10,17 +11,7 @@ const FMT_INT = new Intl.NumberFormat("pt-BR");
  * respiro pro número. O matiz é um só (--brand-lime): escala sequencial
  * nunca é arco-íris. A curva é sqrt, não linear: numa grade de máximo 60,
  * valores 1–5 caíam todos na faixa pálida e o miolo não se separava. */
-const PREENCHIMENTO = (i: number) =>
-  `color-mix(in oklab, var(--brand-lime) ${Math.round(10 + Math.sqrt(Math.min(1, Math.max(0, i))) * 85)}%, var(--card))`;
-
-/* Acima desta intensidade o número troca pra tinta da marca — o fill já é
- * majoritariamente lima nos dois temas (lima é constante de marca) e o par
- * ink-sobre-lima é o mesmo do botão primary. Abaixo fica --foreground, que
- * acompanha o tema sobre o fundo próximo do card. */
-const LIMIAR_TINTA = 0.32;
-/** mais escura que a tinta da marca: no miolo da rampa, sobre o card escuro,
- *  ela não separava o número do fundo */
-const TINTA_CELULA = "color-mix(in oklab, var(--brand-ink), black 70%)";
+const PREENCHIMENTO = (i: number) => fundoLima(Math.sqrt(Math.max(0, i)));
 
 /** O número da célula com a tinta certa pro fill atrás dele — é o miolo
  *  da td: quando `onCelula` existe o ButtonPrimitive vira a área clicável
@@ -41,8 +32,10 @@ function Numero({
   }
   return (
     <span
-      className="text-sm font-medium tabular-nums"
-      style={intensidade >= LIMIAR_TINTA ? { color: TINTA_CELULA } : undefined}
+      className={cn(
+        "text-sm font-medium tabular-nums",
+        textoSobreLima(Math.sqrt(Math.max(0, intensidade)))
+      )}
     >
       {texto}
     </span>

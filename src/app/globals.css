@@ -81,6 +81,8 @@
      card branco (WCAG 1.4.11 pede 3:1 pra fronteira de controle) */
   --input: hsl(75 8% 54%);
   --ring: hsl(78 58% 38%);
+  /* lima como TEXTO: o anel fica em ~3:1, bom pra contorno e não pra ler */
+  --lime-text: hsl(78 62% 27%);
   --brand-lime: hsl(78 54% 52%);
   --brand-ink: hsl(0 0% 20%);
   --brand-amarelo: hsl(48 100% 60%);
@@ -294,6 +296,7 @@
   --input: hsl(75 8% 42%);
   /* anel de foco não pode sumir: lime clareado pra ~56% */
   --ring: hsl(78 50% 56%);
+  --lime-text: hsl(78 50% 62%);
 
   /* semáforo: base ~55-62% L (serve de fill e de texto solto ≥4,5:1 sobre
      card); -text ~72-76% L sobre o -bg virado tinta escura (~16% L);

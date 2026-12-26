@@ -178,7 +178,7 @@ function TituloGrupo({
     <>
       {iconeTitulo(
         grupo.titulo,
-        cn("shrink-0", tom ? tom.forte : "text-[var(--ring)]")
+        cn("shrink-0", tom ? tom.forte : "text-[var(--lime-text)]")
       )}
       <a
         href={`#${grupo.anchor}`}
@@ -237,7 +237,7 @@ function TituloSub({
   return (
     <h3 id={s.anchor} className="group scroll-mt-20 md:scroll-mt-8">
       {eyebrow ? (
-        <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ring)]">
+        <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--lime-text)]">
           {eyebrow}
         </span>
       ) : null}
@@ -340,7 +340,7 @@ function SumarioItem({
           aria-hidden
           className={cn(
             "w-6 shrink-0 text-[11px] font-bold tabular-nums",
-            tom ? TOM_DOC[tom].forte : "text-[var(--ring)]"
+            tom ? TOM_DOC[tom].forte : "text-[var(--lime-text)]"
           )}
         >
           {String(num).padStart(2, "0")}

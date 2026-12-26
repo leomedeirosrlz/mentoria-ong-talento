@@ -171,10 +171,10 @@ export const TOM_DOC: Record<
 > = {
   lima: {
     banda: "bg-[var(--brand-lime)]/16",
-    forte: "text-[var(--ring)]",
+    forte: "text-[var(--lime-text)]",
     barra: "bg-[var(--brand-lime)]",
     chip: "bg-[var(--brand-lime)] text-[var(--brand-ink)]",
-    dot: "border-[var(--ring)]/45 bg-[var(--brand-lime)]/15 text-[var(--ring)]",
+    dot: "border-[var(--ring)]/45 bg-[var(--brand-lime)]/15 text-[var(--lime-text)]",
     trilho: "bg-[var(--ring)]/35",
   },
   destaque: {
@@ -215,7 +215,7 @@ const CALLOUT_TOM: Record<
   tip: {
     box: "border-[var(--brand-lime)] bg-[var(--brand-lime)]/20",
     Icone: Lightbulb,
-    iconeCls: "text-[var(--ring)]",
+    iconeCls: "text-[var(--lime-text)]",
   },
   note: {
     box: "border-[var(--pausa-border)] bg-muted italic text-muted-foreground",
@@ -234,7 +234,7 @@ function EncontroCard({ b }: { b: Extract<DocBloco, { kind: "encontro" }> }) {
       <span
         className={cn(
           "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em]",
-          encerramento ? "text-[var(--warn-text)]" : "text-[var(--ring)]"
+          encerramento ? "text-[var(--warn-text)]" : "text-[var(--lime-text)]"
         )}
       >
         <CalendarCheck size={13} aria-hidden />
@@ -364,7 +364,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
           <EnvelopeSimple
             size={16}
             aria-hidden
-            className="shrink-0 text-[var(--ring)]"
+            className="shrink-0 text-[var(--lime-text)]"
           />
           <span>
             <b className="font-semibold">Assunto:</b> {b.texto}
@@ -398,7 +398,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
             size={18}
             weight="fill"
             aria-hidden
-            className="mb-1 text-[var(--ring)]"
+            className="mb-1 text-[var(--lime-text)]"
           />
           <p
             className="text-sm italic leading-relaxed"
@@ -452,7 +452,7 @@ function DocBlocoView({ b, tom }: { b: DocBloco; tom: DocTom }) {
             // lime markers — the signature of the guide's lists
             b.ordenada === false
               ? "list-disc marker:text-[var(--brand-lime)]"
-              : "list-decimal marker:font-semibold marker:text-[var(--ring)]"
+              : "list-decimal marker:font-semibold marker:text-[var(--lime-text)]"
           )}
         >
           {b.itens.map((it, j) => (
@@ -503,7 +503,7 @@ function EmailCard({
         <EnvelopeSimple
           size={16}
           aria-hidden
-          className="shrink-0 text-[var(--ring)]"
+          className="shrink-0 text-[var(--lime-text)]"
         />
         <span className="min-w-0">
           <b className="font-semibold">Assunto:</b>{" "}
