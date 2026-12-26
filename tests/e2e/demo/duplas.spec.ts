@@ -39,8 +39,8 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     await expect(casas).toHaveCount(4);
     await expect(casas.nth(0)).toContainText("em risco");
     await expect(casas.nth(1)).toContainText("em atenção");
-    await expect(casas.nth(2)).toContainText("em dia");
-    await expect(casas.nth(3)).toContainText("apoio aberto");
+    await expect(casas.nth(2)).toContainText("apoio aberto");
+    await expect(casas.nth(3)).toContainText("em dia");
     // a definição da régua não fica na tela — mora no popover "Como
     // calculamos" (convenção: a interface não explica a si mesma)
     await page.getByRole("button", { name: "Como calculamos" }).click();
@@ -393,13 +393,14 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
     // o botão verde abre o preview da mensagem — "Abrir WhatsApp" (âncora
     // pro wa.me) e "Copiar texto" são o contrato do dialog
     const wa = cards
+      .filter({ hasText: "Caio Henrique" })
       .first()
       .locator(":scope > div > div.order-6")
       .getByRole("button", { name: /: ver a mensagem antes de enviar$/ });
     await wa.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    // o 1º card é o do Caio (pedido de apoio do jovem — "Chamar" o
+    // o card do Caio (pedido de apoio do jovem — "Chamar" o
     // mentorado, nunca cobrar o mentor). Apoio aberto é pendência
     // apontável: o preview traz os dois canais, o lembrete in-app e o
     // wa.me com o mesmo texto

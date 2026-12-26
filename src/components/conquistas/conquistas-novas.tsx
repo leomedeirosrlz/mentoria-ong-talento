@@ -43,6 +43,7 @@ export function ConquistasNovas({
   nivel,
   fontes,
   perfil,
+  compacto,
   className,
 }: {
   /** id do profile: a memória é por pessoa e o mesmo em toda página */
@@ -55,6 +56,9 @@ export function ConquistasNovas({
   fontes: Fonte[];
   /** só no perfil: habilita "Mostrar no perfil" */
   perfil?: { escolhidas: string[]; opcoes: OpcaoSelo[] };
+  /** o cartão chega depois da página: onde ele empurraria o resto, use a
+   *  versão de uma linha em um espaço reservado */
+  compacto?: boolean;
   className?: string;
 }) {
   const router = useRouter();
@@ -161,6 +165,7 @@ export function ConquistasNovas({
         festa={novas[0]}
         quantas={novas.length}
         abrir={() => setAberta(true)}
+        compacto={compacto}
         className={className}
       />
       <Comemoracao

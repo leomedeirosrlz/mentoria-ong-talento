@@ -985,10 +985,17 @@ export default async function JovemHome({
           pedidos: meusChamados.itens.length,
         }}
       />
-      <header>
-        <h1 className="text-base">
-          Olá, {primeiroNome}
-        </h1>
+      <header className="-my-2 flex min-h-12 items-center justify-between gap-3">
+        <h1 className="min-w-0 truncate text-base">Olá, {primeiroNome}</h1>
+        <ConquistasNovas
+          compacto
+          dono={me.id}
+          conquistas={conq.conquistas}
+          futuras={conq.futuras}
+          nivel={conq.nivel}
+          fontes={fontesConquista}
+          className="shrink-0"
+        />
       </header>
 
       {/* destaques abaixo da saudação e acima do card do próximo encontro */}
@@ -1033,14 +1040,6 @@ export default async function JovemHome({
         emCurso={duplaEmCurso}
         concluida={concluida}
         primeiroNome={primeiroNome}
-      />
-
-      <ConquistasNovas
-        dono={me.id}
-        conquistas={conq.conquistas}
-        futuras={conq.futuras}
-        nivel={conq.nivel}
-        fontes={fontesConquista}
       />
 
       <JovemParaFazer
