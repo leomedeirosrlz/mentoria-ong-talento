@@ -8,7 +8,10 @@ import {
   retencaoSemana1,
 } from "@/lib/adocao";
 import {
+  contaSemCopia,
   dadosFunilInstrumentos,
+  dadosTarefas,
+  origemDasDuplas,
   taxaResposta,
 } from "@/lib/relatorios/adocao";
 import { resumoAderencia } from "@/lib/relatorios/operacional";
@@ -212,6 +215,11 @@ describe("demora do registro", () => {
       medianaRetroativos: 60,
       separaRetroativos: true,
     });
+    // a dupla do remanejo traz os mesmos registros, com a data original
+    const nova = { ...dupla, id: "nova", remanejada_de: dupla.id } as Dupla;
+    expect(
+      resumoAderencia([dupla, nova], [], [], AGORA).demoraRegistro.registros
+    ).toBe(3);
   });
 });
 
@@ -268,5 +276,74 @@ describe("onde param no registro", () => {
         t("c", 3, { concluido: true }),
       ]).passoOndeParam
     ).toBeNull();
+  });
+});
+
+describe("o que foi feito", () => {
+  const duplas = [
+    { id: "a", remanejada_de: null },
+    { id: "b", remanejada_de: "a" },
+    { id: "c", remanejada_de: "b" },
+    { id: "z", remanejada_de: null },
+  ];
+
+  it("a cópia do remanejo conta uma vez, mesmo depois de dois remanejos", () => {
+    const fato = { numero: 1, quando: "2026-05-20T22:00:00Z" };
+    expect(
+      contaSemCopia(
+        [
+          { ...fato, duplaId: "a" },
+          // o PostgREST pode devolver o mesmo instante escrito de outro jeito
+          { ...fato, duplaId: "b", quando: "2026-05-20T22:00:00+00:00" },
+          { ...fato, duplaId: "c" },
+          { ...fato, duplaId: "z" },
+          { ...fato, duplaId: "c", numero: 2 },
+        ],
+        origemDasDuplas(duplas)
+      )
+    ).toBe(3);
+  });
+
+  it("vínculo em círculo não trava a conta", () => {
+    const origem = origemDasDuplas([
+      { id: "x", remanejada_de: "y" },
+      { id: "y", remanejada_de: "x" },
+    ]);
+    expect(origem("x")).toBe("y");
+  });
+
+  it("lê todas as páginas: mais de mil registros não param em mil", async () => {
+    const registros = Array.from({ length: 1500 }, (_, i) => ({
+      tema: "conversa",
+      reflexoes: null,
+      observacoes: null,
+      atividades: [],
+      created_at: new Date(AGORA.getTime() - i * 60_000).toISOString(),
+      encontro: { dupla_id: "z", numero: 1 },
+    }));
+    const tabelas: Record<string, unknown[]> = { duplas, registros };
+    const cliente = {
+      from(tabela: string) {
+        const linhas = tabelas[tabela] ?? [];
+        const q = {
+          select: () => q,
+          eq: () => q,
+          gte: () => q,
+          order: () => q,
+          range: async (de: number, ate: number) => ({
+            data: linhas.slice(de, ate + 1),
+            error: null,
+          }),
+          then: (ok: (r: unknown) => unknown) => ok({ count: 4, error: null }),
+        };
+        return q;
+      },
+    } as unknown as SupabaseClient;
+    expect(await dadosTarefas(cliente, atras(30))).toEqual({
+      encontros_realizados: 0,
+      registros_entregues: 1500,
+      avaliacoes_respondidas: 0,
+      combinados_concluidos: 4,
+    });
   });
 });

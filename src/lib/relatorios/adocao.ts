@@ -600,55 +600,131 @@ export type TarefasConcluidas = {
   combinados_concluidos: number;
 };
 
-async function contaDesde(
-  supabase: Supa,
-  tabela: string,
-  coluna: string,
-  desde: Date,
-  filtro?: [string, string]
-): Promise<number> {
-  let q = supabase
-    .from(tabela)
-    .select("id", { count: "exact", head: true })
-    .gte(coluna, desde.toISOString());
-  if (filtro) q = q.eq(filtro[0], filtro[1]);
-  const { count, error } = await q;
-  if (error) throw error;
-  return count ?? 0;
+async function todasAsLinhas<T>(
+  pagina: (
+    de: number,
+    ate: number
+  ) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; ; i += PAGINA_CRU) {
+    const { data, error } = await pagina(i, i + PAGINA_CRU - 1);
+    if (error) throw error;
+    const linhas = (data ?? []) as T[];
+    out.push(...linhas);
+    if (linhas.length < PAGINA_CRU) return out;
+  }
 }
 
-/** Só conta registro com algo escrito (mesma régua do resto do app). A
- *  cópia de remanejo mantém a data original e não entra de novo. */
-async function contaRegistros(supabase: Supa, desde: Date): Promise<number> {
-  const { data, error } = await supabase
-    .from("registros")
-    .select("tema, reflexoes, observacoes, atividades")
-    .gte("created_at", desde.toISOString());
-  if (error) throw error;
-  return (data ?? []).filter(registroTemConteudo).length;
+/** Dupla → a primeira da cadeia de remanejos. O remanejo copia encontros,
+ *  registros e avaliações com a data original e deixa os antigos no lugar:
+ *  sem voltar à origem, o mesmo encontro conta duas vezes. */
+export function origemDasDuplas(
+  duplas: { id: string; remanejada_de?: string | null }[]
+): (id: string) => string {
+  const pai = new Map(duplas.map((d) => [d.id, d.remanejada_de]));
+  return (id) => {
+    const vistas = new Set([id]);
+    let atual = id;
+    for (let p = pai.get(atual); p && !vistas.has(p); p = pai.get(p)) {
+      vistas.add(p);
+      atual = p;
+    }
+    return atual;
+  };
+}
+
+type FeitoCru = { duplaId: string; numero: number; quando: string };
+
+/** Quantos fatos distintos, sem repetir a cópia do remanejo. */
+export function contaSemCopia(
+  fatos: FeitoCru[],
+  origem: (id: string) => string
+): number {
+  return new Set(
+    fatos.map(
+      (f) => `${origem(f.duplaId)}|${f.numero}|${new Date(f.quando).getTime()}`
+    )
+  ).size;
 }
 
 export async function dadosTarefas(
   supabase: Supa,
   desde: Date
 ): Promise<TarefasConcluidas> {
-  const [encontros, registros, avaliacoes, combinados] = await Promise.all([
-    contaDesde(supabase, "encontros", "realizado_em", desde, [
-      "status",
-      "realizado",
-    ]),
-    contaRegistros(supabase, desde),
-    contaDesde(supabase, "avaliacoes_encontro", "created_at", desde),
-    contaDesde(supabase, "encaminhamentos", "feito_em", desde, [
-      "status",
-      "feito",
-    ]),
-  ]);
+  const inicio = desde.toISOString();
+  type Encontro = { dupla_id: string; numero: number };
+  const [duplas, encontros, registros, avaliacoes, combinados] =
+    await Promise.all([
+      todasAsLinhas<{ id: string; remanejada_de: string | null }>((de, ate) =>
+        supabase
+          .from("duplas")
+          .select("id, remanejada_de")
+          .order("id")
+          .range(de, ate)
+      ),
+      todasAsLinhas<Encontro & { realizado_em: string }>((de, ate) =>
+        supabase
+          .from("encontros")
+          .select("dupla_id, numero, realizado_em")
+          .eq("status", "realizado")
+          .gte("realizado_em", inicio)
+          .order("id")
+          .range(de, ate)
+      ),
+      todasAsLinhas<
+        Parameters<typeof registroTemConteudo>[0] & {
+          created_at: string;
+          encontro: Encontro;
+        }
+      >((de, ate) =>
+        supabase
+          .from("registros")
+          .select(
+            "tema, reflexoes, observacoes, atividades, created_at, encontro:encontros!inner(dupla_id, numero)"
+          )
+          .gte("created_at", inicio)
+          .order("id")
+          .range(de, ate)
+      ),
+      todasAsLinhas<{ created_at: string; encontro: Encontro }>((de, ate) =>
+        supabase
+          .from("avaliacoes_encontro")
+          .select("created_at, encontro:encontros!inner(dupla_id, numero)")
+          .gte("created_at", inicio)
+          .order("id")
+          .range(de, ate)
+      ),
+      supabase
+        .from("encaminhamentos")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "feito")
+        .gte("feito_em", inicio),
+    ]);
+  if (combinados.error) throw combinados.error;
+
+  const origem = origemDasDuplas(duplas);
+  const doEncontro = (l: { created_at: string; encontro: Encontro }) => ({
+    duplaId: l.encontro.dupla_id,
+    numero: l.encontro.numero,
+    quando: l.created_at,
+  });
   return {
-    encontros_realizados: encontros,
-    registros_entregues: registros,
-    avaliacoes_respondidas: avaliacoes,
-    combinados_concluidos: combinados,
+    encontros_realizados: contaSemCopia(
+      encontros.map((e) => ({
+        duplaId: e.dupla_id,
+        numero: e.numero,
+        quando: e.realizado_em,
+      })),
+      origem
+    ),
+    // só conta registro com algo escrito (mesma régua do resto do app)
+    registros_entregues: contaSemCopia(
+      registros.filter(registroTemConteudo).map(doEncontro),
+      origem
+    ),
+    avaliacoes_respondidas: contaSemCopia(avaliacoes.map(doEncontro), origem),
+    combinados_concluidos: combinados.count ?? 0,
   };
 }
 

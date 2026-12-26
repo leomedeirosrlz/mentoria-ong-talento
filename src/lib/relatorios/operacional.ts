@@ -15,6 +15,7 @@ import {
   diasAtrasoRegistro,
 } from "@/lib/ciclo";
 import { mediana } from "@/lib/metricas-registro";
+import { origemDasDuplas } from "./adocao";
 import {
   saudeRecorteDeItens,
   type SaudeRecorte,
@@ -99,11 +100,17 @@ function demoraRegistro(duplas: Dupla[]): DemoraRegistro {
   const comuns: number[] = [];
   const retro: number[] = [];
   let separa = false;
-  for (const e of duplas.flatMap((d) => d.encontros)) {
+  // com a dupla antiga e a nova no recorte, o registro copiado conta uma vez
+  const origem = origemDasDuplas(duplas);
+  const vistos = new Set<string>();
+  for (const { d, e } of duplas.flatMap((d) => d.encontros.map((e) => ({ d, e })))) {
     if (e.origem) separa = true;
     // sem data do encontro não há o que medir
     if (!registroTemConteudo(e.registro) || !(e.realizado_em ?? e.data_hora))
       continue;
+    const chave = `${origem(d.id)}|${e.numero}|${e.registro!.created_at}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
     (e.origem === "externo" ? retro : comuns).push(
       diasAtrasoRegistro(e.registro!, e)
     );
