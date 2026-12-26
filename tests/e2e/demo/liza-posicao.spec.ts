@@ -118,6 +118,9 @@ test.describe("liza — fora da zona de ação (390px)", () => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     expect(await colisoesDoFab(page)).toEqual([]);
 
+    // descendo ele sai da frente; subir um pouco traz de volta
+    await page.evaluate(() => window.scrollTo(0, 0));
+
     // abre por toque e por teclado, fecha por Esc — painel por intenção
     await fab.click();
     const painel = page.locator("#painel-assistente");
