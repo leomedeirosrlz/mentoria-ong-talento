@@ -8,6 +8,7 @@ import { Etapas } from "@/components/calendario/etapas";
 import { Mes } from "@/components/calendario/mes";
 import { Semana } from "@/components/calendario/semana";
 import { primeiroNome, type CtxCalendario } from "@/components/calendario/contexto";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -477,12 +478,7 @@ export function AgendaCalendario({
 
       {temGrade && (visao === "mes" || visao === "semana") && (
         <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={mostrarLivres}
-            onChange={(e) => setMostrarLivres(e.target.checked)}
-            className="size-5 accent-[var(--brand-lime)]"
-          />
+          <Checkbox checked={mostrarLivres} onCheckedChange={setMostrarLivres} />
           Mostrar horários livres
         </label>
       )}

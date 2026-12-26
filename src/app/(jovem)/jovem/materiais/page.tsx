@@ -543,7 +543,7 @@ export default async function JovemMateriais({
                     ? "Falta a sua nota"
                     : `Faltam ${notasFaltando.length} notas suas`}
                 </h2>
-                <p className="mt-1 mb-3.5 text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
+                <p className="mt-1 mb-3.5 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
                   {notasFaltando[0].rotulo}: como foi?
                 </p>
                 <AvaliarFila

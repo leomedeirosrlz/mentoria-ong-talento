@@ -12,7 +12,7 @@ import type { Tema } from "@/lib/tema";
 import { toast } from "@/lib/toast";
 
 const LINHA =
-  "flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md py-2 text-left text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
+  "flex min-h-14 w-full cursor-pointer items-center gap-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Conta e privacidade num cartão de linhas. A frase sob a chave fica porque
  *  é consentimento (0076). Sem WhatsApp na ficha, a chave aparece desligada e
