@@ -274,7 +274,7 @@ function StatusChips({ status }: { status: StatusPessoas }) {
         <Badge
           key={s}
           variant="outline"
-          className={cn("text-[11px] shrink-0 opacity-80", STATUS_CHIP_CLS[s])}
+          className={cn("text-[11px] shrink-0", STATUS_CHIP_CLS[s])}
         >
           {STATUS_PESSOA_LABEL[s]}
         </Badge>
@@ -1564,7 +1564,7 @@ export function PessoasListas({
             className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden"
           >
             {/* levemente apagado — arquivo, não fila de trabalho */}
-            <div className="grid grid-cols-1 items-start gap-2 opacity-80 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-2 saturate-50 sm:grid-cols-2">
               {foraExibidos.map((m, i) => (
                 <MentoradoRow
                   key={m.id}
@@ -1613,7 +1613,7 @@ export function PessoasListas({
             keepMounted
             className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden"
           >
-            <div className="grid grid-cols-1 items-start gap-2 opacity-80 sm:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-2 saturate-50 sm:grid-cols-2">
               {inativasExibidas.map((p, i) => (
                 <PessoaRow
                   key={p.id}

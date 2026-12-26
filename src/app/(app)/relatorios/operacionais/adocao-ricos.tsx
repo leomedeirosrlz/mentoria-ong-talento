@@ -114,7 +114,7 @@ function GradeToques({ painel }: { painel: HeatmapPainel }) {
                               background: PREENCHIMENTO(i),
                               color:
                                 i >= 0.6
-                                  ? "var(--brand-ink)"
+                                  ? "color-mix(in oklab, var(--brand-ink), black 70%)"
                                   : "var(--foreground)",
                             }
                           : undefined
@@ -359,8 +359,8 @@ export function PaineisRicos({
                                 ? {
                                     background: PREENCHIMENTO(frac),
                                     color:
-                                      frac >= 0.6
-                                        ? "var(--brand-ink)"
+                                      frac >= 0.32
+                                        ? "color-mix(in oklab, var(--brand-ink), black 70%)"
                                         : "var(--foreground)",
                                   }
                                 : undefined

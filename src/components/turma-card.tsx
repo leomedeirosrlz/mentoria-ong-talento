@@ -569,7 +569,7 @@ export function TurmaCard({
                 </span>
               )}
               {proxEvento && (
-                <small className="mt-0.5 block text-muted-foreground/80">
+                <small className="mt-0.5 block text-foreground/75">
                   {proxEvento.titulo} ·{" "}
                   {quandoEncontro(proxEvento.data, hojeStr)} (evento
                   oficial)

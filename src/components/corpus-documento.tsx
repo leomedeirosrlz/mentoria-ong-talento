@@ -214,7 +214,7 @@ function TituloGrupo({
   }
   return (
     <h2 id={grupo.anchor} className="group scroll-mt-20 md:scroll-mt-8">
-      <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ring)]">
+      <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ok-text)]">
         {rotulo}
       </span>
       <span className="flex items-center gap-2.5 border-b-2 border-[var(--brand-lime)] pb-2 text-lg font-semibold tracking-tight text-foreground sm:text-xl">

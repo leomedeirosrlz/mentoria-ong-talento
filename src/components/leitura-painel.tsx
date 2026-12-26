@@ -9,7 +9,7 @@ import type { Achado, TomAchado } from "@/lib/relatorios/leituras";
 const TOM: Record<TomAchado, { rotulo: string; cls: string }> = {
   risco: {
     rotulo: "Urgente",
-    cls: "bg-[var(--danger)]/12 text-[var(--danger)]",
+    cls: "bg-[var(--danger)]/12 text-[var(--danger-text)]",
   },
   atencao: {
     rotulo: "Atenção",
@@ -19,7 +19,7 @@ const TOM: Record<TomAchado, { rotulo: string; cls: string }> = {
     rotulo: "Fique de olho",
     cls: "bg-[var(--info,var(--primary))]/12 text-[var(--info-text,var(--primary))]",
   },
-  ok: { rotulo: "Em dia", cls: "bg-[var(--ok)]/12 text-[var(--ok)]" },
+  ok: { rotulo: "Em dia", cls: "bg-[var(--ok)]/12 text-[var(--ok-text)]" },
 };
 
 export function LeituraPainel({

@@ -16,7 +16,10 @@ const PREENCHIMENTO = (pct: number) =>
 
 /* Acima do limiar o número vira tinta da marca (fill já é majoritariamente
  * lima nos dois temas — o par ink-sobre-lima é o do botão primary). */
-const LIMIAR_TINTA = 0.6;
+const LIMIAR_TINTA = 0.57;
+/** mais escura que a tinta da marca: no miolo da rampa, sobre o card escuro,
+ *  ela não separava o número do fundo */
+const TINTA_CELULA = "color-mix(in oklab, var(--brand-ink), black 70%)";
 
 const PCT_TXT = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -132,7 +135,7 @@ export function CoorteGrade({
                                   background: PREENCHIMENTO(pct),
                                   color:
                                     pct >= LIMIAR_TINTA
-                                      ? "var(--brand-ink)"
+                                      ? TINTA_CELULA
                                       : undefined,
                                 }
                               : undefined

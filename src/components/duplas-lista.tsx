@@ -344,7 +344,7 @@ function LinhaDupla({
       fichaHref={`/duplas/${d.id}`}
       fichaNome={(d.mentorado.nome_social ?? d.mentorado.nome).split(" ")[0]}
       marca={marca}
-      className={dimEncerradas && ehEncerradaCedo(d) ? "opacity-60" : undefined}
+      className={dimEncerradas && ehEncerradaCedo(d) ? "bg-muted/60 shadow-none saturate-50" : undefined}
     />
   );
 }

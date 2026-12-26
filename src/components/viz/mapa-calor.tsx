@@ -17,7 +17,10 @@ const PREENCHIMENTO = (i: number) =>
  * majoritariamente lima nos dois temas (lima é constante de marca) e o par
  * ink-sobre-lima é o mesmo do botão primary. Abaixo fica --foreground, que
  * acompanha o tema sobre o fundo próximo do card. */
-const LIMIAR_TINTA = 0.6;
+const LIMIAR_TINTA = 0.32;
+/** mais escura que a tinta da marca: no miolo da rampa, sobre o card escuro,
+ *  ela não separava o número do fundo */
+const TINTA_CELULA = "color-mix(in oklab, var(--brand-ink), black 70%)";
 
 /** O número da célula com a tinta certa pro fill atrás dele — é o miolo
  *  da td: quando `onCelula` existe o ButtonPrimitive vira a área clicável
@@ -39,7 +42,7 @@ function Numero({
   return (
     <span
       className="text-sm font-medium tabular-nums"
-      style={intensidade >= LIMIAR_TINTA ? { color: "var(--brand-ink)" } : undefined}
+      style={intensidade >= LIMIAR_TINTA ? { color: TINTA_CELULA } : undefined}
     >
       {texto}
     </span>

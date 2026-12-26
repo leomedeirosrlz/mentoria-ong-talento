@@ -22,6 +22,8 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  /* como texto, o vermelho cheio não fecha 4,5:1 sobre tinta nem no escuro */
+  --text-color-destructive: var(--danger-text);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
