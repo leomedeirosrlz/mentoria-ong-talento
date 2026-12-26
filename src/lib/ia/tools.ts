@@ -143,7 +143,7 @@ import {
   marcarNaoAconteceuCore,
   salvarLinkEncontroCore,
 } from "@/lib/escritas-dupla";
-import { cruzarHorarios, lerGradesDaDupla } from "@/lib/horarios-em-comum";
+import { ALCANCE_HORARIOS, cruzarHorarios, lerGradesDaDupla } from "@/lib/horarios-em-comum";
 import { getIaConfig } from "./config";
 import { CacheTtl } from "./cache";
 import { buscarNosGuias, catalogoGuias } from "./guias";
@@ -1939,7 +1939,7 @@ export const IA_TOOLS = {
   horarios_em_comum: {
     nome: "horarios_em_comum",
     descricao:
-      "Os horários em que o mentor e o jovem da dupla estão livres ao mesmo tempo, cruzando a grade semanal que cada um marcou, já projetados nas datas dos próximos dias. Use pra 'que horários batem com meu jovem essa semana?', 'quando dá pra marcar com a Ana?', 'o jovem pode quinta à noite?'. A grade é por dia e período (manhã 8h às 12h, tarde 12h às 18h, noite 18h às 22h): ela NÃO diz a hora exata, então confirme a hora com a pessoa antes de agendar. `ocupada` = o mentor já tem encontro naquele período. `situacao` diz por que não há horário: falta_jovem ou falta_mentor (a pessoa ainda não marcou a grade) é diferente de sem_intersecao (os dois marcaram e não bate). Só trilha DPP.",
+      "Os horários em que o mentor e o jovem da dupla estão livres ao mesmo tempo, cruzando a grade semanal que cada um marcou, já projetados nas datas dos próximos dias. Use pra 'que horários batem com meu jovem essa semana?', 'quando dá pra marcar com a Ana?', 'o jovem pode quinta à noite?'. A grade é por dia e período (manhã 8h às 12h, tarde 12h às 18h, noite 18h às 22h): ela NÃO diz a hora exata, então confirme a hora com a pessoa antes de agendar. `ocupada` = o mentor já tem encontro naquele período; se os dias pedidos estiverem todos ocupados a busca avança sozinha, e `dias` diz até onde foi. `situacao` diz por que não há horário: falta_jovem ou falta_mentor (a pessoa ainda não marcou a grade) é diferente de sem_intersecao (os dois marcaram e não bate). Só trilha DPP.",
     schema: z
       .object({
         dupla_id: z
@@ -1966,7 +1966,10 @@ export const IA_TOOLS = {
         getAgendaPeriodoIa(
           ctx.supabase,
           agora.toISOString(),
-          new Date(agora.getTime() + dias * 86_400_000).toISOString()
+          // a busca pode avançar além de `dias`; a agenda lida cobre o alcance
+          new Date(
+            agora.getTime() + ALCANCE_HORARIOS * 86_400_000
+          ).toISOString()
         ),
       ]);
       if (!grades) {
@@ -1984,7 +1987,7 @@ export const IA_TOOLS = {
       return {
         dupla_id: a.dupla_id,
         mentorado: grades.jovemNome,
-        dias,
+        dias: r.dias,
         situacao: r.situacao,
         semana: r.semana,
         janelas: r.janelas,

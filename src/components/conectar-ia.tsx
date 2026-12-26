@@ -65,12 +65,12 @@ export function ConectarIa({
   };
 
   return (
-    <div className={cn("space-y-5", className)}>
+    <div className={cn("@container space-y-5", className)}>
       <div>
         <p className="text-sm font-medium" id="conectar-ia-endereco">
           Endereço do Realiza
         </p>
-        <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="mt-1.5 flex flex-col gap-2 @md:flex-row @md:items-center">
           <code
             aria-labelledby="conectar-ia-endereco"
             className="flex min-h-11 min-w-0 flex-1 items-center rounded-[0.875rem] bg-muted px-3.5 py-2 font-mono text-[0.8125rem] break-all select-all shadow-[var(--trilho)]"
@@ -99,7 +99,7 @@ export function ConectarIa({
         <div
           role="group"
           aria-label="Onde você quer usar"
-          className="grid grid-cols-2 gap-1 rounded-[1rem] bg-muted p-1 shadow-[var(--trilho)] sm:inline-grid sm:min-w-64"
+          className="grid grid-cols-2 gap-1 rounded-[1rem] bg-muted p-1 shadow-[var(--trilho)] @md:inline-grid @md:min-w-64"
         >
           {(Object.keys(PROGRAMAS) as Programa[]).map((p) => (
             <button
@@ -110,7 +110,7 @@ export function ConectarIa({
               className={cn(
                 "min-h-11 rounded-[0.75rem] px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-9",
                 programa === p
-                  ? "bg-(--tecla-fundo) text-foreground shadow-[var(--tecla-pilula)]"
+                  ? "bg-(--tecla-fundo) text-foreground shadow-[var(--tecla)]"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

@@ -198,12 +198,11 @@ export function Escolha({
               }}
               style={stagger(i + 1)}
               className={cn(
-                "animate-enter h-auto min-h-10 justify-start gap-2 px-3 py-1.5 text-left font-normal whitespace-normal md:h-auto md:min-h-8",
+                "animate-enter h-auto min-h-11 justify-start gap-2 px-3.5 py-2 text-left font-normal whitespace-normal md:h-auto md:pointer-fine:h-auto md:pointer-fine:min-h-9",
                 sel
-                  ? "border-primary bg-primary/10 font-medium text-foreground disabled:opacity-100"
-                  : fechada
-                    ? "border-border/60 bg-transparent text-muted-foreground disabled:opacity-60"
-                    : "bg-card shadow-[var(--shadow-border)] hover:border-foreground/25 hover:bg-card"
+                  ? "bg-foreground font-medium text-background shadow-[var(--tecla-tinta)] disabled:opacity-100"
+                  : fechada &&
+                      "bg-transparent text-muted-foreground shadow-none disabled:opacity-60"
               )}
             >
               {sel && (

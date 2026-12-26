@@ -75,8 +75,13 @@ export type JanelaEmComum = {
   ocupada: boolean;
 };
 
+/** Até onde a busca avança quando os primeiros dias estão todos ocupados. */
+export const ALCANCE_HORARIOS = 28;
+
 export type HorariosEmComum = {
   situacao: SituacaoHorarios;
+  /** dias que a busca de fato cobriu: cresce até achar um horário livre */
+  dias: number;
   semana: CelulaDisponibilidade[];
   janelas: JanelaEmComum[];
 };
@@ -116,12 +121,15 @@ export function cruzarHorarios(params: {
         : temJovem
           ? "falta_mentor"
           : "faltam_os_dois",
+      dias,
       semana: [],
       janelas: [],
     };
   }
   const comum = gradeCombinada(mentor, jovem);
-  if (!comum) return { situacao: "sem_intersecao", semana: [], janelas: [] };
+  if (!comum) {
+    return { situacao: "sem_intersecao", dias, semana: [], janelas: [] };
+  }
 
   const ocupadas = new Set(
     marcados
@@ -137,7 +145,8 @@ export function cruzarHorarios(params: {
   const hoje = toDateStr(agora);
   const horaAgora = Number(fmtHora.format(agora));
   const janelas: JanelaEmComum[] = [];
-  for (let i = 0; i < dias; i++) {
+  let alcance = dias;
+  for (let i = 0; i < alcance; i++) {
     const data = toDateStr(new Date(agora.getTime() + i * 86_400_000));
     const dia = diaSemanaDe(data);
     for (const periodo of periodosNoDia(comum, dia)) {
@@ -150,6 +159,19 @@ export function cruzarHorarios(params: {
         ocupada: ocupadas.has(`${data}:${periodo}`),
       });
     }
+    // "está tudo ocupado" não ajuda ninguém a marcar: segue mais uma semana
+    if (
+      i === alcance - 1 &&
+      alcance < ALCANCE_HORARIOS &&
+      !janelas.some((j) => !j.ocupada)
+    ) {
+      alcance = Math.min(alcance + 7, ALCANCE_HORARIOS);
+    }
   }
-  return { situacao: "em_comum", semana: comum.celulas, janelas };
+  return {
+    situacao: "em_comum",
+    dias: alcance,
+    semana: comum.celulas,
+    janelas,
+  };
 }

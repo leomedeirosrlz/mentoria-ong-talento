@@ -196,8 +196,8 @@ function acaoDaDuplaDemo(
   const alvo = resolverDuplaNomeada(pergunta, dpp) ?? (dpp.length === 1 ? dpp[0] : null);
   if (!alvo) {
     return {
-      content: `De qual dupla?\n\n\`\`\`escolha\n${JSON.stringify({
-        pergunta: "Qual dupla?",
+      content: `\`\`\`escolha\n${JSON.stringify({
+        pergunta: "De qual dupla?",
         opcoes: dpp.slice(0, 5).map((d) => {
           const nome = nomeDe(d.mentorado) ?? "Dupla";
           return {
@@ -276,7 +276,6 @@ function acaoDaDuplaDemo(
     const ui = uiDaTool("horarios_em_comum", {
       dupla_id: alvo.id,
       mentorado: jovem,
-      dias: 7,
       ...r,
     });
     return {
@@ -300,8 +299,8 @@ function acaoDaDuplaDemo(
     if (!hora || !data) {
       const horas = /manh[aã]/.test(p) ? [9, 10, 11] : /tarde/.test(p) ? [14, 15, 16] : [18, 19, 20];
       return {
-        content: `Que horas fica melhor?\n\n\`\`\`escolha\n${JSON.stringify({
-          pergunta: "Que horas?",
+        content: `\`\`\`escolha\n${JSON.stringify({
+          pergunta: "Que horas fica melhor?",
           opcoes: horas.map((h) => ({
             rotulo: `${h}h`,
             valor: `${pergunta.replace(/[?.!]+$/, "")}, às ${h}h`,

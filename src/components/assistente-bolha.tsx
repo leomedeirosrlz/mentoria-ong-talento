@@ -47,6 +47,7 @@ import { LizaFala, LizaRotulo } from "@/components/liza/liza-fala";
 import { useGuiaAberto } from "@/components/guia-liza/loja";
 import type { LizaEstado } from "@/components/liza/tipos";
 import { useMomento } from "@/components/liza/use-olhar";
+import { useRecolherAoDescer } from "@/components/liza/use-recolher";
 import {
   Popover,
   PopoverContent,
@@ -438,6 +439,7 @@ export function AssistenteBolha({
   const pagina = usePathname();
   // o guia na tela (038) é a Liza falando: aqui ela fica quieta
   const guiaAberto = useGuiaAberto();
+  const recolher = useRecolherAoDescer(!desktop);
   const [fala, setFala] = useState<FalaLiza | null>(null);
   const [falandoBoca, setFalandoBoca] = useState(false);
   const [pausada, setPausada] = useState(false);
@@ -892,6 +894,9 @@ export function AssistenteBolha({
       ? "Abrir assistente, a Liza respondeu"
       : "Abrir assistente";
 
+  // resposta esperando ou foco no botão: ela fica, é a pessoa que decide
+  const recolhido = recolher && !aberto && !aviso && !atento && !guiaAberto;
+
   if (desktop) {
     return (
       <Popover open={aberto} onOpenChange={mudar}>
@@ -963,8 +968,16 @@ export function AssistenteBolha({
 
   return (
     <>
-      {/* idem braço desktop — um pulinho só na chegada */}
-      <div className={`${FAB_POS} animate-fab-chega`}>
+      {/* o deslize mora num invólucro: o pulinho da chegada já usa o transform
+          do elemento de dentro */}
+      <div
+        className={cn(
+          FAB_POS,
+          "transition-[translate,opacity] duration-200 ease-snappy",
+          recolhido && "pointer-events-none translate-y-6 opacity-0"
+        )}
+      >
+      <div className="relative animate-fab-chega">
         <Button
           aria-label={rotuloFab}
           aria-expanded={aberto}
@@ -986,6 +999,7 @@ export function AssistenteBolha({
         {pontoAviso}
         {balao}
         {falaStatus}
+      </div>
       </div>
       <Sheet open={aberto} onOpenChange={mudar} voltarFecha={false}>
         <SheetContent

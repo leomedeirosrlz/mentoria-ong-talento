@@ -58,6 +58,26 @@ describe("cruzarHorarios", () => {
   });
 });
 
+it("com a semana toda ocupada, avança até o primeiro horário livre", () => {
+  const g = grade("seg:noite");
+  const semanas = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      data_hora: new Date(
+        Date.parse("2026-12-28T22:00:00Z") + i * 7 * 86_400_000
+      ).toISOString(),
+      status: "agendado",
+    }));
+  const r = cruzarHorarios({ ...base, mentor: g, jovem: g, marcados: semanas(2) });
+  expect(r.dias).toBe(21);
+  expect(r.janelas.filter((j) => !j.ocupada)).toEqual([
+    { data: "2027-01-11", dia: "seg", periodo: "noite", ocupada: false },
+  ]);
+  // tudo tomado: para no alcance em vez de procurar pra sempre
+  const cheia = cruzarHorarios({ ...base, mentor: g, jovem: g, marcados: semanas(10) });
+  expect(cheia.dias).toBe(28);
+  expect(cheia.janelas.every((j) => j.ocupada)).toBe(true);
+});
+
 it("período do instante usa o fuso de São Paulo", () => {
   // 00:30 UTC do dia seguinte = 21:30 em São Paulo
   expect(periodoDoInstante("2026-12-29T00:30:00Z")).toBe("noite");
