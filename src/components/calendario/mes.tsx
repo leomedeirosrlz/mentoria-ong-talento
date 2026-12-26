@@ -89,7 +89,7 @@ export function Mes(p: Props) {
           <div role="row" key={s} className="grid grid-cols-7 border-t border-border/60">
             {semana.map((dia, c) => {
               if (mesIndice(dia) !== p.mes)
-                return <div role="gridcell" key={dia} aria-hidden className="h-11 sm:h-26" />;
+                return <div role="gridcell" key={dia} className="h-11 sm:h-26" />;
               return (
                 <div role="gridcell" key={dia} className="min-w-0">
                   <Celula

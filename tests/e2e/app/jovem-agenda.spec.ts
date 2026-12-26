@@ -1390,8 +1390,9 @@ test.describe("mentor — 'Agendar Nº' no ⋯ da ficha (R24)", () => {
     // o cartão "Para ficar em dia" repete o botão: nome igual, destino igual
     const registrar = page.getByRole("link", { name: "Registrar 8º encontro" });
     await expect(registrar.first()).toBeVisible();
+    // o ?de= só guarda pra onde voltar depois de salvar
     const destinos = await registrar.evaluateAll((links) =>
-      links.map((a) => a.getAttribute("href"))
+      links.map((a) => a.getAttribute("href")?.split("?")[0])
     );
     expect([...new Set(destinos)]).toEqual([
       `/duplas/${DUPLA_ID}/registrar/${IDS.encontroFixture}`,

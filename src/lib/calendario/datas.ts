@@ -41,13 +41,13 @@ export function primeiroDoMes(idx: number): string {
 
 export const ultimoDoMes = (idx: number) => somarDias(primeiroDoMes(idx + 1), -1);
 
-/** Sempre seis semanas de domingo a sábado: trocar de mês não mexe na altura. */
+/** Semanas de domingo a sábado que têm algum dia do mês (de quatro a seis). */
 export function semanasDoMes(idx: number): string[][] {
   const primeiro = primeiroDoMes(idx);
   const inicio = somarDias(primeiro, -diaDaSemana(primeiro));
   return Array.from({ length: 6 }, (_, s) =>
     Array.from({ length: 7 }, (_, d) => somarDias(inicio, s * 7 + d))
-  );
+  ).filter((s) => s.some((d) => mesIndice(d) === idx));
 }
 
 export function semanaDe(iso: string): string[] {

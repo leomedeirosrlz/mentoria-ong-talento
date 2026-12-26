@@ -259,7 +259,7 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     await expect(page.getByText("Sem conexão. Tente de novo.")).toHaveCount(0);
   });
 
-  test("'Registrar 4º encontro' navega pra rota do próximo com o rascunho", async ({
+  test("'Registrar também o 4º' abre o próximo sem copiar dados de outro dia", async ({
     page,
   }) => {
     const e3 = await criarEncontro(3, { dias: -3 });
@@ -281,22 +281,22 @@ test.describe("rota de registro do encontro (REALIZA-473)", () => {
     await expect(proximoTambem).toBeVisible({ timeout: 15_000 });
     await proximoTambem.click();
 
-    // AC-473.4: a rota do 4º abre com duração/avaliação herdadas do rascunho
+    // em dias diferentes nada passa: a data e a nota do 3º ficariam no 4º
+    // (no mesmo dia passam: plano-em-dia.spec.ts)
     await expect(page).toHaveURL(
       new RegExp(`/duplas/${DUPLA_ID}/registrar/${e4}`),
       { timeout: 15_000 }
     );
     const form4 = page.getByTestId("registro-form");
     await expect(form4).toBeVisible({ timeout: 15_000 });
-    await expect(form4.getByText(/Rascunho de .* restaurado/)).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Registrar o 4º encontro" })
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(form4.getByText(/Rascunho de .* restaurado/)).toHaveCount(0);
     await expect(
       form4.locator('input[name="avaliacao"][value="boa"]')
-    ).toBeChecked({ timeout: 15_000 });
-    await expect(form4.locator("#duracao-select")).toContainText("1h30", {
-      timeout: 15_000,
-    });
+    ).not.toBeChecked();
+    await expect(form4.locator("#duracao-select")).not.toContainText("1h30");
   });
 
   test("a sessão cobriu o 7º também — UM registro na âncora, o coberto realizado na mesma sessão", async ({

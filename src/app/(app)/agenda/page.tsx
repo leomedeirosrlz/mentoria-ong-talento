@@ -235,7 +235,6 @@ export default async function AgendaPage({
     mentor: souMentor,
     especialista: duasVisoes,
   });
-  const subtituloDpp = null;
 
   if (visaoEsp) {
     // grade e exceções alimentam o "Quando você atende" (só leitura — a
@@ -358,7 +357,6 @@ export default async function AgendaPage({
         )}
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
-          {subtituloDpp}
         </header>
         {/* uma barra só pra página inteira: o híbrido staff+mentor entra com
             ?visao=dpp&aba= e o "Calendário" volta pro calendário de equipe */}

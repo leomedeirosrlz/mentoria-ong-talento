@@ -66,12 +66,13 @@ const evento = (extra: Partial<CicloEvento>) =>
 const crono = (id: string, turma: string) => ({ id, turma }) as unknown as Cronograma;
 
 describe("datas do calendário", () => {
-  it("mês sempre tem seis semanas de domingo a sábado", () => {
-    const semanas = semanasDoMes(mesIndice("2026-12-26"));
-    expect(semanas).toHaveLength(6);
-    expect(semanas[0][0]).toBe("2026-11-29");
-    expect(semanas[5][6]).toBe("2027-01-09");
-    expect(semanasDoMes(mesIndice("2027-02-01"))).toHaveLength(6);
+  it("mês só traz semana que tem dia dele", () => {
+    const dezembro = semanasDoMes(mesIndice("2026-12-26"));
+    expect(dezembro).toHaveLength(5);
+    expect(dezembro[0][0]).toBe("2026-11-29");
+    expect(dezembro[4][6]).toBe("2027-01-02");
+    expect(semanasDoMes(mesIndice("2027-01-01"))).toHaveLength(6);
+    expect(semanasDoMes(mesIndice("2026-02-01"))).toHaveLength(4);
   });
 
   it("semana, soma e rótulos", () => {

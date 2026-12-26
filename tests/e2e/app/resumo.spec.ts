@@ -254,7 +254,18 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
 
     // o "Compartilhar" da toolbar concentra criar + gerir — o card
     // permanente de links não existe mais na página
-    await page.getByRole("button", { name: TURMA, exact: true }).click();
+    const filtros = page.getByRole("dialog");
+    await agirComConfirma(
+      () => page.getByRole("button", { name: /^Filtros/ }).click(),
+      () => filtros.isVisible()
+    );
+    await filtros.getByRole("button", { name: TURMA, exact: true }).click();
+    await filtros.getByRole("button", { name: "Ver planilha" }).click();
+    await expect(filtros).toHaveCount(0);
+    // espera o "voltar fecha modal" desfazer a entrada artificial do histórico
+    await page.waitForFunction(
+      () => window.history.state?.__modalVoltar == null
+    );
     await page.getByRole("button", { name: "Compartilhar" }).click();
     // popover aberto: os fixtures já publicados aparecem na lista
     await expect(page.getByText("Resumo E2E").first()).toBeVisible();

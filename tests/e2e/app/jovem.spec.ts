@@ -445,7 +445,7 @@ test.describe("mentorado — shell /jovem", () => {
     // paralelo avaliou)
     await expect(
       page
-        .getByRole("heading", { name: /Como foi o \d+º encontro\?/ })
+        .getByRole("heading", { name: /^(Falta a sua nota|Faltam \d+ notas suas)$/ })
         .or(page.getByRole("button", { name: /Suas avaliações/ }))
         .first()
     ).toBeVisible();
