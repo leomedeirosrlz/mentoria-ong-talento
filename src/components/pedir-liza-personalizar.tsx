@@ -10,7 +10,7 @@ import { pedirALiza } from "@/lib/liza-pedido";
 // personalizado sai no bloco editável da conversa.
 export function PedirLizaPersonalizar({ pergunta }: { pergunta: string }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between sm:rounded-xl sm:border sm:border-border/60 sm:border-l-4 sm:border-l-[var(--brand-lime)] sm:bg-muted/40 sm:px-4 sm:py-3.5 print:hidden">
+    <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between sm:rounded-xl sm:border sm:border-border/60 sm:bg-muted/40 sm:px-4 sm:py-3.5 print:hidden">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">
           Quer a mensagem pronta, com os nomes de verdade?

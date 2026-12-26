@@ -204,10 +204,6 @@ function TituloGrupo({
           <span className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
             {titulo}
           </span>
-          <span
-            aria-hidden
-            className={cn("mt-3 block h-[3px] w-12 rounded-full", tom.barra)}
-          />
         </div>
       </h2>
     );
@@ -217,7 +213,7 @@ function TituloGrupo({
       <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ok-text)]">
         {rotulo}
       </span>
-      <span className="flex items-center gap-2.5 border-b-2 border-[var(--brand-lime)] pb-2 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+      <span className="flex items-center gap-2.5 border-b border-border pb-2 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
         {titulo}
       </span>
     </h2>

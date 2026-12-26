@@ -122,7 +122,7 @@ export function JovemHistorico({
               type="button"
               onClick={() => setCompleto((c) => !c)}
               aria-expanded={completo}
-              className="flex min-h-11 w-full items-center justify-center gap-1 px-4 py-2.5 text-sm font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+              className="flex min-h-11 w-full items-center justify-center gap-1 px-4 py-2.5 text-sm font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
             >
               {completo
                 ? "Mostrar só os mais recentes"

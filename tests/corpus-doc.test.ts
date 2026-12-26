@@ -593,9 +593,9 @@ describe("fases (bandas do PDF)", () => {
     expect(html).toContain("bg-[var(--brand-lime)]/16"); // Os 16 → lima
     expect(html).toContain("bg-[var(--destaque-suave)]"); // 1 a 4 → âmbar
     expect(html).toContain("bg-[var(--info)]/12"); // 5 e 6 → teal
-    // seção neutra segue com a regra lima, sem banda
+    // seção neutra segue com a régua neutra, sem banda
     expect(html).toMatch(
-      /<h2 id="secao-neutra"[\s\S]*?border-\[var\(--brand-lime\)\]/
+      /<h2 id="secao-neutra"[\s\S]*?border-b border-border/
     );
   });
 });
@@ -667,8 +667,8 @@ describe("itensDoc / linhasDoc (grade e e-mail)", () => {
     expect(html).toContain("sm:grid-cols-2");
     // "trabalho e carreira" → teal/info no chip
     expect(html).toContain("bg-[var(--info)] text-[var(--status-foreground)]");
-    // card de e-mail: barra lima + header Assunto
-    expect(html).toContain("border-l-4 border-[var(--brand-lime)]");
+    // card de e-mail: header Assunto, sem faixa colorida na lateral
+    expect(html).not.toContain("border-l-4");
     expect(html).toContain("<b class=\"font-semibold\">Assunto:</b>");
     expect(html).toContain("Assunto de teste");
     expect(html).toContain("Corpo do e-mail.");

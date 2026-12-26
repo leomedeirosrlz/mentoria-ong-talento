@@ -539,7 +539,7 @@ export async function MentorHome({
             {/* banner ink da dupla: no mobile é um bloco com o mesmo raio dos
                 banners do topo e empilha a meta abaixo do nome pra não esmagar o lockup em 3 linhas;
                 no sm+ mantém -mt-(--card-spacing) colado no topo do card */}
-            <CardHeader className="relative overflow-hidden bg-[var(--brand-ink)] text-white shadow-[inset_0_-3px_0_0_var(--brand-lime)] max-sm:rounded-(--radius-banner) max-sm:py-4 sm:-mt-(--card-spacing) sm:pb-(--card-spacing) sm:pt-(--card-spacing)">
+            <CardHeader className="relative overflow-hidden bg-[var(--brand-ink)] text-white max-sm:rounded-(--radius-banner) max-sm:py-4 sm:-mt-(--card-spacing) sm:pb-(--card-spacing) sm:pt-(--card-spacing)">
               {/* o banner inteiro navega pra ficha (REALIZA-526): stretched
                   link cobre o header — o "Abrir dupla" fica por cima como
                   affordance redundante (relative) e o resto é texto inerte.

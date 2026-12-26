@@ -97,7 +97,7 @@ export function TermoVoluntarioDoc({
           <p className="mt-6 border-t border-border pt-5 text-center font-sans">
             <a
               href={continuar.href}
-              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 transition-colors hover:decoration-foreground"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 transition-colors hover:decoration-foreground"
             >
               {continuar.rotulo}
             </a>
@@ -153,7 +153,7 @@ export function AutorizacaoDoc({
         <p className="mt-6 border-t border-border pt-5 text-center">
           <a
             href={continuar.href}
-            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 transition-colors hover:decoration-foreground"
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 transition-colors hover:decoration-foreground"
           >
             {continuar.rotulo}
           </a>
@@ -213,7 +213,7 @@ export function TermoMentorandoDoc({
           <p className="mt-6 border-t border-border pt-5 text-center font-sans">
             <a
               href={continuar.href}
-              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 transition-colors hover:decoration-foreground"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 transition-colors hover:decoration-foreground"
             >
               {continuar.rotulo}
             </a>

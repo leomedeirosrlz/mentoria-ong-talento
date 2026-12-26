@@ -22,7 +22,7 @@ export function SiteFooter({
     return (
       <footer
         className={cn(
-          "border-t-2 border-[var(--brand-lime)] bg-[var(--brand-ink)]",
+          "bg-[var(--brand-ink)]",
           className
         )}
       >

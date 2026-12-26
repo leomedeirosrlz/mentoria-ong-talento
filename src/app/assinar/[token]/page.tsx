@@ -310,7 +310,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#termo"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 1 · Leia o documento
               </a>
@@ -318,7 +318,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#dados"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {ehVoluntario ? "2 · Confira seus dados" : "2 · Confira os dados"}
               </a>
@@ -326,7 +326,7 @@ export default async function AssinarTokenPage({
             <li>
               <a
                 href="#assinar"
-                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-[var(--brand-lime)] decoration-2 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex min-h-11 items-center rounded-lg font-medium text-foreground underline decoration-foreground/35 decoration-1 underline-offset-4 outline-none transition-colors hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 3 · Assine
               </a>

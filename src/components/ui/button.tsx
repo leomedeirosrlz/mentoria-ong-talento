@@ -29,7 +29,7 @@ const buttonVariants = cva(
         destructive: `bg-(--tecla-fundo) text-[var(--danger-text)] shadow-[var(--tecla-perigo)] hover:bg-[var(--danger-bg)] focus-visible:outline-destructive active:not-aria-[haspopup]:shadow-[var(--tecla-apertada)] ${AFUNDA} ${SEM_RELEVO}`,
         // lima é preenchimento, nunca texto (contraste): no link ele vira o
         // sublinhado, que é o que diz "isto leva a algum lugar"
-        link: "font-semibold text-foreground underline decoration-primary decoration-2 underline-offset-[5px] hover:decoration-[3px] disabled:opacity-45",
+        link: "font-semibold text-foreground underline decoration-foreground/35 decoration-1 underline-offset-[5px] hover:decoration-foreground disabled:opacity-45",
       },
       size: {
         default:
