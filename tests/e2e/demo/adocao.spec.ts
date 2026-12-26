@@ -58,7 +58,7 @@ test.describe("demo — aba Adoção, painéis ricos", () => {
     await expect(
       tabela.locator("tbody td", { hasText: /\d+s|\d+min/ }).first()
     ).toBeVisible();
-    await expect(tabela.locator("th", { hasText: "estadias" })).toBeVisible();
+    await expect(tabela.locator("th", { hasText: "visitas" })).toBeVisible();
   });
 
   test("profundidade com os 4 marcos e visitas roláveis", async ({ page }) => {

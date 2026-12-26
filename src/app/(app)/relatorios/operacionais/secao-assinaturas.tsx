@@ -60,7 +60,7 @@ export function SecaoAssinaturas({
 
       {itens.length === 0 ? (
         <p className="rounded-xl bg-card px-4 py-6 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Nenhuma pendência de assinatura neste recorte.
+          Nenhuma assinatura pendente com esses filtros.
         </p>
       ) : (
         <>

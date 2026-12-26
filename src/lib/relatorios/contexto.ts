@@ -108,9 +108,9 @@ export function recorteTexto(r: RecorteLiza): string {
   if (r.turma) partes.push(r.turma);
   if (r.cronogramaId) partes.push("cronograma do recorte");
   if (r.aba === "adocao") {
-    if (r.janela) partes.push(`janela de ${r.janela} dias`);
+    if (r.janela) partes.push(`últimos ${r.janela} dias`);
     if (r.papel) partes.push(ROTULO_PAPEL.get(r.papel) ?? r.papel);
-    if (r.medida === "gestos") partes.push("por gestos");
+    if (r.medida === "gestos") partes.push("contando ações");
   }
   return partes.join(" · ");
 }

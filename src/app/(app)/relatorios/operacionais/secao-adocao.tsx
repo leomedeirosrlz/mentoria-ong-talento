@@ -36,6 +36,8 @@ import {
   dadosAdocaoCaminhosDemo,
   dadosAdocaoCoorte,
   dadosAdocaoCoorteDemo,
+  dadosEventosGuia,
+  dadosEventosGuiaDemo,
   dadosAdocaoMatriz,
   dadosAdocaoMatrizDemo,
   dadosAdocaoRecentes,
@@ -68,6 +70,7 @@ import { AdocaoExplorador } from "./adocao-explorador";
 import { MapaCalorDrill } from "./adocao-interativo";
 import { PaineisRicos } from "./adocao-ricos";
 import { TabelaSuperficies } from "./tabela-superficies";
+import { SecaoGuia } from "./secao-guia";
 
 // Aba Adoção (REALIZA-417 fase 2): a 8ª do workbench, na anatomia do
 // design.md — régua própria (janela × papel × medida, chips-link como o
@@ -140,6 +143,7 @@ export async function SecaoAdocao({
   // cru paginado dos gestos ricos (453/454) — a fonte dos painéis fixos
   // é a mesma produto_eventos; a agregação fica em TS, sem RPC nova
   let cru: CruAdocao;
+  let cruGuia: CruAdocao;
   let nomes = new Map<string, string>();
 
   if (d) {
@@ -153,19 +157,22 @@ export async function SecaoAdocao({
     funil = dadosFunilInstrumentosDemo();
     recentes = dadosAdocaoRecentesDemo(janela);
     cru = dadosEventosRicosDemo(d, janela, papel);
+    cruGuia = dadosEventosGuiaDemo(d, janela, papel);
     nomes = cru.nomes ?? nomes;
   } else {
-    [resumo, celulas, serie, linhasSup, linhasCoorte, caminhos, funil, recentes, cru] =
+    const guia = dadosEventosGuia(supabase!, desde, papel);
+    [resumo, celulas, serie, linhasSup, linhasCoorte, caminhos, funil, recentes, cru, cruGuia] =
       await Promise.all([
         dadosAdocaoResumo(supabase!, desde, papel),
         dadosAdocaoMatriz(supabase!, desde, null),
-        dadosAdocaoSerieDia(supabase!, desde, papel),
+        dadosAdocaoSerieDia(supabase!, desde, papel, guia),
         dadosAdocaoSuperficies(supabase!, desde, papel),
         dadosAdocaoCoorte(supabase!, SEMANAS_COORTE),
         dadosAdocaoCaminhos(supabase!, desde, TOP_CAMINHOS, papel),
         dadosFunilInstrumentos(supabase!, desde),
         dadosAdocaoRecentes(supabase!, MAX_RECENTES),
         dadosEventosRicos(supabase!, desde, papel),
+        guia,
       ]);
     // nomes do drill: uma ida a mais, só pros ids que de fato aparecem
     const ids = pessoasAtivas(cru.eventos, undefined, TOP_PESSOAS).map(
@@ -232,10 +239,10 @@ export async function SecaoAdocao({
   const secaoRecentes = (
     <section className="min-w-0 space-y-3">
       <div>
-        <h2 className="text-base font-semibold">Gestos recentes</h2>
+        <h2 className="text-base font-semibold">O que acabou de acontecer</h2>
         <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-          Os últimos gestos coletados, com os novos chegando em tempo
-          real{papel ? " · todos os papéis" : ""}.
+          As últimas ações no app, sem nome de pessoa. As novas aparecem
+          na hora{papel ? " · todos os papéis" : ""}.
         </p>
       </div>
       {/* GestosVivos não tem animate próprio — a entrada mora no card */}
@@ -246,6 +253,13 @@ export async function SecaoAdocao({
         <GestosVivos inicial={recentes} />
       </div>
     </section>
+  );
+
+  const secaoGuia = (
+    <SecaoGuia
+      cru={cruGuia}
+      contexto={`nos últimos ${janela} dias${papel ? ` · só ${ROTULO_PAPEL.get(papel) ?? papel}` : ""}`}
+    />
   );
 
   // janela sem nenhum evento (matriz cheia vazia): estado "acumulando"
@@ -270,19 +284,20 @@ export async function SecaoAdocao({
             <div>
               <h2 className="text-base font-semibold">Quem usa o quê</h2>
               <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                Pessoas únicas por superfície e papel, caminhos e retorno.
+                Quais telas cada papel usa e quem volta.
               </p>
             </div>
             <div className="rounded-xl bg-card px-4 py-6 shadow-[var(--shadow-border)]">
               <p className="text-sm font-medium">Acumulando histórico</p>
               <p className="mt-1 max-w-xl text-sm text-muted-foreground">
                 {resumo.coletando_desde
-                  ? `A coleta de gestos começou em ${FMT_MES_ANO.format(new Date(resumo.coletando_desde))} e esta aba enche conforme o uso.`
-                  : "A coleta de gestos começou agora e esta aba enche conforme o uso."}{" "}
-                Nenhum gesto foi registrado neste período ainda.
+                  ? `O registro de uso começou em ${FMT_MES_ANO.format(new Date(resumo.coletando_desde))} e esta aba enche conforme o uso.`
+                  : "O registro de uso começou agora e esta aba enche conforme o uso."}{" "}
+                Ainda não há uso neste período. Tente um período maior.
               </p>
             </div>
           </section>
+          {secaoGuia}
           {emitidos > 0 && secaoInstrumentos}
           {recentes.length > 0 && secaoRecentes}
         </div>
@@ -310,7 +325,7 @@ export async function SecaoAdocao({
       rotuloEixo: `${dd}/${mm}`,
       rotulo: formatDate(chave),
       valor: v,
-      valorFmt: v === 1 ? "1 gesto" : `${FMT_INT.format(v)} gestos`,
+      valorFmt: v === 1 ? "1 ação" : `${FMT_INT.format(v)} ações`,
     };
   });
   // spark do herói: ativas por dia nos mesmos slots do gráfico. A soma
@@ -327,9 +342,9 @@ export async function SecaoAdocao({
 
   const rotuloPapel = papel ? (ROTULO_PAPEL.get(papel) ?? papel) : null;
   const ariaSerie =
-    `Gestos por dia nos últimos ${janela} dias` +
+    `Ações por dia nos últimos ${janela} dias` +
     (rotuloPapel ? `, só ${rotuloPapel}` : "") +
-    `. Média de ${FMT_INT.format(Math.round(media))} gestos por dia` +
+    `. Média de ${FMT_INT.format(Math.round(media))} ações por dia` +
     (pico != null
       ? `; pico de ${FMT_INT.format(maxDia)} em ${formatDate(pontos[pico]!.chave)}.`
       : ".");
@@ -368,8 +383,8 @@ export async function SecaoAdocao({
 
   const notaVivas =
     paradas.length === 0
-      ? "nenhuma parada no período"
-      : `Paradas: ${paradas.slice(0, 4).join(", ")}` +
+      ? "todas as telas foram usadas"
+      : `Sem uso: ${paradas.slice(0, 4).join(", ")}` +
         (paradas.length > 4 ? ` e mais ${paradas.length - 4}` : "");
 
   return (
@@ -391,8 +406,8 @@ export async function SecaoAdocao({
           <div>
             <h2 className="text-base font-semibold">Panorama</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Os números de relance dos últimos {janela} dias: quem usa,
-              quanto usa e quanto responde.
+              Os últimos {janela} dias em quatro números. Se caírem, pergunte
+              à equipe o que mudou.
             </p>
           </div>
           {/* 2 colunas já na base: uma coluna só empilhava 4 tiles de
@@ -411,7 +426,7 @@ export async function SecaoAdocao({
               className={cn(CARD, "col-span-2 lg:col-span-1")}
             />
             <MetricTile
-              rotulo="Gestos por dia"
+              rotulo="Ações por dia"
               valor={FMT_COMPACTO.format(
                 Math.round(resumo.gestos / janela)
               )}
@@ -420,13 +435,13 @@ export async function SecaoAdocao({
               delta={deltaPct(resumo.gestos, resumo.gestos_prev)}
               deltaRotulo={`vs. os ${janela} dias anteriores`}
               deltaBom="neutro"
-              nota={`${FMT_INT.format(resumo.gestos)} gestos no período`}
+              nota={`${FMT_INT.format(resumo.gestos)} ações no período`}
               animate
               i={1}
               className={CARD}
             />
             <MetricTile
-              rotulo="Superfícies vivas"
+              rotulo="Telas com uso"
               valor={`${vivas} de ${SUPERFICIES.length}`}
               delta={null}
               deltaRotulo=""
@@ -458,14 +473,17 @@ export async function SecaoAdocao({
           </div>
         </section>
 
+        {secaoGuia}
+
         {/* L2 — o herói: superfície × papel */}
         <section className="space-y-3">
           <div>
             <h2 className="text-base font-semibold">Quem usa o quê</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              {medida === "pessoas" ? "Pessoas únicas" : "Gestos"} por
-              superfície e papel nos últimos {janela} dias
-              {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
+              {medida === "pessoas" ? "Quantas pessoas usaram" : "Quantas ações houve em"}{" "}
+              cada tela, por papel, nos últimos {janela} dias
+              {rotuloPapel ? ` · só ${rotuloPapel}` : ""}. Se um papel não usa
+              uma tela que deveria, mostre onde ela fica.
             </p>
           </div>
           <div className={CARD}>
@@ -473,7 +491,7 @@ export async function SecaoAdocao({
               grade={grade}
               medida={medida}
               medidaRotulo={
-                medida === "pessoas" ? "pessoas únicas" : "gestos"
+                medida === "pessoas" ? "pessoas" : "ações"
               }
               contexto={`nos últimos ${janela} dias`}
               papelAtivo={papel}
@@ -491,9 +509,9 @@ export async function SecaoAdocao({
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <section className="min-w-0 space-y-3">
             <div>
-              <h2 className="text-base font-semibold">Gestos por dia</h2>
+              <h2 className="text-base font-semibold">Ações por dia</h2>
               <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                Total de gestos por dia no período
+                Tudo o que as pessoas fizeram no app, dia a dia
                 {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
               </p>
             </div>
@@ -510,7 +528,7 @@ export async function SecaoAdocao({
                 pico={pico}
                 ariaLabel={ariaSerie}
                 rotuloTempo="Dia"
-                rotuloValor="Gestos"
+                rotuloValor="Ações"
               />
             </div>
           </section>
@@ -524,7 +542,7 @@ export async function SecaoAdocao({
           <div>
             <h2 className="text-base font-semibold">Como usam</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Toque, permanência e profundidade de leitura nos últimos{" "}
+              Onde as pessoas tocam, quanto ficam e até onde leem, nos últimos{" "}
               {janela} dias{rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
             </p>
           </div>
@@ -549,12 +567,13 @@ export async function SecaoAdocao({
           <section className="min-w-0 space-y-3">
             <div>
               <h2 className="text-base font-semibold">
-                Retorno por coorte
+                Quem volta a usar
               </h2>
               <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                % de pessoas ativas por semana após o primeiro uso, por
-                semana de entrada. Programa inteiro: retenção é por
-                pessoa, não por papel.
+                Cada linha é quem começou na mesma semana. Os números mostram
+                quantos voltaram nas semanas seguintes (todos os papéis). Se
+                caem logo na segunda semana, acompanhe de perto quem está
+                chegando.
               </p>
             </div>
             <div className={CARD}>
@@ -564,10 +583,10 @@ export async function SecaoAdocao({
           <section className="min-w-0 space-y-3">
             <div>
               <h2 className="text-base font-semibold">
-                Caminhos mais percorridos
+                Por onde as pessoas passam
               </h2>
               <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                As sequências de superfícies mais percorridas no período
+                As três telas que mais vêm em sequência no período
                 {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
               </p>
             </div>
@@ -580,9 +599,9 @@ export async function SecaoAdocao({
         {/* L3 — a lista de trabalho: melhorar, matar ou ensinar */}
         <section className="space-y-3">
           <div>
-            <h2 className="text-base font-semibold">Superfícies</h2>
+            <h2 className="text-base font-semibold">Telas</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Gestos, alcance por papel e último uso de cada superfície
+              Quanto cada tela foi usada, por quem e quando pela última vez,
               nos últimos {janela} dias
               {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
             </p>
@@ -610,8 +629,8 @@ export async function SecaoAdocao({
           <div>
             <h2 className="text-base font-semibold">Explorar os dados</h2>
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Perguntas fora do script: SQL livre sobre os gestos dos
-              últimos {janela} dias, no navegador.
+              Perguntas fora do script: para quem sabe SQL, consulta
+              livre no uso dos últimos {janela} dias, no navegador.
             </p>
           </div>
           <div
@@ -690,18 +709,18 @@ function RecorteAdocao({
         </FilterChipRow>
       </div>
       <div className="min-w-0 space-y-1.5">
-        <p className={eyebrow}>medida</p>
+        <p className={eyebrow}>contar</p>
         <FilterChipRow
           role="group"
-          aria-label="Medida do mapa de calor"
+          aria-label="O que contar no quadro"
           className="gap-1.5"
         >
           {chip(
-            "Pessoas únicas",
+            "Pessoas",
             href({ medida: "pessoas" }),
             medida === "pessoas"
           )}
-          {chip("Gestos", href({ medida: "gestos" }), medida === "gestos")}
+          {chip("Ações", href({ medida: "gestos" }), medida === "gestos")}
         </FilterChipRow>
       </div>
     </div>

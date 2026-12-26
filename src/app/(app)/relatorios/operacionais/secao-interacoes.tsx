@@ -54,7 +54,7 @@ export function SecaoInteracoes({
 
       {itens.length === 0 ? (
         <p className="rounded-xl bg-card px-4 py-6 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Nenhuma interação registrada neste recorte.
+          Nenhum contato registrado com esses filtros.
         </p>
       ) : (
         <>

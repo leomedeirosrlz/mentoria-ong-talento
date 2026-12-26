@@ -9,6 +9,7 @@ import { MARCOS_ROLAGEM } from "@/lib/produto-eventos";
 import {
   PAPEIS_ADOCAO,
   SUPERFICIES,
+  SUPERFICIE_GUIA,
   type Caminho,
   type CelulaMatriz,
   type DiaSerie,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/adocao";
 import type { DemoData } from "@/lib/demo/data";
 import type { ClasseDispositivo } from "@/lib/dispositivo";
+import { GUIAS, GUIA_IDS } from "@/lib/guia-liza";
 
 type Supa = SupabaseClient;
 
@@ -36,7 +38,38 @@ export async function dadosAdocaoResumo(
     p_papel: papel,
   });
   if (error) throw error;
-  return data as ResumoAdocao;
+  const resumo = data as ResumoAdocao;
+  // a RPC conta o guia da Liza como uso; o desconto sai daqui. Se a
+  // exclusão for para o SQL, este bloco precisa sair junto
+  const agora = new Date();
+  const antes = new Date(2 * desde.getTime() - agora.getTime());
+  const [atual, anterior] = await Promise.all([
+    contaEventosGuia(supabase, desde, agora, papel),
+    contaEventosGuia(supabase, antes, desde, papel),
+  ]);
+  return {
+    ...resumo,
+    gestos: Math.max(0, resumo.gestos - atual),
+    gestos_prev: Math.max(0, resumo.gestos_prev - anterior),
+  };
+}
+
+async function contaEventosGuia(
+  supabase: Supa,
+  desde: Date,
+  ate: Date,
+  papel: string | null
+): Promise<number> {
+  let q = supabase
+    .from("produto_eventos")
+    .select("id", { count: "exact", head: true })
+    .eq("superficie", SUPERFICIE_GUIA)
+    .gte("created_at", desde.toISOString())
+    .lt("created_at", ate.toISOString());
+  if (papel) q = q.eq("papel", papel);
+  const { count, error } = await q;
+  if (error) throw error;
+  return count ?? 0;
 }
 
 export async function dadosAdocaoMatriz(
@@ -49,20 +82,48 @@ export async function dadosAdocaoMatriz(
     p_papel: papel,
   });
   if (error) throw error;
-  return (data ?? []) as CelulaMatriz[];
+  return ((data ?? []) as CelulaMatriz[]).filter(
+    (c) => c.superficie !== SUPERFICIE_GUIA
+  );
 }
 
 export async function dadosAdocaoSerieDia(
   supabase: Supa,
   desde: Date,
-  papel: string | null
+  papel: string | null,
+  /** quem já lê o guia passa a leitura, pra não repetir a ida ao banco */
+  guia: Promise<CruAdocao> = dadosEventosGuia(supabase, desde, papel)
 ): Promise<DiaSerie[]> {
   const { data, error } = await supabase.rpc("adocao_serie_dia", {
     p_desde: desde.toISOString(),
     p_papel: papel,
   });
   if (error) throw error;
-  return (data ?? []) as DiaSerie[];
+  const serie = (data ?? []) as DiaSerie[];
+  // a série não traz superfície: desconta o guia por dia (São Paulo) e papel
+  return descontaGuiaDaSerie(serie, (await guia).eventos);
+}
+
+const FMT_DIA_SP = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+});
+
+/** `pessoas` fica como veio: quem vê o guia está numa tela e já conta. */
+export function descontaGuiaDaSerie(
+  serie: DiaSerie[],
+  guia: EventoCru[]
+): DiaSerie[] {
+  const por = new Map<string, number>();
+  for (const e of guia) {
+    const k = `${FMT_DIA_SP.format(new Date(e.created_at))}|${e.papel}`;
+    por.set(k, (por.get(k) ?? 0) + 1);
+  }
+  return serie
+    .map((s) => ({
+      ...s,
+      gestos: s.gestos - (por.get(`${s.dia}|${s.papel}`) ?? 0),
+    }))
+    .filter((s) => s.gestos > 0);
 }
 
 export async function dadosAdocaoSuperficies(
@@ -75,7 +136,9 @@ export async function dadosAdocaoSuperficies(
     p_papel: papel,
   });
   if (error) throw error;
-  return (data ?? []) as LinhaSuperficie[];
+  return ((data ?? []) as LinhaSuperficie[]).filter(
+    (l) => l.superficie !== SUPERFICIE_GUIA
+  );
 }
 
 export async function dadosAdocaoCoorte(
@@ -109,10 +172,13 @@ export async function dadosAdocaoRecentes(
   limite = 30
 ): Promise<EventoRecente[]> {
   const { data, error } = await supabase.rpc("adocao_recentes", {
-    p_limite: limite,
+    // pede folga (teto da RPC é 100) porque o guia é filtrado aqui
+    p_limite: Math.min(100, limite * 4),
   });
   if (error) throw error;
-  return (data ?? []) as EventoRecente[];
+  return ((data ?? []) as EventoRecente[])
+    .filter((e) => e.superficie !== SUPERFICIE_GUIA)
+    .slice(0, limite);
 }
 
 // ---------- cru paginado pros painéis ricos (REALIZA-454) ----------
@@ -135,10 +201,29 @@ export type CruAdocao = {
   nomes?: Map<string, string>;
 };
 
-export async function dadosEventosRicos(
+export function dadosEventosRicos(
   supabase: Supa,
   desde: Date,
   papel: string | null
+): Promise<CruAdocao> {
+  return lerCru(supabase, desde, papel, false);
+}
+
+/** Só os eventos do guia da Liza, lidos à parte: o cru geral pode vir
+ *  truncado e cortaria o guia junto. */
+export function dadosEventosGuia(
+  supabase: Supa,
+  desde: Date,
+  papel: string | null
+): Promise<CruAdocao> {
+  return lerCru(supabase, desde, papel, true);
+}
+
+async function lerCru(
+  supabase: Supa,
+  desde: Date,
+  papel: string | null,
+  soGuia: boolean
 ): Promise<CruAdocao> {
   const out: EventoCru[] = [];
   for (let i = 0; i < TETO_CRU; i += PAGINA_CRU) {
@@ -147,7 +232,13 @@ export async function dadosEventosRicos(
       .select("profile_id, papel, superficie, acao, meta, created_at")
       .gte("created_at", desde.toISOString())
       .order("created_at", { ascending: false })
+      // o lote grava vários eventos no mesmo instante: sem o desempate a
+      // paginação repete ou pula linha
+      .order("id", { ascending: false })
       .range(i, i + PAGINA_CRU - 1);
+    q = soGuia
+      ? q.eq("superficie", SUPERFICIE_GUIA)
+      : q.neq("superficie", SUPERFICIE_GUIA);
     if (papel) q = q.eq("papel", papel);
     const { data, error } = await q;
     if (error) throw error;
@@ -726,6 +817,67 @@ export function dadosFunilInstrumentosDemo(): FunilInstrumento[] {
       pendentes: 3,
     },
   ];
+}
+
+/** Exemplo do guia da Liza pra demo, na mesma forma do evento real. Fica
+ *  fora da matriz e do cru demo, que medem uso das telas. */
+export function dadosEventosGuiaDemo(
+  d: DemoData,
+  janela: number,
+  papel: string | null
+): CruAdocao {
+  const eventos: EventoCru[] = [];
+  const agora = Date.now();
+  const porPapel = (r: string) =>
+    d.profiles.filter((p) => p.role === r).map((p) => ({ id: p.id, papel: r }));
+  const mentores = porPapel("mentor_dpp");
+  const equipe = porPapel("coordenacao");
+  const jovens = d.mentorados.map((m) => ({
+    id: m.profile_id ?? m.id,
+    papel: "mentorado",
+  }));
+  for (const guia of GUIA_IDS) {
+    const paradas = GUIAS[guia].paradas.filter(
+      (p) => !["vazio", "menu", "sem-dupla"].includes(p.chave)
+    );
+    const publico = guia.startsWith("jovem-")
+      ? jovens
+      : guia.startsWith("equipe-")
+        ? equipe
+        : mentores;
+    for (const m of publico) {
+      if (papel && m.papel !== papel) continue;
+      const chave = `${guia}:${m.id}`;
+      if (semeado(`guia:${chave}`) > 0.35 + janela / 180) continue;
+      const fim = semeado(`fim:${chave}`);
+      const concluiu = fim > 0.4;
+      const ate = concluiu
+        ? paradas.length
+        : 1 + Math.floor((fim / 0.4) * (paradas.length - 1));
+      const t0 = agora - semeado(`t:${chave}`) * janela * 86400000;
+      const origem = semeado(`o:${chave}`) < 0.75 ? "auto" : "pedido";
+      const emite = (ev: string, i: number) =>
+        eventos.push({
+          profile_id: m.id,
+          papel: m.papel,
+          superficie: SUPERFICIE_GUIA,
+          acao: "dialog",
+          meta: {
+            guia,
+            ev,
+            passo: paradas[i]!.chave,
+            n: i + 1,
+            de: paradas.length,
+            origem,
+          },
+          created_at: new Date(t0 + eventos.length).toISOString(),
+        });
+      emite("abriu", 0);
+      for (let i = 1; i < ate; i++) emite("passo", i);
+      if (concluiu) emite("concluiu", ate - 1);
+    }
+  }
+  return { eventos, truncado: false };
 }
 
 /** Cru demo do export (fase B): a matriz agregada vira linhas de

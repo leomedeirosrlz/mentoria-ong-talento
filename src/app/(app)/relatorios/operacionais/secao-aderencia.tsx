@@ -76,13 +76,13 @@ export function SecaoAderencia({
     <section className="space-y-4">
       <RelatorioSecaoTopo
         titulo="Aderência ao ciclo"
-        descricao="Quem está no ritmo do calendário, quem pede ação e o que fazer. A mesma régua que o CSV resume linha a linha."
+        descricao="Quem está em dia com o calendário de encontros, quem precisa de um lembrete e o que fazer. A planilha traz o detalhe de cada dupla."
         csvHref={csvHref}
       />
 
       {resumo.itens.length === 0 ? (
         <p className="rounded-xl bg-card px-4 py-6 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Nenhuma dupla neste recorte.
+          Nenhuma dupla com esses filtros.
         </p>
       ) : (
         <>
@@ -151,24 +151,24 @@ export function SecaoAderencia({
               <h3 className="text-base font-semibold">Registros</h3>
               <dl className="mt-3 grid grid-cols-3 gap-x-3">
                 <Stat
-                  rotulo="com pendência"
+                  rotulo="duplas sem registro"
                   valor={resumo.registrosPendentes}
                   destaque={resumo.registrosPendentes > 0}
                   titulo="Duplas ativas com registro pendente ou agendamento vencido sem registro"
                 />
                 <Stat
-                  rotulo="atraso médio"
+                  rotulo="demora média"
                   valor={
                     resumo.atrasoMedioRegistro != null
                       ? `${resumo.atrasoMedioRegistro.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}d`
                       : "—"
                   }
-                  titulo="Média dos dias entre realizado e registro, ponderada pelos registros do recorte"
+                  titulo="Em média, quantos dias passam entre o encontro e o registro"
                 />
                 <Stat
                   rotulo="remarcações"
                   valor={resumo.remarcacoes}
-                  titulo="Reagendamentos somados do ciclo"
+                  titulo="Quantas vezes encontros mudaram de data"
                 />
               </dl>
             </div>
@@ -206,7 +206,7 @@ export function SecaoAderencia({
             </div>
           ) : (
             <p className="rounded-xl bg-card px-4 py-4 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-              Nada pedindo ação entre as duplas ativas do recorte.
+              Nenhuma dupla em andamento precisa de ação agora.
             </p>
           )}
 
@@ -214,7 +214,7 @@ export function SecaoAderencia({
           {resumo.demais.length > 0 && (
             <Collapsible.Root>
               <Collapsible.Trigger className="group flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-lg py-2 text-left text-sm font-semibold text-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Demais duplas do recorte ({resumo.demais.length})
+                Demais duplas ({resumo.demais.length})
                 <CaretDown
                   size={14}
                   aria-hidden

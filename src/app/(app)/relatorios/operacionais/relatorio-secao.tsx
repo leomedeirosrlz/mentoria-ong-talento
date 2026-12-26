@@ -147,13 +147,13 @@ export function RelatorioTabela({
         </table>
         {linhas.length === 0 && (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-            Nada no recorte selecionado.
+            Nada com esses filtros.
           </p>
         )}
       </div>
       {linhas.length > 8 && (
         <p className="mt-2 text-xs text-muted-foreground">
-          {linhas.length} linhas no recorte.
+          {linhas.length} linhas com esses filtros.
         </p>
       )}
     </div>

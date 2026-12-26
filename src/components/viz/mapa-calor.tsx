@@ -83,9 +83,9 @@ export function MapaCalor({
   /** saída de matrizParaGrade — linhas ordenadas por uso, colunas só com
    *  papéis que têm evento; a grade carrega os totais de linha e coluna */
   grade: GradeMatriz;
-  /** unidade da célula — guia o singular do aria ("1 pessoa única"/"1 gesto") */
+  /** unidade da célula — guia o singular do aria ("1 pessoa"/"1 ação") */
   medida: "pessoas" | "gestos";
-  /** rótulo plural da medida — "pessoas únicas", "gestos" */
+  /** rótulo plural da medida — "pessoas", "ações" */
   medidaRotulo: string;
   /** drill por célula (superfície, papel) — só em árvore client */
   onCelula?: (superficie: string, papel: string) => void;
@@ -103,18 +103,18 @@ export function MapaCalor({
   const unidade = (n: number) =>
     medida === "pessoas"
       ? n === 1
-        ? "pessoa única"
-        : "pessoas únicas"
+        ? "pessoa"
+        : "pessoas"
       : n === 1
-        ? "gesto"
-        : "gestos";
+        ? "ação"
+        : "ações";
 
   if (grade.colunas.length === 0) {
     return (
       <p className={cn("text-sm text-muted-foreground", className)}>
         {medida === "pessoas"
           ? "Nenhuma pessoa ativa no período."
-          : "Nenhum gesto no período."}
+          : "Nenhuma ação no período."}
       </p>
     );
   }
@@ -159,17 +159,17 @@ export function MapaCalor({
   };
 
   const caption =
-    `${FMT_INT.format(totalGeral)} ${medidaRotulo} por superfície e papel` +
+    `${FMT_INT.format(totalGeral)} ${medidaRotulo} por tela e papel` +
     `${contexto ? ` ${contexto}` : ""}.` +
     (top
-      ? ` Superfície mais usada: ${top.rotulo} com ${FMT_INT.format(top.total)} ${unidade(top.total)}.`
+      ? ` Tela mais usada: ${top.rotulo} com ${FMT_INT.format(top.total)} ${unidade(top.total)}.`
       : "");
 
   return (
     <div className={cn(animate && "animate-enter", className)} style={animate ? ({ "--i": i } as CSSProperties) : undefined}>
       <div
         role="region"
-        aria-label="Mapa de calor de uso por superfície e papel. Role horizontalmente"
+        aria-label="Uso por tela e papel. Role horizontalmente"
         tabIndex={0}
         className="scroll-fina overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -189,7 +189,7 @@ export function MapaCalor({
                 scope="col"
                 className="sticky left-0 z-10 border-r border-border/60 bg-card py-1 pr-2 text-left text-xs font-medium text-muted-foreground"
               >
-                superfície
+                tela
               </th>
               {grade.colunas.map((c) => (
                 <th

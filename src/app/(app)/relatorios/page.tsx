@@ -17,6 +17,11 @@ import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { turmaDaDupla } from "@/lib/turma";
 import { RelatorioBuilder } from "./relatorio-builder";
+import {
+  filtroPapelDeParam,
+  type FiltroPapel,
+  type PessoaEquipe,
+} from "@/lib/relatorios/filtro-papel";
 import type { DuplaFonte, PessoaFonte } from "@/lib/relatorio";
 import type { AppRole } from "@/lib/types";
 
@@ -69,6 +74,7 @@ export default async function RelatoriosPage({
       />
       <GradeLivre
         turmaParam={typeof sp.turma === "string" ? sp.turma : undefined}
+        papelInicial={filtroPapelDeParam(sp.papel)}
       />
     </div>
   );
@@ -79,11 +85,19 @@ export default async function RelatoriosPage({
 // links públicos e seletores ficam exatamente como eram.
 // ---------------------------------------------------------------------
 
-async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
+async function GradeLivre({
+  turmaParam,
+  papelInicial,
+}: {
+  turmaParam?: string;
+  papelInicial: FiltroPapel | null;
+}) {
   let turmas: string[];
   let duplas: DuplaFonte[];
   let profs: PessoaFonte[];
   let mentorados: PessoaFonte[];
+  // só alimenta os filtros por papel; a tabela padrão não usa
+  let equipe: PessoaEquipe[];
   // fila "Sem dupla" de todas as turmas (turma_inscricoes) + os links
   // públicos (170) pro painel "Compartilhar" da toolbar do builder (201),
   // com os seletores dos recortes ciclo/assinaturas
@@ -107,6 +121,7 @@ async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
       desfecho: d.desfecho,
       iniciada_em: d.iniciada_em,
       demanda: d.demanda,
+      trilha: d.trilha,
     }));
     const pessoaFonte = (p: {
       id: string;
@@ -136,6 +151,12 @@ async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
       ...dd.map((d) => pessoaFonte(d.mentor)),
       ...dd.filter((d) => d.supervisor).map((d) => pessoaFonte(d.supervisor!)),
     ];
+    const ativos = demoPessoas("coordenacao").filter(
+      (p) => p.ativo && p.role !== "mentorado"
+    );
+    equipe = ativos.map(({ id, role, papeis }) => ({ id, role, papeis }));
+    const jaTem = new Set(profs.map((p) => p.id));
+    profs.push(...ativos.filter((p) => !jaTem.has(p.id)).map(pessoaFonte));
     mentorados = dd.map((d) => ({
       id: d.mentorado.id,
       nome: d.mentorado.nome,
@@ -171,7 +192,7 @@ async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
     const [dRes, pRes, mRes, contatos] = await Promise.all([
       supabase
         .from("duplas")
-        .select("id, turma, cronograma_id, mentor_id, mentorado_id, supervisor_id, status, desfecho, iniciada_em, demanda")
+        .select("id, turma, cronograma_id, mentor_id, mentorado_id, supervisor_id, status, desfecho, iniciada_em, demanda, trilha")
         .order("iniciada_em"),
       // user_id alimenta o gate do e-mail editável na grade (conta
       // vinculada → e-mail só muda pelo sync do auth, 0060); role ∪
@@ -179,7 +200,7 @@ async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
       // especialista sem papel DPP não aguarda par)
       supabase
         .from("profiles")
-        .select("id, user_id, nome, nome_social, cidade, uf, role, profile_papeis(papel)"),
+        .select("id, user_id, nome, nome_social, cidade, uf, role, ativo, profile_papeis(papel)"),
       supabase.from("mentorados").select("id, nome, nome_social, email, whatsapp, cidade, uf"),
       getContatos(),
     ]);
@@ -187,6 +208,13 @@ async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
       throw new Error(dRes.error?.message ?? pRes.error?.message ?? mRes.error?.message);
     }
     duplas = dRes.data ?? [];
+    equipe = (pRes.data ?? [])
+      .filter((p) => p.ativo && p.role !== "mentorado")
+      .map((p) => ({
+        id: p.id,
+        role: p.role,
+        papeis: (p.profile_papeis ?? []).map((r) => r.papel),
+      }));
     profs = (pRes.data ?? []).map(({ profile_papeis, ...p }) => ({
       ...p,
       papeis: (profile_papeis ?? []).map((r) => r.papel),
@@ -228,6 +256,8 @@ async function GradeLivre({ turmaParam }: { turmaParam?: string }) {
       cronogramas={cronogramas}
       templates={templates}
       links={links}
+      equipe={equipe}
+      papelInicial={papelInicial}
     />
   );
 }

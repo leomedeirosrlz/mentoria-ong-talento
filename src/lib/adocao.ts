@@ -28,7 +28,14 @@ export const SUPERFICIES: { id: string; rotulo: string }[] = [
   { id: "assinar", rotulo: "Assinatura" },
 ];
 
-export const ROTULO_SUPERFICIE = new Map(SUPERFICIES.map((s) => [s.id, s.rotulo]));
+/** O guia da Liza grava como superfície própria, mas não é uma tela: tem
+ *  rótulo e fica fora do denominador e das contagens de uso (bloco próprio). */
+export const SUPERFICIE_GUIA = "guia_liza";
+
+export const ROTULO_SUPERFICIE = new Map([
+  ...SUPERFICIES.map((s) => [s.id, s.rotulo] as const),
+  [SUPERFICIE_GUIA, "Guia da Liza"] as const,
+]);
 
 /** Destino de cada superfície na tabela da aba — a linha inteira vira
  *  atalho pra área que o gesto mediu. Espelho das rotas de app/(app);
@@ -203,7 +210,7 @@ export function matrizParaGrade(
   const totCol = new Map<string, number>();
   for (const c of celulas) {
     const v = valor(c);
-    if (v <= 0) continue;
+    if (v <= 0 || c.superficie === SUPERFICIE_GUIA) continue;
     const linha = porLinha.get(c.superficie) ?? new Map<string, number>();
     linha.set(c.papel, (linha.get(c.papel) ?? 0) + v);
     porLinha.set(c.superficie, linha);
