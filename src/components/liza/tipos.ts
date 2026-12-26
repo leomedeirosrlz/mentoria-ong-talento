@@ -6,10 +6,12 @@ export type LizaEstado =
   | "parado" // ocioso: pisca, segue o cursor (desktop) ou dá olhadas (toque)
   | "atento" // hover/foco no FAB
   | "aberto" // painel acabou de abrir
+  | "ouvindo" // a pessoa está digitando pra ela
   | "consultando" // ferramenta rodando
   | "escrevendo" // resposta em streaming
   | "falando" // falando de verdade: boca tagarela (streaming com voz)
   | "pronto" // resposta terminou com o painel fechado (pula uma vez)
+  | "acolhendo" // resposta sobre assunto difícil: dupla em risco, apoio, atraso
   | "erro"
   | "sonolento"; // ocioso há muito tempo
 

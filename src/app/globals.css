@@ -81,6 +81,7 @@
   --ring: hsl(78 58% 38%);
   --brand-lime: hsl(78 54% 52%);
   --brand-ink: hsl(0 0% 20%);
+  --brand-amarelo: hsl(48 100% 60%);
   /* status: o fill (ponto, segmento, ícone) fica ≥3:1 no branco; o -text é a
      cor de texto (≥4,5:1 sobre o próprio -bg); -bg e -border são o pill. O
      estado é sempre dito por um rótulo de texto, nunca só pela cor */
