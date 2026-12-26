@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   AVATAR_MAX_BYTES,
   avisoImagemGrande,
-  gravatarUrl,
   iniciais,
   tamanhoMb,
 } from "@/lib/avatar";
+import { gravatarUrl } from "@/lib/gravatar-url";
 import {
   dadosAutorizacaoDe,
   dadosCivisDe,

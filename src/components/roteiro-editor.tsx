@@ -9,7 +9,7 @@ import {
   publicarRoteiroSemana,
   salvarRoteiroSemana,
 } from "@/lib/actions-roteiros";
-import { escapeDocHtml, htmlParaTexto } from "@/lib/doc-bloco-schema";
+import { escapeDocHtml, htmlParaTexto } from "@/lib/doc-bloco-html";
 import type { DocBloco } from "@/lib/materiais-documentos";
 import { DocBlocos } from "@/components/material-documento";
 import { Button } from "@/components/ui/button";

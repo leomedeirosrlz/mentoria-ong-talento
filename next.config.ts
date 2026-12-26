@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_SERVER } from "next/constants";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -111,6 +112,18 @@ const deploymentId =
   process.env.NEXT_DEPLOYMENT_ID ||
   randomUUID();
 
+// `next start` avalia este arquivo de novo: sem variável explícita sortearia
+// outro id e o navegador baixaria cada chunk duas vezes (`?dpl=` diferentes).
+// No start vale o id que o build gravou; o build nunca lê o anterior.
+function idGravadoNoBuild(): string | undefined {
+  try {
+    const arquivo = path.join(DIR, ".next", "required-server-files.json");
+    return JSON.parse(fs.readFileSync(arquivo, "utf8")).config.deploymentId;
+  } catch {
+    return undefined;
+  }
+}
+
 const nextConfig: NextConfig = {
   // sem "X-Powered-By: Next.js" — banner de stack não ajuda ninguém
   poweredByHeader: false,
@@ -221,7 +234,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
+const comSentry = withSentryConfig(nextConfig, {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 
@@ -244,3 +257,8 @@ export default withSentryConfig(nextConfig, {
   // side errors will fail.
   tunnelRoute: "/monitoring",
 });
+
+export default function config(phase: string) {
+  if (phase !== PHASE_PRODUCTION_SERVER) return comSentry;
+  return { ...comSentry, deploymentId: idGravadoNoBuild() ?? deploymentId };
+}

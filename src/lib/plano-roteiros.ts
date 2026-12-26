@@ -1,4 +1,4 @@
-import { escapeDocHtml } from "./doc-bloco-schema";
+import { escapeDocHtml } from "./doc-bloco-html";
 import type { DocBloco } from "./materiais-documentos";
 import { normTitulo, type CorpusDoc } from "./materiais/corpus-doc";
 import {

@@ -1,5 +1,5 @@
 import { unstable_cache } from "next/cache";
-import { gravatarHash, gravatarUrl } from "@/lib/avatar";
+import { gravatarHash, gravatarUrl } from "@/lib/gravatar-url";
 
 // Gravatar existe? — check server-side com cache de 24h por hash de e-mail.
 // Sem ele, todo perfil sem foto disparava um /_next/image?…&d=404 condenado
