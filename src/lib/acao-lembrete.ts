@@ -35,6 +35,18 @@ export function encontroPendente(d: Dupla, hoje: Date): Encontro | undefined {
     );
 }
 
+/** ", de terça, 06/10 às 19:00," pra quem recebe saber de qual encontro se
+ *  fala; "" sem data. */
+function quandoFoi(e: Encontro): string {
+  if (!e.data_hora) return "";
+  const quando = new Date(e.data_hora);
+  if (Number.isNaN(quando.getTime())) return "";
+  const fmt = (o: Intl.DateTimeFormatOptions) =>
+    quando.toLocaleString("pt-BR", { ...o, timeZone: "America/Sao_Paulo" });
+  const dia = fmt({ weekday: "long" }).replace("-feira", "");
+  return `, de ${dia}, ${fmt({ day: "2-digit", month: "2-digit" })} às ${fmt({ hour: "2-digit", minute: "2-digit" })},`;
+}
+
 function casoLembrete(
   d: Dupla,
   s: DuplaSaude,
@@ -44,7 +56,7 @@ function casoLembrete(
   // pedido de apoio do mentor responde antes da régua (mesma prioridade do
   // card do dashboard); o do jovem nem chega aqui, troca a ponta inteira
   if (s.pediuApoio)
-    return "Vi seu pedido de apoio no registro. O que está rolando? Pode contar comigo.";
+    return "Vi seu pedido de apoio no registro. O que está acontecendo? Pode contar comigo.";
   const pendente = encontroPendente(d, hoje);
   // o texto sai pro WhatsApp e pra notificação: o link só entra ABSOLUTO
   // (sem origem, omite o trecho)
@@ -54,17 +66,17 @@ function casoLembrete(
       : null;
   const tipo = s.sinais[0]?.tipo;
   if (pendente && pendente.status !== "realizado")
-    return `O ${pendente.numero}º encontro estava agendado e já passou. Rolou?${
+    return `O ${pendente.numero}º encontro${quandoFoi(pendente)} estava agendado e já passou. Aconteceu?${
       link
-        ? ` Se rolou, o registro é por aqui: ${link}`
-        : " Se rolou, o registro é na ficha da dupla."
+        ? ` Se sim, é só registrar por aqui: ${link}`
+        : " Se sim, é só registrar na página da dupla."
     }`;
   if (tipo === "registro_pendente")
-    return `Vi que o último encontro rolou, mas ainda falta o registro. Consegue preencher hoje?${link ? ` É direto por aqui: ${link}` : ""}`;
+    return `O último encontro aconteceu, mas ainda falta o registro. Consegue registrar quando puder?${link ? ` É por aqui: ${link}` : ""}`;
   if (tipo === "atraso")
-    return "Os encontros estão atrasados. Posso ajudar a replanejar?";
+    return "Os encontros estão atrasados. Posso ajudar a combinar novas datas?";
   if (tipo === "preventivo")
-    return "O próximo encontro do calendário já está perto e ainda não foi agendado. Posso ajudar a encaixar?";
+    return "O próximo encontro do calendário está perto e ainda não foi agendado. Posso ajudar a achar um horário?";
   return "Vi que o último encontro teve pontos de atenção. Posso ajudar em algo?";
 }
 
@@ -150,7 +162,7 @@ export function acaoWhatsAppDupla({
         destino: apoioJovem ? "mentorado" : "mentor",
         titulo: apoioJovem ? "A equipe quer te ouvir" : tituloNudge,
         href: apoioJovem
-          ? "/jovem/agenda"
+          ? "/jovem#apoio"
           : pendente
             ? `/duplas/${dupla.id}#registrar-${pendente.id}`
             : `/duplas/${dupla.id}`,

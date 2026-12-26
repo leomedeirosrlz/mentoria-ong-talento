@@ -19,6 +19,7 @@ import {
   type EncontroCtx,
 } from "@/components/jovem-para-fazer";
 import { EncontroLinha } from "@/components/jovem-encontro-linha";
+import { GuiaAoChegar } from "@/components/guia-liza";
 import { JovemAgendarDialog } from "@/components/jovem-agendar-dialog";
 import { JovemAgendarSugestao } from "@/components/jovem-agendar-sugestao";
 import { JovemRetroativoDialog } from "@/components/jovem-retroativo-dialog";
@@ -250,7 +251,7 @@ export default async function JovemAgenda() {
             avatar_path: contato?.avatar_path ?? d.mentor_avatar_path,
             wa: waLink(
               contato?.whatsapp,
-              `Olá${primeiro ? `, ${primeiro}` : ""}! Sou ${primeiroNome}, seu mentorado(a). Quero combinar nosso próximo encontro.`
+              `Olá${primeiro ? `, ${primeiro}` : ""}! Sou ${primeiroNome}. Quero combinar nosso próximo encontro.`
             ),
           },
         ] as const;
@@ -356,6 +357,7 @@ export default async function JovemAgenda() {
           encontros: encontros.filter((e) => e.dupla_id === duplaDpp.id),
           plano: planoJovem,
           duplaId: duplaDpp.id,
+          numero: numeroAgendar,
           agora: new Date(agora),
           ocupados: ocupadosRotulados,
         }).catch(() => null)
@@ -503,6 +505,15 @@ export default async function JovemAgenda() {
 
   return (
     <div className="space-y-6">
+      <GuiaAoChegar
+        guia="jovem-agenda"
+        fatos={{
+          encontrosRealizados: encontros.filter((e) => e.status === "realizado")
+            .length,
+          encontrosMarcados: encontros.length,
+          avaliacoes: avaliacoes.length,
+        }}
+      />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
@@ -688,11 +699,6 @@ export default async function JovemAgenda() {
                   realizados={realizadosDpp}
                   recessos={recessosDaAgenda}
                   sugestoes={sugestoesAgendar}
-                  reservaHero={
-                    numeroAgendar != null && sugestoesAgendar?.principal
-                      ? { numero: numeroAgendar, ...sugestoesAgendar.principal }
-                      : null
-                  }
                   combinadoHref="/jovem/combinado"
                   agruparSecundarias
                 />

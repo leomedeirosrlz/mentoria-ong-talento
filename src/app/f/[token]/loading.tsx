@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { SiteFooter } from "@/components/site-footer";
-import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 // Espelho de /f/[token] (público): navegação fria via WhatsApp + RPC mostrava
 // só o spinner do browser. Mesma anatomia do form — logo + kicker, pill de
@@ -15,12 +15,7 @@ export default function Loading() {
     >
       <main className="flex flex-1 flex-col px-4 py-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="m-auto w-full max-w-xl">
-          <header className="mb-6">
-            <Logo size="lg" />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Programa de Mentoria Social
-            </p>
-          </header>
+          <CabecalhoPublico />
 
           {/* pill de progresso — ocupa o lugar do sticky real */}
           <div className="flex items-center gap-3 rounded-full bg-card/90 px-4 py-2.5 shadow-[var(--shadow-border)]">

@@ -16,7 +16,6 @@ import { toast } from "@/lib/toast";
 import { salvarRegistro } from "@/lib/actions";
 import { abrirAncoraRegistro } from "@/lib/ancora-registro";
 import { demoAtivoClient } from "@/lib/demo/shared";
-import { createClient } from "@/lib/supabase/client";
 import {
   atualizarTentativa,
   concluirTentativa,
@@ -435,15 +434,15 @@ export function RegistroForm({
   // direto na dupla, uma vez. Sem ela a linha de privacidade fica neutra
   useEffect(() => {
     if (trilhaForm != null || demo) return;
-    const supabase = createClient();
-    supabase
-      .from("duplas")
-      .select("trilha")
-      .eq("id", duplaId)
-      .single()
+    import("@/lib/supabase/client")
+      .then(({ createClient }) =>
+        createClient().from("duplas").select("trilha").eq("id", duplaId).single()
+      )
       .then(({ data }) => {
         if (data?.trilha) setTrilhaForm(data.trilha as Trilha);
-      });
+      })
+      // sem rede, a linha de privacidade segue neutra
+      .catch(() => {});
   }, [trilhaForm, demo, duplaId]);
 
   // ---------- rascunho local ----------
@@ -713,6 +712,11 @@ export function RegistroForm({
       // duração da sessão até o gesto de salvar — o round-trip da action
       // não conta como tempo de preenchimento
       const duracaoMs = Math.max(0, Date.now() - inicioMs.current);
+      // adianta o download sem segurar o salvar: sem ele o registro grava
+      // do mesmo jeito, só os anexos ficam pra depois
+      const clienteP = registro
+        ? null
+        : import("@/lib/supabase/client").catch(() => null);
       try {
         const res = await salvarRegistro(fd);
         if (res?.error) toast.error(res.error);
@@ -759,11 +763,17 @@ export function RegistroForm({
             // fica adiado pro fechamento — se rodasse agora, hosts como o
             // detalhe do dia desmontariam este form (a linha some com o
             // "sem registro") no meio do upload
-            const { data: reg } = await createClient()
-              .from("registros")
-              .select("id, created_by")
-              .eq("id", res?.registroId ?? "")
-              .maybeSingle();
+            const modulo = await clienteP;
+            const reg = modulo
+              ? (
+                  await modulo
+                    .createClient()
+                    .from("registros")
+                    .select("id, created_by")
+                    .eq("id", res?.registroId ?? "")
+                    .maybeSingle()
+                ).data
+              : null;
             // fecha a sessão de preenchimento mesmo sem a row à mão — a
             // duração vale mais que o link pro registro
             concluirTentativa(tentativaId.current, reg?.id ?? null, duracaoMs);
@@ -801,6 +811,11 @@ export function RegistroForm({
             } else {
               // sem a row à mão não dá pra montar o uploader — cai no fluxo
               // antigo; evidências seguem acessíveis na ficha da dupla
+              if (arquivos.length > 0) {
+                toast.warning("Registro salvo, mas os arquivos não subiram.", {
+                  description: "Anexe de novo pela ficha da dupla.",
+                });
+              }
               onSaved?.();
               router.refresh();
             }

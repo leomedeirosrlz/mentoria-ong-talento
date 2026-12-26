@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { SiteFooter } from "@/components/site-footer";
-import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 // Espelho de /t/[token] (público, avaliação por terceiros): mesmo shell das
 // irmãs por token — logo + kicker e um card único com saudação, duas
@@ -14,12 +14,7 @@ export default function Loading() {
     >
       <main className="flex flex-1 flex-col px-4 py-10 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="m-auto w-full max-w-xl">
-          <header className="mb-6">
-            <Logo size="lg" />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Programa de Mentoria Social
-            </p>
-          </header>
+          <CabecalhoPublico />
 
           <div className="space-y-5 rounded-xl bg-card p-5 shadow-[var(--shadow-border)] sm:p-6">
             <div>

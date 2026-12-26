@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { Input } from "@/components/ui/input";
 import { buscarPerguntas } from "@/lib/ajuda/filtrar";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import { TEMAS_AJUDA, type PerguntaAjuda } from "@/lib/ajuda/conteudo";
 import { normaliza } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ import { normaliza } from "@/lib/utils";
  *  carregar o termo. */
 export function AjudaPerguntas({ perguntas }: { perguntas: PerguntaAjuda[] }) {
   const [busca, setBusca] = useState("");
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const q = normaliza(busca.trim());
   const visiveis = useMemo(
     () => buscarPerguntas(perguntas, busca),
@@ -36,6 +38,7 @@ export function AjudaPerguntas({ perguntas }: { perguntas: PerguntaAjuda[] }) {
           className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
         />
         <Input
+          ref={refBusca}
           type="search"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}

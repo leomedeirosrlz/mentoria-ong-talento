@@ -55,7 +55,7 @@ export function SecaoFormularios({
 
       {itens.length === 0 ? (
         <p className="rounded-xl bg-card px-4 py-6 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Nenhum link de formulário neste recorte.
+          Nenhum link de formulário com esses filtros.
         </p>
       ) : (
         <>
@@ -97,7 +97,7 @@ export function SecaoFormularios({
               <p className="mt-3 text-xs text-muted-foreground">
                 {respostasTotal}{" "}
                 {respostasTotal === 1 ? "resposta chegou" : "respostas chegaram"}{" "}
-                no recorte.
+                com esses filtros.
               </p>
             </div>
 

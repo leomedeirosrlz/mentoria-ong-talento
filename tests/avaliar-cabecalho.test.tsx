@@ -116,6 +116,14 @@ describe("cabeçalho do link de avaliação (022/US2)", () => {
     desmontar();
   });
 
+  it("sem o lote da média, o cabeçalho não promete média", () => {
+    const { alvo, desmontar } = montarFlow({ temMedia: false });
+    const h3 = alvo.querySelector("h3")!;
+    expect(h3.textContent).not.toContain("vê só a média");
+    expect(h3.textContent).toContain("a partir de 3 avaliações");
+    desmontar();
+  });
+
   it("o form entra embutido: a saudação e o h1 não se duplicam", () => {
     const { alvo, desmontar } = montarFlow();
     expect(h1s(alvo)).toHaveLength(1);

@@ -192,6 +192,7 @@ export function JovemShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-guia={item.href === "/jovem/ajuda" ? "nav-ajuda" : undefined}
                   aria-current={at ? "page" : undefined}
                   className={cn(
                     "relative flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-9",
@@ -305,6 +306,7 @@ export function JovemShell({
             })}
             <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
               <SheetTrigger
+                data-guia="nav-menu"
                 aria-label={menuAtivo ? "Menu, seção atual fora da barra" : "Menu"}
                 className={cn(
                   "relative flex flex-1 flex-col items-center gap-1.5 whitespace-nowrap py-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",

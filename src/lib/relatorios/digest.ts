@@ -252,6 +252,9 @@ export function validarDigestConfigInput(input: {
   };
 }
 
+const plural = (n: number, um: string, varios: string) =>
+  `${n} ${n === 1 ? um : varios}`;
+
 /** Corpo + resumo do digest — puro sobre o universo resolvido. Separado do
  *  fetch pra o vitest montar o universo fake sem cliente supabase. */
 export function corpoDigestSemanal({
@@ -279,15 +282,19 @@ export function corpoDigestSemanal({
   /** Seções ativas na config — ausente = todas (padrão legado). */
   secoes?: DigestSecoes;
 }): { assunto: string; conteudoHtml: string; nPendentes: number } {
-  const faixa = `${formatDate(semana.seg)} a ${formatDate(semana.dom)}`;
-  const assunto = `Digest semanal: ${faixa}`;
+  // a janela do digest é sempre segunda a domingo (semanaBounds)
+  const faixa = `segunda, ${formatDate(semana.seg)}, a domingo, ${formatDate(semana.dom)}`;
+  const assunto =
+    secoes?.riscos !== false && riscos.length
+      ? `Digest semanal: ${plural(riscos.length, "dupla precisa", "duplas precisam")} de você`
+      : `Digest semanal: resumo de ${formatDate(semana.seg)} a ${formatDate(semana.dom)}`;
   const nPendentes = nLimbo + nAssinaturas + formacoesSemChamada;
 
   const partes: string[] = [];
   partes.push(
     `<p style="margin:0 0 18px;font-size:15px;line-height:1.55;">` +
-      `Semana de <b>${esc(faixa)}</b>: o panorama do ciclo e quem precisa ` +
-      `de atenção hoje.</p>`
+      `Resumo da semana de <b>${esc(faixa)}</b>. Veja quem precisa ` +
+      `de atenção e fale com essas duplas.</p>`
   );
 
   if (secoes?.encontros !== false && resumos.length) {
@@ -299,7 +306,7 @@ export function corpoDigestSemanal({
               `<li><b>${esc(r.rotulo)}</b>: ${r.resumo.realizaram} de ` +
               `${r.resumo.total} se encontraram` +
               (r.resumo.aguardandoRegistro
-                ? ` · ${r.resumo.aguardandoRegistro} registro(s) em aberto`
+                ? ` · ${plural(r.resumo.aguardandoRegistro, "registro em aberto", "registros em aberto")}`
                 : "") +
               (r.resumo.reposicao
                 ? ` · ${r.resumo.reposicao} em reposição`
@@ -338,9 +345,9 @@ export function corpoDigestSemanal({
   if (secoes?.pendencias !== false) {
     partes.push(
       `<h3 style="margin:8px 0 8px;font-size:15px;">Pendências</h3><ul style="margin:0;padding-left:20px;font-size:14px;line-height:1.6;">` +
-        `<li>${nLimbo} registro(s) de encontro em aberto</li>` +
-        `<li>${nAssinaturas} assinatura(s) vencendo em até 14 dias</li>` +
-        `<li>${formacoesSemChamada} formação(ões) da semana sem chamada</li>` +
+        `<li>${plural(nLimbo, "registro de encontro em aberto", "registros de encontro em aberto")}</li>` +
+        `<li>${plural(nAssinaturas, "assinatura vencendo", "assinaturas vencendo")} em até 14 dias</li>` +
+        `<li>${plural(formacoesSemChamada, "formação da semana sem chamada", "formações da semana sem chamada")}</li>` +
         `</ul>`
     );
   }
@@ -417,7 +424,7 @@ export async function montarDigestSemanal(
     cfg.destinatarios.profiles.length
       ? supabase
           .from("profiles")
-          .select("id")
+          .select("id, profile_papeis(papel)")
           .in("id", cfg.destinatarios.profiles)
           .eq("ativo", true)
       : Promise.resolve(vazio),
@@ -475,10 +482,18 @@ export async function montarDigestSemanal(
   // audiência configurada (451): união com dedup de papéis efetivos +
   // profiles individuais (ambos ativos, e-mail via profiles_contato) +
   // endereços explícitos. Mesmo molde do dispararParaRoles.
-  const ids = new Set<string>([
-    ...(pRes.data ?? []).map((p) => p.id),
-    ...(iRes.data ?? []).map((p) => p.id),
-  ]);
+  const pessoas = [...(pRes.data ?? []), ...(iRes.data ?? [])] as {
+    id: string;
+    profile_papeis?: { papel: AppRole }[] | null;
+  }[];
+  const ids = new Set<string>(pessoas.map((p) => p.id));
+  // o panorama só abre pra quem tem o papel de coordenação
+  const idsCoord = new Set(
+    pessoas
+      .filter((p) => p.profile_papeis?.some((x) => x.papel === "coordenacao"))
+      .map((p) => p.id)
+  );
+  const emailsCoord = new Set<string>();
   const para = new Set<string>(cfg.destinatarios.emails);
   if (ids.size) {
     const { data: contatos } = await supabase
@@ -487,7 +502,9 @@ export async function montarDigestSemanal(
       .in("id", [...ids])
       .not("email", "is", null);
     for (const c of contatos ?? []) {
-      if (c.email) para.add(c.email);
+      if (!c.email) continue;
+      para.add(c.email);
+      if (idsCoord.has(c.id)) emailsCoord.add(c.email);
     }
   }
 
@@ -505,26 +522,36 @@ export async function montarDigestSemanal(
   const preheader =
     [
       cfg.secoes.riscos ? `${riscos.length} em risco` : null,
-      cfg.secoes.pendencias ? `${nPendentes} pendência(s)` : null,
+      cfg.secoes.pendencias ? plural(nPendentes, "pendência", "pendências") : null,
     ]
       .filter(Boolean)
       .join(" · ") ||
     `Panorama de ${formatDate(semana.seg)} a ${formatDate(semana.dom)}`;
 
-  const html = emailLayout({
-    titulo: "Digest semanal",
-    tagline: "Programa de Mentoria",
-    preheader,
-    conteudoHtml,
-    ctaLabel: "Abrir relatórios",
-    // o panorama do digest mora na subpágina operacional desde a 375 —
-    // /relatorios abre direto na grade livre
-    ctaHref: `${SITE_URL}/relatorios/operacionais`,
-  });
+  const montarHtml = (ctaLabel: string, ctaHref: string) =>
+    emailLayout({
+      titulo: "Digest semanal",
+      tagline: "Programa de Mentoria",
+      preheader,
+      conteudoHtml,
+      ctaLabel,
+      ctaHref,
+    });
+  // o panorama mora na subpágina operacional; auxiliar, pessoa avulsa e
+  // endereço externo não passam do gate dela e vão pra lista de duplas
+  const htmlCoord = montarHtml(
+    "Abrir relatórios",
+    `${SITE_URL}/relatorios/operacionais`
+  );
+  const htmlDemais = montarHtml("Abrir as duplas", `${SITE_URL}/duplas`);
 
   return {
     assunto,
-    mensagens: [...para].map((to) => ({ to, subject: assunto, html })),
+    mensagens: [...para].map((to) => ({
+      to,
+      subject: assunto,
+      html: emailsCoord.has(to) ? htmlCoord : htmlDemais,
+    })),
     // o log registra os papéis configurados; "lista_direta" marca
     // destinatário fora de papel (profile individual ou e-mail explícito)
     audiencia: [

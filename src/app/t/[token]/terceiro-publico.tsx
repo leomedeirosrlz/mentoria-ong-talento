@@ -37,6 +37,7 @@ export function TerceiroPublico({
   const [enviado, setEnviado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [erros, setErros] = useState<{ fortes?: string; melhorar?: string }>({});
 
   const convidado = capNome(convidadoNome);
   const jovem = capNome(jovemNome);
@@ -55,13 +56,13 @@ export function TerceiroPublico({
       const r = JSON.parse(raw) as { fortes?: string; melhorar?: string };
       const form = formRef.current;
       if (!form) return;
-      if (typeof r.fortes === "string") {
-        const el = form.elements.namedItem("fortes");
-        if (el instanceof HTMLTextAreaElement) el.value = r.fortes;
-      }
-      if (typeof r.melhorar === "string") {
-        const el = form.elements.namedItem("melhorar");
-        if (el instanceof HTMLTextAreaElement) el.value = r.melhorar;
+      // só campo vazio: o que foi digitado antes de a página responder vale
+      // mais que o rascunho
+      for (const nome of ["fortes", "melhorar"] as const) {
+        const el = form.elements.namedItem(nome);
+        const v = r[nome];
+        if (typeof v === "string" && el instanceof HTMLTextAreaElement && !el.value)
+          el.value = v;
       }
     } catch {
       // storage indisponível ou rascunho corrompido — o form segue vazio
@@ -72,9 +73,15 @@ export function TerceiroPublico({
     const fd = new FormData(e.currentTarget);
     const fortes = String(fd.get("fortes") ?? "");
     const melhorar = String(fd.get("melhorar") ?? "");
-    if (!fortes && !melhorar) return;
+    setErros((e) => ({
+      fortes: fortes.trim() ? undefined : e.fortes,
+      melhorar: melhorar.trim() ? undefined : e.melhorar,
+    }));
     try {
-      localStorage.setItem(chaveRascunho, JSON.stringify({ fortes, melhorar }));
+      // apagou tudo: o rascunho antigo não pode voltar no próximo acesso
+      if (!fortes && !melhorar) localStorage.removeItem(chaveRascunho);
+      else
+        localStorage.setItem(chaveRascunho, JSON.stringify({ fortes, melhorar }));
     } catch {
       // conveniência, não requisito
     }
@@ -85,8 +92,17 @@ export function TerceiroPublico({
     const fd = new FormData(e.currentTarget);
     const fortes = String(fd.get("fortes") ?? "");
     const melhorar = String(fd.get("melhorar") ?? "");
-    if (!fortes.trim() || !melhorar.trim()) {
-      setErro("Responda as duas perguntas antes de enviar.");
+    const faltam = {
+      fortes: fortes.trim() ? undefined : "Escreva sua resposta aqui.",
+      melhorar: melhorar.trim() ? undefined : "Escreva sua resposta aqui.",
+    };
+    setErros(faltam);
+    if (faltam.fortes || faltam.melhorar) {
+      setErro(null);
+      const el = e.currentTarget.elements.namedItem(
+        faltam.fortes ? "fortes" : "melhorar"
+      );
+      if (el instanceof HTMLTextAreaElement) el.focus();
       return;
     }
     setErro(null);
@@ -127,7 +143,7 @@ export function TerceiroPublico({
           <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             Obrigado{convidado ? `, ${convidado}` : ""}. Sua percepção ajuda{" "}
             {jovem} a construir o plano de desenvolvimento e chega ao
-            mentor sem te expor.
+            mentor sem te expor. Pode fechar esta página.
           </p>
         </div>
       ) : (
@@ -135,6 +151,7 @@ export function TerceiroPublico({
           ref={formRef}
           onSubmit={submit}
           onChange={onFormChange}
+          noValidate
           className="space-y-5 rounded-xl bg-card p-5 shadow-[var(--shadow-border)] sm:p-6"
         >
           <div>
@@ -144,7 +161,7 @@ export function TerceiroPublico({
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
               {jovem} indicou você na avaliação por terceiros do Programa de
-              Mentoria: são só 2 perguntas. O mentor reúne as respostas de
+              Mentoria: são só 2 perguntas, leva poucos minutos. O mentor reúne as respostas de
               várias pessoas e entrega uma síntese anônima:{" "}
               <strong className="font-medium text-foreground">
                 {jovem} nunca sabe quem disse o quê
@@ -163,11 +180,18 @@ export function TerceiroPublico({
             <Textarea
               id="fortes"
               name="fortes"
+              aria-invalid={erros.fortes ? true : undefined}
+              aria-describedby={erros.fortes ? "fortes-erro" : undefined}
               rows={4}
               maxLength={4000}
               required
               placeholder="Ex.: persistente, criativo, bom ouvinte…"
             />
+            {erros.fortes && (
+              <p id="fortes-erro" className="text-sm text-destructive">
+                {erros.fortes}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -180,11 +204,18 @@ export function TerceiroPublico({
             <Textarea
               id="melhorar"
               name="melhorar"
+              aria-invalid={erros.melhorar ? true : undefined}
+              aria-describedby={erros.melhorar ? "melhorar-erro" : undefined}
               rows={4}
               maxLength={4000}
               required
               placeholder="Ex.: às vezes some quando está ocupado…"
             />
+            {erros.melhorar && (
+              <p id="melhorar-erro" className="text-sm text-destructive">
+                {erros.melhorar}
+              </p>
+            )}
           </div>
 
           {/* honeypot anti-spam — mesmo molde do /f */}

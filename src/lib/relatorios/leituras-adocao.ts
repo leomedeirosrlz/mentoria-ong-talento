@@ -37,33 +37,33 @@ export function leituraAdocao({
       .map((c) => c.superficie)
   );
   if (resumo.gestos === 0 && usadas.size === 0) {
-    return nadaADeclarar(`sem gesto registrado na janela de ${janela} dias`);
+    return nadaADeclarar(`sem uso registrado nos últimos ${janela} dias`);
   }
 
   const out: Achado[] = [];
   const porGestos = medida === "gestos";
   const atual = porGestos ? resumo.gestos : resumo.ativas;
   const antes = porGestos ? resumo.gestos_prev : resumo.ativas_prev;
-  const sujeito = porGestos ? "gestos" : plural(atual, "pessoa ativa", "pessoas ativas");
+  const sujeito = porGestos ? "ações" : plural(atual, "pessoa ativa", "pessoas ativas");
   const delta = deltaPct(atual, antes);
 
   if (delta != null && delta <= -0.2) {
     out.push({
       tom: "atencao",
-      titulo: `Uso caiu ${Math.round(-delta * 100)}% na janela`,
-      metrica: `${atual} ${sujeito}, eram ${antes} na janela anterior de ${janela} dias`,
+      titulo: `Uso caiu ${Math.round(-delta * 100)}% no período`,
+      metrica: `${atual} ${sujeito}, eram ${antes} nos ${janela} dias anteriores`,
       porque:
-        "queda de um quinto ou mais entre janelas iguais merece explicação: feriado, bug ou desinteresse",
+        "queda de um quinto ou mais merece explicação: feriado, defeito no app ou desinteresse",
       intervencao:
         "compare com o calendário e pergunte à equipe se algo mudou no período",
     });
   } else if (delta != null && delta >= 0.2) {
     out.push({
       tom: "ok",
-      titulo: `Uso subiu ${Math.round(delta * 100)}% na janela`,
-      metrica: `${atual} ${sujeito}, eram ${antes} na janela anterior de ${janela} dias`,
-      porque: "crescimento sustentado entre janelas iguais",
-      intervencao: "registre o que funcionou: a régua da semana vem daqui",
+      titulo: `Uso subiu ${Math.round(delta * 100)}% no período`,
+      metrica: `${atual} ${sujeito}, eram ${antes} nos ${janela} dias anteriores`,
+      porque: "mais uso que no período anterior de mesmo tamanho",
+      intervencao: "anote o que funcionou para repetir",
     });
   }
 
@@ -71,11 +71,11 @@ export function leituraAdocao({
   if (paradas.length > 0) {
     out.push({
       tom: "info",
-      titulo: `${paradas.length} ${plural(paradas.length, "superfície parada", "superfícies paradas")}`,
-      metrica: `${paradas.length} de ${SUPERFICIES.length} áreas sem gesto na janela`,
+      titulo: `${paradas.length} ${plural(paradas.length, "tela parada", "telas paradas")}`,
+      metrica: `${paradas.length} de ${SUPERFICIES.length} áreas sem uso no período`,
       porque: `sem uso em ${janela} dias: ${paradas.map((s) => s.rotulo).join(", ")}`,
       intervencao:
-        "decida por superfície: falta de divulgação, dor resolvida por fora ou dado quebrado",
+        "para cada tela, veja se falta divulgar, se resolvem por fora do app ou se algo está quebrado",
     });
   }
 
@@ -90,10 +90,10 @@ export function leituraAdocao({
     out.push({
       tom: "info",
       titulo: `${plural(semUso.length, "Papel sem uso", "Papéis sem uso")}: ${semUso.map((p) => p.rotulo).join(", ")}`,
-      metrica: `${semUso.length} de ${PAPEIS_ADOCAO.length - 1} papéis sem gesto na janela`,
-      porque: "um papel inteiro sem gesto não é hábito, é porta fechada",
+      metrica: `${semUso.length} de ${PAPEIS_ADOCAO.length - 1} papéis sem uso no período`,
+      porque: "quando um grupo inteiro não usa, costuma ser falta de acesso",
       intervencao:
-        "confira se o grupo tem acesso e se alguém apresentou o produto pra ele",
+        "confira se o grupo consegue entrar e se alguém apresentou o app",
     });
   }
 
@@ -109,9 +109,9 @@ export function leituraAdocao({
       titulo: `Taxa de resposta dos instrumentos em ${Math.round((respondidos / emitidos) * 100)}%`,
       metrica: `${respondidos} de ${emitidos} instrumentos respondidos`,
       porque:
-        "menos da metade dos links emitidos volta: o instrumento não está entrando na rotina",
+        "menos da metade dos links enviados é respondida",
       intervencao:
-        "veja qual instrumento concentra a espera e reenvie com contexto, não só o link",
+        "veja qual formulário mais espera resposta e envie de novo explicando para que serve",
     });
   }
 
@@ -123,16 +123,16 @@ export function leituraAdocao({
       out.push({
         tom: "atencao",
         titulo: `Só ${Math.round(retencao * 100)}% volta na semana seguinte`,
-        metrica: `média de retenção na semana 1 em ${w1.length} ${plural(w1.length, "coorte", "coortes")}`,
+        metrica: `média da segunda semana em ${w1.length} ${plural(w1.length, "grupo de entrada", "grupos de entrada")}`,
         porque:
-          "quem estreia e não volta na semana seguinte dificilmente cria hábito",
+          "quem não volta na semana seguinte dificilmente cria o hábito",
         intervencao:
-          "trabalhe a primeira semana: onboarding, primeiro gesto guiado e acompanhamento próximo",
+          "acompanhe de perto a primeira semana de quem chega",
       });
     }
   }
 
   return ordenaAchados(
-    out.length ? out : nadaADeclarar(`${atual} ${sujeito} na janela`)
+    out.length ? out : nadaADeclarar(`${atual} ${sujeito} no período`)
   );
 }

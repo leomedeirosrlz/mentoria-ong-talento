@@ -116,7 +116,7 @@ describe("viz kit — aba Adoção (REALIZA-417)", () => {
     );
     expect(html).toContain("<table");
     expect(html).toContain("<caption");
-    expect(html).toContain("Superfície mais usada");
+    expect(html).toContain("Tela mais usada");
     expect(html).toContain("color-mix(in oklab, var(--brand-lime)");
     expect(html).toContain(">0<"); // célula vazia imprime o zero quieto
     expect(html).toContain("<tfoot");

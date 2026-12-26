@@ -11,7 +11,7 @@ import {
 import { EncontroLinhaAcoes } from "@/components/jovem-encontro-acoes-menu";
 import type { SeletorSugestoes } from "@/components/seletor-dia-hora";
 import { Estrelas } from "@/components/estrelas";
-import { formatDateTime } from "@/lib/ciclo";
+import { formatDiaHora } from "@/lib/ciclo";
 import type { JovemEncontro } from "@/lib/queries-jovem";
 import { cn } from "@/lib/utils";
 
@@ -147,7 +147,7 @@ export function EncontroLinha({
           )}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {quando ? formatDateTime(quando) : "data a combinar"}
+          {quando ? formatDiaHora(quando) : "data a combinar"}
         </p>
         {e.motivo_reagendamento && (
           <p className="mt-0.5 text-xs text-muted-foreground">

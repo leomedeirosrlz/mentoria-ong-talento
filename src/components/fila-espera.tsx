@@ -19,6 +19,7 @@ import type { Mentorado, MentorProfile, Profile } from "@/lib/types";
 import type { FilaItem } from "@/lib/fila";
 import { textoEspera, tetoMentor } from "@/lib/fila";
 import { comparaNome } from "@/lib/ciclo";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import { fuzzyMatch } from "@/lib/fuzzy";
 import {
   turmasDePessoa,
@@ -159,6 +160,7 @@ export function FilaEspera({
   // o mesmo filtro vale pra fila e pro Parear
   const [busca, setBusca] = useState("");
   const [buscaDebounced, setBuscaDebounced] = useState(busca);
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [turmaSel, setTurmaSel] = useState<string | null>(null);
 
   /** Atalho da linha da fila: entra no modo Parear com a pessoa já marcada. */
@@ -540,6 +542,7 @@ export function FilaEspera({
                     className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
                   />
                   <Input
+                    ref={refBusca}
                     value={busca}
                     onChange={(e) => setBusca(e.target.value)}
                     placeholder="Buscar por nome"

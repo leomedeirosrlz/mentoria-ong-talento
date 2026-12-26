@@ -1,6 +1,6 @@
 "use client";
 
-// Porteiro do guia, montado no layout dos mentores: lê `?guia=`, aplica a
+// Porteiro do guia, montado nos layouts: lê `?guia=`, aplica a
 // régua ao que a página declarou e só então baixa o motor.
 
 import { Suspense, useEffect } from "react";
@@ -24,7 +24,20 @@ const GuiaLiza = dynamic(() => import("./motor").then((m) => m.GuiaLiza), {
   ssr: false,
 });
 
+let saida: ReturnType<typeof setTimeout> | undefined;
+
 export function GuiaLizaHost(props: Contexto) {
+  // saiu do layout com o guia aberto. No tick seguinte, porque o StrictMode
+  // desmonta e monta de novo na hora
+  useEffect(() => {
+    clearTimeout(saida);
+    return () => {
+      saida = setTimeout(() => {
+        const { candidato } = lerEstado();
+        if (candidato) encerrarCandidato(candidato.n);
+      });
+    };
+  }, []);
   return (
     <Suspense fallback={null}>
       <Porteiro {...props} />

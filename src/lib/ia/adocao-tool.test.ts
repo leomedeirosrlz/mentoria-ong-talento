@@ -150,12 +150,37 @@ const rodarTool = (
 describe("adocao_por_dia", () => {
   it("delega em adocao_serie_dia com janela e papel", async () => {
     const chamadas: ChamadaRpc[] = [];
+    const supabase = supaRpc(
+      {
+        adocao_serie_dia: [
+          { dia: "2026-11-15", papel: "mentorado", gestos: 4 },
+        ],
+      },
+      chamadas
+    );
+    // a série desconta o guia da Liza, lido direto da tabela
+    const guia = {
+      select: () => guia,
+      gte: () => guia,
+      order: () => guia,
+      range: () => guia,
+      eq: () => guia,
+      then: (ok: (v: unknown) => unknown) =>
+        Promise.resolve({
+          data: [
+            { papel: "mentorado", created_at: "2026-11-15T15:00:00Z" },
+          ],
+          error: null,
+        }).then(ok),
+    };
+    Object.assign(supabase, { from: () => guia });
     const r = await rodarTool(
       "adocao_por_dia",
       { dias: 7, papel: "mentorado" },
-      supaRpc({ adocao_serie_dia: [{ dia: "2026-11-15", gestos: 4 }] }, chamadas)
+      supabase
     );
     expect(r.ok).toBe(true);
+    expect(JSON.stringify(r)).toContain('"gestos":3');
     const c = chamadas.find((x) => x.fn === "adocao_serie_dia");
     expect(c?.params.p_papel).toBe("mentorado");
   });

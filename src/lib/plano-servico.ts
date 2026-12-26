@@ -141,6 +141,37 @@ export async function contextoPlanoCom(
   };
 }
 
+/** As duas grades para o jovem, que não lê `duplas` nem a grade do mentor
+ *  pela RLS. Sem isto a sugestão dele saía sem grade e a do mentor com. Só
+ *  responde ao mentorado da própria dupla; qualquer outro recebe null. */
+export async function gradesParaOJovem(duplaId: string): Promise<{
+  mentor: Disponibilidade | null;
+  jovem: Disponibilidade | null;
+} | null> {
+  const { data: mid } = await (await createClient()).rpc("my_mentorado_id");
+  if (!mid) return null;
+  const svc = createServiceClient();
+  const { data: dupla } = await svc
+    .from("duplas")
+    .select("mentor_id, mentorado_id, trilha")
+    .eq("id", duplaId)
+    .maybeSingle();
+  if (!dupla || dupla.mentorado_id !== mid || dupla.trilha === "especialista")
+    return null;
+  const [{ data: mp }, { data: jv }] = await Promise.all([
+    svc
+      .from("mentor_profiles")
+      .select("disponibilidade")
+      .eq("profile_id", dupla.mentor_id)
+      .maybeSingle(),
+    svc.from("mentorados").select("disponibilidade").eq("id", mid).maybeSingle(),
+  ]);
+  return {
+    mentor: (mp?.disponibilidade ?? null) as Disponibilidade | null,
+    jovem: (jv?.disponibilidade ?? null) as Disponibilidade | null,
+  };
+}
+
 /** Ciclo_eventos com o client de serviço (REALIZA-527): catálogo de
  *  domínio, idêntico pra qualquer papel — a RLS deixa o jovem de fora e
  *  a Liza precisa dos recessos/feriados pra projetar o plano dele. Mesma

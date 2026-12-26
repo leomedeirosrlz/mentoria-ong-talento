@@ -51,7 +51,7 @@ export function CoorteGrade({
   if (grade.linhas.length === 0 || grade.semanas <= 0) {
     return (
       <p className={cn("text-sm text-muted-foreground", className)}>
-        Ainda não há coortes suficientes pra medir retorno.
+        Ainda é cedo para saber quem volta.
       </p>
     );
   }
@@ -65,15 +65,15 @@ export function CoorteGrade({
     >
       <div
         role="region"
-        aria-label="Grade de retenção por coorte. Role horizontalmente"
+        aria-label="Quem voltou, por semana de entrada. Role horizontalmente"
         tabIndex={0}
         className="scroll-fina overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <table className="w-full border-separate border-spacing-0">
           <caption className="sr-only">
-            Retenção semanal por coorte: para cada semana de entrada, a % de
-            pessoas ativas nas semanas seguintes sobre o total da coorte.
-            Células ausentes são semanas que ainda não chegaram.
+            Para cada semana de entrada, quantas das pessoas que começaram
+            voltaram nas semanas seguintes, em %. Espaços vazios são semanas
+            que ainda não chegaram.
           </caption>
           <thead>
             <tr>
@@ -81,7 +81,7 @@ export function CoorteGrade({
                 scope="col"
                 className="sticky left-0 z-10 border-r border-border/60 bg-card py-1 pr-2 text-left text-xs font-medium text-muted-foreground"
               >
-                coorte
+                começaram em
               </th>
               {semanas.map((s) => (
                 <th
@@ -165,8 +165,8 @@ export function CoorteGrade({
         mais
       </p>
       <p className="mt-2 text-xs text-muted-foreground">
-        % de pessoas de cada coorte ativas na semana; colunas vazias são
-        semanas que ainda não chegaram.
+        De quem começou em cada semana, quantos voltaram depois. Espaços
+        vazios são semanas que ainda não chegaram.
       </p>
     </div>
   );

@@ -58,7 +58,7 @@ export function reescreveTitulo(
   if (corte === "mural") {
     const m = texto.match(/^(.*?)(?:\s+—\s+|\.\s+)o mural decide\.?\s*$/i);
     if (!m || !m[1].trim()) return null;
-    return { titulo: m[1].trim(), corpo: "O mural decide." };
+    return { titulo: m[1].trim(), corpo: "Aguardando um especialista aceitar." };
   }
   if (corte === "emdash") {
     const i = texto.indexOf(" — ");

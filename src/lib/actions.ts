@@ -904,7 +904,7 @@ export async function createDupla(formData: FormData) {
       profile_id: mentor_id,
       tipo: "dupla_formada",
       titulo: "Sua dupla foi formada",
-      corpo: md?.nome ? `Você e ${md.nome}: combinem o 1º encontro.` : null,
+      corpo: md?.nome ? `Agende o 1º encontro com ${md.nome}.` : null,
       href: hrefDupla,
     },
     {
@@ -920,7 +920,7 @@ export async function createDupla(formData: FormData) {
       profile_id: md?.profile_id,
       tipo: "dupla_formada",
       titulo: "Sua dupla foi formada",
-      corpo: "A mentoria começou. Combine o 1º encontro com seu mentor.",
+      corpo: "A mentoria começou. Combine o 1º encontro com quem faz a sua mentoria.",
       href: "/jovem",
     },
   ], eu.id);
@@ -2492,7 +2492,7 @@ export async function remanejarDupla(
             titulo: "Sua dupla foi formada",
             corpo: nomeMentor
               ? `Agora a mentoria é com ${nomeMentor}.`
-              : "A mentoria começou. Combine o 1º encontro com seu mentor.",
+              : "A mentoria começou. Combine o 1º encontro com quem faz a sua mentoria.",
             href: "/jovem",
           },
       lado === "mentorado"
@@ -2750,7 +2750,7 @@ export async function importDuplas(linhas: LinhaPar[]) {
             profile_id: p.mentor.id,
             tipo: "dupla_formada",
             titulo: "Sua dupla foi formada",
-            corpo: `Você e ${p.mentorado.nome}: combinem o 1º encontro.`,
+            corpo: `Agende o 1º encontro com ${p.mentorado.nome}.`,
             href: `/duplas/${c.id}`,
           },
           {
@@ -2766,7 +2766,7 @@ export async function importDuplas(linhas: LinhaPar[]) {
             profile_id: p.mentorado.profile_id,
             tipo: "dupla_formada",
             titulo: "Sua dupla foi formada",
-            corpo: "A mentoria começou. Combine o 1º encontro com seu mentor.",
+            corpo: "A mentoria começou. Combine o 1º encontro com quem faz a sua mentoria.",
             href: "/jovem",
           },
         ];
@@ -3682,7 +3682,7 @@ export async function salvarRegistro(formData: FormData) {
       envio = enviarEmailChamado(supabase, {
         chamadoId: ch.id as string,
         para: dests,
-        assunto: `Chamado ${ch.numero}: pedido de apoio no registro`,
+        assunto: `Responda o chamado ${ch.numero}`,
         html: emailChamadoUrgencia({
           numero: String(ch.numero ?? ""),
           assunto: String(ch.assunto ?? "Pedido de apoio no registro"),

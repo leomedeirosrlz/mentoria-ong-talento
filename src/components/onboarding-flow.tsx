@@ -4,15 +4,12 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
-  AddressBook,
   ArrowLeft,
   ArrowRight,
   Briefcase,
   Buildings,
   Cake,
-  CalendarCheck,
   Camera,
-  ChartLineUp,
   Check,
   CircleNotch,
   ClipboardText,
@@ -24,10 +21,8 @@ import {
   Handshake,
   Heart,
   LinkedinLogo,
-  ListChecks,
   MapPin,
   Medal,
-  Megaphone,
   NotePencil,
   PencilLine,
   SealCheck,
@@ -36,10 +31,8 @@ import {
   Signpost,
   Tag,
   ThumbsUp,
-  TrafficSignal,
   User,
   Users,
-  UsersThree,
   type Icon,
 } from "@phosphor-icons/react";
 import { concluirOnboarding, salvarOnboarding } from "@/lib/actions";
@@ -75,7 +68,6 @@ import { Textarea } from "@/components/ui/textarea";
 import type { DadosPessoais } from "@/lib/queries";
 import { temPapel } from "@/lib/types";
 import type {
-  AppRole,
   Assinatura,
   DadosCivis,
   Disponibilidade,
@@ -106,40 +98,15 @@ const PRIMEIRO_CAMPO_SOBRE: Record<number, string> = {
   1: "ob-cargo",
 };
 
-/** "O que você pode fazer aqui" — os pontos que mudam a rotina de cada papel,
- *  cada um com a tela real onde ele acontece. O mentor DPP não tem este
- *  passo: aprende pelo guia sobre a tela real (spec 038). */
-const RECURSOS: Record<Exclude<AppRole, "mentor_dpp">, RecursoTour[]> = {
-  coordenacao: [
-    { icon: TrafficSignal, texto: "Andamento das duplas", img: "coordenacao-home", alt: "Visão geral da coordenação: turmas, situação das duplas e o que precisa de você hoje" },
-    { icon: HandHeart, texto: "Pedidos de apoio", img: "coordenacao-dupla", alt: "Ficha de uma dupla em risco com apoio aberto e especialista solicitado" },
-    { icon: UsersThree, texto: "Formar e acompanhar duplas", img: "coordenacao-duplas", alt: "Lista de duplas com situação, motivo e encontros" },
-    { icon: AddressBook, texto: "Pessoas e cadastros", img: "coordenacao-pessoas", alt: "Lista de pessoas com papéis, filtros e cadastros" },
-    { icon: Megaphone, texto: "Comunicados", img: "coordenacao-comunicados", alt: "Avisos publicados para a equipe e para os mentores, com botão de novo aviso" },
-    { icon: ChartLineUp, texto: "Relatórios", img: "coordenacao-relatorios", alt: "Construtor de relatórios com filtros de turma, linhas e colunas e exportação em CSV" },
-  ],
-  supervisor: [
-    { icon: UsersThree, texto: "Minhas duplas", img: "supervisor-duplas", alt: "Lista das duplas supervisionadas com a situação de cada uma" },
-    { icon: NotePencil, texto: "Notas de acompanhamento", img: "supervisor-dupla", alt: "Ficha de uma dupla com a jornada e o próximo encontro" },
-    { icon: TrafficSignal, texto: "Situação das duplas", img: "supervisor-home", alt: "Visão geral do supervisor com a situação das duplas" },
-    { icon: FolderOpen, texto: "Materiais de apoio", img: "supervisor-materiais", alt: "Instrumentos do programa com respostas por dupla" },
-  ],
-  mentor_especialista: [
-    { icon: ClipboardText, texto: "Pedidos de mentoria", img: "mentor_especialista-home", alt: "Mural de pedidos de mentoria especializada com filtros por tema" },
-    { icon: Handshake, texto: "Trilha de encontros", img: "mentor_especialista-trilha", alt: "Ficha da trilha de especialista com a jornada de 5 encontros" },
-    { icon: NotePencil, texto: "Registrar encontros", img: "mentor_especialista-registro", alt: "Encontros da trilha com o botão de registrar" },
-    { icon: FolderOpen, texto: "Materiais de apoio", img: "mentor_especialista-materiais", alt: "Materiais de apoio da mentoria especializada" },
-  ],
-  // o jovem não passa por este wizard (o dele é o OnboardingJovem do
-  // /jovem, REALIZA-114, com um passo de recursos próprio) — a entrada
-  // existe porque o Record pede todos os papéis e as demos/queries
-  // compartilham a lista
-  mentorado: [
-    { icon: CalendarCheck, texto: "Sua agenda de encontros com o mentor." },
-    { icon: ListChecks, texto: "Os combinados que ficaram pra você." },
-    { icon: FolderOpen, texto: "Os materiais de apoio do programa." },
-  ],
-};
+/** "O que você pode fazer aqui" — só a especialista ainda vê este passo.
+ *  Mentor DPP, coordenação e auxiliar aprendem pelo guia sobre a tela real
+ *  (spec 038). */
+const RECURSOS: RecursoTour[] = [
+  { icon: ClipboardText, texto: "Pedidos de mentoria", img: "mentor_especialista-home", alt: "Mural de pedidos de mentoria especializada com filtros por tema" },
+  { icon: Handshake, texto: "Trilha de encontros", img: "mentor_especialista-trilha", alt: "Ficha da trilha de especialista com a jornada de 5 encontros" },
+  { icon: NotePencil, texto: "Registrar encontros", img: "mentor_especialista-registro", alt: "Encontros da trilha com o botão de registrar" },
+  { icon: FolderOpen, texto: "Materiais de apoio", img: "mentor_especialista-materiais", alt: "Materiais de apoio da mentoria especializada" },
+];
 
 // índices dos passos por papel — as declarações (voluntário + LGPD) abrem o
 // fluxo pra garantir o consent antes de qualquer dado pedido; o "Sobre você"
@@ -228,13 +195,15 @@ export function OnboardingFlow({
   // coord/supervisor: boas-vindas + declarações + recursos + ficha pessoal
   // em 3 sub-passos + fechamento (7); mentores: + foto, apresentação, os 2
   // passos "Sobre você" fundidos (497) e a disponibilidade (11); termo
-  // pendente adiciona 1 passo. O mentor DPP não vê o passo de recursos
+  // pendente adiciona 1 passo. Quem tem guia na tela não vê o de recursos
   const totalLogico =
     (ehMentor ? 11 + (ehMentorDpp && ehEspecialista ? 1 : 0) : 7) +
     (temTermo ? 1 : 0);
-  // o mentor DPP não vê o passo de recursos (índice 2): o wizard real tem um
-  // passo a menos e tudo abaixo segue raciocinando no índice lógico
-  const semRecursos = ehMentorDpp ? 1 : 0;
+  // quem tem guia na tela (038) não vê o passo de recursos (índice 2): o
+  // wizard real tem um passo a menos e tudo abaixo segue no índice lógico
+  const ehEquipe = me.role === "coordenacao" || me.role === "supervisor";
+  const temGuia = ehMentorDpp || ehEquipe;
+  const semRecursos = temGuia ? 1 : 0;
   const total = totalLogico - semRecursos;
   // wizard pelo kit (ui/etapa): o índice já vem clampado — o total encolhe
   // quando a pessoa desmarca "voluntário" (e o status da prop pode chegar
@@ -453,9 +422,9 @@ export function OnboardingFlow({
           setErroPasso(res.error ?? null);
           return;
         }
-        // o wizard cobre qualquer rota; o mentor começa pelo início, onde o
-        // guia da Liza mostra o caminho
-        if (ehMentorDpp) {
+        // o wizard cobre qualquer rota; quem tem guia começa pelo início,
+        // onde a Liza mostra o caminho
+        if (temGuia) {
           deixarInicioPendente(me.id, demo != null);
           router.replace("/");
         }
@@ -875,9 +844,11 @@ export function OnboardingFlow({
       case 6:
         return ehMentor
           ? "Os dois são opcionais e ajudam a equipe a te conhecer melhor."
-          : "Seu perfil já está visível pra equipe. Dá pra completar ou mudar tudo depois em Perfil.";
+          : ehEquipe && ultimo
+            ? "Na próxima tela eu vou te mostrar o caminho."
+            : "Seu perfil já está visível pra equipe. Dá pra completar ou mudar tudo depois em Perfil.";
       default:
-        return ehMentorDpp
+        return temGuia
           ? "Na próxima tela eu vou te mostrar o caminho."
           : "Seu perfil já está visível pra equipe. Dá pra completar ou mudar tudo depois em Perfil.";
     }
@@ -1064,13 +1035,10 @@ export function OnboardingFlow({
         );
       }
       case 2:
-        // inalcançável pro mentor DPP (semRecursos pula o índice 2)
+        // inalcançável pra quem tem guia (semRecursos pula o índice 2)
         return (
           <PassoRecursos
-            recursos={
-              RECURSOS[(me.role ?? "mentor_especialista") as keyof typeof RECURSOS] ??
-              RECURSOS.mentor_especialista
-            }
+            recursos={RECURSOS}
           />
         );
       case 3:

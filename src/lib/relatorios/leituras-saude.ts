@@ -20,9 +20,9 @@ export function leituraSaude(tendencia: DiaSaude[]): Achado[] {
       {
         tom: "info",
         titulo: "Histórico ainda acumulando",
-        metrica: "0 dias com snapshot",
+        metrica: "0 dias de histórico",
         porque:
-          "a leitura diária da situação começou a rodar: ainda não há base pra comparar",
+          "a contagem diária começou há pouco: ainda não há o que comparar",
         intervencao: "volte em alguns dias; o registro já está sendo gravado",
       },
     ];
@@ -77,7 +77,7 @@ export function leituraSaude(tendencia: DiaSaude[]): Achado[] {
         tom: "ok",
         titulo: "Sinais em queda nos últimos 7 dias",
         metrica: `média de ${sinaisAgora.toFixed(1)} sinais/dia, era ${sinaisAntes.toFixed(1)}`,
-        porque: "o recorte está desafogando em relação à semana anterior",
+        porque: "há menos duplas com alerta que na semana anterior",
         intervencao: "mantenha o ritmo de cobrança que trouxe a melhora",
       });
     }
@@ -86,10 +86,10 @@ export function leituraSaude(tendencia: DiaSaude[]): Achado[] {
   if (ultimo.risco === 0 && ultimo.atencao === 0) {
     out.push({
       tom: "ok",
-      titulo: "Recorte em dia no último snapshot",
+      titulo: "Todas em dia na última contagem",
       metrica: `${ultimo.ok} de ${total} ${plural(total, "dupla", "duplas")} em dia`,
       porque: "nenhum sinal aceso",
-      intervencao: "siga a rotina: a régua avisa quando algo acender",
+      intervencao: "siga a rotina: o painel avisa quando algo mudar",
     });
   }
 

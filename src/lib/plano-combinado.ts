@@ -1,4 +1,5 @@
 import { DIAS_SEMANA } from "./ciclo";
+import { DURACAO_SESSAO_MIN } from "./plano-em-dia.data";
 import {
   sugerirDatas,
   sugerirHorarios,
@@ -104,6 +105,51 @@ export function sugestaoPasso(input: InputPasso): SugestaoPasso | null {
   // janela inteira sem horário livre — o null vale "não promete gesto",
   // como a janela fechada
   return null;
+}
+
+/** A sugestão de cada passo pendente, na ordem do combinado. É a única
+ *  conta: o card dos dois lados e o "agendar" leem daqui. Só entra o que é
+ *  dado da dupla, nunca o que uma tela específica está oferecendo, senão
+ *  mentor e jovem veem horários diferentes pro mesmo passo. */
+export function sugestoesDosPassos(
+  input: Omit<InputPasso, "dataPasso"> & {
+    passos: readonly {
+      numero: number;
+      data: string;
+      sessao?: string | null;
+      duracao_min?: number | null;
+    }[];
+    /** números que já têm data confirmada pelo plano */
+    marcados: ReadonlySet<number>;
+  }
+): Map<number, SugestaoPasso | null> {
+  const grupos = new Map<number, number[]>();
+  for (const nums of sessoesDoEscopo(input.passos).values())
+    for (const n of nums) grupos.set(n, nums);
+  const sugs = new Map<number, SugestaoPasso | null>();
+  // dedup entre pendentes: cada sugestão entregue entra como ocupada pro
+  // seguinte (507)
+  const sugeridos: string[] = [];
+  for (const p of input.passos) {
+    const g = grupos.get(p.numero);
+    const sessao = g != null && g.every((n) => !input.marcados.has(n));
+    // o grupo é um instante só: a âncora carrega a sugestão
+    if (input.marcados.has(p.numero) || (sessao && g[0] !== p.numero)) {
+      sugs.set(p.numero, null);
+      continue;
+    }
+    const sug = sugestaoPasso({
+      ...input,
+      dataPasso: p.data,
+      ocupados: [...(input.ocupados ?? []), ...sugeridos],
+      duracaoMin: sessao
+        ? (p.duracao_min ?? DURACAO_SESSAO_MIN)
+        : input.duracaoMin,
+    });
+    sugs.set(p.numero, sug);
+    if (sug) sugeridos.push(`${sug.data}T${sug.hora}:00-03:00`);
+  }
+  return sugs;
 }
 
 /** Os chips de dia do "Outra data" de um passo — a data combinada dele

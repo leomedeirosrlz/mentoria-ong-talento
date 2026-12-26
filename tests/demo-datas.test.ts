@@ -88,6 +88,17 @@ describe("datas do dataset demo", () => {
     }
   });
 
+  it("os encontros marcados saem na ordem dos números", () => {
+    // a dupla que a demo apresenta (Bia)
+    const dOk = getDemoData().duplas.find((x) => x.id.endsWith("1537"))!;
+    const datas = dOk.encontros
+      .filter((e) => e.status === "agendado" && e.data_hora)
+      .sort((a, b) => a.numero - b.numero)
+      .map((e) => Date.parse(e.data_hora!));
+    expect(datas).toHaveLength(2);
+    expect(datas).toEqual([...datas].sort((a, b) => a - b));
+  });
+
   it("nenhuma dupla tem dois agendados no mesmo instante (R6)", () => {
     // Dois encontros agendados na mesma hora é a encavalação que o apply
     // do plano produzia quando a row ficava na data oficial.

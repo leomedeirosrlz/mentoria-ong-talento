@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { SiteFooter } from "@/components/site-footer";
 import { EstadoCard } from "@/components/estado-card";
 import { FormularioPublico } from "./formulario-publico";
-import { Logo } from "@/components/logo";
+import { CabecalhoPublico } from "@/components/cabecalho-publico";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
@@ -107,13 +107,7 @@ export default async function FormularioTokenPage({
             larguraPublicaForm(info?.formulario?.sistema)
           )}
         >
-          <header className="mb-6">
-            {/* width/height naturais reservam a proporção — sem CLS */}
-            <Logo size="lg" />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              Programa de Mentoria Social
-            </p>
-          </header>
+          <CabecalhoPublico />
 
           {res?.kind === "erro" ? (
             <EstadoCard
@@ -136,8 +130,8 @@ export default async function FormularioTokenPage({
               }}
             >
               <p>
-                Este link não existe ou foi digitado errado. Se você recebeu
-                da equipe Realiza.vc, peça um novo.
+                Este link não abriu. Ele pode ter vindo incompleto ou ter sido
+                trocado por outro. Peça um novo a quem te mandou.
               </p>
             </EstadoCard>
           ) : info.status === "respondido" ? (
@@ -150,7 +144,7 @@ export default async function FormularioTokenPage({
                 {info.respondido_em && (
                   <> em {formatDateTime(info.respondido_em)}</>
                 )}
-                . Obrigado por contribuir!
+                . Obrigado por contribuir! Pode fechar esta página.
               </p>
             </EstadoCard>
           ) : info.status === "expirado" ? (

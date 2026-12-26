@@ -107,7 +107,9 @@ export async function abrirChamado(
     await enviarEmailChamado(supabase, {
       chamadoId: ret.id,
       para: emails,
-      assunto: `Chamado ${ret.numero ?? ""}: ${assunto}`,
+      assunto: ret.numero
+        ? `Responda o chamado ${ret.numero}`
+        : "Responda um chamado novo",
       html: emailChamadoUrgencia({
         numero: ret.numero ?? "",
         assunto,
@@ -211,7 +213,7 @@ export async function publicarAtualizacaoChamado(id: string, texto: string) {
     await enviarEmailChamado(supabase, {
       chamadoId: id,
       para: [autor.email],
-      assunto: `Atualização no seu ${rotuloPedidoAutor(papelAutor)}`,
+      assunto: `Resposta no seu ${rotuloPedidoAutor(papelAutor)}`,
       html: emailChamadoAtualizacao({
         autorNome: autor.nome ?? "",
         texto: texto.trim(),

@@ -1,5 +1,15 @@
 import { celulasComuns, celulasDe, toDateStr } from "./ciclo";
 import { disponibilidadesDaDupla } from "./actions";
+import { demoAtivo } from "./demo/mode";
+import {
+  datasDoPasso,
+  planoAberto,
+  sessoesDoEscopo,
+  sugestoesDosPassos,
+  type SugestaoPasso,
+} from "./plano-combinado";
+import { DURACAO_SESSAO_MIN } from "./plano-em-dia.data";
+import { gradesParaOJovem } from "./plano-servico";
 import type { Disponibilidade, JovemDupla } from "./types";
 import type { JovemEncontro } from "./queries-jovem";
 import {
@@ -25,10 +35,18 @@ export { ocupadosAgendados } from "./sugestoes-encontro";
  *  DuplaPlano da ficha satisfazem estruturalmente, então os dois lados
  *  da agenda alimentam o mesmo motor. */
 export type PlanoParaSugestao = {
+  status?: string | null;
   ritmo?: string | number | null;
   janela?: { inicio: string; fim: string } | null;
-  passos?: { numero: number; data: string }[] | null;
-  passos_aplicados?: { numero: number }[] | null;
+  passos?:
+    | {
+        numero: number;
+        data: string;
+        sessao?: string | null;
+        duracao_min?: number | null;
+      }[]
+    | null;
+  passos_aplicados?: { numero: number; data_nova?: string }[] | null;
 };
 
 /** Ocupado na entrada: instante cru (contrato 480b) ou já rotulado — a
@@ -43,6 +61,12 @@ export type SugestoesEncontro = {
   /** Grade combinada dos dois lados (interseção quando ambos marcaram) —
    *  entra direto em sugerirHorarios no client. null = sem grade útil. */
   disponibilidade: Disponibilidade | null;
+  /** Só pra tela do jovem: a conta dos passos já feita no servidor, no
+   *  lugar da grade. Presente = o client não recalcula. */
+  prontas?: {
+    passos: Record<number, SugestaoPasso | null>;
+    datas: Record<number, SugestaoData[]>;
+  } | null;
   janela: { inicio: string; fim: string } | null;
   /** Instantes ocupados do jovem em TODAS as duplas/trilhas com o rótulo
    *  do chip ("6º encontro com Ricardo", "sessão com Helena") — entram no
@@ -106,9 +130,12 @@ function proximoPasso(
  *  cards de agendamento consomem (481/482/483). Sem duplaId não há como
  *  escopar as grades do par — devolve null em vez de sugerir no escuro. */
 export async function sugestoesEncontroDaDupla(input: {
-  encontros: EncontroHistorico[];
+  encontros: (EncontroHistorico & { numero?: number })[];
   plano: PlanoParaSugestao | null;
   duplaId: string | null;
+  /** O número que o "agendar" da tela vai marcar. Sem ele vale a regra das
+   *  páginas: o primeiro sem encontro depois do último realizado. */
+  numero?: number | null;
   agora?: Date;
   /** Instantes já marcados do jovem em TODAS as duplas/trilhas (a 481 junta
    *  via `ocupadosDoJovem` com rótulo; string crua segue aceita). Sem a
@@ -118,7 +145,14 @@ export async function sugestoesEncontroDaDupla(input: {
   if (!input?.duplaId) return null;
   const agora = input.agora ?? new Date();
   const perfil = perfilDeEncontros(input.encontros ?? [], agora);
-  const { mentor, jovem } = await disponibilidadesDaDupla(input.duplaId);
+  const lidas = await disponibilidadesDaDupla(input.duplaId);
+  // nada legível e nem o nome: é o jovem, barrado pela RLS
+  const barrado = !lidas.mentor && !lidas.jovem && !lidas.jovemNome;
+  const doJovem =
+    barrado && input.plano && !(await demoAtivo())
+      ? await gradesParaOJovem(input.duplaId)
+      : null;
+  const { mentor, jovem } = doJovem ?? lidas;
   const disponibilidade = gradesDaDupla(mentor, jovem);
   const jan = input.plano?.janela;
   const janela =
@@ -129,7 +163,6 @@ export async function sugestoesEncontroDaDupla(input: {
   const ritmo =
     Number.isFinite(ritmoNum) && ritmoNum > 0 ? ritmoNum : null;
   const hoje = toDateStr(agora);
-  const dataSugerida = proximoPasso(input.plano, hoje);
   const ocupados: OcupadoRotulado[] = (input.ocupados ?? [])
     .map((o) =>
       typeof o === "string"
@@ -142,27 +175,107 @@ export async function sugestoesEncontroDaDupla(input: {
     )
     .filter((o) => typeof o.inicio === "string" && o.inicio);
   const ocupadosIso = ocupados.map((o) => o.inicio);
+  const duracaoMin = perfil.duracaoMedianaMin ?? 60;
+
+  // com combinado aberto, o "agendar" segue o plano: o número que está no
+  // combinado sai com a mesma data do card; número de fora desvia dos
+  // horários do plano
+  const plano =
+    input.plano && (!input.plano.status || planoAberto(input.plano.status))
+      ? input.plano
+      : null;
+  const aplicados = plano?.passos_aplicados ?? [];
+  const passos = plano?.passos ?? [];
+  const marcados = new Set(aplicados.map((p) => p.numero));
+  const ocupadosDoPlano = [
+    ...ocupadosIso,
+    ...aplicados.flatMap((p) => (p.data_nova ? [p.data_nova] : [])),
+  ];
+  const sugs = sugestoesDosPassos({
+    passos,
+    marcados,
+    hoje,
+    janela,
+    perfil,
+    disponibilidade,
+    ocupados: ocupadosDoPlano,
+    duracaoMin,
+  });
+  const comRow = new Set((input.encontros ?? []).map((e) => e.numero));
+  let numero = input.numero ?? null;
+  if (numero == null) {
+    numero =
+      Math.max(
+        0,
+        ...(input.encontros ?? []).map((e) =>
+          e.status === "realizado" ? (e.numero ?? 0) : 0
+        )
+      ) + 1;
+    while (comRow.has(numero)) numero++;
+  }
+  const doPasso = numero != null ? sugs.get(numero) : null;
+  const reservados = doPasso
+    ? []
+    : [...sugs.values()].flatMap((s) =>
+        s ? [`${s.data}T${s.hora}:00-03:00`] : []
+      );
+
   const datas = sugerirDatas({
     agora,
     perfil,
     janela,
     ritmo,
-    dataSugerida,
+    dataSugerida: plano ? doPasso?.data : proximoPasso(input.plano, hoje),
     disponibilidade,
-    ocupados: ocupadosIso,
+    ocupados: [...ocupadosIso, ...reservados],
   });
-  const duracaoMin = perfil.duracaoMedianaMin ?? 60;
-  const principal = principalDe({
-    datas,
-    perfil,
-    disponibilidade,
-    ocupados: ocupadosIso,
-    duracaoMin,
-  });
+  const principal = doPasso
+    ? {
+        data: doPasso.data,
+        hora: doPasso.hora,
+        origem: "passo_do_plano" as const,
+      }
+    : principalDe({
+        datas,
+        perfil,
+        disponibilidade,
+        ocupados: [...ocupadosIso, ...reservados],
+        duracaoMin,
+      });
+  let prontas: SugestoesEncontro["prontas"] = null;
+  if (doJovem) {
+    // o "Outra data" da sessão combinada ainda livre usa a duração dela
+    const sessaoLivre = new Set(
+      [...sessoesDoEscopo(passos).values()]
+        .filter((g) => g.every((n) => !marcados.has(n)))
+        .flat()
+    );
+    prontas = {
+      passos: Object.fromEntries(sugs),
+      datas: Object.fromEntries(
+        passos.map((p) => [
+          p.numero,
+          datasDoPasso({
+            dataPasso: p.data,
+            hoje,
+            janela,
+            ritmo,
+            perfil,
+            disponibilidade,
+            ocupados: ocupadosDoPlano,
+            duracaoMin: sessaoLivre.has(p.numero)
+              ? (p.duracao_min ?? DURACAO_SESSAO_MIN)
+              : duracaoMin,
+          }),
+        ])
+      ),
+    };
+  }
   return {
     perfil,
     datas,
-    disponibilidade,
+    disponibilidade: doJovem ? null : disponibilidade,
+    prontas,
     janela,
     ocupados,
     principal,

@@ -5,15 +5,21 @@
 // outra Liza falando. Não importa o motor, pra não haver ciclo nem peso.
 
 import { useSyncExternalStore } from "react";
+import { trackProduto } from "@/components/produto-telemetry";
 import {
   chaveMemoria,
   chaveVisto,
   CHAVE_SEM_AUTO,
+  criarRastroGuia,
+  ehGuiaInicio,
   gravarMemoriaGuia,
   lerMemoriaGuia,
   type FatosGuia,
   type GuiaId,
   type MemoriaGuia,
+  type MetaGuia,
+  type OrigemGuia,
+  type RastroGuia,
 } from "@/lib/guia-liza";
 
 export type Contexto = { pessoa: string; demo: boolean };
@@ -106,11 +112,45 @@ export function dispensarFala(guia: GuiaId, parada: string) {
   marcarVisto(guia, parada);
 }
 
+// ---------- medição ----------
+
+// a RPC só aceita ações de uma lista fechada: "dialog" é a que serve
+const emitir = (meta: MetaGuia) => trackProduto("dialog", meta, "guia_liza");
+
+export const novoRastro = (
+  guia: GuiaId,
+  passos: readonly string[],
+  origem: OrigemGuia
+) => criarRastroGuia({ guia, passos, origem, emitir });
+
+/** falas na tela: a ação feita no formulário conclui a abertura delas */
+const falas = new Set<{ guia: GuiaId; rastro: RastroGuia }>();
+export function acompanharFala(guia: GuiaId, rastro: RastroGuia) {
+  const item = { guia, rastro };
+  falas.add(item);
+  return () => {
+    falas.delete(item);
+  };
+}
+
+// o guia de página acaba por vários caminhos (Pular, Esc, troca de rota,
+// outro pedido): todos passam por aqui
+let daPagina: { n: number; rastro: RastroGuia } | null = null;
+export function acompanharPagina(n: number, rastro: RastroGuia) {
+  daPagina = { n, rastro };
+}
+function soltarPagina() {
+  daPagina?.rastro.pular();
+  daPagina = null;
+}
+
 let pedidos = 0;
 export function propor(c: Omit<Candidato, "n">) {
+  soltarPagina();
   mudar({ candidato: { ...c, n: ++pedidos } });
 }
 export function encerrarCandidato(n: number) {
+  if (daPagina?.n === n) soltarPagina();
   if (estado.candidato?.n === n) mudar({ candidato: null });
 }
 
@@ -152,7 +192,7 @@ export function marcarVisto(guia: GuiaId, parada?: string) {
   const visto = chaveVisto(guia, parada);
   escrever(ctx, (m) => ({
     ...m,
-    pendente: guia === "inicio" ? false : m.pendente,
+    pendente: ehGuiaInicio(guia) ? false : m.pendente,
     vistos: m.vistos.includes(visto) ? m.vistos : [...m.vistos, visto],
   }));
 }
@@ -160,6 +200,8 @@ export function marcarVisto(guia: GuiaId, parada?: string) {
 /** Chame no sucesso da ação (agendou, registrou, pediu apoio, abriu
  *  horário): a fala some e não volta. */
 export function marcarAcaoFeita(guia: GuiaId) {
+  // antes de desarmar: a fala some e o fim dela viraria "pulou"
+  falas.forEach((f) => f.guia === guia && f.rastro.concluir());
   desarmar(guia);
   const ctx = estado.contexto;
   if (!ctx) return;
@@ -174,7 +216,7 @@ export function deixarInicioPendente(pessoa: string, demo = false) {
   escrever({ pessoa, demo }, (m) => ({
     ...m,
     pendente: true,
-    vistos: m.vistos.filter((v) => v !== "inicio"),
+    vistos: m.vistos.filter((v) => !ehGuiaInicio(v)),
   }));
 }
 

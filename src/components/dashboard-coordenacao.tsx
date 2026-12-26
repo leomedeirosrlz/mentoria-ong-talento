@@ -42,6 +42,7 @@ import { DuplaWaAcao } from "@/components/dupla-wa-acao";
 import { DuplaLinhaMenu } from "@/components/dupla-linha-menu";
 import { SaudePrograma } from "@/components/saude-programa";
 import { SetupChecklist } from "@/components/setup-checklist";
+import { GuiaAoChegar } from "@/components/guia-liza";
 import { SolicitacoesCoordCard } from "@/components/solicitacoes-coord-card";
 import { TrilhasCoordPanel } from "@/components/trilhas-coord-panel";
 import { BarraSegmentada } from "@/components/viz";
@@ -220,6 +221,10 @@ export function DashboardCoordenacao({
   return (
     <div className="space-y-6">
       {termo}
+      <GuiaAoChegar
+        guia="equipe-inicio"
+        fatos={{ papel: supervisor ? "supervisor" : "coordenacao" }}
+      />
 
       {/* saudação, igual à home do mentor — o seletor de contexto de
           turma encosta à direita quando a página manda (multi-turma) */}
@@ -266,7 +271,7 @@ export function DashboardCoordenacao({
       >
         <div className="min-w-0 space-y-6">
           {duplas.length === 0 ? (
-            <Card mobileFlat="section">
+            <Card mobileFlat="section" data-guia="equipe-vazio">
               <CardContent className="py-10 text-center">
                 <span aria-hidden className="mx-auto inline-flex">
                   <span className="size-8 rounded-full bg-[var(--brand-lime)] ring-2 ring-card" />
@@ -298,7 +303,11 @@ export function DashboardCoordenacao({
               </CardContent>
             </Card>
           ) : (
-            <section aria-labelledby="precisa-titulo" className="@container space-y-3">
+            <section
+              data-guia="equipe-precisa"
+              aria-labelledby="precisa-titulo"
+              className="@container space-y-3"
+            >
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <h2 id="precisa-titulo" className="text-base font-semibold">
                   Precisa de você hoje
@@ -511,7 +520,7 @@ const FILA_CLS =
 /** Um item da fila "Precisa de você hoje": dupla ou pedido parado. */
 function ItemFila({ e, i }: { e: Excecao; i: number }) {
   return (
-    <li>
+    <li data-guia={e.tipo === "dupla" ? "equipe-dupla" : undefined}>
       {e.tipo === "dupla" ? (
         <DuplaLinha
           {...e.linha}
@@ -624,7 +633,7 @@ function montarPrecisa({
     const nomeJovem = d.mentorado.nome_social || d.mentorado.nome;
 
     const acao: ReactNode = pedeApoio ? (
-      <Link href="/chamados" className={BOTAO_ACAO}>
+      <Link href="/chamados" data-guia="equipe-apoio" className={BOTAO_ACAO}>
         Abrir apoio
       </Link>
     ) : encerra ? (

@@ -54,6 +54,7 @@ import type {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { fuzzyMatch } from "@/lib/fuzzy";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import {
   comparadorDe,
   escreveOrdem,
@@ -1001,6 +1002,7 @@ function VisaoCoordenacao({
   // de volta neles e refresh compartilha): `q`/`sup`/`mentor` nascem do
   // search; `recorte` nasce do inicial validado pela page
   const [busca, setBusca] = useState(() => sp.get("q") ?? "");
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [filtro, setFiltro] = useState<FiltroCat>(recorteInicial ?? "todas");
   const [turmaSel, setTurmaSel] = useState<string | null>(turmaInicial);
   const [supSel, setSupSel] = useState<string>(() => sp.get("sup") ?? "todas");
@@ -1347,6 +1349,7 @@ function VisaoCoordenacao({
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              ref={refBusca}
               type="search"
               aria-label="Buscar dupla"
               placeholder="Buscar dupla ou pessoa…"
@@ -1764,6 +1767,7 @@ function VisaoSupervisor({
   // busca e recorte vivem na URL (mesma regra da visão de coordenação — a
   // ficha preserva e o voltar aterrissa de volta neles)
   const [busca, setBusca] = useState(() => sp.get("q") ?? "");
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
   const [filtro, setFiltro] = useState<FiltroCat>(recorteInicial ?? "todas");
   // a coluna "Dupla" ciclável — mesmo ?ordem= da visão de coordenação
   const [ordem, setOrdem] = useState<OrdemDupla | null>(() =>
@@ -1901,6 +1905,7 @@ function VisaoSupervisor({
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <Input
+            ref={refBusca}
             type="search"
             aria-label="Buscar dupla"
             placeholder="Buscar dupla…"

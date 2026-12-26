@@ -10,6 +10,7 @@ import {
   sessaoJaAplicada,
   toDateStr,
 } from "./ciclo";
+import { ocupadoEmChoque, partesSP } from "./sugestoes-encontro";
 import { disponibilidadesDaDupla } from "./actions";
 import { demoAtivo, demoRole } from "./demo/mode";
 import { enviarEmailsIndividuais, SITE_URL } from "./email";
@@ -269,8 +270,9 @@ export async function simularPlano(
     // mesma régua do contextoPlano (519): um lado só não é "em comum" —
     // a simulação demo também roda sem grade nesse caso
     const comuns = gradeCombinada(gradeMentor, gradeJovem)?.celulas ?? [];
+    const simulada = comDecisoesRecesso(dupla, input?.decisoes);
     const plano = montarPlanoEmDia({
-      dupla: comDecisoesRecesso(dupla, input?.decisoes),
+      dupla: simulada,
       eventos,
       ritmo: input?.ritmo,
       disponibilidade: input?.semGrade
@@ -285,7 +287,7 @@ export async function simularPlano(
     const pendenteIds = new Set(pendentes.map((p) => p.cicloEventoId));
     const hojeStr = toDateStr(new Date());
     const evPorId = new Map(eventos.map((e) => [e.id, e]));
-    const decididos = (dupla.recessos ?? [])
+    const decididos = (simulada.recessos ?? [])
       .filter((r) => {
         if (pendenteIds.has(r.ciclo_evento_id)) return false;
         const ev = evPorId.get(r.ciclo_evento_id);
@@ -315,7 +317,7 @@ export async function simularPlano(
           usa: null as boolean | null,
         })),
         ...decididos,
-      ],
+      ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
       grade: {
         mentor: celM.length > 0,
         jovem: celJ.length > 0,
@@ -342,7 +344,7 @@ export async function simularPlano(
   const pendenteIds = new Set(pendentes.map((p) => p.cicloEventoId));
   const hojeStr = toDateStr(new Date());
   const evPorId = new Map(eventos.map((e) => [e.id, e]));
-  const decididos = (ctx.dupla.recessos ?? [])
+  const decididos = (dupla.recessos ?? [])
     .filter((r) => {
       if (pendenteIds.has(r.ciclo_evento_id)) return false;
       // só o que ainda importa pra janela — recesso encerrado não é
@@ -372,10 +374,10 @@ export async function simularPlano(
         fim: p.fim,
         usa: null as boolean | null,
       })),
-      // recessos já decididos também voltam — a superfície mostra a
-      // resposta vigente e deixa a dupla repensar antes de confirmar
+      // recessos já decididos também voltam, inclusive o respondido nesta
+      // simulação: a superfície mostra a resposta e deixa repensar
       ...decididos,
-    ],
+    ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
     grade: {
       mentor: Boolean(ctx.gradeMentor?.celulas?.length),
       jovem: Boolean(ctx.gradeJovem?.celulas?.length),
@@ -772,8 +774,9 @@ export async function responderPlano(
   const r = lerRpc(data, error);
   if ("error" in r) return r;
   // aviso externo: só com duplaId e sem expor dados do plano — "tem um
-  // plano pra você" + deep link, nada mais
-  if (duplaId) {
+  // plano pra você" + deep link, nada mais. Quem contesta encerra o plano:
+  // não há o que abrir
+  if (duplaId && acao === "aceitar") {
     const ctx = await contextoPlano(duplaId, []).catch(() => null);
     if (ctx && "ok" in ctx) {
       await avisoPlanoEmail(ctx, duplaId);
@@ -786,6 +789,77 @@ export async function responderPlano(
   });
   revalidarPlano(duplaId);
   return r;
+}
+
+const MOTIVO_PASSO = "Data nova combinada no plano pra ficar em dia";
+
+/** Só repassa link que a RPC aceita: um antigo fora do formato recusaria a
+ *  marcação, e o card não tem campo pra corrigir. */
+const linkValido = (l: string | null | undefined) =>
+  l && /^https?:\/\//.test(l) ? l : null;
+
+const quandoTexto = (iso: string) => {
+  const p = partesSP(new Date(iso));
+  if (!p) return iso;
+  const [, mes, dia] = p.data.split("-");
+  return `${p.diaSemana} ${dia}/${mes} às ${p.horaMin}`;
+};
+
+/** O que já está na agenda antes de gravar a data de um passo. A tela pode
+ *  estar velha (outra aba, o outro lado da dupla marcou), então a recusa
+ *  mora aqui. Contam os encontros desta dupla e, pela RPC, os das outras
+ *  duplas do jovem. */
+async function conferirAgenda(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  planoId: string,
+  duplaId: string | undefined,
+  numeros: readonly number[],
+  dataHora: string,
+  duracaoMin: number
+) {
+  if (!duplaId) return { error: "Atualize a página e tente de novo." };
+  const ctx = await contextoPlano(duplaId, []);
+  if ("error" in ctx) return ctx;
+  const plano = (ctx.dupla.planos ?? []).find((p) => p.id === planoId);
+  if (!plano) return { error: "Esse plano mudou. Atualize a página." };
+  const encontros = ctx.dupla.encontros ?? [];
+  const agendados = encontros.filter(
+    (e) =>
+      (e.status === "agendado" || e.status === "remarcado") &&
+      e.data_hora != null &&
+      !numeros.includes(e.numero)
+  );
+  const inicio = new Date(dataHora).getTime();
+  // mesma régua da tela: 60 min por encontro, a sessão combinada inteira
+  const choque = agendados.find((e) =>
+    ocupadoEmChoque(
+      inicio,
+      [e.data_hora!],
+      duracaoMin,
+      e.sessao_id ? (e.duracao_min ?? 120) : 60
+    )
+  );
+  if (choque)
+    return {
+      error: `Nesse horário já está o ${choque.numero}º encontro (${quandoTexto(choque.data_hora!)}). Escolha outra data ou horário.`,
+    };
+  // a RPC olha 60 min em volta: a sessão longa pergunta também na 2ª hora
+  const instantes = duracaoMin > 60 ? [0, 60] : [0];
+  for (const min of instantes) {
+    if (!Number.isFinite(inicio)) break;
+    const { data, error } = await supabase.rpc("conflito_encontro", {
+      p_dupla: duplaId,
+      p_data_hora: new Date(inicio + min * 60_000).toISOString(),
+    });
+    // leitura de apoio, como no "agendar": falha dela não trava a marcação
+    if (error) console.error("conferirAgenda:", error);
+    else if (Array.isArray(data) && data.length)
+      return {
+        error:
+          "Já existe outro encontro marcado nesse horário. Escolha outra data ou horário.",
+      };
+  }
+  return { ok: true as const, plano, encontros };
 }
 
 /** Aplica um passo do plano aceito (0219): grava a data combinada e o
@@ -801,12 +875,35 @@ export async function aplicarPassoPlano(
 ): Promise<Resultado> {
   if (await demoAtivo()) return { ok: true, demo: true };
   const supabase = await createClient();
+  const agenda = await conferirAgenda(
+    supabase,
+    planoId,
+    duplaId,
+    [numero],
+    dataHora,
+    60
+  );
+  if ("error" in agenda) return agenda;
+  const atual = agenda.encontros.find((e) => e.numero === numero);
+  const mesmaData =
+    atual?.data_hora != null &&
+    Date.parse(atual.data_hora) === Date.parse(dataHora);
+  // passo já aplicado: a RPC responde ok sem gravar nada, e a tela diria
+  // "marcado" com a data que a pessoa escolheu agora
+  if ((agenda.plano.passos ?? []).some((p) => p.numero === numero) && !mesmaData)
+    return {
+      error: atual?.data_hora
+        ? `O ${numero}º encontro já está marcado pra ${quandoTexto(atual.data_hora)}. Pra mudar, remarque pelo encontro.`
+        : `O ${numero}º encontro já foi marcado pelo plano. Atualize a página.`,
+    };
   const { data, error } = await supabase.rpc("plano_aplicar_passo", {
     p_plano: planoId,
     p_numero: numero,
     p_data_hora: dataHora,
-    p_link: link?.trim() || null,
-    p_motivo: motivo ?? null,
+    // a RPC grava o link que recebe: sem repassar o atual, ele sumia
+    p_link: link?.trim() || linkValido(atual?.link),
+    // e exige motivo pra mudar a data de quem já tem encontro
+    p_motivo: motivo ?? (atual && !mesmaData ? MOTIVO_PASSO : null),
     p_via: "app",
   });
   const r = lerRpc(data, error);
@@ -840,37 +937,46 @@ export async function aplicarSessaoPlano(
   const supabase = await createClient();
   // 519: idempotência por grupo. A 0227 minta um sessao_id novo em TODA
   // chamada — reaplicar (retry, duplo clique, duas abas) trocava o id e
-  // deixava a sessão velha órfã. Antes de chamar a RPC, se os números já
-  // saíram marcados com um sessao_id só, a sessão existe: devolve ela.
-  // Remarcar a sessão é pelo encontro (mantém o id), nunca por aqui.
-  const { data: planoRow } = await supabase
-    .from("dupla_planos")
-    .select("dupla_id")
-    .eq("id", planoId)
-    .maybeSingle();
-  if (planoRow?.dupla_id) {
-    const { data: encs } = await supabase
-      .from("encontros")
-      .select("numero, sessao_id, data_hora")
-      .eq("dupla_id", planoRow.dupla_id)
-      .in("numero", numeros);
-    const ja = sessaoJaAplicada(encs ?? [], numeros, dataHora);
-    if (ja === "mesma")
-      // retry puro: a sessão existe e já é a pedida
-      return { ok: true, status: "ativo" };
-    if (ja === "outra_data")
-      return {
-        error:
-          "Essa sessão já está marcada. Pra mudar a data, remarque pelo encontro.",
-      };
-  }
+  // deixava a sessão velha órfã. Se os números já saíram marcados com um
+  // sessao_id só, a sessão existe: devolve ela. Remarcar a sessão é pelo
+  // encontro (mantém o id), nunca por aqui.
+  const agenda = await conferirAgenda(
+    supabase,
+    planoId,
+    duplaId,
+    numeros,
+    dataHora,
+    duracaoMin ?? 120
+  );
+  if ("error" in agenda) return agenda;
+  const membros = agenda.encontros.filter((e) => numeros.includes(e.numero));
+  const ja = sessaoJaAplicada(membros, numeros, dataHora);
+  if (ja === "mesma")
+    // retry puro: a sessão existe e já é a pedida
+    return { ok: true, status: "ativo" };
+  if (ja === "outra_data")
+    return {
+      error:
+        "Essa sessão já está marcada. Pra mudar a data, remarque pelo encontro.",
+    };
   const { data, error } = await supabase.rpc("plano_aplicar_sessao", {
     p_plano: planoId,
     p_numeros: numeros,
     p_data_hora: dataHora,
     p_duracao_min: duracaoMin ?? 120,
-    p_link: link?.trim() || null,
-    p_motivo: motivo ?? null,
+    // link e motivo pela mesma razão do passo avulso
+    p_link:
+      link?.trim() ||
+      linkValido(membros.find((e) => linkValido(e.link))?.link),
+    p_motivo:
+      motivo ??
+      (membros.some(
+        (e) =>
+          e.data_hora == null ||
+          Date.parse(e.data_hora) !== Date.parse(dataHora)
+      )
+        ? MOTIVO_PASSO
+        : null),
     p_via: "app",
   });
   const r = lerRpc(data, error);

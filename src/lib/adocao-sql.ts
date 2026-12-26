@@ -28,6 +28,7 @@ export const CONSULTAS_PRESET: ConsultaPreset[] = [
     rotulo: "Superfícies mais usadas",
     sql: `select superficie, count(*) as gestos, count(distinct profile_id) as pessoas
 from ${TABELA_EVENTOS}
+where superficie <> 'guia_liza'
 group by superficie
 order by gestos desc`,
   },
@@ -36,6 +37,7 @@ order by gestos desc`,
     rotulo: "Gestos por ação",
     sql: `select acao, count(*) as gestos, count(distinct profile_id) as pessoas
 from ${TABELA_EVENTOS}
+where superficie <> 'guia_liza'
 group by acao
 order by gestos desc`,
   },
@@ -44,6 +46,7 @@ order by gestos desc`,
     rotulo: "Horário de uso",
     sql: `select hour(created_at - interval '3' hour) as hora, count(*) as gestos
 from ${TABELA_EVENTOS}
+where superficie <> 'guia_liza'
 group by hora
 order by hora`,
   },
@@ -54,6 +57,7 @@ order by hora`,
   count(distinct superficie) as superficies,
   max(created_at) as ultimo_gesto
 from ${TABELA_EVENTOS}
+where superficie <> 'guia_liza'
 group by profile_id, papel
 order by gestos desc
 limit 20`,

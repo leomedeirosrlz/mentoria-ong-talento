@@ -143,7 +143,7 @@ export function TabelaSuperficies({
         series={[
           {
             valores,
-            rotulo: `gestos por dia em ${nome}`,
+            rotulo: `ações por dia em ${nome}`,
           },
         ]}
         min={0}
@@ -151,7 +151,7 @@ export function TabelaSuperficies({
         eixo={false}
         altura={28}
         compacto
-        ariaLabel={`tendência diária de gestos em ${nome}: ${valores
+        ariaLabel={`ações por dia em ${nome}: ${valores
           .map((v) => v ?? 0)
           .join(", ")}`}
       />
@@ -185,7 +185,7 @@ export function TabelaSuperficies({
     <>
       <div
         role="region"
-        aria-label="Uso por superfície. Role horizontalmente"
+        aria-label="Uso de cada tela. Role horizontalmente"
         tabIndex={0}
         className="scroll-fina overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -193,7 +193,7 @@ export function TabelaSuperficies({
           <thead>
             <tr className="text-xs text-muted-foreground">
               <th scope="col" className="py-1 pr-3 font-medium">
-                superfície
+                tela
               </th>
               <th
                 scope="col"
@@ -206,7 +206,7 @@ export function TabelaSuperficies({
                 }
                 className="px-2 py-1 text-right font-medium"
               >
-                {cabecalho("gestos", "gestos", "gestos no período")}
+                {cabecalho("gestos", "ações", "ações no período")}
               </th>
               <th
                 scope="col"
@@ -219,13 +219,13 @@ export function TabelaSuperficies({
                 }
                 className="px-2 py-1 text-right font-medium"
               >
-                {cabecalho("pessoas", "pessoas", "pessoas únicas")}
+                {cabecalho("pessoas", "pessoas", "pessoas diferentes")}
               </th>
               <th scope="col" className="px-2 py-1 font-medium">
                 papéis
               </th>
               <th scope="col" className="px-2 py-1 text-right font-medium">
-                tendência
+                dia a dia
               </th>
               <th
                 scope="col"
@@ -315,7 +315,7 @@ export function TabelaSuperficies({
                 )}
                 <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                   {FMT_INT.format(l.gestos)}{" "}
-                  {l.gestos === 1 ? "gesto" : "gestos"} ·{" "}
+                  {l.gestos === 1 ? "ação" : "ações"} ·{" "}
                   {FMT_INT.format(l.pessoas)}{" "}
                   {l.pessoas === 1 ? "pessoa" : "pessoas"}
                 </p>
@@ -340,7 +340,7 @@ export function TabelaSuperficies({
 
       {linhas.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          Nenhuma superfície com uso neste recorte.
+          Nenhuma tela foi usada com esses filtros.
         </p>
       )}
     </>

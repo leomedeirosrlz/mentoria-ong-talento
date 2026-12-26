@@ -44,7 +44,7 @@ describe("templates de e-mail", () => {
     });
     dump("email-material", html);
     expect(html).toContain("Materiais de apoio");
-    expect(html).toContain("Abrir material");
+    expect(html).toContain("Abrir o material");
   });
 
   it("documento: link pessoal escapado no rodapé", () => {
@@ -63,8 +63,8 @@ describe("templates de e-mail", () => {
     dump("email-senha", html);
     expect(html).toContain("Sua senha foi alterada");
     expect(html).toContain("ana@exemplo.com");
-    expect(html).toContain("Acessar minha conta");
-    expect(html).toContain("/perfil");
+    expect(html).toContain("Entrar na minha conta");
+    expect(html).toContain("/login?next=%2Fperfil&amp;e=ana%40exemplo.com");
   });
 
   it("e-mail alterado: vai pro endereço antigo e cita os dois", () => {

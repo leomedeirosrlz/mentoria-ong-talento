@@ -69,10 +69,10 @@ test.describe("Sua semana — mentor", () => {
     await expect(disclosure).toBeVisible();
     await disclosure.locator("summary").click();
     // o roteiro do plano substitui o link do corpus quando existe —
-    // nesta dupla, o 6º é o vigente publicado
+    // nesta dupla, o próximo marcado é o 5º
     await expect(
-      disclosure.getByRole("link", { name: /Roteiro do 6º encontro/ })
-    ).toHaveAttribute("href", `/duplas/${D_OK}/roteiro/6`);
+      disclosure.getByRole("link", { name: /Roteiro do 5º encontro/ })
+    ).toHaveAttribute("href", `/duplas/${D_OK}/roteiro/5`);
   });
 });
 

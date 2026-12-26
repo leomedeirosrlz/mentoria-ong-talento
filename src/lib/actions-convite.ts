@@ -168,8 +168,8 @@ export async function convidarAcesso({
 
   const jovem = tipo === "mentorado";
   const assunto = jovem
-    ? "Sua jornada de mentoria começou"
-    : "Sua conta na Mentoria Social está pronta";
+    ? "Confirme a sua entrada na mentoria"
+    : "Confirme o seu acesso à Mentoria Social";
   const { enviados, falhas, error: eEnvio } = await enviarEmailsIndividuais({
     // e-mail de acesso à conta, on-demand — fura o kill-switch como os
     // demais de segurança, nunca como notificação

@@ -128,19 +128,29 @@ export function RecessoDecisao({
   // a linha trava no valor respondido até o revalidate chegar
   const [respondido, setRespondido] = useState<Record<string, boolean>>({});
 
+  const [enviando, setEnviando] = useState<string | null>(null);
+
+  const fecharEdicao = (cicloEventoId: string) =>
+    setEditando((s) => {
+      const n = new Set(s);
+      n.delete(cicloEventoId);
+      return n;
+    });
+
   const declarar = (cicloEventoId: string, usa: boolean) => {
+    setEnviando(cicloEventoId);
     start(async () => {
-      const r = await declararRecesso(duplaId, cicloEventoId, usa);
+      const r = await declararRecesso(duplaId, cicloEventoId, usa).catch(
+        () => ({
+          error: "Não consegui enviar. Confira a internet e toque de novo.",
+        })
+      );
       if ("error" in r) {
         toast.error(r.error);
         return;
       }
       setRespondido((m) => ({ ...m, [cicloEventoId]: usa }));
-      setEditando((s) => {
-        const n = new Set(s);
-        n.delete(cicloEventoId);
-        return n;
-      });
+      fecharEdicao(cicloEventoId);
       onDecisao?.(cicloEventoId, usa);
       toast.success(
         usa
@@ -165,6 +175,12 @@ export function RecessoDecisao({
         // sempre, então ali a linha segue expandida
         const compacto =
           decidido && podeDeclarar && !editando.has(r.cicloEventoId);
+        // tocar de novo na resposta vigente não reenvia: a regravação
+        // trocaria quem decidiu e quando
+        const responder = (usa: boolean) =>
+          decidido && usaAtual === usa
+            ? fecharEdicao(r.cicloEventoId)
+            : declarar(r.cicloEventoId, usa);
         if (compacto) {
           return (
             <div
@@ -228,7 +244,7 @@ export function RecessoDecisao({
                   size="sm"
                   variant={decidido && usaAtual === true ? "default" : "outline"}
                   disabled={pendente}
-                  onClick={() => declarar(r.cicloEventoId, true)}
+                  onClick={() => responder(true)}
                 >
                   {decidido && usaAtual === true && (
                     <Check size={14} aria-hidden />
@@ -240,13 +256,18 @@ export function RecessoDecisao({
                   size="sm"
                   variant={decidido && usaAtual === false ? "default" : "outline"}
                   disabled={pendente}
-                  onClick={() => declarar(r.cicloEventoId, false)}
+                  onClick={() => responder(false)}
                 >
                   {decidido && usaAtual === false && (
                     <Check size={14} aria-hidden />
                   )}
                   Vamos seguir nos encontrando
                 </Button>
+                {pendente && enviando === r.cicloEventoId && (
+                  <p role="status" className="w-full text-xs text-muted-foreground">
+                    Enviando sua resposta...
+                  </p>
+                )}
               </div>
             )}
           </div>

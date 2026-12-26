@@ -80,13 +80,13 @@ export function SecaoSolicitacoes({
     <section className="space-y-4">
       <RelatorioSecaoTopo
         titulo="Pedidos de especialista"
-        descricao="Solicitações do jovem, do mentor e da equipe com o status efetivo (expiração aplicada) e a latência de resposta."
+        descricao="Pedidos de especialista feitos pelo jovem, pelo mentor e pela equipe, em que pé estão e quanto demoraram a ter resposta. Cobre os que ainda esperam."
         csvHref={csvHref}
       />
 
       {itens.length === 0 ? (
         <p className="rounded-xl bg-card px-4 py-6 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Nenhum pedido de especialista neste recorte.
+          Nenhum pedido de especialista com esses filtros.
         </p>
       ) : (
         <>
@@ -123,7 +123,7 @@ export function SecaoSolicitacoes({
                 </b>
                 <span className="text-muted-foreground">
                   {" "}
-                  latência média de resposta
+                  tempo médio de resposta
                 </span>
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">

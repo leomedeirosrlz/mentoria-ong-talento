@@ -111,9 +111,8 @@ async function continuar(alvo: ParentNode) {
   await act(async () => clicar(botao(alvo, "Continuar")));
 }
 
-/** staff coord: 0 boas-vindas → 1 declarações → 2 recursos → 3 sobre você */
+/** staff coord: 0 boas-vindas → 1 declarações → 2 sobre você */
 async function ateSobre(alvo: ParentNode) {
-  await continuar(alvo);
   await continuar(alvo);
   await continuar(alvo);
 }
@@ -172,8 +171,7 @@ describe("R13 — termo do jovem sem dead-end", () => {
       />
     );
 
-    // boas-vindas → tour → grade → termo
-    await continuar(alvo);
+    // boas-vindas → grade → termo
     await continuar(alvo);
     act(() => clicar(botao(alvo, "Preencher depois")));
 

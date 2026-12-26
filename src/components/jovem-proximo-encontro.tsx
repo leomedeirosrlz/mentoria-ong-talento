@@ -15,8 +15,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   diffDias,
   formatDiaHora,
-  formatDiaMes,
-  formatDiaSemana,
+  formatDiaSemanaHora,
   linkSeguro,
   nivelTemporalSessao,
   sessaoEmAndamento,
@@ -272,6 +271,7 @@ export function ProximoEncontro({
               <Button
                 variant={acaoPrincipal ? "default" : "outline"}
                 size="lg"
+                data-guia="jovem-agendar"
                 data-telemetry-alvo="jovem-cta-proximo:agendar"
                 className="h-12 w-full sm:w-auto md:pointer-fine:h-10"
               >
@@ -313,7 +313,7 @@ export function ProximoEncontro({
   }
 
   return (
-    <Casca {...cabecalho} titulo="Seu próximo encontro">
+    <Casca {...cabecalho} guia="jovem-sem-dupla" titulo="Seu próximo encontro">
       <p className="mt-2 text-xl font-semibold tracking-tight text-balance">
         Sua mentoria começa em breve
       </p>
@@ -325,6 +325,7 @@ export function ProximoEncontro({
 }
 
 function Casca({
+  guia = "jovem-proximo",
   titulo,
   style,
   acaoTopo,
@@ -332,6 +333,8 @@ function Casca({
   plano,
   children,
 }: {
+  /** âncora do guia da Liza */
+  guia?: string;
   titulo: string;
   style: CSSProperties;
   acaoTopo?: React.ReactNode;
@@ -349,6 +352,7 @@ function Casca({
       className="animate-enter space-y-5"
     >
       <div
+        data-guia={guia}
         data-slot="proximo-encontro-card"
         className={cn(
           "rounded-xl border bg-[var(--destaque-suave)] p-4 text-foreground sm:p-6",
@@ -396,7 +400,8 @@ function tituloProximo(
   return sessao ? "Sua próxima sessão" : "Seu próximo encontro";
 }
 
-/** "hoje, 19h" no dia; "amanhã, 10h" no dia seguinte; "terça, 27/10, 19h" nos demais. */
+/** "hoje, 19h" no dia; "amanhã, 10h" no dia seguinte; nos demais, a data
+ *  longa das outras telas. */
 function quandoCurto(iso: string, diffDia: number | null): string {
   const hora =
     formatDiaHora(iso)
@@ -406,6 +411,5 @@ function quandoCurto(iso: string, diffDia: number | null): string {
       .replace(":", "h") ?? "";
   if (diffDia === 0) return `hoje, ${hora}`;
   if (diffDia === 1) return `amanhã, ${hora}`;
-  const dia = formatDiaSemana(iso).replace("-feira", "");
-  return [dia, formatDiaMes(iso).slice(0, 5), hora].filter(Boolean).join(", ");
+  return formatDiaSemanaHora(iso);
 }

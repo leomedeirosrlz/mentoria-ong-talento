@@ -118,8 +118,9 @@ function msgConviteWhatsApp(
   const j = nomeExib(jovemNome);
   const url = urlPublica(token, origem, "/t");
   if (remetenteNome) {
-    const m = nomeExib(remetenteNome) || "o mentor";
-    return `Olá, ${c}! Aqui é ${m}, mentor de ${j}. Foi ${j} quem indicou você pra contar como vê essa pessoa. São só 2 perguntas rápidas e sua resposta é confidencial: ${url}`;
+    const m = nomeExib(remetenteNome);
+    const quem = m ? `${m}, que faz` : "quem faz";
+    return `Olá, ${c}! Aqui é ${quem} a mentoria com ${j}. Foi ${j} quem indicou você pra contar como vê essa pessoa. São só 2 perguntas rápidas e sua resposta é confidencial: ${url}`;
   }
   return `Olá, ${c}! Aqui é a equipe do Realiza.vc. ${j} indicou você pra contar como vê essa pessoa. É a avaliação por terceiros do Programa de Mentoria Realiza.vc. São só 2 perguntas rápidas e sua resposta é confidencial: ${url}`;
 }

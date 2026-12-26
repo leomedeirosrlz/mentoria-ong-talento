@@ -57,13 +57,13 @@ export function SecaoEncerramento({
     <section className="space-y-4">
       <RelatorioSecaoTopo
         titulo="Encerramentos"
-        descricao="O rito de fechamento de cada dupla: o que já foi decidido, o que espera a coordenação e o checklist de cada pendência."
+        descricao="O fechamento de cada dupla: o que já foi decidido, o que espera a coordenação e o que ainda falta fazer em cada uma."
         csvHref={csvHref}
       />
 
       {resumo.total === 0 ? (
         <p className="rounded-xl bg-card px-4 py-6 text-sm text-muted-foreground shadow-[var(--shadow-border)]">
-          Nenhum rito de encerramento neste recorte.
+          Nenhuma dupla em encerramento com esses filtros.
         </p>
       ) : (
         <>
@@ -160,7 +160,7 @@ export function SecaoEncerramento({
                 </>
               ) : (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Nenhum rito esperando decisão.
+                  Nenhum encerramento esperando decisão.
                 </p>
               )}
             </div>
@@ -336,7 +336,7 @@ function LinhaRito({
         decidido ? null : (
           <span
             className="whitespace-nowrap text-xs tabular-nums text-muted-foreground"
-            title="Tempo desde a abertura do rito"
+            title="Há quanto tempo o encerramento foi aberto"
           >
             {diasAberto === 0
               ? "aberto hoje"

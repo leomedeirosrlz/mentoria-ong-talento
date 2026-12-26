@@ -176,7 +176,7 @@ export function NovoChamadoDialog({
         toast.error(r.error);
         return;
       }
-      marcarAcaoFeita("apoio");
+      marcarAcaoFeita(jovem ? "jovem-ajuda" : "apoio");
       toast.success(
         jovem || mentor
           ? "Pedido enviado. A equipe foi avisada e responde em até 1 dia útil."
@@ -232,6 +232,7 @@ export function NovoChamadoDialog({
         }}
       >
           {mentor && <DicaLiza guia="apoio" />}
+          {jovem && <DicaLiza guia="jovem-ajuda" />}
           <div className="space-y-1.5">
             <Label htmlFor="chamado-assunto">
               {jovem || mentor ? "O que aconteceu?" : "Assunto"}

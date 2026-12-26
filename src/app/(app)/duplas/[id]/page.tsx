@@ -80,6 +80,7 @@ import {
   eventosDoCronograma,
   formatDate,
   formatDateTime,
+  formatDiaHora,
   foraDoPrograma,
   jornadaDaDupla,
   linkSeguro,
@@ -267,12 +268,12 @@ function linhaDoProximo(
     case "pendente_registro":
       return `Realizado em ${formatDate(enc?.realizado_em ?? enc?.data_hora)}. Falta o registro.`;
     case "limbo":
-      if (!passou) return `Agendado para ${formatDateTime(enc?.data_hora)}.`;
+      if (!passou) return `Agendado para ${formatDiaHora(enc?.data_hora)}.`;
       return souMentor
-        ? `Estava marcado para ${formatDateTime(enc?.data_hora)}. Conte como foi ou avise que não aconteceu.`
-        : `Estava marcado para ${formatDateTime(enc?.data_hora)} e ainda está sem registro.`;
+        ? `Estava marcado para ${formatDiaHora(enc?.data_hora)}. Conte como foi ou avise que não aconteceu.`
+        : `Estava marcado para ${formatDiaHora(enc?.data_hora)} e ainda está sem registro.`;
     case "agendado":
-      return `Agendado para ${formatDateTime(enc?.data_hora)}.`;
+      return `Agendado para ${formatDiaHora(enc?.data_hora)}.`;
     case "nao_aconteceu":
       // status marcado por alguém (mentor, jovem ou coord) — se rolou de
       // verdade, o Desfazer da linha volta o encontro pro agendado
@@ -564,6 +565,7 @@ export default async function DuplaPage({
           passos_aplicados: planoVivoFicha.passos,
         },
         duplaId: dupla.id,
+        numero: proximoNumero,
         agora,
         // staff não alcança as outras duplas do jovem — o choque aqui é só
         // com os encontros marcados da própria ficha
@@ -910,7 +912,11 @@ export default async function DuplaPage({
             duplaId={dupla.id}
             numero={proximoNumero}
             atual={encontroAlvo}
-            sugerido={sugeridoProximo}
+            sugerido={
+              sugestoesPlano?.principal
+                ? `${sugestoesPlano.principal.data}T${sugestoesPlano.principal.hora}`
+                : sugeridoProximo
+            }
             piso={dupla.iniciada_em ?? undefined}
             jovemNome={primeiroNomeMentorado}
             ocupados={ocupadosAgenda}
@@ -1079,7 +1085,9 @@ export default async function DuplaPage({
       ? {
           numero: proximoNumero,
           atual: encontroAlvo,
-          sugerido: sugeridoProximo,
+          sugerido: sugestoesPlano?.principal
+                ? `${sugestoesPlano.principal.data}T${sugestoesPlano.principal.hora}`
+                : sugeridoProximo,
           piso: dupla.iniciada_em ?? undefined,
           jovemNome: primeiroNomeMentorado,
           item: `Agendar ${proximoNumero}º encontro`,
@@ -1560,11 +1568,6 @@ export default async function DuplaPage({
         numeroGuiaAtual={passoAtual?.numero ?? null}
         recessos={recessosDaFicha}
         sugestoesPlano={sugestoesPlano}
-        reservaHero={
-          sugeridoProximo
-            ? { numero: proximoNumero, data: sugeridoProximo, hora: "19:00" }
-            : null
-        }
         roteiros={roteirosInfo && "ok" in roteirosInfo ? roteirosInfo.roteiros : []}
         baseUrl={siteUrl}
       />
@@ -2006,7 +2009,7 @@ export default async function DuplaPage({
                     rotulo: "Falar com mentorado",
                     telefone: dupla.mentorado.whatsapp,
                     // o mentor fala como mentor, não como equipe — msg própria
-                    mensagem: `Olá ${primeiroNomeMentorado}! Aqui é ${primeiroNomeMentor}, seu mentor no Programa de Mentoria Social.`,
+                    mensagem: `Olá ${primeiroNomeMentorado}! Aqui é ${primeiroNomeMentor}, da sua mentoria no Realiza.vc.`,
                     t: "contato",
                   }
                 : {

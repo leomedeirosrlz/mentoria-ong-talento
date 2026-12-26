@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { DocBloco } from "./materiais-documentos";
 
+export { escapeDocHtml, htmlParaTexto } from "./doc-bloco-html";
+
 /** Validação do conteúdo `DocBloco[]` persistido (roteiros do plano, 020;
  *  a 021 reutiliza). As regras reproduzem o contrato do corpus: html já
  *  escapado com a whitelist `<b> <i> <a href class> <br>` — qualquer tag
@@ -104,25 +106,4 @@ export const docBlocosSchema = z.array(docBlocoSchema).max(400);
 export function parseDocBlocos(data: unknown): DocBloco[] | null {
   const r = docBlocosSchema.safeParse(data);
   return r.success ? (r.data as DocBloco[]) : null;
-}
-
-/** Escapa texto puro pros campos html do documento (gerado ou editado). */
-export function escapeDocHtml(texto: string): string {
-  return texto
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-/** html do documento → texto puro (edição nos textareas do rascunho):
- *  tira as tags da whitelist, vira <br> em quebra de linha e desescapa. */
-export function htmlParaTexto(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&");
 }

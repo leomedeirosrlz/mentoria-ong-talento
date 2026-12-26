@@ -224,8 +224,8 @@ export async function registrarEncerramento(
             ? "Sua dupla concluiu a jornada"
             : "Sua dupla foi encerrada",
         corpo: nomeMd
-          ? `A jornada com ${nomeMd} foi registrada. O resumo está na ficha da dupla.`
-          : "O encerramento foi registrado na ficha da dupla.",
+          ? `A jornada com ${nomeMd} foi registrada. O resumo está na página da dupla.`
+          : "O encerramento foi registrado na página da dupla.",
         href: `/duplas/${duplaId}`,
       },
       duplaRow.supervisor_id
@@ -336,10 +336,11 @@ export async function encerrarTrilhaEspecialista(
     if (!s.created_by || destinatarios.has(s.created_by)) continue;
     const ehJovem = jovemProfileId != null && s.created_by === jovemProfileId;
     destinatarios.set(s.created_by, {
-      href: s.dupla_dpp_id
-        ? `/duplas/${s.dupla_dpp_id}`
-        : ehJovem
-          ? "/jovem"
+      // o jovem não abre a página da dupla, mesmo quando o pedido tem uma
+      href: ehJovem
+        ? "/jovem"
+        : s.dupla_dpp_id
+          ? `/duplas/${s.dupla_dpp_id}`
           : "/",
       jovem: ehJovem,
     });
@@ -364,7 +365,7 @@ export async function encerrarTrilhaEspecialista(
         tipo: "trilha_encerrada",
         titulo,
         corpo: dest.jovem
-          ? `${eu.nome} fechou sua mentoria especializada. A devolutiva segue pro seu PDM.`
+          ? `${eu.nome} fechou sua mentoria especializada. A devolutiva vai para o seu plano de desenvolvimento.`
           : nomeMd
             ? `${eu.nome} fechou a mentoria de ${nomeMd}. A devolutiva pro PDM está na ficha da dupla.`
             : `${eu.nome} fechou a trilha. A devolutiva pro PDM está na ficha da dupla.`,

@@ -32,6 +32,7 @@ import type {
   Dupla,
   Encontro,
 } from "./types";
+import { encontrosPrevistos } from "@/lib/proximo-encontro";
 
 // ============================================================
 // WP5 — agenda do auxiliar executivo (role "supervisor")
@@ -533,14 +534,7 @@ function contextoEspecialistaAux(
   ).length;
   const prazo = prazoTrilhaEspecialista(dupla.iniciada_em, hoje);
   const pend = pendenciaDeRegistro(dupla, agoraMs);
-  const prox = dupla.encontros
-    .filter(
-      (e) =>
-        (e.status === "agendado" || e.status === "remarcado") &&
-        e.data_hora != null &&
-        Date.parse(e.data_hora) > agoraMs
-    )
-    .sort((a, b) => Date.parse(a.data_hora!) - Date.parse(b.data_hora!))[0];
+  const prox = encontrosPrevistos(dupla.encontros, new Date(agoraMs))[0];
 
   if (feitas >= teto)
     return {

@@ -103,6 +103,14 @@ export type SeletorSugestoes = {
   datas: SugestaoData[];
   perfil: PerfilEncontros;
   disponibilidade: Disponibilidade | null;
+  /** Ver `SugestoesEncontro.prontas`. */
+  prontas?: {
+    passos: Record<
+      number,
+      { data: string; hora: string; min: string; max: string | null } | null
+    >;
+    datas: Record<number, SugestaoData[]>;
+  } | null;
   ocupados: OcupadoRotulado[];
   duracaoMin: number;
   hoje: string;
@@ -433,6 +441,13 @@ export function SeletorDiaHora({
   const horaEfetiva =
     selHora === "outro" ? (outraHora || null) : selHora;
 
+  // horário que veio pronto e não é um dos chips: sem o campo aberto ele
+  // ficaria escolhido sem aparecer na tela
+  const horaForaDosChips =
+    !!diaEfetivo &&
+    selHora !== "outro" &&
+    !horarios.some((h) => h.hora === selHora);
+
   // dia livre pode não ter horário livre: o input "Outro horário" já abre
   const semHorarioLivre =
     horarios.length > 0 && horarios.every((h) => h.conflito);
@@ -748,7 +763,7 @@ export function SeletorDiaHora({
               );
             })}
             <ChipRadio
-              checked={selHora === "outro"}
+              checked={selHora === "outro" || horaForaDosChips}
               onSelect={() => {
                 onAviso(null);
                 setSelHora("outro");
@@ -760,7 +775,10 @@ export function SeletorDiaHora({
             </ChipRadio>
           </div>
         )}
-        {(selHora === "outro" || semHorarioLivre || !temChipsHora) && (
+        {(selHora === "outro" ||
+          horaForaDosChips ||
+          semHorarioLivre ||
+          !temChipsHora) && (
           <div className={cn(temChipsHora && "mt-3 max-w-56")}>
             <Input
               ref={inputHoraRef}
@@ -776,7 +794,7 @@ export function SeletorDiaHora({
                 setOutraHora(e.target.value);
               }}
             />
-            {semHorarioLivre && selHora !== "outro" && (
+            {semHorarioLivre && selHora !== "outro" && !horaForaDosChips && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Os horários sugeridos estão ocupados. Escolha outro.
               </p>

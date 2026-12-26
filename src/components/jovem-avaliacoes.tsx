@@ -24,6 +24,7 @@ import { privacidadeAvaliacao, privacidadeAvaliacoes } from "@/lib/avaliacao-pri
 import { listaEncontros } from "@/lib/plano-combinado";
 import { AvaliacaoEncontroForm } from "@/components/avaliacao-encontro-form";
 import { Estrelas } from "@/components/estrelas";
+import { DicaLiza, marcarAcaoFeita } from "@/components/guia-liza";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -114,6 +115,7 @@ export function AvaliacaoPendenteDialog({
             )}
           </DialogDescription>
         </DialogHeader>
+        <DicaLiza guia="jovem-avaliar" />
         <AvaliacaoEncontroForm
           embutido
           encontroId={pendente.encontroId}
@@ -122,6 +124,7 @@ export function AvaliacaoPendenteDialog({
           primeiroNome={primeiroNome}
           erroSemConexao={erroSemConexao}
           onEnviado={({ pedirApoio }) => {
+            marcarAcaoFeita("jovem-avaliar");
             onOpenChange(false);
             toast.success(
               pedirApoio
@@ -162,7 +165,12 @@ export function AvaliarPendenteButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size={size} variant={variant} onClick={() => setOpen(true)}>
+      <Button
+        data-guia="jovem-avaliar"
+        size={size}
+        variant={variant}
+        onClick={() => setOpen(true)}
+      >
         <Star size={15} aria-hidden />
         Avaliar
       </Button>

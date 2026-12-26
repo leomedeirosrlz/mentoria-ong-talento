@@ -7,6 +7,7 @@ import { createAuthClient } from "@/lib/supabase/client";
 import { limparCookiesDemo } from "@/lib/demo/shared";
 import { pathInterno } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Logo } from "@/components/logo";
 
 // pouso do magic link implícito — rota própria, não /login: usuário logado no
 // navegador do e-mail seria redirecionado pelo middleware antes desta página
@@ -158,6 +159,7 @@ export function LinkLanding() {
     return (
       <div className="min-h-[100dvh] grid place-items-center bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="max-w-xs text-center">
+          <Logo className="mx-auto mb-6" />
           <div
             role="alert"
             className="mx-auto grid size-10 place-items-center rounded-full bg-destructive/10 text-destructive"
@@ -166,7 +168,8 @@ export function LinkLanding() {
           </div>
           <p className="mt-4 font-semibold">Link inválido ou expirado</p>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            Peça um novo link na página onde você pediu.
+            Peça um novo link na página onde você pediu. Se foi a equipe do
+            Realiza.vc que te mandou, escreva para mentoria@realiza.vc.
           </p>
           {/* saída pra quem fechou aquela página */}
           <a
@@ -184,6 +187,7 @@ export function LinkLanding() {
     return (
       <div className="min-h-[100dvh] grid place-items-center bg-background px-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
         <div className="max-w-xs text-center">
+          <Logo className="mx-auto mb-6" />
           <div className="mx-auto grid size-10 place-items-center rounded-full bg-muted text-foreground">
             <SignIn size={20} weight="bold" aria-hidden="true" />
           </div>

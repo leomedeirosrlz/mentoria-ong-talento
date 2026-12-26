@@ -8,9 +8,9 @@
 // caminho de erro (rede, permissão, stub da demo) é engolido aqui, no
 // wrapper, pra não espalhar `if demo`/try-catch pelo componente.
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { demoAtivoClient } from "@/lib/demo/shared";
 import { dispositivoAtual, type ClasseDispositivo } from "@/lib/dispositivo";
-import { createClient } from "@/lib/supabase/client";
 
 /** Superfície em que o form abriu — casa com o CHECK do banco. */
 export type OrigemTentativa = "novo" | "retroativo" | "edicao";
@@ -30,6 +30,7 @@ export async function iniciarTentativa(
 ): Promise<string | null> {
   if (demoAtivoClient()) return null;
   try {
+    const { createClient } = await import("@/lib/supabase/client");
     const { data } = await createClient().rpc("iniciar_tentativa_registro", {
       p_dupla: duplaId,
       p_encontro: encontroId,
@@ -42,6 +43,18 @@ export async function iniciarTentativa(
   }
 }
 
+/** Envio sem resposta: o cliente desce sob demanda e todo erro some. */
+async function comCliente(
+  chamar: (c: SupabaseClient) => PromiseLike<unknown>
+) {
+  try {
+    const { createClient } = await import("@/lib/supabase/client");
+    await chamar(createClient());
+  } catch {
+    // silêncio — a métrica é secundária
+  }
+}
+
 /** Heartbeat — carimba `ultima_atividade` e o tempo por etapa
  *  (`{ "1": ms, "2": ms, "3": ms }`). Sem id (iniciar não resolveu ou
  *  recusou) é no-op; erro some. */
@@ -50,16 +63,9 @@ export function atualizarTentativa(
   etapas: Record<string, number>
 ) {
   if (!id || demoAtivoClient()) return;
-  try {
-    void Promise.resolve(
-      createClient().rpc("atualizar_tentativa_registro", {
-        p_id: id,
-        p_etapas: etapas,
-      })
-    ).catch(() => {});
-  } catch {
-    // silêncio — o form segue
-  }
+  void comCliente((c) =>
+    c.rpc("atualizar_tentativa_registro", { p_id: id, p_etapas: etapas })
+  );
 }
 
 /** Submit bem-sucedido → tentativa concluída com a duração medida no
@@ -72,15 +78,11 @@ export function concluirTentativa(
   duracaoMs: number
 ) {
   if (!id || demoAtivoClient()) return;
-  try {
-    void Promise.resolve(
-      createClient().rpc("concluir_tentativa_registro", {
-        p_id: id,
-        p_registro: registroId,
-        p_duracao_ms: Math.max(0, Math.round(duracaoMs)),
-      })
-    ).catch(() => {});
-  } catch {
-    // silêncio — o registro já está salvo, a métrica é secundária
-  }
+  void comCliente((c) =>
+    c.rpc("concluir_tentativa_registro", {
+      p_id: id,
+      p_registro: registroId,
+      p_duracao_ms: Math.max(0, Math.round(duracaoMs)),
+    })
+  );
 }

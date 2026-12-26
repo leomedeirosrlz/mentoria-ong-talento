@@ -44,6 +44,7 @@ import {
 import { turmaLonga, turmaAno } from "@/lib/turma";
 import { cn, normaliza } from "@/lib/utils";
 import { fuzzyMatch } from "@/lib/fuzzy";
+import { useBuscaAntesDeHidratar } from "@/lib/use-busca-antes-de-hidratar";
 import { HighlightText } from "@/components/highlight-text";
 import {
   comparaNome,
@@ -461,6 +462,8 @@ export function PessoasListas({
   });
   const emDupla = useMemo(() => new Set(comDupla), [comDupla]);
   const temQualquerDupla = useMemo(() => new Set(comQualquerDupla), [comQualquerDupla]);
+
+  const refBusca = useBuscaAntesDeHidratar(setBusca);
 
   // debounce da busca por nome (300ms) — REALIZA-318
   useEffect(() => {
@@ -1113,6 +1116,7 @@ export function PessoasListas({
               className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              ref={refBusca}
               type="search"
               aria-label="Buscar pessoa"
               placeholder={

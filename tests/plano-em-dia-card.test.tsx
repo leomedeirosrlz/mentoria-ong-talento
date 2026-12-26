@@ -553,7 +553,12 @@ describe("wizard: recesso respondido continua na tela", () => {
     const pendente = { ...SIM_STAFF, lado: "mentor" as const };
     vi.mocked(simularPlano).mockReset();
     vi.mocked(simularPlano).mockImplementation(async (_id, input) =>
-      input?.decisoes?.length ? { ...pendente, recessos: [] } : pendente
+      input?.decisoes?.length
+        ? {
+            ...pendente,
+            recessos: pendente.recessos.map((r) => ({ ...r, usa: true })),
+          }
+        : pendente
     );
     const { desmontar } = montar(
       <CombinarPlano duplaId="d-1" lado="mentor" defaultOpen />

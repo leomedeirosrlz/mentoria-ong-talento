@@ -79,6 +79,8 @@ import {
 import { temPapel } from "@/lib/types";
 import { RelatoriosAbas, type AbaRelatorios } from "./relatorios-abas";
 import { SecaoAderencia } from "./secao-aderencia";
+import { SecaoFunil } from "./secao-funil";
+import { funilMentores } from "@/lib/adocao-funil";
 import { SecaoAdocao } from "./secao-adocao";
 import { SecaoAssinaturas } from "./secao-assinaturas";
 import { SecaoEncerramento } from "./secao-encerramento";
@@ -225,7 +227,7 @@ export default async function RelatoriosOperacionaisPage({
       <PageHeader
         kicker={<VoltarLink fallback="/relatorios" />}
         title="Outros relatórios"
-        meta="Panorama do programa e exports operacionais em CSV"
+        meta="Panorama do programa e planilhas para baixar"
       />
       <RelatoriosAbas abas={ABAS} ativa={aba} extraParams={extraParams}>
         {/* a régua de turma não recorta evento — a aba Adoção monta a
@@ -397,6 +399,7 @@ async function renderAba({
             achados: leituraAderencia(resumo),
             contexto: contextoAderencia(resumo),
           })}
+          <SecaoFunil funil={funilMentores(recDuplas)} />
           <SecaoAderencia
             resumo={resumo}
             csvHref={csvHref("aderencia")}
@@ -576,8 +579,9 @@ function AbaSaude({
         <div>
           <h2 className="text-base font-semibold">Saúde do programa</h2>
           <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-            Situação das duplas dia a dia nos últimos {DIAS_TENDENCIA} dias:
-            leitura do histórico gravado, sem recálculo.
+            Quantas duplas estavam em risco ou pedindo atenção em cada um
+            dos últimos {DIAS_TENDENCIA} dias. Se a linha sobe, abra a aba
+            Aderência para ver quem são.
           </p>
         </div>
         {ultimo && (
@@ -593,9 +597,9 @@ function AbaSaude({
           <div className="rounded-xl bg-card px-4 py-6 shadow-[var(--shadow-border)]">
             <p className="text-sm font-medium">Acumulando histórico</p>
             <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              A tendência aparece depois de {MIN_DIAS_GRAFICO} dias de
-              snapshots. O registro diário já está rodando; volte em
-              alguns dias.
+              O gráfico aparece depois de {MIN_DIAS_GRAFICO} dias de
+              histórico. A contagem diária já começou; volte em alguns
+              dias.
             </p>
           </div>
         ) : (
@@ -619,9 +623,9 @@ function AbaSaude({
       <section className="space-y-3 rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
         <h2 className="text-base font-semibold">Digest semanal</h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
-          O cron envia o panorama (risco, pendências e semana) na frequência
-          configurada abaixo. O botão dispara o mesmo e-mail agora, sem a
-          trava de uma vez por período.
+          O resumo (risco, pendências e semana) vai por e-mail na
+          frequência escolhida abaixo. O botão envia agora, mesmo que já
+          tenha ido neste período.
         </p>
         <DigestBotao />
         <DigestConfigCard
