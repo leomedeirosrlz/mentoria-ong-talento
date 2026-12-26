@@ -81,11 +81,13 @@ import {
   formatDate,
   formatDateTime,
   formatDiaHora,
+  formatDiaSemanaHora,
   foraDoPrograma,
   jornadaDaDupla,
   linkSeguro,
   numerosRegularizadosDaDupla,
   passoEsp,
+  rotuloEncontro,
   passosDaTrilha,
   podeEntrarAgora,
   progressoTrilha,
@@ -101,6 +103,8 @@ import { SemaforoBadge } from "@/components/semaforo";
 import { EncaminhamentosList } from "@/components/encaminhamentos-list";
 import { NaoAconteceuButton } from "@/components/nao-aconteceu-button";
 import { NudgeButton } from "@/components/nudge-button";
+import { InstrumentoEsperando, ProximoMarcado } from "@/components/ficha-agora";
+import { momentoDoMentor } from "@/lib/mentor-proximo";
 import { CopiarChamada } from "@/components/copiar-chamada";
 import { WhatsAppRapido, type DestinoWA } from "@/components/whatsapp-rapido";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
@@ -889,9 +893,15 @@ export default async function DuplaPage({
     ? `/duplas/${dupla.id}/registrar/${pendenteRegistro.id}`
     : null;
 
+  // a mesma régua do Início: a chamada que está na hora vem antes do registro
+  // de outro encontro
+  const momento = momentoDoMentor(encontrosOperacionais, pendenteRegistro, agora);
+
   const guiaDaPrimaria = !souMentor
     ? undefined
-    : pendenteRegistro
+    : momento.chamada
+      ? "dupla-acao"
+      : pendenteRegistro
       ? "dupla-acao registrar"
       : precisaAgendar && !ehEsp && !encontroAlvo
         ? "dupla-acao agendar"
@@ -900,6 +910,19 @@ export default async function DuplaPage({
   // a primária do mentor (o único botão preenchido do cabeçalho)
   const primarioMentor = !souMentor || dupla.status !== "ativa"
     ? null
+    : momento.chamada
+      ? (
+        <a
+          href={momento.chamada}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonVariants({ size: "lg" })}
+        >
+          <VideoCamera aria-hidden />
+          Entrar na chamada
+          <span className="sr-only"> (abre em nova aba)</span>
+        </a>
+      )
     : pendenteRegistro && hrefRegistro
       ? (
         <Link href={hrefRegistro} className={buttonVariants({ size: "lg" })}>
@@ -990,8 +1013,9 @@ export default async function DuplaPage({
   // a chamada já aparece como primária no cabeçalho quando é de hoje: a
   // aba Agora não repete o mesmo botão
   const chamadaAtual = linkSeguro(encontroAtual?.link);
-  const chamadaNoCabecalho =
-    !!chamadaHoje && chamadaHoje.id === encontroAtual?.id && !pendenteRegistro;
+  const chamadaNoCabecalho = momento.chamada
+    ? momento.proximo?.id === encontroAtual?.id
+    : !!chamadaHoje && chamadaHoje.id === encontroAtual?.id && !pendenteRegistro;
 
   // pedidos em aberto — tudo que espera resposta de alguém nesta ficha
   const apoioAberto = souMentor ? saude.pediuApoio : saude.apoio.aberto;
@@ -1316,12 +1340,11 @@ export default async function DuplaPage({
   };
 
   // ---------- aba Agora ----------
-  // encontro vencido não é "próximo": só muda a apresentação. A janela da
-  // chamada (30 min antes, 2h depois) ainda conta como o encontro de agora
+  // encontro vencido não é "próximo": só muda a apresentação. Enquanto o
+  // horário previsto corre ele ainda é o marcado, a mesma régua do Início
   const passou =
     noAtual?.estado === "pendente_registro" ||
-    (noAtual?.estado === "limbo" &&
-      !podeEntrarAgora(encontroAtual?.data_hora, agora));
+    (noAtual?.estado === "limbo" && momento.proximo?.id !== encontroAtual?.id);
   const proximoPassoTexto = noAtual && passoAtual
     ? linhaDoProximo(noAtual.estado, encontroAtual, passoAtual, passou, souMentor)
     : null;
@@ -1339,6 +1362,51 @@ export default async function DuplaPage({
         : "Próximo encontro";
   const podeResolverAtual =
     passou && !!encontroAtual && !encontroAtual.registro && dupla.status === "ativa";
+  // o marcado que não é o passo desta aba
+  const outroMarcado =
+    passoAtual && momento.proximo && momento.proximo.id !== encontroAtual?.id
+      ? momento.proximo
+      : null;
+  const outroMarcadoBloco = outroMarcado && (
+    <ProximoMarcado
+      texto={`${rotuloEncontro(outroMarcado, dupla.encontros, {
+        esp: ehEsp,
+        com: primeiroNomeMentorado,
+      })}, ${formatDiaSemanaHora(outroMarcado.data_hora)}`}
+      // o cabeçalho já traz este link quando a chamada é a ação dele
+      link={
+        souMentor &&
+        (momento.chamada ||
+          (!pendenteRegistro && !precisaAgendar && chamadaHoje?.id === outroMarcado.id))
+          ? null
+          : linkSeguro(outroMarcado.link)
+      }
+      naJanela={momento.chamada != null}
+      souMentor={souMentor}
+      registrarHref={
+        souMentor && momento.comecou && dupla.status === "ativa"
+          ? `/duplas/${dupla.id}/registrar/${outroMarcado.id}`
+          : null
+      }
+    />
+  );
+  // o cabeçalho já tem o botão de registrar este mesmo encontro
+  const registrarNoCabecalho =
+    souMentor &&
+    dupla.status === "ativa" &&
+    !momento.chamada &&
+    pendenteRegistro?.id === encontroAtual?.id;
+  // começou e o cabeçalho ainda é da chamada: quem terminou antes registra aqui
+  const registrarEmAndamento =
+    souMentor &&
+    dupla.status === "ativa" &&
+    momento.comecou &&
+    !!encontroAtual &&
+    momento.proximo?.id === encontroAtual.id &&
+    !passou &&
+    !registrarNoCabecalho;
+  const falarComJovem =
+    souMentor && (dupla.status === "ativa" || dupla.status === "pausada");
   const vozVisivel = (souCoord || me.role === "supervisor" || souMentor) &&
     (ehEsp ? souMentor : true);
   const painelAgora = (
@@ -1395,6 +1463,7 @@ export default async function DuplaPage({
         <h2 id="proximo-encontro" className="text-base font-semibold">
           {tituloAtual}
         </h2>
+        {momento.chamada && outroMarcadoBloco}
         {passoAtual && noAtual ? (
           <div className="mt-3 space-y-3">
             <div className="flex items-start gap-3">
@@ -1417,12 +1486,12 @@ export default async function DuplaPage({
             {podeResolverAtual && encontroAtual &&
               (souMentor || (souCoord && noAtual.estado === "limbo")) && (
               <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:grow">
-                {souMentor && (
+                {souMentor && !registrarNoCabecalho && (
                   <Link
                     href={`/duplas/${dupla.id}/registrar/${encontroAtual.id}`}
                     className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
                   >
-                    {ehEsp ? "Registrar sessão" : "Registrar encontro"}
+                    {ehEsp ? "Registrar sessão" : `Registrar ${passoAtual.numero}º encontro`}
                   </Link>
                 )}
                 {souMentor && noAtual.estado === "limbo" && (
@@ -1436,7 +1505,7 @@ export default async function DuplaPage({
                     rotulo={ehEsp ? "sessão de especialista" : undefined}
                     trigger={
                       <Button variant="outline" size="lg">
-                        {ehEsp ? "Remarcar sessão" : "Remarcar encontro"}
+                        {ehEsp ? "Remarcar sessão" : `Remarcar ${passoAtual.numero}º encontro`}
                       </Button>
                     }
                   />
@@ -1481,8 +1550,16 @@ export default async function DuplaPage({
                 <p className="mt-1 whitespace-pre-line break-words">{notaAtual}</p>
               </div>
             )}
-            {(chamadaAtual && !chamadaNoCabecalho && !passou || materialAtualHrefCtx) && (
+            {(chamadaAtual && !chamadaNoCabecalho && !passou || materialAtualHrefCtx || falarComJovem || registrarEmAndamento) && (
               <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:grow">
+                {registrarEmAndamento && encontroAtual && (
+                  <Link
+                    href={`/duplas/${dupla.id}/registrar/${encontroAtual.id}`}
+                    className={buttonVariants({ variant: "outline", size: "lg" })}
+                  >
+                    Já terminou? Registrar
+                  </Link>
+                )}
                 {chamadaAtual && !chamadaNoCabecalho && !passou &&
                   (souMentor ? (
                     <a
@@ -1516,6 +1593,15 @@ export default async function DuplaPage({
                     Material de apoio
                   </a>
                 )}
+                {falarComJovem && (
+                  <NudgeButton
+                    telefone={dupla.mentorado.whatsapp}
+                    mensagem={`Olá ${primeiroNomeMentorado}! Aqui é ${primeiroNomeMentor}, da sua mentoria no Realiza.vc.`}
+                    label={`Falar com ${primeiroNomeMentorado}`}
+                    duplaId={dupla.id}
+                    t="contato"
+                  />
+                )}
               </div>
             )}
           </div>
@@ -1535,6 +1621,16 @@ export default async function DuplaPage({
                   ? "Jornada encerrada. Nenhuma sessão está pendente."
                   : "Jornada encerrada. Nenhum encontro está pendente."}
           </p>
+        )}
+        {!momento.chamada && outroMarcadoBloco}
+        {!ehEsp && (dupla.status === "ativa" || dupla.status === "pausada") && (
+          <InstrumentoEsperando
+            duplaId={dupla.id}
+            instrumentos={instrumentos}
+            mentor={primeiroNomeMentor}
+            mentorado={primeiroNomeMentorado}
+            souMentor={souMentor}
+          />
         )}
       </section>
       )}

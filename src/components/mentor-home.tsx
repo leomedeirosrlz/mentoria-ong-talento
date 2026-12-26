@@ -14,6 +14,7 @@ import {
   jornadaDaDupla,
   linkSeguro,
   numerosRegularizadosDaDupla,
+  passoEsp,
   passosDaTrilha,
   rotuloEncontro,
   saudadeDaDupla,
@@ -30,6 +31,8 @@ import { propostoEmDoPlano } from "@/lib/plano-combinado";
 import { hrefMaterial, materiaisDoNumero } from "@/lib/materiais";
 import { getRoteirosPlanos } from "@/lib/queries";
 import { materiaisComRoteiroPlano } from "@/lib/plano-roteiros";
+import { momentoDoMentor } from "@/lib/mentor-proximo";
+import { MateriaisDoEncontro } from "@/components/materiais-do-encontro";
 import { PlanoContestarButton } from "@/components/plano-contestar";
 import { SuaSemanaPlano } from "@/components/sua-semana-plano";
 import {
@@ -279,7 +282,6 @@ export async function MentorHome({
           dupla.cronograma_id
         );
         const totalDupla = totalDaTrilha(dupla.trilha, eventosDaDupla);
-        const proximoAgendado = saude.proximo;
         const {
           proximoNumero,
           encontroAlvo,
@@ -312,13 +314,6 @@ export async function MentorHome({
               (e.status === "realizado" ||
                 limboFechado(e, hoje.getTime(), cobertos))
           );
-        // chamada no ar: começou mas o fim previsto ainda não passou —
-        // conta como "agendado agora" (Entrar), não como limbo
-        const rolandoAgora = (e: Encontro | null | undefined) =>
-          !!e &&
-          e.data_hora != null &&
-          new Date(e.data_hora) <= hoje &&
-          !limboFechado(e, hoje.getTime(), cobertos);
         const pendentes = dupla.encaminhamentos
           .filter((t) => t.status === "pendente")
           // vencido primeiro, depois o prazo mais próximo — a mesma ordem
@@ -355,16 +350,17 @@ export async function MentorHome({
         }));
 
         // máquina de estados do painel "O que fazer agora" — um primário por
-        // dupla: pendência de registro vem antes de qualquer agendamento (a
-        // dupla resolve o passado, depois o futuro). saude.proximo só cobre
-        // "agendado" futuro; uma row "remarcado" com data futura é o mesmo
-        // caso na prática e trata como agendado aqui.
-        const agendado =
-          (rolandoAgora(encontroAlvo) ? encontroAlvo : null) ??
-          proximoAgendado ??
-          (encontroAlvo?.data_hora && new Date(encontroAlvo.data_hora) > hoje
-            ? encontroAlvo
-            : null);
+        // dupla: a chamada que está na hora, senão o registro pendente,
+        // senão o futuro. A pendência nunca esconde o próximo encontro
+        const {
+          proximo: agendado,
+          chamada,
+          comecou,
+          registroAntigo,
+        } = momentoDoMentor(encontrosOperacionais, semRegistro, hoje);
+        const numeroProximo = (e: Encontro) =>
+          ehEsp ? passoEsp(e, dupla.encontros) : e.numero;
+        const hrefRegistrar = (e: Encontro) => `/duplas/${dupla.id}/registrar/${e.id}`;
         // "Agendar próximo encontro" no estado quieto: primeiro número
         // PENDENTE do ciclo — livre = sem row realizada/agendada/remarcada
         // (nao_aconteceu e cancelado voltam a ser agendáveis; o dialog
@@ -477,8 +473,14 @@ export async function MentorHome({
         // disclosure do próximo passo: roteiro do encontro + materiais do
         // número — o roteiro oficial do corpus vem dos docs que o encontro
         // herda; com guia de ajustes vigente a ficha já avisa
-        const numeroDisclosure =
-          semanaPlano?.vinculo ?? semanaPlano?.resumo.proximo?.numero ?? null;
+        const numeroSemPlano = agendado
+          ? numeroProximo(agendado)
+          : ehEsp || cicloCompleto || operacaoRegularizadaSemCta
+            ? null
+            : proximoNumero;
+        const numeroDisclosure = semanaPlano
+          ? (semanaPlano.vinculo ?? semanaPlano.resumo.proximo?.numero ?? null)
+          : numeroSemPlano;
         const roteiroVigente =
           planoVivo && numeroDisclosure != null
             ? ((roteirosPorPlano.get(planoVivo.id) ?? []).find(
@@ -496,10 +498,17 @@ export async function MentorHome({
                 trilha: dupla.trilha,
                 numero: numeroDisclosure,
               })
-                .map((m) => ({
-                  href: hrefMaterial(m, "/materiais/documento"),
-                  titulo: m.titulo,
-                }))
+                .map((m) => {
+                  const href = hrefMaterial(m, "/materiais/documento");
+                  return {
+                    // o documento usa o ?dupla= pra voltar pra esta ficha
+                    href:
+                      href && m.path?.startsWith("doc:")
+                        ? `${href}?dupla=${dupla.id}`
+                        : href,
+                    titulo: m.titulo,
+                  };
+                })
                 .filter(
                   (m): m is { href: string; titulo: string } => m.href != null
                 )
@@ -517,7 +526,8 @@ export async function MentorHome({
         // preservando o card elevado em grade no sm+ / xl:grid-cols-2.
         const temCtaPrimarioSemana = Boolean(
           ativa &&
-            (semRegistro ||
+            (chamada ||
+              semRegistro ||
               (!cicloCompleto && !agendado && !operacaoRegularizadaSemCta && !ehEsp))
         );
         const card = (
@@ -626,6 +636,51 @@ export async function MentorHome({
                         ? "Dupla pausada. A coordenação retoma quando for a hora."
                         : "Dupla encerrada. Os registros continuam aqui."}
                     </p>
+                  ) : chamada && agendado ? (
+                    <>
+                      <p className="font-medium">
+                        {rotuloDe(agendado)} agendad{ehEsp ? "a" : "o"}
+                      </p>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        {formatDiaSemanaHora(agendado.data_hora)}
+                      </p>
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                        <a
+                          href={chamada}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={buttonVariants({ size: "lg" })}
+                        >
+                          <VideoCamera aria-hidden />
+                          Entrar na chamada
+                          <span className="sr-only"> (abre em nova aba)</span>
+                        </a>
+                        {comecou && (
+                          <Link
+                            data-guia="registrar"
+                            href={hrefRegistrar(agendado)}
+                            className={buttonVariants({ variant: "outline", size: "lg" })}
+                          >
+                            <ClipboardText size={16} />
+                            Já terminou? Registrar
+                          </Link>
+                        )}
+                      </div>
+                      {registroAntigo && (
+                        <p className="mt-3 text-sm text-muted-foreground">
+                          {ehEsp
+                            ? "Também falta o registro de uma sessão anterior. "
+                            : `Também falta o registro do ${registroAntigo.numero}º encontro. `}
+                          <Link
+                            data-guia={comecou ? undefined : "registrar"}
+                            href={hrefRegistrar(registroAntigo)}
+                            className="inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
+                          >
+                            {ehEsp ? "Registrar sessão" : `Registrar ${registroAntigo.numero}º encontro`}
+                          </Link>
+                        </p>
+                      )}
+                    </>
                   ) : semRegistro ? (
                     <>
                       <p className="font-medium">
@@ -650,15 +705,40 @@ export async function MentorHome({
                           {ehEsp ? "Registrar sessão" : `Registrar ${semRegistro.numero}º encontro`}
                         </Link>
                         {semRegistro.status !== "realizado" && (
-                          <Link
-                            href={`/duplas/${dupla.id}?aba=encontros#encontro-${semRegistro.id}`}
-                            className={buttonVariants({ variant: "outline", size: "lg" })}
-                          >
-                            <CalendarPlus size={16} />
-                            {ehEsp ? "Remarcar sessão" : "Remarcar encontro"}
-                          </Link>
+                          <AgendarEncontroDialog
+                            ocupados={ocupadosDupla}
+                            duplaId={dupla.id}
+                            numero={semRegistro.numero}
+                            atual={semRegistro}
+                            piso={dupla.iniciada_em ?? undefined}
+                            jovemNome={jovemNome.split(" ")[0]}
+                            rotulo={ehEsp ? "sessão de especialista" : undefined}
+                            trigger={
+                              <Button variant="outline" size="lg">
+                                <CalendarPlus size={16} />
+                                {ehEsp ? "Remarcar sessão" : "Remarcar encontro"}
+                              </Button>
+                            }
+                          />
                         )}
                       </div>
+                      {agendado && agendado.id !== semRegistro.id && (
+                        <p className="mt-3 text-sm">
+                          <span className="font-medium">Próximo marcado:</span>{" "}
+                          {rotuloDe(agendado)}, {formatDiaSemanaHora(agendado.data_hora)}.
+                          {comecou && (
+                            <>
+                              {" "}
+                              <Link
+                                href={hrefRegistrar(agendado)}
+                                className="inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
+                              >
+                                Já terminou? Registrar
+                              </Link>
+                            </>
+                          )}
+                        </p>
+                      )}
                     </>
                   ) : cicloCompleto ? (
                     <p className="font-medium">
@@ -677,6 +757,16 @@ export async function MentorHome({
                       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                         {/* na hora do encontro o link da chamada é a ação nº1 —
                             chip próprio, não texto corrido (mesmo fix do CC-1) */}
+                        {comecou && (
+                          <Link
+                            data-guia="registrar"
+                            href={hrefRegistrar(agendado)}
+                            className={buttonVariants({ variant: "outline", size: "lg" })}
+                          >
+                            <ClipboardText size={16} />
+                            Já terminou? Registrar
+                          </Link>
+                        )}
                         {linkSeguro(agendado.link) && (
                           <a
                             href={linkSeguro(agendado.link)!}
@@ -685,7 +775,7 @@ export async function MentorHome({
                             className={buttonVariants({ variant: "outline", size: "lg" })}
                           >
                             <VideoCamera aria-hidden />
-                            Entrar na chamada
+                            Link da chamada
                             <span className="sr-only"> (abre em nova aba)</span>
                           </a>
                         )}
@@ -858,6 +948,16 @@ export async function MentorHome({
                     materiais={materiaisDoPasso}
                     acaoSecundaria={temCtaPrimarioSemana}
                     superficie="faixa"
+                  />
+                )}
+                {!semanaPlano && ativa && materiaisDoPasso.length > 0 && (
+                  <MateriaisDoEncontro
+                    rotulo={
+                      ehEsp
+                        ? `da sessão ${numeroDisclosure}`
+                        : `do ${numeroDisclosure}º encontro`
+                    }
+                    materiais={materiaisDoPasso}
                   />
                 )}
               </section>
