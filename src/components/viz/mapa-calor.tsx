@@ -253,7 +253,7 @@ export function MapaCalor({
                   <td
                     className={cn(
                       "py-0.5 pl-2 text-right text-xs font-semibold tabular-nums",
-                      parada && "font-medium text-muted-foreground/60"
+                      parada && "font-medium text-muted-foreground"
                     )}
                   >
                     {total(l.total, l.id, null)}

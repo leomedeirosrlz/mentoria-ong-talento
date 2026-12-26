@@ -97,7 +97,7 @@ export function EncaminhamentosList({
                   </span>
                 )}
                 {t.prazo && (
-                  <span className={vencido ? "text-[var(--danger)] font-medium" : ""}>
+                  <span className={vencido ? "text-[var(--danger-text)] font-medium" : ""}>
                     {" "}· até {formatDate(t.prazo)}{vencido ? " (vencido)" : ""}
                   </span>
                 )}

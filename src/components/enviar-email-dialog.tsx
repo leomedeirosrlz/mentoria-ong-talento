@@ -218,7 +218,7 @@ export function EnviarEmailDialog({
             </div>
           </fieldset>
           {erro && (
-            <p role="alert" className="text-sm text-[var(--danger)]">
+            <p role="alert" className="text-sm text-[var(--danger-text)]">
               {erro}
             </p>
           )}

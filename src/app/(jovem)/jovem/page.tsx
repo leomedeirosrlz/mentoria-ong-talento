@@ -125,7 +125,7 @@ const PRIORIDADE = {
     tinte: "bg-[var(--danger)]/8",
     icone: Siren,
     texto: "Urgente",
-    cls: "border-[var(--danger)]/50 text-[var(--danger)]",
+    cls: "border-[var(--danger)]/50 text-[var(--danger-text)]",
   },
   importante: {
     tinte: "bg-[var(--warn)]/10",

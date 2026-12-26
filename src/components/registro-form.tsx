@@ -1041,7 +1041,7 @@ export function RegistroForm({
               <p
                 id={`avaliacao-erro-${encontroId}`}
                 role="alert"
-                className="text-sm font-medium text-[var(--danger)]"
+                className="text-sm font-medium text-[var(--danger-text)]"
               >
                 Diga se aconteceu como planejado pra continuar.
               </p>
@@ -1151,7 +1151,7 @@ export function RegistroForm({
               <p
                 id={`atividades-regra-${encontroId}`}
                 role="alert"
-                className="text-sm font-medium text-[var(--danger)]"
+                className="text-sm font-medium text-[var(--danger-text)]"
               >
                 {erroConteudo}
               </p>

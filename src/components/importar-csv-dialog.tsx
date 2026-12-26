@@ -397,7 +397,7 @@ export function ImportarCsvDialog({
                           ) : r.status === "existe" ? (
                             <span className="text-[var(--warn-text)]">{r.motivo}</span>
                           ) : (
-                            <span className="text-[var(--danger)]">{r.motivo}</span>
+                            <span className="text-[var(--danger-text)]">{r.motivo}</span>
                           )}
                         </td>
                         <td className="px-3 py-1.5 align-top">
@@ -485,7 +485,7 @@ export function ImportarCsvDialog({
                         </td>
                         <td className="px-3 py-1.5 align-top text-xs">
                           {erro
-                            ? <span className="text-[var(--danger)]">{erro}</span>
+                            ? <span className="text-[var(--danger-text)]">{erro}</span>
                             : <span className="text-[var(--ok-text)]">Ok</span>}
                         </td>
                         <td className="px-3 py-1.5 align-top font-mono text-xs">
@@ -509,7 +509,7 @@ export function ImportarCsvDialog({
                                   title={`${d.label}: ${d.de}`}
                                   className="leading-snug"
                                 >
-                                  <span className="break-all text-muted-foreground/70 line-through decoration-muted-foreground/40">
+                                  <span className="break-all text-muted-foreground line-through decoration-muted-foreground/40">
                                     {curto(d.de) || "(vazio)"}
                                   </span>
                                   {" → "}
@@ -623,7 +623,7 @@ export function ImportarCsvDialog({
                 className="font-mono text-xs"
               />
               {erro && (
-                <p role="alert" className="text-sm text-[var(--danger)]">
+                <p role="alert" className="text-sm text-[var(--danger-text)]">
                   {erro}
                 </p>
               )}

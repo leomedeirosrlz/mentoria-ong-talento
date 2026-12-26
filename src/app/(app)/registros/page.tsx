@@ -623,7 +623,7 @@ export default async function RegistrosPage({
                 href={`/registros?apoio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
                 scroll={false}
                 aria-current={filtros.apoio ? "true" : undefined}
-                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--danger)] underline underline-offset-4 transition-colors hover:text-[var(--danger)]/80"
+                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--danger-text)] underline underline-offset-4 transition-colors hover:text-[var(--danger)]/80"
               >
                 {alertas.apoio}{" "}
                 {alertas.apoio === 1 ? "apoio em aberto" : "apoios em aberto"}

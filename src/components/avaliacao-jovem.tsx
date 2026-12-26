@@ -374,7 +374,7 @@ export function VozDoJovemCard({
             </p>
           )}
           {pedidoAjuda && (
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--danger)]">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--danger-text)]">
               <HandHeart size={13} aria-hidden />
               Pedido de ajuda em aberto: o atendimento é da coordenação.
             </p>

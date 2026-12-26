@@ -552,7 +552,7 @@ export function EditarDuplaDialog({
                     resolve pro vigente ou recusa com erro claro; a nota avisa */}
                 {!dupla.cronograma_id &&
                   (dupla.status === "ativa" || dupla.status === "pausada") && (
-                    <p className="text-xs text-[var(--danger)]">
+                    <p className="text-xs text-[var(--danger-text)]">
                       Dupla ativa sem cronograma: escolha um pra destravar
                       agenda e acompanhamento.
                     </p>

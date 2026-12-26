@@ -65,7 +65,7 @@ export function TrilhaFechamento({
             {avaliacao.formulario_id && !avaliacao.token && (
               <Link
                 href={`/formularios/${avaliacao.formulario_id}`}
-                className="font-medium text-[var(--info)] underline-offset-2 hover:underline"
+                className="font-medium text-[var(--info-text)] underline-offset-2 hover:underline"
               >
                 Ver respostas
               </Link>
@@ -87,7 +87,7 @@ export function TrilhaFechamento({
             {avaliacao.formulario_id && (
               <Link
                 href={`/formularios/${avaliacao.formulario_id}`}
-                className="font-medium text-[var(--info)] underline-offset-2 hover:underline"
+                className="font-medium text-[var(--info-text)] underline-offset-2 hover:underline"
               >
                 Acompanhar
               </Link>

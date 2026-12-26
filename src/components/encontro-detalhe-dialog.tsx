@@ -176,7 +176,7 @@ export function EncontroDetalheDialog({
             {reg?.precisa_apoio && (
               <Badge
                 variant="outline"
-                className="border-[var(--danger)]/60 text-[var(--danger)]"
+                className="border-[var(--danger)]/60 text-[var(--danger-text)]"
               >
                 apoio solicitado
               </Badge>
@@ -318,7 +318,7 @@ export function EncontroDetalheDialog({
                           {c.prazo ? ` · até ${formatDate(c.prazo)}` : ""}
                         </span>
                         {vencido && (
-                          <span className="text-xs font-medium text-[var(--danger)]">
+                          <span className="text-xs font-medium text-[var(--danger-text)]">
                             {" "}
                             (vencido)
                           </span>

@@ -211,7 +211,7 @@ function ContraAssinaturaDialog() {
             </span>
           </div>
           {erro && (
-            <p role="alert" className="text-sm text-[var(--danger)]">
+            <p role="alert" className="text-sm text-[var(--danger-text)]">
               {erro}
             </p>
           )}

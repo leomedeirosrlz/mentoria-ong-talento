@@ -553,7 +553,7 @@ export default async function PessoaPerfilPage({
                 {/* estado operacional do cadastro é coisa de staff — colega
                     não precisa saber se a conta está ativa */}
                 {ehStaff && "ativo" in p && !p.ativo && (
-                  <Badge variant="outline" className="border-[var(--danger)]/50 text-[var(--danger)]">
+                  <Badge variant="outline" className="border-[var(--danger)]/50 text-[var(--danger-text)]">
                     inativa
                   </Badge>
                 )}

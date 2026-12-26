@@ -43,7 +43,7 @@ const DOT: Record<EstadoPasso, string> = {
   feito: "bg-[var(--brand-lime)] text-[var(--brand-ink)]",
   marcado: "ring-1 ring-inset ring-muted-foreground/60 text-muted-foreground",
   a_confirmar: "ring-2 ring-inset ring-[var(--warn)]/70 text-[var(--warn-text)]",
-  furou: "bg-muted text-muted-foreground/50 line-through",
+  furou: "bg-muted text-muted-foreground line-through",
   futuro: "bg-muted text-muted-foreground",
 };
 
@@ -120,7 +120,7 @@ export function JovemTrilhaStepper({
                 className={cn(
                   "block text-sm leading-snug sm:text-[11px] sm:leading-tight",
                   estado === "futuro"
-                    ? "text-muted-foreground/60"
+                    ? "text-muted-foreground"
                     : "text-foreground sm:text-muted-foreground"
                 )}
               >

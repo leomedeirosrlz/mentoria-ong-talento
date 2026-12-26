@@ -160,7 +160,7 @@ export function PerguntarLiza({
       )}
 
       {erro && (
-        <p role="alert" className="mt-3 text-sm text-[var(--danger)]">
+        <p role="alert" className="mt-3 text-sm text-[var(--danger-text)]">
           {erro}
         </p>
       )}
@@ -195,7 +195,7 @@ export function PerguntarLiza({
             </p>
           </div>
           {erro && (
-            <p role="alert" className="text-sm text-[var(--danger)]">
+            <p role="alert" className="text-sm text-[var(--danger-text)]">
               {erro}
             </p>
           )}

@@ -255,7 +255,7 @@ function formatarWhatsApp(wa: string): string {
 /** Estilo do chip de status — o primário é o badge cheio da régua; os
  *  secundários (pendências que coexistem) vêm esmaecidos. */
 const STATUS_CHIP_CLS: Record<StatusPessoa, string> = {
-  inativo: "border-[var(--danger)]/50 text-[var(--danger)]",
+  inativo: "border-[var(--danger)]/50 text-[var(--danger-text)]",
   convidado: "text-muted-foreground",
   nao_acessou: "border-[var(--warn)]/60 text-[var(--warn-text)]",
   termo_pendente: "border-[var(--warn)]/60 text-[var(--warn-text)]",
@@ -2150,7 +2150,7 @@ function PessoaRow({
         {/* sem status (diretório não-coord): sem badge de papel à direita
             — a seção já nomeia o grupo e o subtítulo vale mais */}
         {!status && souCoord && !p.ativo && !emInativos && (
-          <Badge variant="outline" className="text-xs shrink-0 border-[var(--danger)]/50 text-[var(--danger)]">
+          <Badge variant="outline" className="text-xs shrink-0 border-[var(--danger)]/50 text-[var(--danger-text)]">
             inativa
           </Badge>
         )}

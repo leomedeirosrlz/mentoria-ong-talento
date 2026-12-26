@@ -89,7 +89,7 @@ export function FormulariosLista({
                 <span
                   className={cn(
                     "text-[11px] tabular-nums",
-                    ativo ? "text-background/70" : "text-muted-foreground/70"
+                    ativo ? "text-background/80" : "text-muted-foreground"
                   )}
                 >
                   {n}
