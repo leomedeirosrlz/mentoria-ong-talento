@@ -16,7 +16,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ChatCircleText,
   Funnel,
   Lock,
   MagnifyingGlass,
@@ -152,7 +151,8 @@ export function ChamadosApp({
       ? base.filter(semDono)
       : aba === "meus"
         ? base.filter(meu)
-        : base;
+        : // sem dono no topo; o resto mantém a ordem que veio
+          [...base].sort((a, b) => Number(semDono(b)) - Number(semDono(a)));
 
   function teclaAba(e: KeyboardEvent<HTMLElement>, i: number) {
     const n = ABAS.length;
@@ -228,7 +228,7 @@ export function ChamadosApp({
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar nos chamados"
+            placeholder="Buscar"
             aria-label="Buscar por assunto, pessoa ou número"
             className="h-11 pl-9 text-base md:pointer-fine:h-9 md:pointer-fine:text-sm"
           />
@@ -372,7 +372,8 @@ export function ChamadosApp({
           const meta = c.restrito
             ? [CHAMADO_CATEGORIA_LABEL[c.categoria], relTempo(c.created_at)]
             : staff
-              ? [c.autor_nome, c.contexto, relTempo(c.created_at)]
+              ? // a origem por extenso repete o nome e mora no detalhe
+                [c.autor_nome ?? c.contexto, relTempo(c.created_at)]
               : [
                   // na fila do autor o contexto vem null — o mentorado é a
                   // âncora da dupla (pro jovem é ele mesmo: omite)
@@ -399,23 +400,21 @@ export function ChamadosApp({
                     : "max-sm:hover:bg-muted/30 sm:border-transparent sm:bg-card sm:shadow-[var(--shadow-border)] sm:hover:bg-muted/40"
                 )}
               >
-                <div className="flex items-start gap-2">
-                  <p className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">
-                    {c.restrito ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Lock size={13} aria-hidden className="text-muted-foreground" />
-                        Restrito à coordenação
-                      </span>
-                    ) : (
-                      c.assunto
-                    )}
-                  </p>
-                  {c.categoria === "urgencia" && <UrgenciaMarca className="mt-px" />}
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 flex-1 basis-40 break-words text-xs text-muted-foreground">
+                <p className="break-words text-sm font-semibold leading-snug">
+                  {c.restrito ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lock size={13} aria-hidden className="text-muted-foreground" />
+                      Restrito à coordenação
+                    </span>
+                  ) : (
+                    c.assunto
+                  )}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="min-w-0 flex-1 basis-32 break-words text-xs text-muted-foreground">
                     {meta.filter(Boolean).join(" · ")}
                   </p>
+                  {c.categoria === "urgencia" && <UrgenciaMarca />}
                   <ChamadoStatusBadge
                     status={c.status}
                     dono={c.restrito ? null : c.atribuido_nome}
@@ -465,24 +464,25 @@ export function ChamadosApp({
     );
   }
 
-  // mobile: lista OU detalhe; desktop: lado a lado
+  // mobile: lista OU detalhe; desktop: lado a lado só com um chamado aberto
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:items-start">
+    <div
+      className={cn(
+        "grid gap-4 lg:items-start",
+        emFoco
+          ? "lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]"
+          : "max-w-3xl"
+      )}
+    >
       {lista}
-      <section
-        aria-label="Detalhe do chamado"
-        className={cn(
-          "min-w-0 sm:pb-28 md:pb-0",
-          !emFoco && "hidden lg:block"
-        )}
-      >
-        {painelDetalhe ?? (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
-            <ChatCircleText size={28} aria-hidden />
-            Escolha um chamado para ver a conversa.
-          </div>
-        )}
-      </section>
+      {emFoco && (
+        <section
+          aria-label="Detalhe do chamado"
+          className="min-w-0 sm:pb-28 md:pb-0"
+        >
+          {painelDetalhe}
+        </section>
+      )}
     </div>
   );
 }

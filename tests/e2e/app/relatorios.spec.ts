@@ -149,7 +149,7 @@ test.describe("/relatorios — grade principal + hub operacional", () => {
     // limpa e o RelatorioBuilder renderiza com o "Outros relatórios"
     await page.goto("/relatorios?aba=grade");
     await expect(page).toHaveURL(/\/relatorios$/);
-    await expect(page.locator("main")).toContainText("Colunas");
+    await expect(page.getByRole("button", { name: /^Filtros/ })).toBeVisible();
     const outros = page.getByRole("link", { name: "Outros relatórios" });
     await expect(outros).toBeVisible();
     expect(await outros.getAttribute("href")).toBe(
@@ -161,6 +161,7 @@ test.describe("/relatorios — grade principal + hub operacional", () => {
     page,
   }) => {
     await page.goto("/relatorios/operacionais?aba=visao");
+    await page.getByRole("button", { name: /^E-mail de resumo/ }).click();
     const botao = page.getByRole("button", { name: /Enviar digest agora/ });
     await expect(botao).toBeVisible();
     // RESEND configurado → "Enviado para N de M"; sem envio → a mensagem de
@@ -277,6 +278,7 @@ test.describe("digest_config — RLS coord-only", () => {
     try {
       await loginComSenha(page, COORD_EMAIL, COORD_SENHA);
       await page.goto("/relatorios/operacionais?aba=visao");
+      await page.getByRole("button", { name: /^E-mail de resumo/ }).click();
       await expect(
         page.getByRole("heading", { name: "Configuração do envio" })
       ).toBeVisible();

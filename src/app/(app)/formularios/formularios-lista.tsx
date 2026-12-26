@@ -4,10 +4,7 @@ import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight, Funnel } from "@phosphor-icons/react";
 import type { FormularioListaItem } from "@/lib/forms/queries";
-import { camposPerguntas } from "@/lib/forms/schema";
-import { formatDate } from "@/lib/ciclo";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FilterChipRow, filterChipCls } from "@/components/ui/filter-chip";
 import {
@@ -61,8 +58,15 @@ export function FormulariosLista({
         : (a, b) => b.created_at.localeCompare(a.created_at)
   );
 
+  const faltam = formularios.reduce((n, f) => n + (f.ativo ? f.pendentes : 0), 0);
+
   return (
     <>
+      {faltam > 0 && (
+        <p className="text-lg font-semibold tracking-tight">
+          {faltam === 1 ? "Falta 1 resposta" : `Faltam ${faltam} respostas`}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {/* um toque filtra, um toque no ativo volta pra "Todos"; a contagem
             junto do chip já diz se vale o clique */}
@@ -141,92 +145,60 @@ export function FormulariosLista({
         // re-key por filtro/ordem — a troca re-roda o animate-enter das
         // linhas em vez de um repaint seco (convenção)
         <ul key={`${filtro}|${ordem}`} className="space-y-3">
-          {exibidos.map((f, i) => (
-            <li
-              key={f.id}
-              className="animate-enter"
-              style={{ "--i": Math.min(i, 10) } as CSSProperties}
-            >
-              <Link
-                href={`/formularios/${f.id}`}
-                prefetch={false}
-                className={cn(
-                  "group block rounded-xl bg-card px-4 py-3.5 shadow-[var(--shadow-border)] transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:shadow-[var(--shadow-border-hover)] sm:px-5",
-                  // encerrado é histórico — sai do foco visual sem sumir
-                  !f.ativo && "bg-muted/60 shadow-none saturate-50"
-                )}
+          {exibidos.map((f, i) => {
+            // encerrado torna o pendente inacionável, sem cor de aviso
+            const espera = f.pendentes > 0 && f.ativo;
+            return (
+              <li
+                key={f.id}
+                className="animate-enter"
+                style={{ "--i": Math.min(i, 10) } as CSSProperties}
               >
-                <div className="flex items-start justify-between gap-3">
+                <Link
+                  href={`/formularios/${f.id}`}
+                  prefetch={false}
+                  className={cn(
+                    "group flex items-center justify-between gap-3 rounded-xl bg-card px-4 py-3.5 shadow-[var(--shadow-border)] transition-[border-color,box-shadow,transform] hover:-translate-y-px hover:shadow-[var(--shadow-border-hover)] sm:px-5",
+                    // encerrado é histórico — sai do foco visual sem sumir
+                    !f.ativo && "bg-muted/60 shadow-none saturate-50"
+                  )}
+                >
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-semibold leading-snug">{f.titulo}</h2>
-                      {!f.ativo && (
-                        <Badge variant="secondary">Encerrado</Badge>
+                    <h2 className="font-semibold leading-snug">{f.titulo}</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {!f.ativo && "Encerrado · "}
+                      {f.linksTotal === 0 ? (
+                        <span className="text-[var(--warn-text)]">
+                          nenhum link criado ainda
+                        </span>
+                      ) : (
+                        <>
+                          {f.pendentes > 0 && (
+                            <span
+                              className={
+                                espera ? "text-[var(--warn-text)]" : undefined
+                              }
+                            >
+                              {f.pendentes === 1 ? "falta" : "faltam"}{" "}
+                              {f.pendentes}
+                              {" · "}
+                            </span>
+                          )}
+                          {f.respondidos}{" "}
+                          {f.respondidos === 1 ? "resposta" : "respostas"}
+                        </>
                       )}
-                    </div>
-                    {f.descricao && (
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                        {f.descricao}
-                      </p>
-                    )}
+                    </p>
                   </div>
                   <ArrowRight
                     size={16}
                     aria-hidden
-                    className="mt-1 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                    className="shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
                   />
-                </div>
-                {/* meta sem contagens zeradas — zero não informa nada e
-                    "nenhum link" ganha warn porque é o próximo passo */}
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {camposPerguntas(f.campos).length}{" "}
-                  {camposPerguntas(f.campos).length === 1
-                    ? "pergunta"
-                    : "perguntas"}
-                  {" · "}
-                  {f.linksTotal === 0 ? (
-                    <span className="font-medium text-[var(--warn-text)]">
-                      nenhum link criado ainda
-                    </span>
-                  ) : (
-                    <>
-                      {f.linksTotal} {f.linksTotal === 1 ? "link" : "links"}
-                    </>
-                  )}
-                  {/* encerrado torna o pendente inacionável — sem warn */}
-                  {f.pendentes > 0 && (
-                    <>
-                      {" · "}
-                      <span
-                        className={
-                          f.ativo
-                            ? "font-medium text-[var(--warn-text)]"
-                            : undefined
-                        }
-                      >
-                        {f.pendentes}{" "}
-                        {f.pendentes === 1 ? "pendente" : "pendentes"}
-                      </span>
-                    </>
-                  )}
-                  {f.respondidos > 0 && (
-                    <>
-                      {" · "}
-                      <span className="font-medium text-[var(--ok-text)]">
-                        {f.respondidos}{" "}
-                        {f.respondidos === 1 ? "resposta" : "respostas"}
-                      </span>
-                    </>
-                  )}
-                  {" · "}
-                  {f.ultimaResposta
-                    ? `última resposta em ${formatDate(f.ultimaResposta)}`
-                    : `criado em ${formatDate(f.created_at)}`}
-                  {f.versao > 1 && ` · v${f.versao}`}
-                </p>
-              </Link>
-            </li>
-          ))}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </>

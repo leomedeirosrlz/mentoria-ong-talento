@@ -43,6 +43,9 @@ test.describe("demo — perguntar à Liza (456)", () => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/relatorios/operacionais?aba=aderencia");
 
+    await page
+      .getByRole("button", { name: /^Perguntar à Liza sobre esta aba/ })
+      .click();
     const bloco = page.getByRole("region", { name: "Perguntar à Liza" });
     await expect(bloco).toBeVisible();
     await expect(

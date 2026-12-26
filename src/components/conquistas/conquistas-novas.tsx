@@ -44,6 +44,7 @@ export function ConquistasNovas({
   fontes,
   perfil,
   compacto,
+  aoComemorar,
   className,
 }: {
   /** id do profile: a memória é por pessoa e o mesmo em toda página */
@@ -59,6 +60,8 @@ export function ConquistasNovas({
   /** o cartão chega depois da página: onde ele empurraria o resto, use a
    *  versão de uma linha em um espaço reservado */
   compacto?: boolean;
+  /** ao fechar a comemoração, com as chaves do que foi mostrado */
+  aoComemorar?: (chaves: string[]) => void;
   className?: string;
 }) {
   const router = useRouter();
@@ -172,6 +175,7 @@ export function ConquistasNovas({
         festas={novas}
         aberta={aberta}
         aoFechar={() => {
+          aoComemorar?.(novas.flatMap((f) => [f.chave, ...f.tambem]));
           setAberta(false);
           setNovas([]);
           if (mudouSelo.current) router.refresh();

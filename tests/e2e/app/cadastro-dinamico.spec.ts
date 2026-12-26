@@ -263,13 +263,13 @@ test.describe("cadastro dinâmico — app real (Spec 035)", () => {
     await loginComSenha(page, JOVEM_EMAIL, SENHA);
     await page.goto("/jovem/perfil#endereco");
 
-    await page.getByRole("button", { name: "Editar seu endereço" }).click();
+    await page.getByRole("button", { name: /^Endereço/ }).click();
     const dialog = page.getByRole("dialog");
     await preencherEnderecoBr(dialog);
     await dialog.locator("#logradouro").fill(END_JOVEM.logradouro);
     await dialog.locator("#numero").fill(String(END_JOVEM.numero));
     await dialog.locator("#bairro").fill(END_JOVEM.bairro);
-    await dialog.getByRole("button", { name: "Salvar endereço" }).click();
+    await dialog.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
     await expect(page.locator("#endereco")).toContainText("Rua do Jovem Teste 77", { timeout: 15_000 });
 

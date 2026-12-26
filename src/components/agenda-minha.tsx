@@ -17,6 +17,7 @@ import {
   Users,
   VideoCamera,
 } from "@phosphor-icons/react";
+import { LinkRegistrar, useAbrirRegistro } from "@/components/registro-link";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
 import { EditarLinkDialog } from "@/components/editar-link-dialog";
 import { AcoesMenu, type AcaoMenuItem } from "@/components/acoes-menu";
@@ -119,6 +120,7 @@ function AcoesItem({
   destaque?: boolean;
 }) {
   const router = useRouter();
+  const abrirRegistro = useAbrirRegistro();
   const [dialogo, setDialogo] = useState<DialogoItem | null>(null);
   const jovemNome = dupla ? primeiroNomeDaDupla(dupla) : undefined;
   const ocupadosDupla = ocupadosAgendados(dupla?.encontros ?? [], (e) => {
@@ -159,7 +161,7 @@ function AcoesItem({
       rotulo: rotuloRegistrar,
       icone: <CheckCircle aria-hidden className={ICONE_MENU} />,
       onEscolher: () =>
-        router.push(`/duplas/${item.duplaId}#registrar-${item.encontro!.id}`),
+        abrirRegistro(item.duplaId!, item.encontro!.id),
     });
   }
   if (acoesDisponiveis.includes("remarcar")) {
@@ -216,15 +218,16 @@ function AcoesItem({
           </a>
         )}
         {primaria === "registrar" && item.encontro && item.duplaId && (
-          <Link
-            href={`/duplas/${item.duplaId}#registrar-${item.encontro.id}`}
+          <LinkRegistrar
+            duplaId={item.duplaId}
+            encontroId={item.encontro.id}
             className={buttonVariants({
               variant: primario ? "default" : "outline",
               size: "sm",
             })}
           >
             {rotuloRegistrar}
-          </Link>
+          </LinkRegistrar>
         )}
         {primaria === "agendar" && (
           <Button
@@ -427,12 +430,22 @@ function LinhaAviso({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
-        <Link
-          href={aviso.href}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          {limbo ? "Registrar encontro" : aviso.cta}
-        </Link>
+        {aviso.encontro && aviso.cta === "Registrar encontro" ? (
+          <LinkRegistrar
+            duplaId={aviso.duplaId}
+            encontroId={aviso.encontro.id}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {aviso.cta}
+          </LinkRegistrar>
+        ) : (
+          <Link
+            href={aviso.href}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {aviso.cta}
+          </Link>
+        )}
         {limbo && aviso.encontro && (
           <AcoesMenu
             label={`Ações do ${aviso.encontro.numero}º encontro`}

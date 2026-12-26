@@ -199,35 +199,21 @@ test.describe("mobile", () => {
 // component e a lista agrupada segue intacta embaixo.
 
 test.describe("panorama do ciclo", () => {
-  test("renderiza os três cards + pills de recorte acima da lista", async ({
+  const abreGraficos = async (page: Page, qs = "") => {
+    await abreRegistros(page, qs);
+    await page.getByRole("button", { name: "Gráficos do ciclo" }).click();
+  };
+  const filtra = async (page: Page, grupo: string, opcao: string) => {
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Filtros" });
+    await dialog.getByRole("group", { name: grupo }).getByText(opcao, { exact: true }).click();
+    await dialog.getByRole("button", { name: "Aplicar (1)" }).click();
+  };
+
+  test("os três cards abrem no recolhido, com a lista abaixo", async ({
     page,
   }) => {
-    await abreRegistros(page);
-
-    // seção nomeada + grupos de recorte acessíveis
-    await expect(
-      page.getByRole("heading", { name: "Panorama do ciclo", exact: true })
-    ).toBeVisible();
-    const turma = page.getByRole("group", { name: "Recortar por turma" });
-    await expect(turma.getByRole("link", { name: "Todas" })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
-    // dataset demo tem T1 e T2 com duplas — as duas pills aparecem
-    await expect(
-      turma.getByRole("link", { name: "Turma 1" })
-    ).toBeVisible();
-    await expect(
-      turma.getByRole("link", { name: "Turma 2" })
-    ).toBeVisible();
-
-    const periodo = page.getByRole("group", { name: "Recortar por período" });
-    await expect(
-      periodo.getByRole("link", { name: "Ciclo todo" })
-    ).toHaveAttribute("aria-current", "page");
-    await expect(
-      periodo.getByRole("link", { name: "Últimas 8 semanas" })
-    ).toBeVisible();
+    await abreGraficos(page);
 
     // cards: cobertura (barras) + situação das duplas + linha ★
     await expect(
@@ -255,41 +241,31 @@ test.describe("panorama do ciclo", () => {
     ).toBeVisible();
   });
 
-  test("pill de turma filtra painel E lista (mesmo recorte na URL)", async ({
+  test("turma nos filtros recorta painel E lista (mesmo recorte na URL)", async ({
     page,
   }) => {
     await abreRegistros(page);
-    const link = page
-      .getByRole("group", { name: "Recortar por turma" })
-      .getByRole("link", { name: "Turma 1" });
-    await expect(link).toHaveAttribute("href", /\?turma=/);
-    await link.click();
+    await filtra(page, "Turma", "T1");
     await page.waitForURL(/turma=/);
-
-    // chip removível + legenda do painel com uma turma só
     await expect(page.getByText("Turma: T1")).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Turma 1" })
-    ).toHaveAttribute("aria-current", "page");
     await expect(
       page.getByRole("heading", { name: DUPLA_HEAD_LG }).first()
     ).toBeVisible();
   });
 
-  test("pill de período corta a janela e marca chip", async ({ page }) => {
+  test("período nos filtros corta a janela e marca chip", async ({ page }) => {
     await abreRegistros(page);
-    await page
-      .getByRole("group", { name: "Recortar por período" })
-      .getByRole("link", { name: "Últimas 4 semanas" })
-      .click();
+    await filtra(page, "Período", "Últimas 4 semanas");
     await page.waitForURL(/periodo=4s/);
-    await expect(page.getByText("Últimas 4 semanas").last()).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Remover filtro Últimas 4 semanas" })
+    ).toBeVisible();
   });
 
   test("toggle de métrica das barras troca o headline sem navegar", async ({
     page,
   }) => {
-    await abreRegistros(page);
+    await abreGraficos(page);
     const grupo = page.getByRole("group", { name: "Métrica das barras" });
     // REALIZA-211: realizado e registrado moram no mesmo gráfico (cor
     // cheia × clara) — não existe mais a métrica "Realizados" à parte
@@ -309,7 +285,7 @@ test.describe("panorama do ciclo", () => {
   test("modo 'visão do mentor' troca a linha pra escala 1–4", async ({
     page,
   }) => {
-    await abreRegistros(page);
+    await abreGraficos(page);
     await page
       .getByRole("group", { name: "Modo da linha" })
       .getByRole("button", { name: "Visão do mentor" })
@@ -318,4 +294,19 @@ test.describe("panorama do ciclo", () => {
       page.getByRole("heading", { name: "Nota média do mentor" })
     ).toBeVisible();
   });
+});
+
+test("placar diz quem não registrou e leva à ficha", async ({ page }) => {
+  await abreRegistros(page);
+  const placar = page.getByRole("list", { name: "Situação dos registros" });
+  await expect(placar.getByRole("link", { name: /sem registro/ })).toBeVisible();
+  const falta = page.getByRole("region", { name: "Falta registrar" });
+  await expect(falta.getByRole("link").first()).toHaveAttribute("href", /\/duplas\//);
+});
+
+test("importar respostas abre pelo menu de ações", async ({ page }) => {
+  await abreRegistros(page);
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("button", { name: /Importar respostas/ }).click();
+  await expect(page.getByRole("dialog", { name: /Importar/ })).toBeVisible();
 });

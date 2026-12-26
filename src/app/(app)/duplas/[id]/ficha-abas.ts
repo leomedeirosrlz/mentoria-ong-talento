@@ -20,3 +20,11 @@ export function parseAba(valor: string | undefined): AbaFicha {
     ? (valor as AbaFicha)
     : "agora";
 }
+
+/** Destino do "Voltar para a dupla" de quem saiu da ficha: com o encontro de
+ *  origem, volta pra aba Encontros naquele ponto. `encontro` vem da URL. */
+export function hrefVoltarPraFicha(duplaId: string, encontro?: string | null) {
+  return encontro && /^[\w-]{1,64}$/.test(encontro)
+    ? `/duplas/${duplaId}?aba=encontros#encontro-${encontro}`
+    : `/duplas/${duplaId}`;
+}

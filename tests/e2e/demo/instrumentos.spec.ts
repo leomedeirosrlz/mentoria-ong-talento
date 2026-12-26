@@ -564,83 +564,31 @@ test.describe("demo — instrumentos oficiais da jornada", () => {
     ).toBeVisible();
   });
 
-  // REALIZA-512 (FR-004/006) — a régua do mentor usa o nome como
-  // controle: pills com "Todas" (o default do catálogo), a escolha
-  // escreve ?dupla= e o param atravessa a troca de instrumento e o
-  // refresh. "Ficha" segue como ação secundária, não a única via.
-  test("régua (mentor): pills com nome + Todas; ?dupla= atravessa e persiste", async ({
+  // a régua do mentor diz o estado de cada jovem, com a ação ao lado
+  test("mentor: estado por jovem em cada instrumento, com a resposta a um toque", async ({
     page,
   }) => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto("/materiais?aba=instrumentos");
 
-    const seletor = page.getByRole("navigation", {
-      name: "Filtrar por mentorado",
+    const roda = page.locator("article", {
+      hasText: "Roda da Vida · leitura inicial",
     });
-    // Ricardo tem 2 duplas vivas → pills + "Todas" como o estado do
-    // catálogo (sem ?dupla= o foco é o conjunto)
+    await expect(roda.getByText("Bia respondeu")).toBeVisible();
+    await expect(roda.getByText("Matheus ainda não")).toBeVisible();
     await expect(
-      seletor.getByRole("link", { name: "Todas", exact: true })
-    ).toHaveAttribute("aria-current", "page");
-    const bia = seletor.getByRole("link", { name: "Bia", exact: true });
-    const matheus = seletor.getByRole("link", {
-      name: "Matheus Gonçalves",
-      exact: true,
-    });
-    await expect(bia).toBeVisible();
-    await expect(matheus).toBeVisible();
-
-    // a escolha escreve ?dupla= — a pill ativa e a régua relê o estado
-    // da dupla dela (Matheus tem a roda "aguardando", a Bia fechou a
-    // jornada de instrumentos)
-    await matheus.click();
-    await expect(page).toHaveURL(
-      `/materiais?aba=instrumentos&dupla=${DUPLA_MATHEUS}`
+      roda.getByRole("link", { name: "Abrir a ficha de Matheus" })
+    ).toHaveAttribute(
+      "href",
+      `/duplas/${DUPLA_MATHEUS}?aba=instrumentos#instrumentos`
     );
-    await expect(matheus).toHaveAttribute("aria-current", "page");
-    await expect(
-      page.getByRole("region", { name: /Instrumentos do programa/ })
-    ).toBeVisible();
-
-    // FR-006: a troca de instrumento preserva a dupla em foco — o card
-    // linka a página por instrumento com o param
-    await page
-      .getByRole("link", { name: /Abrir Roda da Vida/ })
-      .first()
-      .click();
+    // a resposta abre já filtrada no jovem (?dupla= na página do instrumento)
+    await roda.getByRole("link", { name: "Ver a resposta de Bia" }).click();
     await expect(page).toHaveURL(/instrumentos\/roda_inicial\?dupla=/);
-    await expect(page.url()).toContain(DUPLA_MATHEUS);
-    // a página por instrumento abre já filtrada na mesma dupla
-    const seletorInstrumento = page.getByRole("navigation", {
-      name: "Filtrar por mentorado",
-    });
     await expect(
-      seletorInstrumento.getByRole("link", {
-        name: "Matheus Gonçalves",
-        exact: true,
-      })
+      page
+        .getByRole("navigation", { name: "Filtrar por mentorado" })
+        .getByRole("link", { name: "Bia", exact: true })
     ).toHaveAttribute("aria-current", "page");
-
-    // e o refresh mantém — ?dupla= é a fonte da escolha
-    await page.reload();
-    await expect(
-      seletorInstrumento.getByRole("link", {
-        name: "Matheus Gonçalves",
-        exact: true,
-      })
-    ).toHaveAttribute("aria-current", "page");
-
-    // de volta à régua, "Todas" devolve o catálogo — e a ação
-    // secundária "Ficha" também some sem dupla em foco
-    await page.goto("/materiais?aba=instrumentos");
-    await expect(
-      seletor.getByRole("link", { name: "Todas", exact: true })
-    ).toHaveAttribute("aria-current", "page");
-    const sec = page.getByRole("region", {
-      name: /Instrumentos do programa/,
-    });
-    await expect(
-      sec.getByRole("link", { name: "Ficha", exact: true })
-    ).toHaveCount(0);
   });
 });

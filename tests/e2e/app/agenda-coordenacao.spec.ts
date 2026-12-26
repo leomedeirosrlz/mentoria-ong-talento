@@ -155,7 +155,7 @@ test.describe("agenda da coordenação — monitoramento e lembrete real (WP5/D5
     await abas.getByRole("tab", { name: "Calendário" }).click();
     await page.waitForURL(/aba=calendario/);
     await expect(
-      page.getByRole("button", { name: /^Agendar encontro na / })
+      page.getByRole("button", { name: /^Agendar encontro/ })
     ).toHaveCount(0);
   });
 

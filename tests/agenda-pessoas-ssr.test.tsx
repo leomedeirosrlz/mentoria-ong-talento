@@ -12,7 +12,7 @@ vi.mock("next/navigation", async (original) => ({
 
 it("preserva o estado vazio do calendário sem inventar uma data", () => {
   const html = renderToStaticMarkup(
-    <AgendaCalendario eventos={[]} hoje="2026-12-02" semanaId={null}
+    <AgendaCalendario eventos={[]} hoje="2026-12-02"
       diaInicial={null} duplas={[]} role="mentor_dpp" />
   );
   expect(html).toBe("");
@@ -30,8 +30,8 @@ it.each(["encontro", "remarcação"])("avisa quando a data do item é inválida:
   }] : [];
   const html = renderToStaticMarkup(
     <AgendaCalendario eventos={[{ ...demo.cicloEventos[0], tipo: "etapa_preparacao",
-      data: null, data_fim: null, titulo: "Etapa sem data" }]} hoje="2026-12-02"
-      semanaId={null} diaInicial={null} duplas={[{ ...dupla, encontros: [encontro] }]}
+      data: null, data_fim: null, status: "pendente", titulo: "Etapa sem data" }]} hoje="2026-12-02"
+      diaInicial={null} duplas={[{ ...dupla, encontros: [encontro] }]}
       role="coordenacao" />
   );
   expect(html).toContain("Etapa sem data");

@@ -669,7 +669,7 @@ test.describe("demo — /duplas (REALIZA-197 · v6a)", () => {
       expect(q).toBeLessThanOrEqual(1);
       if (q) {
         comRegistro++;
-        await expect(registrar).toHaveAttribute("href", /#registrar-/);
+        await expect(registrar).toHaveAttribute("href", /\/registrar\//);
       }
     }
     // Ricardo × Matheus tem registro pendente na massa demo

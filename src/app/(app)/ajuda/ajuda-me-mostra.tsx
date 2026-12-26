@@ -1,4 +1,5 @@
 import { MeMostra, type GuiaId } from "@/components/guia-liza";
+import { Mais } from "@/components/ui/mais";
 import { getDuplasOpcoes } from "@/lib/queries";
 import type { AppRole } from "@/lib/types";
 
@@ -49,9 +50,41 @@ async function itensDe(papeis: readonly AppRole[]): Promise<Item[]> {
 
 /** O guia da Liza a pedido (038): leva pra tela de verdade e mostra onde
  *  tocar. */
-export async function AjudaMeMostra({ papeis }: { papeis: readonly AppRole[] }) {
+export async function AjudaMeMostra({
+  papeis,
+  recolhido,
+}: {
+  papeis: readonly AppRole[];
+  /** uma linha que abre, pra não vir na frente das perguntas */
+  recolhido?: boolean;
+}) {
   const itens = await itensDe(papeis);
   if (!itens.length) return null;
+
+  const lista = (
+    <ul className="divide-y divide-border/60">
+      {itens.map(({ guia, href, rotulo }) => (
+        <li key={guia} className="flex items-center justify-between gap-3 py-2">
+          <span className="min-w-0 text-sm font-medium">{rotulo}</span>
+          <MeMostra
+            // todo item traz o próprio href
+            guia={guia as "dupla"}
+            href={href}
+            aria-label={`Me mostra: ${rotulo.toLowerCase()}`}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+  const promessa = "Nada é salvo sem você confirmar.";
+
+  if (recolhido)
+    return (
+      <Mais rotulo="A Liza mostra na tela">
+        <p className="text-sm text-muted-foreground">{promessa}</p>
+        {lista}
+      </Mais>
+    );
 
   return (
     <section
@@ -62,21 +95,9 @@ export async function AjudaMeMostra({ papeis }: { papeis: readonly AppRole[] }) 
         A Liza mostra na tela
       </h2>
       <p className="mt-0.5 text-sm text-muted-foreground">
-        Escolha uma tarefa e veja onde tocar. Nada é salvo sem você confirmar.
+        Escolha uma tarefa e veja onde tocar. {promessa}
       </p>
-      <ul className="mt-3 divide-y divide-border/60">
-        {itens.map(({ guia, href, rotulo }) => (
-          <li key={guia} className="flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 text-sm font-medium">{rotulo}</span>
-            <MeMostra
-              // todo item traz o próprio href
-              guia={guia as "dupla"}
-              href={href}
-              aria-label={`Me mostra: ${rotulo.toLowerCase()}`}
-            />
-          </li>
-        ))}
-      </ul>
+      <div className="mt-3">{lista}</div>
     </section>
   );
 }

@@ -30,6 +30,7 @@ import {
   toDateStr,
   type PassoGuia,
 } from "@/lib/ciclo";
+import { mesmaSessao, type ProximoRegistro } from "@/lib/registro-contexto";
 import type {
   Dificuldade,
   Encaminhamento,
@@ -192,9 +193,9 @@ export function RegistroForm({
   /** Encontros ainda devendo registro, em ordem de nº (REALIZA-397): o
    *  pós-save oferece "Registrar o Nº também?" pro primeiro que a sessão
    *  NÃO cobriu — a cobertura já deu o registro dele. O clique abre a linha
-   *  do encontro pela âncora `#registrar-{id}` com os campos compartilhados
-   *  preenchidos pelo rascunho. Só a ficha da dupla passa. */
-  proximosRegistros?: { encontroId: string; numero: number }[] | null;
+   *  do encontro pela âncora `#registrar-{id}`; quando os dois foram no
+   *  mesmo dia, os campos compartilhados já vão pelo rascunho. */
+  proximosRegistros?: ProximoRegistro[] | null;
   /** Passos do guia que esta sessão pode cobrir junto (007 US11) — o
    *  checkbox marca nºs e cada um ganha o próprio registro com o mesmo
    *  conteúdo no salvarRegistro. Só criação DPP recebe (edição e trilha
@@ -305,7 +306,8 @@ export function RegistroForm({
     chain?: {
       encontroId: string;
       numero: number;
-      shared: {
+      /** ausente quando os encontros foram em dias diferentes */
+      shared?: {
         duracaoMin: string;
         dataRealizada: string;
         avaliacao: string;
@@ -820,13 +822,18 @@ export function RegistroForm({
                   ? {
                       encontroId: proximoPendente.encontroId,
                       numero: proximoPendente.numero,
-                      shared: {
-                        duracaoMin: String(fd.get("duracao_min") ?? "60"),
-                        dataRealizada: String(fd.get("data_realizada") ?? ""),
-                        avaliacao: String(fd.get("avaliacao") ?? ""),
-                        dificuldade,
-                        proximoPasso,
-                      },
+                      shared: mesmaSessao(
+                        String(fd.get("data_realizada") ?? ""),
+                        proximoPendente.dataHora
+                      )
+                        ? {
+                            duracaoMin: String(fd.get("duracao_min") ?? "60"),
+                            dataRealizada: String(fd.get("data_realizada") ?? ""),
+                            avaliacao: String(fd.get("avaliacao") ?? ""),
+                            dificuldade,
+                            proximoPasso,
+                          }
+                        : undefined,
                     }
                   : undefined,
               });
@@ -870,7 +877,8 @@ export function RegistroForm({
   function encadearProximo() {
     const chain = posSave?.chain;
     if (!chain) return;
-    if (!demo) {
+    const { shared } = chain;
+    if (!demo && shared) {
       try {
         const chave = `registro-draft-${chain.encontroId}`;
         // overlay the shared fields on any existing partial draft — a draft
@@ -884,11 +892,11 @@ export function RegistroForm({
             precisaApoio: false, encaminhamentos: [], concluirIds: [],
           }),
           savedAt: new Date().toISOString(),
-          duracaoMin: chain.shared.duracaoMin,
-          dataRealizada: chain.shared.dataRealizada,
-          avaliacao: chain.shared.avaliacao,
-          dificuldade: chain.shared.dificuldade,
-          proximoPasso: chain.shared.proximoPasso,
+          duracaoMin: shared.duracaoMin,
+          dataRealizada: shared.dataRealizada,
+          avaliacao: shared.avaliacao,
+          dificuldade: shared.dificuldade,
+          proximoPasso: shared.proximoPasso,
         };
         localStorage.setItem(chave, JSON.stringify(draft));
       } catch {
@@ -1774,7 +1782,7 @@ function PosSaveRegistro({
         <DialogFooter>
           {onEncadear && proximoNumero != null && (
             <Button type="button" variant="outline" size="lg" onClick={onEncadear}>
-              Registrar {proximoNumero}{sessao ? "ª sessão" : "º encontro"}
+              Registrar também {sessao ? "a" : "o"} {proximoNumero}{sessao ? "ª sessão" : "º encontro"}
             </Button>
           )}
           <Button type="button" size="lg" onClick={onFechar}>
@@ -1785,7 +1793,7 @@ function PosSaveRegistro({
         <div className="flex justify-end gap-2 border-t pt-3">
           {onEncadear && proximoNumero != null && (
             <Button type="button" variant="outline" size="lg" onClick={onEncadear}>
-              Registrar {proximoNumero}{sessao ? "ª sessão" : "º encontro"}
+              Registrar também {sessao ? "a" : "o"} {proximoNumero}{sessao ? "ª sessão" : "º encontro"}
             </Button>
           )}
           <Button type="button" size="lg" onClick={onFechar}>

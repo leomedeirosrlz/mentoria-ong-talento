@@ -35,6 +35,7 @@ import type {
   ExcecaoEspecialista,
   GradeJanela,
 } from "@/lib/types";
+import { LinkRegistrar } from "@/components/registro-link";
 import { AgendaEspHorarios } from "@/components/agenda-especialista-horarios";
 import { SessaoEspAcoes } from "@/components/agenda-especialista-sessao-acoes";
 import { AgendarEncontroDialog } from "@/components/agendar-encontro-dialog";
@@ -64,6 +65,8 @@ type Pendencia = {
   detalhe: string | null;
   /** destino da ação única — null = a linha é só o alerta (prazo). */
   href: string | null;
+  /** registro pendente: o botão abre o formulário. */
+  registrar?: { duplaId: string; encontroId: string };
   rotuloAcao: string | null;
 };
 
@@ -173,7 +176,8 @@ export function AgendaEspecialista({
               detalhe: `Aconteceu ${formatDiaHora(
                 e.realizado_em ?? e.data_hora
               )}. Conte como foi.`,
-              href: `/duplas/${d.id}#registrar-${e.id}`,
+              href: null,
+              registrar: { duplaId: d.id, encontroId: e.id },
               rotuloAcao: "Registrar sessão",
             }
           : {
@@ -183,7 +187,8 @@ export function AgendaEspecialista({
               detalhe: `Estava marcada para ${formatDiaHora(
                 e.data_hora
               )}. Aconteceu? Registre como foi ou remarque na ficha.`,
-              href: `/duplas/${d.id}#registrar-${e.id}`,
+              href: null,
+              registrar: { duplaId: d.id, encontroId: e.id },
               rotuloAcao: "Registrar sessão",
             }
       );
@@ -342,6 +347,20 @@ function LinhaPendencia({
           </p>
         )}
       </div>
+      {p.registrar && p.rotuloAcao && (
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0 sm:self-center">
+          <LinkRegistrar
+            {...p.registrar}
+            prefetch={false}
+            className={buttonVariants({
+              variant: destaque ? "default" : "outline",
+              size: "sm",
+            })}
+          >
+            {p.rotuloAcao}
+          </LinkRegistrar>
+        </div>
+      )}
       {p.href && p.rotuloAcao && (
         <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:shrink-0 sm:self-center">
           <Link

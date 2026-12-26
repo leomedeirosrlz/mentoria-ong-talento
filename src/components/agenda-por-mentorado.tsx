@@ -71,6 +71,7 @@ import type { Interacao } from "@/lib/interacoes";
 import { msgsContato } from "@/lib/whatsapp-msgs";
 import { cn } from "@/lib/utils";
 import { avatarPublicUrl } from "@/lib/avatar";
+import { LinkRegistrar } from "@/components/registro-link";
 import { Avatar } from "@/components/avatar";
 import { AgendaSuaSemana } from "@/components/agenda-sua-semana";
 import { DuplaWaAcao } from "@/components/dupla-wa-acao";
@@ -470,12 +471,13 @@ function CardMentorado({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Link
-                      href={`/duplas/${dupla.id}#registrar-${e.id}`}
+                    <LinkRegistrar
+                      duplaId={dupla.id}
+                      encontroId={e.id}
                       className={buttonVariants({ variant: "outline", size: "sm" })}
                     >
                       Registrar encontro
-                    </Link>
+                    </LinkRegistrar>
                     {noLimbo && (
                       <Link
                         href={`/duplas/${dupla.id}?aba=encontros#encontro-${e.id}`}
@@ -694,12 +696,13 @@ function ProximoEncontro({
           Se aconteceu, registre. Se não, remarque.
         </span>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Link
-            href={`/duplas/${dupla.id}?aba=encontros#registrar-${limbo.id}`}
+          <LinkRegistrar
+            duplaId={dupla.id}
+            encontroId={limbo.id}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Registrar encontro
-          </Link>
+          </LinkRegistrar>
           <Link
             href={`/duplas/${dupla.id}?aba=encontros#encontro-${limbo.id}`}
             className={buttonVariants({ variant: "ghost", size: "sm" })}

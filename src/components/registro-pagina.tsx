@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { RegistroForm } from "@/components/registro-form";
+import { hrefRegistrar } from "@/lib/ancora-registro";
+import type { ProximoRegistro } from "@/lib/registro-contexto";
 import type { PassoGuia } from "@/lib/ciclo";
 import type { Encaminhamento, Registro, Trilha } from "@/lib/types";
 
@@ -25,6 +27,7 @@ export function RegistroPagina({
   origem,
   encontroDataHora = null,
   guia,
+  de = null,
 }: {
   encontroId: string;
   duplaId: string;
@@ -40,7 +43,7 @@ export function RegistroPagina({
   combinadosPendentes: Encaminhamento[];
   /** Fila do "Registrar o Nº também" — a página passa só os encontros que
    *  ainda devem registro (filaRegistrosPendentes). */
-  proximosRegistros: { encontroId: string; numero: number }[];
+  proximosRegistros: ProximoRegistro[];
   /** Passos que a mesma sessão pode cobrir (007 US11) — a página deriva com
    *  `coberturaDaSessao`; null na trilha especialista. */
   cobertura: { numero: number; titulo: string }[] | null;
@@ -49,6 +52,8 @@ export function RegistroPagina({
   sessaoGrupo?: { numero: number; titulo: string }[] | null;
   origem: "novo" | "retroativo";
   guia: { jovem: string; registros: number };
+  /** Tela de onde a pessoa saiu (já validada pela página). */
+  de?: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -85,10 +90,10 @@ export function RegistroPagina({
       titulo={false}
       origem={origem}
       guia={guia}
-      // "Concluir" volta pra ficha com o bloco aberto, sem refresh extra
-      irParaAposSalvar={`/duplas/${duplaId}?aba=encontros#registrar-${encontroId}`}
+      // "Concluir" volta pra tela de origem; sem ela, pra ficha com o bloco aberto
+      irParaAposSalvar={de ?? `/duplas/${duplaId}?aba=encontros#registrar-${encontroId}`}
       onEncadear={(proximoId) =>
-        router.replace(`/duplas/${duplaId}/registrar/${proximoId}`)
+        router.replace(hrefRegistrar(duplaId, proximoId, de ?? undefined))
       }
     />
   );

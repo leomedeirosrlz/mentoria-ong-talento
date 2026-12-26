@@ -1,7 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Espelho da ficha de pessoa: capa alta de banner + avatar sobreposto,
-// nome/meta embaixo, chips/ações à direita da base do avatar; strip de
+// Espelho da ficha de pessoa: foto com nome ao lado, contatos abaixo; strip de
 // mentoria e as duas colunas de cards (conteúdo à esquerda, rail à direita).
 export default function Loading() {
   return (
@@ -9,20 +8,17 @@ export default function Loading() {
       {/* VoltarLink real vem antes do header — sem ele o topo dá CLS */}
       <Skeleton className="h-4 w-16" />
 
-      <header className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-        <Skeleton className="h-28 w-full rounded-none sm:h-36" />
-        <div className="px-4 pb-4 sm:px-6 sm:pb-5">
-          <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-            {/* -mt-10/ring-card repetem a sobreposição real do avatar no
-                banner — sem isso o layout pula quando o conteúdo chega */}
-            <Skeleton className="size-20 -mt-10 shrink-0 rounded-full ring-4 ring-card sm:size-24 sm:-mt-12" />
-            <div className="flex items-center gap-1.5">
-              <Skeleton className="h-9 w-24 rounded-lg" />
-              <Skeleton className="h-9 w-9 rounded-lg" />
-            </div>
+      <header className="rounded-xl bg-card px-4 pb-4 shadow-[var(--shadow-border)] sm:px-6 sm:pb-5">
+        <div className="flex items-center gap-4 pt-4 sm:pt-5">
+          <Skeleton className="size-20 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <Skeleton className="h-8 w-56 max-w-full" />
+            <Skeleton className="mt-2 h-4 w-40 max-w-full" />
           </div>
-          <Skeleton className="mt-3 h-7 w-56 max-w-full" />
-          <Skeleton className="mt-2 h-4 w-64 max-w-full" />
+        </div>
+        <div className="mt-4 flex gap-1.5">
+          <Skeleton className="h-11 w-28 rounded-lg" />
+          <Skeleton className="h-11 w-40 rounded-lg" />
         </div>
       </header>
 

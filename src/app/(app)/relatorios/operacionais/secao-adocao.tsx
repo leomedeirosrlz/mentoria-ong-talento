@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cn } from "@/lib/utils";
+import { Mais } from "@/components/ui/mais";
 import { filterChipCls, FilterChipRow } from "@/components/ui/filter-chip";
 import { formatDate } from "@/lib/ciclo";
 import {
@@ -111,6 +112,7 @@ const TOP_PROFS = 10;
 const TOP_PESSOAS = 10;
 const TRILHA_MAX = 150;
 
+const DOBRA = "border-b border-border/60";
 const CARD = "rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5";
 
 type Supa = SupabaseClient;
@@ -122,7 +124,9 @@ export async function SecaoAdocao({
   papel,
   medida,
   extraParams,
+  leitura,
 }: {
+  leitura?: ReactNode;
   /** dataset demo — truthy = modo demo (os gêmeos não tocam supabase) */
   d: DemoData | null;
   supabase: Supa | null;
@@ -240,13 +244,11 @@ export async function SecaoAdocao({
   ] as const;
   const seguro = projetaResumo(resumo);
   const secaoTarefas = (
-    <section className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold">O que foi feito</h2>
+    <Mais rotulo="O que foi feito" className={DOBRA}>
+      <div className="space-y-2">
         <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
           Tarefas concluídas nos últimos {janela} dias, no programa inteiro.
         </p>
-      </div>
       <div className={CARD}>
         <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {itensTarefa.map(([rotulo, n]) => (
@@ -265,18 +267,17 @@ export async function SecaoAdocao({
           {FMT_INT.format(verTocar.toques)} toques.
         </p>
       </div>
-    </section>
+      </div>
+    </Mais>
   );
 
   const secaoInstrumentos = (
-    <section className="min-w-0 space-y-3">
-      <div>
-        <h2 className="text-base font-semibold">Instrumentos</h2>
+    <Mais rotulo="Instrumentos" className={DOBRA}>
+      <div className="space-y-2">
         <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
           Links criados no período, por quem deve responder. Criado não quer
           dizer enviado. O prazo da taxa é de {FUNIL_JANELA_DIAS} dias.
         </p>
-      </div>
       <div className={CARD}>
         <FunilEtapas
           instrumentos={funil}
@@ -285,18 +286,17 @@ export async function SecaoAdocao({
           i={6}
         />
       </div>
-    </section>
+      </div>
+    </Mais>
   );
 
   const secaoRecentes = (
-    <section className="min-w-0 space-y-3">
-      <div>
-        <h2 className="text-base font-semibold">O que acabou de acontecer</h2>
+    <Mais rotulo="O que acabou de acontecer" className={DOBRA}>
+      <div className="space-y-2">
         <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
           As últimas ações no app, sem nome de pessoa. As novas aparecem
           na hora{papel ? " · todos os papéis" : ""}.
         </p>
-      </div>
       {/* GestosVivos não tem animate próprio — a entrada mora no card */}
       <div
         className={cn(CARD, "animate-enter")}
@@ -304,14 +304,34 @@ export async function SecaoAdocao({
       >
         <GestosVivos inicial={recentes} />
       </div>
-    </section>
+      </div>
+    </Mais>
   );
 
   const secaoGuia = (
-    <SecaoGuia
-      cru={cruGuia}
-      contexto={`nos últimos ${janela} dias${papel ? ` · só ${ROTULO_PAPEL.get(papel) ?? papel}` : ""}`}
-    />
+    <Mais rotulo="Guia da Liza" className={DOBRA}>
+      <SecaoGuia
+        cru={cruGuia}
+        contexto={`nos últimos ${janela} dias${papel ? ` · só ${ROTULO_PAPEL.get(papel) ?? papel}` : ""}`}
+      />
+    </Mais>
+  );
+
+  const recorte = (
+    <Mais
+      rotulo="Período e papel"
+      resumo={`${janela} dias · ${papel ? (ROTULO_PAPEL.get(papel) ?? papel) : "todos os papéis"}`}
+      aberto={papel != null || janela !== JANELA_DEFAULT || medida !== "pessoas"}
+      className={DOBRA}
+    >
+      <RecorteAdocao
+        janela={janela}
+        papel={papel}
+        medida={medida}
+        papeis={papeisChips}
+        extraParams={extraParams}
+      />
+    </Mais>
   );
 
   // janela sem nenhum evento (matriz cheia vazia): estado "acumulando"
@@ -321,13 +341,8 @@ export async function SecaoAdocao({
   if (resumo.ativas === 0 && celulas.length === 0) {
     return (
       <div className="space-y-5">
-        <RecorteAdocao
-          janela={janela}
-          papel={papel}
-          medida={medida}
-          papeis={papeisChips}
-          extraParams={extraParams}
-        />
+        {recorte}
+        {leitura}
         {/* re-key do recorte: remontar os blocos re-roda o animate-enter
             de cada card — a convenção pede animação em toda troca de
             filtro, nunca repaint seco */}
@@ -442,29 +457,16 @@ export async function SecaoAdocao({
 
   return (
     <div className="space-y-5">
-      <RecorteAdocao
-        janela={janela}
-        papel={papel}
-        medida={medida}
-        papeis={papeisChips}
-        extraParams={extraParams}
-      />
-
       {/* re-key do recorte: remontar os blocos re-roda o animate-enter
           + --i de cada card — a convenção pede animação em toda troca de
           filtro, nunca repaint seco de página inteira */}
       <div key={`${janela}-${papel}-${medida}`} className="space-y-5">
-        {/* L1 — os quatro números de relance; o hero é quem usa */}
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">Panorama</h2>
-            <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Os últimos {janela} dias em quatro números. Se caírem, pergunte
-              à equipe o que mudou.
-            </p>
-          </div>
-          {/* 2 colunas já na base: uma coluna só empilhava 4 tiles de
-              ~155px antes do mapa no celular; o herói fica full-width */}
+        {/* os quatro números de relance; o herói é quem usa */}
+        <section aria-labelledby="adocao-panorama">
+          <h2 id="adocao-panorama" className="sr-only">
+            Panorama
+          </h2>
+          {/* 2 colunas já na base: o herói fica full-width no celular */}
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <MetricTile
               rotulo="Pessoas ativas"
@@ -544,51 +546,15 @@ export async function SecaoAdocao({
           </div>
         </section>
 
-        {secaoTarefas}
+        {recorte}
 
-        {secaoGuia}
+        {leitura}
 
-        {/* L2 — o herói: superfície × papel */}
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">Quem usa o quê</h2>
-            <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              {medida === "pessoas" ? "Quantas pessoas usaram" : "Quantas ações houve em"}{" "}
-              cada tela, por papel, nos últimos {janela} dias
-              {rotuloPapel ? ` · só ${rotuloPapel}` : ""}. Se um papel não usa
-              uma tela que deveria, mostre onde ela fica.
-            </p>
-          </div>
-          <div className={CARD}>
-            <MapaCalorDrill
-              grade={grade}
-              medida={medida}
-              medidaRotulo={
-                medida === "pessoas" ? "pessoas" : "ações"
-              }
-              contexto={`nos últimos ${janela} dias`}
-              papelAtivo={papel}
-              minimo={MINIMO_PESSOAS}
-              animate
-              i={4}
-            />
-          </div>
-        </section>
-
-        {/* L2 — formas: ritmo diário e destino dos instrumentos.
-            grid-cols-1 explícito + min-w-0 nos filhos: sem eles o
-            min-width de conteúdo (tabela, mapa) empurrava a página pra
-            fora da viewport no mobile — medido: 586px num viewport de
-            390 */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <section className="min-w-0 space-y-3">
-            <div>
-              <h2 className="text-base font-semibold">Ações por dia</h2>
-              <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                Telas abertas, toques e tempo na tela, dia a dia
-                {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
-              </p>
-            </div>
+        {/* um gráfico, com a conclusão no título */}
+        <section className="min-w-0 space-y-2">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Ações dia a dia
+          </h2>
             {/* GraficoTempo não aceita animate — a entrada mora no card */}
             <div
               className={cn(CARD, "animate-enter")}
@@ -605,82 +571,41 @@ export async function SecaoAdocao({
                 rotuloValor="Ações"
               />
             </div>
-          </section>
-          {secaoInstrumentos}
-        </div>
-
-        {/* L2 — os gestos ricos (453/454): onde tocam, quanto tempo
-            fica, até onde lê e a jornada de uma pessoa — o que antes
-            só saía por SQL no explorador */}
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">Como usam</h2>
-            <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Onde as pessoas tocam, quanto ficam e até onde leem, nos últimos{" "}
-              {janela} dias{rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
-            </p>
-          </div>
-          <div
-            className={cn(CARD, "animate-enter")}
-            style={{ "--i": 6 } as CSSProperties}
-          >
-            <PaineisRicos
-              heatmaps={heatmaps}
-              tempos={tempos}
-              profundidades={profundidades}
-              pessoas={pessoas}
-              trilhas={trilhas}
-              contexto={`nos últimos ${janela} dias`}
-              truncado={cru.truncado}
-            />
-          </div>
         </section>
 
-        {/* L2 — o uso fica? coorte de retorno e jornada */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <section className="min-w-0 space-y-3">
-            <div>
-              <h2 className="text-base font-semibold">
-                Quem volta a usar
-              </h2>
-              <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                Cada linha é quem começou na mesma semana. Os números mostram
-                quantos voltaram nas semanas seguintes (todos os papéis). Se
-                caem logo na segunda semana, acompanhe de perto quem está
-                chegando.
-              </p>
-            </div>
-            <div className={CARD}>
-              <CoorteGrade grade={gradeCoorte} animate i={7} />
-            </div>
-          </section>
-          <section className="min-w-0 space-y-3">
-            <div>
-              <h2 className="text-base font-semibold">
-                Por onde as pessoas passam
-              </h2>
-              <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-                As três telas que mais vêm em sequência no período
-                {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
-              </p>
-            </div>
-            <div className={CARD}>
-              <CaminhosFluxo caminhos={caminhos} animate i={8} />
-            </div>
-          </section>
-        </div>
-
-        {/* L3 — a lista de trabalho: melhorar, matar ou ensinar */}
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">Telas</h2>
+        <div>
+        <Mais rotulo="Quem usa o quê" className={DOBRA}>
+          <div className="space-y-2">
+            <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+              {medida === "pessoas" ? "Quantas pessoas usaram" : "Quantas ações houve em"}{" "}
+              cada tela, por papel, nos últimos {janela} dias
+              {rotuloPapel ? ` · só ${rotuloPapel}` : ""}. Se um papel não usa
+              uma tela que deveria, mostre onde ela fica.
+            </p>
+          <div className={CARD}>
+            <MapaCalorDrill
+              grade={grade}
+              medida={medida}
+              medidaRotulo={
+                medida === "pessoas" ? "pessoas" : "ações"
+              }
+              contexto={`nos últimos ${janela} dias`}
+              papelAtivo={papel}
+              minimo={MINIMO_PESSOAS}
+              animate
+              i={4}
+            />
+          </div>
+          </div>
+        </Mais>
+        <Mais rotulo="Telas" className={DOBRA}>
+          <div className="space-y-2">
             <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
               Quanto cada tela foi usada, por quem e quando pela última vez.
               Liza soma abrir a conversa, o painel de uso e o que ela faz.
               Vale para os últimos {janela} dias
               {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
             </p>
-          </div>
           {/* ordenação/links são interativos — a tabela mora no boundary
               client próprio; a entrada fica aqui no card */}
           <div
@@ -698,28 +623,75 @@ export async function SecaoAdocao({
               )}
             />
           </div>
-        </section>
-
-        {secaoRecentes}
-
-        {/* fase B — explorador ad-hoc: o fechado é só um convite; abrir
-            baixa o motor DuckDB-WASM no navegador e registra o parquet
-            do /api/adocao/export na mesma janela da régua */}
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">Explorar os dados</h2>
-            <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-              Perguntas fora do script: para quem sabe SQL, consulta
-              livre no uso dos últimos {janela} dias, no navegador.
-            </p>
           </div>
+        </Mais>
+        <Mais rotulo="Como usam" className={DOBRA}>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              Onde as pessoas tocam, quanto ficam e até onde leem, nos últimos{" "}
+              {janela} dias{rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
+            </p>
+          <div
+            className={cn(CARD, "animate-enter")}
+            style={{ "--i": 6 } as CSSProperties}
+          >
+            <PaineisRicos
+              heatmaps={heatmaps}
+              tempos={tempos}
+              profundidades={profundidades}
+              pessoas={pessoas}
+              trilhas={trilhas}
+              contexto={`nos últimos ${janela} dias`}
+              truncado={cru.truncado}
+            />
+          </div>
+          </div>
+        </Mais>
+        <Mais rotulo="Quem volta a usar" className={DOBRA}>
+          <div className="space-y-2">
+
+              <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+                Cada linha é quem começou na mesma semana. Os números mostram
+                quantos voltaram nas semanas seguintes (todos os papéis). Se
+                caem logo na segunda semana, acompanhe de perto quem está
+                chegando.
+              </p>
+            <div className={CARD}>
+              <CoorteGrade grade={gradeCoorte} animate i={7} />
+            </div>
+          </div>
+        </Mais>
+        <Mais rotulo="Por onde as pessoas passam" className={DOBRA}>
+          <div className="space-y-2">
+
+              <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+                As três telas que mais vêm em sequência no período
+                {rotuloPapel ? ` · só ${rotuloPapel}` : ""}.
+              </p>
+            <div className={CARD}>
+              <CaminhosFluxo caminhos={caminhos} animate i={8} />
+            </div>
+          </div>
+        </Mais>
+          {secaoTarefas}
+          {secaoGuia}
+          {secaoInstrumentos}
+          {secaoRecentes}
+        <Mais rotulo="Explorar os dados" className={DOBRA}>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              Perguntas fora do script: para quem sabe SQL, consulta livre no uso dos
+              últimos {janela} dias, no navegador.
+            </p>
           <div
             className={cn(CARD, "animate-enter")}
             style={{ "--i": 11 } as CSSProperties}
           >
             <AdocaoExplorador desde={desde.toISOString().slice(0, 10)} />
           </div>
-        </section>
+          </div>
+        </Mais>
+        </div>
       </div>
     </div>
   );

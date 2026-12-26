@@ -59,6 +59,12 @@ test.describe("agenda demo do especialista (REALIZA-207)", () => {
     ).toHaveAttribute("href", "/perfil#horarios");
     await expect(page.getByText("Editar grade")).toHaveCount(0);
     await expect(page.getByRole("columnheader")).toHaveCount(0);
+
+    // chegando pelo link, o grupo já vem aberto
+    await atende.getByRole("link", { name: "Editar no perfil" }).click();
+    await expect(
+      page.locator("#horarios").getByText("Terças 18h–21h")
+    ).toBeVisible();
   });
 
   test("perfil #horarios: faixas e exceções em frase, editáveis", async ({

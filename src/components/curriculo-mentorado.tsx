@@ -2,17 +2,10 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Collapsible } from "@base-ui/react/collapsible";
 import {
-  CaretRight,
   CircleNotch,
-  FilePdf,
-  FileText,
-  Link as LinkIcon,
+  DotsThreeVertical,
   LockSimple,
-  Paperclip,
-  PencilSimple,
-  Trash,
 } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import {
@@ -21,7 +14,13 @@ import {
   salvarCurriculoUrlMentorado,
 } from "@/lib/actions";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ConfirmDeleteButton } from "@/components/confirm-delete-button";
 import { Input } from "@/components/ui/input";
 import { novoUuid } from "@/lib/uuid";
@@ -64,9 +63,13 @@ export function CurriculoMentorado({
 }) {
   const [pending, start] = useTransition();
   const [linkOpen, setLinkOpen] = useState(false);
+  const [removerOpen, setRemoverOpen] = useState(false);
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const temAlgo = Boolean(curriculoPath || curriculoUrl);
+  // arquivo anexado vale mais que o link; com os dois, o link vai pro menu
+  const principal = curriculoPath
+    ? `/api/documento/${mentoradoId}?tipo=curriculo`
+    : curriculoUrl;
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -147,68 +150,85 @@ export function CurriculoMentorado({
   }
 
   return (
-    <section className="rounded-xl bg-card p-4 text-sm shadow-[var(--shadow-border)] sm:p-5">
-      <h2 className="flex items-center gap-1.5 text-sm font-semibold">
-        <FileText size={15} aria-hidden className="shrink-0 text-muted-foreground" />
-        Currículo
-        {/* o cadeado carrega sozinho o sinal de confidencialidade, como no
-            card de notas */}
-        <LockSimple
-          size={13}
-          role="img"
-          aria-label="Confidencial: só coordenação e auxiliar executivo"
-          className="text-muted-foreground"
-        />
-      </h2>
-
-      <div className="mt-2 space-y-1">
-        {curriculoPath && (
-          <div className="flex items-start gap-2 py-1">
-            <FilePdf size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">
-              <a
-                href={`/api/documento/${mentoradoId}?tipo=curriculo`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block rounded-sm py-0.5 text-sm underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <section className="rounded-xl bg-card px-4 py-2 text-sm shadow-[var(--shadow-border)] sm:px-5">
+      <div className="flex min-h-11 items-center gap-2">
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold tracking-tight">
+          Currículo
+          {/* o cadeado carrega sozinho o sinal de confidencialidade, como no
+              card de notas */}
+          <LockSimple
+            size={13}
+            role="img"
+            aria-label="Confidencial: só coordenação e auxiliar executivo"
+            className="text-muted-foreground"
+          />
+        </h2>
+        <div className="ml-auto flex items-center gap-1">
+          {principal ? (
+            <a
+              href={principal}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Abrir currículo
+              <span className="sr-only"> (abre em nova aba)</span>
+            </a>
+          ) : (
+            <span className="text-muted-foreground">Nenhum</span>
+          )}
+          {podeEditar && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Ações do currículo"
+                disabled={pending}
+                className={buttonVariants({ variant: "ghost", size: "icon", className: "size-11" })}
               >
-                Ver currículo
-              </a>
-              <span className="block text-xs text-muted-foreground">
-                Abre em nova aba
-              </span>
-            </span>
-          </div>
-        )}
-        {curriculoUrl && (
-          <div className="flex items-start gap-2 py-1">
-            <LinkIcon size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1">
-              <a
-                href={curriculoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block rounded-sm py-0.5 text-sm underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Abrir link do currículo
-              </a>
-              <span className="block truncate text-xs text-muted-foreground">
-                {curriculoUrl}
-              </span>
-            </span>
-          </div>
-        )}
-        {!temAlgo && (
-          <p className="text-xs text-muted-foreground">
-            {podeEditar
-              ? "Nenhum currículo cadastrado. Anexe o arquivo ou cole o link que veio na inscrição."
-              : "Nenhum currículo cadastrado."}
-          </p>
-        )}
+                {pending ? (
+                  <CircleNotch size={16} className="animate-spin" aria-hidden />
+                ) : (
+                  <DotsThreeVertical size={18} weight="bold" aria-hidden />
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onClick={() => fileRef.current?.click()}>
+                  {curriculoPath ? "Substituir arquivo" : "Anexar arquivo"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setLinkOpen(true)}>
+                  {curriculoUrl ? "Editar link externo" : "Adicionar link externo"}
+                </DropdownMenuItem>
+                {curriculoPath && curriculoUrl && (
+                  <DropdownMenuItem
+                    render={<a href={curriculoUrl} target="_blank" rel="noopener noreferrer" />}
+                  >
+                    Abrir link externo
+                  </DropdownMenuItem>
+                )}
+                {curriculoPath && (
+                  <DropdownMenuItem variant="destructive" onClick={() => setRemoverOpen(true)}>
+                    Remover arquivo
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
+      {/* quem não edita ainda precisa alcançar o link quando há os dois */}
+      {!podeEditar && curriculoPath && curriculoUrl && (
+        <a
+          href={curriculoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center underline underline-offset-2"
+        >
+          Abrir link externo
+        </a>
+      )}
 
       {podeEditar && (
-        <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <>
+          {/* fora do menu: o conteúdo dele desmonta ao fechar */}
           <input
             ref={fileRef}
             type="file"
@@ -218,78 +238,37 @@ export function CurriculoMentorado({
             aria-hidden="true"
             onChange={onPick}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              aria-busy={pending}
-              onClick={() => fileRef.current?.click()}
-            >
-              {pending ? (
-                <CircleNotch size={14} className="animate-spin" />
-              ) : (
-                <Paperclip size={14} />
-              )}
-              {curriculoPath ? "Substituir arquivo" : "Anexar arquivo"}
-            </Button>
-            {curriculoPath && (
-              <ConfirmDeleteButton
-                titulo="Remover o currículo?"
-                descricao="O arquivo é apagado e sai da ficha. Não dá para desfazer."
-                sucesso="Currículo removido."
-                acao="Remover currículo"
-                onConfirm={removerArquivo}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Remover arquivo do currículo"
-                    className="text-muted-foreground"
-                  >
-                    <Trash size={13} />
-                  </Button>
-                }
+          {linkOpen && (
+            <form onSubmit={salvarLink} className="flex flex-wrap items-center gap-2 py-2">
+              <Input
+                name="curriculo_url"
+                type="url"
+                inputMode="url"
+                maxLength={300}
+                autoFocus
+                defaultValue={curriculoUrl ?? ""}
+                placeholder="https://drive.google.com/…"
+                aria-label="Link externo do currículo"
+                className="min-w-0 flex-1 basis-48"
               />
-            )}
-          </div>
-          <Collapsible.Root open={linkOpen} onOpenChange={setLinkOpen}>
-            <Collapsible.Trigger className="group flex min-h-8 w-full items-center gap-1.5 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <PencilSimple size={13} aria-hidden className="shrink-0" />
-              {curriculoUrl ? "Editar link externo" : "Adicionar link externo"}
-              <CaretRight
-                size={12}
-                aria-hidden
-                className="ml-auto shrink-0 transition-transform duration-150 group-data-[panel-open]:rotate-90"
-              />
-            </Collapsible.Trigger>
-            <Collapsible.Panel className="h-[var(--collapsible-panel-height)] overflow-hidden transition-[height] duration-150 data-ending-style:h-0 data-starting-style:h-0 [&[hidden]:not([hidden='until-found'])]:hidden">
-              <form onSubmit={salvarLink} className="flex items-center gap-2 pt-2">
-                <Input
-                  name="curriculo_url"
-                  type="url"
-                  inputMode="url"
-                  maxLength={300}
-                  defaultValue={curriculoUrl ?? ""}
-                  placeholder="https://drive.google.com/…"
-                  aria-label="Link externo do currículo"
-                  className="h-8 flex-1 text-xs"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="sm"
-                  disabled={pending}
-                  aria-busy={pending}
-                >
-                  Salvar link
-                </Button>
-              </form>
-            </Collapsible.Panel>
-          </Collapsible.Root>
-        </div>
+              <Button type="submit" variant="outline" disabled={pending} aria-busy={pending}>
+                Salvar link
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setLinkOpen(false)}>
+                Cancelar
+              </Button>
+            </form>
+          )}
+          <ConfirmDeleteButton
+            open={removerOpen}
+            onOpenChange={setRemoverOpen}
+            titulo="Remover o currículo?"
+            descricao="O arquivo é apagado e sai da ficha. Não dá para desfazer."
+            sucesso="Currículo removido."
+            acao="Remover currículo"
+            onConfirm={removerArquivo}
+          />
+        </>
       )}
     </section>
   );

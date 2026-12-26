@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChartBar } from "@phosphor-icons/react/dist/ssr";
 import {
   getContatos,
   getCronogramas,
@@ -13,8 +11,6 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { demoAtivo } from "@/lib/demo/mode";
 import { demoDuplas, demoMentorados, demoPessoas } from "@/lib/demo/queries";
-import { PageHeader } from "@/components/page-header";
-import { buttonVariants } from "@/components/ui/button";
 import { turmaDaDupla } from "@/lib/turma";
 import { RelatorioBuilder } from "./relatorio-builder";
 import {
@@ -58,20 +54,7 @@ export default async function RelatoriosPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        kicker="Operação"
-        title="Relatórios"
-        meta="Grade livre por turma: filtre colunas, corrija cadastros e publique links públicos"
-        actions={
-          <Link
-            href="/relatorios/operacionais"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <ChartBar aria-hidden />
-            Outros relatórios
-          </Link>
-        }
-      />
+      <h1 className="text-xl font-semibold tracking-tight">Relatórios</h1>
       <GradeLivre
         turmaParam={typeof sp.turma === "string" ? sp.turma : undefined}
         papelInicial={filtroPapelDeParam(sp.papel)}

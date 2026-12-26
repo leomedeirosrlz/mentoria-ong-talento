@@ -8,6 +8,7 @@ import {
   InstrumentoEmblema,
 } from "@/components/instrumento-icone";
 import { Badge } from "@/components/ui/badge";
+import { Mais } from "@/components/ui/mais";
 import { cn } from "@/lib/utils";
 
 // REALIZA-199 — "Instrumentos do sistema": a prateleira dos formulários
@@ -24,18 +25,9 @@ export function InstrumentosSistemaLista({
   formularios: FormularioListaItem[];
 }) {
   return (
-    <section aria-labelledby="sec-instrumentos-sistema">
-      <h2
-        id="sec-instrumentos-sistema"
-        className="text-base font-semibold"
-      >
-        Instrumentos do sistema
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Catálogo oficial do programa: as perguntas vêm do guia e não são
-        editáveis. Links e respostas ficam dentro de cada instrumento.
-      </p>
-      <ul className="mt-3 space-y-2">
+    <section aria-label="Instrumentos do sistema">
+      <Mais rotulo="Instrumentos do sistema" resumo={formularios.length}>
+      <ul className="space-y-2">
         {formularios.map((f) => (
           <li key={f.id}>
             <Link
@@ -112,6 +104,7 @@ export function InstrumentosSistemaLista({
         </Link>
         .
       </p>
+      </Mais>
     </section>
   );
 }

@@ -12,12 +12,11 @@ import {
   test,
   confirmarNoDialogAgendar,
 } from "../helpers";
+import { dataExtenso } from "../../../src/lib/calendario/datas";
 
-// REALIZA-25 — as visões novas da agenda do mentor: "Semana" (grade compacta
-// seg–dom com tinta de disponibilidade por dia + detalhe) e "Horários" (grade
-// horária estilo calendário com tinta por hora, clique-no-vazio que agenda e
-// blocos que são links pra ficha). Coord/sup segue Dia/Semana/Mês/Ciclo
-// (as janelas temporais do v8b — REALIZA-195).
+// REALIZA-25 — a visão "Semana" do mentor: grade de horas, horários livres sob
+// pedido, toque no vazio que agenda e blocos que são links. Coord/sup tem
+// Mês/Semana/Dia, com a cobertura do ciclo no ⋯.
 //
 // Fixture (scripts/seed-e2e-staging.mjs): mentor E2E com grade
 // {ter,qui,sab}/{noite} × mentorada da dupla …0030 com {ter,qui}/{noite} —
@@ -51,28 +50,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const paraISO = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-const fmtCompleta = new Intl.DateTimeFormat("pt-BR", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: TZ,
-});
-/** fmtCompleta de um "YYYY-MM-DD" — o -03:00 fixo ancora no meio-dia de SP
- *  (o fuso do runner não desloca o dia). */
-const completaDe = (iso: string) =>
-  fmtCompleta.format(new Date(`${iso}T12:00:00-03:00`));
-
 /** "YYYY-MM-DD" de hoje no fuso do programa — o `hoje` que a page computa. */
 function hojeSP(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: TZ });
 }
 
 /** seg..dom (7 × "YYYY-MM-DD") da semana `offsetSemanas` a partir da que
- *  contém hoje — a mesma régua do semanaBounds (segunda abre a semana). */
+ *  contém hoje — alinhada à semana da tela (domingo a sábado). */
 function diasDaSemana(offsetSemanas = 0): string[] {
   const base = new Date(`${hojeSP()}T12:00:00`);
-  const dow = (base.getDay() + 6) % 7; // seg=0 … dom=6
+  const dow = base.getDay() - 1; // a tela abre a semana no domingo
   const seg = new Date(base);
   seg.setDate(base.getDate() - dow + offsetSemanas * 7);
   return Array.from({ length: 7 }, (_, i) => {
@@ -174,27 +161,20 @@ function chipVisao(page: Page, valor: string) {
   });
 }
 
-/** Troca pra uma visão do mentor e espera a transição de grade assentar —
- *  o slide `animate-enter-x` move as colunas por ~300ms e um clique por
- *  coordenada na janela errada cai no slot errado. */
-async function abrirVisao(page: Page, valor: "semana" | "horarios") {
+/** Troca pra uma visão do mentor e espera a grade assentar. */
+async function abrirVisao(page: Page, valor: "semana") {
   await chipVisao(page, valor).click();
   await page.waitForTimeout(450);
 }
 
-/** Coluna de um dia na grade de horários — o <button> "Agendar encontro na
- *  {dia completo}" que cobre o dia inteiro. */
-function colunaHorarios(page: Page, iso: string): Locator {
+/** Coluna de um dia na semana: o botão que cobre o dia inteiro. */
+function colunaSemana(page: Page, iso: string): Locator {
   return page.getByRole("button", {
-    name: `Agendar encontro na ${completaDe(iso)}`,
+    name: `Agendar encontro: ${dataExtenso(iso)}`,
   });
 }
 
-/** O grid horário — seletor pelo template de colunas (o rail de encontros e
- *  a grade compacta também são .scroll-fina; esse minmax é só da de horas).
- *  Dentro dele, a tinta marca com `data-tinta` — o gradiente inline é
- *  detalhe de render que o spec não conhece. */
-const gradeHorarios = (page: Page) =>
+const gradeSemana = (page: Page) =>
   page.locator("div[class*='grid-cols-[2.5rem']");
 
 test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", () => {
@@ -207,117 +187,24 @@ test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", ()
   });
   test.afterEach(convergirPiso);
 
-  test("visão Semana: 7 colunas, tinta por dia e detalhe ao clicar", async ({
+  test("visão Semana: horas, e horários livres só quando pedidos", async ({
     page,
   }) => {
-    // WP3: o default do mentor virou "Minha agenda" — as visões do
-    // calendário (mes/semana/horários) vivem na aba ?aba=calendario
     await page.goto("/agenda?aba=calendario");
-
-    // os quatro chips do mentor — dia/mês/semana/horários (ciclo é da
-    // coord desde REALIZA-195; "dia" entrou no REALIZA-163)
-    for (const v of ["dia", "mes", "semana", "horarios"])
+    for (const v of ["dia", "mes", "semana"])
       await expect(
         page.locator(`input[name="agenda-visao"][value="${v}"]`)
       ).toBeAttached();
-    // "ciclo" é exclusiva do staff — o mentor não tem a timeline agregada
-    for (const v of ["ciclo"])
-      await expect(
-        page.locator(`input[name="agenda-visao"][value="${v}"]`)
-      ).toHaveCount(0);
-
     await abrirVisao(page, "semana");
 
-    const grade = page.locator('div[role="grid"]');
-    await expect(grade.getByRole("gridcell")).toHaveCount(7);
-
-    // a semana exibida é a de hoje — seg..dom calculados na mesma régua
-    const dias = diasDaSemana();
-    for (const iso of [dias[0], dias[6]])
-      await expect(
-        page.getByRole("button", { name: new RegExp(completaDe(iso)) })
-      ).toBeVisible();
-
-    // tinta por dia: ter/qui cruzam mentor+jovem à noite ("ambos livres",
-    // gradiente diagonal); sáb é só do mentor ("você livre")
-    await expect(
-      page.getByRole("button", { name: /, ambos livres$/ })
-    ).toHaveCount(2);
-    await expect(
-      page.getByRole("button", { name: /, você livre$/ })
-    ).toHaveCount(1);
-    await expect(
-      grade.locator('div[role="gridcell"] > span[data-tinta="ambos"]')
-    ).toHaveCount(2);
-
-    // clicar na quinta seleciona o dia — o detalhe mostra "quinta · 15 · outubro"
-    const qui = dias[3];
-    const mesLongo = new Intl.DateTimeFormat("pt-BR", {
-      month: "long",
-      timeZone: TZ,
-    }).format(new Date(`${qui}T12:00:00-03:00`));
-    // o nome da coluna abre com o evento oficial do dia quando existe
-    // ("Recesso de fim de ano, quinta-feira, …" nas semanas do recesso) —
-    // a data vem no começo ou logo depois dele, nunca depois de "na "
-    // (o "Agendar encontro na …" da grade horária)
-    await page
-      .getByRole("button", {
-        name: new RegExp(`(?:^|, )${completaDe(qui)}`),
-      })
-      .click();
-    const detalhe = page.locator(
-      'section[aria-label="Detalhe do dia selecionado"]'
-    );
-    await expect(detalhe).toContainText("quinta");
-    await expect(
-      detalhe.getByText(String(Number(qui.slice(8))), { exact: true })
-    ).toBeVisible();
-    await expect(detalhe).toContainText(mesLongo);
-    await page.screenshot({ path: "/tmp/realiza25-semana-mentor.png" });
-  });
-
-  test("visão Horários: grade de horas, tinta por faixa e evento no topo", async ({
-    page,
-  }) => {
-    await page.goto("/agenda?aba=calendario");
-    await abrirVisao(page, "horarios");
-
-    // régua de horas no gutter — a janela cobre a noite inteira
-    const grade = gradeHorarios(page);
+    const grade = gradeSemana(page);
     await expect(grade.getByText("19h", { exact: true })).toBeVisible();
-    await expect(grade.getByText("20h", { exact: true })).toBeVisible();
-
-    // tinta por hora (JANELA_PERIODO noite = 18–22h): ter e qui pintam o
-    // split "ambos" 18–21h (4 faixas × 2 dias); sáb é mentor-only. O
-    // marcador estável é data-tinta — o style de gradiente é detalhe de
-    // render que o spec não deveria conhecer
+    await expect(grade.locator("span[data-tinta]")).toHaveCount(0);
+    await page.getByRole("checkbox", { name: "Mostrar horários livres" }).check();
+    // noite = 18–22h: ter e qui cruzam os dois lados, sáb é só do mentor
     await expect(grade.locator('span[data-tinta="ambos"]')).toHaveCount(8);
     await expect(grade.locator('span[data-tinta="mentor"]')).toHaveCount(4);
-
-    // evento oficial vira marcador fino na faixa de topo — nunca um bloco
-    // na grade. A semana corrente pode cair numa folga do ciclo (a janela
-    // 8º→9º tem 15 dias; o recesso de fim de ano idem) — se não houver
-    // marcador, avança até achar uma semana com encontro oficial.
-    let semanas = 0;
-    while (
-      (await grade.getByText("encontro", { exact: true }).count()) === 0 &&
-      semanas < 4
-    ) {
-      await page.getByRole("button", { name: "Próxima semana" }).click();
-      await page.waitForTimeout(300);
-      semanas++;
-    }
-    await expect(
-      grade.getByText("encontro", { exact: true }).first()
-    ).toBeVisible();
-
-    // cada coluna é a superfície de agendamento — o aria-label diz o dia
-    const dias = diasDaSemana(semanas);
-    await expect(colunaHorarios(page, dias[3])).toBeVisible();
-    await page.screenshot({
-      path: "/tmp/realiza25-horarios-mentor.png",
-      fullPage: true,
-    });
+    await expect(colunaSemana(page, diasDaSemana()[3])).toBeVisible();
   });
 
   test("clique no slot vazio agenda com a hora certa e o bloco se posiciona", async ({
@@ -330,13 +217,13 @@ test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", ()
     await apagarEncontros([IDS.encontroFixture]);
 
     await page.goto("/agenda?aba=calendario");
-    await abrirVisao(page, "horarios");
+    await abrirVisao(page, "semana");
 
     // a próxima semana é toda futura — clicar num dia passado cairia no
     // fluxo retroativo ("Registrar encontro"), não no agendamento
     await page.getByRole("button", { name: "Próxima semana" }).click();
     const qua = diasDaSemana(1)[2];
-    const coluna = colunaHorarios(page, qua);
+    const coluna = colunaSemana(page, qua);
     await expect(coluna).toBeVisible();
 
     // clique ~19h: a régua começa 8h com 48px/hora — 11/14 da altura
@@ -350,7 +237,7 @@ test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", ()
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "1º encontro" })
+      dialog.getByRole("heading", { name: /1º encontro/ })
     ).toBeVisible();
     // o slot clicado preenche os campos nativos do seletor — dia da
     // coluna pro input[type=date] e a hora do Y pro input[type=time] (530)
@@ -368,7 +255,7 @@ test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", ()
     await expect(dialog).not.toBeVisible();
 
     // o bloco nasce na grade — link pra ficha posicionado na hora agendada
-    const bloco = page.getByRole("link", { name: /1º encontro/ });
+    const bloco = page.getByTitle(/^1º encontro/);
     await expect(bloco).toBeVisible();
     const partes = valor.match(/T(\d{2}):(\d{2})$/)!;
     const minutos = Number(partes[1]) * 60 + Number(partes[2]);
@@ -412,66 +299,48 @@ test.describe("agenda do mentor — visões Semana e Horários (REALIZA-25)", ()
     });
 
     await page.goto("/agenda?aba=calendario");
-    await abrirVisao(page, "horarios");
+    await abrirVisao(page, "semana");
 
-    const bloco = page.getByRole("link", { name: /9º encontro/ });
+    const bloco = page.getByTitle(/^9º encontro/);
     await expect(bloco).toBeVisible();
-    // agendado futuro → ficha; em limbo (sáb já passado) → #registrar-<id>
+    // agendado futuro → ficha; vencido (sáb já passado) → página de registro
     const href = await bloco.getAttribute("href");
     expect(href).toMatch(new RegExp(`^/duplas/${DUPLA_ID}`));
 
     await bloco.click();
-    await page.waitForURL((u) => u.pathname === `/duplas/${DUPLA_ID}`);
+    // sábado já passado leva à página de registro
+    await page.waitForURL((u) => u.pathname.startsWith(`/duplas/${DUPLA_ID}`));
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  test("prev/next de semana navega nas duas visões novas", async ({ page }) => {
+  test("prev/next de semana navega", async ({ page }) => {
     await page.goto("/agenda?aba=calendario");
     const rotulo = page.locator("#agenda-mes-rotulo");
-
-    for (const visao of ["semana", "horarios"] as const) {
-      await abrirVisao(page, visao);
-      const inicial = await rotulo.innerText();
-      // "12–18 jan 2026" no mesmo mês, "26 out–1 nov 2026" cruzando o mês —
-      // o label pinta o mês nas duas pontas quando a semana vira
-      expect(inicial).toMatch(/\d+( \w+)?–\d+ \w+ \d{4}/);
-
-      await page.getByRole("button", { name: "Próxima semana" }).click();
-      await expect(rotulo).not.toHaveText(inicial);
-      const seguinte = await rotulo.innerText();
-      expect(seguinte).toMatch(/\d+( \w+)?–\d+ \w+ \d{4}/);
-
-      await page.getByRole("button", { name: "Semana anterior" }).click();
-      await expect(rotulo).toHaveText(inicial);
-    }
+    await abrirVisao(page, "semana");
+    const inicial = await rotulo.innerText();
+    await page.getByRole("button", { name: "Próxima semana" }).click();
+    await expect(rotulo).not.toHaveText(inicial);
+    await page.getByRole("button", { name: "Semana anterior" }).click();
+    await expect(rotulo).toHaveText(inicial);
   });
 
-  test("coordenação não tem a visão de horários nem a superfície de agendar", async ({
-    page,
-  }) => {
+  test("coordenação não tem a superfície de agendar", async ({ page }) => {
     await relogar(page, COORD_EMAIL, COORD_SENHA);
     await page.goto("/agenda?aba=calendario");
-
-    // chips da coord (REALIZA-195): Dia/Semana/Mês/Ciclo — "Horários" é
-    // só do mentor; "Ciclo" é a timeline agregada nova do v8b
-    for (const v of ["dia", "semana", "mes", "ciclo"])
+    for (const v of ["dia", "semana", "mes"])
       await expect(
         page.locator(`input[name="agenda-visao"][value="${v}"]`)
       ).toBeAttached();
-    await expect(
-      page.locator('input[name="agenda-visao"][value="horarios"]')
-    ).toHaveCount(0);
-
-    // board da semana da coord — nenhuma coluna clicável de agendamento
-    await expect(
-      page.getByRole("button", { name: /^Agendar encontro na / })
-    ).toHaveCount(0);
-
-    // nem trocando pra visão de mês
-    await chipVisao(page, "mes").click();
     await expect(page.locator('div[role="grid"]')).toBeVisible();
+    await chipVisao(page, "semana").click();
     await expect(
-      page.getByRole("button", { name: /^Agendar encontro na / })
+      page.getByRole("button", { name: /^Agendar encontro/ })
     ).toHaveCount(0);
+    // a timeline do ciclo mora no ⋯
+    await page.getByRole("button", { name: "Mais opções do calendário" }).click();
+    await page.getByRole("menuitem", { name: "Cobertura do ciclo" }).click();
+    await expect(
+      page.getByRole("region", { name: /Timeline dos encontros do ciclo/ })
+    ).toBeVisible();
   });
 });

@@ -23,7 +23,6 @@ import { turmaDaDupla } from "@/lib/turma";
 import type { DocsPessoa } from "@/components/pessoas-listas";
 import {
   NovaPessoaDialog,
-  NovoMentoradoDialog,
   PessoasMaisAcoes,
 } from "@/components/pessoas-dialogs";
 import { PessoasListas } from "@/components/pessoas-listas";
@@ -181,21 +180,14 @@ export default async function PessoasPage() {
   }
 
   return (
-    <div className="space-y-8">
-      {/* criação é o caminho primário e fica visível; importação e backups
-          vão pro "Mais ações" — 5 CTAs de mesmo peso viravam pilha a 390px.
+    <div className="space-y-5">
+      {/* uma ação à vista; o resto vai pro "Mais ações".
           Só a coordenação gerencia cadastros — pros demais é diretório */}
       <PageHeader
         title="Pessoas"
-        meta={
-          souCoord
-            ? "Mentores, auxiliares executivos e equipe com acesso à plataforma"
-            : "Conheça quem faz o programa"
-        }
         actions={
           souCoord ? (
             <>
-              <NovoMentoradoDialog />
               <NovaPessoaDialog />
               {/* inativa não entra no pool de emissão — link pra quem saiu
                   do programa não faz sentido (a ficha dela segue com o

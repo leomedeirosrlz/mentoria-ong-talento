@@ -13,6 +13,7 @@ import {
   RelatorioSecaoTopo,
   RelatorioTabela,
 } from "./relatorio-secao";
+import { Placar } from "@/components/ui/placar";
 
 // Seção "Especialistas" (REALIZA-389): o resumo é o funil do mural — o que
 // espera aceite do especialista, o que está em negociação e o que já
@@ -90,60 +91,35 @@ export function SecaoSolicitacoes({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
-            {/* o funil do mural */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Funil</h3>
-              <dl className="mt-3 space-y-1.5">
-                {(
-                  [
-                    ["esperando especialista", esperandoEspecialista],
-                    ["em negociação", emNegociacao],
-                    ["aceitas", aceitas],
-                    ["decididas", decididas.length],
-                  ] as const
-                ).map(([rotulo, n]) => (
-                  <div
-                    key={rotulo}
-                    className="flex items-baseline justify-between gap-3 text-sm"
-                  >
-                    <dd>{rotulo}</dd>
-                    <dd className="font-semibold tabular-nums">{n}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            {/* tempo de resposta e o que mais espera */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Resposta</h3>
-              <p className="mt-2 text-sm">
-                <b className="text-base font-semibold tabular-nums">
-                  {latenciaMedia == null ? "—" : `${latenciaMedia}d`}
-                </b>
-                <span className="text-muted-foreground">
-                  {" "}
-                  tempo médio de resposta
-                </span>
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {pendentes.length === 0
-                  ? "nada esperando ação"
-                  : maisAntigoDias === 0
-                    ? `${pendentes.length} em aberto: a mais antiga é de hoje`
-                    : maisAntigoDias === 1
-                      ? `${pendentes.length} em aberto: a mais antiga espera desde ontem`
-                      : `${pendentes.length} em aberto: a mais antiga espera há ${maisAntigoDias} dias`}
-              </p>
-            </div>
+          <div>
+            <Placar
+              rotulo="Pedidos de especialista"
+              itens={[
+                { id: "esperando", n: esperandoEspecialista, rotulo: "esperando especialista", tom: "atencao" },
+                { id: "negociacao", n: emNegociacao, rotulo: "em negociação" },
+                { id: "aceitas", n: aceitas, rotulo: "aceitas", tom: "ok" },
+                ...(latenciaMedia == null
+                  ? []
+                  : [{ id: "resposta", n: latenciaMedia, rotulo: "dias para responder" }]),
+              ]}
+            />
+            <p className="mt-2 text-sm text-muted-foreground">
+              {pendentes.length === 0
+                ? "Nada esperando ação."
+                : maisAntigoDias === 0
+                  ? "A mais antiga em aberto é de hoje."
+                  : maisAntigoDias === 1
+                    ? "A mais antiga em aberto espera desde ontem."
+                    : `A mais antiga em aberto espera há ${maisAntigoDias} dias.`}
+            </p>
           </div>
 
           {/* o que ainda pede ação */}
           {pendentes.length > 0 && (
             <div>
-              <h3 className="mb-2 text-sm font-semibold">
+              <h2 className="mb-2 text-lg font-semibold tracking-tight">
                 Esperando ação ({pendentes.length})
-              </h3>
+              </h2>
               <RelatorioLista>
                 {pendentes.map((item, i) => (
                   <LinhaSolicitacao key={item.solicitacaoId} item={item} i={i} />
@@ -249,7 +225,9 @@ function LinhaSolicitacao({
         }}
         titulo={item.linha.mentorado || "Sem mentorado"}
         meta={meta}
-        detalhe={item.linha.demanda || "—"}
+        detalhe={
+          item.linha.demanda ? <span title={item.linha.demanda}>{item.linha.demanda}</span> : "—"
+        }
         href={href}
         hrefLabel={`Ver pedido de ${item.linha.mentorado}`}
       />

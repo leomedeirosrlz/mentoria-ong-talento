@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { filaDeAvaliacao } from "@/lib/fila-avaliacao";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
@@ -369,46 +370,15 @@ function acoesPendencia({
       );
 
     case "avaliacao": {
-      const alvo = pendentes.find((a) => a.encontroId === p.acao.alvoId);
-      if (!alvo) return null;
-      // dupla conhecida fora do mapa = zero respostas → sem lote,
-      // a copy não promete média; sem duplaId o default otimista vale
-      const temMedia = (a: AvaliacaoPendente) =>
-        a.duplaId ? (mediaPorDupla?.get(a.duplaId) ?? false) : true;
-      const proximas = pendentes
-        .filter((a) => a.encontroId !== alvo.encontroId)
-        .sort(
-          (a, b) =>
-            Date.parse(b.realizado_em ?? "") - Date.parse(a.realizado_em ?? "")
-        )
-        .map((a) => ({ pendente: a, temMedia: temMedia(a) }));
-      if (proximas.length === 0) {
-        return (
-          <AvaliarPendenteButton
-            pendente={alvo}
-            primeiroNome={primeiroNome}
-            variant={cheio}
-            temMedia={temMedia(alvo)}
-          />
-        );
-      }
+      if (!pendentes.some((a) => a.encontroId === p.acao.alvoId)) return null;
       return (
-        <Button
-          data-guia="jovem-avaliar"
+        <AvaliarFila
+          pendentes={pendentes}
+          primeiroNome={primeiroNome}
+          mediaPorDupla={mediaPorDupla}
           variant={cheio}
-          size="sm"
-          onClick={() =>
-            abrirAvaliacaoEncadeada({
-              pendente: alvo,
-              temMedia: temMedia(alvo),
-              primeiroNome,
-              proximas,
-            })
-          }
-        >
-          <Star size={15} aria-hidden />
-          {p.acao.rotulo}
-        </Button>
+          rotulo={p.acao.rotulo}
+        />
       );
     }
 
@@ -589,6 +559,57 @@ function MarcarCombinadoButton({
       }}
     >
       {marcadoDemo ? "Feito" : pending ? "Salvando…" : "Marcar como feito"}
+    </Button>
+  );
+}
+
+/** "Avaliar": abre direto a avaliação do primeiro da fila e segue pelas
+ *  demais. Usado no Início, em Minha dupla e em Materiais. */
+export function AvaliarFila({
+  pendentes,
+  primeiroNome,
+  mediaPorDupla,
+  variant,
+  rotulo,
+}: {
+  pendentes: AvaliacaoPendente[];
+  primeiroNome: string;
+  mediaPorDupla?: ReadonlyMap<string, boolean>;
+  variant: "default" | "outline";
+  rotulo: string;
+}) {
+  const [alvo, ...resto] = filaDeAvaliacao(pendentes);
+  if (!alvo) return null;
+  // dupla conhecida fora do mapa = zero respostas → sem lote, a copy não
+  // promete média; sem duplaId o default otimista vale
+  const temMedia = (a: AvaliacaoPendente) =>
+    a.duplaId ? (mediaPorDupla?.get(a.duplaId) ?? false) : true;
+  if (resto.length === 0) {
+    return (
+      <AvaliarPendenteButton
+        pendente={alvo}
+        primeiroNome={primeiroNome}
+        variant={variant}
+        temMedia={temMedia(alvo)}
+      />
+    );
+  }
+  return (
+    <Button
+      data-guia="jovem-avaliar"
+      variant={variant}
+      size="sm"
+      onClick={() =>
+        abrirAvaliacaoEncadeada({
+          pendente: alvo,
+          temMedia: temMedia(alvo),
+          primeiroNome,
+          proximas: resto.map((a) => ({ pendente: a, temMedia: temMedia(a) })),
+        })
+      }
+    >
+      <Star size={15} aria-hidden />
+      {rotulo}
     </Button>
   );
 }

@@ -347,10 +347,10 @@ test.describe("diretório do jovem (spec 023 / 0239)", () => {
     await loginComSenha(page, JOVEM2_EMAIL, SENHA);
     await page.goto("/jovem/perfil");
     await expect(
-      page.getByRole("heading", { name: "Privacidade" })
+      page.getByRole("heading", { name: "Conta e privacidade" })
     ).toBeVisible();
     const sw = page.getByRole("switch", {
-      name: /Compartilhar meu WhatsApp/,
+      name: "WhatsApp visível para colegas",
     });
     await expect(sw).toBeEnabled();
     await sw.click();

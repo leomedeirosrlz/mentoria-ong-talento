@@ -13,7 +13,6 @@ import {
   formatDiaSemanaHora,
   jornadaDaDupla,
   linkSeguro,
-  numerosRegularizadosDaDupla,
   passoEsp,
   passosDaTrilha,
   rotuloEncontro,
@@ -21,6 +20,7 @@ import {
   toDateStr,
   totalDaTrilha,
 } from "@/lib/ciclo";
+import { turmaLonga } from "@/lib/turma";
 import { limboFechado } from "@/lib/agenda-minha";
 import {
   combinadoDaDupla,
@@ -31,7 +31,8 @@ import { propostoEmDoPlano } from "@/lib/plano-combinado";
 import { hrefMaterial, materiaisDoNumero } from "@/lib/materiais";
 import { getRoteirosPlanos } from "@/lib/queries";
 import { materiaisComRoteiroPlano } from "@/lib/plano-roteiros";
-import { momentoDoMentor } from "@/lib/mentor-proximo";
+import { momentoDoMentor, proximoNumeroLivre } from "@/lib/mentor-proximo";
+import { LinkRegistrar } from "@/components/registro-link";
 import { MateriaisDoEncontro } from "@/components/materiais-do-encontro";
 import { PlanoContestarButton } from "@/components/plano-contestar";
 import { SuaSemanaPlano } from "@/components/sua-semana-plano";
@@ -102,19 +103,6 @@ export async function MentorHome({
   pedidos?: number;
 }) {
   const hoje = new Date();
-  // "Semana do Nº" é do cronograma da dupla DPP do mentor (0061) — mentor com
-  // duplas em duas turmas vê a da primeira ativa; sem dupla DPP, o vigente
-  // global segue valendo como contexto
-  const cronDaHome =
-    duplas.find((d) => d.trilha !== "especialista" && d.status === "ativa")
-      ?.cronograma_id ??
-    duplas.find((d) => d.trilha !== "especialista")?.cronograma_id ??
-    cronogramaVigente(cronogramas, hoje)?.id ??
-    null;
-  const eventoSemana = eventoDaSemana(
-    eventosDoCronograma(eventos, cronDaHome),
-    hoje
-  );
   // "Semana do Nº encontro" é o calendário DPP — pra especialista a faixa é
   // um dado alheio, tenha ele dupla ou não (every em [] = true cobre o caso
   // de ainda não pareado; um DPP sem dupla segue vendo a semana do ciclo)
@@ -142,6 +130,21 @@ export async function MentorHome({
   );
   const ativas = duplasOrdenadas.filter((d) => !finalizada(d));
   const concluidas = duplasOrdenadas.filter(finalizada);
+  // "Semana do Nº" é do cronograma da dupla DPP em destaque (0061); com duplas
+  // em duas turmas a linha diz de qual fala. Sem dupla DPP, o vigente global
+  const vivasDpp = ativas.filter((d) => d.trilha !== "especialista");
+  const duplasDpp = vivasDpp.length
+    ? vivasDpp
+    : concluidas.filter((d) => d.trilha !== "especialista");
+  const cronDaHome =
+    duplasDpp[0]?.cronograma_id ?? cronogramaVigente(cronogramas, hoje)?.id ?? null;
+  const eventoSemana = eventoDaSemana(
+    eventosDoCronograma(eventos, cronDaHome),
+    hoje
+  );
+  const variasTurmas = new Set(duplasDpp.map((d) => d.cronograma_id)).size > 1;
+  const turmaDaSemana =
+    variasTurmas && duplasDpp[0]?.turma ? turmaLonga(duplasDpp[0].turma) : "turma";
   const encontros = duplas.flatMap((d) => d.encontros);
 
   // roteiros do plano (020): um batch por plano troca o link do corpus
@@ -182,9 +185,14 @@ export async function MentorHome({
       />
       <div className={cn("min-w-0 space-y-4", duplas.length > 1 && "xl:col-span-2")}>
         {termo}
-        <header className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-          <h1>Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
-          {eventoSemana && !soEspecialista && <p>· Semana do {eventoSemana.numero}º encontro na turma</p>}
+        <header className="text-sm text-muted-foreground">
+          <h1 className="inline">Olá, {(me.nome_social ?? me.nome).split(" ")[0]}</h1>
+          {eventoSemana && !soEspecialista && (
+            <p className="inline">
+              {" "}
+              · Semana do {eventoSemana.numero}º encontro na {turmaDaSemana}
+            </p>
+          )}
         </header>
       </div>
 
@@ -286,14 +294,15 @@ export async function MentorHome({
         // limbo fechado: agendado/remarcado cujo horário previsto (início
         // + duração) já passou. Enquanto a chamada rola o encontro ainda
         // não é cobrança — a régua é a mesma `limboFechado` da agenda
-        const semRegistro = [...encontrosOperacionais]
+        const semRegistroTodos = [...encontrosOperacionais]
           .sort((a, b) => a.numero - b.numero)
-          .find(
+          .filter(
             (e) =>
               !encontroTemConteudo(e, cobertos) &&
               (e.status === "realizado" ||
                 limboFechado(e, hoje.getTime(), cobertos))
           );
+        const semRegistro = semRegistroTodos[0];
         const pendentes = dupla.encaminhamentos
           .filter((t) => t.status === "pendente")
           // vencido primeiro, depois o prazo mais próximo — a mesma ordem
@@ -340,7 +349,6 @@ export async function MentorHome({
         } = momentoDoMentor(encontrosOperacionais, semRegistro, hoje);
         const numeroProximo = (e: Encontro) =>
           ehEsp ? passoEsp(e, dupla.encontros) : e.numero;
-        const hrefRegistrar = (e: Encontro) => `/duplas/${dupla.id}/registrar/${e.id}`;
         // "Agendar próximo encontro" no estado quieto: primeiro número
         // PENDENTE do ciclo — livre = sem row realizada/agendada/remarcada
         // (nao_aconteceu e cancelado voltam a ser agendáveis; o dialog
@@ -348,42 +356,10 @@ export async function MentorHome({
         // Antes era o primeiro livre DEPOIS do agendado: com um buraco
         // atrás (9º marcado, 8º pulado) a home sugeria pular adiante pro
         // 10º — divergia do "resolve na ordem" das outras superfícies
-        const numerosCalendario = new Set(
-          eventosDaDupla
-            .filter((e) => e.tipo === "encontro" && e.numero != null)
-            .map((e) => e.numero!)
-        );
-        const regularizadosOperacionais = numerosRegularizadosDaDupla(
-          dupla,
-          ehEsp ? [] : numerosCalendario
-        );
-        const numerosOcupados = new Set([
-          ...dupla.encontros
-            .filter(
-              (e) =>
-                e.status === "realizado" ||
-                e.status === "agendado" ||
-                e.status === "remarcado"
-            )
-            .map((e) => e.numero),
-          ...regularizadosOperacionais,
-        ]);
-        let seguinteNumero: number | null = null;
-        if (agendado && !suprimirCtaOperacional) {
-          // same queue as alvoAgendamento (ciclo.ts): restarts at the 1st
-          // official step — pre-entry defasados lead the retro catch-up,
-          // they are not a forbidden gap
-          const pisoSeguinte =
-            eventosDaDupla
-              .filter((e) => e.tipo === "encontro" && e.numero != null && e.data != null)
-              .sort((a, b) => a.data!.localeCompare(b.data!))[0]?.numero ?? 1;
-          for (let n = pisoSeguinte; n <= totalDupla; n++) {
-            if (!numerosOcupados.has(n)) {
-              seguinteNumero = n;
-              break;
-            }
-          }
-        }
+        const seguinteNumero =
+          agendado && !suprimirCtaOperacional
+            ? proximoNumeroLivre(dupla, eventosDaDupla, totalDupla)
+            : null;
         const encontroSeguinte =
           seguinteNumero != null
             ? (dupla.encontros.find((e) => e.numero === seguinteNumero) ?? null)
@@ -628,35 +604,41 @@ export async function MentorHome({
                           <span className="sr-only"> (abre em nova aba)</span>
                         </a>
                         {comecou && (
-                          <Link
+                          <LinkRegistrar
                             data-guia="registrar"
-                            href={hrefRegistrar(agendado)}
+                            duplaId={dupla.id} encontroId={agendado.id}
                             className={buttonVariants({ variant: "outline", size: "lg" })}
                           >
                             <ClipboardText size={16} />
                             Já terminou? Registrar
-                          </Link>
+                          </LinkRegistrar>
                         )}
                       </div>
                       {registroAntigo && (
                         <p className="mt-3 text-sm text-muted-foreground">
-                          {ehEsp
-                            ? "Também falta o registro de uma sessão anterior. "
-                            : `Também falta o registro do ${registroAntigo.numero}º encontro. `}
-                          <Link
+                          {semRegistroTodos.filter((e) => e.id !== agendado.id).length > 1
+                            ? `Também faltam ${semRegistroTodos.filter((e) => e.id !== agendado.id).length} registros. `
+                            : ehEsp
+                              ? "Também falta o registro de uma sessão anterior. "
+                              : `Também falta o registro do ${registroAntigo.numero}º encontro. `}
+                          <LinkRegistrar
                             data-guia={comecou ? undefined : "registrar"}
-                            href={hrefRegistrar(registroAntigo)}
+                            duplaId={dupla.id} encontroId={registroAntigo.id}
                             className="inline-flex min-h-11 items-center rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
                           >
                             {ehEsp ? "Registrar sessão" : `Registrar ${registroAntigo.numero}º encontro`}
-                          </Link>
+                          </LinkRegistrar>
                         </p>
                       )}
                     </>
                   ) : semRegistro ? (
                     <>
                       <p className={frase}>
-                        {ehEsp ? "Falta registrar a sessão" : `Falta registrar o ${semRegistro.numero}º encontro`}
+                        {semRegistroTodos.length > 1
+                          ? `Falta registrar ${semRegistroTodos.length} ${ehEsp ? "sessões" : "encontros"}`
+                          : ehEsp
+                            ? "Falta registrar a sessão"
+                            : `Falta registrar o ${semRegistro.numero}º encontro`}
                       </p>
                       {semRegistro.status !== "realizado" && (
                         <p className={apoio}>A data já passou. Se rolou, conte como foi.</p>
@@ -664,14 +646,14 @@ export async function MentorHome({
                       {/* no limbo a pergunta "rolou?" tem duas saídas —
                           registrar (se sim) ou remarcar (se não) */}
                       <div className={acoes}>
-                        <Link
+                        <LinkRegistrar
                           data-guia="registrar"
-                          href={`/duplas/${dupla.id}/registrar/${semRegistro.id}`}
+                          duplaId={dupla.id} encontroId={semRegistro.id}
                           className={buttonVariants({ variant: principal, size: "lg" })}
                         >
                           <ClipboardText size={16} />
                           {ehEsp ? "Registrar sessão" : `Registrar ${semRegistro.numero}º encontro`}
-                        </Link>
+                        </LinkRegistrar>
                         {semRegistro.status !== "realizado" && (
                           <AgendarEncontroDialog
                             ocupados={ocupadosDupla}
@@ -697,12 +679,12 @@ export async function MentorHome({
                           {comecou && (
                             <>
                               {" "}
-                              <Link
-                                href={hrefRegistrar(agendado)}
+                              <LinkRegistrar
+                                duplaId={dupla.id} encontroId={agendado.id}
                                 className="inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:pointer-fine:min-h-0"
                               >
                                 Já terminou? Registrar
-                              </Link>
+                              </LinkRegistrar>
                             </>
                           )}
                         </p>
@@ -724,14 +706,14 @@ export async function MentorHome({
                         {/* na hora do encontro o link da chamada é a ação nº1 —
                             chip próprio, não texto corrido (mesmo fix do CC-1) */}
                         {comecou && (
-                          <Link
+                          <LinkRegistrar
                             data-guia="registrar"
-                            href={hrefRegistrar(agendado)}
+                            duplaId={dupla.id} encontroId={agendado.id}
                             className={buttonVariants({ variant: "outline", size: "lg" })}
                           >
                             <ClipboardText size={16} />
                             Já terminou? Registrar
-                          </Link>
+                          </LinkRegistrar>
                         )}
                         {linkSeguro(agendado.link) && (
                           <a
@@ -804,14 +786,14 @@ export async function MentorHome({
                             marcação); pro cancelado e pro passado o caminho
                             é o registro — o salvarRegistro corrige o status */}
                         {encontroAlvo.status !== "nao_aconteceu" && (
-                            <Link
+                            <LinkRegistrar
                               data-guia="registrar"
-                              href={`/duplas/${dupla.id}/registrar/${encontroAlvo.id}`}
+                              duplaId={dupla.id} encontroId={encontroAlvo.id}
                               className={buttonVariants({ variant: "outline", size: "lg" })}
                             >
                               <ClipboardText size={16} />
                               {ehEsp ? "Registrar sessão" : `Registrar ${encontroAlvo.numero}º encontro`}
-                            </Link>
+                            </LinkRegistrar>
                           )}
                         <AgendarEncontroDialog
                             ocupados={ocupadosDupla}

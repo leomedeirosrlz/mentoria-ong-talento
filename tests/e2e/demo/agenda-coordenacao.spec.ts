@@ -704,18 +704,14 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
         })
       ).toHaveCount(0);
 
-    // a aba Calendário é a porta pro board oficial — navega e renderiza o
-    // acompanhamento por encontro da jornada (a grade de horários é só do
-    // mentor — a coord vê Dia/Semana/Mês/Ciclo, coberto no agenda-views.spec)
+    // a aba Calendário é a porta pro mês — navega e renderiza a grade
     await page.getByRole("tab", { name: "Calendário" }).click();
     await page.waitForURL(/aba=calendario/);
     await expect(
       page.getByRole("tablist", { name: "Modos da agenda" })
         .getByRole("tab", { name: "Calendário" })
     ).toHaveAttribute("aria-selected", "true");
-    await expect(
-      page.getByRole("navigation", { name: "Encontros da jornada" })
-    ).toBeVisible();
+    await expect(page.locator('div[role="grid"]')).toBeVisible();
     // REALIZA-247: a faixa "Semana do programa" é leitura de monitoramento e
     // não existe no calendário — quem monitora está na outra aba
     await expect(
@@ -723,9 +719,6 @@ test.describe("agenda demo da coordenação — Monitoramento (WP5)", () => {
     ).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Agenda do programa", level: 1 })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: /Semana do \d+º encontro/ })
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: /^Agendar encontro na / })

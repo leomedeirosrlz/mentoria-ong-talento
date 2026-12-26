@@ -132,8 +132,9 @@ test.describe("mentor DPP — fluxos reais", () => {
     // WP3: o calendário oficial é a aba explícita — o default do mentor é
     // "Minha agenda"
     await page.goto("/agenda?aba=calendario");
+    await expect(page.locator('div[role="grid"]')).toBeVisible();
     await expect(
-      page.getByText(/Semana do \d+º|Semana dos encontros|Semana/).first()
+      page.locator('section[aria-label="Detalhe do dia selecionado"]')
     ).toBeVisible();
   });
 
@@ -355,10 +356,9 @@ test.describe("mentor DPP — fluxos reais", () => {
       const linhaDia = detalhe.locator("li", {
         has: page.getByText("5º encontro", { exact: false }),
       });
-      await expect(linhaDia.getByText(/agendado/)).toBeVisible();
-      await linhaDia
-        .getByRole("button", { name: "Adicionar link da chamada" })
-        .click();
+      await expect(linhaDia.getByText("Agendado")).toBeVisible();
+      await linhaDia.getByRole("button", { name: /^Mais opções do 5º encontro/ }).click();
+      await linhaDia.getByRole("button", { name: "Link da chamada" }).click();
       const dialog = page.getByRole("dialog");
       await expect(
         dialog.getByRole("heading", { name: "Adicionar link da chamada" })

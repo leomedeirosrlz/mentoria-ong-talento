@@ -7,10 +7,10 @@ import {
   Flag,
 } from "@phosphor-icons/react/dist/ssr";
 import {
-  AvaliarPendenteButton,
   type AvaliacaoFeita,
   type AvaliacaoPendente,
 } from "@/components/jovem-avaliacoes";
+import { AvaliarFila } from "@/components/jovem-para-fazer";
 import { AvaliacoesHistoricoDialog } from "@/components/jovem-avaliacoes-historico";
 import {
   InstrumentoIcone,
@@ -23,8 +23,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Mais } from "@/components/ui/mais";
 import { JovemSecaoRecolhivel } from "@/components/encontro-disclosure";
 import { hrefMaterial, materiaisDoNumero } from "@/lib/materiais";
-import { Card, CardContent } from "@/components/ui/card";
-import { formatDate, diaMesCurto, TRILHA_LEN } from "@/lib/ciclo";
+import {
+  avaliacoesPendentesPorSessao,
+  diaMesCurto,
+  formatDate,
+  rotuloEncontro,
+  TRILHA_LEN,
+} from "@/lib/ciclo";
+import { filaDeAvaliacao } from "@/lib/fila-avaliacao";
 import { turmaLonga } from "@/lib/turma";
 import { formularioPorToken } from "@/lib/forms/queries";
 import {
@@ -69,7 +75,7 @@ import { CONVITE_RETROSPECTIVA } from "@/lib/destaques";
 import { RetrospectivaJornada } from "@/components/retrospectiva-jornada";
 import { getConsolidadoTerceirosJovem } from "@/lib/terceiros/queries";
 import { MateriaisLista } from "@/components/materiais-jovem-lista";
-import { BibliotecaViewToggle } from "@/components/biblioteca-view-toggle";
+import { BuscaMateriais } from "@/components/materiais-busca";
 import type { Material, Trilha } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -265,23 +271,32 @@ export default async function JovemMateriais({
     ) ?? null;
 
   const resumo = resumoJornada(estacoes);
-  const progresso = resumo.total > 0 ? (resumo.feitas / resumo.total) * 100 : 0;
 
-  // estação "avaliação do encontro": o fluxo real é o da home — pendente é
-  // o realizado mais antigo sem a estrela dela; o "rever" abre a última.
-  const avaliados = new Set(avaliacoesDpp.map((a) => a.encontro_id));
-  const maisAntigoSemAvaliacao = encontrosDpp
-    .filter((e) => e.status === "realizado" && !avaliados.has(e.id))
-    .sort((a, b) => a.numero - b.numero)[0];
-  const pendenteAvaliacao: AvaliacaoPendente | null = maisAntigoSemAvaliacao
-    ? {
-        encontroId: maisAntigoSemAvaliacao.id,
-        numero: maisAntigoSemAvaliacao.numero,
-        realizado_em: maisAntigoSemAvaliacao.realizado_em,
-        trilha: "dpp",
-        duplaId: jornada.dupla_id,
+  // as notas que faltam são as que o Início cobra, das duas trilhas e na
+  // mesma ordem
+  const notasFaltando = filaDeAvaliacao(
+    avaliacoesPendentesPorSessao(encontros, avaliacoes).map(
+      ({ encontro: e, sessao }): AvaliacaoPendente => {
+        const d = duplas.find((x) => x.id === e.dupla_id);
+        const esp = d?.trilha === "especialista";
+        const nome = (d?.mentor_nome_social || d?.mentor_nome || "").split(" ")[0];
+        const base = rotuloEncontro(
+          e,
+          encontros.filter((x) => x.dupla_id === e.dupla_id),
+          { esp }
+        );
+        return {
+          encontroId: e.id,
+          numero: e.numero,
+          realizado_em: e.realizado_em,
+          trilha: esp ? "especialista" : "dpp",
+          duplaId: e.dupla_id,
+          rotulo: nome ? `${base} com ${nome}` : base,
+          sessao: sessao.length > 1 ? sessao : undefined,
+        };
       }
-    : null;
+    )
+  );
   // o histórico da recorrente alimenta o dialog "Suas avaliações" —
   // pendente ou não, os registros ficam a um toque de distância
   const feitasDpp: AvaliacaoFeita[] = avaliacoesDpp.map((a) => ({
@@ -315,6 +330,28 @@ export default async function JovemMateriais({
       guiaPorEstacao.set(est.chave, `/jovem/materiais/documento/${doc.slug}`);
     }
   }
+
+  // os guias de instrumento só apareciam dentro dos cartões; entram também no
+  // acervo e na busca
+  const jaNoCatalogo = new Set(materiais.map((m) => m.path));
+  const guias: Material[] = [...new Set(guiaPorEstacao.values())]
+    .map((href) => corpusPorSlug.get(href.split("/").pop()!)!)
+    .filter((d) => !jaNoCatalogo.has(`doc:${d.slug}`))
+    .map((d, i) => ({
+      id: `doc-${d.slug}`,
+      titulo: d.titulo,
+      descricao: null,
+      tipo: "guia",
+      url: null,
+      path: `doc:${d.slug}`,
+      audiencia: "todos",
+      encontro_num: null,
+      ordem: 90 + i,
+    }));
+  const acervo = [...materiais, ...guias];
+  const liberados = acervo.filter((m) =>
+    materialLiberadoParaJovem(m, encontroCorrente)
+  );
 
   // 360º respondida: o payload da RPC não carrega os campos do form — a
   // leitura "Rever resposta" busca pelo próprio link dela (token de posse,
@@ -468,264 +505,192 @@ export default async function JovemMateriais({
     return <EdicaoPrivada dados={{ ...stories, atividade }} />;
   }
 
+  // uma pendência por vez, a que tem prazo na frente: o instrumento aberto e,
+  // sem ele, a nota do encontro que passou
+  const paraFazer = abertas.filter((e) => e.estado !== "trancada");
+  const adiante = abertas.filter((e) => e.estado === "trancada");
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight">Materiais</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {dupla.turma ? `${turmaLonga(dupla.turma)} · ` : ""}
-          você está no encontro {proximoPendente} de {TRILHA_LEN.dpp}
-        </p>
-        {fase && (
-          <p className="text-xs text-muted-foreground">Fase · {fase}</p>
-        )}
-      </header>
+      <h1 className="text-xl font-semibold tracking-tight">Materiais</h1>
 
-      {/* responde "o que uso neste encontro?": a entrega aberta vem antes do
-          material de leitura */}
-      <section
-        aria-labelledby="do-encontro-titulo"
-        className={cn(
-          "rounded-xl",
-          entregaAberta || doEncontro[0]
-            ? "bg-[var(--destaque-suave)] p-4 sm:p-6"
-            : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-        )}
+      <BuscaMateriais
+        materiais={liberados}
+        docBase="/jovem/materiais/documento"
+        rastrear={false}
       >
-        <h2 id="do-encontro-titulo" className="text-sm text-muted-foreground">
-          {entregaAberta || doEncontro[0]
-            ? `Para o ${proximoPendente}º encontro`
-            : `Nada novo para ler no ${proximoPendente}º encontro.`}
-        </h2>
-        {(entregaAberta || doEncontro[0]) && (
-          <p className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
-            {entregaAberta?.titulo ?? doEncontro[0]?.titulo}
-          </p>
-        )}
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-2",
-            (entregaAberta || doEncontro[0]) && "mt-3.5"
-          )}
-        >
-          {entregaAberta ? (
-            <Link
-              href={`/f/${entregaAberta.token}`}
-              className={cn(buttonVariants({ size: "lg" }), "h-12 w-full sm:w-auto")}
-            >
-              Responder
-            </Link>
-          ) : doEncontro[0] ? (
-            <a
-              href={doEncontro[0].href}
-              className={cn(buttonVariants({ size: "lg" }), "h-12 w-full sm:w-auto")}
-            >
-              Abrir
-            </a>
-          ) : (
-            <a
-              href="#acervo"
-              className={buttonVariants({ variant: "outline", size: "lg" })}
-            >
-              Ver o acervo
-            </a>
-          )}
-        </div>
-        {doEncontro.length > (entregaAberta ? 0 : 1) && (
-          <ul className="mt-2 text-sm">
-            {doEncontro.slice(entregaAberta ? 0 : 1).map((m) => (
-              <li key={m.href}>
-                <a
-                  href={m.href}
-                  className="inline-flex min-h-11 items-center underline underline-offset-4"
+        <div className="space-y-6">
+          <section aria-labelledby="do-encontro-titulo">
+            {entregaAberta ? (
+              <>
+                <h2 id="do-encontro-titulo" className="text-sm text-muted-foreground">
+                  Para o {proximoPendente}º encontro
+                </h2>
+                <p className="mt-1 text-[1.75rem] leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">
+                  {entregaAberta.titulo}
+                </p>
+                <Link
+                  href={`/f/${entregaAberta.token}`}
+                  className={cn(buttonVariants({ size: "lg" }), "mt-3.5 h-12 w-full sm:w-auto")}
                 >
-                  {m.titulo}
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  Responder
+                </Link>
+              </>
+            ) : notasFaltando.length > 0 ? (
+              <>
+                <h2 id="do-encontro-titulo" className="text-sm text-muted-foreground">
+                  {notasFaltando.length === 1
+                    ? "Falta a sua nota"
+                    : `Faltam ${notasFaltando.length} notas suas`}
+                </h2>
+                <p className="mt-1 mb-3.5 text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
+                  {notasFaltando[0].rotulo}: como foi?
+                </p>
+                <AvaliarFila
+                  pendentes={notasFaltando}
+                  primeiroNome={primeiroNome}
+                  mediaPorDupla={new Map([[jornada.dupla_id, avaliacoesDpp.length >= 3]])}
+                  variant="default"
+                  rotulo="Avaliar"
+                />
+              </>
+            ) : (
+              <h2 id="do-encontro-titulo" className="text-sm text-muted-foreground">
+                {doEncontro.length > 0
+                  ? `Para o ${proximoPendente}º encontro`
+                  : "Nada para fazer agora."}
+              </h2>
+            )}
+            {doEncontro.length > 0 && (
+              <ul className="mt-2 text-sm">
+                {doEncontro.map((m) => (
+                  <li key={m.href}>
+                    <a
+                      href={m.href}
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      {m.titulo}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      {/* ---------- sub-nav de página ---------- */}
-      <nav
-        aria-label="Nesta página"
-        className="sticky top-14 z-30 -mx-4 flex gap-1 border-b border-border bg-background/90 px-4 backdrop-blur sm:-mx-6 sm:px-6 md:top-0"
-      >
-        <a
-          href="#jornada"
-          className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Meus instrumentos
-        </a>
-        <a
-          href="#acervo"
-          className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Acervo
-        </a>
-      </nav>
-
-      {/* ---------- "Meus instrumentos" — a estante v6a ----------
-          Cada instrumento da régua vira um card com capa desenhada na cor
-          do instrumento + UMA linha de estado; o card inteiro é o gesto
-          (link pro /f/<token> ou dialog de leitura — nunca dois botões
-          por card: a ação secundária mora dentro do destino). Trancados
-          seguem visíveis com a data de liberação em texto — marco futuro
-          não vira cadeado. A avaliação do encontro não é produto de
-          entrega única: pendente vira banner aqui em cima, histórico vive
-          no dialog "Suas avaliações". */}
-      <section
-        id="jornada"
-        aria-labelledby="meus-instrumentos-titulo"
-        className="scroll-mt-28 space-y-4 md:scroll-mt-14"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex items-center gap-3">
-            <h2 id="meus-instrumentos-titulo" className="text-lg font-semibold tracking-tight">
-              Meus instrumentos
-            </h2>
-            <div
-              className="h-1.5 w-16 overflow-hidden rounded-full bg-muted"
-              role="img"
-              aria-label={`${resumo.feitas} de ${resumo.total} entregas feitas`}
-            >
-              <div
-                className="h-full rounded-full bg-[var(--brand-lime)]"
-                style={{ width: `${progresso}%` }}
-              />
-            </div>
-            <p className="text-xs tabular-nums text-muted-foreground">
-              {resumo.feitas}/{resumo.total}
-            </p>
-          </div>
-          {/* histórico da recorrente — com pendência o acesso mora no
-              banner; sem ela, quieto aqui na linha do título */}
-          {!pendenteAvaliacao && feitasDpp.length > 0 && (
-            <AvaliacoesHistoricoDialog feitas={feitasDpp} />
-          )}
-        </div>
-        {/* banner da avaliação pendente — recorrente, não é card da
-            estante; some quando não há nada pra avaliar */}
-        {pendenteAvaliacao && (
-          <div className="animate-enter flex flex-wrap items-center gap-x-3 gap-y-2.5 rounded-xl border border-[var(--inst-avaliacao)]/35 bg-[var(--inst-avaliacao-t)] px-4 py-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--inst-avaliacao)] text-[var(--inst-avaliacao-t)]">
-              <InstrumentoIcone
-                instrumento="avaliacao_encontro"
-                size={22}
-                neutro
-              />
-            </span>
-            <div className="min-w-0 flex-1 basis-44">
-              <p className="text-sm font-semibold">Avaliação do encontro</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Falta a nota do encontro {pendenteAvaliacao.numero}: como
-                foi pra você?
+          <section
+            id="jornada"
+            aria-labelledby="meus-instrumentos-titulo"
+            className="scroll-mt-20 md:scroll-mt-6"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2 id="meus-instrumentos-titulo" className="text-lg font-semibold tracking-tight">
+                Meus instrumentos
+              </h2>
+              <p className="text-xs tabular-nums text-muted-foreground">
+                {resumo.feitas} de {resumo.total} feitos
               </p>
             </div>
-            <span className="flex items-center gap-1.5">
-              {feitasDpp.length > 0 && (
-                <AvaliacoesHistoricoDialog feitas={feitasDpp} />
+            {paraFazer.length > 0 && (
+              <div className={cn(ESTANTE, "mt-2")}>
+                {paraFazer.map((est) => (
+                  <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
+                ))}
+              </div>
+            )}
+            <div className="mt-2 border-t border-border/60">
+              {adiante.length > 0 && (
+                <Mais rotulo="Abrem mais para a frente" resumo={adiante.length}>
+                  <div className={ESTANTE}>
+                    {adiante.map((est) => (
+                      <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
+                    ))}
+                  </div>
+                </Mais>
               )}
-              <AvaliarPendenteButton
-                pendente={pendenteAvaliacao}
-                primeiroNome={primeiroNome}
-                temMedia={avaliacoesDpp.length >= 3}
-              />
-            </span>
-          </div>
-        )}
-        {abertas.length > 0 && (
-          <div className={ESTANTE}>
-            {abertas.map((est) => (
-              <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
-            ))}
-          </div>
-        )}
-        {feitas.length > 0 && (
-          <Mais rotulo="Feitos" resumo={String(feitas.length)}>
-            <div className={ESTANTE}>
-              {feitas.map((est) => (
-                <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
-              ))}
+              {feitas.length > 0 && (
+                <Mais rotulo="Feitos" resumo={feitas.length} className="border-t border-border/60">
+                  <div className={ESTANTE}>
+                    {feitas.map((est) => (
+                      <InstrumentoCard key={est.chave} est={est} {...propsEstacao(est.chave)} />
+                    ))}
+                  </div>
+                </Mais>
+              )}
+              {feitasDpp.length > 0 && (
+                <div className="border-t border-border/60 py-1">
+                  <AvaliacoesHistoricoDialog feitas={feitasDpp} />
+                </div>
+              )}
             </div>
-          </Mais>
-        )}
-        {/* a bandeira terminal — o encontro 16 da turma dela */}
-        <p className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
-          <Flag size={14} className="shrink-0" aria-hidden />
-          {eventoFim?.numero != null && eventoFim.data != null
-            ? `Encontro ${eventoFim.numero} · ${formatDate(eventoFim.data)}`
-            : "Encontro 16"}
-          <span className="text-foreground">Celebração da jornada</span>
-        </p>
-        <MarcosACaminho marcos={conq.marcos} embutido />
-      </section>
+          </section>
 
-      {/* REALIZA-359 — a retrospectiva DELA: mesma tela derivada da
-          ficha, alimentada só pelo recorte mentee (sem notas do mentor,
-          sem a autoavaliação dele — o bloco nem renderiza) */}
-      {retroJovem && (
-        <div className="space-y-3">
-          {temStories && (
-            <Link
-              href={CONVITE_RETROSPECTIVA.acaoPrincipal.href}
-              prefetch={false}
-              className={buttonVariants({ variant: "outline", size: "lg" })}
-            >
-              Ver minha retrospectiva <CaretRight size={16} aria-hidden />
-            </Link>
-          )}
-          <JovemSecaoRecolhivel
-            ancora="retrospectiva"
-            titulo="Resumo da jornada"
+          <section
+            id="acervo"
+            aria-labelledby="acervo-titulo"
+            className="scroll-mt-20 space-y-2 md:scroll-mt-6"
           >
-            <RetrospectivaJornada dados={retroJovem} />
+            <h2 id="acervo-titulo" className="text-lg font-semibold tracking-tight">
+              Acervo
+            </h2>
+            <MateriaisLista
+              materiais={acervo}
+              encCorrente={encontroCorrente}
+              datasEnc={dataPorNumero}
+            />
+          </section>
+
+          {/* o que é sobre o caminho dela, e não para fazer: um lugar só */}
+          <JovemSecaoRecolhivel ancora="retrospectiva" titulo="Minha jornada">
+            <div className="space-y-4 px-1 pt-2">
+              <p className="text-xs text-muted-foreground">
+                {[
+                  dupla.turma && turmaLonga(dupla.turma),
+                  `você está no encontro ${proximoPendente} de ${TRILHA_LEN.dpp}`,
+                  fase && `fase ${fase}`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Flag size={14} className="shrink-0" aria-hidden />
+                {eventoFim?.numero != null && eventoFim.data != null
+                  ? `Encontro ${eventoFim.numero} · ${formatDate(eventoFim.data)}`
+                  : "Encontro 16"}
+                <span className="text-foreground">Celebração da jornada</span>
+              </p>
+              <MarcosACaminho marcos={conq.marcos} embutido />
+              {retroJovem && temStories && (
+                <Link
+                  href={CONVITE_RETROSPECTIVA.acaoPrincipal.href}
+                  prefetch={false}
+                  className={buttonVariants({ variant: "outline", size: "lg" })}
+                >
+                  Ver minha retrospectiva <CaretRight size={16} aria-hidden />
+                </Link>
+              )}
+              {retroJovem && (
+                <JovemSecaoRecolhivel ancora="resumo-jornada" titulo="Resumo da jornada">
+                  <RetrospectivaJornada dados={retroJovem} />
+                </JovemSecaoRecolhivel>
+              )}
+              {consolidadoTerc && (
+                <JovemSecaoRecolhivel
+                  ancora="terceiros-titulo"
+                  titulo="Como as pessoas próximas te veem"
+                >
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                    {consolidadoTerc.consolidado}
+                  </p>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Síntese que seu mentor fez das respostas. Quem respondeu fica
+                    anônimo.
+                  </p>
+                </JovemSecaoRecolhivel>
+              )}
+            </div>
           </JovemSecaoRecolhivel>
         </div>
-      )}
-
-      {/* Como as pessoas próximas te veem (0103): a síntese anônima que o
-          mentor publica. A coleta ficou fora da plataforma (decisão Leo,
-          out/2026) — o que mora aqui é só a devolutiva já consolidada */}
-      {consolidadoTerc && (
-        <JovemSecaoRecolhivel
-          ancora="terceiros-titulo"
-          titulo="Como as pessoas próximas te veem"
-        >
-          <Card mobileFlat="section">
-            <CardContent>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">
-                {consolidadoTerc.consolidado}
-              </p>
-              <p className="mt-3 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                Síntese que seu mentor fez das respostas. Quem respondeu fica
-                anônimo.
-              </p>
-            </CardContent>
-          </Card>
-        </JovemSecaoRecolhivel>
-      )}
-
-      {/* ---------- acervo: a biblioteca, agora progressiva (REALIZA-160 —
-          material com encontro_num libera quando a jornada alcança) ------- */}
-      <section
-        id="acervo"
-        aria-labelledby="acervo-titulo"
-        className="scroll-mt-28 space-y-4 md:scroll-mt-14"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="acervo-titulo" className="text-lg font-semibold tracking-tight">
-            Acervo
-          </h2>
-          <BibliotecaViewToggle superficie="jovem" total={materiais.length} />
-        </div>
-        <MateriaisLista
-          materiais={materiais}
-          encCorrente={encontroCorrente}
-          datasEnc={dataPorNumero}
-        />
-      </section>
+      </BuscaMateriais>
     </div>
   );
 }
@@ -1034,16 +999,16 @@ function BibliotecaJovem({
 }) {
   return (
     <div className="space-y-6">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Materiais</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Os guias e conteúdos oficiais do programa.
-          </p>
-        </div>
-        <BibliotecaViewToggle superficie="jovem" total={materiais.length} />
-      </header>
-      <MateriaisLista materiais={materiais} encCorrente={encCorrente} />
+      <h1 className="text-xl font-semibold tracking-tight">Materiais</h1>
+      <BuscaMateriais
+        materiais={materiais.filter((m) =>
+          materialLiberadoParaJovem(m, encCorrente)
+        )}
+        docBase="/jovem/materiais/documento"
+        rastrear={false}
+      >
+        <MateriaisLista materiais={materiais} encCorrente={encCorrente} />
+      </BuscaMateriais>
     </div>
   );
 }

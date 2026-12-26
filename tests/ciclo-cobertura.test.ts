@@ -285,6 +285,8 @@ describe("sessão combinada — rota de registro", () => {
 
     const fila = filaRegistrosPendentes(dupla, { agora: AGORA });
 
-    expect(fila).toEqual([{ encontroId: devendo.id, numero: 4 }]);
+    expect(fila).toEqual([
+      { encontroId: devendo.id, numero: 4, dataHora: devendo.data_hora },
+    ]);
   });
 });

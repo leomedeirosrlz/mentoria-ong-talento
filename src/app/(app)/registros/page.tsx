@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ClipboardText } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, ClipboardText, DotsThree } from "@phosphor-icons/react/dist/ssr";
 import {
   getAlertasRegistros,
   getCicloEventos,
@@ -25,8 +25,11 @@ import {
   DIFICULDADE_LABEL,
   maxNumeroEncontro,
   passoEsp,
+  saudadeDaDupla,
+  diffDias,
   toDateStr,
 } from "@/lib/ciclo";
+import { encontroPendente } from "@/lib/acao-lembrete";
 import { MetricasRegistroCard } from "@/components/metricas-registro";
 import { RegistrosAgrupar } from "@/components/registros-agrupar";
 import { RegistrosFiltros, type OrdemRegistros } from "@/components/registros-filtros";
@@ -37,20 +40,29 @@ import {
   agruparRegistros,
   GRUPOS_REGISTROS,
   grupoRegistrosDe,
-  PERIODO_REGISTROS_OPCOES,
   periodoRegistrosDe,
   type GrupoRegistros,
 } from "@/lib/registros";
 import { saudeDoRecorte } from "@/lib/agenda-coordenacao";
-import { turmaCurta, turmaLonga } from "@/lib/turma";
 import { buttonVariants } from "@/components/ui/button";
+import { Mais } from "@/components/ui/mais";
+import { Placar } from "@/components/ui/placar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ImportarRegistrosDialog } from "@/components/importar-registros-dialog";
-import { PageHeader } from "@/components/page-header";
 import { cn } from "@/lib/utils";
 import { temPapel } from "@/lib/types";
-import type { AvaliacaoJovem, Dificuldade, Encontro } from "@/lib/types";
+import type {
+  AvaliacaoJovem,
+  CicloEvento,
+  Dificuldade,
+  Dupla,
+  Encontro,
+} from "@/lib/types";
 
 export const metadata: Metadata = { title: "Registros" };
+
+const LINK_LINHA =
+  "-my-3 inline-flex min-h-11 items-center underline underline-offset-4 transition-colors hover:text-foreground sm:-my-1.5 sm:min-h-8";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -119,6 +131,118 @@ function duplaDoBloco(
 function aconteceuEmDe(r: RegistroResumo): string {
   return (
     r.encontro?.realizado_em ?? r.encontro?.data_hora ?? r.created_at
+  );
+}
+
+const FALTA_VISIVEIS = 5;
+
+type Falta = {
+  duplaId: string;
+  jovem: string;
+  mentor: string;
+  /** passou = o horário marcado venceu e ninguém disse se aconteceu */
+  tipo: "sem_registro" | "passou";
+  encontro: string;
+  quando: number;
+};
+
+/** Quem não registrou, pela mesma régua da fila da agenda (`saudadeDaDupla`):
+ *  uma linha por dupla ativa, com a pendência mais antiga. */
+function faltasDeRegistro(duplas: Dupla[], eventos: CicloEvento[], hoje: Date): Falta[] {
+  return duplas
+    .flatMap((d) => {
+      if (d.status !== "ativa") return [];
+      const sinal = saudadeDaDupla(d, eventos, hoje).sinais.find(
+        (x) => x.tipo === "registro_pendente" || x.tipo === "limbo"
+      );
+      if (!sinal) return [];
+      const e = encontroPendente(d, hoje);
+      return [
+        {
+          duplaId: d.id,
+          jovem: d.mentorado?.nome_social ?? d.mentorado?.nome ?? "Sem jovem",
+          mentor: d.mentor?.nome_social ?? d.mentor?.nome ?? "sem mentor",
+          tipo: sinal.tipo === "limbo" ? ("passou" as const) : ("sem_registro" as const),
+          encontro: !e
+            ? "Encontro"
+            : d.trilha === "especialista"
+              ? `Sessão ${passoEsp(e, d.encontros)}`
+              : `${e.numero}º encontro`,
+          quando: new Date(e?.realizado_em ?? e?.data_hora ?? hoje).getTime(),
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        Number(a.tipo === "passou") - Number(b.tipo === "passou") || a.quando - b.quando
+    );
+}
+
+function LinhaFalta({ f, hoje, id }: { f: Falta; hoje: Date; id?: string }) {
+  // dias de calendário, a mesma conta que o mentor vê no Início
+  const dias = Math.max(0, diffDias(toDateStr(hoje), toDateStr(new Date(f.quando))));
+  return (
+    <li id={id} className="scroll-mt-20">
+      <Link
+        href={`/duplas/${f.duplaId}`}
+        prefetch={false}
+        className="flex min-h-11 items-center gap-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{f.jovem}</span>
+          <span className="block text-xs text-muted-foreground">com {f.mentor}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-sm">{f.encontro}</span>
+          <span className="block text-xs text-[var(--warn-text)]">
+            {f.tipo === "passou" ? "passou da data" : "sem registro"}
+            {dias > 0 && ` há ${dias} ${dias === 1 ? "dia" : "dias"}`}
+          </span>
+        </span>
+        <CaretRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+      </Link>
+    </li>
+  );
+}
+
+function FaltaRegistrar({ faltas, hoje }: { faltas: Falta[]; hoje: Date }) {
+  if (faltas.length === 0)
+    return (
+      <p id="falta-registrar" className="text-sm text-muted-foreground">
+        Nenhum registro em falta.
+      </p>
+    );
+  // âncoras das duas teclas do placar; a que cai no recolhido sobe pro topo
+  const primeiraPassou = faltas.findIndex((f) => f.tipo === "passou");
+  const linha = (f: Falta, i: number) => (
+    <LinhaFalta
+      key={f.duplaId}
+      f={f}
+      hoje={hoje}
+      id={i === primeiraPassou && i < FALTA_VISIVEIS ? "passou-da-data" : undefined}
+    />
+  );
+  return (
+    <section id="falta-registrar" aria-labelledby="falta-titulo" className="scroll-mt-4">
+      <h2 id="falta-titulo" className="text-lg font-semibold tracking-tight">
+        Falta registrar
+      </h2>
+      <div className="mt-2 rounded-xl bg-card px-4 shadow-[var(--shadow-border)]">
+        <ul className="divide-y divide-border/60">
+          {faltas.slice(0, FALTA_VISIVEIS).map(linha)}
+        </ul>
+        {faltas.length > FALTA_VISIVEIS && (
+          <Mais
+            rotulo={`Mais ${faltas.length - FALTA_VISIVEIS}`}
+            className="border-t border-border/60"
+          >
+            <ul id={primeiraPassou >= FALTA_VISIVEIS ? "passou-da-data" : undefined} className="divide-y divide-border/60">
+              {faltas.slice(FALTA_VISIVEIS).map((f, i) => linha(f, i + FALTA_VISIVEIS))}
+            </ul>
+          </Mais>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -193,7 +317,17 @@ export default async function RegistrosPage({
   ]);
   // situação das duplas: o mesmo resumo de /duplas, /agenda e da home, no
   // recorte de turma do painel (a URL é a fonte do recorte)
-  const saude = saudeDoRecorte(todasDuplas, eventos, new Date(), filtros.turma ?? null);
+  const agora = new Date();
+  const saude = saudeDoRecorte(todasDuplas, eventos, agora, filtros.turma ?? null);
+  const faltas = faltasDeRegistro(
+    todasDuplas.filter(
+      (d) =>
+        (!filtros.turma || d.cronograma_id === filtros.turma) &&
+        (!filtros.dupla || d.id === filtros.dupla)
+    ),
+    eventos,
+    agora
+  );
   // pílula de encontro sem registro no escopo não filtra nada — o modal
   // só oferece os nºs que existem de fato (regra de silêncio da 240)
   const encontrosComRegistro = [
@@ -354,6 +488,29 @@ export default async function RegistrosPage({
     pagina: null,
   });
 
+  // quem filtra ou busca quer o resultado na primeira dobra, sem a cobrança
+  const filtrandoRegistros = !!(
+    filtros.encontro ||
+    filtros.avaliacao ||
+    filtros.apoio ||
+    filtros.tardio ||
+    filtros.dificuldade ||
+    filtros.q
+  );
+  const hrefSemFiltroDeRegistro = hrefCom({
+    encontro: null,
+    avaliacao: null,
+    apoio: null,
+    tardio: null,
+    dificuldade: null,
+    q: null,
+    pagina: null,
+  });
+  const ancora = (id: string) =>
+    filtrandoRegistros ? `${hrefSemFiltroDeRegistro}#${id}` : `#${id}`;
+  const semRegistro = faltas.filter((f) => f.tipo === "sem_registro").length;
+  const passaram = faltas.length - semRegistro;
+
   const entradaDe = (r: RegistroResumo): EntradaRegistro => ({
     r,
     tituloEncontro: tituloEncontro(r),
@@ -432,53 +589,54 @@ export default async function RegistrosPage({
   const turmasPainel = cronogramas.filter((c) =>
     cronogramasComDuplas.has(c.id)
   );
-  const pillCls = (ativo: boolean) =>
-    cn(
-      "inline-flex min-h-11 items-center rounded-full px-3 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-7",
-      ativo
-        ? "bg-muted font-semibold text-foreground"
-        : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-    );
-
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* respostas do form semanal externo → encontros + registros
-          (só coord — é exceção à regra "o registro é do mentor") */}
-      <PageHeader
-        title="Registros"
-        meta={
-          souCoord
-            ? "O que os mentores reportaram em cada encontro · todas as duplas"
-            : "O que os mentores reportaram em cada encontro · suas duplas"
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {souCoord && <ImportarRegistrosDialog />}
-            <div
-              role="group"
-              aria-label="Ver o relato de"
-              className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-xs"
+    <div className="mx-auto max-w-5xl space-y-5">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">Registros</h1>
+        {/* respostas do form semanal externo → encontros + registros
+            (só coord — é exceção à regra "o registro é do mentor") */}
+        {souCoord && (
+          <Popover>
+            <PopoverTrigger
+              aria-label="Mais ações"
+              className={buttonVariants({ variant: "outline", size: "icon" })}
             >
-              {(["mentor", "jovem", "ambos"] as const).map((v) => (
-                <Link
-                  key={v}
-                  href={hrefCom({ persp: v === "mentor" ? null : v })}
-                  prefetch={false}
-                  scroll={false}
-                  aria-current={perspectiva === v ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-11 items-center rounded-full px-2.5 transition-colors sm:min-h-7",
-                    perspectiva === v
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {v === "mentor" ? "Mentor" : v === "jovem" ? "Jovem" : "Ambos"}
-                </Link>
-              ))}
-            </div>
-          </div>
-        }
+              <DotsThree size={20} weight="bold" aria-hidden />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-auto p-2">
+              <ImportarRegistrosDialog />
+            </PopoverContent>
+          </Popover>
+        )}
+      </header>
+
+      <Placar
+        rotulo="Situação dos registros"
+        itens={[
+          {
+            id: "sem",
+            n: semRegistro,
+            rotulo: semRegistro === 1 ? "dupla sem registro" : "duplas sem registro",
+            tom: "atencao",
+            href: ancora("falta-registrar"),
+          },
+          {
+            id: "passou",
+            n: passaram,
+            rotulo: passaram === 1 ? "dupla com data vencida" : "duplas com data vencida",
+            tom: "atencao",
+            href: ancora("passou-da-data"),
+          },
+          // o alerta é do papel inteiro: o link abre a mesma contagem, sem recorte
+          {
+            id: "apoio",
+            n: alertas.apoio,
+            rotulo: "pedem apoio",
+            tom: "apoio",
+            href: `/registros?apoio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`,
+          },
+          { id: "registrados", n: total, rotulo: "registrados" },
+        ]}
       />
 
       <RegistrosFiltros
@@ -492,176 +650,101 @@ export default async function RegistrosPage({
         perspectiva={perspectiva}
       />
 
-      {/* Panorama do ciclo (REALIZA-198): o recorte turma×período é param de
-          URL (links de verdade — Cmd+click, back/forward e aria-current de
-          graça, mesma gramática do "Agrupar"); métrica das barras e modo da
-          linha são estado local DENTRO do painel. Os gráficos leem o escopo
-          inteiro via getRegistrosPanorama — nunca a fatia paginada de 100 */}
-      <section aria-labelledby="panorama-titulo" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <h2
-            id="panorama-titulo"
-            className="text-base font-semibold"
-          >
-            Panorama do ciclo
-          </h2>
-          {turmasPainel.length > 1 && (
+      {!filtrandoRegistros && <FaltaRegistrar faltas={faltas} hoje={agora} />}
+
+      {/* gráficos leem o escopo inteiro via getRegistrosPanorama — nunca a
+          fatia paginada de 100 */}
+      <Mais rotulo="Gráficos do ciclo" className="border-y border-border/60">
+        <div className="space-y-4">
+          <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+            <PanoramaDoCiclo filtros={filtros} hoje={hoje} saude={saude} />
+          </Suspense>
+          {/* telemetria do form (REALIZA-217): só coordenação — a query já
+              devolve null pra supervisor, o gate deixa isso explícito */}
+          {souCoord && (
+            <Suspense fallback={<Skeleton className="h-16 w-full" />}>
+              <MetricasRegistroSection souCoord={souCoord} />
+            </Suspense>
+          )}
+        </div>
+      </Mais>
+
+      {(total > 0 || alertas.tardios > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 className="text-lg font-semibold tracking-tight">Registrados</h2>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {temFiltro ? (
+                <Link
+                  href={hrefLimpo}
+                  scroll={false}
+                  className={cn(LINK_LINHA, "text-foreground")}
+                >
+                  {total} {total === 1 ? "registro" : "registros"}
+                </Link>
+              ) : (
+                <span>
+                  {total} {total === 1 ? "registro" : "registros"}
+                </span>
+              )}
+              {itens.length < total && ` · mostrando ${itens.length}`}
+              {alertas.tardios > 0 && (
+                <>
+                  {" · "}
+                  <Link
+                    href={`/registros?tardio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
+                    scroll={false}
+                    aria-current={filtros.tardio ? "true" : undefined}
+                    className={LINK_LINHA}
+                  >
+                    {alertas.tardios}{" "}
+                    {alertas.tardios === 1 ? "tardio" : "tardios"}
+                  </Link>
+                </>
+              )}
+              {/* atalho de triagem: um toque liga a prioridade (ou volta pras
+                  recentes); a escolha completa mora nos filtros */}
+              {ordenados.length > 1 && (
+                <>
+                  {" · "}
+                  <Link
+                    href={hrefCom({ ordem: ordem === "recentes" ? "prioridade" : null })}
+                    scroll={false}
+                    className={LINK_LINHA}
+                  >
+                    {ordem !== "recentes" ? "voltar a mais recentes" : "ordenar por prioridade"}
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <div
               role="group"
-              aria-label="Recortar por turma"
-              className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
+              aria-label="Ver o relato de"
+              className="inline-flex items-center rounded-full bg-muted p-0.5 text-xs shadow-[var(--trilho)]"
             >
-              <span className="text-xs text-muted-foreground">Turma:</span>
-              <div className="inline-flex items-center gap-0.5 rounded-full border bg-card p-0.5">
+              {(["mentor", "jovem", "ambos"] as const).map((v) => (
                 <Link
-                  href={hrefCom({ turma: null, pagina: null })}
+                  key={v}
+                  href={hrefCom({ persp: v === "mentor" ? null : v })}
                   prefetch={false}
                   scroll={false}
-                  aria-current={!filtros.turma ? "page" : undefined}
-                  className={pillCls(!filtros.turma)}
+                  aria-current={perspectiva === v ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-11 items-center rounded-full px-2.5 transition-colors sm:min-h-8",
+                    perspectiva === v
+                      ? "bg-(--tecla-fundo) shadow-[var(--tecla)]"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
                 >
-                  Todas
+                  {v === "mentor" ? "Mentor" : v === "jovem" ? "Jovem" : "Ambos"}
                 </Link>
-                {turmasPainel.map((c) => {
-                  // WCAG 2.5.3 (label in name): o nome acessível precisa
-                  // conter o texto visível — "Turma 1 (T1)" cobre o chip
-                  // "T1"; quando sigla = nome (turma livre) não repete
-                  const curta = turmaCurta(c.turma);
-                  const longa = turmaLonga(c.turma);
-                  return (
-                    <Link
-                      key={c.id}
-                      href={hrefCom({ turma: c.id, pagina: null })}
-                      prefetch={false}
-                      scroll={false}
-                      aria-label={longa === curta ? curta : `${longa} (${curta})`}
-                      aria-current={filtros.turma === c.id ? "page" : undefined}
-                      className={pillCls(filtros.turma === c.id)}
-                    >
-                      {curta}
-                    </Link>
-                  );
-                })}
-              </div>
+              ))}
             </div>
-          )}
-          <div
-            role="group"
-            aria-label="Recortar por período"
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5"
-          >
-            <span className="text-xs text-muted-foreground">Período:</span>
-            <div className="inline-flex items-center gap-0.5 rounded-full border bg-card p-0.5">
-              {PERIODO_REGISTROS_OPCOES.map((o) => {
-                const ativo =
-                  (filtros.periodo ?? "ciclo") === o.valor;
-                return (
-                  <Link
-                    key={o.valor}
-                    href={hrefCom({
-                      periodo: o.valor === "ciclo" ? null : o.valor,
-                      pagina: null,
-                    })}
-                    prefetch={false}
-                    scroll={false}
-                    aria-current={ativo ? "page" : undefined}
-                    className={pillCls(ativo)}
-                  >
-                    {o.valor !== "ciclo" ? (
-                      // no celular as três opções cabem numa linha só
-                      <>
-                        <span className="max-sm:sr-only">Últimas </span>
-                        {o.rotulo.replace("Últimas ", "")}
-                      </>
-                    ) : (
-                      o.rotulo
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
+            <RegistrosAgrupar grupo={grupo} hrefs={hrefsGrupo} />
           </div>
         </div>
-        <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-          <PanoramaDoCiclo filtros={filtros} hoje={hoje} saude={saude} />
-        </Suspense>
-      </section>
-
-      {/* telemetria do form (REALIZA-217): tempo e abandono do
-          preenchimento, só pra coordenação — a query já devolve null pra
-          supervisor, o gate aqui deixa isso explícito */}
-      {souCoord && (
-        <Suspense fallback={<Skeleton className="h-16 w-full" />}>
-          <MetricasRegistroSection souCoord={souCoord} />
-        </Suspense>
-      )}
-
-      {/* cabeçalho da lista: contador operacional à esquerda (clicar num
-          número aplica o filtro correspondente), controle de agrupamento
-          à direita — agrupar é visão, não filtro, então sai da barra */}
-      {(total > 0 || alertas.apoio > 0 || alertas.tardios > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-          {temFiltro ? (
-            <Link
-              href={hrefLimpo}
-              scroll={false}
-              className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground"
-            >
-              {total} {total === 1 ? "registro" : "registros"}
-            </Link>
-          ) : (
-            <span className="font-medium text-foreground">
-              {total} {total === 1 ? "registro" : "registros"}
-            </span>
-          )}
-          {itens.length < total && ` · mostrando ${itens.length}`}
-          {alertas.apoio > 0 && (
-            <>
-              {" · "}
-              <Link
-                href={`/registros?apoio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
-                scroll={false}
-                aria-current={filtros.apoio ? "true" : undefined}
-                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--danger-text)] underline underline-offset-4 transition-colors hover:text-[var(--danger)]/80"
-              >
-                {alertas.apoio}{" "}
-                {alertas.apoio === 1 ? "apoio em aberto" : "apoios em aberto"}
-              </Link>
-            </>
-          )}
-          {alertas.tardios > 0 && (
-            <>
-              {" · "}
-              <Link
-                href={`/registros?tardio=1${perspectiva !== "mentor" ? `&persp=${perspectiva}` : ""}`}
-                scroll={false}
-                aria-current={filtros.tardio ? "true" : undefined}
-                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-[var(--warn-text)] underline underline-offset-4 transition-colors hover:text-[var(--warn-text)]/80"
-              >
-                {alertas.tardios}{" "}
-                {alertas.tardios === 1 ? "registro tardio" : "registros tardios"}
-              </Link>
-            </>
-          )}
-          {/* atalho de triagem: um clique liga a prioridade (ou volta pras
-              recentes de qualquer ordem alternativa); a escolha completa
-              mora no modal de filtros */}
-          {ordenados.length > 1 && (
-            <>
-              {" · "}
-              <Link
-                href={hrefCom({ ordem: ordem === "recentes" ? "prioridade" : null })}
-                scroll={false}
-                className="-my-3 inline-flex min-h-11 items-center font-medium sm:-my-1.5 sm:min-h-8 text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground"
-              >
-                {ordem !== "recentes" ? "voltar a mais recentes" : "ordenar por prioridade"}
-              </Link>
-            </>
-          )}
-        </p>
-        <RegistrosAgrupar grupo={grupo} hrefs={hrefsGrupo} />
-      </div>
       )}
 
       {ordenados.length === 0 ? (
@@ -671,7 +754,7 @@ export default async function RegistrosPage({
             aria-hidden
             className="text-muted-foreground/50"
           />
-          <p className="mt-3 font-medium">
+          <p className="mt-3">
             {temFiltro
               ? "Nenhum registro com esses filtros."
               : souCoord

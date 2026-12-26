@@ -22,12 +22,7 @@ import {
   getTrilhasDosJovens,
 } from "@/lib/queries-especialista";
 import type { SolicitacaoEspecialista } from "@/lib/types";
-import {
-  cronogramaVigente,
-  eventoDaSemana,
-  eventosDoCronograma,
-  toDateStr,
-} from "@/lib/ciclo";
+import { toDateStr } from "@/lib/ciclo";
 import { deriveAgendaMinha } from "@/lib/agenda-minha";
 import { dataIsoOk } from "@/lib/gerador-cronograma";
 import { duplaSupervisionada } from "@/lib/auxiliar-escopo";
@@ -39,12 +34,9 @@ import {
 import { turmaDaDupla } from "@/lib/turma";
 import { abasDaAgenda, PAINEL_AGENDA, idDaAba } from "@/lib/agenda-abas";
 import { AbasAgenda } from "@/components/agenda-abas";
-import { AgendaAuxiliar, CabecalhoAuxiliar } from "@/components/agenda-auxiliar";
+import { AgendaAuxiliar } from "@/components/agenda-auxiliar";
 import { AgendaCalendarioLazy } from "@/components/agenda-calendario-lazy";
-import {
-  AgendaCoordenacao,
-  CabecalhoCoordenacao,
-} from "@/components/agenda-coordenacao";
+import { AgendaCoordenacao } from "@/components/agenda-coordenacao";
 import { AgendaEspecialista } from "@/components/agenda-especialista";
 import { AgendaEspHorarios } from "@/components/agenda-especialista-horarios";
 import { AgendaMinha } from "@/components/agenda-minha";
@@ -164,16 +156,6 @@ export default async function AgendaPage({
     <FaixaTurmaFoco foco={foco?.turma ?? null} hrefTodas="/agenda?turma=todas" />
   );
 
-  // "semana do encontro" é do cronograma vigente (o default da tela) — na
-  // união dos calendários, semana de T1 e T2 se embaralhariam. Ela alimenta
-  // só a inicialização/deep-link do calendário: dentro dele o "atual" é
-  // recomputado do cronograma selecionado. Com turma em foco o vigente é
-  // o DELA (a semana destacada é da turma que a pessoa está trabalhando)
-  const vigente = cronogramaVigente(cronogramasCtx, agora);
-  const eventosVigente = vigente
-    ? eventosDoCronograma(eventos, vigente.id)
-    : eventos;
-  const semana = eventoDaSemana(eventosVigente, agora);
   const temEspecialista = duplas.some((d) => d.trilha === "especialista");
   // Quem tem o papel de especialista carrega a agenda própria (grade,
   // exceções, fila) — papel efetivo, não primário: o híbrido DPP também
@@ -554,34 +536,19 @@ export default async function AgendaPage({
   for (const p of presencasLista)
     (presencasPorEvento[p.ciclo_evento_id] ??= {})[p.profile_id] = p.presente;
 
-  // o calendário é superfície de mais de um papel: o header acompanha a
-  // superfície de onde a pessoa veio, pra trocar de aba não reescrever o h1
-  const cabecalhoCalendario =
-    !papelStaff || visao === "dpp" ? (
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Agenda</h1>
-          {subtituloDpp}
-        </div>
-        {/* staff+mentor com ?visao=dpp: a superfície abaixo segue sendo a
-            de equipe (o calendário decide por papel, não por ?visao=) —
-            o seletor de contexto vale pra ela também */}
+  return (
+    <div className="space-y-4">
+      {/* um seletor de turma só: o do cabeçalho */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">
+          Agenda
+          {/* no celular a palavra basta: o seletor precisa da mesma linha */}
+          {me?.role === "coordenacao" && visao !== "dpp" && (
+            <span className="max-sm:sr-only"> do programa</span>
+          )}
+        </h1>
         {seletorTurma}
       </header>
-    ) : me?.role === "coordenacao" ? (
-      <CabecalhoCoordenacao hoje={hoje} seletor={seletorTurma} />
-    ) : (
-      <CabecalhoAuxiliar
-        duplas={supervisionadasCtx}
-        hoje={hoje}
-        seletor={seletorTurma}
-      />
-    );
-
-  return (
-    <div className="space-y-6">
-      {cabecalhoCalendario}
-      {foco?.turma && faixaTurma}
       <AbasAgenda abas={abas} ativa="calendario" neutra={!papelStaff || visao === "dpp"} />
       <div
         id={PAINEL_AGENDA}
@@ -605,7 +572,6 @@ export default async function AgendaPage({
             espEventos={espEventos}
             materiais={materiaisVisiveis}
             hoje={hoje}
-            semanaId={semana?.id ?? null}
             diaInicial={diaInicial}
             janelaInicial={janelaInicial}
             duplas={duplasCtx}

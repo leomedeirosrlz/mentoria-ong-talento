@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ExitItem, ExitList } from "@/components/motion";
 import { formatDiaMes } from "@/lib/ciclo";
+import { cn } from "@/lib/utils";
 
 export type MuralNota = {
   id: string;
@@ -148,8 +149,10 @@ export function PessoaMural({
               }
             }}
             maxLength={10000}
-            rows={3}
-            placeholder={`Escreva uma nota sobre ${nomePessoa.split(" ")[0]}: observação, combinado, contexto…`}
+            rows={1}
+            // uma linha até a pessoa tocar; com rascunho, fica aberto
+            className={cn("min-h-11 py-2.5 focus:min-h-24", texto && "min-h-24")}
+            placeholder={`Nota sobre ${nomePessoa.split(" ")[0]}`}
             aria-label="Nova nota"
           />
           {/* sinal de vida só enquanto publica — o auto-save em si não
@@ -167,7 +170,6 @@ export function PessoaMural({
       {notas.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nenhuma nota sua ainda.
-          {podeAnotar && " Observações e combinados sobre a pessoa ficam aqui."}
         </p>
       ) : (
         <ul className="space-y-3">

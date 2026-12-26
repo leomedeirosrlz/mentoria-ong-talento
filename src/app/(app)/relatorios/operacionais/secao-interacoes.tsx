@@ -9,6 +9,9 @@ import {
   RelatorioSecaoTopo,
   RelatorioTabela,
 } from "./relatorio-secao";
+import { Mais } from "@/components/ui/mais";
+import { Placar } from "@/components/ui/placar";
+import { Barras } from "./barras";
 
 // Seção "Interações" (REALIZA-389): o resumo responde "quanto a equipe
 // registrou no recorte e por onde"; a lista leva à ficha da dupla do gesto.
@@ -58,63 +61,34 @@ export function SecaoInteracoes({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
-            {/* o volume de trabalho de acompanhamento */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Gestos registrados</h3>
-              <p className="mt-2 text-sm">
-                <b className="text-base font-semibold tabular-nums">
-                  {itens.length}
-                </b>
-                <span className="text-muted-foreground">
-                  {" "}
-                  {itens.length === 1 ? "interação" : "interações"} no
-                  recorte
-                </span>
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {ultimos7 === 0
-                  ? "nenhuma na última semana"
-                  : `${ultimos7} na última semana`}
-              </p>
-              {canais.length > 0 && (
-                <dl className="mt-4 space-y-1.5 border-t border-border/60 pt-3">
-                  <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                    por canal
-                  </dt>
-                  {canais.map(([canal, n]) => (
-                    <div
-                      key={canal}
-                      className="flex items-baseline justify-between gap-3 text-sm"
-                    >
-                      <dd>{canal}</dd>
-                      <dd className="font-semibold tabular-nums">{n}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
+          <Placar
+            rotulo="Contatos registrados"
+            itens={[
+              { id: "total", n: itens.length, rotulo: itens.length === 1 ? "contato" : "contatos" },
+              { id: "semana", n: ultimos7, rotulo: "na última semana" },
+            ]}
+          />
 
-            {/* o tipo de gesto que domina */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Por tipo</h3>
-              <dl className="mt-3 space-y-1.5">
-                {tipos.map(([tipo, n]) => (
-                  <div
-                    key={tipo}
-                    className="flex items-baseline justify-between gap-3 text-sm"
-                  >
-                    <dd className="min-w-0">{tipo}</dd>
-                    <dd className="font-semibold tabular-nums">{n}</dd>
+          <div>
+            <Barras
+              titulo={`Tipo mais comum: ${tipos[0][0]}`}
+              itens={tipos.map(([rotulo, n]) => ({ rotulo, n }))}
+            />
+            <Mais rotulo="Por canal">
+              <dl className="space-y-1.5">
+                {canais.map(([canal, n]) => (
+                  <div key={canal} className="flex justify-between gap-3 text-sm">
+                    <dt>{canal}</dt>
+                    <dd className="tabular-nums">{n}</dd>
                   </div>
                 ))}
               </dl>
-            </div>
+            </Mais>
           </div>
 
           {/* o log, mais recente primeiro */}
           <div>
-            <h3 className="mb-2 text-sm font-semibold">
+            <h3 className="mb-2 text-lg font-semibold tracking-tight">
               Registro ({lista.length})
             </h3>
             <RelatorioLista>

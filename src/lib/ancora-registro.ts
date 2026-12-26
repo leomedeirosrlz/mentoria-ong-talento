@@ -12,3 +12,11 @@ export function abrirAncoraRegistro(encontroId: string) {
   window.history.pushState(null, "", `#registrar-${encontroId}`);
   window.dispatchEvent(new Event("realiza:hash"));
 }
+
+/** Endereço do formulário de registro. `de` é a tela pra onde a pessoa volta.
+ *  A âncora `#registrar-{id}` segue valendo pra lembretes já enviados e pro
+ *  clique dentro da própria ficha. */
+export function hrefRegistrar(duplaId: string, encontroId: string, de?: string) {
+  const rota = `/duplas/${duplaId}/registrar/${encontroId}`;
+  return de ? `${rota}?de=${encodeURIComponent(de)}` : rota;
+}

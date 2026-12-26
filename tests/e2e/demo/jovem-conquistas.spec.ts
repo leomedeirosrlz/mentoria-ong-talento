@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { entrarNaDemo, expect, test } from "../helpers";
 
-// 016 + 024 + REALIZA-529 — "Suas conquistas" no perfil do jovem: nível
-// por tempo de programa, estante aberta, famílias com tiers e as que ainda
-// vêm em silhueta e sem cadeado; as faixas ficam recolhidas. Spec 042: a
+// 016 + 024 + REALIZA-529 — conquistas no perfil do jovem: nível por tempo
+// de programa, grupos fechados (um aberto por vez), famílias com tiers e as
+// que ainda vêm em silhueta e sem cadeado; as faixas abrem no nível. Spec 042: a
 // conquista nova espera o toque num cartão e comemora em tela cheia. Os selos são cenas isométricas em canvas
 // (src/lib/selos); o jovem escolhe até 3 pra mostrar ao lado da foto, sem
 // caixa em volta. Toda peça abre o detalhe.
@@ -26,13 +26,16 @@ test.describe("demo — conquistas do jovem", () => {
     await entrarNaDemo(page, "mentorado");
   });
 
-  /** Abre uma expansão do card pelo título (fechada por padrão). */
-  async function abrir(page: Page, titulo: string) {
+  /** O grupo de conquistas, já aberto. Um por vez: os outros fecham. */
+  async function abrirGrupo(page: Page, nome: string) {
     const card = page.locator("section#conquistas");
-    const gatilho = card.getByRole("button", { name: new RegExp(`^${titulo}`) });
+    const gatilho = card.getByRole("button", { name: new RegExp(`^${nome}`) });
     if ((await gatilho.getAttribute("aria-expanded")) !== "true")
       await gatilho.click();
-    return card;
+    return card
+      .getByRole("list", { name: "Grupos de conquistas" })
+      .locator(":scope > li")
+      .filter({ has: page.getByRole("button", { name: new RegExp(`^${nome}`) }) });
   }
 
   test("nível: Constância, régua das 4 faixas e o que falta em contagem", async ({
@@ -43,13 +46,14 @@ test.describe("demo — conquistas do jovem", () => {
     await expect(
       card.getByRole("button", { name: "Seu nível Constância" })
     ).toBeVisible();
-    await expect(card.getByText("Próximo nível: Veterania")).toBeVisible();
     await expect(
       card.getByRole("progressbar", { name: "Encontros: 4 de 8" })
     ).toBeVisible();
-    await expect(card.getByText(/^Faltam 4 encontros e \d+ dias$/)).toBeVisible();
+    await expect(
+      card.getByText(/^Faltam 4 encontros e \d+ dias para Veterania$/)
+    ).toBeVisible();
 
-    await abrir(page, "Faixas de nível");
+    await card.getByRole("button", { name: "Seu nível Constância" }).click();
     const faixas = card
       .getByRole("list", { name: "Faixas de nível" })
       .getByRole("listitem");
@@ -87,26 +91,38 @@ test.describe("demo — conquistas do jovem", () => {
     ).toBeVisible();
   });
 
-  test("estante aberta, próxima em destaque e faixas recolhidas", async ({
+  test("grupos fechados com contagem, próxima na linha e um aberto por vez", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
     const card = page.locator("section#conquistas");
-    const estante = card.getByRole("list", { name: "Estante" });
+    const grupos = card
+      .getByRole("list", { name: "Grupos de conquistas" })
+      .locator(":scope > li");
+    await expect(grupos).toHaveCount(4);
+    for (const g of await grupos.all()) {
+      const gatilho = g.getByRole("button").first();
+      await expect(gatilho).toHaveAttribute("aria-expanded", "false");
+      await expect(gatilho).toContainText(/\d+ de \d+/);
+      expect((await gatilho.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+    }
+    await expect(
+      card.getByRole("button", { name: /^Encontros.*Faltam 4 encontros para Metade do caminho/ })
+    ).toBeVisible();
+    await expect(card.getByRole("list", { name: "Faixas de nível" })).toBeHidden();
+
+    const encontros = await abrirGrupo(page, "Encontros");
+    const estante = encontros.getByRole("list", { name: "Estante" });
     await expect(estante.getByText("Primeiro encontro")).toBeVisible();
     await expect(estante.getByText("Metade do caminho")).toHaveCount(0);
-    const futuras = card.getByRole("list", { name: "Ainda por vir" });
+    const futuras = encontros.getByRole("list", { name: "Ainda por vir" });
     await expect(futuras.getByText("Metade do caminho")).toBeVisible();
     await expect(futuras.getByText("Reta final")).toBeVisible();
-    await expect(futuras.getByText("Primeiro encontro")).toHaveCount(0);
-    await expect(card.getByText(/^\d+ de \d+$/).last()).toBeVisible();
-    await expect(
-      card.getByRole("button", { name: /^Próxima: Metade do caminho\. Faltam 4/ })
-    ).toBeVisible();
-    await expect(
-      card.getByRole("list", { name: "Faixas de nível" })
-    ).toBeHidden();
+
+    await abrirGrupo(page, "Avaliações");
+    await expect(estante).toHaveCount(0);
     await expect(card.getByText(/cadeado|bloquead/i)).toHaveCount(0);
+
     // conquistas vêm antes dos dados pessoais
     const dados = page.getByRole("heading", { name: "Seus dados" });
     expect((await card.boundingBox())!.y).toBeLessThan(
@@ -114,17 +130,29 @@ test.describe("demo — conquistas do jovem", () => {
     );
   });
 
+  test("grupo abre e fecha pelo teclado", async ({ page }) => {
+    await page.goto("/jovem/perfil");
+    const gatilho = page
+      .locator("section#conquistas")
+      .getByRole("button", { name: /^Plano e metas/ });
+    await gatilho.focus();
+    await page.keyboard.press("Enter");
+    await expect(gatilho).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Space");
+    await expect(gatilho).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("selos são canvas locais: ganho em cor, futuro apagado e parado", async ({
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = page.locator("section#conquistas");
+    const card = await abrirGrupo(page, "Encontros");
     const estante = card.getByRole("list", { name: "Estante" });
     const futuras = card.getByRole("list", { name: "Ainda por vir" });
 
     // nenhum <img> externo: o desenho nasce no canvas, sem CDN
     await expect(card.locator("img")).toHaveCount(0);
-    expect(await estante.locator("canvas").count()).toBeGreaterThan(3);
+    expect(await estante.locator("canvas").count()).toBeGreaterThan(2);
     await expect(futuras.locator("canvas").first()).toHaveClass(/grayscale/);
     await expect(estante.locator("canvas").first()).not.toHaveClass(/grayscale/);
 
@@ -145,7 +173,7 @@ test.describe("demo — conquistas do jovem", () => {
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = page.locator("section#conquistas");
+    const card = await abrirGrupo(page, "Encontros");
 
     await card.getByRole("button", { name: /^Primeiro encontro/ }).click();
     let dialog = page.getByRole("dialog");
@@ -170,7 +198,7 @@ test.describe("demo — conquistas do jovem", () => {
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = page.locator("section#conquistas");
+    const card = await abrirGrupo(page, "Encontros");
     await expect(
       card.getByRole("button", { name: /^Primeiro encontro Conquistada em \d{2} de / })
     ).toBeVisible();
@@ -355,10 +383,8 @@ test.describe("demo — conquistas do jovem", () => {
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/jovem/perfil");
-    await page
-      .locator("section#conquistas")
-      .getByRole("button", { name: /^Não faltou/ })
-      .click();
+    const grupo = await abrirGrupo(page, "Encontros");
+    await grupo.getByRole("button", { name: /^Não faltou/ }).click();
     await page.getByRole("button", { name: "Ver de novo" }).click();
     const festa = page.getByRole("dialog", { name: "Não faltou" }).last();
     // sem movimento: a peça já chega acesa, com o botão
@@ -373,12 +399,12 @@ test.describe("demo — conquistas do jovem", () => {
     page,
   }) => {
     await page.goto("/jovem/perfil");
-    const card = page.locator("section#conquistas");
-    const estante = card.getByRole("list", { name: "Estante" });
-
     // tiers ganhos da Bia: presença 1 (4 seguidos) e perfil (ficha cheia)
+    const participacao = await abrirGrupo(page, "Participação");
+    await expect(participacao.getByText("Cara do lugar")).toBeVisible();
+    const encontros = await abrirGrupo(page, "Encontros");
+    const estante = encontros.getByRole("list", { name: "Estante" });
     await expect(estante.getByText("Não faltou")).toBeVisible();
-    await expect(estante.getByText("Cara do lugar")).toBeVisible();
 
     // o detalhe mostra a escada inteira: ganho carimbado, próximo com a
     // linha honesta e o topo só com o critério
@@ -398,16 +424,17 @@ test.describe("demo — conquistas do jovem", () => {
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // futura da família mostra o PRÓXIMO tier com o progresso honesto
-    const futuras = card.getByRole("list", { name: "Ainda por vir" });
-    await futuras.getByRole("button", { name: /^Voz constante/ }).click();
+    // o próximo degrau de família já ganha não vira silhueta: o progresso
+    // honesto mora no detalhe da peça ganha
+    const avaliacoes = await abrirGrupo(page, "Avaliações");
+    await expect(avaliacoes.getByRole("button", { name: /^Voz constante/ })).toHaveCount(0);
+    await avaliacoes.getByRole("button", { name: /^Voz treinada/ }).click();
     const d2 = page.getByRole("dialog");
-    await expect(d2.getByText("Enviar 15 avaliações de encontro")).toBeVisible();
     await expect(
       d2.getByText("Faltam 10 avaliações enviadas", { exact: true })
     ).toBeVisible();
     await expect(
-      d2.getByRole("progressbar", { name: "Progresso: 5 de 15" })
+      d2.getByRole("progressbar", { name: "Progresso para o próximo degrau: 5 de 15" })
     ).toBeVisible();
     await expect(d2.getByRole("list", { name: "Degraus da conquista" })).toBeVisible();
   });
@@ -443,5 +470,55 @@ test.describe("demo — conquistas do jovem", () => {
     const a = await h();
     await page.waitForTimeout(700);
     expect(await h()).toBe(a);
+  });
+
+  test("tocar na linha do WhatsApp abre a edição com o foco no campo", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/jovem/perfil");
+    const linha = page.getByRole("button", { name: /^WhatsApp \(11\)/ });
+    await linha.click();
+    const folha = page.getByRole("dialog", { name: "WhatsApp" });
+    const campo = folha.getByRole("textbox", { name: "Seu WhatsApp" });
+    await expect(campo).toBeFocused();
+    await expect(campo).toHaveAttribute("inputmode", "tel");
+    expect((await campo.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    await expect(folha.getByRole("button", { name: "Salvar" })).toBeInViewport();
+
+    // na demonstração nada é gravado: o aviso aparece e a folha continua
+    await folha.getByRole("button", { name: "Salvar" }).click();
+    await expect(
+      page.getByText(/modo demonstração/i).last()
+    ).toBeVisible();
+    await expect(folha).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(linha).toBeFocused();
+  });
+
+  test("Completar abre o primeiro dado que falta", async ({ page }) => {
+    await page.goto("/jovem/perfil");
+    await expect(page.getByText("Faltam 2 dados")).toBeVisible();
+    await page.getByRole("button", { name: "Completar" }).click();
+    const folha = page.getByRole("dialog", { name: "Endereço" });
+    await expect(folha.locator('[name="cep"]')).toBeFocused();
+    await expect(
+      folha.getByRole("button", { name: "Salvar e continuar" })
+    ).toBeVisible();
+  });
+
+  test("a página cabe em cerca de duas telas e a rede abre no toque", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/jovem/perfil");
+    await expect(page.locator("section#conquistas")).toBeVisible();
+    const altura = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(altura).toBeLessThanOrEqual(844 * 2.3);
+    const rede = page.getByRole("button", { name: /^Sua rede/ });
+    await expect(page.getByText("Conhecer especialistas")).toBeHidden();
+    await rede.click();
+    await expect(page.getByRole("link", { name: /Conhecer especialistas/ })).toBeVisible();
   });
 });

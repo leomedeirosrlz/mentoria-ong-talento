@@ -130,6 +130,7 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     // as rotinas moram todas no ⋯
     await page.getByRole("button", { name: "Mais ações da dupla" }).click();
     await expect(page.getByRole("menuitem")).toHaveText([
+      "Agendar outro encontro",
       "Remarcar 4º encontro",
       "Pedir apoio",
       "Sugerir especialista pro jovem",
@@ -155,10 +156,16 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await entrarNaDemo(page, "mentor_dpp");
     await page.goto(`/duplas/${DUPLA_OK}`);
 
-    // a remarcação é rotina em linha (barra: primária + até duas), com o
-    // rótulo "Remarcar Nº encontro" — o slot cheio fica no title do dialog
-    const item = page.getByRole("button", { name: /^Remarcar \d+º encontro$/ });
-    await expect(item).toBeVisible();
+    // com um encontro marcado não há primária: remarcar e adiantar outro
+    // moram no ⋯, nunca como botão do cabeçalho
+    await expect(
+      page.getByRole("button", { name: /^Remarcar \d+º encontro$/ })
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: "Mais ações da dupla" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Agendar outro encontro" })
+    ).toBeVisible();
+    const item = page.getByRole("menuitem", { name: /^Remarcar \d+º encontro$/ });
 
     await item.click();
     // o dialog mora fora do popup e já abre em modo remarcação
@@ -180,9 +187,9 @@ test.describe("demo — ações de segunda ordem da ficha", () => {
     await entrarNaDemo(page, "mentor_especialista");
     await page.goto(`/duplas/${DUPLA_ESP1}`);
 
-    // "Remarcar sessão" também é rotina em linha
-    const item = page.getByRole("button", { name: "Remarcar sessão", exact: true });
-    await expect(item).toBeVisible();
+    // "Remarcar sessão" também mora no ⋯
+    await page.getByRole("button", { name: "Mais ações da dupla" }).click();
+    const item = page.getByRole("menuitem", { name: "Remarcar sessão", exact: true });
 
     await item.click();
     const dialog = page.getByRole("dialog");

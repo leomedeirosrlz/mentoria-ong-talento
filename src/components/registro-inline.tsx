@@ -52,7 +52,9 @@ export function RegistroInline({
   const aberto = forcado ?? hashBate;
   // abriu pelo hash (deep link ou navegação de fora), não por clique local
   const abriuPeloHash = forcado === null && hashBate;
-  const abertoAnt = useRef(aberto);
+  // começa em falso: quem chega pelo link monta o card já aberto, e isso
+  // também conta como abrir
+  const abertoAnt = useRef(false);
 
   // O clique no CTA também dispara hashchange depois de abrir localmente; a
   // transição só conta quando `aberto` vai de falso pra verdadeiro e veio do
@@ -61,6 +63,16 @@ export function RegistroInline({
     const abriu = aberto && !abertoAnt.current;
     abertoAnt.current = aberto;
     if (!abriu || !abriuPeloHash) return;
+    // o form chega em chunk próprio (RegistroFormLazy): se o campo ainda não
+    // existe, o foco espera ele montar
+    let observador: MutationObserver | undefined;
+    const focar = () => {
+      const campo = primeiroCampo(
+        document.getElementById(`registro-form-${encontroId}`)
+      );
+      campo?.focus({ preventScroll: true });
+      return !!campo;
+    };
     // rAF: o form monta no mesmo commit, mas o alvo só ganha altura depois
     const frame = requestAnimationFrame(() => {
       const card = document.getElementById(`registrar-${encontroId}`);
@@ -72,14 +84,17 @@ export function RegistroInline({
         block: "start",
         behavior: reduzir ? "auto" : "smooth",
       });
-      primeiroCampo(
-        document.getElementById(`registro-form-${encontroId}`)
-      )?.focus({ preventScroll: true });
+      if (focar()) return;
+      observador = new MutationObserver(() => {
+        if (focar()) observador?.disconnect();
+      });
+      observador.observe(card, { childList: true, subtree: true });
     });
     // StrictMode roda o efeito duas vezes: desfazer a marca deixa a 2ª passada
     // enxergar a abertura de novo
     return () => {
       cancelAnimationFrame(frame);
+      observador?.disconnect();
       abertoAnt.current = false;
     };
   }, [aberto, abriuPeloHash, encontroId]);

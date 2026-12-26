@@ -11,6 +11,10 @@ test("demo /ia: seção Modelo de IA mostra o roteador com dados de exemplo", as
 }) => {
   await entrarNaDemo(page, "coordenacao");
   await page.goto("/ia");
+  await expect(
+    page.getByRole("heading", { name: /^(Respondendo|Sem respostas)/ })
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Qual modelo responde/ }).click();
 
   const secao = page.getByRole("region", { name: "Modelo de IA" });
   await expect(secao).toBeVisible();

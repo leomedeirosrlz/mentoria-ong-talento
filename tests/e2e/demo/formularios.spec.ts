@@ -52,6 +52,8 @@ test.describe("demo — /formularios separa customs de instrumentos", () => {
       hasText: "Instrumentos do sistema",
     });
     await expect(sec).toBeVisible();
+    // recolhida: a coordenação vem pelos formulários dela
+    await sec.getByRole("button", { name: /Instrumentos do sistema/ }).click();
     // +1: o Checklist de competências do mentor (0190) também é sistema
     await expect(sec.getByRole("listitem")).toHaveCount(3);
     for (const titulo of [

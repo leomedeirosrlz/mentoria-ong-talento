@@ -45,9 +45,9 @@ import { getConsumoPlanoIa, getPainelIa } from "@/lib/ia/queries";
 import { AbasAgenda } from "@/components/agenda-abas";
 import { IaEvals } from "@/components/ia-evals";
 import { IaLimparEventos } from "@/components/ia-limpar-eventos";
-import { PageHeader } from "@/components/page-header";
 import { LizaDormindo } from "@/components/liza/liza-dormindo";
 import { buttonVariants } from "@/components/ui/button";
+import { Mais } from "@/components/ui/mais";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BarraSegmentada, GraficoTempo, type PontoGrafico } from "@/components/viz";
 import { cn } from "@/lib/utils";
@@ -173,21 +173,10 @@ function GrupoChips({ rotulo, children }: { rotulo: string; children: React.Reac
   );
 }
 
-function Secao({
-  titulo, children, className,
-}: { titulo: string; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={cn("rounded-xl border border-border bg-card p-4 sm:p-5", className)}>
-      <h2 className="text-base font-semibold">{titulo}</h2>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
 function Kpi({ rotulo, valor, detalhe }: { rotulo: string; valor: React.ReactNode; detalhe?: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {rotulo}
       </p>
       <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{valor}</p>
@@ -309,13 +298,9 @@ function CardModelo({
     : m.diasRestantes > (p.diasAteRenovar ?? CICLO_PADRAO_DIAS)
       ? p.cicloConhecido ? "não chega ao teto antes de renovar" : "não chega ao teto em 30 dias"
     : `${num.format(Math.floor(m.diasRestantes))} ${Math.floor(m.diasRestantes) === 1 ? "dia" : "dias"} restantes no ritmo atual`;
-  // janela estourada = o modelo não responde AGORA (regra do plano: para
-  // até liberar) — o retrato honesto é a Liza dormindo, não só o chip
-  // vermelho de quem estoura depois (REALIZA-363)
-  const dormindo =
-    (m.janela5h.limite != null && m.janela5h.usado >= m.janela5h.limite) ||
-    (m.semana.limite != null && m.semana.usado >= m.semana.limite) ||
-    (m.teto != null && m.ciclo.usado >= m.teto);
+  // o retrato honesto é a Liza dormindo, não só o chip vermelho de quem
+  // estoura depois (REALIZA-363)
+  const dormindo = dormiu(m);
   return (
     <article
       className={cn("animate-enter rounded-xl border border-border bg-card p-4", className)}
@@ -360,6 +345,15 @@ function CardModelo({
   );
 }
 
+/** Janela ou teto já estourados: o modelo não responde agora. */
+function dormiu(m: PrevisaoModelo): boolean {
+  return (
+    (m.janela5h.limite != null && m.janela5h.usado >= m.janela5h.limite) ||
+    (m.semana.limite != null && m.semana.usado >= m.semana.limite) ||
+    (m.teto != null && m.ciclo.usado >= m.teto)
+  );
+}
+
 /** Modelos com folga (e sem teto) numa lista curta: nome e quanto do
  *  teto o ciclo já usou. Os cards completos ficam num <details>. */
 function ListaTranquilos({
@@ -391,7 +385,7 @@ function ListaTranquilos({
       ) : (
         <h3 className="text-sm font-semibold">{titulo}</h3>
       )}
-      <div className="mt-3 flex gap-x-3 border-b border-border/60 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+      <div className="mt-3 flex gap-x-3 border-b border-border/60 pb-1.5 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1">Modelo</span>
         <span className="shrink-0 text-right">{p.cicloConhecido ? "Do teto no ciclo" : "Do teto em 30 dias"}</span>
       </div>
@@ -766,7 +760,6 @@ export default async function IaPage({
   // and gives the prime area back
   const custoZerado =
     !vazio && uso.pontos.every((p) => !p.planoPorReq);
-  const chaveRecorte = `${dias}|${canal}|${modelo ?? ""}`;
 
   // fração do input servida do cache do provedor — sem leitura de cache
   // no período vira n/d (provedor pode nem reportar cache_read)
@@ -782,22 +775,40 @@ export default async function IaPage({
   };
   const nomeTier = (t: string) => (t === "rapido" ? "rápido" : t);
 
+  const comErro = mt.respostas - mt.respostasOk;
+  // mesmo corte de 5% que já pinta o erro de vermelho
+  const falhando = mt.erroRate > 0.05;
+  // o que está quebrado agora vence a taxa de erro do período
+  const desligada = !demo && !providerConfigurado();
+  const noLimite = previsao.modelos.some(dormiu);
+  const veredito = desligada
+    ? "Sem responder agora"
+    : noLimite
+      ? "Modelo no limite do plano"
+      : !mt.respostas
+        ? "Sem respostas no período"
+        : falhando
+          ? "Respondendo com falhas"
+          : "Respondendo bem";
+  const ruim = desligada || noLimite || falhando;
+  const ferramentasComFalha = mt.topTools
+    .filter((t) => t.erroRate > 0)
+    .sort((a, b) => b.erroRate * b.chamadas - a.erroRate * a.chamadas)
+    .slice(0, 3);
+  const emRisco = previsao.modelos.filter(
+    (x) => dormiu(x) || x.status === "estoura" || x.status === "atencao"
+  );
+  const recorteCanal = canal === "todos" ? "todos os canais" : canal === "chat" ? "bolha" : "MCP";
+  const filtroAtivo = dias !== 30 || canal !== "todos" || modelo != null;
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        kicker="Dados"
-        title="Uso da Liza"
-        meta={
-          aba === "uso"
-            ? "Consumo do plano, tokens e custo por requisição, quem usou e com qual modelo"
-            : "Grade de avaliações: casos reais × modelos × repetições contra o chat"
-        }
-        actions={
-          // header actions belong to the usage surface — on the evals
-          // tab the controls live inside its own panel
-          aba === "uso" ? (
-            <div className="flex items-center gap-1">
-            {/* demo não tem ia_eventos reais pra limpar — a rota daria 401 */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">Uso da Liza</h1>
+        {/* na aba evals os controles moram no próprio painel */}
+        {aba === "uso" && (
+          <div className="flex items-center gap-1">
+            {/* demo não tem ia_eventos reais pra limpar: a rota daria 401 */}
             {!demo && <IaLimparEventos />}
             <Popover>
               <PopoverTrigger
@@ -824,10 +835,9 @@ export default async function IaPage({
                 </dl>
               </PopoverContent>
             </Popover>
-            </div>
-          ) : undefined
-        }
-      />
+          </div>
+        )}
+      </header>
 
       <AbasAgenda
         abas={[
@@ -858,13 +868,68 @@ export default async function IaPage({
           detalhe="O provedor está desligado na configuração: ninguém consegue falar com ela até ele voltar."
         />
       )}
-      <SecaoPlano previsao={previsao} plano={plano} />
+      <section aria-label="Como a Liza está respondendo" className="space-y-4">
+        <div>
+          <h2
+            className={cn(
+              "text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]",
+              ruim ? "text-[var(--danger-text)]" : mt.respostas ? "text-[var(--ok-text)]" : undefined
+            )}
+          >
+            {veredito}
+          </h2>
+          {mt.respostas > 0 && (
+            <p className="mt-1 text-base">
+              {comErro === 0
+                ? `Nenhum erro em ${num.format(mt.respostas)} respostas`
+                : `${num.format(comErro)} de ${num.format(mt.respostas)} respostas deram erro`}{" "}
+              {dias === 1 ? "nas últimas 24 horas" : `nos últimos ${dias} dias`}
+            </p>
+          )}
+        </div>
 
-      <SecaoModelo cfg={cfg} />
+        {(ferramentasComFalha.length > 0 || emRisco.length > 0) && (
+          <ul className="divide-y divide-border/60 border-y border-border/60">
+            {emRisco.map((x) => (
+              <li key={x.modelo} className="py-3 text-sm">
+                <span className="break-words font-semibold">{x.modelo}</span>{" "}
+                <span
+                  className={
+                    dormiu(x) || x.status === "estoura"
+                      ? "text-[var(--danger-text)]"
+                      : "text-[var(--warn-text)]"
+                  }
+                >
+                  {dormiu(x)
+                    ? "parou até o período liberar"
+                    : x.status === "estoura"
+                      ? "estoura o teto antes de renovar"
+                      : "perto do teto do plano"}
+                </span>
+              </li>
+            ))}
+            {ferramentasComFalha.map((t) => (
+              <li key={t.tool} className="py-3 text-sm">
+                <span className="font-semibold">{rotuloTool(t.tool)}</span>{" "}
+                <span className="text-muted-foreground">
+                  falhou em {num.format(Math.round(t.erroRate * t.chamadas))} de{" "}
+                  {num.format(t.chamadas)} usos
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
+      <div>
+      <Mais
+        rotulo="Período e filtros"
+        resumo={`${dias} ${dias === 1 ? "dia" : "dias"} · ${recorteCanal}${modelo ? ` · ${modelo}` : ""}`}
+        aberto={filtroAtivo}
+      >
       {/* filtros deep-linkáveis: valem pros gráficos e listas abaixo; a
           previsão do plano acima não depende deles */}
-      <div className="space-y-2 border-t border-border pt-5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2 sm:space-y-0">
+      <div className="space-y-2 pb-3 sm:flex sm:flex-wrap sm:items-center sm:gap-x-5 sm:gap-y-2 sm:space-y-0">
         <GrupoChips rotulo="Período">
           {DIAS_OPCOES.map((d) => (
             <Chip key={d} href={params({ dias: d, canal, modelo })} ativo={dias === d}>
@@ -893,15 +958,22 @@ export default async function IaPage({
         )}
       </div>
 
+      </Mais>
+
       {truncado && (
         <p className="rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-sm text-[var(--warn-text)]">
           Período com volume alto: mostrando só os eventos mais recentes. Os
-          totais dos gráficos seguem completos. Só as listas abaixo foram
-          cortadas.
+          totais dos gráficos seguem completos. Só as listas por modelo,
+          ferramenta e pessoa foram cortadas.
         </p>
       )}
 
-      <div key={chaveRecorte} className="animate-enter space-y-6">
+      <div>
+        <Mais rotulo={`Plano ${PLANOS_GO.find((x) => x.chave === plano.plano)?.rotulo ?? "Go"} e tetos`}>
+          <SecaoPlano previsao={previsao} plano={plano} />
+        </Mais>
+
+        <Mais rotulo="Gráficos do período" resumo={req(uso.requisicoes)}>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <CardGrafico
             titulo="Tokens por requisição"
@@ -973,6 +1045,9 @@ export default async function IaPage({
           </CardGrafico>
         </div>
 
+        </Mais>
+
+        <Mais rotulo="Tempo, custo e cache" resumo={`resposta em ${ms(mt.msMedio)}`}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Kpi
             rotulo="Gasto do plano"
@@ -1005,8 +1080,10 @@ export default async function IaPage({
           />
         </div>
 
-        <Secao titulo="Por modelo">
-          <div className="flex gap-x-2 border-b border-border/60 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground sm:gap-x-3 [&>span]:shrink-0">
+        </Mais>
+
+        <Mais rotulo="Por modelo">
+          <div className="flex gap-x-2 border-b border-border/60 pb-1.5 text-xs text-muted-foreground sm:gap-x-3 [&>span]:shrink-0">
             <span className="hidden sm:block sm:flex-1 sm:shrink">Modelo</span>
             <span className="ml-auto w-10 text-right sm:ml-0">Req.</span>
             <span className="w-20 text-right sm:w-24">Tok./req.</span>
@@ -1068,11 +1145,10 @@ export default async function IaPage({
               />
             </div>
           )}
-        </Secao>
+        </Mais>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Secao titulo="Ferramentas mais usadas">
-            <div className="flex gap-x-3 border-b border-border/60 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        <Mais rotulo="Ferramentas mais usadas">
+            <div className="flex gap-x-3 border-b border-border/60 pb-1.5 text-xs text-muted-foreground">
               <span className="min-w-0 flex-1">Ferramenta</span>
               <span className="w-10 text-right">Usos</span>
               <span className="w-12 text-right">Erro</span>
@@ -1107,10 +1183,10 @@ export default async function IaPage({
                 <li className="py-2 text-sm text-muted-foreground">Nenhuma ferramenta usada no período.</li>
               )}
             </ul>
-          </Secao>
+        </Mais>
 
-          <Secao titulo="Por pessoa">
-            <div className="flex gap-x-3 border-b border-border/60 pb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+        <Mais rotulo="Por pessoa">
+            <div className="flex gap-x-3 border-b border-border/60 pb-1.5 text-xs text-muted-foreground">
               <span className="min-w-0 flex-1">Pessoa</span>
               <span className="w-14 text-right">Perguntas</span>
               <span className="w-16 text-right">Plano</span>
@@ -1138,8 +1214,12 @@ export default async function IaPage({
                 <li className="py-2 text-sm text-muted-foreground">Sem uso no período.</li>
               )}
             </ul>
-          </Secao>
-        </div>
+        </Mais>
+
+        <Mais rotulo="Qual modelo responde">
+          <SecaoModelo cfg={cfg} />
+        </Mais>
+      </div>
       </div>
       </>
       )}

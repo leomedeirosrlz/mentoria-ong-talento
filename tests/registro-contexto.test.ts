@@ -10,6 +10,7 @@ import {
   combinadosPendentesDaDupla,
   estadoDaRotaRegistro,
   filaRegistrosPendentes,
+  mesmaSessao,
   passoDoEncontro,
 } from "@/lib/registro-contexto";
 import type { Dupla, Material } from "@/lib/types";
@@ -282,7 +283,9 @@ describe("filaRegistrosPendentes", () => {
     });
 
     // Assert
-    expect(fila).toEqual([{ encontroId: vencido.id, numero: 1 }]);
+    expect(fila).toEqual([
+      { encontroId: vencido.id, numero: 1, dataHora: vencido.data_hora },
+    ]);
   });
 
   it("inclui realizado sem registro e agendado vencido, na ordem do guia", () => {
@@ -300,6 +303,28 @@ describe("filaRegistrosPendentes", () => {
 
     // Assert
     expect(fila.map((f) => f.numero)).toEqual([2, 4, 5]);
+  });
+});
+
+// ---------- mesmaSessao ----------
+
+describe("mesmaSessao", () => {
+  it("dois encontros no mesmo dia dividem os campos", () => {
+    expect(mesmaSessao("2026-12-21T19:00", "2026-12-21T23:30:00Z")).toBe(true);
+  });
+
+  it("usa o dia do fuso do programa, não o do servidor", () => {
+    // 22h de 21/12 em Brasília já é 22/12 em UTC
+    expect(mesmaSessao("2026-12-21T19:00", "2026-12-22T01:00:00Z")).toBe(true);
+  });
+
+  it("semanas diferentes não passam data nem avaliação", () => {
+    expect(mesmaSessao("2026-12-14T19:00", "2026-12-21T22:00:00Z")).toBe(false);
+  });
+
+  it("sem data de um dos lados, nada passa", () => {
+    expect(mesmaSessao("2026-12-14T19:00", null)).toBe(false);
+    expect(mesmaSessao("", "2026-12-14T22:00:00Z")).toBe(false);
   });
 });
 

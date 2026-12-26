@@ -175,6 +175,11 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
     await loginComSenha(page, COORD_EMAIL, COORD_SENHA);
     await page.goto("/relatorios");
 
+    const filtros = page.getByRole("dialog", { name: "Filtros" });
+    await agirComConfirma(
+      () => page.getByRole("button", { name: /^Filtros/ }).click(),
+      () => filtros.isVisible()
+    );
     // a turma existe SÓ na fila (sem dupla nenhuma) — entra no seletor
     // pela união com turma_inscricoes; selecionar mostra a linha do
     // inscrito como "Sem dupla" na grade interna
@@ -185,11 +190,13 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
           .getAttribute("aria-pressed")
           .then((v) => v === "true")
     );
+    await filtros.getByRole("button", { name: "Ver planilha" }).click();
     await expect(page.getByText("E2E Resumo Jovem").first()).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByText("Sem dupla").first()).toBeVisible();
 
+    await page.getByRole("button", { name: /^Filtros/ }).click();
     // a publicação do link é da 170/201 (menu "Compartilhar") — a turma
     // sem link não impede nada: qualquer turma vira relatório novo ali
     await agirComConfirma(
@@ -200,6 +207,7 @@ test.describe("/resumo — gate por relatorio_links + fila turma_inscricoes", ()
           .getAttribute("aria-pressed")
           .then((v) => v === "true")
     );
+    await filtros.getByRole("button", { name: "Ver planilha" }).click();
     await expect(page.getByText("E2E Resumo Jovem").first()).toBeVisible({
       timeout: 15_000,
     });

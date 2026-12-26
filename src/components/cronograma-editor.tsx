@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
+  CaretDown,
   ArrowDown,
   ArrowUp,
   CheckCircle,
@@ -21,7 +22,6 @@ import {
   PencilSimple,
   Plus,
   Trash,
-  UsersThree,
   Warning,
 } from "@phosphor-icons/react";
 import {
@@ -36,7 +36,7 @@ import {
   type EventoRascunho,
   type TipoEvento,
 } from "@/lib/gerador-cronograma";
-import { formatDiaSemanaMes } from "@/lib/ciclo";
+import { formatDiaMes } from "@/lib/ciclo";
 import type { VinculoCronograma } from "@/lib/queries-cronogramas";
 import type { CicloEvento, Cronograma, DuplaStatus } from "@/lib/types";
 import { CRONOGRAMA_STATUS_LABEL } from "@/components/cronograma-status-badge";
@@ -453,19 +453,24 @@ function MarcadorTipo({ tipo }: { tipo: TipoEvento }) {
   }
 }
 
+/** "15/10": sem dia da semana nem ano, que a linha do ciclo já diz. */
+const diaCurto = (iso: string) => formatDiaMes(iso).slice(0, 5);
+
 function dataFormatada(e: CicloEvento): string {
   if (!e.data) return "a definir";
-  const ini = formatDiaSemanaMes(e.data);
   if (e.data_fim && e.data_fim !== e.data)
-    return `${ini} → ${formatDiaSemanaMes(e.data_fim)}`;
-  return ini;
+    return `${diaCurto(e.data)} a ${diaCurto(e.data_fim)}`;
+  return diaCurto(e.data);
 }
 
-/** Ações da linha do evento (REALIZA-186): o quarteto editar/↑/↓/excluir
- *  saía como 4 ícones-fantasma com tooltip por linha — numa sequência de
- *  ~20 eventos eram ~80 alvos. O ⋯ concentra tudo num alvo só; o excluir
- *  abre o ConfirmDeleteButton controlado, que vive fora do popup (mesmo
- *  padrão dos materiais/encaminhamentos — foco e animação vêm de graça). */
+/** O que já ficou pra trás e pode vir recolhido. Etapa de preparação sem
+ *  concluir continua à vista mesmo com a data vencida: é pendência. */
+function jaPassou(e: CicloEvento, hoje: string, atualId?: string | null) {
+  if (e.tipo === "etapa_preparacao") return e.status === "concluida";
+  const fim = e.data_fim ?? e.data;
+  return e.id !== atualId && !!fim && fim < hoje;
+}
+
 function EventoAcoes({
   cronogramaId,
   evento,
@@ -549,18 +554,25 @@ export function CronogramaEventos({
   eventos,
   vinculadas,
   readOnly,
+  hoje,
+  atualId,
 }: {
   cronograma: Cronograma;
   /** já ordenado por `ordem` (eventosDoCronograma no server) */
   eventos: CicloEvento[];
   vinculadas: number;
   readOnly: boolean;
+  /** só vem com o calendário em andamento: é o que liga o recolhimento */
+  hoje?: string;
+  /** o encontro da vez */
+  atualId?: string | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [editando, setEditando] = useState<CicloEvento | null>(null);
   const [novoAberto, setNovoAberto] = useState(false);
   const [posicao, setPosicao] = useState<string>("fim");
+  const [abertas, setAbertas] = useState<Set<string>>(new Set());
 
   const proximoNumero = useMemo(
     () =>
@@ -587,6 +599,30 @@ export function CronogramaEventos({
     });
     return m;
   }, [eventos, primeiroEncontro, encerramento]);
+
+  const passados = useMemo(() => {
+    const m = new Map<string, number>();
+    eventos.forEach((e, i) => {
+      if (!hoje || !jaPassou(e, hoje, atualId)) return;
+      const s = secaoDe(i, e, primeiroEncontro, encerramento);
+      m.set(s, (m.get(s) ?? 0) + 1);
+    });
+    return m;
+  }, [eventos, hoje, atualId, primeiroEncontro, encerramento]);
+
+  function alternar(secao: string) {
+    setAbertas((atual) => {
+      const nova = new Set(atual);
+      if (!nova.delete(secao)) nova.add(secao);
+      return nova;
+    });
+  }
+
+  function resumoPassados(secao: string, n: number) {
+    if (secao === "Preparação")
+      return `${n} ${n === 1 ? "etapa concluída" : "etapas concluídas"}`;
+    return `${n} ${n === 1 ? "já passou" : "já passaram"}`;
+  }
 
   /** Wrapper comum das mutations de evento: toast + refresh; devolve se
    *  deu certo pro caller fechar o dialog. */
@@ -625,11 +661,10 @@ export function CronogramaEventos({
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">
+        <h2 className="text-lg font-semibold tracking-tight">
           Calendário oficial
           <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {eventos.length} {eventos.length === 1 ? "evento" : "eventos"} na
-            sequência do guia
+            {eventos.length} {eventos.length === 1 ? "evento" : "eventos"}
           </span>
         </h2>
         {!readOnly && (
@@ -692,26 +727,55 @@ export function CronogramaEventos({
           {eventos.map((e, i) => {
             const secao = secaoDe(i, e, primeiroEncontro, encerramento);
             const anterior = i > 0 ? secaoDe(i - 1, eventos[i - 1], primeiroEncontro, encerramento) : null;
+            const n = passados.get(secao) ?? 0;
+            const aberta = abertas.has(secao);
+            const oculto = !aberta && !!hoje && jaPassou(e, hoje, atualId);
+            const titulo = secao !== anterior;
+            if (oculto && !titulo) return null;
             return (
               <li key={e.id}>
-                {secao !== anterior && (
+                {titulo && n > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={aberta}
+                    onClick={() => alternar(secao)}
+                    className={cn(
+                      "flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5",
+                      i > 0 && "border-t"
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="font-semibold">{secao}</span>
+                      <span className="text-muted-foreground">
+                        , {resumoPassados(secao, n)}
+                      </span>
+                    </span>
+                    <CaretDown
+                      aria-hidden
+                      size={14}
+                      className={cn("shrink-0 transition-transform", aberta && "rotate-180")}
+                    />
+                  </button>
+                )}
+                {titulo && n === 0 && (
                   <div
                     className={cn(
-                      "px-4 pb-1 pt-3 text-xs sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:px-5",
+                      "px-4 pb-1 pt-3 text-sm font-semibold sm:px-5",
                       i > 0 && "border-t"
                     )}
                   >
                     {secao}
-                    <span className="ml-1.5 font-normal normal-case tracking-normal">
+                    <span className="ml-1.5 font-normal text-muted-foreground">
                       · {secaoContagem.get(secao)}{" "}
                       {secaoContagem.get(secao) === 1 ? "evento" : "eventos"}
                     </span>
                   </div>
                 )}
+                {!oculto && (
                 <div
                   className={cn(
                     "flex items-start gap-2 px-3 py-2.5 sm:items-center sm:gap-3 sm:px-5",
-                    i > 0 && secao === anterior && "border-t border-border/50"
+                    i > 0 && (secao === anterior || n > 0) && "border-t border-border/50"
                   )}
                 >
                   <span className="w-5 shrink-0 pt-0.5 text-right text-xs tabular-nums text-muted-foreground sm:pt-0">
@@ -724,20 +788,41 @@ export function CronogramaEventos({
                           {e.numero}º
                         </span>
                       )}
-                      <span className="text-sm font-medium">{e.titulo}</span>
+                      <span className={cn("text-sm", e.id === atualId && "font-semibold")}>
+                        {e.titulo}
+                      </span>
                       <MarcadorTipo tipo={e.tipo} />
                       {e.tipo === "etapa_preparacao" && e.status === "concluida" && (
                         <Badge variant="secondary">concluída</Badge>
                       )}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                      <span className="tabular-nums">{dataFormatada(e)}</span>
-                      {e.fase && <span>{e.fase}</span>}
-                      {e.instrumentos.length > 0 && (
-                        <span>{e.instrumentos.join(" · ")}</span>
-                      )}
-                      {e.observacao && <span className="italic">{e.observacao}</span>}
-                    </div>
+                    {e.fase || e.instrumentos.length > 0 || e.observacao ? (
+                      // a data é o próprio gatilho: sem linha a mais por evento
+                      <details className="group/ev text-xs text-muted-foreground">
+                        <summary className="flex min-h-8 cursor-pointer list-none flex-wrap items-center gap-x-2 rounded-sm pointer-coarse:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                          <span className="tabular-nums">{dataFormatada(e)}</span>
+                          <span className="inline-flex items-center gap-1 underline underline-offset-2">
+                            Detalhes
+                            <CaretDown
+                              aria-hidden
+                              size={12}
+                              className="transition-transform group-open/ev:rotate-180"
+                            />
+                          </span>
+                        </summary>
+                        <div className="space-y-0.5 pb-1">
+                          {e.fase && <p>{e.fase}</p>}
+                          {e.instrumentos.length > 0 && (
+                            <p>{e.instrumentos.join(" · ")}</p>
+                          )}
+                          {e.observacao && <p>{e.observacao}</p>}
+                        </div>
+                      </details>
+                    ) : (
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                        {dataFormatada(e)}
+                      </p>
+                    )}
                   </div>
                   {!readOnly && (
                     <EventoAcoes
@@ -756,6 +841,7 @@ export function CronogramaEventos({
                     />
                   )}
                 </div>
+                )}
               </li>
             );
           })}
@@ -819,13 +905,17 @@ const DUPLA_STATUS_LABEL: Record<DuplaStatus, string> = {
 
 export function CronogramaDuplas({ vinculos }: { vinculos: VinculoCronograma[] }) {
   if (!vinculos.length) return null;
+  const porMentor = new Map<string, number>();
+  for (const v of vinculos)
+    if (v.mentorNome && v.mentorNome !== "—")
+      porMentor.set(v.mentorNome, (porMentor.get(v.mentorNome) ?? 0) + 1);
+  const acumulam = [...porMentor]
+    .filter(([, n]) => n > 1)
+    .map(([nome, n]) => `${nome.split(" ")[0]} com ${n} duplas`)
+    .join(", ");
   return (
-    <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <UsersThree aria-hidden size={16} className="text-muted-foreground" />
-        {vinculos.length} {vinculos.length === 1 ? "dupla segue" : "duplas seguem"}{" "}
-        este calendário
-      </h2>
+    <section aria-label="Duplas deste calendário">
+      {acumulam && <p className="mb-2 text-sm text-muted-foreground">{acumulam}</p>}
       <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
         {vinculos.map((v) => (
           <li key={v.duplaId}>

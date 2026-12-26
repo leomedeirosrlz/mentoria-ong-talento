@@ -194,8 +194,7 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     await expect(card).toBeVisible();
     await expect(card).toContainText(/Marque seus horários livres|Disponibilidade/);
 
-    // card dinâmico → modal → perfil completo → lápis do card "Sua
-    // disponibilidade" → grade no dialog (mesma CampoDisponibilidade do wizard)
+    // card dinâmico → modal → perfil completo → linha "Disponibilidade" → grade no dialog (mesma CampoDisponibilidade do wizard)
     const botaoCard = card.getByRole("button", {
       name: /^(Complete seu cadastro|Marque seus horários livres):/,
     });
@@ -205,14 +204,14 @@ test.describe("mentorado — onboarding do 1º acesso (REALIZA-114)", () => {
     await dialogCadastro.getByRole("link", { name: "Abrir perfil completo" }).click();
     await page.waitForURL((u) => u.pathname === "/jovem/perfil");
     await page
-      .getByRole("button", { name: "Editar sua disponibilidade" })
+      .getByRole("button", { name: /^Disponibilidade / })
       .click();
     const dialogo = page.getByRole("dialog");
     await dialogo
       .getByRole("button", { name: "Domingo de noite", exact: true })
       .click();
     await dialogo.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Disponibilidade salva.")).toBeVisible();
+    await expect(page.getByRole("status").getByText("Disponibilidade: salvo")).toHaveCount(1);
 
     // gravou na ficha e o lembrete some da home — a pendência acabou
     const [ficha] = await buscarViaServiceRole<FichaGrade[]>(

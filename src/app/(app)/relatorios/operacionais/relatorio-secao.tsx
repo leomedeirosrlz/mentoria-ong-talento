@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
-import { CaretRight, DownloadSimple } from "@phosphor-icons/react/dist/ssr";
+import { CaretRight, DownloadSimple, Question } from "@phosphor-icons/react/dist/ssr";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { buttonVariants } from "@/components/ui/button";
 import {
   PILL_SITUACAO,
@@ -60,22 +61,28 @@ export function RelatorioSecaoTopo({
   csvHref,
 }: {
   titulo: string;
+  /** o que a planilha traz — fica no botão de ajuda, não fixo na tela */
   descricao: string;
   csvHref: string;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <div>
-        <h2 className="text-base font-semibold">{titulo}</h2>
-        <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-          {descricao}
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex items-center gap-1">
+        <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>
+        <Popover>
+          <PopoverTrigger
+            aria-label="Sobre esta planilha"
+            title="Sobre esta planilha"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Question size={18} aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] p-4">
+            <p className="text-sm">{descricao}</p>
+          </PopoverContent>
+        </Popover>
       </div>
-      <Link
-        href={csvHref}
-        prefetch={false}
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-      >
+      <Link href={csvHref} prefetch={false} className={buttonVariants({ variant: "outline" })}>
         <DownloadSimple aria-hidden />
         Baixar CSV completo
       </Link>
@@ -169,7 +176,8 @@ export function RelatorioTabela({
 // ---------------------------------------------------------------------
 
 export type RelatorioLinhaProps = {
-  situacao: { rotulo: string; tom: TomSituacao };
+  /** ausente quando a lista inteira tem a mesma situação (o título já diz). */
+  situacao?: { rotulo: string; tom: TomSituacao };
   /** nome da pessoa/entidade — quebra linha, não trunca. */
   titulo: ReactNode;
   /** linha fina sob o título ("papel · emitido em…"). */
@@ -213,23 +221,25 @@ export function RelatorioLinha({
           />
         )}
         <div className="order-1 @4xl:order-none">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none",
-              PILL_SITUACAO[situacao.tom]
-            )}
-          >
-            {PONTO_SITUACAO[situacao.tom] && (
-              <span
-                aria-hidden
-                className={cn(
-                  "size-1.5 rounded-full",
-                  PONTO_SITUACAO[situacao.tom]
-                )}
-              />
-            )}
-            {situacao.rotulo}
-          </span>
+          {situacao && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none",
+                PILL_SITUACAO[situacao.tom]
+              )}
+            >
+              {PONTO_SITUACAO[situacao.tom] && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    PONTO_SITUACAO[situacao.tom]
+                  )}
+                />
+              )}
+              {situacao.rotulo}
+            </span>
+          )}
         </div>
         <div className="order-3 min-w-0 basis-full @4xl:order-none @4xl:basis-auto">
           <p className="text-sm font-semibold leading-snug">{titulo}</p>

@@ -11,19 +11,21 @@ import {
   getDuplas,
   getMe,
   getPainelInstrumentosJornada,
+  getDuplasInfo,
 } from "@/lib/queries";
+import { getUltimasInteracoes } from "@/lib/interacoes";
+import { estado360 } from "../../estado-360";
+import { LembrarJovem, nomesPendentes } from "../../lembrar-jovem";
 import { getFormulario, getFormularios, getInstrumentosDaDupla } from "@/lib/forms/queries";
 import { temPapel } from "@/lib/types";
 import type { Dupla } from "@/lib/types";
 import {
-  ESTACOES,
   estadoDeEntregas,
   resolveLinhasPainel,
   SISTEMA_DA_ESTACAO,
   entregasDoMomento,
   parRoda,
   type EstacaoPainelEstado,
-  type PainelJornadaLinha,
 } from "@/lib/jornada";
 import {
   avaliacaoCobreNumero,
@@ -65,6 +67,7 @@ import { RodaSvg } from "@/components/instrumentos/roda-svg";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { Mais } from "@/components/ui/mais";
 import { cn } from "@/lib/utils";
 import { CARDS } from "../../instrumentos-programa";
 import { DetalheInstrumentoLazy } from "./detalhe-instrumento-lazy";
@@ -89,24 +92,6 @@ const ORDEM_ESTADO: Record<EstacaoPainelEstado, number> = {
   nao_enviado: 3,
   trancada: 4,
 };
-
-/** Estado do lado específico do 360º (mentor ou mentorado) — a estação do
- *  painel filtra só "mentorado", o lado do mentor resolve aqui com a
- *  mesma ordem de regras de estacoesPainelDupla. */
-function estado360(
-  linha: PainelJornadaLinha,
-  destino: "mentor" | "mentorado",
-  encCorrDupla: number
-): EstacaoPainelEstado {
-  const entregas = (linha.entregas.avaliacao_360 ?? []).filter(
-    (e) => e.destino === destino
-  );
-  if (entregas.some((e) => e.status === "respondido")) return "respondido";
-  if (encCorrDupla < ESTACOES.avaliacao_360.encIni) return "trancada";
-  if (entregas.some((e) => e.status === "pendente")) return "pendente";
-  if (entregas.length) return "expirado";
-  return "nao_enviado";
-}
 
 /** Resumo visual da última resposta da dupla — a linha já conta o
  *  resultado antes do "Ver resposta" (REALIZA-440): a mini-roda com
@@ -191,18 +176,32 @@ type LinhaSpec = {
   meta: string;
   estado: EstacaoPainelEstado;
   atrasada: boolean;
+  pausada?: boolean;
   /** a avaliação do encontro é recorrente — a linha mostra a contagem de
    *  encontros avaliados em vez do pill de estado dos outros instrumentos */
   contagem?: { feitas: number; realizados: number };
+  /** o lembrete ao jovem, quando cabe (equipe, dupla ativa, sem resposta) */
+  pendentes?: string[];
 };
 
-function LinhaDupla({ l, children }: { l: LinhaSpec; children?: React.ReactNode }) {
+function LinhaDupla({
+  l,
+  lembrar,
+  children,
+}: {
+  l: LinhaSpec;
+  lembrar?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-40 flex-1">
           <p className="text-sm font-medium">{l.jovemNome}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{l.meta}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {l.meta}
+            {l.pausada && " · pausada"}
+          </p>
         </div>
         {l.atrasada && (
           <Badge className="bg-[var(--warn)]/15 text-[var(--warn-text)]">
@@ -224,6 +223,7 @@ function LinhaDupla({ l, children }: { l: LinhaSpec; children?: React.ReactNode 
         >
           Ficha
         </Link>
+        {lembrar}
       </div>
       {children}
     </li>
@@ -426,6 +426,16 @@ export default async function InstrumentoPage({
         : Promise.resolve(null),
     ]);
   const resolvidas = resolveLinhasPainel(painel, eventos);
+  // contato e último lembrete: o mesmo par que a lista de atrasados usa
+  const [infos, nudges] = vePainel
+    ? await Promise.all([
+        getDuplasInfo(),
+        painel.length
+          ? getUltimasInteracoes(painel.map((l) => l.dupla_id), "nudge")
+          : Promise.resolve({} as Awaited<ReturnType<typeof getUltimasInteracoes>>),
+      ])
+    : [[], {} as Awaited<ReturnType<typeof getUltimasInteracoes>>];
+  const infoPorDupla = new Map(infos.map((d) => [d.id, d]));
   const duplaPorId = new Map(duplas.map((d) => [d.id, d]));
 
   // mentor DPP: as duplas DPP vivas dele (o RLS já recortou o getDuplas
@@ -483,9 +493,18 @@ export default async function InstrumentoPage({
           : estacao
             ? r.estados[estacao]
             : "nao_enviado";
+        // o 360º do mentor não se cobra do jovem
+        const falta =
+          chave !== "avaliacao_final_mentor" &&
+          estacao != null &&
+          (r.atrasadas.has(estacao) || estado === "pendente");
         return {
           duplaId: r.linha.dupla_id,
           jovemNome: r.linha.jovem_nome,
+          pendentes:
+            falta && infoPorDupla.get(r.linha.dupla_id)?.status === "ativa"
+              ? nomesPendentes(new Set([...r.atrasadas, estacao!]))
+              : undefined,
           meta: [
             r.linha.turma ? turmaCurta(r.linha.turma) : null,
             `mentor ${r.linha.mentor_nome}`,
@@ -494,6 +513,7 @@ export default async function InstrumentoPage({
             .join(" · "),
           estado,
           atrasada: estacao != null && r.atrasadas.has(estacao),
+          pausada: infoPorDupla.get(r.linha.dupla_id)?.status === "pausada",
           contagem: ehAvaliacaoEncontro
             ? r.linha.avaliacoes_encontro
             : undefined,
@@ -545,8 +565,12 @@ export default async function InstrumentoPage({
             : undefined,
         };
       });
+  // a equipe abre a página pra cobrar: atrasado em cima, respondido no fim
+  const fila = (l: LinhaSpec) =>
+    !vePainel ? 0 : l.atrasada ? 0 : l.estado === "respondido" ? 2 : 1;
   linhas.sort(
     (a, b) =>
+      fila(a) - fila(b) ||
       ORDEM_ESTADO[a.estado] - ORDEM_ESTADO[b.estado] ||
       a.jovemNome.localeCompare(b.jovemNome, "pt-BR")
   );
@@ -612,47 +636,6 @@ export default async function InstrumentoPage({
           ))}
         </ul>
       </FadeX>
-
-      {/* sinopse do instrumento (010): até 3 parágrafos curtos — 2 do
-          "O que é" + 1 do "quando na jornada" — e o CTA do guia em
-          ação de primeira leitura, não um link perdido no cabeçalho */}
-      {secoesSintese.length > 0 && docGuia && (
-        <section
-          aria-label="Sobre o instrumento"
-          className="border-t border-border/60 pt-4"
-          style={instrumentoVars(card.chave)}
-        >
-          {secoesSintese.map((s, i) => {
-            // só parágrafos — listas e callouts ficam pro guia completo;
-            // a 1ª seção rende 2 parágrafos, a 2ª um (teto de 3 no todo)
-            const blocos = s.blocos
-              .filter((b) => b.kind === "par")
-              .slice(0, i === 0 ? 2 : 1);
-            if (!blocos.length) return null;
-            return (
-              <div key={s.anchor} className={i > 0 ? "mt-4" : undefined}>
-                <h2 className="text-sm font-semibold">
-                  {s.titulo.split("·").pop()!.trim()}
-                </h2>
-                <div className="mt-2 space-y-3">
-                  <DocBlocos blocos={blocos} />
-                </div>
-              </div>
-            );
-          })}
-          <Link
-            href={`/materiais/documento/${docGuia}`}
-            prefetch={false}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "mt-4 min-h-11 md:pointer-fine:min-h-8"
-            )}
-          >
-            <BookOpen size={15} aria-hidden />
-            Ler o guia completo
-          </Link>
-        </section>
-      )}
 
       {/* o nome do mentorado vira o controle (REALIZA-440): pills até 3
           duplas, dropdown acima; "Todas" devolve a lista inteira. A
@@ -787,7 +770,24 @@ export default async function InstrumentoPage({
                 }
               }
               return (
-                <LinhaDupla key={l.duplaId} l={l}>
+                <LinhaDupla
+                  key={l.duplaId}
+                  l={l}
+                  lembrar={
+                    l.pendentes && (
+                      <LembrarJovem
+                        duplaId={l.duplaId}
+                        jovemNome={l.jovemNome}
+                        telefone={
+                          infoPorDupla.get(l.duplaId)?.mentorado?.whatsapp ?? null
+                        }
+                        pendentes={l.pendentes}
+                        nudge={nudges[l.duplaId]}
+                        meuNome={me?.nome_social || me?.nome || ""}
+                      />
+                    )
+                  }
+                >
                   {detalhe}
                 </LinhaDupla>
               );
@@ -795,6 +795,49 @@ export default async function InstrumentoPage({
           </ul>
         )}
       </section>
+
+      {/* sinopse do instrumento (010): até 3 parágrafos curtos — 2 do
+          "O que é" + 1 do "quando na jornada" — e o CTA do guia. Recolhida:
+          quem abre esta página procura quem respondeu */}
+      {secoesSintese.length > 0 && docGuia && (
+        <section
+          aria-label="Sobre o instrumento"
+          className="border-t border-border/60"
+          style={instrumentoVars(card.chave)}
+        >
+          <Mais rotulo="Sobre o instrumento">
+          {secoesSintese.map((s, i) => {
+            // só parágrafos — listas e callouts ficam pro guia completo;
+            // a 1ª seção rende 2 parágrafos, a 2ª um (teto de 3 no todo)
+            const blocos = s.blocos
+              .filter((b) => b.kind === "par")
+              .slice(0, i === 0 ? 2 : 1);
+            if (!blocos.length) return null;
+            return (
+              <div key={s.anchor} className={i > 0 ? "mt-4" : undefined}>
+                <h2 className="text-sm font-semibold">
+                  {s.titulo.split("·").pop()!.trim()}
+                </h2>
+                <div className="mt-2 space-y-3">
+                  <DocBlocos blocos={blocos} />
+                </div>
+              </div>
+            );
+          })}
+          <Link
+            href={`/materiais/documento/${docGuia}`}
+            prefetch={false}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "mt-4 min-h-11 md:pointer-fine:min-h-8"
+            )}
+          >
+            <BookOpen size={15} aria-hidden />
+            Ler o guia completo
+          </Link>
+          </Mais>
+        </section>
+      )}
 
       {eh360 && !ehCoord && (
         <p className="text-xs text-muted-foreground">

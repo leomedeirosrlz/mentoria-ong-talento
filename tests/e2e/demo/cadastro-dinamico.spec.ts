@@ -67,12 +67,13 @@ test.describe("demo — cadastro dinâmico (Spec 035)", () => {
     await page.goto("/jovem/perfil#endereco");
 
     const secao = page.locator("#endereco");
-    await expect(secao.getByRole("heading", { name: "Seu endereço" })).toBeVisible();
+    await expect(secao.getByRole("button", { name: /^Endereço/ })).toBeVisible();
     await expect(secao).not.toContainText("não altera os dados do responsável");
     await expect(secao).not.toContainText(/RG|CPF/);
-    await expect(
-      secao.getByRole("button", { name: "Editar seu endereço" })
-    ).toBeVisible();
+    await secao.getByRole("button", { name: /^Endereço/ }).click();
+    const folha = page.getByRole("dialog", { name: "Endereço" });
+    await expect(folha.locator('[name="cep"]')).toBeFocused();
+    await expect(folha.locator('[name="rg"], [name="cpf"]')).toHaveCount(0);
   });
 
   test("regressão demo de /assinar: BR preenchido e toggle exterior sem CEP/UF", async ({

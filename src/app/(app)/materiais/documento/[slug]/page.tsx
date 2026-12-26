@@ -21,6 +21,7 @@ import type { AppRole } from "@/lib/types";
 import { MaterialDocumento } from "@/components/material-documento";
 import { CorpusDocumento } from "@/components/corpus-documento";
 import { RegistrarMaterialLido } from "@/components/material-leitura";
+import { hrefVoltarPraFicha } from "@/app/(app)/duplas/[id]/ficha-abas";
 
 // Documento nativo de /materiais — casa do staff e do mentor; o jovem tem a
 // rota própria em /jovem/materiais/documento (o layout (app) o redireciona
@@ -54,9 +55,9 @@ export default async function DocumentoPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ dupla?: string }>;
+  searchParams: Promise<{ dupla?: string; encontro?: string }>;
 }) {
-  const [{ slug }, { dupla: duplaParam }] = await Promise.all([
+  const [{ slug }, { dupla: duplaParam, encontro }] = await Promise.all([
     params,
     searchParams,
   ]);
@@ -71,7 +72,7 @@ export default async function DocumentoPage({
       : null;
   const corpus = await carregarDocCorpus(slug);
   const voltar = duplaId
-    ? { href: `/duplas/${duplaId}`, rotulo: "Voltar para a dupla" }
+    ? { href: hrefVoltarPraFicha(duplaId, encontro), rotulo: "Voltar para a dupla" }
     : { href: "/materiais?aba=biblioteca", rotulo: "Materiais de apoio" };
 
   // CTA "Pedir pra Liza personalizar" (REALIZA-388): só nos templates de

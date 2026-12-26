@@ -3,14 +3,17 @@ import type { Metadata } from "next";
 import { getCicloEventos, getCronogramas, getMe } from "@/lib/queries";
 import { getVinculosCronogramas } from "@/lib/queries-cronogramas";
 import { demoAtivo } from "@/lib/demo/mode";
-import { eventosDoCronograma, formatDiaMes, rotuloCronograma } from "@/lib/ciclo";
+import {
+  eventoDaSemana,
+  eventosDoCronograma,
+  formatDiaMes,
+  rotuloCronograma,
+  toDateStr,
+} from "@/lib/ciclo";
 import { turmaLonga } from "@/lib/turma";
 import { VoltarLink } from "@/components/voltar-link";
-import {
-  linhaDadosTurma,
-  SiglaTurma,
-  TurmaBanner,
-} from "@/components/turma-card";
+import { linhaDadosTurma } from "@/components/turma-card";
+import { Mais } from "@/components/ui/mais";
 import {
   CronogramaAcoes,
   CronogramaDuplas,
@@ -56,45 +59,48 @@ export default async function TurmaPage({
     (v) => v.status === "ativa" || v.status === "pausada"
   ).length;
   const encontros = evs.filter((e) => e.tipo === "encontro").length;
-  const hoje = new Date();
+  // a semana já vem em destaque acima: sai da linha de dados
+  const dados = linhaDadosTurma(cronograma, evs, new Date())
+    .split(" · ")
+    .filter((parte) => !parte.startsWith("Semana"))
+    .join(" · ");
+  const atual =
+    cronograma.status === "ativo" ? eventoDaSemana(evs, new Date()) : null;
+  const semana = atual?.numero ?? null;
 
   return (
     <div className="space-y-6">
       <VoltarLink fallback="/turmas" />
 
-      {/* perfil da turma — a mesma capa de identidade do card (REALIZA-200):
-          banner ink + nome canônico + metadados; nome do calendário e ciclo
-          já vão na linha mono do banner — a meta fica com datas e totais */}
-      <section className="animate-enter overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-        <TurmaBanner
-          cronograma={cronograma}
-          dados={linhaDadosTurma(cronograma, evs, hoje)}
-        />
-        <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
-          <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-bold tracking-tight">
-              {turmaLonga(cronograma.turma)}
-              <SiglaTurma turma={cronograma.turma} />
-              <StatusBadge status={cronograma.status} />
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {cronograma.inicio_em
-                ? `${formatDiaMes(cronograma.inicio_em)} → ${formatDiaMes(cronograma.fim_em)}`
-                : "sem datas definidas"}
-              {` · ${encontros} ${encontros === 1 ? "encontro oficial" : "encontros oficiais"} · `}
-              {vinc.length === 0
-                ? "nenhuma dupla"
-                : `${vinc.length} ${vinc.length === 1 ? "dupla" : "duplas"}`}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
+            {turmaLonga(cronograma.turma)}
+            <StatusBadge status={cronograma.status} />
+          </h1>
+          {semana != null && (
+            <p className="mt-2 text-lg font-semibold tracking-tight">
+              Semana do encontro {semana}
             </p>
-          </div>
-          <CronogramaAcoes
-            cronograma={cronograma}
-            vinculadas={vivas}
-            totalVinculos={vinc.length}
-            readOnly={demo}
-          />
+          )}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {dados}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {cronograma.inicio_em
+              ? `${formatDiaMes(cronograma.inicio_em).slice(0, 5)} a ${cronograma.fim_em ? formatDiaMes(cronograma.fim_em).slice(0, 5) : "definir"}`
+              : "sem datas definidas"}
+            {` · ${encontros} ${encontros === 1 ? "encontro oficial" : "encontros oficiais"}`}
+            {vinc.length === 0 && " · nenhuma dupla"}
+          </p>
         </div>
-      </section>
+        <CronogramaAcoes
+          cronograma={cronograma}
+          vinculadas={vivas}
+          totalVinculos={vinc.length}
+          readOnly={demo}
+        />
+      </header>
 
       {demo && (
         <p className="rounded-lg bg-muted/60 px-4 py-2.5 text-sm text-muted-foreground">
@@ -102,12 +108,21 @@ export default async function TurmaPage({
         </p>
       )}
 
-      <CronogramaDuplas vinculos={vinc} />
+      {vinc.length > 0 && (
+        <Mais
+          rotulo="Duplas deste calendário"
+          resumo={vinc.length}
+        >
+          <CronogramaDuplas vinculos={vinc} />
+        </Mais>
+      )}
       <CronogramaEventos
         cronograma={cronograma}
         eventos={evs}
         vinculadas={vivas}
         readOnly={demo}
+        hoje={cronograma.status === "ativo" ? toDateStr(new Date()) : undefined}
+        atualId={atual?.id}
       />
     </div>
   );

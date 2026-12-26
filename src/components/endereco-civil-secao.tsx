@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormSurface } from "@/components/form-surface";
 import { EnderecoCivilFields } from "@/components/endereco-civil-fields";
-import { BotaoLapis } from "@/app/(app)/perfil/perfil-form";
+import { BotaoLapis, Grupo } from "@/app/(app)/perfil/perfil-form";
 import {
   confirmarMeuCadastro,
   salvarMeuEnderecoCivil,
@@ -76,40 +76,25 @@ export function EnderecoCivilSecao({
   }
 
   return (
-    <section
+    <Grupo
       id={id}
-      className="scroll-mt-20 border-t border-border pt-6"
-    >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold">
-              {modo === "jovem" ? "Seu endereço" : "Endereço"}
-            </h2>
-            {completo ? (
-              <Badge className="bg-[var(--ok)]/15 font-normal text-[var(--ok-text)]">
-                completo
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
-              >
-                pendente
-              </Badge>
-            )}
-            {endereco?.sem_cep_br === true && (
-              <Badge variant="secondary" className="font-normal">
-                Exterior (sem CEP BR)
-              </Badge>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {modo === "jovem"
-              ? "Seu endereço pessoal, usado pela coordenação. Não aparece para colegas."
-              : "Seu endereço civil, usado pela coordenação e pelo programa. Não aparece no seu perfil público."}
-          </p>
-        </div>
+      titulo={modo === "jovem" ? "Seu endereço" : "Endereço"}
+      aberto={precisaConfirmar}
+      resumo={resumo || "Não informado"}
+      acao={
+        <>
+          {completo ? (
+            <Badge className="bg-[var(--ok)]/15 font-normal text-[var(--ok-text)]">
+              completo
+            </Badge>
+          ) : (
+            <Badge
+              variant="outline"
+              className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
+            >
+              pendente
+            </Badge>
+          )}
         <FormSurface
           open={open}
           onOpenChange={setOpen}
@@ -119,7 +104,7 @@ export function EnderecoCivilSecao({
               label={
                 modo === "jovem" ? "Editar seu endereço" : "Editar endereço"
               }
-              className="-mr-1.5 -my-1.5"
+              className="-my-1.5"
             />
           }
           titulo={modo === "jovem" ? "Seu endereço" : "Endereço"}
@@ -151,20 +136,18 @@ export function EnderecoCivilSecao({
             </div>
           </form>
         </FormSurface>
-      </div>
-
-      <dl className="mt-4 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-            <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-              Endereço
-            </dt>
-            <dd className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {resumo || "Não informado"}
-            </dd>
-          </div>
-        </div>
-      </dl>
+        </>
+      }
+    >
+      <p className="text-sm [overflow-wrap:anywhere]">{resumo || "Não informado"}</p>
+      {endereco?.sem_cep_br === true && (
+        <p className="mt-1 text-sm text-muted-foreground">Exterior (sem CEP BR)</p>
+      )}
+      <p className="mt-1 text-xs text-muted-foreground">
+        {modo === "jovem"
+          ? "Só a coordenação usa. Não aparece para colegas."
+          : "Só a coordenação e o programa usam. Não aparece no seu perfil público."}
+      </p>
 
       {precisaConfirmar && (
         <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
@@ -187,6 +170,6 @@ export function EnderecoCivilSecao({
           </Button>
         </div>
       )}
-    </section>
+    </Grupo>
   );
 }

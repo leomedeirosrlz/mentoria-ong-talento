@@ -60,6 +60,15 @@ describe("Início do mentor — o próximo encontro nunca some", () => {
     expect(html).not.toContain("Entrar na chamada");
   });
 
+  it("duas pendências viram um número só, e o botão abre a mais antiga", async () => {
+    const segundo = antigo();
+    const terceiro = { ...encRealizado(3, "2026-01-17"), registro: null };
+    const { dupla, html } = await home([terceiro, segundo]);
+    expect(html).toContain("Falta registrar 2 encontros");
+    expect(html).toContain(`/duplas/${dupla.id}/registrar/${segundo.id}`);
+    expect(html).not.toContain(`/duplas/${dupla.id}/registrar/${terceiro.id}`);
+  });
+
   it("chamada no ar: entrar, registrar o de agora e o antigo à parte", async () => {
     const velho = antigo();
     const atual = quarto(-10);

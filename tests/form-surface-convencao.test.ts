@@ -178,13 +178,7 @@ describe("superfície única por viewport (spec 022)", () => {
     }
   });
 
-  it("agenda-calendario e chamado-detalhe: registro 2xl e modais de chamado usam FormSurface", () => {
-    const ac = ler("src/components/agenda-calendario.tsx");
-    expect(ac).toContain("<FormSurface");
-    expect(ac).toContain('size="2xl"');
-    expect(ac.match(/<DialogContent/g)).toBeNull();
-    expect(ac).not.toMatch(DENSA_NUNCA_MD);
-
+  it("chamado-detalhe: os modais de chamado usam FormSurface", () => {
     const cd = ler("src/components/chamado-detalhe.tsx");
     const cdBloco = bloco(cd, "ChamadoDetalhe");
     expect(cdBloco).toContain("<FormSurface");

@@ -94,6 +94,8 @@ export function DuplaMaisMenu({
     piso?: string;
     jovemNome?: string;
     item: string;
+    /** com um já marcado, adiantar outro não vira o botão do cabeçalho */
+    semDestaque?: boolean;
   } | null;
   /** "Remarcar Nº · data" (DPP) ou "Remarcar sessão" (trilha esp) — mesma
    *  dialog de agendar, já com a row atual. */
@@ -198,10 +200,17 @@ export function DuplaMaisMenu({
     rotulo: string;
     grupo: "rotina" | "gestao";
   }[];
-  // pedir apoio nunca é o botão verde: não é o passo esperado
+  // pedir apoio, remarcar e adiantar outro nunca são o botão verde: não são o
+  // passo esperado
   const destaque = primarioPresente
     ? undefined
-    : acoes.find((a) => a.grupo === "rotina" && a.id !== "apoio");
+    : acoes.find(
+        (a) =>
+          a.grupo === "rotina" &&
+          a.id !== "apoio" &&
+          a.id !== "remarcar" &&
+          !(a.id === "agendar" && agendar?.semDestaque)
+      );
   const noMenu = acoes.filter((a) => a !== destaque);
   const rotina = noMenu.filter((a) => a.grupo === "rotina");
   const gestao = noMenu.filter((a) => a.grupo === "gestao");

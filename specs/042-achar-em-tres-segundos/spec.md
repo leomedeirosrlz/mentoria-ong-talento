@@ -26,7 +26,11 @@ A de `docs/convencoes/conventions-ui.md`, seção "Achar em 3 segundos". Alvo po
 | Uso da plataforma | Estão usando? | Placar | ver detalhe | seções recolhidas |
 | Pessoas | Onde está a pessoa X? | Busca e lista | abrir | filtros secundários, fila de pareamento |
 | Chamados | Qual atendo primeiro? | A lista, o sem dono no topo | assumir | textos de origem |
-| Perfil | Onde mudo meus dados? | Grupos com nome | editar | explicações |
+| Perfil | Onde mudo meus dados? | Grupos com nome; a linha inteira abre a edição | editar | explicações, endereço e horários (recolhidos) |
+| Perfil do jovem | O que ganhei, e onde troco meu contato? | Conquistas em grupos recolhidos, com a próxima à vista; dados em linhas | editar a linha | estante inteira aberta |
+| Ficha da pessoa, equipe | Como falo com ela e o que falta no cadastro? | Contato, duplas e cadastro em linhas | editar a linha | textos longos (3 linhas, com "Ver mais") |
+| Calendário da agenda | Que dia tem encontro, e com quem? | A semana ou o mês, com o próximo em destaque | abrir o dia | legenda, filtros e listas repetidas |
+| Turma | Em que encontro ela está? | O encontro da semana | abrir | etapas que já passaram |
 
 ## Conquistas
 
@@ -38,6 +42,16 @@ A de `docs/convencoes/conventions-ui.md`, seção "Achar em 3 segundos". Alvo po
 6. Mentor: os marcos da dupla usam a mesma comemoração. Sem comparar pessoas.
 7. Vale na demonstração, com uma conquista esperando o toque.
 8. Quem pede menos movimento vê a peça já acesa.
+
+## Atritos
+
+1. "Registrar" abre o formulário em um toque, de qualquer tela, e salvar devolve a pessoa para onde ela estava.
+2. O Início do mentor mostra todos os registros que faltam, começa pelo mais antigo e oferece o próximo ao salvar.
+3. Emendar um registro no outro só leva data, duração e avaliação quando os dois encontros foram no mesmo dia.
+4. Voltar de um material cai no encontro de onde a pessoa saiu.
+5. Início, Duplas e Agenda da equipe usam a mesma ordem e o mesmo motivo principal.
+6. O menu da dupla diz o nome de quem será chamado no WhatsApp.
+7. Na avaliação do jovem só a nota é obrigatória, e "Enviar" fica sempre à vista.
 
 ## Verificação
 

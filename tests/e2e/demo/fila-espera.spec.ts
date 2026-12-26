@@ -1,8 +1,9 @@
+import type { Page } from "@playwright/test";
 import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 
 // Card "Aguardando par" (REALIZA-101 + rework REALIZA-446) no modo demo —
-// coord-only em /pessoas. Com gente esperando o card já abre EXPANDIDO
-// (a fila é a chamada de entrada, não contexto escondido): o título traz a
+// coord-only em /pessoas. O card começa FECHADO numa linha (a tela é pra
+// achar pessoa; o link #aguardando-par chega com ele aberto): o título traz a
 // contagem separada ("N mentorados · M mentores com vaga"), a fila ordena
 // por espera e o "Parear agora" leva ao modo de decisão, onde as colunas
 // viram radiogroups com uma lista fixa embaixo que nunca vira esqueleto
@@ -12,8 +13,16 @@ import { agirComConfirma, entrarNaDemo, expect, test } from "../helpers";
 // das listas. Rafael (~22 dias de espera) e Wendel (~6) são os mentorados sem
 // par; os mentores DPP aparecem todos na lista fixa — André cheio (2/2),
 // Luiza e Carlos 1/2.
+async function abrirFila(page: Page) {
+  const gatilho = page.getByRole("button", { name: /Aguardando par/ });
+  await agirComConfirma(
+    () => gatilho.click(),
+    async () => (await gatilho.getAttribute("aria-expanded")) === "true"
+  );
+}
+
 test.describe("demo — fila 'Aguardando par' e pareamento", () => {
-  test("abre aberto com contagem separada e fila em ordem de espera", async ({
+  test("começa fechada com contagem separada; aberta, fila em ordem de espera", async ({
     page,
   }) => {
     await entrarNaDemo(page, "coordenacao");
@@ -22,11 +31,10 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
     const card = page.locator(
       'section[aria-labelledby="fila-espera-titulo"]'
     );
-    // aberto por padrão — com espera na fila o card é o trabalho, não um
-    // detalhe colapsável. O gatilho carrega a contagem dos DOIS lados:
-    // o que falta pra parear fica legível sem abrir nada
+    // fechada: a tela é pra achar pessoa. O gatilho carrega a contagem dos
+    // DOIS lados, legível sem abrir nada
     const gatilho = card.getByRole("button", { name: /Aguardando par/ });
-    await expect(gatilho).toHaveAttribute("aria-expanded", "true");
+    await expect(gatilho).toHaveAttribute("aria-expanded", "false");
     await expect(
       card.getByText("2 mentorados · 2 mentores com vaga")
     ).toBeVisible();
@@ -34,6 +42,7 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
     // a fila é promessa por ordem de chegada — Rafael (carimbo ~22 dias
     // atrás; a hora do carimbo faz o "há N dias" variar entre 21 e 22) é a
     // primeira linha do card, Wendel (~6) vem depois
+    await abrirFila(page);
     const linhas = card.locator("li");
     await expect(linhas.first()).toContainText("Rafael Nunes");
     await expect(linhas.first()).toContainText(/há 2[12] dias/);
@@ -55,6 +64,7 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
   test("busca por nome e chip de turma recortam a fila", async ({ page }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/pessoas");
+    await abrirFila(page);
 
     const card = page.locator(
       'section[aria-labelledby="fila-espera-titulo"]'
@@ -107,6 +117,7 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
   }) => {
     await entrarNaDemo(page, "coordenacao");
     await page.goto("/pessoas");
+    await abrirFila(page);
 
     const card = page.locator(
       'section[aria-labelledby="fila-espera-titulo"]'
@@ -195,7 +206,9 @@ test.describe("demo — fila 'Aguardando par' e pareamento", () => {
     await entrada.click();
     await page.waitForURL("**/pessoas**");
     await expect(
-      page.locator('section#aguardando-par')
-    ).toBeVisible();
+      page
+        .locator("section#aguardando-par")
+        .getByRole("button", { name: /Aguardando par/ })
+    ).toHaveAttribute("aria-expanded", "true");
   });
 });

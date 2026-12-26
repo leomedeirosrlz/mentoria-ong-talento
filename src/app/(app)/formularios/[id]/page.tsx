@@ -12,7 +12,7 @@ import {
   type LinkStatus,
 } from "@/lib/forms/schema";
 import { formatDate } from "@/lib/ciclo";
-import { Badge } from "@/components/ui/badge";
+import { Mais } from "@/components/ui/mais";
 import {
   InstrumentoEmblema,
   ehInstrumentoChave,
@@ -135,43 +135,30 @@ export default async function FormularioPage({
             <InstrumentoEmblema instrumento={f.sistema} size={44} />
           ) : undefined
         }
-        title={
-          <>
-            {f.titulo}
-            {f.ativo ? (
-              <Badge className="bg-[var(--ok)]/15 text-[var(--ok-text)]">
-                Ativo
-              </Badge>
-            ) : (
-              <Badge variant="secondary">Encerrado</Badge>
-            )}
-            {f.sistema && (
-              <Badge
-                variant="outline"
-                className="border-transparent bg-[var(--brand-lime)]/15"
-              >
-                oficial · {SISTEMA_LABEL[f.sistema]}
-              </Badge>
-            )}
-            {f.versao > 1 && (
-              <Badge variant="outline">v{f.versao}</Badge>
-            )}
-          </>
-        }
+        title={f.titulo}
         meta={
-          <>
-            {f.descricao && (
-              <p className="max-w-xl leading-relaxed">{f.descricao}</p>
+          <p className="text-xs">
+            {[
+              f.ativo ? "Ativo" : "Encerrado",
+              f.sistema && `oficial · ${SISTEMA_LABEL[f.sistema]}`,
+              f.versao > 1 && `v${f.versao}`,
+              `criado em ${formatDate(f.created_at)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            {/* a régua mora em /materiais; a ficha do instrumento volta pra lá */}
+            {f.sistema && SISTEMAS_REGUA.includes(f.sistema) && (
+              <>
+                {" · "}
+                <Link
+                  href="/materiais"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  Instrumentos do programa
+                </Link>
+              </>
             )}
-            <p className="mt-1.5 text-xs">
-              Criado em {formatDate(f.created_at)}
-              {" · "}
-              {camposPerguntas(f.campos).length}{" "}
-              {camposPerguntas(f.campos).length === 1
-                ? "pergunta"
-                : "perguntas"}
-            </p>
-          </>
+          </p>
         }
         actions={
           <>
@@ -190,57 +177,44 @@ export default async function FormularioPage({
         }
       />
 
-      {/* faixa de status dos links — completude primeiro ("2 de 5
-          responderam"), depois o que falta; o pendente fica em warn só
-          enquanto o form coleta (encerrado o torna inacionável). Abaixo,
-          âncoras pras três seções — a página é longa e a coord entra aqui
-          pra resolver uma coisa só */}
+      {/* completude primeiro ("2 de 5 responderam"), depois o que falta; o
+          pendente fica em warn só enquanto o form coleta */}
       <div className="space-y-1.5">
         {links.length > 0 &&
           (ehIntake ? (
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">
+              <span className="block text-lg font-semibold tracking-tight text-foreground">
                 {inscricoes}{" "}
                 {inscricoes === 1
                   ? "inscrição recebida"
                   : "inscrições recebidas"}
               </span>
-              {" · "}
               {status.expirado === 0 ? "link de inscrição ativo" : "link desativado"}
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">
+              <span className="block text-lg font-semibold tracking-tight text-foreground">
                 {status.respondido} de {links.length}{" "}
                 {status.respondido === 1 ? "respondeu" : "responderam"}
               </span>
-              {" · "}
               <span
                 className={
                   status.pendente > 0 && f.ativo
-                    ? "font-medium text-[var(--warn-text)]"
+                    ? "text-[var(--warn-text)]"
                     : undefined
                 }
               >
                 {status.pendente}{" "}
                 {status.pendente === 1 ? "pendente" : "pendentes"}
               </span>
-              {" · "}
-              {status.expirado}{" "}
-              {status.expirado === 1 ? "expirado" : "expirados"}
+              {status.expirado > 0 &&
+                ` · ${status.expirado} ${status.expirado === 1 ? "expirado" : "expirados"}`}
             </p>
           ))}
         <nav
           aria-label="Seções do formulário"
           className="text-sm text-muted-foreground"
         >
-          <a
-            href="#sec-perguntas"
-            className="underline underline-offset-2 transition-colors hover:text-foreground"
-          >
-            Perguntas
-          </a>
-          {" · "}
           <a
             href="#sec-links"
             className="underline underline-offset-2 transition-colors hover:text-foreground"
@@ -257,37 +231,74 @@ export default async function FormularioPage({
         </nav>
       </div>
 
-      <section aria-labelledby="sec-perguntas">
+      <section aria-labelledby="sec-links">
         <h2
-          id="sec-perguntas"
-          className="mb-3 text-base font-semibold"
+          id="sec-links"
+          className="mb-3 text-lg font-semibold tracking-tight"
         >
-          Perguntas
+          {ehIntake ? "Link de inscrição" : "Links de resposta"}
         </h2>
+        {ehIntake ? (
+          <IntakeLinkSection
+            formularioId={f.id}
+            formularioAtivo={f.ativo}
+            links={links}
+          />
+        ) : (
+          <>
+            <FormularioLinks
+              formularioId={f.id}
+              formularioTitulo={f.titulo}
+              formularioAtivo={f.ativo}
+              formularioSistema={f.sistema}
+              links={links}
+              destinatarios={destinatarios}
+            />
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="sec-respostas">
+        <h2
+          id="sec-respostas"
+          className="mb-3 text-lg font-semibold tracking-tight"
+        >
+          {ehIntake ? "Inscrições" : "Respostas"}
+          {respondidos > 0 && ` (${respondidos})`}
+        </h2>
+        {ehIntake ? (
+          <IntakeRespostas campos={f.campos} links={links} anexos={anexos} />
+        ) : (
+          <RespostasSection
+            campos={f.campos}
+            links={links}
+            sistema={f.sistema ?? null}
+            formularioTitulo={f.titulo}
+            mentorados={mentorados.map((m) => ({ id: m.id, nome: m.nome }))}
+          />
+        )}
+      </section>
+
+      <section id="sec-perguntas" aria-label="Perguntas">
+        {/* editar versiona o form e é raro: fora do primeiro olhar */}
+        <Mais
+          rotulo="Perguntas"
+          resumo={camposPerguntas(f.campos).length}
+        >
+        {f.descricao && (
+          <p className="mb-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
+            {f.descricao}
+          </p>
+        )}
         {/* leitura por padrão — editar versiona o form e é job raro, então
             o editor fica atrás de um details ("edição por intenção") */}
         <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)] sm:p-5">
           {f.sistema && (
             // instrumento oficial — a definição é catálogo (imutável via
-            // trigger, 0042). Os da régua (199) ganham a ponte de volta
-            // pra casa nova: a régua de "Instrumentos do programa" mora
-            // em /materiais e chega aqui pelo "Ver respostas"
+            // trigger, 0042)
             <p className="mb-3 text-xs text-muted-foreground">
               Formulário oficial do programa. As perguntas vêm do guia e não
               são editáveis. Pra mudar alguma, fale com a equipe técnica.
-              {SISTEMAS_REGUA.includes(f.sistema) && (
-                <>
-                  {" "}
-                  Ele também aparece na régua de{" "}
-                  <Link
-                    href="/materiais"
-                    className="font-medium underline underline-offset-2 hover:text-foreground"
-                  >
-                    Instrumentos do programa
-                  </Link>{" "}
-                  em Materiais de apoio.
-                </>
-              )}
             </p>
           )}
           <ol className="space-y-2">
@@ -354,59 +365,9 @@ export default async function FormularioPage({
             }}
           />
         )}
+        </Mais>
       </section>
 
-      <section aria-labelledby="sec-links">
-        <h2
-          id="sec-links"
-          className="mb-3 text-base font-semibold"
-        >
-          {ehIntake ? "Link de inscrição" : "Links de resposta"}
-        </h2>
-        {ehIntake ? (
-          <IntakeLinkSection
-            formularioId={f.id}
-            formularioAtivo={f.ativo}
-            links={links}
-          />
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Cada link é único e de uso único. A pessoa responde sem login,
-              num endereço só dela.
-            </p>
-            <FormularioLinks
-              formularioId={f.id}
-              formularioTitulo={f.titulo}
-              formularioAtivo={f.ativo}
-              formularioSistema={f.sistema}
-              links={links}
-              destinatarios={destinatarios}
-            />
-          </>
-        )}
-      </section>
-
-      <section aria-labelledby="sec-respostas">
-        <h2
-          id="sec-respostas"
-          className="mb-3 text-base font-semibold"
-        >
-          {ehIntake ? "Inscrições" : "Respostas"}
-          {respondidos > 0 && ` (${respondidos})`}
-        </h2>
-        {ehIntake ? (
-          <IntakeRespostas campos={f.campos} links={links} anexos={anexos} />
-        ) : (
-          <RespostasSection
-            campos={f.campos}
-            links={links}
-            sistema={f.sistema ?? null}
-            formularioTitulo={f.titulo}
-            mentorados={mentorados.map((m) => ({ id: m.id, nome: m.nome }))}
-          />
-        )}
-      </section>
 
       {/* zona de perigo — destrutivo no fim da página, fora do header */}
       {!f.sistema && (

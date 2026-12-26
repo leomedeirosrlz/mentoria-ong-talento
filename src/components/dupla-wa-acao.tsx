@@ -70,6 +70,7 @@ export function DuplaWaAcao({
   nudge,
   bloqueadoAte,
   destinatarios,
+  rotuloSempre = false,
 }: {
   duplaId: string;
   /** Primeiro nome de quem recebe — compõe os aria-labels. Com
@@ -90,6 +91,8 @@ export function DuplaWaAcao({
    *  recebe. O Lembrar in-app continua fixo no `nudge.destino`: escolhida
    *  a outra ponta, o dialog vira contato direto (só WhatsApp/copiar). */
   destinatarios?: DestinatariosWA;
+  /** Linha com espaço no celular: escreve o rótulo em vez de só o ícone. */
+  rotuloSempre?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [aberto, setAberto] = useState(false);
@@ -206,14 +209,15 @@ export function DuplaWaAcao({
             : `${rotulo} ${destNome.split(" ")[0]} (sem WhatsApp cadastrado)`
         }
         className={cn(
-          "w-11 shrink-0 px-0 md:w-auto md:px-3",
+          "shrink-0",
+          rotuloSempre ? "min-h-11 px-3 md:pointer-fine:min-h-8" : "w-11 px-0 md:w-auto md:px-3",
           // sem canal nenhum o botão ainda abre o texto pra copiar: perde cor
           // e relevo, não legibilidade
           !waNudge && !nudge && "border-dashed text-muted-foreground shadow-none"
         )}
       >
         {icone}
-        <span className="hidden md:inline">{rotulo}</span>
+        <span className={rotuloSempre ? undefined : "hidden md:inline"}>{rotulo}</span>
       </Button>
 
       {/* o texto antes do envio — a escolha do canal mora aqui, não num

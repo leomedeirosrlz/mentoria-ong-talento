@@ -172,20 +172,30 @@ export function DashboardCoordenacao({
     meuNome,
     // o ⋯ leva as ações de coordenação só pra coordenação — supervisor não
     // tem ação sobrando, o ⋯ decorativo mantém o visual (tela compartilhada)
-    menuDa: (d) =>
-      supervisor ? null : (
+    menuDa: (d) => {
+      // pedido que partiu do jovem pode ser sobre o mentor: fala com o jovem
+      const origem = saudadeDaDupla(d, eventos, hoje).apoio;
+      const contato =
+        origem.aberto && origem.origem !== "mentor" ? d.mentorado : d.mentor;
+      return (
         <DuplaLinhaMenu
           dupla={d}
-          editar
-          formulario
-          remanejar
+          contato={{
+            nome: contato.nome_social ?? contato.nome,
+            whatsapp: contato.whatsapp,
+          }}
+          editar={!supervisor}
+          formulario={!supervisor}
+          remanejar={!supervisor}
           encerrar={
+            !supervisor &&
             d.trilha === "especialista" &&
             !d.encerrada_em &&
             (d.status === "ativa" || d.status === "pausada")
           }
         />
-      ),
+      );
+    },
   };
 
   const emRisco = duplas
@@ -292,7 +302,7 @@ export function DashboardCoordenacao({
                 </h2>
                 {fila.length > 5 && (
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {fila.length} no total
+                    {fila.length} no total, apoio pedido e risco primeiro
                   </span>
                 )}
               </div>
@@ -547,7 +557,8 @@ function LinhaDaDupla({
       // uma linha de apoio por vez: com aviso ou link, a memória abre no toque
       meta={avisos.length || link ? null : memoria.join(" · ") || null}
       mais={avisos.length || link ? memoria : undefined}
-      rotuloMais="contato"
+      // o "+N motivos" não promete contato: ele só abre junto
+      rotuloMais={linha.motivo.includes(" · ") ? "" : "último contato"}
       dica={[turmaLonga(d.turma), d.trilha === "especialista" ? TRILHA_LABEL[d.trilha] : null]
         .filter(Boolean)
         .join(" · ")}

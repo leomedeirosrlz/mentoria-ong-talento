@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { motivoDaFila } from "@/lib/fila-coordenacao";
 import {
   dimensoesDoItem,
   type DimensoesItem,
@@ -286,8 +287,7 @@ function LinhaAcompanhar({
   const aguardando = enviadoEm
     ? `lembrete enviado ${formatDiaMes(enviadoEm.toISOString()).replace(/\/\d{4}$/, "")}, aguardando a dupla`
     : null;
-  const [headline = "", ...resto] = item.contextoPartes;
-  const motivo = [headline, ...resto].filter(Boolean).join(" · ");
+  const motivo = motivoDaFila(dupla, item.saude, item);
   const situacao = situacaoDaFila(item);
   const origem = item.saude.apoio.origem ?? "mentor";
 

@@ -71,7 +71,6 @@ export function VitrineSelos({
       <EscolherSelos
         opcoes={opcoes}
         escolhidas={escolhidas}
-        variante="icone"
       />
     </div>
   );
@@ -81,14 +80,12 @@ export function VitrineSelos({
  *  liga/desliga a peça e o número no canto é a ordem em que aparecem; com
  *  3 marcadas as outras ficam paradas até soltar uma. A lista rola DENTRO
  *  do dialog, nunca na página. */
-export function EscolherSelos({
+function EscolherSelos({
   opcoes,
   escolhidas,
-  variante,
 }: {
   opcoes: OpcaoSelo[];
   escolhidas: string[];
-  variante: "icone" | "texto";
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -128,28 +125,18 @@ export function EscolherSelos({
         setAberto(o);
       }}
     >
-      {variante === "icone" ? (
-        <DialogTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Escolher os selos do perfil"
-              className="ms-2 size-11! text-muted-foreground"
-            />
-          }
-        >
-          <PencilSimple size={16} aria-hidden />
-        </DialogTrigger>
-      ) : (
-        <DialogTrigger
-          render={
-            <Button variant="ghost" size="sm" className="-mr-2 shrink-0" />
-          }
-        >
-          Escolher selos do perfil
-        </DialogTrigger>
-      )}
+      <DialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Escolher os selos do perfil"
+            className="ms-2 size-11! text-muted-foreground"
+          />
+        }
+      >
+        <PencilSimple size={16} aria-hidden />
+      </DialogTrigger>
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Selos do perfil</DialogTitle>

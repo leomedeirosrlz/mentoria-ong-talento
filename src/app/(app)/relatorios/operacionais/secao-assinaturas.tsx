@@ -3,7 +3,8 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { diffDias } from "@/lib/ciclo";
 import { dia } from "@/lib/relatorios/csv-core";
 import type { ItemAssinatura } from "@/lib/relatorios/dados";
-import { BarraSegmentada } from "@/components/viz";
+import { Placar } from "@/components/ui/placar";
+import { Barras } from "./barras";
 import {
   COLAPSIVEL_PANEL,
   RelatorioLinha,
@@ -64,69 +65,27 @@ export function SecaoAssinaturas({
         </p>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2">
-            {/* a régua: pendências x expiradas */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Pendências</h3>
-              <p className="mt-2 text-sm">
-                <b className="text-base font-semibold tabular-nums">
-                  {itens.length}
-                </b>
-                <span className="text-muted-foreground">
-                  {" "}
-                  {itens.length === 1
-                    ? "documento aguardando"
-                    : "documentos aguardando"}
-                </span>
-              </p>
-              <BarraSegmentada
-                className="mt-3"
-                altura="md"
-                denominador={itens.length}
-                animate
-                legenda
-                segmentos={[
-                  {
-                    valor: pendentes,
-                    rotulo: pendentes === 1 ? "pendente" : "pendentes",
-                    cls: "bg-muted-foreground",
-                  },
-                  {
-                    valor: expiradas,
-                    rotulo: expiradas === 1 ? "expirada" : "expiradas",
-                    cls: "bg-[var(--warn)]",
-                  },
-                ]}
-              />
-              <p className="mt-3 text-xs text-muted-foreground">
-                {maisAntigoDias === 0
-                  ? "a mais antiga foi emitida hoje"
-                  : maisAntigoDias === 1
-                    ? "a mais antiga espera desde ontem"
-                    : `a mais antiga espera há ${maisAntigoDias} dias`}
-              </p>
-            </div>
+          <Placar
+            rotulo="Assinaturas pendentes"
+            itens={[
+              { id: "pendentes", n: pendentes, rotulo: "pendentes", href: "#fila" },
+              { id: "expiradas", n: expiradas, rotulo: "expiradas", tom: "atencao", href: "#fila" },
+              { id: "espera", n: maisAntigoDias ?? 0, rotulo: "dias a mais antiga" },
+            ]}
+          />
 
-            {/* onde as pendências se concentram */}
-            <div className="rounded-xl bg-card p-4 shadow-[var(--shadow-border)]">
-              <h3 className="text-base font-semibold">Por documento</h3>
-              <dl className="mt-3 space-y-1.5">
-                {docs.map(([doc, n]) => (
-                  <div
-                    key={doc}
-                    className="flex items-baseline justify-between gap-3 text-sm"
-                  >
-                    <dd className="min-w-0">{doc}</dd>
-                    <dd className="font-semibold tabular-nums">{n}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
+          <Barras
+            titulo={
+              docs.length > 1 && docs[0][1] > docs[1][1]
+                ? `${docs[0][0]} é o que mais falta`
+                : "Pendências por documento"
+            }
+            itens={docs.map(([rotulo, n]) => ({ rotulo, n }))}
+          />
 
           {/* a fila por pessoa */}
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">
+          <div id="fila" className="scroll-mt-4">
+            <h3 className="mb-2 text-lg font-semibold tracking-tight">
               A cobrar ({fila.length})
             </h3>
             <RelatorioLista>

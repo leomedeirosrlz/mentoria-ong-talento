@@ -3,10 +3,11 @@ import {
   cobertosDaDupla,
   encontroTemConteudo,
   linkSeguro,
+  numerosRegularizadosDaDupla,
   podeEntrarAgora,
 } from "./ciclo";
 import { encontrosPrevistos } from "./proximo-encontro";
-import type { Encontro } from "./types";
+import type { CicloEvento, Dupla, Encontro } from "./types";
 
 /** O próximo encontro marcado, visto pelo mentor no Início e na ficha.
  *  `encontros` são as rows da dupla já com a regularização aplicada. */
@@ -61,4 +62,30 @@ export function acaoDoCabecalho({
   if (semRegistro) return { ...nada, registroDe: semRegistro.id };
   if (vaiAgendar) return nada;
   return { ...nada, chamadaDe: chamadaHoje?.id ?? null };
+}
+
+/** Primeiro nº do ciclo sem row realizada, agendada ou remarcada e sem
+ *  regularização: o "agendar outro" com um encontro já marcado. Recomeça no 1º
+ *  passo oficial, como o `alvoAgendamento`, pra nunca pular um buraco atrás. */
+export function proximoNumeroLivre(
+  dupla: Dupla,
+  eventosDaDupla: CicloEvento[],
+  total: number
+): number | null {
+  const oficiais = eventosDaDupla
+    .filter((e) => e.tipo === "encontro" && e.numero != null)
+    .sort((a, b) => (a.data ?? "").localeCompare(b.data ?? ""));
+  const ocupados = new Set([
+    ...dupla.encontros
+      .filter((e) => ["realizado", "agendado", "remarcado"].includes(e.status))
+      .map((e) => e.numero),
+    ...numerosRegularizadosDaDupla(
+      dupla,
+      dupla.trilha === "especialista" ? [] : new Set(oficiais.map((e) => e.numero!))
+    ),
+  ]);
+  for (let n = oficiais.find((e) => e.data != null)?.numero ?? 1; n <= total; n++) {
+    if (!ocupados.has(n)) return n;
+  }
+  return null;
 }

@@ -10,7 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Minus, Plus, WhatsappLogo } from "@phosphor-icons/react";
+import { Minus, Plus, Question, WhatsappLogo } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import { waChatLink } from "@/lib/ciclo";
 import {
@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const LARGURA_MIN = 56;
 const LARGURA_INICIAL = 168;
@@ -782,9 +783,37 @@ export function RelatorioCanvas({
       </div>
       {/* controles de zoom — flutuam sobre o canto do scroller tipo canvas
           (Figma/Maps). O gesto é útil até em grade estreita — leitura
-          confortável no celular, por isso a pill é sempre visível */}
-      {zoomOk && (
+          confortável no celular, por isso a pill é sempre visível. A ajuda
+          da tabela mora junto, a um toque */}
       <div className="absolute bottom-3 right-3 z-40 flex items-center gap-0.5 rounded-full border border-border bg-popover/95 p-1 shadow-md backdrop-blur">
+        <Popover>
+          <PopoverTrigger
+            aria-label="Como usar a tabela"
+            title="Como usar a tabela"
+            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:size-7"
+          >
+            <Question size={15} aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] p-4">
+            {/* no toque o gesto é deslizar; os atalhos de teclado só fazem
+                sentido com teclado */}
+            <p className="text-sm sm:hidden">
+              Deslize pra ver mais colunas. Use dois dedos ou os botões pra dar zoom. Toque no
+              título pra ordenar.
+              {editavel && " Toque numa célula destacada pra editar."}
+            </p>
+            <ul className="space-y-1.5 text-sm max-sm:hidden">
+              <li>Arraste a borda de uma coluna pra redimensionar.</li>
+              <li>Toque no título pra ordenar.</li>
+              <li>Toque numa linha e Shift+toque em outra pra selecionar.</li>
+              <li>Ctrl+C copia pra planilha.</li>
+              <li>Ctrl+roda dá zoom.</li>
+              {editavel && <li>Numa célula destacada, Enter confirma e Esc desfaz.</li>}
+            </ul>
+          </PopoverContent>
+        </Popover>
+      {zoomOk && (
+      <>
         <Button
           variant="ghost"
           aria-label="Reduzir zoom"
@@ -810,24 +839,10 @@ export function RelatorioCanvas({
         >
           <Plus size={15} aria-hidden />
         </Button>
-      </div>
+      </>
       )}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {/* a grade rola na horizontal — no touch o gesto é deslizar; as
-            instruções de teclado (Shift/Ctrl/Enter/Esc) só fazem sentido
-            com teclado, então cada linha aparece no seu form factor */}
-        <span className="sm:hidden">
-          Deslize pra ver mais colunas · pinça (ou os botões) pra dar zoom ·
-          toque no título pra ordenar.
-        </span>
-        <span className="max-sm:hidden">
-          Arraste a borda de uma coluna pra redimensionar · clique no título pra ordenar ·
-          clique numa linha e Shift+clique em outra pra selecionar. Ctrl+C copia pra planilha.
-          Ctrl+roda dá zoom.
-          {editavel && " Clique numa célula destacada pra editar: Enter confirma, Esc desfaz."}
-        </span>
-      </p>
+      </div>
     </div>
   );
 }

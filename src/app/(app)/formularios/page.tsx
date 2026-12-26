@@ -45,9 +45,7 @@ export default async function FormulariosPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Instrumentos"
         title="Formulários"
-        meta="Avaliações, pesquisas e fichas respondidas por link, sem login"
         actions={
           <Link
             href="/formularios/novo"

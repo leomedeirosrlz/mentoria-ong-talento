@@ -1,5 +1,3 @@
-import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import {
@@ -25,26 +23,19 @@ import { papelLabel } from "@/lib/ciclo";
 import { getMe } from "@/lib/queries";
 import { ConquistasCard } from "./conquistas-card";
 import { VitrineSelos } from "./vitrine-selos";
-import { ConquistasNovas } from "@/components/conquistas/conquistas-novas";
 import type { Fonte } from "@/components/conquistas/novas";
 import { avatarPublicUrl } from "@/lib/avatar";
 import { gravatarUrlSeExiste } from "@/lib/gravatar";
-import {
-  ContaSecao,
-  DadosSecao,
-  DisponibilidadeCard,
-  FichaSecao,
-  FotoPerfil,
-} from "./perfil-form";
-import { PrivacidadeCard } from "./privacidade-card";
-import { ContatoLinha } from "@/components/jovem-rede";
+import { ContaJovem } from "@/components/perfil/conta";
+import { DadosJovem } from "@/components/perfil/dados-jovem";
+import { FotoPerfil } from "@/components/perfil/foto-perfil";
+import { Rede } from "@/components/perfil/rede";
 import { agrupaContatosPorPessoa } from "@/lib/jovem-contatos";
 import { seloDuplaLabel, vinculoDeContato } from "@/lib/jovem-diretorio";
 import { demoRole } from "@/lib/demo/mode";
 import { TEMA_COOKIE, temaValido } from "@/lib/tema";
 import type { DadosCivis, Disponibilidade } from "@/lib/types";
 import { calcularResumoCadastroJovem } from "@/lib/cadastro-lacunas";
-import { EnderecoCivilSecao } from "@/components/endereco-civil-secao";
 
 export const metadata = { title: "Meu perfil" };
 
@@ -100,23 +91,19 @@ export default async function JovemPerfil({
   if (!me) redirect("/login"); // o layout já barra — convenção das páginas
   const tema = temaValido((await cookies()).get(TEMA_COOKIE)?.value);
   const demo = await demoRole();
-  // servidor extrai somente o endereço e tira dados_civis do objeto que
-  // desce ao client: RG/CPF/responsável ficam fora da serialização RSC.
+  // ao client desce só o endereço: RG, CPF e responsável ficam fora da
+  // serialização RSC
   const enderecoCivil =
     (perfil?.dados_civis as DadosCivis | null)?.endereco ?? null;
-  const perfilCliente = perfil
-    ? { ...perfil, dados_civis: null, responsavel: null }
-    : null;
   const resumoCadastro = calcularResumoCadastroJovem({
     me,
-    perfil: perfilCliente
+    perfil: perfil
       ? {
-          avatar_path: perfilCliente.avatar_path,
-          disponibilidade:
-            perfilCliente.disponibilidade as Disponibilidade | null,
-          objetivos: perfilCliente.objetivos,
-          motivacao: perfilCliente.motivacao,
-          escolaridade: perfilCliente.escolaridade,
+          avatar_path: perfil.avatar_path,
+          disponibilidade: perfil.disponibilidade as Disponibilidade | null,
+          objetivos: perfil.objetivos,
+          motivacao: perfil.motivacao,
+          escolaridade: perfil.escolaridade,
         }
       : null,
     enderecoCivil,
@@ -183,15 +170,6 @@ export default async function JovemPerfil({
   const opcoesSelo = pecasSelo.map(opcaoDoSelo);
   const chavesNoPerfil = selosPerfil.map((p) => p.chave);
 
-  const meta = [
-    perfil?.ong_origem?.trim() || null,
-    me.cidade && me.uf
-      ? `${me.cidade}, ${me.uf}`
-      : me.cidade || me.uf || null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
   // "Sua rede" (023): os adultos das duplas dedup por pessoa (mesma régua
   // do merge do diretório) — REALIZA-525 tirou os colegas: a turma cheia
   // afogava as 3-5 pessoas que o jovem de fato chama, e elas seguem a um
@@ -204,155 +182,98 @@ export default async function JovemPerfil({
       (ORDEM_VINCULO[a.papel ?? ""] ?? 9) - (ORDEM_VINCULO[b.papel ?? ""] ?? 9)
   );
 
+  const ficha = perfil
+    ? {
+        disponibilidade: perfil.disponibilidade as Disponibilidade | null,
+        objetivos: perfil.objetivos ?? "",
+        motivacao: perfil.motivacao ?? "",
+        escolaridade: perfil.escolaridade ?? "",
+        endereco: enderecoCivil,
+      }
+    : null;
+
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
-      {/* sem capa: o que se procura aqui são as conquistas e os dados */}
-      <header className="space-y-3">
-        <div className="flex items-center gap-4">
-          <FotoPerfil
-            nome={nomeTela}
-            pasta={me.id}
-            src={avatarUrl}
-            fallbackSrc={demo ? null : await gravatarUrlSeExiste(me.email)}
-          />
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">{nomeTela}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {[papelLabel("mentorado"), meta].filter(Boolean).join(" · ")}
-            </p>
-            {/* os selos do perfil (529): só as peças, sem caixa; o lápis abre a
-                escolha de até 3 */}
-            {conq.temJornada || opcoesSelo.length > 0 ? (
-              <VitrineSelos
-                pecas={selosPerfil}
-                opcoes={opcoesSelo}
-                escolhidas={chavesNoPerfil}
-                nivel={conq.nivel}
-              />
-            ) : null}
-          </div>
+    <div className="mx-auto w-full max-w-5xl space-y-3 lg:space-y-4">
+      <header className="flex items-center gap-4">
+        <FotoPerfil
+          nome={nomeTela}
+          pasta={me.id}
+          src={avatarUrl}
+          fallbackSrc={demo ? null : await gravatarUrlSeExiste(me.email)}
+        />
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight">{nomeTela}</h1>
+          <p className="text-sm text-muted-foreground">{papelLabel("mentorado")}</p>
+          {/* os selos do perfil (529): só as peças, sem caixa; o lápis abre a
+              escolha de até 3 */}
+          {conq.temJornada || opcoesSelo.length > 0 ? (
+            <VitrineSelos
+              pecas={selosPerfil}
+              opcoes={opcoesSelo}
+              escolhidas={chavesNoPerfil}
+              nivel={conq.nivel}
+            />
+          ) : null}
         </div>
-        {me.bio?.trim() ? (
-          <p className="max-w-2xl text-sm text-pretty whitespace-pre-wrap">{me.bio}</p>
-        ) : null}
       </header>
 
-      <ConquistasNovas
-        dono={me.id}
-        conquistas={conq.conquistas}
-        futuras={conq.futuras}
-        nivel={conq.nivel}
-        fontes={fontes}
-        perfil={{ escolhidas: chavesNoPerfil, opcoes: opcoesSelo }}
-      />
-
-      {/* mesma partição do /perfil de staff em xl: coluna principal com o
-          que o jovem edita e acompanha; trilho com os cartões de conta
-          (privacidade, sessão) — abaixo de xl empilha tudo na ordem
-          mobile que já existia */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0 space-y-6">
-          {/* jornada (DPP ou especialista) OU as peças gerais da 024 —
-              perfil e termo chegam antes da primeira dupla, então o card
-              renderiza com qualquer peça, jornada ou não */}
+      <div className="grid items-start gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-3 lg:space-y-4">
           {(conq.temJornada ||
             conq.conquistas.length > 0 ||
             conq.futuras.length > 0) && (
             <ConquistasCard
+              dono={me.id}
               conquistas={conq.conquistas}
               futuras={conq.futuras}
               nivel={conq.nivel}
+              fontes={fontes}
               opcoes={opcoesSelo}
               escolhidas={chavesNoPerfil}
             />
           )}
 
-          <DadosSecao me={me} />
-
-          {/* a grade semanal é dele e editável (REALIZA-114) — só renderiza
-              com a ficha vinculada: sem ela a escrita não teria onde pousar e
-              o badge "não vinculada" da gaveta abaixo já explica */}
-          {perfil && (
-            <DisponibilidadeCard
-              grade={(perfil.disponibilidade as Disponibilidade | null) ?? null}
-            />
-          )}
-
-          {perfil && (
-            <EnderecoCivilSecao
-              endereco={enderecoCivil}
-              modo="jovem"
-              precisaConfirmar={
-                resumoCadastro.lacunas.length === 0 &&
-                resumoCadastro.precisaConfirmar
-              }
-            />
-          )}
-
-          <FichaSecao perfil={perfilCliente} />
-
-          {/* 023: a rede sai do corpo de /jovem/pessoas (virou diretório)
-              e ganha seção própria — as mesmas linhas compartilhadas
-              (jovem-rede): avatar, vínculo na voz dele, selo de dupla
-              não-ativa e os canais de sempre. REALIZA-525: só os adultos
-              com vínculo ficam aqui — os colegas de turma saíram (vivem
-              na faceta "Colegas" do diretório). O catálogo não se
-              duplica: um link discreto aponta pra ele */}
-          <section
-            aria-labelledby="sua-rede-titulo"
-            className="animate-enter max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 id="sua-rede-titulo" className="text-lg font-semibold tracking-tight">
-                  Sua rede
-                </h2>
-              </div>
-              <Link
-                href="/jovem/especialistas"
-                className="group inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                Conhecer especialistas
-                <ArrowRight
-                  size={14}
-                  aria-hidden
-                  className="transition-transform group-hover:translate-x-0.5"
-                />
-              </Link>
-            </div>
-            {rede.length === 0 ? (
-              <p className="mt-4 text-sm text-muted-foreground">
-                Quando a sua rede se formar, as pessoas aparecem aqui.
-              </p>
-            ) : (
-              <ul className="mt-2 divide-y divide-border/60">
-                {rede.map((c) => (
-                  <ContatoLinha
-                    key={`${c.papel}-${c.id}`}
-                    c={c}
-                    selo={seloDuplaLabel(
-                      c.dupla_id ? porDupla.get(c.dupla_id)?.status : null,
-                      c.dupla_id ? porDupla.get(c.dupla_id)?.trilha : null
-                    )}
-                    vinculo={vinculoDeContato(c)}
-                    nomeJovem={nomeTela}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-
+          <DadosJovem
+            inicial={{
+              nome: me.nome,
+              nomeSocial: me.nome_social?.trim() ?? "",
+              whatsapp: me.whatsapp ?? "",
+              cidade: me.cidade?.trim() ?? "",
+              uf: me.uf?.trim() ?? "",
+              interesses: me.interesses ?? [],
+              bio: me.bio?.trim() ?? "",
+              ficha,
+            }}
+            origem={perfil?.origem?.trim() || null}
+            ongOrigem={perfil?.ong_origem?.trim() || null}
+            precisaConfirmar={
+              !!perfil &&
+              resumoCadastro.lacunas.length === 0 &&
+              resumoCadastro.precisaConfirmar
+            }
+          />
         </div>
 
-        <div className="min-w-0 space-y-6">
-          <PrivacidadeCard
+        <div className="min-w-0 space-y-3 lg:space-y-4">
+          <Rede
+            nomeJovem={nomeTela}
+            pessoas={rede.map((c) => ({
+              contato: c,
+              selo: seloDuplaLabel(
+                c.dupla_id ? porDupla.get(c.dupla_id)?.status : null,
+                c.dupla_id ? porDupla.get(c.dupla_id)?.trilha : null
+              ),
+              vinculo: vinculoDeContato(c),
+            }))}
+          />
+          <ContaJovem
+            email={me.email}
+            tema={tema}
             compartilhado={perfil?.contato_compartilhado ?? false}
             temWhatsapp={perfil?.whatsapp != null}
           />
-          <ContaSecao me={me} tema={tema} />
         </div>
       </div>
-
     </div>
   );
 }

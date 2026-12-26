@@ -21,9 +21,11 @@ import {
   FlagCheckered,
   PaperPlaneTilt,
   PencilSimple,
+  WhatsappLogo,
 } from "@phosphor-icons/react";
 import { toast } from "@/lib/toast";
 import type { Dupla } from "@/lib/types";
+import { waChatLink } from "@/lib/ciclo";
 import { createClient } from "@/lib/supabase/client";
 import type { FormularioSistema } from "@/lib/forms/schema";
 import {
@@ -55,6 +57,7 @@ export function DuplaLinhaMenu({
   formulario = false,
   remanejar = false,
   encerrar = false,
+  contato,
 }: {
   dupla: Dupla;
   /** "Editar dupla" — a edição completa da coordenação (o mesmo dialog
@@ -68,6 +71,9 @@ export function DuplaLinhaMenu({
   /** "Encerrar trilha" — o caller decide (trilha de especialista ainda
    *  aberta); o dialog trava motivo e devolutiva */
   encerrar?: boolean;
+  /** "Chamar Ana no WhatsApp": a conversa direta, sem texto pronto. Sem número o
+   *  item não aparece. */
+  contato?: { nome: string; whatsapp: string | null };
 }) {
   const [aberto, setAberto] = useState<DialogId | null>(null);
   const [forms, setForms] = useState<FormularioOpcao[] | null>(null);
@@ -113,7 +119,13 @@ export function DuplaLinhaMenu({
     }
   }
 
-  if (!editar && !temForm && !temRemanejar && !encerrar) return null;
+  // mesmo redirect dos outros botões: registra o contato, fora do cap de 48h
+  const wa = waChatLink(contato?.whatsapp);
+  const hrefWa = wa
+    ? `/api/nudge?d=${encodeURIComponent(dupla.id)}&to=${encodeURIComponent(wa)}&t=contato`
+    : null;
+
+  if (!hrefWa && !editar && !temForm && !temRemanejar && !encerrar) return null;
 
   return (
     <>
@@ -130,6 +142,14 @@ export function DuplaLinhaMenu({
         {/* w-56: o popup é mais largo que o trigger — a âncora ficaria
             apertada pros labels de ação (mesma norma do Mais da ficha) */}
         <DropdownMenuContent align="end" className="w-56">
+          {hrefWa && (
+            <DropdownMenuItem
+              render={<a href={hrefWa} target="_blank" rel="noopener noreferrer" />}
+            >
+              <WhatsappLogo aria-hidden className={ICONE} />
+              Chamar {contato?.nome.split(" ")[0]} no WhatsApp
+            </DropdownMenuItem>
+          )}
           {editar && (
             <DropdownMenuItem
               aria-haspopup="dialog"

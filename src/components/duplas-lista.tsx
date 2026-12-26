@@ -44,6 +44,9 @@ import {
   SITUACAO_DUPLA_LABEL,
 } from "@/lib/dupla-desfecho";
 import { gravarTurmaFocoClient } from "@/lib/turma-contexto";
+import { paraAcompanhar } from "@/lib/agenda-coordenacao";
+import { motivoDaFila } from "@/lib/fila-coordenacao";
+import { LinkRegistrar } from "@/components/registro-link";
 import { trackProduto } from "@/components/produto-telemetry";
 import { turmaDaDupla, turmaLonga } from "@/lib/turma";
 import { acaoWhatsAppDupla, encontroPendente } from "@/lib/acao-lembrete";
@@ -211,9 +214,18 @@ function recenciaUltimo(d: Dupla, hojeStr: string): string | null {
 /** O motivo da linha, em uma linha: os critérios acesos na ordem de
  *  prioridade. Fora da régua não há critério: pausada diz a jornada
  *  congelada, concluída e encerrada não cobram nada aqui. */
-function motivoDaDupla(d: Dupla, saude: Saude): string | null {
+function motivoDaDupla(
+  d: Dupla,
+  saude: Saude,
+  eventos: CicloEvento[]
+): string | null {
   if (d.status === "pausada") return "Jornada congelada, sem cobrança";
   if (d.status !== "ativa") return null;
+  // quem está na fila diz aqui o mesmo motivo do Início e da Agenda
+  if (saude.semaforo !== "ok") {
+    const item = paraAcompanhar([d], eventos, {})[0];
+    if (item) return motivoDaFila(d, item.saude, item);
+  }
   if (saude.sinais.length === 0) return null;
   return saude.sinais
     .map(
@@ -331,7 +343,7 @@ function LinhaDupla({
       }
       dica={dica}
       meta={mostrarNota ? (nota ?? "Sem nota do mentor") : null}
-      motivo={motivoDaDupla(d, saude)}
+      motivo={motivoDaDupla(d, saude, eventos)}
       progresso={{
         total,
         realizados,
@@ -2244,8 +2256,9 @@ function VisaoMentor({
 
                 <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   {pendente && (
-                    <Link
-                      href={`/duplas/${d.id}#registrar-${pendente.id}`}
+                    <LinkRegistrar
+                      duplaId={d.id}
+                      encontroId={pendente.id}
                       prefetch={false}
                       className={cn(
                         buttonVariants({ size: "lg" }),
@@ -2253,7 +2266,7 @@ function VisaoMentor({
                       )}
                     >
                       Registrar {pendente.numero}º encontro
-                    </Link>
+                    </LinkRegistrar>
                   )}
                   {/* decorativo: o link que cobre o card é quem abre */}
                   <span

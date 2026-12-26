@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
 import {
   Camera,
   CaretDown,
+  CaretRight,
   FileArrowDown,
+  ImageSquare,
   PencilSimple,
   Signature,
+  Trash,
 } from "@phosphor-icons/react";
 import { createClient, createOtpClient } from "@/lib/supabase/client";
 import { emailValido, normEmail } from "@/lib/importar";
@@ -22,7 +25,6 @@ import {
   avisoImagemGrande,
 } from "@/lib/avatar";
 import { Avatar } from "@/components/avatar";
-import { PessoaBanner } from "@/components/pessoa-banner";
 import { SignOutButton } from "@/components/signout-button";
 import { TagInput } from "@/components/tag-input";
 import { TemaToggle } from "@/components/tema-toggle";
@@ -41,6 +43,12 @@ import {
 import { FormSurface } from "@/components/form-surface";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DialogClose, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -653,7 +661,7 @@ export function ContaLinha({
   className,
 }: {
   titulo: string;
-  descricao: React.ReactNode;
+  descricao?: React.ReactNode;
   acao: React.ReactNode;
   borda?: boolean;
   className?: string;
@@ -661,16 +669,18 @@ export function ContaLinha({
   return (
     <div
       className={cn(
-        "@container flex flex-col gap-3 px-6 py-5 @[26rem]:flex-row @[26rem]:flex-wrap @[26rem]:items-center @[26rem]:justify-between",
+        "@container flex flex-col gap-3 px-6 py-4 @[26rem]:flex-row @[26rem]:flex-wrap @[26rem]:items-center @[26rem]:justify-between",
         borda && "border-t border-border/60",
         className
       )}
     >
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{titulo}</p>
-        <p className="mt-0.5 text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">
-          {descricao}
-        </p>
+        <p className="text-sm">{titulo}</p>
+        {descricao && (
+          <p className="mt-0.5 text-xs text-pretty text-muted-foreground [overflow-wrap:anywhere]">
+            {descricao}
+          </p>
+        )}
       </div>
       <div className="self-start @[26rem]:self-auto">{acao}</div>
     </div>
@@ -698,7 +708,13 @@ function MensagemErro({ erro, campo }: { erro: ErroCampo | null; campo: string }
  *  dispara o recovery implícito — o link pousa em /auth/definir-senha com
  *  a sessão criada no navegador que abrir o e-mail (é o dono da caixa,
  *  então qualquer navegador serve). */
-export function DialogoSenha({ email }: { email: string }) {
+export function DialogoSenha({
+  email,
+  trigger,
+}: {
+  email: string;
+  trigger?: ReactElement;
+}) {
   const supabase = useMemo(() => createClient(), []);
   const otp = useMemo(() => createOtpClient(), []);
   const [open, setOpen] = useState(false);
@@ -843,9 +859,11 @@ export function DialogoSenha({ email }: { email: string }) {
       open={open}
       onOpenChange={aoAbrir}
       trigger={
-        <Button variant="outline" size="sm" type="button">
-          {temSenha ? "Trocar senha" : "Criar senha"}
-        </Button>
+        trigger ?? (
+          <Button variant="outline" size="sm" type="button">
+            {temSenha ? "Trocar senha" : "Criar senha"}
+          </Button>
+        )
       }
       titulo={temSenha ? "Trocar senha" : "Criar senha"}
       descricao="Entrar pelo link de e-mail continua funcionando mesmo com senha."
@@ -961,7 +979,13 @@ export function DialogoSenha({ email }: { email: string }) {
  *  mudança aplica na hora, sem link. A server action trocarEmail
  *  revalida a senha no servidor e chama auth.admin.updateUserById;
  *  o trigger sync_profile_email (0060) espelha em profiles. */
-export function DialogoEmail({ email }: { email: string }) {
+export function DialogoEmail({
+  email,
+  trigger,
+}: {
+  email: string;
+  trigger?: ReactElement;
+}) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -1038,9 +1062,11 @@ export function DialogoEmail({ email }: { email: string }) {
       open={open}
       onOpenChange={aoAbrir}
       trigger={
-        <Button variant="outline" size="sm" type="button">
-          Trocar e-mail
-        </Button>
+        trigger ?? (
+          <Button variant="outline" size="sm" type="button">
+            Trocar e-mail
+          </Button>
+        )
       }
       titulo="Trocar e-mail"
       descricao={
@@ -1105,6 +1131,85 @@ export function DialogoEmail({ email }: { email: string }) {
         )}
       </form>
     </FormSurface>
+  );
+}
+
+const BOTAO_FOTO =
+  "absolute -right-2 -bottom-2 grid size-11 cursor-pointer place-items-center rounded-full bg-card text-foreground shadow-[var(--shadow-border)] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+
+const LINHA_CONTA =
+  "flex min-h-14 w-full cursor-pointer items-center gap-3 py-2 text-left text-sm outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:px-6";
+
+/** Grupo de dados fechado numa linha: nome, o que falta e "Editar". */
+export function Grupo({
+  id,
+  titulo,
+  pendentes = 0,
+  aberto = false,
+  resumo,
+  acao,
+  children,
+}: {
+  id?: string;
+  titulo: string;
+  pendentes?: number;
+  aberto?: boolean;
+  /** o que está guardado, dito na própria linha */
+  resumo?: React.ReactNode;
+  acao?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  // chega por link (/perfil#endereco) ou pelo atalho de pendência já aberto
+  useEffect(() => {
+    if (!id) return;
+    const abrir = () => {
+      if (window.location.hash === `#${id}` && ref.current) ref.current.open = true;
+    };
+    abrir();
+    window.addEventListener("hashchange", abrir);
+    return () => window.removeEventListener("hashchange", abrir);
+  }, [id]);
+  return (
+    <details
+      ref={ref}
+      id={id}
+      open={aberto}
+      className="group/grupo scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-1 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
+    >
+      <summary
+        onClick={cliqueSoDoDialog}
+        className="flex min-h-14 cursor-pointer list-none items-center gap-2.5 rounded-xl py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-6 [&::-webkit-details-marker]:hidden"
+      >
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <h2 className="min-w-0 text-lg font-semibold tracking-tight">{titulo}</h2>
+        {pendentes > 0 && (
+          <Badge
+            variant="outline"
+            className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
+          >
+            {pendentes} {pendentes === 1 ? "pendente" : "pendentes"}
+          </Badge>
+        )}
+          {resumo && (
+            <span className="w-full truncate text-sm text-muted-foreground group-open/grupo:hidden">
+              {resumo}
+            </span>
+          )}
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-2.5">
+          {acao}
+          <CaretDown
+            size={15}
+            aria-hidden
+            className="text-muted-foreground transition-transform group-open/grupo:rotate-180"
+          />
+        </span>
+      </summary>
+      <div className="border-t border-border pt-4 pb-4 sm:px-6 sm:pb-6">
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -1385,45 +1490,18 @@ export function PerfilForm({
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
-      {/* capa estilo rede social: banner ink com brilho lime + avatar
-          sobreposto, nome como h1 e linha meta (papel, trabalho, cidade,
-          entrada no programa). A foto segue o gesto instantâneo das redes —
-          o overlay de câmera fica sempre à vista e o upload é direto,
-          sem modo edição nem botão de save */}
-      <header className="overflow-hidden rounded-xl bg-card shadow-[var(--shadow-border)]">
-        {/* o mesmo banner generativo da ficha — a identidade da pessoa não
-            muda entre "eu me vejo" e "colegas me veem" */}
-        <PessoaBanner
-          papel={me.role}
-          nome={me.nome}
-          cidade={me.cidade}
-          uf={me.uf}
-          areas={
-            // mesma precedência da ficha: só áreas PROFISSIONAIS — sem
-            // nenhuma, a linha mono fica só cidade·uf (interesses são
-            // hobbies, não atuação)
-            me.areas?.length
-              ? me.areas
-              : (mentorProfile?.areas ?? [])
-          }
-          seed={me.id}
-        />
-        <div className="px-4 pb-5 sm:px-6 sm:pb-6">
-          <div className="flex items-end justify-between gap-3">
-            {/* relative z-10: o wrapper posicionado já ganhava a pintura do
-                banner; o z explícito segura a sobreposição se o banner um
-                dia ganhar camada própria */}
-            <div className="relative z-10 -mt-10 shrink-0 sm:-mt-12">
-              {/* size-20!/sm:size-24! sobem por cima do style inline que o
-                  Avatar fixa via prop (width/height) — a prop segue ditando
-                  fontSize e o fallback de 80px abaixo de sm */}
+    <div className="mx-auto w-full max-w-2xl space-y-3">
+      {/* sem capa: o nome inteiro é o título, e trocar ou remover a foto
+          mora no botão da câmera */}
+      <header className="rounded-xl bg-card shadow-[var(--shadow-border)]">
+        <div className="p-4 sm:p-6">
+            <div className="relative w-fit">
               <Avatar
                 nome={me.nome}
                 src={src}
                 fallbackSrc={gravatarUrl}
                 size={80}
-                className="size-20! ring-4 ring-card outline outline-1 outline-[var(--brand-ink)]/15 sm:size-24!"
+                className="size-20! outline outline-1 outline-[var(--brand-ink)]/15 sm:size-24!"
               />
               <input
                 ref={fileRef}
@@ -1435,30 +1513,44 @@ export function PerfilForm({
                   if (f) void trocarFoto(f);
                 }}
               />
-              <button
-                type="button"
-                aria-label="Trocar foto"
-                disabled={uploading}
-                onClick={() => fileRef.current?.click()}
-                className="absolute -right-2 -bottom-2 grid size-11 place-items-center rounded-full bg-card text-foreground shadow-[var(--shadow-border)] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:-right-1 sm:-bottom-1 sm:size-9"
-              >
-                <Camera size={15} aria-hidden />
-              </button>
+              {src ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label="Trocar foto"
+                        disabled={uploading}
+                        className={BOTAO_FOTO}
+                      />
+                    }
+                  >
+                    <Camera size={15} aria-hidden />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem className="min-h-11" onClick={() => fileRef.current?.click()}>
+                      <ImageSquare aria-hidden />
+                      Trocar foto
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11" onClick={removerFoto}>
+                      <Trash aria-hidden />
+                      Remover foto
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Trocar foto"
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                  className={BOTAO_FOTO}
+                >
+                  <Camera size={15} aria-hidden />
+                </button>
+              )}
             </div>
-            {src && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={uploading}
-                onClick={removerFoto}
-                className="text-muted-foreground"
-              >
-                Remover foto
-              </Button>
-            )}
-          </div>
-          <h1 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl">
+          <h1 className="mt-3 text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]">
             {nomeExibicao}
           </h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
@@ -1473,6 +1565,12 @@ export function PerfilForm({
             </Badge>
             {metaItens.length > 0 && <span>{metaItens.join(" · ")}</span>}
           </div>
+          <a
+            href="#conta"
+            className="mt-1 -mb-2 inline-flex min-h-11 items-center gap-1 text-sm underline underline-offset-4"
+          >
+            E-mail e senha
+          </a>
           {/* o termo tem cartão próprio logo abaixo; o resto ganha atalho */}
           {atalhoPendencia && (
             <a
@@ -1485,11 +1583,6 @@ export function PerfilForm({
               {atalhoPendencia.rotulo}
               <CaretDown aria-hidden />
             </a>
-          )}
-          {!src && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Sem foto, usamos a do seu e-mail.
-            </p>
           )}
         </div>
       </header>
@@ -1510,30 +1603,10 @@ export function PerfilForm({
         </section>
       )}
 
-      {/* xl e não lg: a 1024px o rail deixaria a ficha com ~390px e
-          esmagaria os dt — a quebra só vale quando a coluna respira */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        {/* coluna principal — antes do rail no DOM: no mobile a ficha
-            pública empilha primeiro, logo abaixo da capa */}
-        <div className="min-w-0 space-y-6">
-          {/* perfil público — os campos que a ficha em /pessoas/[id] mostra
-              a quem alcança a página (pra profile: coordenação e
-              supervisão). Preview é sempre a <dl>; a edição acontece no
-              FormSurface do lápis, nunca inline */}
-          <section className="sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]">
-            <div className="flex items-start gap-3">
-              <div className="min-w-0 flex-1">
-                <h2 className="text-base font-semibold">
-                  Perfil público
-                </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  É o que aparece na sua página em Pessoas, visível pra
-                  coordenação e auxiliares executivos.
-                </p>
-              </div>
-              <DialogoPerfilPublico me={me} />
-            </div>
-            <dl className="mt-4 space-y-4">
+      {/* um grupo por linha, com nome e "Editar": quem vem mudar um dado
+          acha o grupo sem ler o que está dentro */}
+          <Grupo titulo="Perfil público" acao={<DialogoPerfilPublico me={me} />}>
+            <dl className="space-y-4">
               {me.nome_social?.trim() && (
                 <Linha rotulo="Nome social" valor={me.nome_social} />
               )}
@@ -1572,38 +1645,17 @@ export function PerfilForm({
                 valor={me.voluntariado?.trim() || <NaoInformado />}
               />
             </dl>
-          </section>
+          </Grupo>
 
           {/* ficha de mentor (0034) — gaveta com os dados que o matching
               cruza; a edição é o Dialog do lápis no summary */}
           {mentorProfile && (
-            <details
-              className="group/mentoria max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
-              open={mentPendentes > 0}
+            <Grupo
+              titulo="Mentoria"
+              pendentes={mentPendentes}
+              aberto={mentPendentes > 0}
+              acao={<DialogoMentoria mentorProfile={mentorProfile} />}
             >
-              <summary
-                onClick={cliqueSoDoDialog}
-                className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-0 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/mentoria:rounded-b-none sm:px-6 sm:py-4 [&::-webkit-details-marker]:hidden"
-              >
-                <span className="text-sm font-semibold">Mentoria</span>
-                {mentPendentes > 0 ? (
-                  <Badge
-                    variant="outline"
-                    className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
-                  >
-                    {mentPendentes} {mentPendentes === 1 ? "pendente" : "pendentes"}
-                  </Badge>
-                ) : (
-                  <span className="text-xs text-[var(--ok-text)]">completo</span>
-                )}
-                <DialogoMentoria mentorProfile={mentorProfile} />
-                <CaretDown
-                  size={15}
-                  aria-hidden
-                  className="shrink-0 text-muted-foreground transition-transform group-open/mentoria:rotate-180"
-                />
-              </summary>
-              <div className="border-t border-border px-0 pb-2 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
                 <dl className="space-y-4">
                   <Linha
                     rotulo="Horários livres"
@@ -1621,54 +1673,23 @@ export function PerfilForm({
                     pendente={!formacaoOk}
                   />
                 </dl>
-                <p className="mt-4 text-xs text-muted-foreground">
-                  A coordenação cruza sua disponibilidade com a do mentorado
-                  na hora de formar a dupla.
-                </p>
-              </div>
-            </details>
+            </Grupo>
           )}
 
           {/* horários do especialista — seção própria, vem montada da page
               (undefined pros demais papéis) */}
           {horarios}
-        </div>
 
-        {/* rail — o burocrático (cadastro + termo) e a conta */}
-        <div className="min-w-0 space-y-6">
           {enderecoSecao}
 
-          {/* dados de cadastro — o burocrático recolhido: com buracos abre e
-              avisa no summary; completo fica a um gesto de distância. O chip
-              da capa ancora aqui (scroll-mt respeita o header) */}
-          <details
+          {/* com buracos abre sozinho; o atalho da capa ancora aqui */}
+          <Grupo
             id="cadastro"
-            className="group/cadastro scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-3 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
-            open={cadPendentes.length > 0}
+            titulo="Dados de cadastro"
+            pendentes={cadPendentes.length}
+            aberto={cadPendentes.length > 0}
+            acao={<DialogoCadastro me={me} campos={camposCadastro} />}
           >
-            <summary
-              onClick={cliqueSoDoDialog}
-              className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-0 py-2 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-open/cadastro:rounded-b-none sm:px-6 sm:py-4 [&::-webkit-details-marker]:hidden"
-            >
-              <span className="text-sm font-semibold">Dados de cadastro</span>
-              {cadPendentes.length > 0 ? (
-                <Badge
-                  variant="outline"
-                  className="border-[var(--warn)]/60 font-normal text-[var(--warn-text)]"
-                >
-                  {cadPendentes.length} {cadPendentes.length === 1 ? "pendente" : "pendentes"}
-                </Badge>
-              ) : (
-                <span className="text-xs text-[var(--ok-text)]">completo</span>
-              )}
-              <DialogoCadastro me={me} campos={camposCadastro} />
-              <CaretDown
-                size={15}
-                aria-hidden
-                className="shrink-0 text-muted-foreground transition-transform group-open/cadastro:rotate-180"
-              />
-            </summary>
-            <div className="border-t border-border px-0 pb-2 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
               {/* ordem fixa no preview: o que falta ganha badge "pendente"
                   inline em vez de mudar de lugar (o split "pendentes × já
                   cadastrados" fazia o campo sumir depois do save) */}
@@ -1715,42 +1736,48 @@ export function PerfilForm({
                   </a>
                 </div>
               )}
-            </div>
-          </details>
+          </Grupo>
 
           {/* conta — credenciais no mesmo card: e-mail, senha e saída são
               o mesmo assunto. Cada linha abre um FormSurface com o form real */}
-          <section className="max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]">
-            <h2 className="px-0 text-base font-semibold sm:px-6 sm:pt-5">
+          <section
+            id="conta"
+            className="scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:shadow-[var(--shadow-border)]"
+          >
+            <h2 className="px-0 text-lg font-semibold tracking-tight sm:px-6 sm:pt-4">
               Conta
             </h2>
-            <ContaLinha
-              titulo="E-mail"
-              descricao={
-                emailPendente ? (
-                  <>
-                    {me.email}: confirmação pendente em{" "}
-                    <span className="text-[var(--warn-text)]">{emailPendente}</span>
-                  </>
-                ) : (
-                  me.email
-                )
+            {/* a linha inteira é o botão */}
+            <DialogoEmail
+              email={me.email}
+              trigger={
+                <button type="button" className={LINHA_CONTA}>
+                  <span className="shrink-0">E-mail</span>
+                  <span className="min-w-0 flex-1 text-right text-muted-foreground [overflow-wrap:anywhere]">
+                    {me.email}
+                    {emailPendente && (
+                      <span className="block text-[var(--warn-text)]">
+                        confirmação pendente em {emailPendente}
+                      </span>
+                    )}
+                  </span>
+                  <CaretRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                </button>
               }
-              acao={<DialogoEmail email={me.email} />}
-              className="max-sm:px-0"
             />
-            <ContaLinha
-              titulo="Senha"
-              descricao="O link de e-mail continua valendo mesmo com senha definida."
-              acao={<DialogoSenha email={me.email} />}
-              borda
-              className="max-sm:px-0"
+            <DialogoSenha
+              email={me.email}
+              trigger={
+                <button type="button" className={cn(LINHA_CONTA, "border-t border-border/60")}>
+                  <span className="flex-1">Senha</span>
+                  <CaretRight size={14} aria-hidden className="shrink-0 text-muted-foreground" />
+                </button>
+              }
             />
             {/* aparência é preferência do dispositivo — vive junto das
                 credenciais (Conta), não dos dados do programa */}
             <ContaLinha
               titulo="Aparência"
-              descricao="Tema da interface neste dispositivo."
               acao={<TemaToggle tema={tema} />}
               borda
               className="max-sm:px-0"
@@ -1758,7 +1785,6 @@ export function PerfilForm({
             {/* saída — junto das outras credenciais */}
             <ContaLinha
               titulo="Sessão"
-              descricao="Encerra o acesso da sua conta neste dispositivo."
               acao={
                 <SignOutButton
                   variant="outline"
@@ -1774,13 +1800,7 @@ export function PerfilForm({
 
           {/* o mesmo que a Liza faz, de dentro do ChatGPT ou do Claude */}
           {papelMcp && (
-            <section
-              id="conectar-ia"
-              className="scroll-mt-20 max-sm:border-t max-sm:border-border max-sm:pt-5 sm:rounded-xl sm:bg-card sm:p-6 sm:shadow-[var(--shadow-border)]"
-            >
-              <h2 className="text-base font-semibold">
-                Realiza no ChatGPT e no Claude
-              </h2>
+            <Grupo id="conectar-ia" titulo="Realiza no ChatGPT e no Claude">
               <p className="mt-1 text-sm text-muted-foreground">
                 Peça por lá o que você pede pra Liza. A IA mostra uma prévia
                 antes de mudar qualquer coisa.
@@ -1808,10 +1828,8 @@ export function PerfilForm({
                   },
                 }}
               />
-            </section>
+            </Grupo>
           )}
-        </div>
-      </div>
     </div>
   );
 }

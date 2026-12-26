@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CaretRight, WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
 import { Avatar } from "@/components/avatar";
+import { AvaliarFila } from "@/components/jovem-para-fazer";
 import { JovemCombinados } from "@/components/jovem-combinados";
 import { ContatoLinha } from "@/components/jovem-rede";
 import { buttonVariants } from "@/components/ui/button";
@@ -55,7 +56,8 @@ type ItemFazer = {
   id: string;
   titulo: string;
   detalhe?: string;
-  href: string;
+  /** sem href, a ação é a própria avaliação, aberta aqui mesmo */
+  href?: string;
   rotulo: string;
 };
 
@@ -222,10 +224,26 @@ export default async function MinhaDuplaPage() {
           ? `1 ${um} esperando sua avaliação`
           : `${avalPendentes.length} ${varios} esperando sua avaliação`,
       detalhe: "1 min cada",
-      href: "/jovem/agenda",
       rotulo: "Avaliar",
     });
   }
+
+  const pendentesAvaliacao = avalPendentes.map(({ encontro: e, sessao }) => ({
+    encontroId: e.id,
+    numero: e.numero,
+    realizado_em: e.realizado_em,
+    trilha: porDupla.get(e.dupla_id)?.trilha ?? "dpp",
+    duplaId: e.dupla_id,
+    rotulo: nomeDoPasso(e),
+    sessao: sessao.length > 1 ? sessao : undefined,
+  }));
+  // a média da dupla só existe a partir de 3 respostas
+  const mediaPorDupla = new Map(
+    [...ids].map((id) => [
+      id,
+      avaliacoes.filter((a) => a.dupla_id === id).length >= 3,
+    ])
+  );
 
   const principal = adultos[0] ?? null;
   const outros = adultos.slice(1);
@@ -390,9 +408,19 @@ export default async function MinhaDuplaPage() {
                       <p className="mt-0.5 text-xs text-muted-foreground">{item.detalhe}</p>
                     )}
                   </div>
-                  <Link href={item.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                    {item.rotulo} <ArrowRight size={14} aria-hidden />
-                  </Link>
+                  {item.href ? (
+                    <Link href={item.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      {item.rotulo} <ArrowRight size={14} aria-hidden />
+                    </Link>
+                  ) : (
+                    <AvaliarFila
+                      pendentes={pendentesAvaliacao}
+                      primeiroNome={(nomeJovem ?? "").split(" ")[0]}
+                      mediaPorDupla={mediaPorDupla}
+                      variant="outline"
+                      rotulo={item.rotulo}
+                    />
+                  )}
                 </div>
               ))}
             </CardContent>
