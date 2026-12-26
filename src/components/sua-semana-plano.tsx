@@ -168,7 +168,7 @@ export function SuaSemanaPlano({
                   size: "lg",
                 }),
                 "group",
-                faixa && "flex-1 bg-card sm:flex-none"
+                faixa && "flex-1 sm:flex-none"
               )}
             >
               Ver o plano

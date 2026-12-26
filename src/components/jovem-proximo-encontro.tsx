@@ -302,7 +302,7 @@ export function ProximoEncontro({
             href="/jovem/agenda"
             className={cn(
               buttonVariants({ variant: "outline", size: "lg" }),
-              "w-full bg-background sm:w-auto"
+              "w-full sm:w-auto"
             )}
           >
             Ver na agenda
